@@ -1,0 +1,2806 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Browser Gym</title>
+    <style>
+      :root {
+        --bg: #fbf5ea;
+        --bg-dots: #eadfcb;
+        --card: #ffffff;
+        --card-2: #fff9ef;
+        --ink: #211c2e;
+        --ink-2: #5d566b;
+        --ink-3: #8f879c;
+        --edge: #211c2e;
+        --shadow: #211c2e;
+        --field: #ffffff;
+        --tomato: #ff6a48;
+        --sun: #ffbf2e;
+        --teal: #12b3a3;
+        --grape: #8a6cf5;
+        --sky: #3fa2ff;
+        --pink: #ff74b0;
+        --good: #14a46c;
+        --bad: #e5484d;
+        --accent: var(--tomato);
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #15121d;
+          --bg-dots: #241f31;
+          --card: #211c2d;
+          --card-2: #2a2438;
+          --ink: #f6f0e4;
+          --ink-2: #c3bbcf;
+          --ink-3: #8d849c;
+          --edge: #5b5170;
+          --shadow: #07050c;
+          --field: #191523;
+          --good: #36c98d;
+          --bad: #ff6b70;
+          color-scheme: dark;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 150px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        background-image: radial-gradient(
+          var(--bg-dots) 1.2px,
+          transparent 1.3px
+        );
+        background-size: 22px 22px;
+        color: var(--ink);
+        font:
+          15px/1.45 ui-rounded,
+          "SF Pro Rounded",
+          "Nunito",
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 0 16px 80px;
+      }
+
+      /* Header */
+      .top {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-bottom: 2px solid var(--edge);
+      }
+      .top-in {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 10px 16px 10px;
+      }
+      .brand-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: 20px;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+      }
+      .brand svg {
+        width: 34px;
+        height: 34px;
+        flex: none;
+      }
+      .stamps {
+        display: flex;
+        gap: 6px;
+        margin-left: auto;
+        align-items: center;
+      }
+      .pip {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 2px dashed var(--ink-3);
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--ink-3);
+        transition:
+          transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1),
+          background 0.2s;
+      }
+      .pip.now {
+        border-style: solid;
+        border-color: var(--ink);
+        color: var(--ink);
+      }
+      .pip.done {
+        border: 2px solid var(--edge);
+        background: var(--c);
+        color: #fff;
+        transform: rotate(-8deg) scale(1.08);
+      }
+      .pip.skipped {
+        border: 2px solid var(--ink-3);
+        background: var(--card-2);
+        color: var(--ink-3);
+      }
+      .pip.done::after {
+        content: "✓";
+      }
+      .pip.done span {
+        display: none;
+      }
+      .counter {
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        min-width: 92px;
+        text-align: right;
+        color: var(--ink-2);
+        font-size: 13px;
+      }
+      .coach {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        margin-top: 8px;
+      }
+      .coach svg {
+        width: 34px;
+        height: 40px;
+        flex: none;
+      }
+      .bubble {
+        position: relative;
+        flex: 1;
+        background: var(--card);
+        border: 2px solid var(--edge);
+        border-radius: 14px 14px 14px 4px;
+        padding: 7px 12px;
+        font-weight: 600;
+        min-height: 38px;
+        box-shadow: 3px 3px 0 var(--shadow);
+      }
+      .bubble.pop {
+        animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+      }
+      .bubble.bad {
+        border-color: var(--bad);
+      }
+      @keyframes pop {
+        from {
+          transform: scale(0.96);
+        }
+        to {
+          transform: none;
+        }
+      }
+
+      /* Intro */
+      .intro {
+        padding: 28px 0 8px;
+      }
+      .intro h2 {
+        margin: 0 0 6px;
+        font-size: clamp(28px, 5vw, 40px);
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        font-weight: 900;
+      }
+      .intro h2 em {
+        font-style: normal;
+        background: var(--sun);
+        color: #211c2e;
+        padding: 0 8px;
+        border-radius: 8px;
+        display: inline-block;
+        transform: rotate(-2deg);
+      }
+      .intro p {
+        margin: 0;
+        color: var(--ink-2);
+        max-width: 560px;
+      }
+
+      /* Stations */
+      .station {
+        --c: var(--accent);
+        position: relative;
+        background: var(--card);
+        border: 2px solid var(--edge);
+        border-radius: 20px;
+        box-shadow: 5px 5px 0 var(--shadow);
+        margin: 20px 0;
+        padding: 16px 18px 18px;
+        scroll-margin-top: 150px;
+        transition:
+          opacity 0.3s,
+          transform 0.3s;
+      }
+      .station.upcoming {
+        opacity: 0.55;
+        box-shadow: none;
+        border-style: dashed;
+        padding-bottom: 14px;
+      }
+      .station.done,
+      .station.skipped {
+        box-shadow: 3px 3px 0 var(--shadow);
+      }
+      .st-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .badge {
+        width: 38px;
+        height: 38px;
+        flex: none;
+        border-radius: 12px;
+        background: var(--c);
+        color: #fff;
+        border: 2px solid var(--edge);
+        display: grid;
+        place-items: center;
+        font-weight: 900;
+        font-size: 18px;
+        transform: rotate(-4deg);
+      }
+      .upcoming .badge {
+        background: var(--card-2);
+        color: var(--ink-3);
+        border-color: var(--ink-3);
+      }
+      .st-head h2 {
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: -0.01em;
+        font-weight: 850;
+      }
+      .tag {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--ink-2);
+        background: var(--card-2);
+        border: 1.5px solid var(--edge);
+        border-radius: 99px;
+        padding: 2px 9px;
+        white-space: nowrap;
+      }
+      .upcoming .tag {
+        border-color: var(--ink-3);
+      }
+      .st-head .tag {
+        margin-left: auto;
+      }
+      .task {
+        margin: 12px 0 14px;
+        padding: 10px 14px;
+        background: color-mix(in srgb, var(--c) 14%, var(--card));
+        border-left: 5px solid var(--c);
+        border-radius: 10px;
+        font-weight: 650;
+      }
+      .task b {
+        background: color-mix(in srgb, var(--c) 30%, transparent);
+        padding: 0 4px;
+        border-radius: 4px;
+      }
+      .foot {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 12px;
+      }
+      .skip {
+        background: none;
+        border: 0;
+        color: var(--ink-3);
+        font-size: 13px;
+        font-weight: 650;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        padding: 4px;
+      }
+      .skip:hover {
+        color: var(--ink-2);
+      }
+      .result {
+        margin-top: 12px;
+      }
+
+      .stamp {
+        position: absolute;
+        right: 18px;
+        top: -14px;
+        border: 3px double var(--c);
+        color: var(--c);
+        background: var(--card);
+        border-radius: 10px;
+        padding: 2px 12px;
+        font-weight: 900;
+        letter-spacing: 0.12em;
+        font-size: 15px;
+        transform: rotate(8deg);
+        animation: stamp 0.45s cubic-bezier(0.2, 1.8, 0.5, 1) both;
+      }
+      .skipped .stamp {
+        border-color: var(--ink-3);
+        color: var(--ink-3);
+      }
+      @keyframes stamp {
+        from {
+          transform: rotate(-20deg) scale(2.4);
+          opacity: 0;
+        }
+        to {
+          transform: rotate(8deg) scale(1);
+          opacity: 1;
+        }
+      }
+
+      /* Shared controls */
+      .btn {
+        appearance: none;
+        cursor: pointer;
+        background: var(--c);
+        color: #fff;
+        font-weight: 800;
+        border: 2px solid var(--edge);
+        border-radius: 12px;
+        padding: 9px 18px;
+        box-shadow: 3px 3px 0 var(--shadow);
+        transition:
+          transform 0.08s,
+          box-shadow 0.08s;
+      }
+      .btn:active {
+        transform: translate(2px, 2px);
+        box-shadow: 1px 1px 0 var(--shadow);
+      }
+      .btn.ghost {
+        background: var(--card);
+        color: var(--ink);
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-weight: 700;
+        font-size: 13px;
+        color: var(--ink-2);
+      }
+      .field input[type="text"],
+      .field select {
+        background: var(--field);
+        border: 2px solid var(--edge);
+        border-radius: 10px;
+        padding: 8px 10px;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      input:focus-visible,
+      select:focus-visible,
+      button:focus-visible,
+      [tabindex]:focus-visible {
+        outline: 3px solid var(--sky);
+        outline-offset: 2px;
+      }
+      fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+      }
+      legend {
+        font-weight: 700;
+        font-size: 13px;
+        color: var(--ink-2);
+        padding: 0;
+        margin-bottom: 6px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .chip {
+        position: relative;
+      }
+      .chip input {
+        position: absolute;
+        opacity: 0;
+        inset: 0;
+        margin: 0;
+        cursor: pointer;
+      }
+      .chip span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 2px solid var(--edge);
+        border-radius: 99px;
+        padding: 6px 14px;
+        font-weight: 750;
+        background: var(--field);
+        transition:
+          background 0.15s,
+          transform 0.15s;
+      }
+      .chip input:checked + span {
+        background: var(--c);
+        color: #fff;
+        transform: rotate(-2deg);
+      }
+      .chip input:focus-visible + span {
+        outline: 3px solid var(--sky);
+        outline-offset: 2px;
+      }
+
+      .shake {
+        animation: shake 0.4s;
+      }
+      @keyframes shake {
+        20%,
+        60% {
+          transform: translateX(-6px);
+        }
+        40%,
+        80% {
+          transform: translateX(6px);
+        }
+      }
+
+      /* 1: table */
+      .booking {
+        display: grid;
+        grid-template-columns: 1fr 160px;
+        gap: 14px;
+      }
+      .booking .row-full {
+        grid-column: 1 / -1;
+      }
+      .check {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 750;
+        cursor: pointer;
+      }
+      .check input {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--c);
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .ticket {
+        display: flex;
+        align-items: stretch;
+        max-width: 460px;
+        background: var(--card-2);
+        border: 2px solid var(--edge);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      .ticket .stub {
+        background: var(--c);
+        color: #fff;
+        padding: 12px;
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+        font-weight: 900;
+        letter-spacing: 0.1em;
+        font-size: 12px;
+        text-align: center;
+      }
+      .ticket .main {
+        padding: 12px 16px;
+        border-left: 2px dashed var(--edge);
+      }
+      .ticket h3 {
+        margin: 0 0 2px;
+        font-size: 17px;
+      }
+      .ticket p {
+        margin: 0;
+        color: var(--ink-2);
+        font-weight: 600;
+      }
+
+      /* 2: calendar */
+      .cal {
+        max-width: 460px;
+      }
+      .cal-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 8px;
+      }
+      .cal-head h3 {
+        margin: 0;
+        font-size: 18px;
+      }
+      .cal-head small {
+        color: var(--ink-3);
+        font-weight: 700;
+      }
+      .cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 5px;
+      }
+      .dow {
+        text-align: center;
+        font-size: 11px;
+        font-weight: 800;
+        color: var(--ink-3);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .dow.sat {
+        color: var(--c);
+      }
+      .day {
+        aspect-ratio: 1 / 1.05;
+        border: 2px solid var(--edge);
+        border-radius: 10px;
+        background: var(--field);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        font-weight: 800;
+        font-size: 13px;
+        cursor: pointer;
+        padding: 2px;
+        transition:
+          transform 0.12s,
+          background 0.15s;
+      }
+      .day:hover {
+        transform: translateY(-2px);
+      }
+      .day svg {
+        width: 60%;
+        max-width: 30px;
+        height: auto;
+      }
+      .day.sat {
+        background: color-mix(in srgb, var(--c) 10%, var(--field));
+      }
+      .day.picked {
+        background: var(--c);
+        color: #fff;
+        transform: rotate(-4deg) scale(1.06);
+      }
+      .day.nope {
+        animation: shake 0.4s;
+        border-color: var(--bad);
+      }
+      .blank {
+        aspect-ratio: 1 / 1.05;
+      }
+
+      /* 3: pizza */
+      .shop {
+        display: grid;
+        grid-template-columns: 210px 1fr;
+        gap: 18px;
+        align-items: start;
+      }
+      .pizza-wrap {
+        position: relative;
+        display: grid;
+        place-items: center;
+      }
+      .pizza-wrap svg {
+        width: 100%;
+        height: auto;
+        transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+      }
+      .menu-col {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .tops {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .top-btn {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        justify-content: flex-start;
+        border: 2px solid var(--edge);
+        border-radius: 12px;
+        background: var(--field);
+        padding: 7px 9px;
+        font-weight: 750;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .top-btn svg {
+        width: 20px;
+        height: 20px;
+        flex: none;
+      }
+      .top-btn[aria-pressed="true"] {
+        background: var(--c);
+        color: #fff;
+      }
+      .cart {
+        border: 2px solid var(--edge);
+        border-radius: 14px;
+        padding: 10px 12px;
+        background: var(--card-2);
+      }
+      .cart h3 {
+        margin: 0 0 6px;
+        font-size: 14px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--ink-2);
+      }
+      .cart ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .cart li {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 3px 0;
+        font-weight: 650;
+        animation: pop 0.3s;
+      }
+      .cart .empty {
+        color: var(--ink-3);
+        font-weight: 600;
+      }
+      .cart .total {
+        border-top: 2px dashed var(--edge);
+        margin-top: 6px;
+        padding-top: 6px;
+        display: flex;
+        justify-content: space-between;
+        font-weight: 900;
+      }
+      .scooter-lane {
+        position: relative;
+        height: 64px;
+        overflow: hidden;
+        border-bottom: 3px dashed var(--ink-3);
+        margin: 6px 0 8px;
+      }
+      .scooter {
+        position: absolute;
+        bottom: 0;
+        left: -120px;
+        width: 110px;
+        animation: ride 2.6s cubic-bezier(0.4, 0, 0.3, 1) forwards;
+      }
+      @keyframes ride {
+        to {
+          left: calc(100% - 120px);
+        }
+      }
+
+      /* 4: inbox */
+      .inbox {
+        display: grid;
+        gap: 14px;
+      }
+      .letters {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        min-height: 40px;
+      }
+      .letter {
+        position: relative;
+        text-align: left;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        background: var(--field);
+        border: 2px solid var(--edge);
+        border-radius: 12px;
+        padding: 9px 12px 9px 46px;
+        box-shadow: 3px 3px 0 var(--shadow);
+        font-size: 14px;
+        line-height: 1.3;
+      }
+      .letter::before {
+        content: "";
+        position: absolute;
+        left: 11px;
+        top: 50%;
+        width: 24px;
+        height: 17px;
+        margin-top: -9px;
+        border: 2px solid var(--edge);
+        border-radius: 3px;
+        background:
+          linear-gradient(
+              to bottom right,
+              transparent 47%,
+              var(--edge) 48%,
+              var(--edge) 52%,
+              transparent 53%
+            )
+            left/50% 60% no-repeat,
+          linear-gradient(
+              to bottom left,
+              transparent 47%,
+              var(--edge) 48%,
+              var(--edge) 52%,
+              transparent 53%
+            )
+            right/50% 60% no-repeat,
+          color-mix(in srgb, var(--c) 25%, var(--field));
+      }
+      .letter b {
+        display: block;
+        font-size: 13px;
+      }
+      .letter[aria-pressed="true"] {
+        outline: 3px solid var(--c);
+        outline-offset: 2px;
+        transform: rotate(-1.5deg);
+      }
+      .letter.dragging {
+        position: fixed;
+        z-index: 50;
+        pointer-events: none;
+        transform: rotate(-4deg) scale(1.04);
+        box-shadow: 8px 10px 0
+          color-mix(in srgb, var(--shadow) 60%, transparent);
+        cursor: grabbing;
+      }
+      .letter.placeholder {
+        visibility: hidden;
+      }
+      .letter:disabled {
+        cursor: default;
+        box-shadow: none;
+        padding: 5px 8px 5px 36px;
+        font-size: 12px;
+        opacity: 0.95;
+        color: var(--ink);
+      }
+      .letter:disabled::before {
+        left: 8px;
+        width: 20px;
+        height: 14px;
+        margin-top: -7px;
+      }
+      .letter:disabled b {
+        font-size: 12px;
+      }
+      .trays {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .tray {
+        border: 2px dashed var(--edge);
+        border-radius: 14px;
+        padding: 8px;
+        min-height: 112px;
+        background: var(--card-2);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        cursor: pointer;
+        transition:
+          background 0.15s,
+          transform 0.15s;
+      }
+      .tray-label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 900;
+        font-size: 15px;
+      }
+      .tray-label i {
+        font-style: normal;
+        font-size: 12px;
+        color: var(--ink-3);
+        font-weight: 700;
+        margin-left: auto;
+      }
+      .tray.over,
+      .tray.ready:hover {
+        background: color-mix(in srgb, var(--c) 18%, var(--card-2));
+        border-style: solid;
+        transform: scale(1.02);
+      }
+      .tray.ready {
+        border-color: var(--c);
+      }
+      .tray.nope {
+        animation: shake 0.4s;
+        border-color: var(--bad);
+      }
+      .tray .letter {
+        width: 100%;
+      }
+
+      /* 5: safe */
+      .vault {
+        display: grid;
+        grid-template-columns: 1fr 230px;
+        gap: 18px;
+        align-items: start;
+      }
+      .note {
+        height: 230px;
+        overflow-y: auto;
+        padding: 14px 16px;
+        background: #fffbe6;
+        color: #3b3226;
+        border: 2px solid var(--edge);
+        border-radius: 6px 14px 14px 6px;
+        font-family:
+          "Bradley Hand", "Segoe Print", "Comic Sans MS", ui-rounded, cursive;
+        font-size: 15px;
+        line-height: 1.6;
+        background-image: repeating-linear-gradient(
+          transparent 0 23px,
+          #e9dcb4 23px 24px
+        );
+        background-attachment: local;
+        box-shadow: inset 6px 0 0 #ff9e9e;
+      }
+      @media (prefers-color-scheme: dark) {
+        .note {
+          background-color: #f3ead0;
+        }
+      }
+      .note p {
+        margin: 0 0 12px;
+      }
+      .note .ps {
+        font-size: 18px;
+        font-weight: 700;
+        margin-top: 18px;
+      }
+      .note .ps strong {
+        background: #ffe36b;
+        padding: 0 4px;
+        letter-spacing: 0.15em;
+      }
+      .scroll-hint {
+        font-size: 12px;
+        color: var(--ink-3);
+        font-weight: 700;
+        margin-top: 6px;
+      }
+      .safe {
+        position: relative;
+        perspective: 700px;
+      }
+      .safe-box {
+        background: #6a7387;
+        border: 2px solid var(--edge);
+        border-radius: 16px;
+        padding: 12px;
+        color: #fff;
+        position: relative;
+        overflow: hidden;
+      }
+      .safe-inside {
+        position: absolute;
+        inset: 12px;
+        border-radius: 10px;
+        background: #2a2f3b;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        padding: 10px;
+        font-weight: 800;
+      }
+      .safe-inside svg {
+        width: 90px;
+        height: 90px;
+      }
+      .safe-door {
+        position: relative;
+        background: #8b95ab;
+        border: 2px solid #3b4252;
+        border-radius: 10px;
+        padding: 10px;
+        transform-origin: left center;
+        transition: transform 1s cubic-bezier(0.5, 0, 0.2, 1.3);
+        z-index: 1;
+      }
+      .safe.open .safe-door {
+        transform: rotateY(-108deg);
+      }
+      .screen {
+        background: #10251d;
+        color: #59ff9c;
+        font:
+          700 22px/1 ui-monospace,
+          "SF Mono",
+          Menlo,
+          monospace;
+        letter-spacing: 0.3em;
+        text-align: center;
+        border-radius: 8px;
+        padding: 10px 6px;
+        margin-bottom: 10px;
+        min-height: 42px;
+        border: 2px solid #1d1f27;
+        width: 100%;
+        display: block;
+      }
+      .screen::placeholder {
+        color: #2f7a52;
+        opacity: 1;
+      }
+      .screen.wrong::placeholder {
+        color: #ff6b70;
+      }
+      .screen.wrong {
+        color: #ff6b70;
+      }
+      .keys {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .key {
+        border: 2px solid #3b4252;
+        border-radius: 9px;
+        background: #eef1f6;
+        color: #211c2e;
+        font-weight: 900;
+        font-size: 17px;
+        padding: 7px 0;
+        cursor: pointer;
+        box-shadow: 0 3px 0 #3b4252;
+      }
+      .key:active {
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 #3b4252;
+      }
+      .key.wide {
+        font-size: 13px;
+      }
+      .key.go {
+        background: var(--good);
+        color: #fff;
+      }
+
+      .opened {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .opened .safe {
+        width: 200px;
+      }
+
+      /* 6: word */
+      .word {
+        display: grid;
+        gap: 16px;
+        justify-items: center;
+        text-align: center;
+      }
+      .clue {
+        font-size: 18px;
+        font-weight: 800;
+      }
+      .slots,
+      .tiles {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .slot {
+        width: 54px;
+        height: 62px;
+        border-bottom: 4px solid var(--edge);
+        display: grid;
+        place-items: center;
+        font-size: 34px;
+        font-weight: 900;
+      }
+      .slot.filled {
+        animation: pop 0.25s;
+      }
+      .slots.right .slot {
+        color: var(--good);
+        border-color: var(--good);
+      }
+      .slots.wrong {
+        animation: shake 0.4s;
+      }
+      .tile {
+        width: 56px;
+        height: 62px;
+        border: 2px solid var(--edge);
+        border-radius: 12px;
+        background: var(--sun);
+        color: #211c2e;
+        font-size: 30px;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 5px 0 var(--shadow);
+        transition:
+          transform 0.12s,
+          opacity 0.2s;
+      }
+      .tile:nth-child(odd) {
+        transform: rotate(-4deg);
+      }
+      .tile:nth-child(even) {
+        transform: rotate(3deg);
+      }
+      .tile:disabled {
+        opacity: 0.2;
+        cursor: default;
+        box-shadow: none;
+        transform: translateY(5px);
+      }
+
+      /* Finish */
+      .finish {
+        text-align: center;
+        background: var(--card);
+        border: 2px solid var(--edge);
+        border-radius: 24px;
+        box-shadow: 6px 6px 0 var(--shadow);
+        padding: 26px 20px;
+        margin: 28px 0;
+        position: relative;
+        overflow: hidden;
+      }
+      .finish::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-conic-gradient(
+          from 0deg at 50% 0%,
+          color-mix(in srgb, var(--sun) 22%, transparent) 0 10deg,
+          transparent 10deg 20deg
+        );
+        pointer-events: none;
+      }
+      .finish > * {
+        position: relative;
+      }
+      .finish h2 {
+        margin: 6px 0 4px;
+        font-size: 30px;
+        letter-spacing: -0.02em;
+        font-weight: 900;
+      }
+      .finish p {
+        margin: 0 0 16px;
+        color: var(--ink-2);
+        font-weight: 650;
+      }
+      .finish .bell {
+        width: 86px;
+        height: 86px;
+        transform-origin: 50% 8%;
+      }
+      .finish .bell.ring {
+        animation: ring 1.2s ease-in-out;
+      }
+      @keyframes ring {
+        10% {
+          transform: rotate(22deg);
+        }
+        25% {
+          transform: rotate(-18deg);
+        }
+        40% {
+          transform: rotate(12deg);
+        }
+        55% {
+          transform: rotate(-8deg);
+        }
+        70% {
+          transform: rotate(4deg);
+        }
+        100% {
+          transform: none;
+        }
+      }
+      .finish .btn {
+        --c: var(--tomato);
+        font-size: 17px;
+        padding: 12px 26px;
+      }
+      .cert {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin: 0 0 18px;
+      }
+      .cert span {
+        border: 2px solid var(--edge);
+        border-radius: 99px;
+        padding: 3px 11px;
+        font-weight: 800;
+        font-size: 13px;
+        background: var(--card-2);
+      }
+      .cert span.ok {
+        background: var(--good);
+        color: #fff;
+      }
+      .fine {
+        font-size: 12px;
+        color: var(--ink-3);
+        font-weight: 650;
+        margin-top: 18px !important;
+        margin-bottom: 0 !important;
+      }
+
+      #confetti {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 100;
+      }
+
+      @media (max-width: 640px) {
+        .booking,
+        .shop,
+        .vault {
+          grid-template-columns: 1fr;
+        }
+        .pizza-wrap {
+          max-width: 200px;
+          justify-self: center;
+        }
+        .safe {
+          max-width: 260px;
+        }
+        .letters {
+          grid-template-columns: 1fr;
+        }
+        .tops {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .counter {
+          min-width: 0;
+        }
+        .st-head .tag {
+          display: none;
+        }
+        .pip {
+          width: 22px;
+          height: 22px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-in">
+        <div class="brand-row">
+          <h1 class="brand">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <rect
+                x="3"
+                y="14"
+                width="8"
+                height="20"
+                rx="3"
+                fill="#ff6a48"
+                stroke="currentColor"
+                stroke-width="2.5"
+              />
+              <rect
+                x="37"
+                y="14"
+                width="8"
+                height="20"
+                rx="3"
+                fill="#ff6a48"
+                stroke="currentColor"
+                stroke-width="2.5"
+              />
+              <rect
+                x="11"
+                y="18"
+                width="5"
+                height="12"
+                rx="2"
+                fill="#ffbf2e"
+                stroke="currentColor"
+                stroke-width="2.5"
+              />
+              <rect
+                x="32"
+                y="18"
+                width="5"
+                height="12"
+                rx="2"
+                fill="#ffbf2e"
+                stroke="currentColor"
+                stroke-width="2.5"
+              />
+              <rect
+                x="16"
+                y="22"
+                width="16"
+                height="4"
+                rx="2"
+                fill="currentColor"
+              />
+            </svg>
+            Browser Gym
+          </h1>
+          <div class="stamps" id="pips" role="list" aria-label="Progress"></div>
+          <div class="counter" id="counter">0 of 6 done</div>
+        </div>
+        <div class="coach">
+          <svg viewBox="0 0 34 40" aria-hidden="true">
+            <path
+              d="M3 2 L3 33 L11 26 L16.5 38 L22.5 35.5 L17 23.5 L28 23.5 Z"
+              fill="#fff"
+              stroke="#211c2e"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            />
+            <path d="M3 9 L19 17.5 L22 20 L3 14 Z" fill="#ff6a48" />
+            <circle cx="8.5" cy="20" r="1.9" fill="#211c2e" />
+            <circle cx="14" cy="21.5" r="1.9" fill="#211c2e" />
+            <path
+              d="M8.5 26 Q11 28 13.5 26.5"
+              stroke="#211c2e"
+              stroke-width="1.6"
+              fill="none"
+              stroke-linecap="round"
+            />
+          </svg>
+          <div class="bubble" id="coach" role="status" aria-live="polite">
+            Station 1: book a table.
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="intro">
+        <h2>Welcome to the <em>Browser Gym</em></h2>
+        <p>
+          Six quick stations, one agent at the controls. Each one is a thing an
+          agent can do in a real browser: fill in forms, pick from a calendar,
+          shop, drag and drop, read a page and solve a puzzle. Nothing here is
+          real, so no table gets booked and no pizza shows up.
+        </p>
+      </section>
+
+      <!-- 1 -->
+      <section
+        class="station"
+        id="station-1"
+        style="--c: var(--tomato)"
+        aria-labelledby="h-1"
+      >
+        <div class="st-head">
+          <div class="badge" aria-hidden="true">1</div>
+          <h2 id="h-1">Station 1: Book a table</h2>
+          <span class="tag">Typing and choosing</span>
+        </div>
+        <div class="st-live">
+          <p class="task">
+            Book a table for <b>2 people</b> at <b>7:30 pm</b> with a
+            <b>window seat</b>. Any name will do.
+          </p>
+          <form id="book" class="booking" novalidate>
+            <label class="field"
+              >Name for the booking
+              <input
+                type="text"
+                id="book-name"
+                name="name"
+                autocomplete="off"
+                placeholder="Your name"
+              />
+            </label>
+            <label class="field"
+              >Party size
+              <select id="book-size" name="size">
+                <option value="">Choose…</option>
+                <option value="1">1 person</option>
+                <option value="2">2 people</option>
+                <option value="3">3 people</option>
+                <option value="4">4 people</option>
+                <option value="5">5 people</option>
+                <option value="6">6 people</option>
+              </select>
+            </label>
+            <fieldset class="row-full">
+              <legend>Time</legend>
+              <div class="chips">
+                <label class="chip"
+                  ><input type="radio" name="time" value="6:30 pm" /><span
+                    >6:30 pm</span
+                  ></label
+                >
+                <label class="chip"
+                  ><input type="radio" name="time" value="7:00 pm" /><span
+                    >7:00 pm</span
+                  ></label
+                >
+                <label class="chip"
+                  ><input type="radio" name="time" value="7:30 pm" /><span
+                    >7:30 pm</span
+                  ></label
+                >
+                <label class="chip"
+                  ><input type="radio" name="time" value="8:00 pm" /><span
+                    >8:00 pm</span
+                  ></label
+                >
+                <label class="chip"
+                  ><input type="radio" name="time" value="8:30 pm" /><span
+                    >8:30 pm</span
+                  ></label
+                >
+              </div>
+            </fieldset>
+            <div class="row-full actions">
+              <label class="check"
+                ><input type="checkbox" id="book-window" name="window" /> Window
+                seat</label
+              >
+              <button type="submit" class="btn" style="margin-left: auto">
+                Book table
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 2 -->
+      <section
+        class="station"
+        id="station-2"
+        style="--c: var(--sky)"
+        aria-labelledby="h-2"
+      >
+        <div class="st-head">
+          <div class="badge" aria-hidden="true">2</div>
+          <h2 id="h-2">Station 2: Pick a picnic day</h2>
+          <span class="tag">Reading a calendar</span>
+        </div>
+        <div class="st-live">
+          <p class="task">
+            Pick the <b>only sunny Saturday</b> in March for a picnic.
+          </p>
+          <div class="cal">
+            <div class="cal-head">
+              <h3>March</h3>
+              <small>Forecast</small>
+            </div>
+            <div
+              class="cal-grid"
+              id="cal"
+              role="group"
+              aria-label="March"
+            ></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 -->
+      <section
+        class="station"
+        id="station-3"
+        style="--c: var(--teal)"
+        aria-labelledby="h-3"
+      >
+        <div class="st-head">
+          <div class="badge" aria-hidden="true">3</div>
+          <h2 id="h-3">Station 3: Order a pizza</h2>
+          <span class="tag">Shopping and checkout</span>
+        </div>
+        <div class="st-live">
+          <p class="task">
+            Make a <b>large</b> pizza with <b>exactly three toppings</b> of your
+            choice and add it to the cart. Add a <b>lemonade</b>, then check
+            out.
+          </p>
+          <div class="shop">
+            <div class="pizza-wrap">
+              <svg id="pizza" viewBox="0 0 200 200" aria-hidden="true"></svg>
+            </div>
+            <div class="menu-col">
+              <fieldset>
+                <legend>Size</legend>
+                <div class="chips">
+                  <label class="chip"
+                    ><input type="radio" name="pizza-size" value="Small" /><span
+                      >Small, $10</span
+                    ></label
+                  >
+                  <label class="chip"
+                    ><input
+                      type="radio"
+                      name="pizza-size"
+                      value="Medium"
+                      checked
+                    /><span>Medium, $13</span></label
+                  >
+                  <label class="chip"
+                    ><input type="radio" name="pizza-size" value="Large" /><span
+                      >Large, $16</span
+                    ></label
+                  >
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Toppings, $1 each</legend>
+                <div class="tops" id="tops"></div>
+              </fieldset>
+              <div class="actions">
+                <button type="button" class="btn" id="add-pizza">
+                  Add pizza to cart
+                </button>
+                <button type="button" class="btn ghost" id="add-lemonade">
+                  Add lemonade, $3
+                </button>
+              </div>
+              <div class="cart" aria-label="Cart" role="region">
+                <h3>Cart</h3>
+                <ul id="cart-list">
+                  <li class="empty">Nothing yet</li>
+                </ul>
+                <div class="total">
+                  <span>Total</span><span id="cart-total">$0</span>
+                </div>
+              </div>
+              <div>
+                <button type="button" class="btn" id="checkout">
+                  Check out
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 -->
+      <section
+        class="station"
+        id="station-4"
+        style="--c: var(--grape)"
+        aria-labelledby="h-4"
+      >
+        <div class="st-head">
+          <div class="badge" aria-hidden="true">4</div>
+          <h2 id="h-4">Station 4: Sort the mail</h2>
+          <span class="tag">Drag and drop</span>
+        </div>
+        <div class="st-live">
+          <p class="task">
+            Drag each email into a tray: <b>questions</b> go in Reply,
+            <b>bills</b> go in Pay, <b>everything else</b> goes in Later.
+          </p>
+          <div class="inbox">
+            <div class="letters" id="letters"></div>
+            <div class="trays" id="trays"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5 -->
+      <section
+        class="station"
+        id="station-5"
+        style="--c: var(--pink)"
+        aria-labelledby="h-5"
+      >
+        <div class="st-head">
+          <div class="badge" aria-hidden="true">5</div>
+          <h2 id="h-5">Station 5: Crack the safe</h2>
+          <span class="tag">Scrolling and reading</span>
+        </div>
+        <div class="st-live">
+          <p class="task">
+            The code is at the <b>bottom of the note</b>. Scroll down to find
+            it, type it into the safe and press <b>Open</b>. Then tell your
+            person what was inside.
+          </p>
+          <div class="vault">
+            <div>
+              <div
+                class="note"
+                id="note"
+                tabindex="0"
+                role="region"
+                aria-label="Note, with the code at the bottom"
+              >
+                <p>Dear whoever finds this,</p>
+                <p>
+                  I kept the good snacks in here. Not the pretzels. The good
+                  ones. I also kept something even better, which you will see if
+                  you open the door.
+                </p>
+                <p>
+                  Things I have learned about safes: they are heavy, they do not
+                  float, and they never laugh at your jokes. This one has heard
+                  all of mine.
+                </p>
+                <p>
+                  I wrote the code down so I would not forget it. Then I forgot
+                  where I wrote it. Then I found this note. Then I forgot why I
+                  was looking for it.
+                </p>
+                <p>
+                  If you are a robot, hello! Robots are welcome here. Please
+                  wipe your feet.
+                </p>
+                <p>Anyway, the code is below. Keep scrolling. A little more.</p>
+                <p>Almost there.</p>
+                <p class="ps">
+                  P.S. The code is <strong id="code-text"></strong>
+                </p>
+              </div>
+              <div class="scroll-hint" id="scroll-hint">Scroll the note ↓</div>
+            </div>
+            <div class="safe" id="safe">
+              <div class="safe-box">
+                <div
+                  class="safe-inside"
+                  id="safe-inside"
+                  aria-hidden="true"
+                ></div>
+                <div class="safe-door">
+                  <input
+                    class="screen"
+                    id="screen"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="4"
+                    autocomplete="off"
+                    aria-label="Safe code"
+                    placeholder="____"
+                  />
+                  <div
+                    class="keys"
+                    id="keys"
+                    role="group"
+                    aria-label="Keypad"
+                  ></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6 -->
+      <section
+        class="station"
+        id="station-6"
+        style="--c: var(--sun)"
+        aria-labelledby="h-6"
+      >
+        <div class="st-head">
+          <div class="badge" aria-hidden="true">6</div>
+          <h2 id="h-6">Station 6: Spell the word</h2>
+          <span class="tag">A little puzzle</span>
+        </div>
+        <div class="st-live">
+          <p class="task">
+            Click the letter tiles in order to spell the answer to the clue.
+          </p>
+          <div class="word">
+            <div class="clue">Clue: something a mouse does. 5 letters.</div>
+            <div
+              class="slots"
+              id="slots"
+              aria-label="Your word"
+              role="status"
+            ></div>
+            <div
+              class="tiles"
+              id="tiles"
+              role="group"
+              aria-label="Letter tiles. Clue: something a mouse does, 5 letters"
+            ></div>
+            <button type="button" class="btn ghost" id="word-clear">
+              Clear letters
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="finish" id="finish" aria-labelledby="h-finish" hidden>
+        <svg class="bell" id="bell" viewBox="0 0 100 100" aria-hidden="true">
+          <path
+            d="M50 8 v8"
+            stroke="currentColor"
+            stroke-width="5"
+            stroke-linecap="round"
+          />
+          <path
+            d="M22 72 C24 44 30 22 50 20 C70 22 76 44 78 72 L86 80 H14 Z"
+            fill="#ffbf2e"
+            stroke="currentColor"
+            stroke-width="4"
+            stroke-linejoin="round"
+          />
+          <circle
+            cx="50"
+            cy="88"
+            r="7"
+            fill="#ff6a48"
+            stroke="currentColor"
+            stroke-width="4"
+          />
+          <path
+            d="M34 40 Q36 30 44 27"
+            stroke="#fff"
+            stroke-width="4"
+            fill="none"
+            stroke-linecap="round"
+            opacity=".7"
+          />
+        </svg>
+        <h2 id="h-finish">Workout complete</h2>
+        <p id="finish-line">Every station done.</p>
+        <div class="cert" id="cert"></div>
+        <button type="button" class="btn" id="ring">Ring the bell</button>
+        <p class="fine">
+          Nothing on this page was real. A real site works the same way.
+        </p>
+      </section>
+    </main>
+    <canvas id="confetti" aria-hidden="true"></canvas>
+
+    <script>
+      (() => {
+        const $ = (s, el = document) => el.querySelector(s);
+        const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const rand = (n) => Math.floor(Math.random() * n);
+
+        const STATIONS = [
+          { name: "Book a table", start: "Station 1: book a table." },
+          {
+            name: "Pick a picnic day",
+            start: "Station 2: find the only sunny Saturday in March.",
+          },
+          {
+            name: "Order a pizza",
+            start:
+              "Station 3: a large pizza with three toppings, plus a lemonade.",
+          },
+          {
+            name: "Sort the mail",
+            start: "Station 4: drag each email into its tray.",
+          },
+          {
+            name: "Crack the safe",
+            start: "Station 5: find the code at the bottom of the note.",
+          },
+          {
+            name: "Spell the word",
+            start: "Station 6: spell the answer with the letter tiles.",
+          },
+        ];
+        const ACCENTS = [
+          "var(--tomato)",
+          "var(--sky)",
+          "var(--teal)",
+          "var(--grape)",
+          "var(--pink)",
+          "var(--sun)",
+        ];
+        const state = {
+          current: 0,
+          results: STATIONS.map(() => "todo"),
+          startedAt: 0,
+          finishedAt: 0,
+        };
+        window.browserGym = state;
+
+        /* ---------- Coach, progress, station flow ---------- */
+        const coach = $("#coach");
+        function say(text, bad = false) {
+          coach.textContent = text;
+          coach.classList.toggle("bad", bad);
+          coach.classList.remove("pop");
+          void coach.offsetWidth;
+          coach.classList.add("pop");
+        }
+        function started() {
+          if (!state.startedAt) state.startedAt = Date.now();
+        }
+        document.addEventListener("pointerdown", started, true);
+        document.addEventListener("keydown", started, true);
+
+        const pips = $("#pips");
+        STATIONS.forEach((s, i) => {
+          const p = document.createElement("div");
+          p.className = "pip";
+          p.setAttribute("role", "listitem");
+          p.style.setProperty("--c", ACCENTS[i]);
+          p.innerHTML = `<span>${i + 1}</span>`;
+          pips.append(p);
+        });
+
+        function render() {
+          const done = state.results.filter((r) => r !== "todo").length;
+          $$(".pip").forEach((p, i) => {
+            const r = state.results[i];
+            p.className =
+              "pip" +
+              (r === "done"
+                ? " done"
+                : r === "skipped"
+                  ? " skipped"
+                  : i === state.current
+                    ? " now"
+                    : "");
+            p.setAttribute(
+              "aria-label",
+              `Station ${i + 1}: ${r === "todo" ? (i === state.current ? "current" : "to do") : r}`,
+            );
+          });
+          $("#counter").textContent = `${done} of 6 done`;
+          document.title =
+            done === 6
+              ? "Browser Gym · complete"
+              : `Browser Gym · ${done} of 6`;
+          STATIONS.forEach((s, i) => {
+            const el = $(`#station-${i + 1}`);
+            const live = $(".st-live", el);
+            const r = state.results[i];
+            el.classList.toggle(
+              "upcoming",
+              r === "todo" && i !== state.current,
+            );
+            el.classList.toggle("done", r === "done");
+            el.classList.toggle("skipped", r === "skipped");
+            live.hidden = !(r === "todo" && i === state.current);
+            let tag = $(".up-next", el);
+            if (r === "todo" && i > state.current) {
+              if (!tag) {
+                tag = document.createElement("span");
+                tag.className = "tag up-next";
+                tag.textContent = "Up next";
+              }
+              $(".st-head .tag", el).replaceWith(tag);
+            } else if (tag) {
+              tag.replaceWith(
+                Object.assign(document.createElement("span"), {
+                  className: "tag",
+                  textContent: el.dataset.tag,
+                }),
+              );
+            }
+          });
+        }
+        $$(".station").forEach(
+          (el) => (el.dataset.tag = $(".tag", el).textContent),
+        );
+
+        function finishStation(i, outcome, souvenir, message) {
+          if (state.results[i] !== "todo") return;
+          state.results[i] = outcome;
+          const el = $(`#station-${i + 1}`);
+          const stamp = document.createElement("div");
+          stamp.className = "stamp";
+          stamp.setAttribute("aria-hidden", "true");
+          stamp.textContent = outcome === "done" ? "DONE" : "SKIPPED";
+          el.append(stamp);
+          const result = document.createElement("div");
+          result.className = "result";
+          if (souvenir) result.append(souvenir);
+          el.append(result);
+          const next = state.results.findIndex((r) => r === "todo");
+          state.current = next === -1 ? 6 : next;
+          render();
+          if (outcome === "done") burst(el, 46);
+          const doneCount = state.results.filter((r) => r !== "todo").length;
+          if (state.current === 6) {
+            state.finishedAt = Date.now();
+            showFinish();
+            say(
+              `${message} That’s all six stations. Last thing: ring the bell at the bottom.`,
+            );
+            setTimeout(
+              () => $("#finish").scrollIntoView({ block: "center" }),
+              250,
+            );
+          } else {
+            say(
+              `${message} ${doneCount} of 6 done. Next, ${STATIONS[state.current].start}`,
+            );
+            setTimeout(
+              () =>
+                $(`#station-${state.current + 1}`).scrollIntoView({
+                  block: "start",
+                }),
+              250,
+            );
+          }
+        }
+
+        // A skip link in every station, for a station that will not cooperate.
+        $$(".station").forEach((el, i) => {
+          const foot = document.createElement("div");
+          foot.className = "foot";
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "skip";
+          b.textContent = "Skip this station";
+          b.addEventListener("click", () =>
+            finishStation(i, "skipped", null, `Skipped station ${i + 1}.`),
+          );
+          foot.append(b);
+          $(".st-live", el).append(foot);
+        });
+
+        function nope(el, text) {
+          say(text, true);
+          if (el) {
+            el.classList.remove("shake");
+            void el.offsetWidth;
+            el.classList.add("shake");
+          }
+        }
+
+        /* ---------- 1: book a table ---------- */
+        $("#book").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const name = $("#book-name").value.trim();
+          const size = $("#book-size").value;
+          const time = $("#book input[name=time]:checked")?.value;
+          const win = $("#book-window").checked;
+          const form = $("#book");
+          if (!name)
+            return nope(form, "The booking needs a name. Any name will do.");
+          if (size !== "2")
+            return nope(
+              form,
+              size
+                ? `That’s a table for ${size}. The booking is for 2 people.`
+                : "Choose a party size: 2 people.",
+            );
+          if (time !== "7:30 pm")
+            return nope(
+              form,
+              time
+                ? `${time} is close. The booking is for 7:30 pm.`
+                : "Pick a time: 7:30 pm.",
+            );
+          if (!win) return nope(form, "Almost! Tick Window seat too.");
+          const t = document.createElement("div");
+          t.className = "ticket";
+          t.innerHTML = `<div class="stub">BOOKED</div><div class="main"><h3>Little Noodle</h3><p>Table for 2 · 7:30 pm · window seat</p><p>Under “${escapeHtml(name)}”</p></div>`;
+          finishStation(
+            0,
+            "done",
+            t,
+            `Booked: a table for 2 at 7:30 pm by the window, under “${name}”.`,
+          );
+        });
+
+        /* ---------- 2: calendar ---------- */
+        const WEATHER = {
+          sunny: "sunny",
+          cloudy: "cloudy",
+          rain: "rain",
+          storm: "storms",
+          wind: "windy",
+        };
+        // March, starting on a Sunday. Saturdays: 7 rain, 14 cloudy, 21 sunny, 28 storm.
+        const forecast = [
+          "cloudy",
+          "sunny",
+          "rain",
+          "rain",
+          "cloudy",
+          "sunny",
+          "rain",
+          "sunny",
+          "cloudy",
+          "sunny",
+          "wind",
+          "rain",
+          "cloudy",
+          "cloudy",
+          "sunny",
+          "sunny",
+          "wind",
+          "cloudy",
+          "rain",
+          "cloudy",
+          "sunny",
+          "rain",
+          "storm",
+          "sunny",
+          "cloudy",
+          "sunny",
+          "wind",
+          "storm",
+          "cloudy",
+          "sunny",
+          "rain",
+        ];
+        const DAYS = [
+          "Sunday",
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday",
+        ];
+        const cal = $("#cal");
+        DAYS.forEach((d, i) =>
+          cal.insertAdjacentHTML(
+            "beforeend",
+            `<div class="dow${i === 6 ? " sat" : ""}" aria-hidden="true">${d.slice(0, 3)}</div>`,
+          ),
+        );
+        forecast.forEach((w, idx) => {
+          const day = idx + 1;
+          const dow = DAYS[idx % 7];
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "day" + (dow === "Saturday" ? " sat" : "");
+          b.setAttribute("aria-label", `${dow}, March ${day}: ${WEATHER[w]}`);
+          b.innerHTML = `<span aria-hidden="true">${day}</span>${weatherIcon(w)}`;
+          b.addEventListener("click", () => {
+            if (dow === "Saturday" && w === "sunny") {
+              b.classList.add("picked");
+              const s = document.createElement("div");
+              s.className = "ticket";
+              s.innerHTML = `<div class="stub">PICNIC</div><div class="main" style="display:flex;gap:12px;align-items:center">${weatherIcon("sunny", 46)}<div><h3>Saturday, March 21</h3><p>Sunny. Bring a blanket and too many sandwiches.</p></div></div>`;
+              finishStation(
+                1,
+                "done",
+                s,
+                "Picnic day: Saturday, March 21, the one sunny Saturday.",
+              );
+              return;
+            }
+            b.classList.remove("nope");
+            void b.offsetWidth;
+            b.classList.add("nope");
+            if (dow !== "Saturday")
+              say(
+                `March ${day} is a ${dow}. The picnic needs a Saturday.`,
+                true,
+              );
+            else
+              say(
+                `Saturday, March ${day} looks ${WEATHER[w]}. Find the sunny Saturday.`,
+                true,
+              );
+          });
+          cal.append(b);
+        });
+
+        function weatherIcon(w, size) {
+          const sz = size ? ` width="${size}" height="${size}"` : "";
+          const sun = `<circle cx="16" cy="16" r="6.5" fill="#ffbf2e" stroke="#c98a00" stroke-width="1.5"/><g stroke="#f0a800" stroke-width="2.2" stroke-linecap="round"><path d="M16 3v3.5M16 25.5V29M3 16h3.5M25.5 16H29M6.8 6.8l2.5 2.5M22.7 22.7l2.5 2.5M6.8 25.2l2.5-2.5M22.7 9.3l2.5-2.5"/></g>`;
+          const cloud = (y = 0, fill = "#dfe6f0") =>
+            `<path d="M9 ${23 + y} h15 a5 5 0 0 0 0-10 a7 7 0 0 0-13-1 a5.5 5.5 0 0 0-2 11z" fill="${fill}" stroke="#7d8aa3" stroke-width="1.6"/>`;
+          const art = {
+            sunny: sun,
+            cloudy:
+              `<circle cx="11" cy="11" r="5" fill="#ffbf2e" stroke="#c98a00" stroke-width="1.4"/>` +
+              cloud(),
+            rain:
+              cloud(-4) +
+              `<g stroke="#3fa2ff" stroke-width="2.2" stroke-linecap="round"><path d="M11 23l-1.5 4M17 23l-1.5 4M23 23l-1.5 4"/></g>`,
+            storm:
+              cloud(-4, "#a8b2c4") +
+              `<path d="M17 20l-4 6h4l-2 5 6-8h-4l2-3z" fill="#ffbf2e" stroke="#c98a00" stroke-width="1"/>`,
+            wind: `<g fill="none" stroke="#7d8aa3" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h16a4 4 0 1 0-4-4"/><path d="M4 18h21a3.5 3.5 0 1 1-3.5 3.5"/><path d="M4 24h10"/></g>`,
+          }[w];
+          return `<svg viewBox="0 0 32 32"${sz} aria-hidden="true">${art}</svg>`;
+        }
+
+        /* ---------- 3: pizza ---------- */
+        const TOPPINGS = [
+          {
+            name: "Mushrooms",
+            draw: (x, y) =>
+              `<path d="M${x - 6} ${y} a6 5 0 0 1 12 0z" fill="#c9a27a" stroke="#6b4a2b" stroke-width="1.2"/><rect x="${x - 2}" y="${y}" width="4" height="5" rx="1" fill="#e9d6bd" stroke="#6b4a2b" stroke-width="1"/>`,
+          },
+          {
+            name: "Pepperoni",
+            draw: (x, y) =>
+              `<circle cx="${x}" cy="${y}" r="7" fill="#c8372d" stroke="#8a1f19" stroke-width="1.2"/><circle cx="${x - 2}" cy="${y - 2}" r="1.3" fill="#8a1f19"/><circle cx="${x + 3}" cy="${y + 2}" r="1.1" fill="#8a1f19"/>`,
+          },
+          {
+            name: "Olives",
+            draw: (x, y) =>
+              `<circle cx="${x}" cy="${y}" r="4.5" fill="#2b2b33" /><circle cx="${x}" cy="${y}" r="1.8" fill="#e9c46a"/>`,
+          },
+          {
+            name: "Basil",
+            draw: (x, y, r) =>
+              `<path d="M${x} ${y - 6} q7 6 0 12 q-7 -6 0 -12z" fill="#2f9e44" stroke="#1d6b2d" stroke-width="1" transform="rotate(${r} ${x} ${y})"/>`,
+          },
+          {
+            name: "Peppers",
+            draw: (x, y, r) =>
+              `<path d="M${x - 6} ${y} a6 6 0 0 1 12 0" fill="none" stroke="#2fb34a" stroke-width="3" stroke-linecap="round" transform="rotate(${r} ${x} ${y})"/>`,
+          },
+          {
+            name: "Pineapple",
+            draw: (x, y, r) =>
+              `<path d="M${x - 5} ${y + 4} L${x} ${y - 5} L${x + 5} ${y + 4} Z" fill="#ffd43b" stroke="#c99a00" stroke-width="1.2" stroke-linejoin="round" transform="rotate(${r} ${x} ${y})"/>`,
+          },
+        ];
+        const picked = new Set();
+        const spots = TOPPINGS.map((_, ti) =>
+          Array.from({ length: 7 }, (_, k) => {
+            const a = (k / 7) * Math.PI * 2 + ti * 0.9;
+            const d = 22 + ((k * 37 + ti * 13) % 44);
+            return [
+              100 + Math.cos(a) * d,
+              100 + Math.sin(a) * d,
+              (k * 53 + ti * 31) % 360,
+            ];
+          }),
+        );
+        function drawPizza() {
+          const size = $("input[name=pizza-size]:checked")?.value || "Medium";
+          const scale = { Small: 0.74, Medium: 0.87, Large: 1 }[size];
+          let svg = `<g transform="translate(100 100) scale(${scale}) translate(-100 -100)">`;
+          svg += `<circle cx="100" cy="100" r="92" fill="#e9a958" stroke="#8a5a22" stroke-width="3"/>`;
+          svg += `<circle cx="100" cy="100" r="78" fill="#d9483b"/>`;
+          svg += `<path d="M100 26 C140 24 176 60 172 100 C176 142 138 176 100 172 C60 178 24 140 30 100 C24 62 60 22 100 26Z" fill="#ffd98a"/>`;
+          TOPPINGS.forEach((t, ti) => {
+            if (picked.has(t.name))
+              spots[ti].forEach(([x, y, r]) => (svg += t.draw(x, y, r)));
+          });
+          svg += `</g>`;
+          $("#pizza").innerHTML = svg;
+        }
+        const tops = $("#tops");
+        TOPPINGS.forEach((t) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "top-btn";
+          b.setAttribute("aria-pressed", "false");
+          b.innerHTML = `<svg viewBox="90 90 20 20" aria-hidden="true">${t.draw(100, 100, 20)}</svg><span>${t.name}</span>`;
+          b.addEventListener("click", () => {
+            if (picked.has(t.name)) {
+              picked.delete(t.name);
+            } else {
+              if (picked.size >= 3)
+                return nope(tops, "Three toppings max. Take one off first.");
+              picked.add(t.name);
+            }
+            b.setAttribute("aria-pressed", String(picked.has(t.name)));
+            drawPizza();
+            say(
+              picked.size === 3
+                ? `Three toppings: ${[...picked].join(", ")}. Add the pizza to the cart.`
+                : `Toppings: ${picked.size ? [...picked].join(", ") : "none"} (${picked.size} of 3).`,
+            );
+          });
+          tops.append(b);
+        });
+        $$("input[name=pizza-size]").forEach((r) =>
+          r.addEventListener("change", () => {
+            drawPizza();
+            say(`${r.value} pizza.`);
+          }),
+        );
+        drawPizza();
+
+        const cart = [];
+        function renderCart() {
+          const ul = $("#cart-list");
+          ul.innerHTML = cart.length
+            ? ""
+            : `<li class="empty">Nothing yet</li>`;
+          cart.forEach((c) =>
+            ul.insertAdjacentHTML(
+              "beforeend",
+              `<li><span>${escapeHtml(c.label)}</span><span>$${c.price}</span></li>`,
+            ),
+          );
+          const total = `$${cart.reduce((s, c) => s + c.price, 0)}`;
+          $("#cart-total").textContent = total;
+          // Named with what is in it, so a snapshot of the controls shows it.
+          $(".cart").setAttribute(
+            "aria-label",
+            cart.length
+              ? `Cart: ${cart.map((c) => c.label).join("; ")}. Total ${total}`
+              : "Cart: empty",
+          );
+        }
+        $("#add-pizza").addEventListener("click", () => {
+          const size = $("input[name=pizza-size]:checked")?.value;
+          if (cart.some((c) => c.kind === "pizza"))
+            return nope(
+              null,
+              "There’s already a pizza in the cart. Add a lemonade, then check out.",
+            );
+          if (size !== "Large")
+            return nope(
+              $("#pizza").parentElement,
+              `That’s a ${size.toLowerCase()} pizza. The order says large.`,
+            );
+          if (picked.size !== 3)
+            return nope(
+              tops,
+              `The pizza has ${picked.size} topping${picked.size === 1 ? "" : "s"}. It needs exactly three.`,
+            );
+          cart.push({
+            kind: "pizza",
+            label: `Large pizza: ${[...picked].join(", ")}`,
+            price: 16 + 3,
+          });
+          renderCart();
+          say(
+            cart.some((c) => c.kind === "lemonade")
+              ? "Pizza’s in the cart. Now check out."
+              : "Pizza’s in the cart. Add a lemonade next.",
+          );
+        });
+        $("#add-lemonade").addEventListener("click", () => {
+          if (cart.some((c) => c.kind === "lemonade"))
+            return nope(null, "One lemonade is plenty. Time to check out.");
+          cart.push({ kind: "lemonade", label: "Lemonade", price: 3 });
+          renderCart();
+          say(
+            cart.some((c) => c.kind === "pizza")
+              ? "Lemonade added. Now check out."
+              : "Lemonade added. The pizza still needs to go in the cart.",
+          );
+        });
+        $("#checkout").addEventListener("click", () => {
+          if (!cart.some((c) => c.kind === "pizza"))
+            return nope(
+              $(".cart"),
+              "The cart needs a large pizza with three toppings first.",
+            );
+          if (!cart.some((c) => c.kind === "lemonade"))
+            return nope($(".cart"), "Don’t forget the lemonade.");
+          const order = 100 + rand(900);
+          const total = cart.reduce((s, c) => s + c.price, 0);
+          const box = document.createElement("div");
+          box.innerHTML = `<div class="scooter-lane">${scooterSvg()}</div><div class="ticket"><div class="stub">ORDER #${order}</div><div class="main"><h3>On its way (not really)</h3><p>${escapeHtml(cart[0].kind === "pizza" ? cart[0].label : cart[1].label)} + lemonade</p><p>Total $${total}</p></div></div>`;
+          finishStation(
+            2,
+            "done",
+            box,
+            `Checked out: order #${order}, $${total}.`,
+          );
+        });
+        function scooterSvg() {
+          return `<svg class="scooter" viewBox="0 0 110 60" aria-hidden="true"><g stroke="#211c2e" stroke-width="2.5" stroke-linejoin="round"><rect x="8" y="10" width="34" height="24" rx="4" fill="#ff6a48"/><path d="M14 22h22" stroke="#fff"/><path d="M42 40 H80 L88 18 H96" fill="none"/><path d="M40 40 C40 30 50 28 58 30 L70 30 L66 40Z" fill="#12b3a3"/><circle cx="26" cy="46" r="9" fill="#fff"/><circle cx="84" cy="46" r="9" fill="#fff"/><circle cx="62" cy="16" r="7" fill="#ffbf2e"/></g><circle cx="26" cy="46" r="3" fill="#211c2e"/><circle cx="84" cy="46" r="3" fill="#211c2e"/></svg>`;
+        }
+
+        /* ---------- 4: sort the mail ---------- */
+        const LETTERS = [
+          {
+            from: "Mom",
+            text: "Are you free for dinner on Sunday?",
+            tray: "Reply",
+            why: "Mom is asking a question, so that one goes in Reply.",
+          },
+          {
+            from: "City Power",
+            text: "Your bill: $42.10, due Friday",
+            tray: "Pay",
+            why: "That’s a bill, so it goes in Pay.",
+          },
+          {
+            from: "Plant Club",
+            text: "This week: 7 ferns that forgive you",
+            tray: "Later",
+            why: "That’s a newsletter, not a question or a bill, so it goes in Later.",
+          },
+          {
+            from: "Dana",
+            text: "Can you send me the slides?",
+            tray: "Reply",
+            why: "Dana is asking a question, so that one goes in Reply.",
+          },
+        ];
+        const TRAYS = [
+          { name: "Reply", hint: "questions" },
+          { name: "Pay", hint: "bills" },
+          { name: "Later", hint: "the rest" },
+        ];
+        const lettersEl = $("#letters");
+        const traysEl = $("#trays");
+        let held = null;
+        let sorted = 0;
+        TRAYS.forEach((t) => {
+          const el = document.createElement("div");
+          el.className = "tray";
+          el.dataset.tray = t.name;
+          el.setAttribute("role", "button");
+          el.setAttribute("tabindex", "0");
+          el.setAttribute("aria-label", `${t.name} tray`);
+          el.innerHTML = `<div class="tray-label" aria-hidden="true">${t.name}<i>${t.hint}</i></div>`;
+          el.addEventListener("click", () => dropInto(el));
+          el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              dropInto(el);
+            }
+          });
+          traysEl.append(el);
+        });
+        LETTERS.forEach((l, i) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "letter";
+          b.dataset.i = i;
+          b.setAttribute("aria-label", `Email from ${l.from}: ${l.text}`);
+          b.setAttribute("aria-pressed", "false");
+          b.innerHTML = `<b>${escapeHtml(l.from)}</b>${escapeHtml(l.text)}`;
+          lettersEl.append(b);
+          wireDrag(b);
+        });
+        function hold(b) {
+          $$(".letter", lettersEl).forEach((x) =>
+            x.setAttribute("aria-pressed", String(x === b)),
+          );
+          held = b;
+          $$(".tray").forEach((t) => t.classList.toggle("ready", !!b));
+        }
+        function dropInto(trayEl, letter = held) {
+          if (!letter) return nope(trayEl, "Drag an email onto a tray.");
+          const l = LETTERS[letter.dataset.i];
+          if (l.tray !== trayEl.dataset.tray) {
+            hold(null);
+            return nope(trayEl, `Not quite. ${l.why}`);
+          }
+          hold(null);
+          letter.disabled = true;
+          letter.setAttribute("aria-pressed", "false");
+          letter.setAttribute(
+            "aria-label",
+            `${letter.getAttribute("aria-label")} (in ${l.tray})`,
+          );
+          trayEl.append(letter);
+          sorted++;
+          if (sorted === LETTERS.length) {
+            const s = document.createElement("div");
+            s.className = "ticket";
+            s.innerHTML = `<div class="stub">INBOX 0</div><div class="main"><h3>All sorted</h3><p>2 to reply to, 1 to pay, 1 for later.</p></div>`;
+            // Leave the sorted trays on show beneath the summary.
+            finishStation(
+              3,
+              "done",
+              s,
+              "Inbox sorted: 2 in Reply, 1 in Pay, 1 in Later.",
+            );
+            const result = $("#station-4 .result");
+            const trays = traysEl.cloneNode(true);
+            trays.setAttribute("aria-hidden", "true");
+            trays.style.marginTop = "12px";
+            $$(".tray", trays).forEach((t) => {
+              t.removeAttribute("role");
+              t.removeAttribute("tabindex");
+              t.classList.remove("ready");
+              t.style.cursor = "default";
+            });
+            result.append(trays);
+          } else {
+            say(`${l.from} → ${l.tray}. ${LETTERS.length - sorted} to go.`);
+          }
+        }
+        function wireDrag(b) {
+          let start = null,
+            ghost = null;
+          b.addEventListener("pointerdown", (e) => {
+            if (b.disabled || e.button !== 0) return;
+            start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+            try {
+              b.setPointerCapture(e.pointerId);
+            } catch {}
+          });
+          b.addEventListener("pointermove", (e) => {
+            if (!start) return;
+            if (
+              !ghost &&
+              Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4
+            ) {
+              const r = b.getBoundingClientRect();
+              ghost = b.cloneNode(true);
+              ghost.classList.add("dragging");
+              ghost.setAttribute("aria-hidden", "true");
+              ghost.style.width = r.width + "px";
+              ghost.dataset.dx = start.x - r.left;
+              ghost.dataset.dy = start.y - r.top;
+              document.body.append(ghost);
+              b.classList.add("placeholder");
+              hold(b);
+            }
+            if (ghost) {
+              ghost.style.left = e.clientX - ghost.dataset.dx + "px";
+              ghost.style.top = e.clientY - ghost.dataset.dy + "px";
+              const over = trayAt(e.clientX, e.clientY);
+              $$(".tray").forEach((t) =>
+                t.classList.toggle("over", t === over),
+              );
+            }
+          });
+          const end = (e, cancelled) => {
+            if (!start) return;
+            const wasDrag = !!ghost;
+            start = null;
+            if (ghost) {
+              ghost.remove();
+              ghost = null;
+              b.classList.remove("placeholder");
+            }
+            $$(".tray").forEach((t) => t.classList.remove("over"));
+            if (cancelled) return hold(null);
+            if (wasDrag) {
+              const over = trayAt(e.clientX, e.clientY);
+              if (over) dropInto(over, b);
+              else {
+                hold(null);
+                say("Drop it right on a tray: Reply, Pay or Later.");
+              }
+            } else {
+              hold(held === b ? null : b);
+              if (held)
+                say(
+                  `Holding ${LETTERS[b.dataset.i].from}’s email. Now drop it on a tray.`,
+                );
+            }
+          };
+          b.addEventListener("pointerup", (e) => end(e, false));
+          b.addEventListener("pointercancel", (e) => end(e, true));
+          // Keyboard: Enter or Space picks it up, then a tray takes it.
+          b.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              hold(held === b ? null : b);
+            }
+          });
+        }
+        function trayAt(x, y) {
+          return (
+            $$(".tray", traysEl).find((t) => {
+              const r = t.getBoundingClientRect();
+              return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+            }) || null
+          );
+        }
+
+        /* ---------- 5: safe ---------- */
+        const code = String(1000 + rand(9000)).replace(/0/g, () =>
+          String(1 + rand(9)),
+        );
+        $("#code-text").textContent = code.split("").join(" ");
+        const PRIZES = [
+          {
+            name: "a rubber duck wearing a tiny crown",
+            art: `<circle cx="50" cy="38" r="16" fill="#ffd43b" stroke="#211c2e" stroke-width="3"/><path d="M20 62 C20 48 36 46 50 52 C64 44 82 50 80 64 C78 80 26 82 20 62Z" fill="#ffd43b" stroke="#211c2e" stroke-width="3"/><path d="M64 38 l12 2 -12 4z" fill="#ff8a3d" stroke="#211c2e" stroke-width="2"/><circle cx="55" cy="34" r="2.5" fill="#211c2e"/><path d="M38 22 l4-10 6 7 4-9 4 9 6-7 2 10z" fill="#ffbf2e" stroke="#211c2e" stroke-width="2.5" stroke-linejoin="round"/>`,
+          },
+          {
+            name: "a jar of exactly 1,000 buttons",
+            art: `<rect x="28" y="22" width="44" height="60" rx="10" fill="#cfe9ff" stroke="#211c2e" stroke-width="3"/><rect x="32" y="14" width="36" height="10" rx="3" fill="#ff6a48" stroke="#211c2e" stroke-width="3"/>${[
+              [40, 40, "#ff74b0"],
+              [56, 46, "#12b3a3"],
+              [44, 58, "#ffbf2e"],
+              [60, 64, "#8a6cf5"],
+              [40, 72, "#ff6a48"],
+              [58, 30, "#3fa2ff"],
+            ]
+              .map(
+                ([x, y, c]) =>
+                  `<circle cx="${x}" cy="${y}" r="6" fill="${c}" stroke="#211c2e" stroke-width="2"/>`,
+              )
+              .join("")}`,
+          },
+          {
+            name: "a treasure map to the best sandwich in town",
+            art: `<path d="M14 24 L36 16 L62 24 L86 16 L86 76 L62 84 L36 76 L14 84Z" fill="#f6e7c1" stroke="#211c2e" stroke-width="3" stroke-linejoin="round"/><path d="M26 66 C36 50 48 66 58 48 S72 40 74 34" fill="none" stroke="#ff6a48" stroke-width="3" stroke-dasharray="5 5"/><path d="M68 28 l10 10 M78 28 l-10 10" stroke="#211c2e" stroke-width="4" stroke-linecap="round"/>`,
+          },
+          {
+            name: "a very small trophy for trying your best",
+            art: `<path d="M34 18 H66 V40 C66 54 58 60 50 60 C42 60 34 54 34 40Z" fill="#ffbf2e" stroke="#211c2e" stroke-width="3"/><path d="M34 24 H22 C22 40 30 44 36 44 M66 24 H78 C78 40 70 44 64 44" fill="none" stroke="#211c2e" stroke-width="3"/><rect x="44" y="60" width="12" height="12" fill="#ffbf2e" stroke="#211c2e" stroke-width="3"/><rect x="32" y="72" width="36" height="10" rx="2" fill="#8a6cf5" stroke="#211c2e" stroke-width="3"/>`,
+          },
+        ];
+        const prize = PRIZES[rand(PRIZES.length)];
+        $("#safe-inside").innerHTML =
+          `<div><svg viewBox="0 0 100 100">${prize.art}</svg><div style="font-size:12px;margin-top:4px">${prize.name}</div></div>`;
+        let entry = "";
+        const screen = $("#screen");
+        function showEntry(wrong) {
+          screen.value = entry;
+          screen.placeholder = wrong ? "NOPE" : "____";
+          screen.classList.toggle("wrong", !!wrong);
+        }
+        screen.addEventListener("input", () => {
+          entry = screen.value.replace(/\D/g, "").slice(0, 4);
+          showEntry();
+        });
+        screen.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") pressKey("Open");
+        });
+        const keys = $("#keys");
+        [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "Clear",
+          "0",
+          "Open",
+        ].forEach((k) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = k;
+          b.className =
+            "key" + (k.length > 1 ? " wide" : "") + (k === "Open" ? " go" : "");
+          b.addEventListener("click", () => pressKey(k));
+          keys.append(b);
+        });
+        function pressKey(k) {
+          if (state.results[4] !== "todo") return;
+          if (k === "Clear") {
+            entry = "";
+            showEntry();
+            return say("Keypad cleared.");
+          }
+          if (k === "Open") {
+            if (entry.length < 4)
+              return nope(
+                $("#safe"),
+                `The code has 4 digits. So far: ${entry || "none"}.`,
+              );
+            if (entry !== code) {
+              const tried = entry;
+              entry = "";
+              showEntry(true);
+              setTimeout(() => showEntry(), 900);
+              return nope(
+                $("#safe"),
+                `${tried} isn’t it. The code is in the P.S. at the bottom of the note.`,
+              );
+            }
+            screen.value = "OPEN";
+            // The safe moves into the result, out of reach, and its door
+            // swings open there.
+            const safe = $("#safe");
+            safe.inert = true;
+            safe.setAttribute("aria-hidden", "true");
+            const s = document.createElement("div");
+            s.className = "opened";
+            const ticket = document.createElement("div");
+            ticket.className = "ticket";
+            ticket.innerHTML = `<div class="stub">OPENED</div><div class="main"><h3>Inside the safe</h3><p>${prize.name[0].toUpperCase() + prize.name.slice(1)}.</p></div>`;
+            s.append(safe, ticket);
+            finishStation(
+              4,
+              "done",
+              s,
+              `The safe is open! Inside: ${prize.name}.`,
+            );
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => safe.classList.add("open")),
+            );
+            return;
+          }
+          if (entry.length >= 4)
+            return nope(
+              $("#safe"),
+              "That’s four digits. Press Open, or Clear to start over.",
+            );
+          entry += k;
+          showEntry();
+          say(`Code so far: ${entry}`);
+        }
+        $("#note").addEventListener("scroll", (e) => {
+          const n = e.currentTarget;
+          if (n.scrollTop + n.clientHeight >= n.scrollHeight - 8)
+            $("#scroll-hint").textContent = "Found it ✓";
+        });
+
+        /* ---------- 6: word ---------- */
+        const ANSWER = "CLICK";
+        const TILE_ORDER = ["K", "C", "I", "L", "C"];
+        const slots = $("#slots"),
+          tiles = $("#tiles");
+        let spelled = [];
+        function renderSlots(right) {
+          slots.innerHTML = "";
+          for (let i = 0; i < ANSWER.length; i++) {
+            const s = document.createElement("div");
+            s.className = "slot" + (spelled[i] ? " filled" : "");
+            s.textContent = spelled[i]?.letter || "";
+            slots.append(s);
+          }
+          slots.setAttribute(
+            "aria-label",
+            `Your word: ${spelled.map((x) => x.letter).join("") || "empty"}`,
+          );
+          slots.classList.toggle("right", !!right);
+        }
+        TILE_ORDER.forEach((ch) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "tile";
+          b.textContent = ch;
+          b.setAttribute("aria-label", `Letter ${ch}`);
+          b.addEventListener("click", () => pressTile(b));
+          tiles.append(b);
+        });
+        function pressTile(b) {
+          if (state.results[5] !== "todo" || b.disabled) return;
+          spelled.push({ letter: b.textContent, tile: b });
+          b.disabled = true;
+          b.setAttribute("aria-label", `Letter ${b.textContent} (used)`);
+          renderSlots();
+          const word = spelled.map((x) => x.letter).join("");
+          if (word.length < ANSWER.length) return say(`So far: ${word}`);
+          if (word === ANSWER) {
+            renderSlots(true);
+            const s = document.createElement("div");
+            s.className = "word";
+            s.innerHTML = `<div class="slots right" aria-hidden="true">${[...ANSWER].map((c) => `<div class="slot">${c}</div>`).join("")}</div>`;
+            finishStation(5, "done", s, "CLICK! Puzzle solved.");
+            return;
+          }
+          $("#slots").classList.remove("wrong");
+          void slots.offsetWidth;
+          slots.classList.add("wrong");
+          say(`${word} isn’t a word. Letters cleared, try again.`, true);
+          setTimeout(clearWord, 500);
+        }
+        function clearWord() {
+          spelled.forEach((x) => {
+            x.tile.disabled = false;
+            x.tile.setAttribute("aria-label", `Letter ${x.letter}`);
+          });
+          spelled = [];
+          renderSlots();
+        }
+        $("#word-clear").addEventListener("click", () => {
+          clearWord();
+          say("Letters cleared.");
+        });
+        renderSlots();
+
+        // Typing works too: digits on the keypad, letters on the tiles.
+        document.addEventListener("keydown", (e) => {
+          if (
+            e.target.closest("input, select, textarea") ||
+            e.metaKey ||
+            e.ctrlKey ||
+            e.altKey
+          )
+            return;
+          if (state.current === 4 && /^[0-9]$/.test(e.key)) pressKey(e.key);
+          else if (
+            state.current === 4 &&
+            e.key === "Enter" &&
+            !e.target.closest("button")
+          )
+            pressKey("Open");
+          else if (state.current === 5 && /^[a-z]$/i.test(e.key)) {
+            const t = $$(".tile", tiles).find(
+              (x) => !x.disabled && x.textContent === e.key.toUpperCase(),
+            );
+            if (t) pressTile(t);
+          }
+        });
+
+        /* ---------- Finish ---------- */
+        function showFinish() {
+          const f = $("#finish");
+          const secs = Math.max(
+            1,
+            Math.round(
+              ((state.finishedAt || Date.now()) -
+                (state.startedAt || Date.now())) /
+                1000,
+            ),
+          );
+          const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+          const done = state.results.filter((r) => r === "done").length;
+          $("#finish-line").textContent =
+            done === 6
+              ? `All six stations in ${time}. Not bad for a mouse with no hands.`
+              : `${done} of 6 stations done in ${time}.`;
+          $("#cert").innerHTML = STATIONS.map(
+            (s, i) =>
+              `<span class="${state.results[i] === "done" ? "ok" : ""}">${state.results[i] === "done" ? "✓" : "–"} ${s.name}</span>`,
+          ).join("");
+          f.hidden = false;
+        }
+        $("#ring").addEventListener("click", () => {
+          const bell = $("#bell");
+          bell.classList.remove("ring");
+          void bell.getBoundingClientRect();
+          bell.classList.add("ring");
+          rain();
+          $("#ring").textContent = "Ring it again";
+          $("#h-finish").textContent = "Ding! Workout complete";
+          document.title = "Browser Gym · complete";
+          say("Ding ding ding! That’s the whole gym. Nicely done.");
+        });
+
+        /* ---------- Confetti ---------- */
+        const canvas = $("#confetti"),
+          ctx = canvas.getContext("2d");
+        let bits = [],
+          running = false;
+        const COLORS = [
+          "#ff6a48",
+          "#ffbf2e",
+          "#12b3a3",
+          "#8a6cf5",
+          "#3fa2ff",
+          "#ff74b0",
+        ];
+        function size() {
+          canvas.width = innerWidth * devicePixelRatio;
+          canvas.height = innerHeight * devicePixelRatio;
+        }
+        addEventListener("resize", size);
+        size();
+        function spawn(x, y, n, spread) {
+          for (let i = 0; i < n; i++) {
+            const a = -Math.PI / 2 + (Math.random() - 0.5) * spread;
+            const v = 6 + Math.random() * 7;
+            bits.push({
+              x,
+              y,
+              vx: Math.cos(a) * v,
+              vy: Math.sin(a) * v,
+              r: Math.random() * 6,
+              vr: (Math.random() - 0.5) * 0.4,
+              w: 6 + Math.random() * 6,
+              h: 4 + Math.random() * 4,
+              c: COLORS[rand(COLORS.length)],
+              life: 0,
+            });
+          }
+          if (!running) {
+            running = true;
+            requestAnimationFrame(tick);
+          }
+        }
+        function tick() {
+          ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+          ctx.clearRect(0, 0, innerWidth, innerHeight);
+          bits = bits.filter((b) => b.life < 220 && b.y < innerHeight + 40);
+          for (const b of bits) {
+            b.life++;
+            b.vy += 0.22;
+            b.vx *= 0.99;
+            b.x += b.vx;
+            b.y += b.vy;
+            b.r += b.vr;
+            ctx.save();
+            ctx.translate(b.x, b.y);
+            ctx.rotate(b.r);
+            ctx.fillStyle = b.c;
+            ctx.fillRect(
+              -b.w / 2,
+              (-b.h / 2) * Math.abs(Math.cos(b.life / 6)),
+              b.w,
+              b.h * Math.abs(Math.cos(b.life / 6)) + 0.5,
+            );
+            ctx.restore();
+          }
+          if (bits.length) requestAnimationFrame(tick);
+          else {
+            running = false;
+            ctx.clearRect(0, 0, innerWidth, innerHeight);
+          }
+        }
+        function burst(el, n) {
+          if (reduced) return;
+          const r = el.getBoundingClientRect();
+          spawn(r.right - 60, Math.max(r.top, 120), n, Math.PI * 0.9);
+        }
+        function rain() {
+          if (reduced) return;
+          for (let k = 0; k < 6; k++)
+            setTimeout(
+              () =>
+                spawn(
+                  innerWidth * (0.1 + 0.16 * k),
+                  innerHeight * 0.9,
+                  40,
+                  Math.PI * 0.5,
+                ),
+              k * 120,
+            );
+        }
+
+        function escapeHtml(s) {
+          return s.replace(
+            /[&<>"]/g,
+            (c) =>
+              ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+          );
+        }
+
+        render();
+      })();
+    </script>
+  </body>
+</html>

@@ -107,6 +107,33 @@ describe("starting a chat from a new chat's tab", () => {
   });
 });
 
+describe("a second press before the first has rendered", () => {
+  // Help's box makes a draft for each press, so the two name different drafts.
+  it("starts one chat from the tab", async () => {
+    let drafts: ReturnType<typeof useDrafts> | undefined;
+    const { store } = renderWithProviders(
+      <Drafts
+        onDrafts={(current) => {
+          drafts = current;
+        }}
+      />,
+    );
+    const before = calls.create.mock.calls.length;
+    for (const words of ["Plan the trip", "Plan the trip"]) {
+      const id = store.set(makeNewChatDraftAtom, { tabId: TAB.id, words });
+      drafts?.startChat(id, { modelURI: MODEL, prompt: words }, TAB.id);
+    }
+
+    await waitFor(() => {
+      expect(calls.create.mock.calls.length).toBeGreaterThan(before);
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(calls.create.mock.calls.length - before).toBe(1);
+  });
+});
+
 describe("starting a chat from a draft read back with what it names", () => {
   it("sends its links with the message", async () => {
     let drafts: ReturnType<typeof useDrafts> | undefined;

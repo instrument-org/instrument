@@ -25,7 +25,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import ms from "ms";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { finishBeforeLeaving } from "@/client/lib/before-leaving";
 import { logger } from "@/client/lib/logger";
 import { toast } from "@/client/lib/toast";
@@ -133,6 +133,10 @@ export function useDrafts({
   const [startingIds, setStartingIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  // The tabs a chat is starting from, known at once: `startingIds` reaches
+  // the next press only after a render, and a box that makes a draft per
+  // press (Help's) names a new draft each time.
+  const startingFrom = useRef(new Set<string>());
   // The drafts thrown away whose Undo is still on offer: out of Drafts, but
   // not deleted until the offer goes.
   const [discardingIds, setDiscardingIds] = useState<ReadonlySet<string>>(
@@ -287,9 +291,15 @@ export function useDrafts({
     // Read from the store rather than this render: a new chat's draft can be
     // made in the same press that sends it.
     const draft = store.get(draftsAtom).find((entry) => entry.id === id);
-    if (!draft || !isOpen || startingIds.has(id)) {
+    if (
+      !draft ||
+      !isOpen ||
+      startingIds.has(id) ||
+      startingFrom.current.has(sentFrom)
+    ) {
       return;
     }
+    startingFrom.current.add(sentFrom);
     // Read at the press, while the draft's window and what its band has up
     // are still there to read; the window changes under it at once.
     // With the chips it showed, for the transcript to draw.
@@ -335,6 +345,7 @@ export function useDrafts({
         );
       } catch (error) {
         opened();
+        startingFrom.current.delete(sentFrom);
         setStartingIds((current) => withoutId(current, id));
         toast.error("Couldn’t start the chat", { cause: error });
         return;
@@ -417,6 +428,7 @@ export function useDrafts({
         void trashIfEmpty(chatId, sessionId);
       }
       opened();
+      startingFrom.current.delete(sentFrom);
       setStartingIds((current) => withoutId(current, id));
       if (failed) {
         return;

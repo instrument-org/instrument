@@ -131,7 +131,9 @@ export const COST_STUDY_EVALS = [
       "My partner and I are going to Lisbon for four days in March. Plan it out: which neighborhood to stay in, a day-by-day plan with a mix of sights and food, rough costs, and how to get from the airport. Make it a page.",
   }),
   chatCase({
-    assertions: [deliveredAPage],
+    // "A one-page brief" is a page, a PDF, a document or Markdown, as the
+    // agent reads it.
+    assertions: [delivered(/\.(html?|pdf|docx|md)$/i, "a brief")],
     name: "research-brief",
     prompt:
       "I'm thinking about replacing our gas furnace with a heat pump. We live outside Minneapolis. Research whether cold-climate heat pumps actually work here, what they cost installed, and what rebates exist right now, and give me a one-page brief with sources.",

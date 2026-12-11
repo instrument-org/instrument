@@ -15,8 +15,6 @@ import { projectWellCommand } from "@/shared/project-wells";
 import {
   createProject,
   type DeviceId,
-  catalogEntryForApp,
-  listApps,
   listProjects,
   listServicesToSetUp,
   openSyncedStore,
@@ -24,7 +22,7 @@ import {
   type SyncedStore,
   updateProject,
 } from "@instrument-org/workspace/electron";
-import { app as electronApp } from "electron";
+import { app } from "electron";
 import path from "node:path";
 import { ulid } from "ulid";
 
@@ -170,10 +168,7 @@ async function make(
     show: boolean;
   },
 ): Promise<void> {
-  const groups = groupsForPicks({
-    connected: await connectedServices(),
-    toSetUp: await listServicesToSetUp(),
-  });
+  const groups = groupsForPicks({ toSetUp: await listServicesToSetUp() });
   const project = await projectFor(previous?.project, groups, refresh);
   changeProjectWells(projectWellCommand("pin", { id: project }));
   const replacing = previous?.drafts ?? [];
@@ -291,7 +286,7 @@ async function placeAndInstruct(
     await placeDemos({
       demos,
       pagesDir: gettingStartedPagesDir({
-        isPackaged: electronApp.isPackaged,
+        isPackaged: app.isPackaged,
         resourcesPath: process.resourcesPath,
         unpackaged: UNPACKAGED_PAGES_DIR,
       }),
@@ -303,18 +298,6 @@ async function placeAndInstruct(
     });
   }
   return GETTING_STARTED.instructions(groups);
-}
-
-/** The directory services of the workspace's apps that connected, on any computer. */
-async function connectedServices(): Promise<string[]> {
-  const { apps } = await listApps();
-  return apps.flatMap((app) => {
-    if (app.neverConnected === true) {
-      return [];
-    }
-    const entry = catalogEntryForApp(app.slug, app.manifest);
-    return entry === undefined ? [] : [entry.slug];
-  });
 }
 
 /** The drafts once main has read the folder. */

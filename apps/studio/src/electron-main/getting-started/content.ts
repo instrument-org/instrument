@@ -5,10 +5,7 @@
  *
  * Groups are made in this order, top to bottom in the project's well. A
  * group with `when: "toSetUp"` is made only while this computer's To set up
- * list has something on it. Of the groups with `services`, only the first
- * whose services meet a pick or a connected app is made (directory slugs,
- * as in `packages/directory/services/`); none, and none of them is. A group
- * with a `demo` puts that demo's files in the project's folder
+ * list has something on it. A group with a `demo` puts that demo's files in the project's folder
  * (`demos.ts`), and `AGENTS.md` points its chats at the demo's steps.
  */
 
@@ -21,8 +18,6 @@ export interface GettingStartedGroup {
   demo?: GettingStartedDemo;
   /** The tab group's name in the sidebar. */
   name: string;
-  /** Made only when one of these services was picked or is connected; the first such group wins. */
-  services?: readonly string[];
   /** Made only while the To set up list has something on it. */
   when?: "toSetUp";
   /** The request waiting in the group's draft, unsent. */
@@ -43,30 +38,6 @@ export const GETTING_STARTED = {
       demo: "instrument-tour",
       name: "A tour of Instrument",
       words: "Show me around Instrument.",
-    },
-    {
-      name: "What needs a reply today",
-      services: ["gmail", "slack"],
-      words:
-        "Who am I keeping waiting? Find the messages I owe a reply and draft a one-line answer to each, oldest first.",
-    },
-    {
-      name: "Plan my week",
-      services: ["google-calendar", "apple-calendar", "fantastical"],
-      words:
-        "Find the most crowded day on my calendar this week and tell me what I could move to make it lighter.",
-    },
-    {
-      name: "What’s assigned to me",
-      services: ["linear"],
-      words:
-        "What’s assigned to me in Linear, and which one should I do first?",
-    },
-    {
-      name: "Find my to-dos in my notes",
-      services: ["apple-notes", "notion"],
-      words:
-        "Dig up the to-dos I wrote in my notes and never finished, stalest first.",
     },
     {
       demo: "browser-gym",

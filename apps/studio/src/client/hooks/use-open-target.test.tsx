@@ -290,6 +290,29 @@ describe("a link's menu in a window with tabs", () => {
     },
   );
 
+  // A reply links a tab group by its address; the group is gone to where it
+  // is, so a menu row for a new tab or split would only do the same.
+  it("offers a tab group's link no place to open in but the group itself", async () => {
+    const href = "/tab-groups/group:16ba7deb-c828-4884-85a7-0ae62b8065bf";
+    const link = menuOf({ href, kind: "screen" }, { isLink: true });
+    link.onContextMenu({
+      ...rightClick,
+      currentTarget: { textContent: "Business" },
+    } as unknown as React.MouseEvent);
+    await waitFor(() => {
+      expect(menuRows()).toBeDefined();
+    });
+    expect(menuRows()).toEqual(["Add Link to Bookmarks…", "Copy Link"]);
+    link.onClick({
+      altKey: false,
+      ctrlKey: false,
+      metaKey: true,
+      preventDefault: vi.fn(),
+      shiftKey: false,
+    } as unknown as React.MouseEvent);
+    expect(openScreen).toHaveBeenCalledWith(href);
+  });
+
   it.each([
     ["Open in Split", "split"],
     ["Open in New Tab", "newTab"],

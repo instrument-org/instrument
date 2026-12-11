@@ -15,7 +15,10 @@ import { GroupTabContext } from "@/client/components/window/group-tab";
 import { useShowRightClickMenu } from "@/client/components/window/right-click-menu";
 import { segmentsOf } from "@/client/components/window/host-path";
 import { fileInfoAtAtom, lookAtAtom } from "@/client/components/window/look-at";
-import { chatOfHref } from "@/client/components/window/window-href";
+import {
+  chatOfHref,
+  matchScreen,
+} from "@/client/components/window/window-href";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import {
   copyableOf,
@@ -811,6 +814,18 @@ function useDestinationsFor(): (
         appWindow.openScreen(href);
       },
     };
+    // A tab group or a tab is no screen: the window brings it up where it
+    // is (`openLinkAddress`), so it has no new tab, window, split or group
+    // to open in.
+    const { kind } = matchScreen(href);
+    if (kind === "tabGroup" || kind === "windowTab") {
+      return rowsOf("app", {
+        ...surface,
+        hasSplits: false,
+        hasTabs: false,
+        opensHere: true,
+      });
+    }
     Object.assign(
       runs,
       placeRuns((options) => {

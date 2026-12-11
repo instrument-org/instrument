@@ -419,6 +419,7 @@ export function BrowserExtensionButtons({
                   extension={extension}
                   key={extension.id}
                   onActivate={() => {
+                    setMenuOpen(false);
                     press(extension);
                   }}
                 />

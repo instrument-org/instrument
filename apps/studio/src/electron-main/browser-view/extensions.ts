@@ -487,18 +487,22 @@ export function runExtensionKeyFromWindow(
 }
 
 /**
- * An extension's command for the tab it was pressed in, or the one a person
- * is looking at when it was pressed in a window a page opened: an action's
+ * An extension's command for the tab it was pressed in, the tab up in the
+ * app window whose own controls it was pressed in, or the one a person is
+ * looking at when it was pressed in a window a page opened: an action's
  * command presses the extension's button in that tab's window, which opens
  * its popup or tells it it was clicked; any other reaches the extension's
  * `chrome.commands.onCommand` with the tab.
  */
 function runExtensionCommand(command: ExtensionCommand, from: WebContents) {
+  const pressedIn = BrowserWindow.fromWebContents(from);
+  const upInWindow = pressedIn
+    ? extensions?.getActiveTab(pressedIn)
+    : undefined;
   const tab = extensions?.getTabDetails(from)
     ? from
-    : currentTab && !currentTab.isDestroyed()
-      ? currentTab
-      : null;
+    : (upInWindow ??
+      (currentTab && !currentTab.isDestroyed() ? currentTab : null));
   log.info(
     `extension ${command.extensionId} command ${command.name} guest=${String(tab?.id)}`,
   );

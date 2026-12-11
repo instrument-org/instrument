@@ -22,6 +22,14 @@ const OpenRouterModelSchema = z.object({
   // later. Only our own gateway sends this; a user's OpenRouter key will not.
   instrument: z
     .object({
+      // Read loosely, so a value this client cannot read loses the limit
+      // rather than the list.
+      autoCompactTokenLimit: z
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .catch(undefined),
       efforts: z.array(z.string()).optional(),
       family: z.string().optional(),
       maker: z.string().optional(),

@@ -194,6 +194,30 @@ describe("parseOpenRouterModelsList", () => {
       }));
   }
 
+  it.each([
+    { expected: 250_000, limit: 250_000 },
+    { expected: undefined, limit: "soon" },
+  ])(
+    "reads $limit as a hosted model's compaction limit",
+    ({ expected, limit }) => {
+      const [claude] = parseOpenRouterModelsList({
+        config: ourConfig,
+        data: {
+          data: [
+            {
+              ...ourModel("claude", {
+                autoCompactTokenLimit: limit,
+                maker: "anthropic",
+              }),
+              context_length: 1_000_000,
+            },
+          ],
+        },
+      }).getOrThrow();
+      expect(claude?.autoCompactTokenLimit).toBe(expected);
+    },
+  );
+
   it("reads the prompt size a hosted model's price rises at", () => {
     const [auto] = parseOpenRouterModelsList({
       config: ourConfig,

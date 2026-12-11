@@ -18,6 +18,7 @@ interface OpenRouterShapedModel {
   created: number;
   id: string;
   instrument?: {
+    autoCompactTokenLimit?: number;
     efforts?: string[];
     family?: string;
     maker?: string;
@@ -87,6 +88,7 @@ export function mapOpenRouterShapedModel({
   const tagged = addHeuristicTags(
     {
       author,
+      autoCompactTokenLimit: model.instrument?.autoCompactTokenLimit,
       canonicalId,
       contextLength: model.context_length ?? undefined,
       family: model.instrument?.family,

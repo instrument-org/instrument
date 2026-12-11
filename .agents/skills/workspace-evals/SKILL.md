@@ -49,6 +49,8 @@ So the choice is yours to make per question, and yours to report: **say which mo
 
 **A Claude model runs through the Claude account, never through OpenRouter.** Point `APP_CLAUDE_CODE_PATH` at a signed-in Claude Code and name the model on that provider: `APP_CLAUDE_CODE_PATH=$HOME/.local/bin/claude pnpm eval run <cases> --model 'anthropic/claude-haiku-5.5?provider=claude-account&providerConfigId=claude-account' --paid`. That runs on the signed-in plan, through the same harness the app uses. Without the variable there is no `claude-account` config, and the run stops with `Provider config for claude-account not found`. Claude Code keeps what each run did outside the eval home: transcripts in a folder under `~/.claude/projects/` named for the eval home, and resume records in `~/.claude/instrument-sessions/`. The run deletes both once its report is written (`evals/lib/claude-account-leftovers.ts`); a run killed before then leaves them.
 
+A Claude account lists no price step, but Haiku 5.5 on the gateway and on an Anthropic key is billed higher from 100K prompt tokens, and a long chat there clears old tool results and rolls over to stay under it. So a run of Haiku on the Claude account alone takes that step (`INSTRUMENT_PRICE_STEP_OVERRIDE=100000`, shown as `Price step` in the plan), and its long jobs roll over where most people's do. Set the variable yourself to choose another step, or `0` for none.
+
 The harness prints what each model resolved to and records it as `resolvedModelId` in the run's `eval-case.json`, which matters for a `--paid` run against an OpenRouter `~author/<name>-latest` alias, since "latest" is not a build anyone can identify a month later.
 
 ## Results

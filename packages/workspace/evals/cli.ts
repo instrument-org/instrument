@@ -171,6 +171,27 @@ const models = (values.model ?? []).map((model) => {
   return modelURI.openRouter(model);
 });
 
+/**
+ * The prompt size from which Claude Haiku 5.5 is billed at the higher rate on
+ * the gateway and an Anthropic key, where a long chat clears old tool results
+ * and rolls over to stay under it. A Claude account lists no step, so a run of
+ * Haiku there alone takes this one, unless the run sets
+ * `INSTRUMENT_PRICE_STEP_OVERRIDE` itself (`0` for none): its long jobs then
+ * roll over where most people's do.
+ */
+const HOSTED_HAIKU_PRICE_STEP = 100_000;
+const priceStepDefaulted =
+  models.length > 0 &&
+  models.every(
+    (model) =>
+      model.startsWith(`${HOUSE_FLOOR}?`) &&
+      model.includes("provider=claude-account"),
+  ) &&
+  process.env.INSTRUMENT_PRICE_STEP_OVERRIDE === undefined;
+if (priceStepDefaulted) {
+  process.env.INSTRUMENT_PRICE_STEP_OVERRIDE = String(HOSTED_HAIKU_PRICE_STEP);
+}
+
 /** The house floor on the signed-in Claude account, spelled as `--model` takes it. */
 const houseFloorModel = `'${HOUSE_FLOOR}?provider=claude-account&providerConfigId=claude-account'`;
 
@@ -591,6 +612,11 @@ switch (subcommand) {
         `${c.dim}│${c.reset}  ${c.dim}Cost cap    :${c.reset} ${maxRunCostUSD > 0 ? `${formatCost(maxRunCostUSD)} per run` : "none"}`,
         `${c.dim}│${c.reset}  ${c.dim}Token cap   :${c.reset} ${tokenCapLabel()}`,
         `${c.dim}│${c.reset}  ${c.dim}Time cap    :${c.reset} ${maxRunSeconds > 0 ? `${maxRunSeconds}s per run` : "none"}`,
+        ...(priceStepDefaulted
+          ? [
+              `${c.dim}│${c.reset}  ${c.dim}Price step  :${c.reset} ${HOSTED_HAIKU_PRICE_STEP.toLocaleString("en-US")} tokens, as hosted Haiku`,
+            ]
+          : []),
         `${c.dim}├─────────────────────────────────────────────────────${c.reset}`,
         ...filteredEvals.map(
           (e) => `${c.dim}│${c.reset}  ${c.dim}-${c.reset} ${e.name}`,

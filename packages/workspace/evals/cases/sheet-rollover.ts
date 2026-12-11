@@ -15,9 +15,9 @@
  * with `cat`, twice, and the job became one script. The teardown writes the
  * server's sheet into `sheet-rollover-outcome.json`.
  *
- * Needs `INSTRUMENT_PRICE_STEP_OVERRIDE=100000` on the Claude account, which
- * lists no price step: Haiku 5.5's real step is 100K tokens, where every rate
- * goes up five times. The override sets that step; it does not lower one.
+ * Rolls over on the Claude account, which lists no price step, because a run
+ * of Haiku 5.5 there alone takes its real step, 100K tokens, where every rate
+ * goes up five times (`HOSTED_HAIKU_PRICE_STEP` in `evals/cli.ts`).
  *
  * Scored on the sheet, and measured on the context (`lib/context-cycles.ts`):
  * rollovers and clearings, the room each cycle had, what the agent did first

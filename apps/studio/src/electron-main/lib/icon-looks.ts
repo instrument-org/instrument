@@ -50,13 +50,15 @@ type IconLooks = z.output<typeof IconLooksSchema>;
  */
 
 const KEPT_FILE = "icon-looks.json";
+const KEPT_VERSION = 2;
 
 const KeptSchema = z.object({
   looks: z.record(
     z.string(),
     z.object({ digest: z.string(), look: IconLookSchema }),
   ),
-  version: z.literal(1),
+  /** Raised when what a look measures changes, so a kept one is measured again. */
+  version: z.literal(KEPT_VERSION),
 });
 type Kept = z.output<typeof KeptSchema>["looks"];
 
@@ -119,7 +121,7 @@ function saveSoon() {
       try {
         await fs.writeFile(
           temporary,
-          JSON.stringify({ looks, version: 1 } satisfies z.input<
+          JSON.stringify({ looks, version: KEPT_VERSION } satisfies z.input<
             typeof KeptSchema
           >),
         );

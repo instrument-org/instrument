@@ -9,7 +9,13 @@ export type IconInk = {
   height: number;
   /** Share of the ink light enough to read on a dark plate. */
   light: number;
-  /** Ink over the box's area: about 1 for a square, 0.94 for a Mac app's squircle, 0.79 for a circle, less for a glyph. */
+  /**
+   * The ink's outline over the box's area: about 1 for a square, 0.94 for a
+   * Mac app's squircle, 0.79 for a circle, less for a glyph. A hole the ink
+   * closes all the way around counts as ink where the ink is mostly tile
+   * (`TILE_INK_SHARE`), so a tile with its logo cut through it (Trello's
+   * board) measures as the tile.
+   */
   solidity: number;
   width: number;
   x: number;
@@ -136,11 +142,62 @@ export function inkOf({ data, height, width }: Pixels): IconInk | undefined {
   return {
     height: round(inkHeight / height),
     light: round(lit / inked),
-    solidity: round(inked / (inkWidth * inkHeight)),
+    solidity: round(
+      outlined(inked, enclosedHoles({ data, height, width }, inked)) /
+        (inkWidth * inkHeight),
+    ),
     width: round(inkWidth / width),
     x: round(left / width),
     y: round(top / height),
   };
+}
+
+/**
+ * Share of an outline its ink has to cover for the holes in it to count as
+ * ink: a tile with a logo cut through it passes, while a frame or an outlined
+ * letter, mostly hole, stays a glyph.
+ */
+const TILE_INK_SHARE = 0.75;
+
+/** The pixels an ink's outline covers: its ink, and its holes where the ink is mostly tile. */
+function outlined(inked: number, holes: number): number {
+  return inked >= TILE_INK_SHARE * (inked + holes) ? inked + holes : inked;
+}
+
+/**
+ * How many pixels with no ink the ink closes all the way around: no path
+ * through other pixels with no ink, side to side, reaches them from the
+ * image's edge.
+ */
+function enclosedHoles({ data, height, width }: Pixels, inked: number): number {
+  const isInk = (at: number) => (data[at * 4 + 3] ?? 0) > INK_ALPHA;
+  const reached = new Uint8Array(width * height);
+  const queue: number[] = [];
+  const reach = (at: number) => {
+    if (reached[at] === 0 && !isInk(at)) {
+      reached[at] = 1;
+      queue.push(at);
+    }
+  };
+  for (let column = 0; column < width; column++) {
+    reach(column);
+    reach((height - 1) * width + column);
+  }
+  for (let row = 0; row < height; row++) {
+    reach(row * width);
+    reach(row * width + width - 1);
+  }
+  let open = 0;
+  for (let next = 0; next < queue.length; next++) {
+    const at = queue[next] ?? 0;
+    open++;
+    const column = at % width;
+    if (column > 0) reach(at - 1);
+    if (column < width - 1) reach(at + 1);
+    if (at >= width) reach(at - width);
+    if (at < (height - 1) * width) reach(at + width);
+  }
+  return width * height - inked - open;
 }
 
 /** The side a glyph's ink takes on a white plate, as a share of the plate. */

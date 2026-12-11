@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { type IconInk, iconFit, iconShapeOf } from "./icon-fit";
+import { type IconInk, iconFit, iconShapeOf, inkOf } from "./icon-fit";
+import { type Pixels } from "./white-tile-cutout";
 
 /** The side the ink is drawn at, as a share of the box. */
 function drawnSides(ink: IconInk) {
@@ -102,5 +103,44 @@ describe("iconShapeOf", () => {
     ],
   ] satisfies [string, IconInk, string][])("%s", (_, ink, shape) => {
     expect(iconShapeOf(ink)).toBe(shape);
+  });
+});
+
+/** A 64px square, opaque wherever `isInk` says. */
+function square64(isInk: (x: number, y: number) => boolean): Pixels {
+  const side = 64;
+  const data = new Uint8ClampedArray(side * side * 4);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) {
+      data[(y * side + x) * 4 + 3] = isInk(x, y) ? 255 : 0;
+    }
+  }
+  return { data, height: side, width: side };
+}
+
+describe("inkOf", () => {
+  it.each([
+    [
+      // Trello's: a tile with two columns cut through it.
+      "a tile with its logo cut through it, as a tile",
+      (x: number, y: number) =>
+        !(x >= 12 && x < 28 && y >= 12 && y < 52) &&
+        !(x >= 36 && x < 52 && y >= 12 && y < 36),
+      "square",
+    ],
+    [
+      "a frame, mostly hole, as a glyph",
+      (x: number, y: number) => x < 8 || x >= 56 || y < 8 || y >= 56,
+      "glyph",
+    ],
+    [
+      // Its ink alone covers as much as a circle's, so it is not a tile.
+      "a cut that opens onto the edge, as its ink alone",
+      (x: number, y: number) => !(x >= 12 && x < 28 && y >= 12),
+      "round",
+    ],
+  ])("measures %s", (_, isInk, shape) => {
+    const ink = inkOf(square64(isInk));
+    expect(ink && iconShapeOf(ink)).toBe(shape);
   });
 });

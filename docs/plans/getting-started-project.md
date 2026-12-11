@@ -1,13 +1,13 @@
 # Plan: a Getting started project
 
-Status: done. Built, with two open questions at the end.
+Status: done. Built, with an open question at the end.
 
 Every person gets, once per workspace, a project called Getting started holding a few named tab groups, each one new chat with a request typed in it and not sent. Someone new gets it as setup finishes, with the window on the first group; someone already using the app gets it at launch, quietly, with the group up left up.
 
 ## What is made
 
 - **The project**: "Getting started", over `Projects/Getting started` in the Instrument folder, marked with the projects' `compass` icon on `deep-teal`, pinned as a well on this computer. The person owns it and can delete it. Its `AGENTS.md` says the project is for trying Instrument and that a chat here, when it finishes, suggests another of its groups by name (the names made are listed).
-- **The groups**, top to bottom: "Set up my apps" while this computer's To set up list has anything on it; "Make a page"; one group for a picked app, the first whose services meet a pick (Gmail or Slack, a calendar, Linear, Notes or Notion); "Tidy my Downloads". Each is a tab group named for it, listed in the project's well, holding one new chat on its own draft, filed under the project (`project:` in the draft), so the chat sent from it reads the project's instructions.
+- **The groups**, top to bottom: "Set up my apps" while this computer's To set up list has anything on it; "Make a page"; one group for an app, the first whose services meet a pick on this computer's To set up list or one of the workspace's connected apps (Gmail or Slack, a calendar, Linear, Notes or Notion); at most four groups; "Tidy my Downloads". Each is a tab group named for it, listed in the project's well, holding one new chat on its own draft, filed under the project (`project:` in the draft), so the chat sent from it reads the project's instructions.
 - **Every word** is in one file, [`content.ts`](../../apps/studio/src/electron-main/getting-started/content.ts): the name, mark, instructions and groups with the services that choose them. [`groups-for-picks.ts`](../../apps/studio/src/electron-main/getting-started/groups-for-picks.ts) reads it.
 
 A named tab group whose one tab is a new chat on a draft leads its sidebar row with its name, the draft's words under it (`leadsWithName` in `group-row-lines.tsx`).
@@ -34,5 +34,4 @@ The debug App states page's "Make Getting started again" (Setup section), or `sc
 
 ## Open questions
 
-- The app group is chosen from this computer's picks only. Someone already using the app has picked nothing in setup, so gets no app group even with apps connected.
 - The record is written before a window lists the groups; the kept ask covers a quit before then, but a failure between making the drafts and recording leaves drafts with no groups.

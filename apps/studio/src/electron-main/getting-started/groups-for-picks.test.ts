@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { groupsForPicks } from "./groups-for-picks";
 
-const namesFor = (picks: string[]) =>
-  groupsForPicks(picks).map((group) => group.name);
+const namesFor = (toSetUp: string[], connected: string[] = []) =>
+  groupsForPicks({ connected, toSetUp }).map((group) => group.name);
 
 describe("Getting started's groups for the picks", () => {
   it("makes only the groups that need no apps when nothing was picked", () => {
@@ -25,5 +25,21 @@ describe("Getting started's groups for the picks", () => {
       "Make a page",
       "Tidy my Downloads",
     ]);
+  });
+
+  it("gives someone with apps connected and nothing picked the group of the first that has one", () => {
+    expect(namesFor([], ["notion", "google-calendar"])).toEqual([
+      "Make a page",
+      "Plan my week",
+      "Tidy my Downloads",
+    ]);
+  });
+
+  it("makes at most four groups however many the content has", () => {
+    const groups = ["A", "B", "C", "D", "E"].map((name) => ({
+      name,
+      words: name,
+    }));
+    expect(groupsForPicks({ toSetUp: [] }, groups)).toHaveLength(4);
   });
 });

@@ -15,6 +15,8 @@ import { projectWellCommand } from "@/shared/project-wells";
 import {
   createProject,
   type DeviceId,
+  catalogEntryForApp,
+  listApps,
   listProjects,
   listServicesToSetUp,
   openSyncedStore,
@@ -148,7 +150,10 @@ async function make(
     show,
   }: { previous: GettingStartedMade | undefined; show: boolean },
 ): Promise<void> {
-  const groups = groupsForPicks(await listServicesToSetUp());
+  const groups = groupsForPicks({
+    connected: await connectedServices(),
+    toSetUp: await listServicesToSetUp(),
+  });
   const project = await projectFor(
     previous?.project,
     groups.map((group) => group.name),
@@ -243,6 +248,18 @@ async function projectFor(
     name: GETTING_STARTED.name,
   });
   return created.id;
+}
+
+/** The directory services of the workspace's apps that connected, on any computer. */
+async function connectedServices(): Promise<string[]> {
+  const { apps } = await listApps();
+  return apps.flatMap((app) => {
+    if (app.neverConnected === true) {
+      return [];
+    }
+    const entry = catalogEntryForApp(app.slug, app.manifest);
+    return entry === undefined ? [] : [entry.slug];
+  });
 }
 
 /** The drafts once main has read the folder. */

@@ -6,8 +6,9 @@
  * Groups are made in this order, top to bottom in the project's well. A
  * group with `when: "toSetUp"` is made only while this computer's To set up
  * list has something on it. Of the groups with `services`, only the first
- * whose services meet a pick is made (the picks are directory slugs, as in
- * `packages/directory/services/`); none, and none of them is.
+ * whose services meet a pick or a connected app is made (directory slugs,
+ * as in `packages/directory/services/`); none, and none of them is. At most
+ * four groups are made.
  */
 
 import { PROJECT_COLOR_HEXES } from "@instrument-org/shared/project-marks";
@@ -15,7 +16,7 @@ import { PROJECT_COLOR_HEXES } from "@instrument-org/shared/project-marks";
 export interface GettingStartedGroup {
   /** The tab group's name in the sidebar. */
   name: string;
-  /** Made only when one of these services was picked; the first such group wins. */
+  /** Made only when one of these services was picked or is connected; the first such group wins. */
   services?: readonly string[];
   /** Made only while the To set up list has something on it. */
   when?: "toSetUp";

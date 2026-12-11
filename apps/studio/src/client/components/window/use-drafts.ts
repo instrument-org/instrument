@@ -19,6 +19,7 @@ import {
   type ChatId,
   type FileUpload,
   type LayoutRead,
+  type ListedAt,
   type SessionMessageDataPart,
   StoreId,
 } from "@instrument-org/workspace/client";
@@ -36,6 +37,7 @@ import { type BrowserTabsHandle } from "./browser-tabs";
 import { pageToChat, pagesForChat } from "./draft-band";
 import { draftLinksOf, withDraftLinks } from "./draft-links";
 import { asksPart } from "./asks-part";
+import { paintChatRow } from "./chat-list-query";
 import { stagedAsksAtom, useStagedAskActions } from "./staged-asks";
 import { projectPageOf } from "./tab-model";
 import { type useWindowTabs } from "./window-tabs";
@@ -331,11 +333,15 @@ export function useDrafts({
       // whose record is not there yet; it is a folder and a settings file,
       // so the press still feels immediate.
       let chatId: ChatId;
+      const ensuring = {
+        firstWords: send.prompt,
+        ...(draft.projectId ? { project: draft.projectId } : {}),
+        sessionId,
+      };
+      let listed: ListedAt | null | undefined;
       try {
-        ({ id: chatId } = await rpcClient.workspace.chats.ensure.call({
-          firstWords: send.prompt,
-          sessionId,
-        }));
+        ({ id: chatId, listed } =
+          await rpcClient.workspace.chats.ensure.call(ensuring));
         // Known at once to the chat's screen, which asks for its session.
         queryClient.setQueryData(
           rpcClient.workspace.chats.session.queryKey({
@@ -349,6 +355,13 @@ export function useDrafts({
         setStartingIds((current) => withoutId(current, id));
         toast.error("Couldn’t start the chat", { cause: error });
         return;
+      }
+      // Filed under its project before the tab turns into it, so the chat
+      // never shows as one to offer a project to while the list catches up.
+      if (listed !== undefined && ensuring.project !== undefined) {
+        paintChatRow(queryClient, chatId, { project: ensuring.project }).landed(
+          listed,
+        );
       }
       // The draft is claimed for its chat before anything is written to the
       // chat: from here it is the message on its way rather than a draft to

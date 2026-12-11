@@ -479,18 +479,27 @@ const setChatModelRoute = base
  * for a chat that is not there yet, and named for the words it opens with.
  * The window picks the session its conversation will have, which is what
  * makes asking again safe: the same session answers with the same chat.
+ * A chat made with a project is filed under it before the window shows it,
+ * answering with where the list stands once its row has the project.
  */
 const ensureChatRoute = base
   .input(
     z.object({
       firstWords: z.string().optional(),
+      /** The project the chat is filed under from the start. */
+      project: z.string().optional(),
       sessionId: StoreId.SessionSchema,
     }),
   )
-  .output(z.object({ id: ChatIdSchema }))
-  .handler(async ({ input }) => ({
-    id: await ensureChat(input.sessionId, input.firstWords),
-  }));
+  .output(z.object({ id: ChatIdSchema, listed: ListedAtSchema.optional() }))
+  .handler(async ({ input }) => {
+    const id = await ensureChat(input.sessionId, input.firstWords);
+    if (input.project === undefined) {
+      return { id };
+    }
+    await setChatProject(id, input.project);
+    return { id, listed: await refreshChatRow(id) };
+  });
 
 /** One Send at a time per reply, so a second press waits and finds the first. */
 const promptSends = createWriteQueue();

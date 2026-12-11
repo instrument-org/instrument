@@ -727,6 +727,7 @@ export function initBrowserPool(): () => void {
     },
   });
   followLoadFailures(signal);
+  followMissedWheels(signal);
   const stopPopups = initPopupPool();
   const stopGuestStates = window.api.onGuestState?.(noteGuestState);
 
@@ -1974,6 +1975,52 @@ function followLoadFailures(signal: AbortSignal) {
       options,
     );
   }
+}
+
+/** When each page last told main of a wheel that missed it. */
+const missedWheelToldAt = new WeakMap<PooledWebview, number>();
+
+/** How long a page waits before telling main of another missed wheel. */
+const MISSED_WHEEL_GAP_MS = 30_000;
+
+/**
+ * A wheel over a shown page is routed to the page's own process and never
+ * reaches this document, so one heard here aimed at a guest's element is a
+ * wheel Chromium gave the window instead: the page has stopped taking the
+ * wheel. Told to main for its log, at most once every 30 seconds a page.
+ * See docs/follow-ups/pages-that-stop-taking-the-wheel.md.
+ */
+function followMissedWheels(signal: AbortSignal) {
+  document.addEventListener(
+    "wheel",
+    (event) => {
+      for (const pooled of pool.values()) {
+        if (event.target !== pooled.webview || !pooled.handle) {
+          continue;
+        }
+        const toldAt = missedWheelToldAt.get(pooled);
+        if (
+          toldAt !== undefined &&
+          event.timeStamp - toldAt < MISSED_WHEEL_GAP_MS
+        ) {
+          return;
+        }
+        missedWheelToldAt.set(pooled, event.timeStamp);
+        const style = getComputedStyle(pooled.container);
+        void safe(
+          rpcClient.browser.noteWheelMissedPage.call({
+            asleep: pooled.asleep,
+            opacity: style.opacity,
+            pointerEvents: style.pointerEvents,
+            targetId: pooled.targetId,
+            visibility: style.visibility,
+          }),
+        );
+        return;
+      }
+    },
+    { capture: true, passive: true, signal },
+  );
 }
 
 /**

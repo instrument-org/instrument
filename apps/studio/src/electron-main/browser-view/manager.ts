@@ -108,7 +108,13 @@ import {
 } from "./guest-security";
 import { guestCost } from "./guest-cost";
 import { configureGuestSession } from "./guest-session";
-import { mayGuestSleep, sleepGuest, wakeGuest } from "./guest-sleep";
+import {
+  forgetWake,
+  mayGuestSleep,
+  noteWheelAfterWake,
+  sleepGuest,
+  wakeGuest,
+} from "./guest-sleep";
 import {
   noteRestored,
   noteTyped,
@@ -1211,6 +1217,14 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       if (input.type.startsWith("touch") || input.type.startsWith("gesture")) {
         notePersonInput(input.type);
+      }
+      // The wheel reaches main here alone: `before-mouse-event` never
+      // carries it.
+      if (input.type === "mouseWheel") {
+        const wheeled = entries.get(targetId);
+        if (wheeled) {
+          noteWheelAfterWake(wheeled);
+        }
       }
       const byPerson = !focusGuard.isGuarded(targetId);
       // No slot shows a parked page, so a key of the person's reaching one
@@ -2650,6 +2664,7 @@ function createBrowserViewManager(): BrowserViewManager {
         if (changed) {
           if (!shown) {
             entry.parkedAt = Date.now();
+            forgetWake(entry);
           }
           log.info(
             `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)}`,

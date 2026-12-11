@@ -55,6 +55,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [How often a discarded page is come back to, and how many tabs people keep](page-discards-and-returns.md): open · Check after: 2026-12-19, after about two weeks on a beta that logs page discards and returns · Last checked: never
 - [Whether a page off screen still takes the keyboard](page-keyboard-and-tab-chords.md): open · Check after: 2026-12-24, on every computer running a beta: this Mac, the MacBook and the Windows PC · Last checked: 2026-12-10
 - [Whether page links without a link token can stop opening](page-links-without-a-token.md): open · Check after: 2026-12-13, 30 days after the pages worker began giving every new page a link token, plus a day for its bucket's lifecycle rule · Last ch...
+- [Pages that stop taking the wheel](pages-that-stop-taking-the-wheel.md): open · Check after: 2027-01-08, or the next report of a page that will not scroll · Last checked: never
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): open · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for a week · Last checked: never
 - [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2027-01-15, or at once after an update that left the app spinning with no window · Last checked: 2026-12-10
 - [Whether staying on Radix still holds](radix-and-base-ui-watch.md): open · Check after: 2027-01-28 · Last checked: 2026-11-30

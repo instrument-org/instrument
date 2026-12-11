@@ -72,6 +72,7 @@ import {
   BrowserTargetIdSchema,
   getBrowserSessionDir,
 } from "@instrument-org/workspace/electron";
+import { log } from "@/electron-main/browser-view/log";
 import { app, nativeTheme } from "electron";
 import { z } from "zod";
 
@@ -525,6 +526,25 @@ const syncRasterBudget = base
   .input(z.object({ height: z.number(), width: z.number() }))
   .handler(({ context, input }) => {
     setRasterBudget(context.webContentsId, input);
+  });
+
+// A wheel over a shown page that reached the window rather than the page,
+// told by the pool at most once every 30 seconds a page. See
+// docs/follow-ups/pages-that-stop-taking-the-wheel.md.
+const noteWheelMissedPage = base
+  .input(
+    z.object({
+      asleep: z.boolean(),
+      opacity: z.string(),
+      pointerEvents: z.string(),
+      targetId: BrowserTargetIdSchema,
+      visibility: z.string(),
+    }),
+  )
+  .handler(({ input }) => {
+    log.warn(
+      `wheel missed page targetId=${input.targetId} asleep=${String(input.asleep)} opacity=${input.opacity} pointerEvents=${input.pointerEvents} visibility=${input.visibility}`,
+    );
   });
 
 // The browser panel's device-preview menu calls this on every show and on
@@ -1215,6 +1235,7 @@ export const browser = {
   returnsKeyboard,
   syncHostFocus,
   syncRasterBudget,
+  noteWheelMissedPage,
   thumbnails,
   turnOnAdBlocking,
 };

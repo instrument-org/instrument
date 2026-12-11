@@ -25,6 +25,31 @@ const FRAME_PROBE_SCRIPT =
 /** Wakes already under way, so a burst of commands waits on one frame. */
 const waking = new WeakMap<BrowserEntry, Promise<void>>();
 
+/** When each guest woken and still shown was woken, until its first wheel. */
+const wokenAt = new WeakMap<BrowserEntry, number>();
+
+/**
+ * Logs the first wheel a woken guest gets while it stays shown, and how long
+ * after the wake, so a page that stopped taking the wheel after waking shows
+ * as a wake with no such line or a late one. See
+ * docs/follow-ups/pages-that-stop-taking-the-wheel.md.
+ */
+export function noteWheelAfterWake(entry: BrowserEntry) {
+  const at = wokenAt.get(entry);
+  if (at === undefined) {
+    return;
+  }
+  wokenAt.delete(entry);
+  log.info(
+    `first wheel after wake targetId=${entry.targetId} after=${Date.now() - at}ms`,
+  );
+}
+
+/** Forgets a wake whose guest was parked before it got a wheel. */
+export function forgetWake(entry: BrowserEntry) {
+  wokenAt.delete(entry);
+}
+
 /**
  * Whether a guest may sleep: not while a slot shows it, its page is in HTML
  * full screen, the agent is recording it, or it is busy the way the discard
@@ -78,6 +103,7 @@ export function wakeGuest(
   guest.setBackgroundThrottling(false);
   tellPool();
   const startedAt = Date.now();
+  wokenAt.set(entry, startedAt);
   const woken = (async () => {
     try {
       const drew = await whileEmbedderComposites(guest, firstFrame(guest));

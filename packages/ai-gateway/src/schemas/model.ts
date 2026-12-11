@@ -121,6 +121,13 @@ export namespace AIGatewayModel {
 
   export const Schema = z.object({
     author: z.string(),
+    /**
+     * Tokens of conversation at which the provider's own harness compacts
+     * this model, when its list says: a working limit below `contextLength`,
+     * which a conversation is held to rather than the whole window. Absent
+     * where the list says nothing, and the window is the only limit.
+     */
+    autoCompactTokenLimit: z.number().int().positive().optional(),
     canonicalId: AIGatewayModelURI.CanonicalIdSchema,
     /** Set on the list the app shows, from `modelChoicesFor`. */
     choices: ChoicesSchema.optional(),

@@ -59,6 +59,25 @@ describe("computeContextBudget", () => {
     `);
   });
 
+  it("holds the transcript to a working limit the provider names", () => {
+    expect(
+      computeContextBudget({
+        autoCompactTokenLimit: 450_000,
+        contextLength: 500_000,
+        modelId: MODEL,
+        occupancy: spent(450_000),
+      }),
+    ).toMatchInlineSnapshot(`
+      {
+        "occupancySource": "measured",
+        "occupied": 450000,
+        "remaining": 0,
+        "status": "exhausted",
+        "usable": 450000,
+      }
+    `);
+  });
+
   it.each([
     { expected: "ok", occupied: 0 },
     { expected: "ok", occupied: 142_799 },

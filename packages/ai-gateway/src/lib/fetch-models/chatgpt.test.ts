@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  autoCompactTokenLimitOf,
   chatGPTAccountDefaultModel,
   chatGPTAccountSearchModel,
   spaceBeforeFamily,
@@ -15,6 +16,26 @@ describe("spaceBeforeFamily", () => {
   ])("%s reads as %s", (label, expected) => {
     expect(spaceBeforeFamily(label)).toBe(expected);
   });
+});
+
+describe("autoCompactTokenLimitOf", () => {
+  it.each([
+    { expected: 450_000, listed: undefined, window: 500_000 },
+    { expected: 300_000, listed: 300_000, window: 500_000 },
+    { expected: 450_000, listed: 480_000, window: 500_000 },
+    { expected: 300_000, listed: 300_000, window: undefined },
+    { expected: undefined, listed: null, window: undefined },
+  ])(
+    "compacts at $expected with $listed listed in a $window window",
+    ({ expected, listed, window }) => {
+      expect(
+        autoCompactTokenLimitOf({
+          auto_compact_token_limit: listed,
+          context_window: window,
+        }),
+      ).toBe(expected);
+    },
+  );
 });
 
 describe("chatGPTAccountDefaultModel", () => {

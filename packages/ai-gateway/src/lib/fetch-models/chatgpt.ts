@@ -20,6 +20,7 @@ import { fetchOpenAIModels } from "./openai";
 const ChatGPTAccountModelsSchema = z.object({
   models: z.array(
     z.object({
+      auto_compact_token_limit: z.number().int().positive().nullish(),
       context_window: z.number().int().positive().optional(),
       default_reasoning_level: z.string().optional(),
       display_name: z.string().optional(),
@@ -72,6 +73,7 @@ export function fetchAndParseChatGPTAccountModels(
         return addHeuristicTags(
           {
             author,
+            autoCompactTokenLimit: autoCompactTokenLimitOf(model),
             canonicalId,
             contextLength: model.context_window,
             fast: fast && { note: fast.description },
@@ -109,6 +111,23 @@ export function fetchAndParseChatGPTAccountModels(
         );
       });
   });
+}
+
+/**
+ * Where Codex compacts a conversation on the model, by Codex's own rule
+ * (`ModelInfo::auto_compact_token_limit`): the catalog's limit, held to 90% of
+ * the window, or 90% of the window when the catalog names no limit.
+ */
+export function autoCompactTokenLimitOf(model: {
+  auto_compact_token_limit?: number | null;
+  context_window?: number;
+}): number | undefined {
+  const listed = model.auto_compact_token_limit ?? undefined;
+  if (model.context_window === undefined) {
+    return listed;
+  }
+  const ceiling = Math.floor((model.context_window * 9) / 10);
+  return listed === undefined ? ceiling : Math.min(listed, ceiling);
 }
 
 /**

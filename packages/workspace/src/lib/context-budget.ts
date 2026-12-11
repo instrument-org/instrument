@@ -100,18 +100,25 @@ const UNKNOWN: ContextBudget = {
 };
 
 export function computeContextBudget({
+  autoCompactTokenLimit,
   contextLength,
   modelId,
   occupancy,
   reserveTokens = DEFAULT_CONTEXT_RESERVE_TOKENS,
 }: {
+  /** The model's working limit below its window, when its provider names one. */
+  autoCompactTokenLimit?: number;
   contextLength: number | undefined;
   /** The model this budget is about, which is the one about to be asked. */
   modelId: string;
   occupancy: ContextOccupancy | undefined;
   reserveTokens?: number;
 }): ContextBudget {
-  const usable = usableContextTokens(contextLength, reserveTokens);
+  const usable = usableContextTokens(
+    contextLength,
+    reserveTokens,
+    autoCompactTokenLimit,
+  );
   if (usable === undefined) {
     return UNKNOWN;
   }
@@ -189,7 +196,9 @@ export function contextOccupancyFromMessages(
 
 /**
  * What the transcript may actually use of a model's window, or nothing at all
- * when there is no window to divide up.
+ * when there is no window to divide up. A working limit the model's provider
+ * names (`autoCompactTokenLimit`) caps it, since that is where the provider's
+ * own harness would compact.
  *
  * Separated from the budget because two decisions need it before there is a
  * budget to read it off: whether a rollover boundary drawn under an earlier
@@ -198,6 +207,7 @@ export function contextOccupancyFromMessages(
 export function usableContextTokens(
   contextLength: number | undefined,
   reserveTokens: number = DEFAULT_CONTEXT_RESERVE_TOKENS,
+  autoCompactTokenLimit?: number,
 ): number | undefined {
   if (contextLength === undefined || !Number.isFinite(contextLength)) {
     return undefined;
@@ -210,5 +220,10 @@ export function usableContextTokens(
   const usable = Math.max(0, Math.floor(contextLength - reserve));
 
   // Zero is only reachable for a window of zero or less, which is not a window.
-  return usable === 0 ? undefined : usable;
+  if (usable === 0) {
+    return undefined;
+  }
+  return autoCompactTokenLimit === undefined
+    ? usable
+    : Math.min(usable, autoCompactTokenLimit);
 }

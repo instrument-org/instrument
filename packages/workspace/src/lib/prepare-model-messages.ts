@@ -453,7 +453,12 @@ export async function prepareModelMessages({
   >;
 }): Promise<Result<ModelMessage[], unknown>> {
   const contextLength = effectiveContextLength(model);
-  const usable = usableContextTokens(contextLength);
+  const { autoCompactTokenLimit } = model;
+  const usable = usableContextTokens(
+    contextLength,
+    undefined,
+    autoCompactTokenLimit,
+  );
 
   // The window this task is actually running in, read before anything is
   // measured, because occupancy has to come from turns inside the current
@@ -614,6 +619,7 @@ export async function prepareModelMessages({
   let nonContextMessages = sent.messages;
 
   let budget = computeContextBudget({
+    autoCompactTokenLimit,
     contextLength,
     modelId: model.canonicalId,
     occupancy: contextOccupancyFromMessages(nonContextMessages),
@@ -662,6 +668,7 @@ export async function prepareModelMessages({
       rolledOverAfterMessageId = rolled.boundary;
       nonContextMessages = rolled.narrowed;
       budget = computeContextBudget({
+        autoCompactTokenLimit,
         contextLength,
         modelId: model.canonicalId,
         occupancy: contextOccupancyFromMessages(nonContextMessages),

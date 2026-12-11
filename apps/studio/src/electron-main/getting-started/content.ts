@@ -41,8 +41,8 @@ export const GETTING_STARTED = {
     },
     {
       demo: "browser-gym",
-      name: "Watch me use a browser",
-      words: "Take the Browser Gym for a spin while I watch.",
+      name: "Take the browser for a spin",
+      words: "Take the browser for a spin while I watch.",
     },
     {
       demo: "several-at-once",

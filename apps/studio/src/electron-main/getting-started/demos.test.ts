@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { GETTING_STARTED } from "./content";
 import {
   GETTING_STARTED_DEMOS,
   type GettingStartedDemo,
@@ -38,6 +39,21 @@ describe("Getting started's demos", () => {
   it("places every demo's steps in the project's folder", async () => {
     await place(false);
     for (const { steps } of Object.values(GETTING_STARTED_DEMOS)) {
+      await expect(read(steps)).resolves.not.toBe("");
+    }
+  });
+
+  it("names in AGENTS.md, under $INSTRUMENT_PROJECT, the steps each demo group placed", async () => {
+    await place(false);
+    const named = [
+      ...GETTING_STARTED.instructions(GETTING_STARTED.groups).matchAll(
+        /"\$INSTRUMENT_PROJECT\/([^"]+)"/g,
+      ),
+    ].map(([, steps = ""]) => steps);
+    expect(named).toHaveLength(
+      GETTING_STARTED.groups.filter((group) => "demo" in group).length,
+    );
+    for (const steps of named) {
       await expect(read(steps)).resolves.not.toBe("");
     }
   });

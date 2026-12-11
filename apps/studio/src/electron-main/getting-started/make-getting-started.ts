@@ -29,11 +29,7 @@ import path from "node:path";
 import { ulid } from "ulid";
 
 import { GETTING_STARTED, type GettingStartedGroup } from "./content";
-import {
-  GETTING_STARTED_DEMOS,
-  gettingStartedPagesDir,
-  placeDemos,
-} from "./demos";
+import { gettingStartedPagesDir, placeDemos } from "./demos";
 import { groupsForPicks } from "./groups-for-picks";
 import {
   type GettingStartedMade,
@@ -283,7 +279,7 @@ async function projectFor(
 
 /**
  * Copies the groups' demos into the project's folder on this computer and
- * gives back its `AGENTS.md`, naming each demo's steps by full path there.
+ * gives back its `AGENTS.md`.
  */
 async function placeAndInstruct(
   folder: string | undefined,
@@ -306,14 +302,7 @@ async function placeAndInstruct(
       logger.warn("Getting started: demos not placed", error);
     });
   }
-  return GETTING_STARTED.instructions(
-    groups.map(({ demo, name }) => ({
-      name,
-      ...(demo === undefined || folder === undefined
-        ? {}
-        : { steps: path.join(folder, GETTING_STARTED_DEMOS[demo].steps) }),
-    })),
-  );
+  return GETTING_STARTED.instructions(groups);
 }
 
 /** The directory services of the workspace's apps that connected, on any computer. */

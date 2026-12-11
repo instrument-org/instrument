@@ -14,7 +14,7 @@
 
 import { PROJECT_COLOR_HEXES } from "@instrument-org/shared/project-marks";
 
-import { type GettingStartedDemo } from "./demos";
+import { GETTING_STARTED_DEMOS, type GettingStartedDemo } from "./demos";
 
 export interface GettingStartedGroup {
   /** The demo its chat works through, placed in the project's folder. */
@@ -106,15 +106,16 @@ export const GETTING_STARTED = {
   icon: "compass",
   /**
    * Written as the project's `AGENTS.md`, from the groups made: each one's
-   * name, and for a demo the full path of its steps on this computer.
+   * name, and for a demo the path of its steps under `$INSTRUMENT_PROJECT`,
+   * which the chat's shell sets to the project's folder on every computer.
    */
-  instructions: (groups: readonly { name: string; steps?: string }[]) =>
-    `This project is for trying Instrument.
+  instructions: (groups: readonly GettingStartedGroup[]) =>
+    `This project is for trying Instrument. \`$INSTRUMENT_PROJECT\` is this project's folder.
 
 Pages made here use images, color and a real layout, never a plain text page.
 
-Some tab groups here are demos with their own steps. When a chat asks for one, or works on its files, your first call is read_file on its steps, before you say anything; then follow them:
-${groups.flatMap(({ name, steps }) => (steps === undefined ? [] : [`- “${name}”: ${steps}`])).join("\n")}
+Some tab groups here are demos with their own steps. When a chat asks for one, or works on its files, your first call is \`cat\` on its steps in bash, before you say anything; then follow them:
+${groups.flatMap(({ demo, name }) => (demo === undefined ? [] : [`- “${name}”: \`"$INSTRUMENT_PROJECT/${GETTING_STARTED_DEMOS[demo].steps}"\``])).join("\n")}
 
 When a chat here finishes, suggest one of the other tab groups in this project by name: ${groups.map(({ name }) => `"${name}"`).join(", ")}.
 `,
@@ -123,6 +124,6 @@ When a chat here finishes, suggest one of the other tab groups in this project b
   color: string;
   groups: readonly GettingStartedGroup[];
   icon: string;
-  instructions: (groups: readonly { name: string; steps?: string }[]) => string;
+  instructions: (groups: readonly GettingStartedGroup[]) => string;
   name: string;
 };

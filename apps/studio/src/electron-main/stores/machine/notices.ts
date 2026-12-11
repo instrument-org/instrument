@@ -63,7 +63,7 @@ const NoticesStoreSchema = z.object({
   notices: z.array(NoticeSchema).default([]),
   pollAfter: z.number().default(DEFAULT_POLL_SECONDS),
   /**
-   * The Claude and ChatGPT accounts of the workspace open now that were
+   * The ChatGPT, Claude and Grok accounts of the workspace open now that were
    * signed out without the person asking, by connection id. Each keeps when
    * it was first seen, so a launch that finds it still signed out does not
    * remake a notice the person dismissed.

@@ -432,7 +432,7 @@ export function describeCondition(condition: Condition): {
 }
 
 /**
- * The notice for a Claude or ChatGPT account signed out without the person
+ * The notice for a ChatGPT, Claude or Grok account signed out without the person
  * asking, which the app makes itself. Critical when new chats start on one of
  * its models, so it toasts and stays until closed, since nothing new can be
  * sent until it is fixed; otherwise a dot on the ?, for an account the

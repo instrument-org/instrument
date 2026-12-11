@@ -36,7 +36,7 @@ type Status = RPCOutput["billing"]["status"];
  * shows no price, and a date only when the plan is about to end or change.
  * Choosing, changing, keeping and paying for the plan all happen on the
  * website: the plans for an account with none, the account's page for one
- * with a subscription. A ChatGPT or Claude account is a provider, so it
+ * with a subscription. A ChatGPT, Claude or Grok account is a provider, so it
  * lives in Providers, not here.
  */
 export function AccountSection() {

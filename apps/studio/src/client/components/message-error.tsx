@@ -192,7 +192,7 @@ export function MessageError({
     }
     return <BillingStopLine text={stopLine} />;
   }
-  // The same for a turn the person's ChatGPT or Claude plan stopped: the note
+  // The same for a turn the person's ChatGPT, Claude or Grok plan stopped: the note
   // over the reply box says when it is back and how to keep going.
   const planStop = planAccountStop(message);
   if (planStop) {

@@ -123,7 +123,7 @@ function providerOf(modelURI: AIGatewayModelURI.Type | undefined) {
  * The chat's one note about its account, for the reply box to draw above
  * itself. Only a chat whose model runs on that account gets one: a plan
  * Instrument refused, or one the status says the next turn would hit, shows
- * only while the chat is on Instrument's models, and a ChatGPT or Claude
+ * only while the chat is on Instrument's models, and a ChatGPT, Claude or Grok
  * plan's stop only while the chat is on that plan. Changing the model is
  * always a way out.
  */
@@ -401,7 +401,7 @@ export function useChatNote({
       age !== "expired" &&
       !((isReady || age === "stale") && dismissed === key)
     ) {
-      // Whether a ChatGPT or Claude plan has room again is the provider's to
+      // Whether a ChatGPT, Claude or Grok plan has room again is the provider's to
       // say, so the note never holds a send: the next turn is how to find out.
       return {
         holdsSend: false,

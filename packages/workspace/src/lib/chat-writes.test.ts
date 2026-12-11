@@ -558,7 +558,9 @@ describe("a chat written through its records", () => {
       starredAt: NOW,
       stoppedBy: "person",
       title: "Plans for the trip",
-      titleSettledAt: NOW,
+      // Settling replaces the title's setting made the same moment, so it
+      // is stamped just after it.
+      titleSettledAt: new Date(NOW.getTime() + 1),
       project: project.id,
       unreadAt: NOW,
       unreadByUser: true,

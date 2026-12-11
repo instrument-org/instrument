@@ -7,6 +7,7 @@ import { MotionGlobalConfig } from "motion/react";
 import { afterEach, expect, it } from "vitest";
 
 import { runWindowCommand } from "./use-window-commands";
+import { WINDOW_CARD_GAP } from "./window-frame";
 import { tabsChangeAtom, windowTabsAtom } from "./window-tabs";
 
 afterEach(() => {
@@ -343,4 +344,10 @@ it("keeps the narrower side a drag kept at its width as the window resizes", asy
   scroller.style.width = "2000px";
   expect(page.getBoundingClientRect().width).toBe(before);
   expect(chat.getBoundingClientRect().width).toBe(chatBefore + 600);
+
+  // Under twice its width it stops at half, the page's place carrying the gap.
+  scroller.style.width = "700px";
+  expect(
+    page.getBoundingClientRect().width - chat.getBoundingClientRect().width,
+  ).toBeCloseTo(WINDOW_CARD_GAP);
 });

@@ -25,7 +25,11 @@ const CHAT_WIDTH_TIGHT = 360;
 /** The width a chat gives up room to keep the page beside it at, where many sites lay out past a phone's. */
 const PAGE_WIDTH = 768;
 
-/** The narrower of two sides as the person dragged the gutter, at its width in layout px, which it keeps as the row changes width. */
+/**
+ * The narrower of two sides as the person dragged the gutter, at its width
+ * in layout px, which it keeps as the row changes width, up to half the
+ * room: past that the two shrink evenly, so it never becomes the wider.
+ */
 export type SideWidth = { at: 0 | 1; width: number };
 
 /**
@@ -49,7 +53,7 @@ export function sideShare({
   sideWidth?: SideWidth | undefined;
 }) {
   if (sideWidth !== undefined && room > 0) {
-    const width = sideWidth.width / room;
+    const width = Math.min(sideWidth.width / room, SIDE_SHARE_DEFAULT);
     return sideWidth.at === 0 ? width : 1 - width;
   }
   if (share !== undefined) {
@@ -78,12 +82,14 @@ export function chatWidthCss(gap: number) {
 }
 
 /**
- * A side's width at `width` as `leftWidthAt` clamps it, as CSS against the
- * row the two sides share (`100%`), with `gap` of the row between them: so
- * the row lays it out in the frame the row changes width.
+ * A kept side's width at `width` as `sideShare` and `leftWidthAt` work it
+ * out, as CSS against the row the two sides share (`100%`), with `gap` of
+ * the row between them: so the row lays it out in the frame the row changes
+ * width. The row never lays out below two floors, so half of it is never
+ * under one.
  */
 export function sideWidthCss(width: number, gap: number) {
-  return `min(max(${width}px, ${SIDE_WIDTH_MIN}px), 100% - ${gap + SIDE_WIDTH_MIN}px)`;
+  return `min(max(${width}px, ${SIDE_WIDTH_MIN}px), (100% - ${gap}px) / 2)`;
 }
 
 /**

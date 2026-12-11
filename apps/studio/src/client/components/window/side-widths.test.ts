@@ -53,6 +53,13 @@ describe("sideShare", () => {
     }
   });
 
+  it("stops a dragged side's width at half the room, so it never becomes the wider", () => {
+    const sideWidth = { at: 0 as const, width: 600 };
+    expect(sideShare({ chatSide: 0, room: 1000, share: 0.3, sideWidth })).toBe(
+      0.5,
+    );
+  });
+
   it("splits evenly with no chat's side, or before the row is measured", () => {
     expect(
       sideShare({ chatSide: undefined, room: 2000, share: undefined }),

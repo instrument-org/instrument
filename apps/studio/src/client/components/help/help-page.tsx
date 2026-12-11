@@ -26,6 +26,7 @@ import { createDraftAtom } from "@/client/drafts/store";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
+import { MESSAGE_FOOTER_ICON_SIZE } from "@/client/lib/styles";
 import { displayLocale } from "@/client/lib/display-locale";
 import {
   feedbackReport,
@@ -43,6 +44,7 @@ import { type PendingProblem } from "@/shared/problem-reports";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { APP_NAME, SUPPORT_URL } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
+import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
@@ -149,47 +151,93 @@ function VersionLine() {
   );
 }
 
+/** Questions someone new to the app would ask, under the Ask box. */
+const STARTER_QUESTIONS = [
+  `What can ${APP_NAME} do for me?`,
+  "How do I connect my apps?",
+  "How do I bring in what another AI knows about me?",
+] as const;
+
 /**
- * A box to ask about the app in. Sending turns Help's tab into the chat it
- * starts, as New Tab's box does, telling the chat it was asked in Help, and
- * back or the ? brings Help back.
+ * A box to ask about the app in, with starter questions under it. Sending,
+ * or pressing a question, turns Help's tab into the chat it starts, as New
+ * Tab's box does, telling the chat it was asked in Help, and back or the ?
+ * brings Help back.
  */
 function AskBox() {
   const shell = useShell();
   const groupTab = useGroupTab();
   const appWindow = useContext(WindowContext);
   const createDraft = useSetAtom(createDraftAtom);
+  const ask = (sending: Parameters<typeof shell.startChat>[1]) => {
+    if (!groupTab) {
+      appWindow?.ask(sending.prompt);
+      return;
+    }
+    const now = Date.now();
+    const id = ulid();
+    createDraft({
+      createdAt: now,
+      id,
+      updatedAt: now,
+      words: sending.prompt,
+    });
+    shell.startChat(id, sending, groupTab.id, {
+      fromPage: true,
+      withPage: true,
+    });
+  };
   return (
-    <PromptInput
-      addMenu={false}
-      autoFocus
-      draftKey={{ id: `help:${groupTab?.id ?? "window"}`, scope: "transient" }}
-      isLoading={false}
-      keyboardHome
-      modelChoice={shell.defaultModelChoice}
-      modelURI={shell.defaultModelURI}
-      onModelChange={shell.setDefaultModelURI}
-      onModelChoiceChange={shell.setDefaultModelChoice}
-      onSubmit={(sending) => {
-        if (!groupTab) {
-          appWindow?.ask(sending.prompt);
-          return;
-        }
-        const now = Date.now();
-        const id = ulid();
-        createDraft({
-          createdAt: now,
-          id,
-          updatedAt: now,
-          words: sending.prompt,
-        });
-        shell.startChat(id, sending, groupTab.id, {
-          fromPage: true,
-          withPage: true,
-        });
-      }}
-      placeholder={`Ask about ${APP_NAME}`}
-    />
+    <>
+      <PromptInput
+        addMenu={false}
+        autoFocus
+        draftKey={{
+          id: `help:${groupTab?.id ?? "window"}`,
+          scope: "transient",
+        }}
+        isLoading={false}
+        keyboardHome
+        modelChoice={shell.defaultModelChoice}
+        modelURI={shell.defaultModelURI}
+        onModelChange={shell.setDefaultModelURI}
+        onModelChoiceChange={shell.setDefaultModelChoice}
+        onSubmit={ask}
+        placeholder={`Ask about ${APP_NAME}`}
+      />
+      <div
+        aria-label="Suggested questions"
+        className="flex flex-col items-start pt-2"
+        role="group"
+      >
+        {STARTER_QUESTIONS.map((question) => (
+          <button
+            className="group/question -mx-1 flex h-7 max-w-full items-center gap-1 text-left text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground"
+            key={question}
+            onClick={() => {
+              const modelURI = shell.defaultModelURI;
+              if (modelURI === undefined) {
+                appWindow?.ask(question);
+                return;
+              }
+              ask({
+                modelChoice: shell.defaultModelChoice,
+                modelURI,
+                prompt: question,
+              });
+            }}
+            type="button"
+          >
+            <span className="shrink-0 p-1 text-muted-foreground/60 group-hover/question:text-foreground/70">
+              <ArrowBendDownRightIcon size={MESSAGE_FOOTER_ICON_SIZE} />
+            </span>
+            <span className="min-w-0 truncate rounded-md px-1.5 py-0.5 group-hover/question:bg-muted/50 group-focus-visible/question:bg-muted/50">
+              {question}
+            </span>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 

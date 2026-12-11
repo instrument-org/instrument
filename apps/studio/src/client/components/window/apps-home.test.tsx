@@ -552,7 +552,7 @@ describe("AppsHome ready to set up", () => {
     page();
     expect(
       await screen.findByText(
-        `These are apps on your ${osConventions().computerKind} and sites you’ve visited in Instrument. Set them up to use them in your chats.`,
+        `Apps on your ${osConventions().computerKind} and sites you visit in Instrument. Set them up to use them in your chats.`,
       ),
     ).toBeTruthy();
   });
@@ -562,7 +562,7 @@ describe("AppsHome ready to set up", () => {
     page();
     expect(
       await screen.findByText(
-        "These are sites you’ve visited in Instrument. Set them up to use them in your chats.",
+        "Sites you visit in Instrument. Set them up to use them in your chats.",
       ),
     ).toBeTruthy();
   });
@@ -665,8 +665,8 @@ describe("AppsHome ready to set up", () => {
     page();
     await waitFor(async () => {
       expect(await rows()).toEqual([
-        "Notion: Picked in setup",
-        "Slack: Picked in setup",
+        "Notion: Docs and wikis.",
+        "Slack: Channels and messages.",
         "Figma: In this browser",
       ]);
     });

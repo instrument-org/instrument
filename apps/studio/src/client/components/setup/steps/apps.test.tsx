@@ -176,6 +176,8 @@ describe("AppsStep", () => {
     served.catalog = Array.from({ length: 30 }, (_, index) =>
       entry(`app-${index}`, `App ${index}`, "notes", index),
     );
+    // jsdom draws no layout, so there is nothing to scroll.
+    Element.prototype.scrollIntoView = vi.fn();
     step();
     await tile("App 0");
     expect(tiles()).toHaveLength(16);

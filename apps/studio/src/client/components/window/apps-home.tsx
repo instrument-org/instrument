@@ -93,7 +93,7 @@ type Row = (isLast: boolean) => ReactNode;
  * A search this long that names no service by its words is asked of the
  * decision model for the services it means.
  */
-const MEANING_MIN_LENGTH = 3;
+export const MEANING_MIN_LENGTH = 3;
 
 /** The AIs first in their category, in the order most people would look for them. */
 const AI_ORDER = ["chatgpt", "gemini", "claude", "grok", "microsoft-copilot"];
@@ -133,9 +133,12 @@ const readyOpenAtom = keptAtom("view", "apps-ready-open.v1", true);
  */
 const readyCountAtom = keptAtom("view", "apps-ready-count.v1", 0);
 
-/** Where a service ready to set up was found, as its row on the first page says it. */
-function readyFromLabel(from: ReadyFrom): string {
-  switch (from) {
+/**
+ * A service's line in Ready to set up on the first page: where it was found,
+ * or for one picked in setup, what it is.
+ */
+function readyRowLine(service: ReadyService<CatalogEntry>): string {
+  switch (service.from) {
     case "browser": {
       return "In this browser";
     }
@@ -143,13 +146,16 @@ function readyFromLabel(from: ReadyFrom): string {
       return `On this ${osConventions().computerKind}`;
     }
     case "setup": {
-      return "Picked in setup";
+      return service.entry.tagline;
     }
   }
 }
 
-/** Where the services ready to set up were found, as their list's heading says it. */
-function readyFromHeading(from: ReadyFrom): string {
+/**
+ * Where the services ready to set up were found, as their list's heading
+ * says it. The ones picked in setup come first under no heading.
+ */
+function readyFromHeading(from: ReadyFrom): string | undefined {
   switch (from) {
     case "browser": {
       return `From your ${APP_NAME} browser`;
@@ -158,25 +164,25 @@ function readyFromHeading(from: ReadyFrom): string {
       return `On your ${osConventions().computerKind}`;
     }
     case "setup": {
-      return "Picked in setup";
+      return undefined;
     }
   }
 }
 
-/** The line under Ready to set up, naming what was found. */
+/** The line under Ready to set up, naming where its apps came from. */
 function readyLine(ready: ReadyService<unknown>[]): string {
   const has = (from: ReadyFrom) =>
     ready.some((service) => service.from === from);
   const found = [
     has("setup") && "apps you picked in setup",
     has("computer") && `apps on your ${osConventions().computerKind}`,
-    has("browser") && `sites you’ve visited in ${APP_NAME}`,
+    has("browser") && `sites you visit in ${APP_NAME}`,
   ].filter((part) => part !== false);
   const named =
     found.length > 1
       ? `${found.slice(0, -1).join(", ")} and ${found.at(-1) ?? ""}`
       : found.join("");
-  return `These are ${named}. Set them up to use them in your chats.`;
+  return `${named.charAt(0).toUpperCase()}${named.slice(1)}. Set them up to use them in your chats.`;
 }
 
 /**
@@ -480,7 +486,7 @@ export function AppsHome({
             onOpenPart("ready");
           }}
           ready={ready}
-          rowFor={(service) => readyRow(service, readyFromLabel(service.from))}
+          rowFor={(service) => readyRow(service, readyRowLine(service))}
         />
       ) : null}
       {catalogData === undefined
@@ -578,11 +584,13 @@ export function AppsHome({
           const found = (ready ?? []).filter(
             (service) => service.from === where,
           );
+          const heading = readyFromHeading(where);
           return found.length === 0 ? null : (
             <section key={where}>
-              <ShelfHead>{readyFromHeading(where)}</ShelfHead>
-              <div className="mt-2.5">
+              {heading === undefined ? null : <ShelfHead>{heading}</ShelfHead>}
+              <div className={heading === undefined ? undefined : "mt-2.5"}>
                 <RowColumns
+                  across
                   columns={columns}
                   rows={found.map((service) =>
                     readyRow(service, service.entry.tagline),
@@ -1334,6 +1342,7 @@ function ReadyCard({
         </p>
         <div className="mt-2">
           <RowColumns
+            across
             columns={columns}
             rows={[...shown.map(rowFor), ...(rest.length > 0 ? [restRow] : [])]}
           />

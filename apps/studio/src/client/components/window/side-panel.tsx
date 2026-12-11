@@ -1,5 +1,4 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
-import { Button } from "@/client/components/ui/button";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/client/bookmarks/address";
 import { isLayerUp } from "@/client/lib/keyboard-place";
@@ -164,7 +163,6 @@ import { PlaceItems } from "./place-items";
 import { PlaceMenu } from "./place-menu";
 import { TabRowControl } from "./tab-location-row";
 import { useOwnApps, usePickedToSetUp } from "./use-own-apps";
-import { useConnectOnPage } from "./use-connect-from-directory";
 import {
   notePanelPickAcross,
   sidePanelChatFiltersAtom,
@@ -836,55 +834,48 @@ function AppsSection({
           </Tooltip>
         ))}
       </div>
-      {picked.map((entry) => (
-        <PickedRow entry={entry} key={entry.slug} openScreen={openScreen} />
-      ))}
+      {picked.length > 0 && (
+        <ToSetUpRow openAppsPage={openAppsPage} picked={picked} />
+      )}
     </>
   );
 }
 
 /**
- * A service picked in setup and not set up yet: its icon and name, which
- * open its page in Instrument, and Set up, which opens the page and
- * connects there, as the Apps page's Set up does.
+ * The services picked in setup and not set up yet, as one row: a few of
+ * their icons overlapping and how many there are. It opens the Apps page's
+ * Ready to set up, where they come first.
  */
-function PickedRow({
-  entry,
-  openScreen,
+function ToSetUpRow({
+  openAppsPage,
+  picked,
 }: {
-  entry: ReturnType<typeof usePickedToSetUp>[number];
-  openScreen: OpenAddress;
+  openAppsPage: OpenAddress;
+  picked: ReturnType<typeof usePickedToSetUp>;
 }) {
-  const connectOnPage = useConnectOnPage();
-  const page = `/apps/${entry.slug}`;
+  const label = `${picked.length} ${picked.length === 1 ? "app" : "apps"} to set up`;
   return (
-    <div className={cn(ROW, "pr-1")}>
-      <button
-        className="flex min-w-0 flex-1 cursor-default items-center gap-2 text-left"
-        {...bookmarkClicks(page, openScreen)}
-        type="button"
-      >
-        <AppIcon
-          className="size-4 shrink-0"
-          icon={entry.icon}
-          name={entry.name}
-          site={`https://${entry.domain}`}
-          size="sm"
-        />
-        <span className="min-w-0 truncate">{entry.name}</span>
-      </button>
-      <Button
-        className="h-5.5 shrink-0 rounded-md px-2 text-xs"
-        onClick={() => {
-          connectOnPage(entry);
-          openScreen(page);
-        }}
-        size="xs"
-        variant="outline"
-      >
-        Set up
-      </Button>
-    </div>
+    <button
+      aria-label={label}
+      className={cn(ROW, "mt-0.5")}
+      {...bookmarkClicks(`${APPS_HREF}?show=ready`, openAppsPage)}
+      type="button"
+    >
+      <span className="flex shrink-0 -space-x-1">
+        {picked.slice(0, 3).map((entry) => (
+          <AppIcon
+            className="size-5 ring-2 ring-background"
+            icon={entry.icon}
+            key={entry.slug}
+            name={entry.name}
+            plate
+            site={`https://${entry.domain}`}
+            size="sm"
+          />
+        ))}
+      </span>
+      <span className="min-w-0 truncate">{label}</span>
+    </button>
   );
 }
 

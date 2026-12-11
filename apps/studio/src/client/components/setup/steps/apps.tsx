@@ -20,7 +20,13 @@ import {
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useDeferredValue, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useDeferredValue,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { type SetupStepProps } from "../step-props";
@@ -226,6 +232,13 @@ export function AppsStep({
       site={`https://${entry.domain}`}
     />
   );
+  // More apps brings the rows it added into view, the button still under
+  // them for another press.
+  useLayoutEffect(() => {
+    if (popularShown > POPULAR_SHOWN) {
+      moreRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [popularShown]);
   const clearSearch = () => {
     setQuery("");
     searchRef.current?.focus();
@@ -276,7 +289,7 @@ export function AppsStep({
           />
         </div>
         {/* Clear of the edges, so a tile's focus ring isn't cut off. */}
-        <div className="-mx-1 mt-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1 scroll-fade-y">
+        <div className="-mx-1 mt-1 min-h-0 flex-1 overflow-y-auto scroll-fade-y px-1 pb-1">
           {typed !== "" ? (
             results.length > 0 ? (
               <>
@@ -344,14 +357,6 @@ export function AppsStep({
                     className="text-muted-foreground"
                     onClick={() => {
                       setPopularShown((shown) => shown + MORE_SHOWN);
-                      // Brings the rows it added into view, the button
-                      // still under them for another press.
-                      requestAnimationFrame(() => {
-                        moreRef.current?.scrollIntoView({
-                          behavior: "smooth",
-                          block: "nearest",
-                        });
-                      });
                     }}
                     ref={moreRef}
                     size="sm"

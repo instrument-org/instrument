@@ -2,12 +2,12 @@ import { ulid } from "ulid";
 
 import { getWorkspaceConfig } from "../workspace-config";
 import { publisher } from "../../rpc/publisher";
-import { StoreId } from "../../schemas/store-id";
 import {
   type WindowTabAction,
   type WindowTabAnswer,
 } from "../../schemas/window-tab";
 import { type ChatId } from "../../schemas/chat-id";
+import { forgetTablessPage, tablessPageNamed } from "./tabless-pages";
 
 /**
  * How long an ask waits for the window's answer. The window answers in
@@ -21,7 +21,8 @@ export const WINDOW_TAB_TIMEOUT_MS: number = 2000;
  * wait to run out, which answers undefined: no window is there to ask. The
  * answer is listened for before the ask goes out, so a window that answers at
  * once is not missed. What the host answers itself from the tabs it keeps
- * (`WorkspaceConfig.answerTabAsk`) goes to no window.
+ * (`WorkspaceConfig.answerTabAsk`) goes to no window, and neither does what
+ * an ask comes to for a page of the chat's with no tab (`actOnTablessPages`).
  *
  * `group` is the chat the tab belongs to.
  */
@@ -40,6 +41,10 @@ export async function askWindow({
   window?: number | undefined;
 }): Promise<undefined | WindowTabAnswer> {
   const requestId = ulid();
+  const tabless = await actOnTablessPages(action, askedBy);
+  if (tabless !== undefined) {
+    return { ...tabless, requestId };
+  }
   const answered = await getWorkspaceConfig().answerTabAsk?.({
     action,
     ...(group ? { chatId: group } : {}),
@@ -80,46 +85,6 @@ export async function askWindow({
 }
 
 /**
- * Asks the window for a page tab and returns its id, why the window opened
- * none (a chat with no tab gets none, never a group of its own), or
- * undefined when no window answered. The tab lands where the window puts
- * what the chat's agent opens (`agentPlacementOf`): with `show`, across from
- * the chat, on a side made for it where the chat is alone; without, as every
- * tab an agent opens for its own work arrives, behind the chat on its own
- * side where the chat is alone, until the agent first clicks or types in it,
- * and across from the chat otherwise.
- */
-export async function requestWindowTab({
-  askedBy,
-  group,
-  show,
-  timeoutMs,
-  url,
-}: {
-  askedBy: ChatId;
-  group: ChatId | undefined;
-  show: boolean;
-  timeoutMs?: number;
-  url?: string;
-}): Promise<StoreId.Tab | undefined | { error: string }> {
-  const answer = await askWindow({
-    action: {
-      kind: "open",
-      show,
-      target: { kind: "page", ...(url ? { url } : {}) },
-    },
-    askedBy,
-    group,
-    ...(timeoutMs === undefined ? {} : { timeoutMs }),
-  });
-  if (answer?.error !== undefined) {
-    return { error: answer.error };
-  }
-  const tabId = StoreId.TabSchema.safeParse(answer?.tabId);
-  return tabId.success ? tabId.data : undefined;
-}
-
-/**
  * The tab group a chat works in, as its window reads it now; nothing when
  * the app has no window to ask, or none answers within `timeoutMs`.
  */
@@ -134,4 +99,126 @@ export async function layoutNow(chatId: ChatId, timeoutMs: number) {
     timeoutMs,
   }).catch(() => undefined);
   return answer?.read;
+}
+
+/**
+ * What an ask naming a page of the chat's with no tab (`tabless-pages.ts`)
+ * comes to before it goes on: a close closes the page, a page brought back
+ * is up already, and any other ask that acts on the tab (showing it,
+ * bringing it across, stepping, replacing or moving it) first gives the
+ * page its tab (`giveTablessPageItsTab`), then goes on to the window as
+ * asked. Undefined for an ask that goes on as it is.
+ */
+async function actOnTablessPages(
+  action: WindowTabAction,
+  chatId: ChatId,
+): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
+  const own = (id: string) => {
+    const page = tablessPageNamed(id);
+    return page?.chatId === chatId ? page : undefined;
+  };
+  switch (action.kind) {
+    case "close": {
+      const page = own(action.tabId);
+      if (page === undefined) {
+        return undefined;
+      }
+      forgetTablessPage(page.tabId);
+      await getWorkspaceConfig()
+        .browser.closeTarget(page.targetId)
+        .catch(() => undefined);
+      return { tabId: page.tabId };
+    }
+    case "restore": {
+      const page = own(action.tabId);
+      return page && { tabId: page.tabId, targetId: page.targetId };
+    }
+    case "bringAcross":
+    case "replace":
+    case "show":
+    case "step": {
+      const page = own(action.tabId);
+      if (page !== undefined) {
+        await giveTablessPageItsTab(chatId, page.tabId);
+      }
+      return undefined;
+    }
+    case "groupTabs":
+    case "moveTabs":
+    case "newWindow": {
+      for (const id of action.tabIds) {
+        if (own(id) !== undefined) {
+          await giveTablessPageItsTab(chatId, id);
+        }
+      }
+      return undefined;
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
+
+/**
+ * Gives a page of the chat's with no tab its tab in the chat's group, as
+ * the window places a page an agent opened to work in (`adopt`): behind the
+ * chat on its own side where the chat is alone, across from it otherwise,
+ * under the page's own id so nothing loads again. Answers whether the page
+ * has its tab now; one the window gave none stays without.
+ */
+export async function giveTablessPageItsTab(
+  chatId: ChatId,
+  tabId: string,
+): Promise<boolean> {
+  const page = tablessPageNamed(tabId);
+  if (page?.chatId !== chatId) {
+    return false;
+  }
+  const given = await askWindow({
+    action: {
+      kind: "adopt",
+      tabId: page.tabId,
+      url:
+        getWorkspaceConfig().browser.getTargetAddress(page.targetId) ??
+        "about:blank",
+    },
+    askedBy: chatId,
+    group: chatId,
+  });
+  if (given?.tabId === undefined) {
+    return false;
+  }
+  forgetTablessPage(page.tabId);
+  await windowHasTab(chatId, page.tabId);
+  return true;
+}
+
+/** How often `windowHasTab` asks again, and for how long. */
+const WINDOW_HAS_TAB_EVERY_MS = 50;
+const WINDOW_HAS_TAB_FOR_MS = 2000;
+
+/**
+ * Waits until the window lists a tab main just gave a page (`adopt`), which
+ * reaches the window a moment after main answers, so an ask that follows at
+ * once (a show) finds it; gives up after `WINDOW_HAS_TAB_FOR_MS`.
+ */
+async function windowHasTab(chatId: ChatId, tabId: string): Promise<void> {
+  const until = Date.now() + WINDOW_HAS_TAB_FOR_MS;
+  while (Date.now() < until) {
+    const listed = await askWindow({
+      action: { kind: "list" },
+      askedBy: chatId,
+      group: chatId,
+      timeoutMs: WINDOW_HAS_TAB_FOR_MS,
+    });
+    if (listed?.pages === undefined) {
+      return;
+    }
+    if (listed.pages.some((tab) => tab.id === tabId)) {
+      return;
+    }
+    await new Promise((resolve) =>
+      setTimeout(resolve, WINDOW_HAS_TAB_EVERY_MS),
+    );
+  }
 }

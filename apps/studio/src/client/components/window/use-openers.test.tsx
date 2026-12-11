@@ -496,6 +496,33 @@ describe("a popup an agent's page opens", () => {
     expect(open.mock.calls[0]?.[1]).toMatchObject({ group: GROUP, ...placed });
     expect(open.mock.calls[0]?.[1]?.after === undefined).toBe(byAgent);
   });
+
+  it("opens one from a page of the chat's with no tab behind the chat, in its group", async () => {
+    const openBehind = vi.fn<BrowserTabsHandle["openBehind"]>(() =>
+      StoreId.newTabId(),
+    );
+    windowOnTwoSides({
+      browser: {
+        openBehind,
+      } as Partial<BrowserTabsHandle> as BrowserTabsHandle,
+      isSplit: false,
+      up: { href: chatHref(ELSEWHERE_CHAT), id: CHAT_TAB, kind: "screen" },
+    });
+    newTabAsks.send({
+      background: true,
+      byAgent: true,
+      chatId: ELSEWHERE_CHAT,
+      targetId: "tab_no_tab",
+      url: URL,
+    });
+    await waitFor(() => {
+      expect(openBehind).toHaveBeenCalled();
+    });
+    expect(openBehind.mock.calls[0]?.[1]).toMatchObject({
+      after: CHAT_TAB,
+      group: GROUP,
+    });
+  });
 });
 
 describe("a page's own asks", () => {

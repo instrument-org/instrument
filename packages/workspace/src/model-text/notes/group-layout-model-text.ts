@@ -182,6 +182,15 @@ export function tabPlace(
 }
 
 /**
+ * Where a page of the chat's with no tab stands (`tabless-pages.ts`), as
+ * `tabPlace` words a tab's: out of the user's sight until the agent clicks
+ * or types in it or shows it.
+ */
+export function tablessPlace(tabId: string): string {
+  return `in no tab, out of the user's sight; it gets a tab beside you when you click or type in it, or with \`instrument window show ${tabId}\``;
+}
+
+/**
  * Why `window show` opened nothing: the user is working on the side across
  * from this chat, named with the tab up there, where a tab opened would wait
  * behind theirs, or in a tab up over this chat in a group of one side, whose

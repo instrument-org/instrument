@@ -16,6 +16,7 @@ import { type BrowserSite } from "../../schemas/browser-site";
 import { type HistoryAction } from "../actions/schema";
 import { type Chat } from "../chat/chats";
 import { type Project } from "../chat/projects";
+import { forgetTablessPage, keepTablessPage } from "../chat/tabless-pages";
 import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -129,6 +130,17 @@ vi.mock(import("../chat/window-tab"), async (importOriginal) => ({
   ...(await importOriginal()),
   get WINDOW_TAB_TIMEOUT_MS() {
     return windowTimeoutMs;
+  },
+}));
+
+// The pages opened with no tab, by their addresses.
+const openedTabless: string[] = [];
+vi.mock(import("../chat/open-tabless-page"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  openTablessPage: ({ url }) => {
+    openedTabless.push(url);
+    const tabId = StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1F");
+    return Promise.resolve({ tabId, targetId: browserTargetOf(tabId) });
   },
 }));
 
@@ -307,6 +319,8 @@ let asked: { action: WindowTabAction; chatId?: ChatId }[];
 const refusedShows = new Set<string>();
 /** Whether the window opens no tab for what is shown, the user working on the side it would open on. */
 let isSideWorkedOn = false;
+/** Whether the chat's group lists only the chat's own side, its tab up. */
+let chatAlone = false;
 /** Tabs the window leaves where they are, since each would come up over the tab the user is working in. */
 const unshownTabs = new Set<string>();
 /** By the tab or group an ask names, the tab the user is working in that the window leaves as it is, unless `anyway`. */
@@ -477,7 +491,15 @@ function answeringWindow() {
                       .href,
                   },
                 ].filter((page) => !movedOut.has(page.id)),
-                read: { layout: open(own), movedIn: {}, movedOut: {} },
+                read: {
+                  layout: open(
+                    chatAlone
+                      ? { ...own, focused: 0, sides: own.sides.slice(0, 1) }
+                      : own,
+                  ),
+                  movedIn: {},
+                  movedOut: {},
+                },
                 windows: [
                   {
                     groups: [own, ...OTHER_GROUPS]
@@ -604,10 +626,12 @@ function run(
 
 beforeEach(() => {
   asked = [];
+  openedTabless.length = 0;
   personsTurn = true;
   raised.length = 0;
   refusedShows.clear();
   isSideWorkedOn = false;
+  chatAlone = false;
   unshownTabs.clear();
   workedIn.clear();
   reuses.clear();
@@ -840,12 +864,26 @@ describe("window show, for something new", () => {
     const result = await run({}, "show", "https://example.com/", "--behind");
 
     expect(result.exitCode).toBe(0);
-    expect(asked[0]?.action).toEqual({
+    expect(openedTabless).toEqual([]);
+    expect(asked.find(({ action }) => action.kind === "open")?.action).toEqual({
       behind: true,
       kind: "open",
       show: true,
       target: { kind: "page", url: "https://example.com/" },
     });
+  });
+
+  it("opens it in no tab with --behind while the chat is alone, asking the window nothing more", async () => {
+    chatAlone = true;
+    const result = await run({}, "show", "https://example.com/", "--behind");
+
+    expect(result.exitCode).toBe(0);
+    expect(openedTabless).toEqual(["https://example.com/"]);
+    expect(asked.map(({ action }) => action.kind)).toEqual(["list"]);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "Opened https://example.com/ (tab tab_01M8FKN7EM04DCR24XDM65DP1F): in no tab, out of the user's sight; it gets a tab beside you when you click or type in it, or with \`instrument window show tab_01M8FKN7EM04DCR24XDM65DP1F\`.
+      "
+    `);
   });
 
   it("opens it over their tab with --front, and takes only one of the two", async () => {
@@ -891,13 +929,36 @@ describe("window show --behind of a site the group has a tab on", () => {
 
     const result = await run({}, "show", OTHER_PAGE, "--behind");
 
-    expect(asked[0]?.action).toEqual({
+    expect(asked.find(({ action }) => action.kind !== "list")?.action).toEqual({
       kind: "replace",
       tabId: pageTab,
       target: { kind: "page", url: OTHER_PAGE },
     });
     expect(pinnedList(result.stdout)).toMatchInlineSnapshot(`
       "Went to https://www.zendesk.com/plans/ in tab <page>, the group's www.zendesk.com tab (it showed "Suite plans"): showing on the right side, beside you. \`--new\` opens a tab of its own.
+      "
+    `);
+  });
+
+  it("goes there in the chat's page with no tab on that site, still with none", async () => {
+    const tablessTab = StoreId.TabSchema.parse(
+      "tab_01M8FKN7EM04DCR24XDM65DP1G",
+    );
+    keepTablessPage({
+      chatId,
+      tabId: tablessTab,
+      targetId: browserTargetOf(tablessTab),
+    });
+    reuses.set(OTHER_PAGE, tablessTab);
+    chatAlone = true;
+
+    const result = await run({}, "show", OTHER_PAGE, "--behind");
+    forgetTablessPage(tablessTab);
+
+    expect(asked.map(({ action }) => action.kind)).toEqual(["list"]);
+    expect(openedTabless).toEqual([]);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "Went to https://www.zendesk.com/plans/ in tab tab_01M8FKN7EM04DCR24XDM65DP1G, the chat's www.zendesk.com page (it showed "Suite plans"): in no tab, out of the user's sight; it gets a tab beside you when you click or type in it, or with \`instrument window show tab_01M8FKN7EM04DCR24XDM65DP1G\`. \`--new\` opens a page of its own.
       "
     `);
   });

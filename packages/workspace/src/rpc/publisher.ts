@@ -118,6 +118,8 @@ export const publisher = new EventPublisherWithDropAlarm<{
     /** The guest the command went to: a window tab a chat or one of its tasks holds. */
     targetId: BrowserTargetId;
   };
+  /** A page of the chat's with no tab came or went (`tabless-pages.ts`). */
+  "browser.tablessPages": { chatId: ChatId };
   /**
    * A memory was saved, corrected, or forgotten. Carries no payload because
    * every listener re-reads the folder.

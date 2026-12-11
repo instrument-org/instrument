@@ -1746,9 +1746,10 @@ export function createAgentBrowserCommand({
       noteFrameCommand(sessionId, resolvedArgs, exitCode);
     }
 
-    // A page waiting behind a chat alone comes across beside it once the
-    // agent clicks or types in it, after that first act has landed, so the
-    // page does not change size between the act's measuring and its press.
+    // A page with no tab, or waiting behind a chat alone, comes across
+    // beside it once the agent clicks or types in it, after that first act
+    // has landed, so the page does not change size between the act's
+    // measuring and its press.
     const actedIn =
       drivesChatTabs && exitCode === 0 && isInputAct(resolvedArgs)
         ? tabsActedInBy(sessionId)[0]

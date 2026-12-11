@@ -4,6 +4,8 @@ import { type WindowTabAnswer } from "../../schemas/window-tab";
 import { type BrowserTargetId, parseBrowserTargetId } from "../../types";
 import { resolveChat } from "../record-folders";
 import { noteTabPages } from "../tab-activity";
+import { getWorkspaceConfig } from "../workspace-config";
+import { tablessPagesOf } from "./tabless-pages";
 import { askWindow } from "./window-tab";
 
 /**
@@ -12,13 +14,15 @@ import { askWindow } from "./window-tab";
  * for a tab on an HTML file.
  */
 export type ChatPageTab = NonNullable<WindowTabAnswer["pages"]>[number] & {
+  /** A page an agent opened with no tab in the window yet (`tabless-pages.ts`). */
+  tabless?: true;
   targetId: BrowserTargetId;
 };
 
 /**
- * The chat's page tabs, as the window has them now, in the strip's order:
- * every one is every session's to see and drive. Undefined when no window
- * answered.
+ * The chat's page tabs, as the window has them now, in the strip's order,
+ * then the pages its agents opened with no tab (`tabless`): every one is
+ * every session's to see and drive. Undefined when no window answered.
  */
 export async function chatPageTabs(
   chatId: ChatId,
@@ -53,10 +57,26 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
   if (!answer?.pages) {
     return undefined;
   }
-  const pages = answer.pages.flatMap((tab) => {
+  const listed: ChatPageTab[] = answer.pages.flatMap((tab) => {
     const targetId = parseBrowserTargetId(tab.targetId ?? tab.id);
     return targetId === null ? [] : [{ ...tab, targetId }];
   });
+  // The chat's pages with no tab come after its tabs, each until it has one.
+  const { browser } = getWorkspaceConfig();
+  const pages = [
+    ...listed,
+    ...tablessPagesOf(chatId)
+      .filter((page) => !listed.some((tab) => tab.id === page.tabId))
+      .map(
+        (page): ChatPageTab => ({
+          id: page.tabId,
+          tabless: true,
+          targetId: page.targetId,
+          title: "",
+          url: browser.getTargetAddress(page.targetId) ?? "about:blank",
+        }),
+      ),
+  ];
   noteTabPages(pages);
   const standing = new Set<string>(pages.map((tab) => tab.id));
   // The chat's group is the one with the chat's own tab in it.

@@ -18,6 +18,7 @@ import {
   type WorkspaceConfig,
 } from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
+import { tablessPagesOf } from "../../../lib/chat/tabless-pages";
 import { handleTaskCdpClient, isPageWork } from "./cdp-task-bridge";
 
 const TASK_ID = ChatIdSchema.parse("read-the-pages");
@@ -28,6 +29,27 @@ const SESSION_ID = StoreId.SessionSchema.parse(
 const OTHER_SESSION = StoreId.SessionSchema.parse(
   "ses_01M3AX9RF3C2E9RTATMB602W0D",
 );
+
+// The workspace's config with the latest connection's browser and window,
+// which is what the bridge reaches beyond its own reads (`askWindow`, the
+// chat's pages with no tab).
+const { bridgeConfig } = vi.hoisted(() => ({
+  bridgeConfig: { config: undefined as undefined | Partial<WorkspaceConfig> },
+}));
+vi.mock("../../../lib/workspace-config", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../../lib/workspace-config")>();
+  return {
+    ...actual,
+    getWorkspaceConfig: () => ({
+      ...actual.getWorkspaceConfig(),
+      ...(bridgeConfig.config && {
+        answerTabAsk: bridgeConfig.config.answerTabAsk,
+        browser: bridgeConfig.config.browser,
+      }),
+    }),
+  };
+});
 
 /** The tabs the chat's agents opened, in memory. */
 const record: { openedTabs: { id: BrowserTargetId }[] } = { openedTabs: [] };
@@ -40,23 +62,42 @@ let windowList: {
   title: string;
   url: string;
 }[] = [];
-vi.mock("../../../lib/chat/chat-tabs", () => ({
-  chatPageTabs: () =>
-    Promise.resolve(
-      windowList.map((entry) => ({
-        ...entry,
-        targetId: (entry.targetId ?? entry.id) as BrowserTargetId,
-      })),
-    ),
-  forgetOpenedTabs: (_chatId: unknown, ids: ReadonlySet<string>) => {
-    record.openedTabs = record.openedTabs.filter((entry) => !ids.has(entry.id));
-    return Promise.resolve();
-  },
-  noteOpenedTab: (_chatId: unknown, id: BrowserTargetId) => {
-    record.openedTabs = [...record.openedTabs, { id }];
-    return Promise.resolve();
-  },
-}));
+vi.mock("../../../lib/chat/chat-tabs", async () => {
+  const { tablessPagesOf: tablessOf } =
+    await import("../../../lib/chat/tabless-pages");
+  return {
+    // The window's tabs, then the chat's pages with no tab, as `chatTabs` lists them.
+    chatPageTabs: (chatId: Parameters<typeof tablessOf>[0]) =>
+      Promise.resolve([
+        ...windowList.map((entry) => ({
+          ...entry,
+          targetId: (entry.targetId ?? entry.id) as BrowserTargetId,
+        })),
+        ...tablessOf(chatId)
+          .filter(
+            (page) => !windowList.some((entry) => entry.id === page.tabId),
+          )
+          .map((page) => ({
+            id: page.tabId,
+            kind: "page" as const,
+            tabless: true as const,
+            targetId: page.targetId,
+            title: "",
+            url: "https://example.com/",
+          })),
+      ]),
+    forgetOpenedTabs: (_chatId: unknown, ids: ReadonlySet<string>) => {
+      record.openedTabs = record.openedTabs.filter(
+        (entry) => !ids.has(entry.id),
+      );
+      return Promise.resolve();
+    },
+    noteOpenedTab: (_chatId: unknown, id: BrowserTargetId) => {
+      record.openedTabs = [...record.openedTabs, { id }];
+      return Promise.resolve();
+    },
+  };
+});
 vi.mock("../../../lib/chat-record", () => ({
   getChatState: () =>
     Promise.resolve({ closedTabs: [], openedTabs: record.openedTabs }),
@@ -94,54 +135,35 @@ vi.mock("../../../lib/session-layout", async () => {
 const asked: WindowTabAction[] = [];
 /** Whether the window leaves a restore ask unanswered, as it does past the ask's timeout. */
 let restoreUnanswered = false;
-/** Why the window opens no tab, as for a chat whose tab the person closed. */
-let openRefused: string | undefined;
-vi.mock("../../../lib/chat/window-tab", () => ({
-  askWindow: ({ action }: { action: WindowTabAction }) => {
-    asked.push(action);
-    if (action.kind === "restore" && restoreUnanswered) {
-      return Promise.resolve(undefined);
-    }
-    if (action.kind === "close") {
-      windowList = windowList.filter((entry) => entry.id !== action.tabId);
-    }
-    if (action.kind === "adopt") {
-      windowList = [
-        ...windowList,
-        { id: action.tabId, kind: "page", title: "", url: action.url },
-      ];
-    }
-    return Promise.resolve({
-      requestId: "r",
-      ...(action.kind === "restore" ||
-      action.kind === "close" ||
-      action.kind === "adopt"
-        ? { tabId: action.tabId }
-        : {}),
-    });
-  },
-  requestWindowTab: (options: { show: boolean; url?: string }) => {
-    asked.push({
-      kind: "open",
-      show: options.show,
-      target: { kind: "page", ...(options.url ? { url: options.url } : {}) },
-    });
-    if (openRefused !== undefined) {
-      return Promise.resolve({ error: openRefused });
-    }
-    const tabId = StoreId.newTabId();
+/**
+ * What the window answers an ask that is not about a page of the chat's with
+ * no tab, which `askWindow` answers itself (`actOnTablessPages`).
+ */
+function windowAnswer(action: WindowTabAction): undefined | WindowTabAnswerish {
+  asked.push(action);
+  if (action.kind === "restore" && restoreUnanswered) {
+    return undefined;
+  }
+  if (action.kind === "close") {
+    windowList = windowList.filter((entry) => entry.id !== action.tabId);
+  }
+  if (action.kind === "adopt") {
     windowList = [
       ...windowList,
-      {
-        id: tabId,
-        kind: "page",
-        title: "",
-        url: options.url ?? "about:blank",
-      },
+      { id: action.tabId, kind: "page", title: "", url: action.url },
     ];
-    return Promise.resolve(tabId);
-  },
-}));
+  }
+  return action.kind === "restore" ||
+    action.kind === "close" ||
+    action.kind === "adopt"
+    ? { tabId: action.tabId }
+    : {};
+}
+
+type WindowTabAnswerish = { tabId?: string };
+
+/** What each page's guest going tells, by its page's id, so a test's pages go with it. */
+const destroyedListeners = new Map<BrowserTargetId, (() => void)[]>();
 
 function connect(sessionId: StoreId.Session = SESSION_ID) {
   const live = new Set<BrowserTargetId>(
@@ -176,7 +198,17 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       closeTarget: (targetId: BrowserTargetId) => {
         live.delete(targetId);
         closedPages.push(targetId);
+        for (const listener of destroyedListeners.get(targetId) ?? []) {
+          listener();
+        }
         return Promise.resolve();
+      },
+      onTargetDestroyed: (targetId: BrowserTargetId, listener: () => void) => {
+        destroyedListeners.set(targetId, [
+          ...(destroyedListeners.get(targetId) ?? []),
+          listener,
+        ]);
+        return () => undefined;
       },
       createTarget: (targetId: BrowserTargetId) => {
         live.add(targetId);
@@ -225,8 +257,11 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
         return vi.fn();
       },
     },
+    answerTabAsk: ({ action }: { action: WindowTabAction }) =>
+      Promise.resolve(windowAnswer(action) ?? { error: "no answer" }),
     captureException: vi.fn(),
   } as unknown as WorkspaceConfig;
+  bridgeConfig.config = config;
   handleTaskCdpClient(
     ws as unknown as WebSocket,
     { sessionId, chatId: TASK_ID },
@@ -369,6 +404,13 @@ function created(events: (method: string) => unknown[]) {
 }
 
 beforeEach(() => {
+  // Every page of the last test's goes, with the chat's pages with no tab.
+  for (const listeners of destroyedListeners.values()) {
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+  destroyedListeners.clear();
   record.openedTabs = [];
   windowList = [];
   asked.length = 0;
@@ -536,7 +578,7 @@ describe("a session's browser", () => {
     expect(attached.error?.message).toContain("not one of this chat's tabs");
   });
 
-  it("opens a new tab behind, in the chat, as one an agent opened", async () => {
+  it("opens a page at an address with no tab in the window, as one an agent opened", async () => {
     tab();
     const { command, events } = connect();
 
@@ -544,37 +586,51 @@ describe("a session's browser", () => {
       url: "https://example.org/",
     });
 
-    expect(asked).toEqual([
-      {
-        kind: "open",
-        show: false,
-        target: { kind: "page", url: "https://example.org/" },
-      },
-    ]);
+    expect(asked).toEqual([]);
     const tabId = made.result?.targetId;
+    expect(windowList.map((entry) => entry.id)).not.toContain(tabId);
+    expect(tablessPagesOf(TASK_ID).map((page) => page.tabId)).toEqual([tabId]);
     expect(record.openedTabs.at(-1)).toEqual({ id: tabId });
     expect(created(events)).toContain(tabId);
   });
 
-  it("says why when the window opens no tab, never making a group for it", async () => {
-    tab();
-    openRefused = "the user closed this chat's tab, so nothing opened.";
-    const { command } = connect();
+  it("keeps a page it opened with no tab past its connection, for every session of the chat", async () => {
+    const first = connect();
+    const made = await first.command("Target.createTarget", {
+      url: "https://example.org/",
+    });
+    await first.disconnects();
 
+    const other = connect(OTHER_SESSION);
+    const targets = await other.command("Target.getTargets");
+
+    expect(first.closedPages).toEqual([]);
+    expect(
+      (targets.result?.targetInfos as { targetId: string }[]).map(
+        (info) => info.targetId,
+      ),
+    ).toContain(made.result?.targetId);
+  });
+
+  it("closes a page with no tab when the agent closes it, with everything kept of it", async () => {
+    tab();
+    const { closedPages, command } = connect();
     const made = await command("Target.createTarget", {
       url: "https://example.org/",
     });
-    openRefused = undefined;
+    const tabId = StoreId.TabSchema.parse(made.result?.targetId);
 
-    expect(made.error?.message).toMatchInlineSnapshot(
-      `"The window opened no tab: the user closed this chat's tab, so nothing opened."`,
-    );
+    await command("Target.closeTarget", { targetId: tabId });
+
+    expect(closedPages).toContain(browserTargetOf(tabId));
+    expect(tablessPagesOf(TASK_ID)).toEqual([]);
     expect(record.openedTabs).toEqual([]);
+    expect(asked).toEqual([]);
   });
 
   it("refuses a new tab at an address the browser cannot load, and closes the blank tab it made", async () => {
     tab();
-    const { command, sendCommand } = connect();
+    const { closedPages, command, sendCommand } = connect();
     sendCommand.mockImplementation((...args: unknown[]) =>
       args[1] === "Page.navigate"
         ? Promise.reject(new Error("Cannot navigate to invalid URL"))
@@ -588,28 +644,31 @@ describe("a session's browser", () => {
     expect(made.error?.message).toMatchInlineSnapshot(
       `"devil-symbolism/index.html did not open: Cannot navigate to invalid URL"`,
     );
-    const opened = asked.find((action) => action.kind === "open");
-    expect(opened).toBeDefined();
-    expect(asked.filter((action) => action.kind === "close")).toHaveLength(1);
+    expect(closedPages).toHaveLength(1);
+    expect(tablessPagesOf(TASK_ID)).toEqual([]);
+    expect(asked).toEqual([]);
     expect(record.openedTabs).toEqual([]);
   });
 
-  it("gives a page asked for with no address its tab in the chat only once it goes somewhere", async () => {
+  it("makes a page asked for with no address the chat's, still with no tab, once it goes somewhere", async () => {
     tab();
-    const { command, navigates } = connect();
+    const { closedPages, command, disconnects, navigates } = connect();
 
     const made = await command("Target.createTarget", { url: "about:blank" });
     const tabId = StoreId.TabSchema.parse(made.result?.targetId);
-    expect(asked).toEqual([]);
     expect(record.openedTabs).toEqual([]);
+    expect(tablessPagesOf(TASK_ID)).toEqual([]);
 
     await navigates(browserTargetOf(tabId), {
       title: "Shop",
       url: "https://shop/",
     });
+    await disconnects();
 
-    expect(asked).toEqual([{ kind: "adopt", tabId, url: "https://shop/" }]);
+    expect(asked).toEqual([]);
     expect(record.openedTabs).toEqual([{ id: tabId }]);
+    expect(tablessPagesOf(TASK_ID).map((page) => page.tabId)).toEqual([tabId]);
+    expect(closedPages).toEqual([]);
   });
 
   it("closes a page asked for with no address that never went anywhere with the connection", async () => {
@@ -1262,7 +1321,7 @@ describe("a session's start tab", () => {
 
     expect(made.result?.targetId).not.toBe(start);
     expect(closedPages).toEqual([start]);
-    expect(asked.map((action) => action.kind)).toEqual(["open"]);
+    expect(asked).toEqual([]);
     expect(events("Target.targetDestroyed")).toContainEqual({
       targetId: start,
     });
@@ -1286,7 +1345,7 @@ describe("a session's start tab", () => {
     expect(asked).toEqual([]);
   });
 
-  it("gets its tab in the chat once the session sends it somewhere, and stays", async () => {
+  it("becomes the chat's once the session sends it somewhere, and stays, with no tab", async () => {
     const { closedPages, command, disconnects, navigates, start } =
       await started();
     const startTarget = browserTargetOf(StoreId.TabSchema.parse(start));
@@ -1295,11 +1354,8 @@ describe("a session's start tab", () => {
     await command("Target.createTarget", { url: "https://example.org/" });
     await disconnects();
 
-    expect(asked).toContainEqual({
-      kind: "adopt",
-      tabId: start,
-      url: "https://shop/",
-    });
+    expect(asked).toEqual([]);
+    expect(tablessPagesOf(TASK_ID).map((page) => page.tabId)).toContain(start);
     expect(record.openedTabs.map((opened) => opened.id)).toContain(start);
     expect(closedPages).toEqual([]);
   });
@@ -1345,7 +1401,8 @@ describe("a session whose only tab was closed", () => {
     });
 
     expect(closedPages).toContain(blank);
-    expect(windowList.map((entry) => entry.id)).toEqual([
+    expect(windowList).toEqual([]);
+    expect(tablessPagesOf(TASK_ID).map((page) => page.tabId)).toEqual([
       made.result?.targetId,
     ]);
   });

@@ -350,13 +350,16 @@ export function createStandInWindow(chrome?: SharedChrome) {
 
   /**
    * A page the chat opens, placed against the chat's tab as the app's
-   * `besidePlacementOf` does: across from the chat (the left for a chat on
-   * the right, else the right, made when there is none), after the chat's
-   * last page there, else as that side's last tab, up when shown or over its own
-   * page, never while the keyboard is there unless `over` (`--front`) or the
-   * group is not on screen. What is shown while a tab is up over a chat alone
-   * goes on that side after it, up only when `over` or off screen, never on a
-   * side made beside it. Answers whether it waits behind.
+   * `besidePlacementOf` does: in a group of one side, one it opens to work in
+   * (`show` false) waits behind the chat on its side, after the chat's last
+   * page there, else right after the chat; otherwise across from the chat
+   * (the left for a chat on the right, else the right, made when there is
+   * none), after the chat's last page there, else as that side's last tab,
+   * up when shown or over its own page, never while the keyboard is there
+   * unless `over` (`--front`) or the group is not on screen. What is shown
+   * while a tab is up over a chat alone goes on that side after it, up only
+   * when `over` or off screen, never on a side made beside it. Answers
+   * whether it waits behind.
    */
   const placed = (tab: StandInTab, show: boolean, over = false): boolean => {
     if (!layout) {
@@ -369,6 +372,19 @@ export function createStandInWindow(chrome?: SharedChrome) {
       kind: tab.kind === "page" ? "website" : "file",
       title: tab.at,
     };
+    if (!show && layout.sides.length === 1) {
+      const own = layout.sides[0]?.tabs ?? [];
+      const after =
+        own.find((each) => each.id === previous) ??
+        own.find((each) => each.isThisChat);
+      own.splice(
+        after === undefined ? own.length : own.indexOf(after) + 1,
+        0,
+        entry,
+      );
+      previous = tab.id;
+      return true;
+    }
     const overChat = overChatOf(layout);
     if (show && overChat !== undefined) {
       const own = layout.sides[0]?.tabs ?? [];
@@ -408,6 +424,48 @@ export function createStandInWindow(chrome?: SharedChrome) {
       raise(tab.id);
     }
     return !entry.isUp;
+  };
+
+  /**
+   * Moves a tab behind the chat, on the chat's side while the chat is up
+   * there, across from it, onto the side made for it where the chat is
+   * alone, and puts it up, the keyboard staying where it is, as the app's
+   * `sideAcrossFromChat` does. Answers whether it moved.
+   */
+  const moveAcross = (id: string): boolean => {
+    if (!layout) {
+      return false;
+    }
+    const chatSide = chatSideOf(layout);
+    const own = layout.sides[chatSide];
+    if (
+      own === undefined ||
+      sideOf(id) !== chatSide ||
+      own.tabs.find((each) => each.isUp)?.isThisChat !== true
+    ) {
+      return false;
+    }
+    const across = chatSide === 1 ? 0 : 1;
+    if (layout.sides.length === 1) {
+      layout.sides.push({ tabs: [] });
+    }
+    const moving = own.tabs.find((each) => each.id === id);
+    own.tabs = own.tabs.filter((each) => each.id !== id);
+    if (moving) {
+      delete moving.isUp;
+      layout.sides[across]?.tabs.push(moving);
+    }
+    raise(id);
+    return true;
+  };
+
+  /** The page tab showing a file a reply named, by how the path it wrote ends. */
+  const tabShowing = (path: string): StandInTab | undefined => {
+    const named = path.replace(/^(\.\/|~\/)/, "");
+    return [...tabs.values()].findLast((tab) => {
+      const at = tab.at.startsWith("file:") ? decodeURI(tab.at) : tab.at;
+      return at === path || at.endsWith(`/${named}`);
+    });
   };
 
   const add = (target: WindowTabTarget): StandInTab => {
@@ -521,9 +579,20 @@ export function createStandInWindow(chrome?: SharedChrome) {
     if (action.kind === "changeBookmarks") {
       return changeBookmarks(action.change);
     }
-    // What the app opens on its own as a turn ends is no ask of the agent's.
+    // A file a reply handed over comes up beside the chat: the agent's own
+    // tab on it brought across from behind the chat, or a tab of its own.
     if (action.kind === "handOver") {
-      return {};
+      const showing = tabShowing(action.path);
+      if (showing !== undefined) {
+        if (!moveAcross(showing.id)) {
+          raise(showing.id);
+        }
+        return { tabId: showing.id };
+      }
+      const tab = add({ kind: "path", path: action.path });
+      return layout
+        ? { behind: placed(tab, true), tabId: tab.id }
+        : { tabId: tab.id };
     }
     if (action.kind === "moveTabs") {
       // Its one group keeps the order it has: a case scores what was asked.
@@ -582,7 +651,10 @@ export function createStandInWindow(chrome?: SharedChrome) {
         return { tabId: add(target).id };
       }
       case "bringAcross": {
-        // No chat side to be behind: every tab stays where it is.
+        // Only from behind a chat alone; every other tab stays where it is.
+        if (layout?.sides.length === 1) {
+          moveAcross(tab.id);
+        }
         return { tabId: tab.id };
       }
       case "read": {
@@ -596,7 +668,10 @@ export function createStandInWindow(chrome?: SharedChrome) {
           return { tabId: tab.id, unshown: true };
         }
         front = tab.id;
-        raise(tab.id);
+        // A tab behind the chat comes up across from it, never over it.
+        if (!moveAcross(tab.id)) {
+          raise(tab.id);
+        }
         return { tabId: tab.id };
       }
       case "step": {

@@ -162,10 +162,13 @@ function peopleWords(tab: Tab, reader?: string): string[] {
   return [...opened, isOpener ? state : `${worker} ${state}`];
 }
 
-/** Where a page stands: on screen, on which side where the part has the group, asleep or unloaded. */
+/** Where a page stands: in no tab, on screen, on which side where the part has the group, asleep or unloaded. */
 function placeWords(tab: Tab, data: Status): string[] {
   if (tab.unloaded) {
     return ["page unloaded"];
+  }
+  if (tab.tabless) {
+    return ["no tab", ...(tab.asleep ? ["asleep"] : [])];
   }
   const side =
     data.group === undefined ? undefined : upSide(data.group, tab.id);

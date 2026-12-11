@@ -484,6 +484,8 @@ export namespace SessionMessageDataPart {
         personZoom: z.number().optional(),
         /** The other tabs its process draws too, whose cost this is as well. */
         sharedWith: z.array(z.string()).optional(),
+        /** A page an agent opened with no tab in the window, out of the user's sight until it gets one. */
+        tabless: z.literal(true).optional(),
         title: z.string().optional(),
         /** The tab is open with its page unloaded, which loads again from `url` when the tab is used. */
         unloaded: z.boolean().optional(),

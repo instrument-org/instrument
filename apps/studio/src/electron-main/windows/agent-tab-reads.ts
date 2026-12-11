@@ -25,6 +25,7 @@ import {
   type BrowserTargetId,
   parseBrowserTargetId,
   readActionsNewestFirst,
+  tablessPageNamed,
   type WindowTabAnswer,
   type WindowTabRequest,
 } from "@instrument-org/workspace/electron";
@@ -43,8 +44,30 @@ const READ_WAIT_MS = 10_000;
 export const PAGE_TEXT_WAIT_MS = 5000;
 
 /**
+ * A page's text, by its own id, as the tab the agent names it by: waiting
+ * for a page opened a moment ago that may still be on its way to its
+ * window. Undefined when it has no page loaded to read.
+ */
+async function readPage(
+  target: BrowserTargetId,
+  named: string,
+): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
+  await guestArrived(target, READ_WAIT_MS);
+  const text = await pageTextWithin(target, PAGE_TEXT_WAIT_MS);
+  if (text === "timed out") {
+    return {
+      error: `the page in tab ${named} did not answer a read within ${PAGE_TEXT_WAIT_MS / 1000} seconds; it may be running a script or showing a dialog.`,
+    };
+  }
+  return text === undefined
+    ? undefined
+    : { tabId: named, targetId: target, text };
+}
+
+/**
  * What an agent reads that main answers from what it keeps: a page tab's
- * text (`read`) and the bookmarks, with or without a window open, and with
+ * text (`read`), a page of the chat's with no tab included, and the
+ * bookmarks, with or without a window open, and with
  * none open its chat's tab group (`list`) and the places the person visited
  * (`history`, with no closed list, which is a window's), the group said to
  * be out of sight since no window is open (`outOfSight`). With a window open,
@@ -103,6 +126,15 @@ export async function readInMain(
     const tab =
       state.tabs.find((each) => agentIdOf(each) === action.tabId) ??
       state.tabs.find((each) => each.id === action.tabId);
+    // A page of the chat's with no tab is read from its guest as it is.
+    const tabless = tablessPageNamed(action.tabId);
+    if (tab === undefined && tabless !== undefined && tabless.chatId === chat) {
+      return (
+        (await readPage(tabless.targetId, tabless.tabId)) ?? {
+          error: `tab ${tabless.tabId} has no page loaded to read.`,
+        }
+      );
+    }
     const target = tab?.kind === "page" ? parseBrowserTargetId(tab.id) : null;
     if (isWindowOpen && target === null) {
       return undefined;
@@ -114,22 +146,13 @@ export async function readInMain(
     if (target === null) {
       return { error: notAPageToRead(describedTab(reading, tab)) };
     }
-    // A page opened a moment ago may still be on its way to its window.
-    await guestArrived(target, READ_WAIT_MS);
-    const text = await pageTextWithin(target, PAGE_TEXT_WAIT_MS);
-    if (text === "timed out") {
-      return {
-        error: `the page in tab ${named} did not answer a read within ${PAGE_TEXT_WAIT_MS / 1000} seconds; it may be running a script or showing a dialog.`,
-      };
-    }
-    if (text !== undefined) {
-      return { tabId: named, targetId: tab.id, text };
-    }
-    return {
-      error: isWindowOpen
-        ? `tab ${named} has no page loaded to read; \`instrument window show ${named}\` loads it.`
-        : `tab ${named} has no page loaded to read.`,
-    };
+    return (
+      (await readPage(target, named)) ?? {
+        error: isWindowOpen
+          ? `tab ${named} has no page loaded to read; \`instrument window show ${named}\` loads it.`
+          : `tab ${named} has no page loaded to read.`,
+      }
+    );
   }
   if (action.kind === "history" && !isWindowOpen) {
     if (action.closedOnly) {

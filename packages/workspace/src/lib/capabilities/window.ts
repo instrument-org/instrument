@@ -32,6 +32,7 @@ import {
   notShownOver,
   outOfSightWords,
   showingLine,
+  tablessPlace,
   tabPlace,
 } from "../../model-text/notes/group-layout-model-text";
 import {
@@ -61,6 +62,9 @@ import {
   tabHolders,
 } from "../chat/chat-tabs";
 import { closeTabsOverCap } from "../chat/tab-cap";
+import { chatTabs } from "../chat/chat-page-tabs";
+import { openTablessPage } from "../chat/open-tabless-page";
+import { tablessPageNamed } from "../chat/tabless-pages";
 import { noteTabAskedFor, shownBefore, tabToReuse } from "../chat/tab-reuse";
 import { noteTabCommand } from "../tab-activity";
 import { agentPathOfFileUrl, isLocalAddress } from "../local-page-address";
@@ -610,7 +614,7 @@ export const windowShow = defineCapability({
     }),
     new: z.boolean().default(false).meta({
       description:
-        "With --behind, open a tab of its own even where the group has a free --behind tab on the site and account.",
+        "With --behind, open a page of its own even where the chat has a free one on the site and account.",
     }),
     anyway: AnywayField.meta({
       description:
@@ -647,7 +651,7 @@ export const windowShow = defineCapability({
     }
     // Each in turn: a tab by its id comes up in its group, and a page,
     // file or folder opens in a tab of its own.
-    // One address opened --behind in the chat's group is a tab for the
+    // One address opened --behind in the chat's group is a page for the
     // agent's own browsing; several at once are shown side by side.
     const forWork = behind && targets.length === 1 && inGroup === undefined;
     const outcomes: Outcome[] = [];
@@ -665,7 +669,7 @@ export const windowShow = defineCapability({
     return noteShownPages(outcomes, ctx);
   },
   summary:
-    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and in a group on screen opens nothing while the user is working on the side it would open on, or in a tab covering you, unless --behind (behind their tab; one address goes to a free tab of the group on its site and account instead, unless --new) or --front (over it); a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in, and brings nothing up over a tab the user is working in, unless --front; with --in, it leaves the tab the user is working in as it is, unless --anyway. With --group, what opens goes into that group and the window stays where it is.",
+    "Show each to the user: a url, file, folder or app address (a chat, an app, a task, a built-in page) opens in a tab of its own, never in place of you, printing the tab's id, which `agent-browser tab` takes, and where it landed, and in a group on screen opens nothing while the user is working on the side it would open on, or in a tab covering you, unless --behind (behind their tab; one web address opens for your own browsing in the chat's free page on its site and account unless --new, else in no tab while you are alone in the group) or --front (over it); a tab's id makes it the tab its side shows in its own group, the window staying on the group the user is in, and brings nothing up over a tab the user is working in, unless --front; with --in, it leaves the tab the user is working in as it is, unless --anyway. With --group, what opens goes into that group and the window stays where it is.",
   surfaces: {
     cli: {
       flagNames: { into: "in" },
@@ -715,7 +719,7 @@ async function showOne(
     inGroup,
   }: {
     behind: boolean;
-    /** It opens a tab for the agent's own browsing, which reuse may take up later, or go to the group's free one on its site and account now. */
+    /** It opens a page for the agent's own browsing, which reuse may take up later (a web page with no tab while the chat is alone and up), or goes to the group's free one on its site and account now. */
     forWork: boolean;
     /** `--new`: a tab of its own, even where reuse would find one. */
     fresh: boolean;
@@ -780,9 +784,16 @@ async function showOne(
   if ("error" in target) {
     return { failed: true, said: target.error, target: arg };
   }
+  // A web page for the agent's own browsing has no tab while the chat is
+  // alone in its group and up there, where a tab would wait behind it.
+  const tabless =
+    forWork &&
+    target.kind === "page" &&
+    target.url !== undefined &&
+    (await isChatAloneAndUp(ctx));
   const went =
     forWork && !fresh && target.kind === "page" && target.url !== undefined
-      ? await goToTabOnSite(target.url, ctx)
+      ? await goToTabOnSite(target.url, ctx, { tabless })
       : undefined;
   if (went !== undefined) {
     const note = await signedOutAppNoteFor({
@@ -794,6 +805,29 @@ async function showOne(
       failed: false,
       said: `${went.said}${note === undefined ? "" : ` ${note.trimEnd()}`}`,
       tab: went.tab,
+      target: arg,
+    };
+  }
+  // One web page opened --behind for the agent's own browsing has no tab
+  // there, as a page `agent-browser` opens has none.
+  if (tabless && target.url !== undefined) {
+    const opened = await openTablessPage({
+      chatId: ctx.chatId,
+      sessionId: ctx.sessionId,
+      url: target.url,
+    });
+    if (typeof opened === "string") {
+      return { failed: true, said: opened, target: arg };
+    }
+    const note = await signedOutAppNoteFor({
+      address: arg,
+      role: ctx.role,
+      sessionId: ctx.sessionId,
+    });
+    return {
+      failed: false,
+      said: `Opened ${describeTarget(target)} (tab ${opened.tabId}): ${tablessPlace(opened.tabId)}.${note === undefined ? "" : ` ${note.trimEnd()}`}`,
+      tab: opened.tabId,
       target: arg,
     };
   }
@@ -891,6 +925,7 @@ async function keepTabForWork(
 async function goToTabOnSite(
   url: string,
   ctx: CapabilityContext,
+  { tabless }: { tabless: boolean },
 ): Promise<{ said: string; tab: string } | undefined> {
   const reused = await tabToReuse({
     chatId: ctx.chatId,
@@ -902,6 +937,24 @@ async function goToTabOnSite(
   });
   if (reused === undefined) {
     return undefined;
+  }
+  // A page with no tab goes there as it is, still with none, while the
+  // chat is alone; elsewhere it gets its tab as the window replaces it.
+  if (tabless && tablessPageNamed(reused.id)?.chatId === ctx.chatId) {
+    const went = await getWorkspaceConfig()
+      .browser.sendCommand(reused.targetId, "Page.navigate", { url })
+      .then(() => true)
+      .catch(() => false);
+    if (!went) {
+      return undefined;
+    }
+    noteTabCommand({ tabId: reused.id, targetId: reused.targetId }, ctx);
+    noteBrowserAgentActivity(reused.targetId);
+    noteTabAskedFor(reused.id, url);
+    return {
+      said: `Went to ${url} in tab ${reused.id}, the chat's ${reused.site} page (it showed ${shownBefore(reused)}): ${tablessPlace(reused.id)}. \`--new\` opens a page of its own.`,
+      tab: reused.id,
+    };
   }
   const answer = await ask(
     { kind: "replace", tabId: reused.id, target: { kind: "page", url } },
@@ -921,6 +974,18 @@ async function goToTabOnSite(
     said: `Went to ${url} in tab ${now}, the group's ${reused.site} tab (it showed ${shownBefore(reused)})${place ? `: ${place}` : ""}. \`--new\` opens a tab of its own.`,
     tab: now,
   };
+}
+
+/**
+ * Whether the chat is alone in its tab group with its own tab up, as the
+ * window lists the group, where a page opened to work in waits behind it.
+ */
+async function isChatAloneAndUp(ctx: CapabilityContext): Promise<boolean> {
+  const layout = (await chatTabs(ctx.chatId))?.layout;
+  return (
+    layout?.sides.length === 1 &&
+    layout.sides[0]?.tabs.find((tab) => tab.isUp === true)?.isThisChat === true
+  );
 }
 
 /**
@@ -1006,6 +1071,9 @@ export async function tabStanding(
   chatId: ChatId,
   tabId: string,
 ): Promise<{ place: string; shown: boolean } | undefined> {
+  if (tablessPageNamed(tabId)?.chatId === chatId) {
+    return { place: tablessPlace(tabId), shown: false };
+  }
   const answer = await askWindow({
     action: { kind: "list" },
     askedBy: chatId,

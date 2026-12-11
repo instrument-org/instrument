@@ -15,7 +15,8 @@ export function comesAcrossOnInput(tabId: string): boolean {
 
 /**
  * Asks the window to bring a tab an agent just clicked or typed in across
- * from its chat (`bringAcross`): the window moves it to a side made for it,
+ * from its chat (`bringAcross`): a page with no tab gets its tab first
+ * (`giveTablessPageItsTab`), and the window moves it to a side made for it,
  * up there, only while it is out of sight behind the chat on the chat's own
  * side of a group of one side. Asked at most once per tab.
  */

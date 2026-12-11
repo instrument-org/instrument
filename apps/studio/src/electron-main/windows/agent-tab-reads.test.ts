@@ -1,5 +1,9 @@
 import { type WindowTabs } from "@/client/components/window/tab-model";
-import { StoreId } from "@instrument-org/workspace/electron";
+import {
+  browserTargetOf,
+  ChatIdSchema,
+  StoreId,
+} from "@instrument-org/workspace/electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PAGE_TEXT_WAIT_MS, readInMain } from "./agent-tab-reads";
@@ -9,6 +13,26 @@ const readPageText = vi.fn<() => Promise<string | undefined>>();
 vi.mock("@/electron-main/browser-view/manager", () => ({
   getBrowserViewManager: () => ({ readPageText }),
 }));
+// The chat's page with no tab, where a test has one.
+const tabless = vi.hoisted(() => ({
+  page: undefined as undefined | { chatId: string; tabId: string },
+}));
+vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+  return {
+    ...actual,
+    tablessPageNamed: (id: string) =>
+      tabless.page?.tabId === id
+        ? {
+            ...tabless.page,
+            targetId: actual.browserTargetOf(
+              actual.StoreId.TabSchema.parse(id),
+            ),
+          }
+        : undefined,
+  };
+});
 vi.mock("@/electron-main/bookmarks/serve-bookmarks", () => ({
   readBookmarks: vi.fn(),
 }));
@@ -41,6 +65,7 @@ const read = () =>
 
 beforeEach(() => {
   vi.useFakeTimers();
+  tabless.page = undefined;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -62,6 +87,39 @@ describe("an agent's read of a page tab", () => {
     await expect(answer).resolves.toEqual({
       error: expect.stringMatching(/did not answer a read within 5 seconds/),
     });
+  });
+});
+
+describe("an agent's read of a page of its chat's with no tab", () => {
+  const chatId = ChatIdSchema.parse("read-the-menu");
+  const tabId = StoreId.newTabId();
+  const readAs = (asker: string) =>
+    readInMain(
+      state,
+      () => true,
+      {
+        action: { kind: "read", tabId },
+        chatId: ChatIdSchema.parse(asker),
+      },
+      { isWindowOpen: true },
+    );
+
+  it("answers with its page's text", async () => {
+    tabless.page = { chatId, tabId };
+    readPageText.mockResolvedValue("Menu");
+
+    await expect(readAs(chatId)).resolves.toEqual({
+      tabId,
+      targetId: browserTargetOf(tabId),
+      text: "Menu",
+    });
+  });
+
+  it("leaves another chat's to the window", async () => {
+    tabless.page = { chatId, tabId };
+    readPageText.mockResolvedValue("Menu");
+
+    await expect(readAs("plan-the-trip")).resolves.toBeUndefined();
   });
 });
 

@@ -176,14 +176,37 @@ type PageTab = Extract<WindowTab, { kind: "page" }>;
 
 /**
  * The page a session's work is on: the window's page tab that session sent
- * its latest command, read live as it works, so a session that moves to
- * another tab is pictured there. Nothing is read while `sessionId` is
- * absent, or without a live chat.
+ * its latest command, or a page of the chat's with no tab, read live as it
+ * works, so a session that moves to another tab is pictured there. Nothing
+ * is read while `sessionId` is absent, or without a live chat.
  */
 export function useDrivenTab(
   sessionId: StoreId.Session | undefined,
 ): PageTab | undefined {
   return useDriving(sessionId).tab;
+}
+
+/**
+ * A chat's pages with no tab as page tabs of no group, for picking the page a
+ * session drove: those the window has a tab for already are its tabs.
+ */
+function tablessTabsOf(
+  tabless: readonly { id: string; title?: string; url?: string }[] | undefined,
+  allTabs: readonly WindowTab[],
+): PageTab[] {
+  return (tabless ?? []).flatMap((page) =>
+    allTabs.some((tab) => tab.id === page.id)
+      ? []
+      : [
+          {
+            id: page.id,
+            kind: "page" as const,
+            openedAt: 0,
+            ...(page.title === undefined ? {} : { title: page.title }),
+            ...(page.url === undefined ? {} : { url: page.url }),
+          },
+        ],
+  );
 }
 
 /** The tab a session drove last, of those open, and when. */
@@ -193,8 +216,18 @@ function useDriving(sessionId: StoreId.Session | undefined): {
 } {
   const chat = useLiveChat();
   const { allTabs } = useWindowTabs();
-  const pages =
-    sessionId === undefined || chat === undefined ? [] : pagesOf(allTabs);
+  const isRead = sessionId !== undefined && chat !== undefined;
+  const { data: tabless } = useQuery(
+    rpcClient.workspace.browser.live.tablessPages.experimental_liveOptions({
+      input:
+        sessionId !== undefined && chat !== undefined
+          ? { chatId: chat }
+          : skipToken,
+    }),
+  );
+  const pages = isRead
+    ? [...pagesOf(allTabs), ...tablessTabsOf(tabless, allTabs)]
+    : [];
   const driven = useQueries({
     combine: (results) => results.map((result) => result.data?.lastAt ?? 0),
     queries: pages.map((tab) =>

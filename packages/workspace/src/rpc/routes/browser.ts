@@ -4,6 +4,9 @@ import { z } from "zod";
 
 import { lastBrowserAgentActivity } from "../../lib/browser-agent-activity";
 import { chatWorkingIn, tabsInUse } from "../../lib/chat/driven-tabs";
+import { liveTabTitles } from "../../lib/chat/tab-page";
+import { tablessPagesOf } from "../../lib/chat/tabless-pages";
+import { askWindow } from "../../lib/chat/window-tab";
 import { lastActOf, tabOfPage } from "../../lib/tab-activity";
 import { openTabGuest } from "../../lib/open-tab-guest";
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -214,6 +217,65 @@ const inUse = base
   });
 
 /**
+ * A chat's pages with no tab (`tabless-pages.ts`), each by the id agents
+ * name it by, with the address it is at and its title: read again as one comes or goes
+ * and on every agent's command, which may have sent one elsewhere.
+ */
+const tablessPages = base
+  .input(z.object({ chatId: ChatIdSchema }))
+  .output(
+    eventIterator(
+      z.array(
+        z.object({
+          id: z.string(),
+          title: z.string().optional(),
+          url: z.string().optional(),
+        }),
+      ),
+    ),
+  )
+  .handler(async function* ({ context, input, signal }) {
+    const { browser } = context.workspaceConfig;
+    yield* distinct(
+      liveRead({
+        changes: [
+          publisher.subscribe("browser.tablessPages", { signal }),
+          publisher.subscribe("browser.agentActivity", { signal }),
+        ],
+        read: async () => {
+          const pages = tablessPagesOf(input.chatId);
+          const titles =
+            pages.length === 0 ? undefined : await liveTabTitles(browser);
+          return pages.map((page) => {
+            const url = browser.getTargetAddress(page.targetId);
+            const title = titles?.get(page.targetId);
+            return {
+              id: page.tabId,
+              ...(title ? { title } : {}),
+              ...(url === undefined ? {} : { url }),
+            };
+          });
+        },
+      }),
+    );
+  });
+
+/**
+ * Brings up a page of the chat's with no tab, as its card in the transcript
+ * does when pressed: it gets its tab beside the chat, then comes up there
+ * as the agent's `window show --front` brings a tab up.
+ */
+const showPage = base
+  .input(z.object({ chatId: ChatIdSchema, tabId: z.string() }))
+  .handler(async ({ input }) => {
+    await askWindow({
+      action: { front: true, kind: "show", tabId: input.tabId },
+      askedBy: input.chatId,
+      group: input.chatId,
+    });
+  });
+
+/**
  * Closes a window tab's guest for good: the guest goes, and a chat holding
  * the tab is told on its next turn that its page is gone. What closing one of
  * the window's tabs means, as against hiding the panel it is drawn in.
@@ -232,6 +294,8 @@ export const browser = {
   live: {
     inUse,
     presence,
+    tablessPages,
   },
   open,
+  showPage,
 };

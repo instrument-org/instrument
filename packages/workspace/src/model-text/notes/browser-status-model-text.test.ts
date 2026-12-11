@@ -105,6 +105,24 @@ describe("browserStatusModelNote", () => {
     ).toContain("- example.com: t1 (untitled) (opened by an agent)");
   });
 
+  it("names a page an agent opened with no tab", () => {
+    expect(
+      browserStatusModelNote({
+        status: "tabs",
+        tabs: [
+          {
+            id: "t1",
+            onScreen: false,
+            openedBy: "task",
+            tabless: true,
+            title: "Menu",
+            url: "https://example.com/menu",
+          },
+        ],
+      }),
+    ).toContain('- example.com: t1 "Menu" (opened by an agent, no tab)');
+  });
+
   it("names a tab whose page is unloaded, and says it comes back when used", () => {
     expect(
       browserStatusModelNote({

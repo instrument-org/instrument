@@ -2,19 +2,16 @@ import type { Protocol } from "devtools-protocol";
 
 import { WebSocket } from "ws";
 
-import { noteBrowserAgentActivity } from "../../../lib/browser-agent-activity";
 import { isLocalAddress } from "../../../lib/local-page-address";
 import { chatDir, resolveChat } from "../../../lib/record-folders";
-import { askWindow, requestWindowTab } from "../../../lib/chat/window-tab";
-import { sessionLayout } from "../../../lib/session-layout";
+import { askWindow } from "../../../lib/chat/window-tab";
 import {
-  chatPageTabs,
-  forgetOpenedTabs,
-  noteOpenedTab,
-} from "../../../lib/chat/chat-tabs";
+  keepOpenedPage,
+  openTablessPage,
+} from "../../../lib/chat/open-tabless-page";
+import { sessionLayout } from "../../../lib/session-layout";
+import { chatPageTabs, forgetOpenedTabs } from "../../../lib/chat/chat-tabs";
 import { liveTabTitles, tabPage } from "../../../lib/chat/tab-page";
-import { closeTabsOverCap } from "../../../lib/chat/tab-cap";
-import { noteTabAskedFor } from "../../../lib/chat/tab-reuse";
 import { getBrowserSessionDir } from "../../../lib/chat-dir-utils";
 import { getChatState } from "../../../lib/chat-record";
 import {
@@ -38,11 +35,8 @@ import {
   type CdpRequest,
   type CdpResponse,
   createLocalFileGate,
-  createMainFrameLoadGate,
   filesOfCommand,
-  hasLoaderId,
   isExtensionPage,
-  NAVIGATE_HOLD_CAP_MS,
   notYourFile,
   notYourFiles,
   notYourPage,
@@ -90,11 +84,12 @@ interface Attached {
  * tabs the session worked in and nobody used since come first, the latest
  * first, so a daemon that reconnects starts where it left off; a session
  * with no such tab gets a blank page of its own to start in, so its first
- * `open` never takes a page someone else is on. Opening a tab at an address
- * asks the window for one in the chat, behind whatever the user has up. A
- * blank page, the start page or one asked for with no address, has no tab
- * until it goes somewhere (`adopt`), so the strip never shows a blank tab;
- * one that never does is closed with the connection. Closing one an agent
+ * `open` never takes a page someone else is on. A page the agent opens has
+ * no tab in the window (`tabless-pages.ts`) until it is shown or the agent
+ * clicks or types in it: one opened at an address is the chat's at once,
+ * and a blank page, the start page or one asked for with no address,
+ * becomes the chat's as it first goes somewhere (`keep`); one that never
+ * does is closed with the connection. Closing one an agent
  * opened closes it; closing any other only lets go of it, since that tab is
  * the user's.
  * agent-browser refuses to close the only tab it has, so the wrapper asks
@@ -133,8 +128,8 @@ export function handleTaskCdpClient(
   /** The blank page the session was given to start in, until it gets a tab or closes. */
   let startTab: Tab | undefined;
   /**
-   * The pages this connection made that have no tab in the window yet, each
-   * with the watch that gives it one as it goes somewhere.
+   * The blank pages this connection made that have not gone anywhere yet,
+   * each with the watch that makes it the chat's as it does.
    */
   const pending = new Map<string, { stop: () => void; tab: Tab }>();
   // Browser-level commands and events run in arrival order; a page's own
@@ -266,61 +261,20 @@ export function handleTaskCdpClient(
   };
 
   /**
-   * Opens a tab in the chat, behind whatever the user has up, at `address`,
-   * and keeps it as one an agent opened.
+   * Opens a page of the chat's at `address` with no tab in the window
+   * (`openTablessPage`), kept as one this session opened.
    */
   const openTab = async (address: string): Promise<string | Tab> => {
-    const tabId = await requestWindowTab({
-      askedBy: chatId,
-      group: resolveChat(chatId),
-      show: false,
-      url: address,
-    });
-    if (typeof tabId === "object") {
-      return `The window opened no tab: ${tabId.error}`;
-    }
-    if (!tabId) {
-      return "The window did not open a tab. Try again.";
-    }
-    // The window opens the guest too; asking here as well waits for it to
-    // attach, and asking twice for one tab makes one guest.
-    const targetId = browserTargetOf(tabId);
-    const made = await browser
-      .createTarget(targetId, getBrowserSessionDir())
-      .then(() => true)
-      .catch(() => false);
-    if (!made) {
-      return "The window did not open a tab. Try again.";
-    }
-    // Whichever of the two asks made the guest, it is sent to the page here,
-    // and the answer waits for the page's load, the way a navigation's does
-    // on any tab: `tab new <url>` then reads the page it asked for.
-    const refused = await loadInNewTab(browser, targetId, address);
-    if (refused !== undefined) {
-      // A tab left blank would answer every later command, a screenshot
-      // included, with an empty page the agent takes for the one it asked
-      // for.
-      forgetTab(tabId);
-      await askWindow({
-        action: { kind: "close", tabId },
-        askedBy: chatId,
-        group: resolveChat(chatId),
-      });
-      return `${address} did not open: ${refused}`;
-    }
-    // Sending it to a page is this session's work in it.
-    noteTabCommand({ tabId, targetId }, actor);
-    noteBrowserAgentActivity(targetId);
-    noteTabAskedFor(tabId, address);
-    await noteOpenedTab(chatId, targetId, sessionId);
-    // One more tab out of sight may put the chat past what it may keep.
-    void closeTabsOverCap(chatId).catch(workspaceConfig.captureException);
-    return { tabId, targetId, title: "", url: address };
+    const opened = await openTablessPage({ chatId, sessionId, url: address });
+    return typeof opened === "string"
+      ? opened
+      : { ...opened, title: "", url: address };
   };
 
   /**
-   * Makes a blank page with no tab in the window, which gets its tab the
-   * first time its main frame goes somewhere (`adopt`).
+   * Makes a blank page of this connection's, which becomes the chat's, still
+   * with no tab, the first time its main frame goes somewhere (`keep`), so
+   * every session can drive it.
    */
   const openPage = async (): Promise<string | Tab> => {
     const tabId = StoreId.newTabId();
@@ -347,50 +301,38 @@ export function handleTaskCdpClient(
           frameUrl(params) !== "about:blank"
         ) {
           queue = queue
-            .then(() => adopt(tab))
+            .then(() => keep(tabId))
             .catch(workspaceConfig.captureException);
         }
       },
     );
     pending.set(tabId, { stop, tab });
-    // Its navigations are what give it a tab, whether or not the agent
+    // Its navigations are what make it the chat's, whether or not the agent
     // switches the Page domain on.
     await browser.sendCommand(targetId, "Page.enable", {}).catch(noop);
     return tab;
   };
 
   /**
-   * Gives a page of this connection's that went somewhere its tab in the
-   * chat, placed beside the chat's tab as the window places an agent's page,
-   * behind unless what is up there is the agent's own, under the page's own id so
-   * nothing loads again, and keeps it as one an agent opened. A window that
-   * does not answer leaves it waiting for its next navigation.
+   * Keeps a page of this connection's that went somewhere as the chat's,
+   * with no tab (`keepOpenedPage`), so it outlives the connection.
    */
-  const adopt = async (tab: Tab) => {
-    const waiting = pending.get(tab.tabId);
+  const keep = async (tabId: StoreId.Tab) => {
+    const waiting = pending.get(tabId);
     if (!waiting || closed) {
       return;
     }
-    const given = await askWindow({
-      action: {
-        kind: "adopt",
-        tabId: tab.tabId,
-        url: browser.getTargetAddress(tab.targetId) ?? tab.url,
-      },
-      askedBy: chatId,
-      group: resolveChat(chatId),
-    });
-    if (given?.tabId === undefined || pending.get(tab.tabId) !== waiting) {
-      return;
-    }
     waiting.stop();
-    pending.delete(tab.tabId);
-    if (startTab?.tabId === tab.tabId) {
+    pending.delete(tabId);
+    if (startTab?.tabId === tabId) {
       startTab = undefined;
     }
-    await noteOpenedTab(chatId, tab.targetId, sessionId);
-    // One more tab out of sight may put the chat past what it may keep.
-    void closeTabsOverCap(chatId).catch(workspaceConfig.captureException);
+    await keepOpenedPage({
+      chatId,
+      sessionId,
+      tabId,
+      targetId: waiting.tab.targetId,
+    });
   };
 
   /** Closes a page of this connection's that never got a tab: it has only its guest. */
@@ -980,51 +922,6 @@ function isMainFrame(params: unknown): boolean {
   const frame = (params as undefined | { frame?: { parentId?: unknown } })
     ?.frame;
   return frame !== undefined && frame.parentId === undefined;
-}
-
-/**
- * Sends a tab that was just made to its first page and waits for the load,
- * capped. Returns the browser's message when it refused the address outright
- * (`Cannot navigate to invalid URL`), which leaves the tab blank.
- */
-async function loadInNewTab(
-  browser: WorkspaceConfig["browser"],
-  targetId: BrowserTargetId,
-  url: string,
-): Promise<string | undefined> {
-  const gate = createMainFrameLoadGate();
-  const stop = browser.subscribeEvents(
-    targetId,
-    noop,
-    (method, params, frame) => {
-      if (frame === undefined) {
-        gate.observe(method, params);
-      }
-    },
-  );
-  try {
-    await browser.sendCommand(targetId, "Page.enable", {});
-    const load = gate.nextMainFrameLoad(NAVIGATE_HOLD_CAP_MS);
-    const result = await browser
-      .sendCommand(targetId, "Page.navigate", { url })
-      .then(
-        (answer: unknown) => ({ answer }),
-        (error: unknown) => ({
-          refused: error instanceof Error ? error.message : String(error),
-        }),
-      );
-    if ("answer" in result && hasLoaderId(result.answer)) {
-      await load.promise;
-    } else {
-      load.cancel();
-    }
-    return "refused" in result ? result.refused : undefined;
-  } catch {
-    // A guest that went away mid-load: the agent hears it as a closed tab.
-    return undefined;
-  } finally {
-    stop();
-  }
 }
 
 function noop() {

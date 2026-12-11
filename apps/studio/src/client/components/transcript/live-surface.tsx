@@ -87,26 +87,33 @@ export function LiveTranscriptSurface({
 }) {
   const appWindow = useContext(WindowContext);
   const showChatFile = useShowChatFile();
-  const { select } = useWindowTabs();
+  const { allTabs, select } = useWindowTabs();
   const stop = useMutation(rpcClient.workspace.session.stop.mutationOptions());
   const stopCommand = useMutation(
     rpcClient.workspace.chats.backgroundProcesses.stop.mutationOptions(),
   );
   // Every chat's tasks are read once here, so each card shares one subscription.
   useChatTasks(chat);
+  const showPage = useMutation(
+    rpcClient.workspace.browser.showPage.mutationOptions(),
+  );
   const latest = useRef({
+    allTabs,
     appWindow,
     chat,
     select,
+    showPage,
     showChatFile,
     stop,
     stopCommand,
   });
   useLayoutEffect(() => {
     latest.current = {
+      allTabs,
       appWindow,
       chat,
       select,
+      showPage,
       showChatFile,
       stop,
       stopCommand,
@@ -123,6 +130,11 @@ export function LiveTranscriptSurface({
       latest.current.appWindow?.openPage(url);
     },
     onShowPage: (tabId) => {
+      // A page with no tab gets its tab beside the chat first.
+      if (!latest.current.allTabs.some((tab) => tab.id === tabId)) {
+        latest.current.showPage.mutate({ chatId: latest.current.chat, tabId });
+        return;
+      }
       // In front in its group, as the agent's own `show` does.
       latest.current.select(tabId);
     },

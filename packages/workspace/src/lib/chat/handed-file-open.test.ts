@@ -1,3 +1,7 @@
+import os from "node:os";
+import nodePath from "node:path";
+import { pathToFileURL } from "node:url";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -15,6 +19,44 @@ vi.mock(import("./window-tab"), () => ({
     asks.calls.push(ask);
     return Promise.resolve(undefined);
   },
+  giveTablessPageItsTab: (_chatId: unknown, tabId: string) => {
+    asks.calls.push({ tabGivenTo: tabId });
+    return Promise.resolve(true);
+  },
+}));
+// The chat's pages with no tab, each at the address its page shows.
+const tabless = vi.hoisted(() => ({
+  pages: [] as { address: string; tabId: string }[],
+}));
+vi.mock("./tabless-pages", () => ({
+  tablessPagesOf: () =>
+    tabless.pages.map(({ tabId }) => ({ tabId, targetId: `page-${tabId}` })),
+}));
+vi.mock(import("../workspace-config"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getWorkspaceConfig: () => {
+      const config = actual.getWorkspaceConfig();
+      return {
+        ...config,
+        browser: {
+          ...config.browser,
+          getTargetAddress: (targetId: string) =>
+            tabless.pages.find((page) => `page-${page.tabId}` === targetId)
+              ?.address,
+        },
+      };
+    },
+  };
+});
+/** Where the chat's files are on this computer. */
+const filesDir = nodePath.join(os.tmpdir(), "quarterly-numbers");
+vi.mock("../resolve-workspace-file-path", () => ({
+  resolveWorkspaceFilePaths: ({ filePaths }: { filePaths: string[] }) =>
+    Promise.resolve(
+      new Map(filePaths.map((each) => [each, nodePath.join(filesDir, each)])),
+    ),
 }));
 const roles = vi.hoisted(() => ({ role: "chat" as "chat" | "task" }));
 vi.mock(import("./children"), () => ({
@@ -67,6 +109,7 @@ function turn(sessionId: StoreId.Session, ...paths: string[]) {
 beforeEach(() => {
   asks.calls = [];
   roles.role = "chat";
+  tabless.pages = [];
 });
 
 describe("opensBesideChat", () => {
@@ -125,6 +168,26 @@ describe("openHandedFile", () => {
     expect(asks.calls).toEqual([
       {
         action: { kind: "handOver", path: "a.html" },
+        askedBy: chatId,
+        group: chatId,
+      },
+    ]);
+  });
+
+  it("gives the chat's page with no tab on the file its tab before handing it over", async () => {
+    tabless.pages = [
+      { address: "https://example.com/", tabId: "tab-site" },
+      {
+        address: `${pathToFileURL(nodePath.join(filesDir, "site", "index.html")).href}#top`,
+        tabId: "tab-file",
+      },
+    ];
+    const sessionId = StoreId.newSessionId();
+    await open(sessionId, turn(sessionId, "site/index.html"));
+    expect(asks.calls).toEqual([
+      { tabGivenTo: "tab-file" },
+      {
+        action: { kind: "handOver", path: "site/index.html" },
         askedBy: chatId,
         group: chatId,
       },

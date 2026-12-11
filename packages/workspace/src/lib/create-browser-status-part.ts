@@ -182,6 +182,7 @@ async function chatTabsStatus(
           : {}),
         ...(title ? { title } : {}),
         url: spell(url || BLANK_PAGE_URL),
+        ...(tab.tabless ? { tabless: true as const } : {}),
         ...(standing ?? { unloaded: true }),
         ...(layout ? narrowLayout(layout) : {}),
       };

@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { pathToFileURL } from "node:url";
 
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
@@ -9,7 +10,8 @@ import { filesNamedIn } from "../parse-files-block";
 import { resolveWorkspaceFilePaths } from "../resolve-workspace-file-path";
 import { getWorkspaceConfig } from "../workspace-config";
 import { sessionRole } from "./children";
-import { askWindow } from "./window-tab";
+import { tablessPagesOf } from "./tabless-pages";
+import { askWindow, giveTablessPageItsTab } from "./window-tab";
 
 /**
  * The files a reply hands over that open beside the chat as the turn ends,
@@ -112,9 +114,36 @@ async function isFileHere(chatId: ChatId, path: string): Promise<boolean> {
 }
 
 /**
+ * The page of the chat's with no tab (`tabless-pages.ts`) that shows a file
+ * a reply names, by the id agents name it by; the newest where several do.
+ */
+async function tablessPageOn(
+  chatId: ChatId,
+  path: string,
+): Promise<string | undefined> {
+  const pages = tablessPagesOf(chatId);
+  if (pages.length === 0) {
+    return undefined;
+  }
+  const hostPath = (
+    await resolveWorkspaceFilePaths({ chatId, filePaths: [path] })
+  ).get(path);
+  if (!hostPath) {
+    return undefined;
+  }
+  const href = pathToFileURL(hostPath).href;
+  const { browser } = getWorkspaceConfig();
+  return pages.findLast((page) => {
+    const at = browser.getTargetAddress(page.targetId);
+    return at !== undefined && at.replace(/[?#].*$/, "") === href;
+  })?.tabId;
+}
+
+/**
  * Opens beside the chat the first file its finished turn handed over that
  * opens there (`OPENS_BESIDE_CHAT`), as its own tab under the chat's agent,
- * or brings forward the chat's tab already showing it; the window opens or
+ * or brings forward the chat's tab already showing it, a page of the chat's
+ * with no tab on it given its tab first; the window opens or
  * raises no tab over one the user opened, and there the reply's card is the
  * way in. Only a chat's own turn, one that ended
  * without a stop, and once per reply. Answers the path it asked the window
@@ -152,6 +181,12 @@ export async function openHandedFile({
   }
   for (const path of handed.paths.filter(opensBesideChat)) {
     if (await isFile(chatId, path)) {
+      // A page of the chat's with no tab on the file, as one the agent
+      // opened to check it, is the tab the window brings up beside the chat.
+      const page = await tablessPageOn(chatId, path);
+      if (page !== undefined) {
+        await giveTablessPageItsTab(chatId, page);
+      }
       await askWindow({
         action: { kind: "handOver", path },
         askedBy: chatId,

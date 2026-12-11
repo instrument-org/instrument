@@ -91,7 +91,7 @@ it("shows no list under words a draft brought until the person changes them", as
   await renderAppWindow();
   runWindowCommand("newChat");
   await settled();
-  getDefaultStore().set(applyDraftOpsAtom, [
+  await getDefaultStore().set(applyDraftOpsAtom, [
     {
       draft: {
         createdAt: 0,

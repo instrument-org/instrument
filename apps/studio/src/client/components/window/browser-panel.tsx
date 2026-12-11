@@ -664,7 +664,8 @@ export function BrowserPanel({
   // A real page is loaded (not about:blank). Zoom, copy, and open-external all
   // act on the current page, so they're only meaningful once one exists; zoom in
   // particular is per-page and doesn't carry to the next navigation.
-  const pageUrl = active ? currentUrl() : undefined;
+  const pageUrl =
+    active && nav.url && !blankPage ? withoutPageEditParam(nav.url) : undefined;
   const openInTarget = openInAppTargetOfUrl(pageUrl);
 
   // Bookmarks are the window's, shown on its browser's starting view; a

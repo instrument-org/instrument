@@ -124,6 +124,8 @@ export const sessionMachine = setup({
     ),
 
     spawnAgentMachine: assign({
+      // A stop belongs to the turn it ended, not to the one starting.
+      stopNotice: () => undefined,
       agentRef: (
         { context, self, spawn },
         { parentMessageId }: { parentMessageId: StoreId.Message },

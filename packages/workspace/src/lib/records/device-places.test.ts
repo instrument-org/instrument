@@ -58,4 +58,26 @@ describe("addressOnThisComputer", () => {
       }),
     ).toBe("C:\\Users\\windows-user\\Desktop\\a.txt");
   });
+
+  // Two Windows computers syncing the workspace through Dropbox, each in a
+  // folder of its own, a path written in another case than the folder.
+  it("reads a Windows path in any case", () => {
+    expect(
+      addressOnThisComputer(
+        "file:///c:/users/windows-user/Dropbox/Instrument/Files/a.html",
+        {
+          here: {
+            home: "C:\\Users\\other-windows-user",
+            workspace: "D:\\Dropbox\\Instrument",
+          },
+          others: [
+            {
+              home: "C:\\Users\\windows-user",
+              workspace: "C:\\Users\\windows-user\\Dropbox\\Instrument",
+            },
+          ],
+        },
+      ),
+    ).toBe("file:///D:/Dropbox/Instrument/Files/a.html");
+  });
 });

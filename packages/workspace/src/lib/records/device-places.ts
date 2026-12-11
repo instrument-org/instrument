@@ -24,14 +24,20 @@ function slashed(hostPath: string): string {
     : hostPath;
 }
 
-/** What follows `folder` in `hostPath`, from its slash, or none when it is not inside. */
+/**
+ * What follows `folder` in `hostPath`, from its slash, or none when it is
+ * not inside: in any case for a Windows folder, as Windows reads paths.
+ */
 function restWithin(folder: string, hostPath: string): string | undefined {
   const root = slashed(folder).replace(/\/+$/, "");
   const spelled = slashed(hostPath);
-  if (spelled === root) {
+  const caseOf = WINDOWS_ABSOLUTE.test(folder)
+    ? (text: string) => text.toLowerCase()
+    : (text: string) => text;
+  if (caseOf(spelled) === caseOf(root)) {
     return "";
   }
-  return spelled.startsWith(`${root}/`)
+  return caseOf(spelled).startsWith(`${caseOf(root)}/`)
     ? spelled.slice(root.length)
     : undefined;
 }

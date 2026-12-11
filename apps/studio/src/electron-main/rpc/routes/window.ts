@@ -22,6 +22,7 @@ import {
   tabGroupsByWindow as groupsByWindow,
   tabGroupsInOtherWindows,
   phoneChatListed as notePhoneChatListed,
+  gettingStartedListed as noteGettingStartedListed,
   tabShown as noteTabShown,
   takeLaunchSweep as takeSweep,
   takePendingAppWindowAsks,
@@ -56,6 +57,7 @@ import { noteCommandsAnswered as noteAnswered } from "@/electron-main/menus/surf
 import { SURFACE_COMMANDS } from "@/shared/surface-commands";
 import { BrowserWindow, Menu, webContents } from "electron";
 import { z } from "zod";
+import { takeBackReplacedDrafts } from "@/electron-main/getting-started/make-getting-started";
 
 const PointSchema = z.object({ x: z.number(), y: z.number() });
 
@@ -314,6 +316,16 @@ const phoneChatListed = base
     notePhoneChatListed(input.chat);
   });
 
+/** This window's answer to a `listGettingStarted` command, by the ask's id: the groups are listed. */
+const gettingStartedListed = base
+  .input(z.object({ id: z.string() }))
+  .handler(({ input }) => {
+    const answered = noteGettingStartedListed(input.id);
+    if (answered !== undefined) {
+      takeBackReplacedDrafts(answered.replacing);
+    }
+  });
+
 /** What something on the calling window's side with the keyboard answers, for the menu bar to gray the rest. */
 const noteCommandsAnswered = base
   .input(z.object({ answered: z.array(z.enum(SURFACE_COMMANDS)) }))
@@ -475,6 +487,7 @@ export const window = {
   showInOtherWindow,
   startTabCarry,
   phoneChatListed,
+  gettingStartedListed,
   tabShown,
   guideChatStatuses,
   guideStarted,

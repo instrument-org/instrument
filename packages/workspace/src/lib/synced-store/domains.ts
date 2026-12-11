@@ -17,6 +17,7 @@ export const SYNCED_DOMAINS = {
   chatfoldermoves: { unshown: true },
   guides: { host: true },
   memory: { event: "memory.changed" },
+  onboarding: { unshown: true },
   projects: { event: "project.changed" },
 } as const satisfies Record<
   string,

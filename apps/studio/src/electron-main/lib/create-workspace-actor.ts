@@ -128,6 +128,7 @@ import {
 } from "./get-workspace-folder";
 import { appDataOutputFolder, workspaceDbFileOf } from "./workspaces";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
+import { startGettingStarted } from "../getting-started/make-getting-started";
 import { ensureOutputFolderIcon } from "./output-folder-icon";
 import { isRefusedFile } from "./refused-files";
 import {
@@ -349,6 +350,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // In the background, once the copier has looked: the upgrades that write
   // the synced stores, against the local copy.
   void upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir });
+  startGettingStarted({ device: deviceId, records: recordsCopier, rootDir });
   rememberAppsReady();
   recordInstalledUpdate();
   startAppSignInChecks();

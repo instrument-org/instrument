@@ -61,6 +61,10 @@ At launch, a `bookmarks.json` an earlier build kept in `.instrument/` is taken i
 
 Studio's main process owns the `guides` store (`electron-main/browser-view/page-guides.ts`): a key per guide id whose value is, for each step and each choice of a step, the chat it was sent to, whether the person ticked it, and the request waiting in a chat's box. See [guides.md](guides.md).
 
+## Onboarding
+
+Studio's main process keeps in the `onboarding` store what it makes once per workspace, a key per thing made. `getting-started` says the Getting started project was made, with its project's id and its drafts' ids as the value ([`made-once.ts`](../../apps/studio/src/electron-main/getting-started/made-once.ts), [plan](../plans/getting-started-project.md)). The key being there is what counts, so a value a newer build wrote still says made, and nothing the person does to the project, its groups or its drafts removes it; only the debug page's Make again writes it again. It is a store of its own because the projects store's readers take every key as a project's id.
+
 ## Projects and memories
 
 A project's folder and a memory's file have only the person's words in them; what the app knows about each is a synced store beside them. Anything new the app keeps about one (an id, an emoji, a color, a date) goes in its store too, never in front matter, so another agent can rewrite the file freely. The folder and its files are read and written asynchronously too, and a change to a project (its record, its folder and its `AGENTS.md`) is one `exclusive` run.

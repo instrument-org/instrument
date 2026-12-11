@@ -50,6 +50,9 @@ function RouteComponent() {
   const { mutate: runSetupAgain } = useMutation(
     rpcClient.setup.dev.reset.mutationOptions(),
   );
+  const { mutate: makeGettingStartedAgain } = useMutation(
+    rpcClient.setup.dev.makeGettingStartedAgain.mutationOptions(),
+  );
   const { data: quitGuard, refetch: refetchQuitGuard } = useQuery(
     rpcClient.debug.getQuitGuardForced.queryOptions(),
   );
@@ -197,6 +200,17 @@ function RouteComponent() {
               label="Run"
               onClick={() => {
                 runSetupAgain();
+              }}
+            />
+          </StateRow>
+          <StateRow
+            description="Takes back the Getting started groups and unsent drafts made last time, and makes them again from the content file."
+            id="make-getting-started-again"
+          >
+            <StateButton
+              label="Make"
+              onClick={() => {
+                makeGettingStartedAgain();
               }}
             />
           </StateRow>

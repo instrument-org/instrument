@@ -39,7 +39,7 @@ import {
   useRowSources,
 } from "./row-half";
 import { NewTabGlyph, screenIdentity } from "./screen-presentation";
-import { chatOfTab } from "./tab-model";
+import { chatOfTab, draftOfTab } from "./tab-model";
 import { useTaskTitles } from "./task-titles";
 
 /** How many marks a row draws after its title. */
@@ -137,12 +137,7 @@ export function GroupRowLines({
   const setPagesMuted = useSetPagesMuted();
   const leadLines = useRowLines(lead, chatTitles, well);
   const pinMotion = usePinMotion(pin?.isPinned ?? false);
-  // A named group that is one new chat with words in it leads with its
-  // name, the words under it.
-  const isNamedDraft =
-    name !== undefined &&
-    leadLines.isDraft === true &&
-    sides.flatMap((side) => side.tabs).length === 1;
+  const isNamedDraft = leadsWithName(name, sides);
   const lines: RowLines =
     name === undefined
       ? leadLines
@@ -356,6 +351,24 @@ export function GroupRowLines({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Whether a named group's row leads with its name: a group that is one new
+ * chat on a draft, whose words go under the name.
+ */
+export function leadsWithName(
+  name: string | undefined,
+  sides: RowSides,
+): name is string {
+  const tabs = sides.flatMap((side) => side.tabs);
+  const [only] = tabs;
+  return (
+    name !== undefined &&
+    tabs.length === 1 &&
+    only !== undefined &&
+    draftOfTab(only) !== undefined
   );
 }
 

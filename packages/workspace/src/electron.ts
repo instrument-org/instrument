@@ -204,7 +204,11 @@ export { adoptProjectFolders } from "./lib/chat/adopt-project-folders";
 export { restoreProjectNames } from "./lib/chat/restore-project-names";
 export { projectFoldersAdopted } from "./lib/chat/project-folders-file";
 export { attachChats } from "./lib/chat/attach";
-export { listProjects } from "./lib/chat/projects";
+export {
+  createProject,
+  listProjects,
+  updateProject,
+} from "./lib/chat/projects";
 export { interruptTasksForQuit } from "./lib/chat/wake";
 export { prepareBundledSkills } from "./lib/prepare-bundled-skills";
 export { readRefusalOf } from "./lib/read-refusal";

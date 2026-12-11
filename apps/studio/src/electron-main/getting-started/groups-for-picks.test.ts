@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+
+import { groupsForPicks } from "./groups-for-picks";
+
+const namesFor = (picks: string[]) =>
+  groupsForPicks(picks).map((group) => group.name);
+
+describe("Getting started's groups for the picks", () => {
+  it("makes only the groups that need no apps when nothing was picked", () => {
+    expect(namesFor([])).toEqual(["Make a page", "Tidy my Downloads"]);
+  });
+
+  it("adds Set up my apps and the first group a pick meets, in the content's order", () => {
+    expect(namesFor(["linear", "slack", "notion"])).toEqual([
+      "Set up my apps",
+      "Make a page",
+      "What needs a reply today",
+      "Tidy my Downloads",
+    ]);
+  });
+
+  it("makes no app group for picks none of them uses", () => {
+    expect(namesFor(["figma"])).toEqual([
+      "Set up my apps",
+      "Make a page",
+      "Tidy my Downloads",
+    ]);
+  });
+});

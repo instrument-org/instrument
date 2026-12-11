@@ -6,6 +6,7 @@ import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { rpcClient } from "@/client/rpc/client";
 import { walkedToPlace } from "@/shared/computer-href";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
+import { type GettingStartedGroups } from "@/shared/getting-started";
 import { keptTabGroupsOf, TAB_GROUPS_KEY } from "@/shared/kept-state";
 import { SCREENS } from "@/shared/instrument-screens";
 import { asksMoreThan } from "@/shared/tab-identity";
@@ -1054,6 +1055,55 @@ export function useTabGroupActions() {
   };
 
   /**
+   * Lists Getting started's groups, one per draft, in its project's well,
+   * top to bottom in the order given, each named and holding one new chat
+   * on its draft. The groups this window lists showing a draft it replaces
+   * close first. With `show` the window comes up on the first; otherwise
+   * the group up stays up.
+   */
+  const listGettingStarted = ({
+    groups,
+    project,
+    replacing,
+    show: isShown,
+  }: Pick<
+    GettingStartedGroups,
+    "groups" | "project" | "replacing" | "show"
+  >) => {
+    const replaced = new Set(replacing);
+    const listed = store.get(windowTabGroupsAtom) ?? [];
+    const old = new Set(
+      store.get(windowTabsAtom).tabs.flatMap((tab) => {
+        const draft = draftOfTab(tab);
+        return tab.group !== undefined &&
+          draft !== undefined &&
+          replaced.has(draft) &&
+          listed.includes(tab.group)
+          ? [tab.group]
+          : [];
+      }),
+    );
+    // Listed last to first, since each goes to the top of the well.
+    const made = groups.toReversed().map(({ draft, name }) => {
+      const group = make({
+        href: newChatHref(draft),
+        isShownHere: false,
+        project,
+      });
+      windowTabs.setGroupOwn(group, { name });
+      listHere(group);
+      return group;
+    });
+    const first = made.at(-1);
+    if (old.size > 0 && first !== undefined) {
+      closeAll([...old], first);
+    }
+    if (isShown && first !== undefined) {
+      show(first);
+    }
+  };
+
+  /**
    * Brings up a tab in one of this window's groups already showing exactly
    * what an address shows (`tabShowing`) in its group, walked to the part
    * asked for where it stands elsewhere in it (another part of Settings),
@@ -1282,6 +1332,7 @@ export function useTabGroupActions() {
     keepProjectsGroup,
     letGo,
     listChat,
+    listGettingStarted,
     make,
     moveOff,
     moveTab,

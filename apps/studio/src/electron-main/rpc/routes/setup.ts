@@ -8,6 +8,10 @@ import {
   setupStateKnown,
 } from "@/electron-main/lib/setup-state";
 import { startSetupFacts } from "@/electron-main/lib/setup-facts";
+import {
+  gettingStartedAfterSetup,
+  makeGettingStartedAgain,
+} from "@/electron-main/getting-started/make-getting-started";
 import { base, devOnly } from "@/electron-main/rpc/base";
 import { SetupStepSchema } from "@/shared/setup";
 import { z } from "zod";
@@ -20,6 +24,7 @@ const answer = base
   .input(z.object({ step: SetupStepSchema }))
   .handler(({ input }) => {
     answerSetupStep(input.step);
+    gettingStartedAfterSetup();
   });
 
 /** Back from `step` to the step before it, which setup asks again. */
@@ -31,6 +36,7 @@ const back = base
 
 const finish = base.handler(() => {
   finishSetup();
+  gettingStartedAfterSetup();
 });
 
 const live = {
@@ -50,6 +56,11 @@ const dev = {
   reset: devOnly.handler(() => {
     resetSetup();
   }),
+  /**
+   * Makes Getting started again from its content file, taking back the
+   * groups and unsent drafts it made last time: one set however often.
+   */
+  makeGettingStartedAgain: devOnly.handler(() => makeGettingStartedAgain()),
 };
 
 export const setup = {

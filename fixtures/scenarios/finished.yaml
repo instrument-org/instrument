@@ -1,0 +1,7 @@
+description: Someone already using the app, with setup finished and nothing on screen from it. The app opens on the window, as it does every day.
+folder: placed
+signIns: [chatgpt]
+accountCheck: ready
+notifications: allowed
+setup:
+  finished: true

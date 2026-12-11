@@ -51,6 +51,11 @@ import { closedTabsOf } from "@/client/components/window/closed-entry";
 import { chatOfAddress, tabGroupOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {
+  GETTING_STARTED_GROUPS_KEY,
+  type GettingStartedGroups,
+  GettingStartedGroupsSchema,
+} from "@/shared/getting-started";
+import {
   closedSince,
   groupOfWholeKey,
   type GroupTabLanding,
@@ -214,6 +219,10 @@ function stopListening(webContentsId: number) {
   }
   listening.delete(webContentsId);
   phoneChatGroups.stopped(webContentsId);
+  if (gettingStartedAskedOf === webContentsId) {
+    gettingStartedAskedOf = undefined;
+    offerGettingStarted();
+  }
   // Said again by the page that listens next.
   forgetCommandsAnswered(webContentsId);
   if (listening.size === 0) {
@@ -304,6 +313,57 @@ export function listChatFromPhone(chat: ChatId) {
  */
 export function listChatGroupInNextWindow(chat: ChatId) {
   phoneChatGroups.add(chat);
+}
+
+/** The window Getting started's groups were asked of, by its web contents, which is not asked again while it may still answer. */
+let gettingStartedAskedOf: number | undefined;
+
+/** Getting started's groups waiting for a window, as the kept file has them. */
+function waitingGettingStarted(): GettingStartedGroups | undefined {
+  return GettingStartedGroupsSchema.safeParse(
+    getKeptState("layout", GETTING_STARTED_GROUPS_KEY),
+  ).data;
+}
+
+/** Asks the window last in front that hears to list Getting started's groups waiting. */
+function offerGettingStarted() {
+  const waiting = waitingGettingStarted();
+  if (waiting === undefined || gettingStartedAskedOf !== undefined) {
+    return;
+  }
+  const window = getAppWindows().find((each) =>
+    listening.has(each.webContents.id),
+  );
+  if (!window) {
+    return;
+  }
+  gettingStartedAskedOf = window.webContents.id;
+  commandWindow(window, { ...waiting, type: "listGettingStarted" });
+}
+
+/**
+ * Lists Getting started's tab groups in a window's sidebar: kept until a
+ * window says it did, so one asked with no window open, or just before a
+ * quit, is listed by the next window to open. A newer ask takes the place
+ * of one still waiting.
+ */
+export function listGettingStarted(groups: GettingStartedGroups) {
+  setKeptState("layout", GETTING_STARTED_GROUPS_KEY, groups);
+  gettingStartedAskedOf = undefined;
+  offerGettingStarted();
+}
+
+/** A window's answer to a `listGettingStarted` command, by the ask's id: the ask it answers, nothing for one answered already. */
+export function gettingStartedListed(
+  id: string,
+): GettingStartedGroups | undefined {
+  const waiting = waitingGettingStarted();
+  if (waiting?.id !== id) {
+    return undefined;
+  }
+  gettingStartedAskedOf = undefined;
+  setKeptState("layout", GETTING_STARTED_GROUPS_KEY, undefined);
+  return waiting;
 }
 
 /** Whether a window lists a tab group, up or not. */
@@ -1567,6 +1627,7 @@ export function takePendingAppWindowAsks(
   adoptedBeforeUp.delete(webContentsId);
   listening.add(webContentsId);
   phoneChatGroups.offer();
+  offerGettingStarted();
   // What waited is for the window in front, which a launch restoring several
   // brings up last or first as their pages happen to load.
   const front = comingToFront ?? getAppWindow();

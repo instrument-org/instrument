@@ -13,6 +13,7 @@ export const appStates = [
   { id: "fill-bell", label: "Fill Help" },
   { id: "notification-pop-ups", label: "Notification pop-ups" },
   { id: "run-setup-again", label: "Run setup again" },
+  { id: "make-getting-started-again", label: "Make Getting started again" },
   { id: "quit-prompt", label: "Quit prompt" },
   { id: "crash-window", label: "Crash the window" },
 ] as const satisfies readonly DebugStateEntry[];

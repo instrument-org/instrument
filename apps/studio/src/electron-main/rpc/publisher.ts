@@ -1,3 +1,4 @@
+import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type ChatId } from "@instrument-org/workspace/electron";
 import { type AppUpdaterStatus } from "@/electron-main/lib/update-status";
 import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
@@ -300,6 +301,12 @@ export type WindowCommand =
    * (`window.phoneChatListed`).
    */
   | { chat: ChatId; group?: string; type: "listChat" }
+  /**
+   * Getting started's tab groups, one per draft, into the project's well:
+   * close the groups showing `replacing`, list the new ones, come up on the
+   * first with `show`, and say so (`window.gettingStartedListed`).
+   */
+  | (GettingStartedGroups & { type: "listGettingStarted" })
   | { index?: number; tab: Tab; type: "receiveTab" }
   /** A tab group's tab another window let go here, by its strip key, into one of this window's groups. */
   | { key: string; landing: GroupTabLanding; type: "receiveGroupTab" }

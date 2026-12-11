@@ -120,6 +120,7 @@ Each entry is the plan's title and the opening of its status.
 - [Explicit permission asks](explicit-permission-asks.md): Landed in full in `489ff735f`: `ask_permission` (`tools/ask-permission.ts`) is the only way a card goes up, refusals name what to ask for and raise nothing,...
 - [File references resolve at click, and the folder watcher goes](file-references-without-a-watcher.md): Landed.
 - [The names in a visible file's front matter](front-matter-names.md): Built.
+- [A Getting started project](getting-started-project.md): Built, with two open questions at the end.
 - [One owner for each fact about a browser guest](guest-plumbing.md): Done.
 - [Help in place of the bell](help-page.md): Help is a built-in page at `/help` (`HelpPage` in `apps/studio/src/client/components/help/help-page.tsx`), opened by the ? at the sidebar's foot (`HelpButton...
 - [Honest browser context and an honest agent-browser proxy](honest-browser-context.md): Landed, all three steps.

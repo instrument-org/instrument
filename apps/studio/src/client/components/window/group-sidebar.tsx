@@ -97,7 +97,7 @@ import { HoverPicture } from "./hover-picture";
 import { useGroupPicture } from "./hover-pictures";
 import { groupTitleOf, rowSidesOf } from "./group-leads";
 import { stopHere } from "./row-shell";
-import { GroupRowLines } from "./group-row-lines";
+import { GroupRowLines, leadsWithName } from "./group-row-lines";
 import { RowLinesView } from "./row-half";
 import { quiet } from "./row-lines";
 import { useTabNames } from "./tab-title";
@@ -1284,7 +1284,7 @@ export function GroupRow({
   // Named as a group, by the title its row shows, so a row whose tab is a
   // page the sidebar also has a button for (Activity) is told apart from
   // that button.
-  const label = `${groupTitleOf(layout, held, names) ?? entry.title} tab group`;
+  const label = `${sides && leadsWithName(name, sides) ? name : (groupTitleOf(layout, held, names) ?? entry.title)} tab group`;
   // The chord closes the group on screen, so only that row shows it.
   const closeChord = isUp ? WINDOW_SHORTCUTS.closeGroup.accelerator : undefined;
   const close = onClose && {

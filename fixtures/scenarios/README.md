@@ -43,6 +43,7 @@ Everything a scenario writes stays inside its own folders in studio-drive's cach
 | `folder-move-pending` | A beta tester's launch that makes the move the folder step recorded                           | `free-account`                                    |
 | `picking-apps`        | Picked the folder, connected ChatGPT, answered up to the model, then quit                     | `apps`                                            |
 | `own-key-and-account` | Picked the folder with a Workers AI key; boot with `--account` for a no-plan account          | `model`, past the plan                            |
+| `finished`            | Setup finished, with the ChatGPT sign-in and notifications allowed                            | nothing: the app window                           |
 | `finished-new-step`   | Finished on a build without the notifications step                                            | `notifications`, as new only                      |
 | `offline`             | A first launch with no network                                                                | `folder`, as Welcome                              |
 

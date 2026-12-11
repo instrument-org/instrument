@@ -47,6 +47,7 @@ const handlers = {
   }),
   focusSide: vi.fn(),
   listChat: vi.fn(),
+  listGettingStarted: vi.fn(),
   newChat: vi.fn(),
   newChatFromLink: vi.fn(),
   guideOpen: vi.fn(),

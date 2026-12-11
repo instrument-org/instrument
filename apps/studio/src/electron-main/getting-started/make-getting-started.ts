@@ -1,0 +1,260 @@
+import {
+  applyDraftOpsInMain,
+  watchDrafts,
+} from "@/electron-main/drafts/serve-drafts";
+import { logger } from "@/electron-main/lib/electron-logger";
+import {
+  isSetupUp,
+  setupStateKnown,
+  setupStillAsks,
+} from "@/electron-main/lib/setup-state";
+import { changeProjectWells } from "@/electron-main/stores/workspace/kept-state";
+import { listGettingStarted } from "@/electron-main/windows/app-window";
+import { type Draft, type DraftOp } from "@/shared/drafts";
+import { projectWellCommand } from "@/shared/project-wells";
+import {
+  createProject,
+  type DeviceId,
+  listProjects,
+  listServicesToSetUp,
+  openSyncedStore,
+  storeFolders,
+  type SyncedStore,
+  updateProject,
+} from "@instrument-org/workspace/electron";
+import { ulid } from "ulid";
+
+import { GETTING_STARTED } from "./content";
+import { groupsForPicks } from "./groups-for-picks";
+import {
+  type GettingStartedMade,
+  gettingStartedMade,
+  isGettingStartedMade,
+  recordGettingStartedMade,
+} from "./made-once";
+
+/**
+ * Getting started: a project every person gets once per workspace, with a
+ * few named tab groups, each holding a new chat with a request typed in it
+ * and not sent (`content.ts` has every word).
+ *
+ * Made once the copier has looked through the workspace folder and setup is
+ * down: at launch for someone already using the app, quietly, with the
+ * group up left up; and for someone new as setup finishes, with the window
+ * coming up on the first group. Never twice in a workspace: the `onboarding`
+ * store says it was made (`made-once.ts`), whatever became of the project,
+ * its groups or its drafts since, and on whichever computer.
+ */
+
+let place: undefined | { device: DeviceId; rootDir: string };
+/** Whether this launch began with setup never finished: someone new, whose window comes up on the first group. */
+let isNew = false;
+let store: Promise<SyncedStore> | undefined;
+/** The work under way, one run after another, so two never make two sets. */
+let running: Promise<void> = Promise.resolve();
+
+/**
+ * Starts watching for the moment to make Getting started, once the workspace
+ * is up: after the copier's first look, so a workspace another computer
+ * already made it in is read as made.
+ */
+export function startGettingStarted({
+  device,
+  records,
+  rootDir,
+}: {
+  device: DeviceId;
+  records: { lookedOnce: () => Promise<void> };
+  rootDir: string;
+}): void {
+  place = { device, rootDir };
+  isNew = setupStillAsks();
+  void records
+    .lookedOnce()
+    .then(() => setupStateKnown())
+    .then(() => {
+      makeWhenDue();
+    });
+}
+
+/** Setup moved on or finished: Getting started is made once it is down. */
+export function gettingStartedAfterSetup(): void {
+  makeWhenDue();
+}
+
+/**
+ * Makes Getting started again from the content file, for development: takes
+ * back the groups and the unsent drafts it made last time, and reuses its
+ * project where that is still in use. Running it twice leaves one set.
+ */
+export function makeGettingStartedAgain(): Promise<void> {
+  return inTurn(async (synced) => {
+    await make(synced, { previous: gettingStartedMade(synced), show: true });
+  });
+}
+
+function makeWhenDue() {
+  // Fixtures and clean rooms skip setup and get no Getting started.
+  if (place === undefined || process.env.SKIP_ONBOARDING === "true") {
+    return;
+  }
+  if (isSetupUp()) {
+    return;
+  }
+  void inTurn(async (synced) => {
+    await synced.caughtUp();
+    if (isGettingStartedMade(synced)) {
+      return;
+    }
+    await make(synced, { previous: undefined, show: isNew });
+  }).catch((error: unknown) => {
+    // Left for the next launch, or the next time setup moves.
+    logger.warn("Getting started: not made", error);
+  });
+}
+
+function inTurn(run: (synced: SyncedStore) => Promise<void>): Promise<void> {
+  const next = running.then(async () => run(await onboardingStore()));
+  running = next.catch(() => undefined);
+  return next;
+}
+
+function onboardingStore(): Promise<SyncedStore> {
+  if (place === undefined) {
+    return Promise.reject(new Error("The workspace is not open yet"));
+  }
+  const { device, rootDir } = place;
+  store ??= openSyncedStore({
+    ...storeFolders("onboarding", { device, rootDir }),
+    device,
+    domain: "onboarding",
+    onError: (error) => {
+      logger.warn(
+        "Getting started: could not read another device's record",
+        error,
+      );
+    },
+  });
+  store.catch(() => {
+    store = undefined;
+  });
+  return store;
+}
+
+async function make(
+  synced: SyncedStore,
+  {
+    previous,
+    show,
+  }: { previous: GettingStartedMade | undefined; show: boolean },
+): Promise<void> {
+  const groups = groupsForPicks(await listServicesToSetUp());
+  const project = await projectFor(
+    previous?.project,
+    groups.map((group) => group.name),
+  );
+  changeProjectWells(projectWellCommand("pin", { id: project }));
+  const replacing = previous?.drafts ?? [];
+  await loadedDrafts();
+  const now = Date.now();
+  const made = groups.map((group) => ({ draft: ulid(), group }));
+  applyDraftOpsInMain(
+    made.map(
+      ({ draft, group }): DraftOp => ({
+        draft: {
+          createdAt: now,
+          id: draft,
+          projectId: project,
+          projectSource: "chosen",
+          updatedAt: now,
+          words: group.words,
+        },
+        type: "create",
+      }),
+    ),
+  );
+  await recordGettingStartedMade(synced, {
+    drafts: made.map(({ draft }) => draft),
+    project,
+  });
+  listGettingStarted({
+    groups: made.map(({ draft, group }) => ({ draft, name: group.name })),
+    id: ulid(),
+    project,
+    replacing,
+    show,
+  });
+  logger.info(`Getting started: made ${made.length} group(s)`);
+}
+
+/** How long after a window closed the groups Make again replaced that their drafts go: a box still on one writes its words into a new draft as its draft goes. */
+const TAKE_BACK_AFTER_MS = 2000;
+
+/**
+ * Takes back the drafts Make again replaced, once a window has closed the
+ * groups showing them. A draft sent since is a chat now, and stays.
+ */
+export function takeBackReplacedDrafts(replacing: readonly string[]): void {
+  if (replacing.length === 0) {
+    return;
+  }
+  setTimeout(() => {
+    void loadedDrafts().then((drafts) => {
+      const ops = drafts
+        .filter(
+          (draft) => replacing.includes(draft.id) && draft.send === undefined,
+        )
+        .map((draft): DraftOp => ({ id: draft.id, type: "remove" }));
+      if (ops.length > 0) {
+        applyDraftOpsInMain(ops);
+      }
+    });
+  }, TAKE_BACK_AFTER_MS);
+}
+
+/**
+ * The project's id: the one made last time where it is still there, back in
+ * use if it was deleted, its instructions written again; else a new one with
+ * its instructions. A project of the person's own already called that is
+ * used as it is, its `AGENTS.md` left alone, and so is one they deleted,
+ * which comes back.
+ */
+async function projectFor(
+  previous: string | undefined,
+  groups: readonly string[],
+): Promise<string> {
+  const instructions = GETTING_STARTED.instructions(groups);
+  const projects = await listProjects();
+  const kept = projects.find(
+    (project) => project.id === previous && project.aliasOf === undefined,
+  );
+  if (kept !== undefined) {
+    await updateProject(kept.id, { instructions, retired: false });
+    return kept.id;
+  }
+  const isNamed = projects.some(
+    (project) =>
+      project.name.toLowerCase() === GETTING_STARTED.name.toLowerCase(),
+  );
+  const created = await createProject({
+    color: GETTING_STARTED.color,
+    icon: GETTING_STARTED.icon,
+    ...(isNamed ? {} : { instructions }),
+    name: GETTING_STARTED.name,
+  });
+  return created.id;
+}
+
+/** The drafts once main has read the folder. */
+function loadedDrafts(): Promise<readonly Draft[]> {
+  return new Promise((resolve) => {
+    const stop = watchDrafts((snapshot) => {
+      if (snapshot.loading !== true) {
+        queueMicrotask(() => {
+          stop();
+        });
+        resolve(snapshot.drafts);
+      }
+    });
+  });
+}

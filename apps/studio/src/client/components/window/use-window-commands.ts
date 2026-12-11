@@ -1,3 +1,4 @@
+import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type ChatId } from "@instrument-org/workspace/client";
 import {
   type CommandMenuPage,
@@ -185,6 +186,8 @@ export function useWindowCommands(
     showTab: (href: string) => boolean;
     /** A chat a phone started here, or the group it was given with no window open, into a tab group behind the one up. */
     listChat: (chat: ChatId, group?: string) => void;
+    /** Getting started's groups into its project's well (`listGettingStarted` in `tab-groups.ts`). */
+    listGettingStarted: (groups: GettingStartedGroups) => void;
     selectRelative: (direction: -1 | 1) => void;
     selectTab: (index: number) => void;
     /** The inbox column put away or brought back. */
@@ -573,6 +576,12 @@ export function useWindowCommands(
               // Main keeps the chat until it hears this.
               void safe(
                 rpcClient.window.phoneChatListed.call({ chat: command.chat }),
+              );
+            } else if (command.type === "listGettingStarted") {
+              latest.current.listGettingStarted(command);
+              // Main keeps the ask until it hears this.
+              void safe(
+                rpcClient.window.gettingStartedListed.call({ id: command.id }),
               );
             } else if (command.type === "showTab") {
               // Said back either way: main brings this window forward only

@@ -62,7 +62,7 @@ import {
   writeAppSetup,
 } from "../apps/store";
 import { checkAppIcon, findAppIcon, setAppIcon } from "../apps/icon";
-import { browserHasNothingFor } from "../apps/browser-site-data";
+import { webSignInStanding } from "../apps/browser-site-data";
 import { appSiteFor } from "../apps/site";
 import { mcpSignInSupport, packageExists } from "../apps/preflight";
 import { entrySignsInDirectly } from "../apps/update-connection";
@@ -998,23 +998,23 @@ async function runNew(input: z.output<typeof NewInput>) {
       ? undefined
       : await lookupAppKeys(slug, manifest);
   const next =
-    manifest.type === "web" && (await browserHasNothingFor(slug, manifest))
-      ? `${noSignInInBrowser(manifest.url)}. The card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
-      : manifest.type === "web"
-        ? `Open ${manifest.url} in a tab first: the user may already be signed in there. If it loads signed in, call ${TOOL_NAMES.connectApp} with ${slug} under \`signedIn\`. If it loads signed out, ask the user to sign in with ${TOOL_NAMES.connectApp}: the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
-        : manifest.type === "cli"
-          ? `Ask with ${TOOL_NAMES.connectApp}: it connects the app when \`${manifest.command}\` already answers, and otherwise its card walks the user through what is left.`
-          : (wayOfApp(slug, manifest, name)?.before ?? 0) > 0
-            ? `Ask with ${TOOL_NAMES.connectApp}: its card walks the user through the steps not yet done on this computer, and the app connects when they are.`
-            : manifest.auth.kind === "none"
-              ? `Run \`${APP_COMMAND.name} test ${slug}\`.`
-              : manifest.auth.kind === "oauth"
-                ? `Ask the user to sign in with ${TOOL_NAMES.connectApp}; the app connects on its own when they do.`
-                : stored?.kind === "ok"
-                  ? `${appKeySlots(manifest).length > 1 ? "Keys for this app are" : "A key for this app is"} already stored for ${credentialOrigin(manifest)}: run \`${APP_COMMAND.name} test ${slug}\` to try this setup with what is stored, without asking the user again. Ask for it again with ${TOOL_NAMES.connectApp} only once every placement has been refused.`
-                  : stored?.kind === "moved"
-                    ? credentialMovedMessage({ noun: "key", ...stored })
-                    : `Ask the user for the ${appKeySlots(manifest).length > 1 ? `${appKeySlots(manifest).length} keys, on one card,` : "key"} with ${TOOL_NAMES.connectApp}, then \`${APP_COMMAND.name} test ${slug}\` after the note.`;
+    manifest.type === "web"
+      ? (await webSignInStanding(slug, manifest)) === "nothing-in-browser"
+        ? `${noSignInInBrowser(manifest.url)}. The card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
+        : `Open ${manifest.url} in a tab first: the user may already be signed in there. If it loads signed in, call ${TOOL_NAMES.connectApp} with ${slug} under \`signedIn\`. If it loads signed out, ask the user to sign in with ${TOOL_NAMES.connectApp}: the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser, and the app connects when they say they are signed in.`
+      : manifest.type === "cli"
+        ? `Ask with ${TOOL_NAMES.connectApp}: it connects the app when \`${manifest.command}\` already answers, and otherwise its card walks the user through what is left.`
+        : (wayOfApp(slug, manifest, name)?.before ?? 0) > 0
+          ? `Ask with ${TOOL_NAMES.connectApp}: its card walks the user through the steps not yet done on this computer, and the app connects when they are.`
+          : manifest.auth.kind === "none"
+            ? `Run \`${APP_COMMAND.name} test ${slug}\`.`
+            : manifest.auth.kind === "oauth"
+              ? `Ask the user to sign in with ${TOOL_NAMES.connectApp}; the app connects on its own when they do.`
+              : stored?.kind === "ok"
+                ? `${appKeySlots(manifest).length > 1 ? "Keys for this app are" : "A key for this app is"} already stored for ${credentialOrigin(manifest)}: run \`${APP_COMMAND.name} test ${slug}\` to try this setup with what is stored, without asking the user again. Ask for it again with ${TOOL_NAMES.connectApp} only once every placement has been refused.`
+                : stored?.kind === "moved"
+                  ? credentialMovedMessage({ noun: "key", ...stored })
+                  : `Ask the user for the ${appKeySlots(manifest).length > 1 ? `${appKeySlots(manifest).length} keys, on one card,` : "key"} with ${TOOL_NAMES.connectApp}, then \`${APP_COMMAND.name} test ${slug}\` after the note.`;
   const iconLine = (await drawnWithInitial(slug, manifest))
     ? ` It has no site or Mac app to take an icon from, so it shows as its initial: ${
         manifest.type === "api" || manifest.type === "mcp"

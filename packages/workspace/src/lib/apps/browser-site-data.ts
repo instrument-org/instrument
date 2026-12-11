@@ -1,21 +1,26 @@
 import { getWorkspaceConfig } from "../workspace-config";
-import { type WebAppManifest } from "./manifest";
+import { type AppConnection, isConnected } from "./connection";
+import { manifestHash, type WebAppManifest } from "./manifest";
 import { appSiteFor } from "./site";
 
 /**
- * Whether the in-app browser keeps nothing for a web app's sites (its
- * address, its sign-in page and the directory's site for it): no cookie, no
- * Local Storage and no IndexedDB, so no sign-in to it can be there and
- * opening its site to look would only show it signed out. False wherever
- * that is unknown: no app behind the workspace, or a read that failed.
+ * Where a web app's sign-in stands on this computer: `connected` on the
+ * manifest as it stands; `nothing-in-browser` where the in-app browser keeps
+ * no cookie, Local Storage or IndexedDB for any of its sites, so no sign-in
+ * can be there; or `unknown` (no app behind the workspace, a failed read),
+ * where the site says. Without a connection, the browser alone says.
  */
-export async function browserHasNothingFor(
+export async function webSignInStanding(
   slug: string,
   manifest: WebAppManifest,
-): Promise<boolean> {
+  connection?: AppConnection,
+): Promise<"connected" | "nothing-in-browser" | "unknown"> {
+  if (isConnected(connection, manifestHash(manifest))) {
+    return "connected";
+  }
   const read = getWorkspaceConfig().browserHasSiteData;
   if (!read) {
-    return false;
+    return "unknown";
   }
   const site = appSiteFor(slug, manifest);
   const addresses = [
@@ -24,8 +29,8 @@ export async function browserHasNothingFor(
     ...(site ? [site] : []),
   ];
   try {
-    return !(await read(addresses));
+    return (await read(addresses)) ? "unknown" : "nothing-in-browser";
   } catch {
-    return false;
+    return "unknown";
   }
 }

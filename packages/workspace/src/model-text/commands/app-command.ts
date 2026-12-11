@@ -45,7 +45,7 @@ export const WEB_APP_NOT_SIGNED_IN = `not checked on this computer yet. Open its
 
 /**
  * A web app whose sites the in-app browser keeps nothing for
- * (`browserHasNothingFor`), so no sign-in can be there and looking at the
+ * (`webSignInStanding`), so no sign-in can be there and looking at the
  * site would only show it signed out: the card is asked for at once.
  */
 export function noSignInInBrowser(url: string): string {

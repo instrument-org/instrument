@@ -146,7 +146,7 @@ export function describeConnection(
   }: {
     direct?: boolean;
     nextSteps?: boolean;
-    /** A web app's address, where the browser keeps nothing for its sites (`browserHasNothingFor`). */
+    /** A web app's address, where the browser keeps nothing for its sites (`webSignInStanding`). */
     noSignInAt?: string;
     role?: "chat" | "task";
     site?: { slug: string; url: string };

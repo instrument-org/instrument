@@ -5,14 +5,13 @@ import {
   APP_COMMAND,
   noSignInInBrowser,
 } from "../../model-text/commands/app-command";
-import { browserHasNothingFor } from "./browser-site-data";
+import { webSignInStanding } from "./browser-site-data";
 import { type AppStep } from "./catalog";
 import { macAppStatus } from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
 import { bundledMacApp } from "./mac-app";
 import {
   type AppConnection,
-  isConnected,
   readConnection,
   recordConnection,
 } from "./connection";
@@ -580,15 +579,7 @@ async function testWebApp({
     status: "pass",
   });
   const connection = await readConnection(slug);
-  checks.push(
-    webCredentialCheck({
-      app,
-      connection,
-      nothingInBrowser:
-        !isConnected(connection, app.manifestHash) &&
-        (await browserHasNothingFor(slug, manifest)),
-    }),
-  );
+  checks.push(await webCredentialCheck({ app, connection }));
   const findings = scanAppRecord({
     keys: [],
     guide: guide ?? "",
@@ -628,17 +619,15 @@ async function testWebApp({
  * looks at the site, rather than a failure: only a sign-in recorded on an
  * earlier setup fails, since it may be for another site.
  */
-function webCredentialCheck({
-  app: { manifest, manifestHash, name, slug },
+async function webCredentialCheck({
+  app: { manifest, name, slug },
   connection,
-  nothingInBrowser,
 }: {
   app: AppInfo & { manifest: WebAppManifest };
   connection: AppConnection | undefined;
-  /** Whether the browser keeps nothing for the app's sites (`browserHasNothingFor`). */
-  nothingInBrowser: boolean;
-}): AppTestCheck {
-  if (isConnected(connection, manifestHash)) {
+}): Promise<AppTestCheck> {
+  const standing = await webSignInStanding(slug, manifest, connection);
+  if (standing === "connected") {
     return {
       detail: connection?.seenSignedIn
         ? `${name} loaded signed in on this computer.`
@@ -655,7 +644,7 @@ function webCredentialCheck({
       ),
     };
   }
-  if (nothingInBrowser) {
+  if (standing === "nothing-in-browser") {
     return {
       detail: `${noSignInInBrowser(manifest.url)}; the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser.`,
       name: "credential",

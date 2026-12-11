@@ -57,7 +57,7 @@ import {
   appStanding,
   standingElsewhere,
 } from "../apps/context";
-import { browserHasNothingFor } from "../apps/browser-site-data";
+import { webSignInStanding } from "../apps/browser-site-data";
 import { connectedElsewhere } from "../apps/elsewhere";
 import { siteOfSignIn, webInsteadUrl } from "../apps/site";
 import { grokPlanSignedIn, isXApp, noteGrokPlanRefused } from "../apps/x-site";
@@ -1428,26 +1428,22 @@ export const appsList = defineCapability({
     ]);
     const connections = await connectionsAsMacosSays(apps, recorded);
     const elsewhere = await connectedElsewhere(apps);
-    const noSignIn = new Set(
-      (
-        await Promise.all(
-          apps.map(async ({ manifest, manifestHash, slug }) =>
-            manifest.type === "web" &&
-            !isConnected(connections[slug], manifestHash) &&
-            (await browserHasNothingFor(slug, manifest))
-              ? [slug]
-              : [],
-          ),
-        )
-      ).flat(),
+    const noSignInAt = await Promise.all(
+      apps.map(async ({ manifest, slug }) =>
+        manifest.type === "web" &&
+        (await webSignInStanding(slug, manifest, connections[slug])) ===
+          "nothing-in-browser"
+          ? manifest.url
+          : undefined,
+      ),
     );
     return {
-      apps: apps.map((app) => ({
+      apps: apps.map((app, index) => ({
         ...(app.manifest.account ? { account: app.manifest.account } : {}),
         connected: isConnected(connections[app.slug], app.manifestHash),
         name: app.name,
         slug: app.slug,
-        status: `${appStanding(app, connections[app.slug], noSignIn.has(app.slug) && app.manifest.type === "web" ? { noSignInAt: app.manifest.url } : {})}${standingElsewhere(app, connections, elsewhere)}`,
+        status: `${appStanding(app, connections[app.slug], { noSignInAt: noSignInAt[index] })}${standingElsewhere(app, connections, elsewhere)}`,
         type: app.manifest.type,
       })),
       invalid: invalid.map(({ message, slug }) => ({ message, slug })),

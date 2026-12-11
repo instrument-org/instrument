@@ -18,7 +18,7 @@ import { describeLocalLaunch } from "../lib/apps/mcp/local-server";
 import { wayOfApp } from "../lib/apps/app-way";
 import { onSameSite } from "../lib/apps/same-site";
 import { appSiteFor } from "../lib/apps/site";
-import { browserHasNothingFor } from "../lib/apps/browser-site-data";
+import { webSignInStanding } from "../lib/apps/browser-site-data";
 import { runAppTest } from "../lib/apps/test-app";
 import {
   grokPlanRefusedLately,
@@ -221,7 +221,9 @@ async function askFor(
     const sites = [manifest.url, ...(manifest.signIn ? [manifest.signIn] : [])];
     if (
       !visited.some((host) => sites.some((url) => onSameSite(host, url))) &&
-      (seenSignedIn || !(await browserHasNothingFor(slug, manifest)))
+      (seenSignedIn ||
+        (await webSignInStanding(slug, manifest, connection)) !==
+          "nothing-in-browser")
     ) {
       return {
         message: `This chat hasn't opened ${manifest.url} yet, and the user may already be signed in there. Open it in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} again with "${slug}" in \`signedIn\`, which records that and shows no card; if it loads signed out, ask for it in \`slugs\` alone.`,

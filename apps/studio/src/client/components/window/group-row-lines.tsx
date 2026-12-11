@@ -72,8 +72,8 @@ interface MarkRun {
  * the sidebar means a project; it stands in place of the lead tab's folders,
  * site, or a chat's line, and a lead chat at work then wears the pulse. While
  * the person names the group, the field for it (`nameField`) stands there.
- * A named group whose one tab is a new chat with words typed in it leads
- * with its name instead, those words on the second line.
+ * A named group whose one tab is a new chat on a draft is one line, its
+ * name alone; the draft's words show in the box once it is opened.
  * A row that can be pinned (`pin`) shows Pin just before the X under the
  * pointer, the X keeping the line's end; a pinned row has no X and wears a
  * filled pin at the line's end, at rest and under the pointer alike, and
@@ -142,7 +142,7 @@ export function GroupRowLines({
     name === undefined
       ? leadLines
       : isNamedDraft
-        ? { line: leadLines.title, strong: false, title: name, tone: "quiet" }
+        ? { line: "", strong: false, title: name, tone: "quiet" }
         : {
             isDraft: leadLines.isDraft,
             line: name,
@@ -355,8 +355,8 @@ export function GroupRowLines({
 }
 
 /**
- * Whether a named group's row leads with its name: a group that is one new
- * chat on a draft, whose words go under the name.
+ * Whether a named group's row is its name alone: a group that is one new
+ * chat on a draft.
  */
 export function leadsWithName(
   name: string | undefined,

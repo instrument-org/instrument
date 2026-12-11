@@ -55,15 +55,12 @@ function renderRow(tabs: readonly [WindowTab, ...WindowTab[]]) {
 }
 
 describe("a named group's row", () => {
-  it("leads with the name over the words of the one new chat in it", () => {
-    const name = renderRow([DRAFT_TAB]);
+  it("is one line, its name alone, for the one new chat in it", () => {
+    renderRow([DRAFT_TAB]);
     const lines = [...document.querySelectorAll("[data-row-half] > div")].map(
       (line) => line.textContent,
     );
-    expect(lines).toEqual(["Make a page", WORDS]);
-    expect(name.closest("[data-row-half] > div")).toBe(
-      document.querySelector("[data-row-half] > div"),
-    );
+    expect(lines).toEqual(["Make a page"]);
   });
 
   it("keeps the name as a chip under the title once the group has more", () => {

@@ -90,6 +90,12 @@ export function readSyncedLines(
   return readLines(bytes, { lastSeq: -1, offset: 0 }, parseSyncedLine).records;
 }
 
+/** The highest `seq` in a device's file, a newer build's records included. */
+export function highestSyncedSeq(bytes: Uint8Array): number {
+  return readLines(bytes, { lastSeq: -1, offset: 0 }, parseSyncedLine)
+    .highestSeq;
+}
+
 /** The name of a device's file of a domain, in that device's folder. */
 export function syncedFileName(domain: string): string {
   return `${domain}.jsonl`;

@@ -41,6 +41,11 @@ export interface RecordsRead<R> {
    * begins a record, so it is not among them.
    */
   midRecord: number[];
+  /**
+   * The highest `seq` on any line read, a record or one this build can't
+   * read, which is where a writer appending to the file goes on from.
+   */
+  highestSeq: number;
 }
 
 export type LogRead =
@@ -82,6 +87,22 @@ const decoder = new TextDecoder("utf-8", { fatal: true });
 
 const OPEN_BRACE = 0x7b;
 
+/** The `seq` of a JSON record line this build does not otherwise read. */
+function seqOf(text: string): number | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const seq =
+      typeof parsed === "object" && parsed !== null && "seq" in parsed
+        ? parsed.seq
+        : undefined;
+    return typeof seq === "number" && Number.isSafeInteger(seq) && seq >= 0
+      ? seq
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function readLines<R extends { seq: number }>(
   bytes: Uint8Array,
   cursor: ReadCursor,
@@ -90,6 +111,7 @@ export function readLines<R extends { seq: number }>(
   const records: ReadRecord<R>[] = [];
   let { lastSeq } = cursor;
   let skipped = 0;
+  let highestSeq = cursor.lastSeq;
   const midRecord: number[] = [];
   let end = 0;
   for (;;) {
@@ -103,6 +125,15 @@ export function readLines<R extends { seq: number }>(
     const startsRecord = newline === end || bytes[end] === OPEN_BRACE;
     end = newline + 1;
     if (text === undefined || record === undefined || record.seq <= lastSeq) {
+      // A record this build can't read, such as a newer build's, still
+      // holds its `seq`: a writer that went on from below it would reuse
+      // numbers a newer build reads as already taken, and skip ours. The
+      // read itself goes on as before.
+      const unread =
+        text !== undefined && record === undefined ? seqOf(text) : undefined;
+      if (unread !== undefined) {
+        highestSeq = Math.max(highestSeq, unread);
+      }
       skipped += 1;
       if (!startsRecord) {
         midRecord.push(offset);
@@ -111,9 +142,11 @@ export function readLines<R extends { seq: number }>(
     }
     records.push({ line: text, offset, record });
     lastSeq = record.seq;
+    highestSeq = Math.max(highestSeq, lastSeq);
   }
   return {
     cursor: { lastSeq, offset: cursor.offset + end },
+    highestSeq,
     midRecord,
     records,
     skipped,

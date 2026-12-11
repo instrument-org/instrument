@@ -137,6 +137,18 @@ describe("readLog", () => {
     expect(seqs(read)).toEqual([0, 1, 6]);
   });
 
+  it("counts the seq of a newer build's record it can't read as taken, for a writer to go on from", () => {
+    const newer = `${JSON.stringify({ at: at(2).toISOString(), seq: 2, t: "from-a-newer-build" })}\n`;
+
+    const read = readLog(bytes(HEADER, recordLine(message(1)), newer));
+
+    expect(read).toMatchObject({
+      cursor: { lastSeq: 1 },
+      highestSeq: 2,
+      skipped: 1,
+    });
+  });
+
   it("counts and skips a line that is not UTF-8", () => {
     const file = Buffer.concat([
       bytes(HEADER),
@@ -164,6 +176,7 @@ describe("readLog", () => {
   ])("reads nothing yet from %s", (_name, file) => {
     expect(readLog(file)).toEqual({
       cursor: FILE_START,
+      highestSeq: -1,
       kind: "read",
       midRecord: [],
       records: [],

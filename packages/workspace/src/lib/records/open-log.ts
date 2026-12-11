@@ -137,7 +137,7 @@ export async function openSettingsFile(
   return new RecordWriter(
     file,
     chatRecordFormat("settings", file),
-    { bytes, lastSeq: readSettings(bytes).cursor.lastSeq },
+    { bytes, lastSeq: readSettings(bytes).highestSeq },
     { onWrite },
   );
 }
@@ -207,7 +207,7 @@ async function readOwnLog(
   ) {
     return { kind: "unrecognized" };
   }
-  return { bytes, header: first, kind: "log", lastSeq: read.cursor.lastSeq };
+  return { bytes, header: first, kind: "log", lastSeq: read.highestSeq };
 }
 
 /** Whether the device has read more of other devices' logs than its log's header says. */

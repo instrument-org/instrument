@@ -15,7 +15,7 @@ import { watchSynced } from "./watch-synced";
 import { SyncedFold } from "./synced-fold";
 import {
   isSyncedFileName,
-  readSyncedLines,
+  highestSyncedSeq,
   recordsFor,
   SYNCED_FORMAT,
   type SyncedOp,
@@ -171,7 +171,7 @@ export async function openSyncedStore({
     SYNCED_FORMAT,
     {
       bytes: ownBytes,
-      lastSeq: readSyncedLines(ownBytes).at(-1)?.record.seq ?? -1,
+      lastSeq: highestSyncedSeq(ownBytes),
     },
     {
       onWrite: (bytes, offset) => {

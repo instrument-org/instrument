@@ -174,7 +174,7 @@ function readyLine(ready: ReadyService<unknown>[]): string {
   ].filter((part) => part !== false);
   const named =
     found.length > 1
-      ? `${found.slice(0, -1).join(", ")} and ${found.at(-1)}`
+      ? `${found.slice(0, -1).join(", ")} and ${found.at(-1) ?? ""}`
       : found.join("");
   return `These are ${named}. Set them up to use them in your chats.`;
 }

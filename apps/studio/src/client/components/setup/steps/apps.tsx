@@ -26,7 +26,7 @@ type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
  * at tile size. One found on this computer shows there instead, and the
  * first `POPULAR_SHOWN` of the rest show.
  */
-export const POPULAR_APPS = [
+const POPULAR_APPS = [
   "slack",
   "notion",
   "figma",

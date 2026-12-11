@@ -24,6 +24,7 @@ import {
 } from "../test/helpers/mock-chat-config";
 import { runTool } from "../test/helpers/run-tool";
 import { changedFileNote } from "../model-text/notes/changed-file-model-text";
+import { shellPath } from "../lib/shell-path";
 import { WriteFile } from "./write-file";
 
 const model = createMockAIGatewayModel();
@@ -160,7 +161,7 @@ describe("WriteFile", () => {
 
     const [original] = takeOriginals(sessionId).files;
     expect(first.changedNote).toBe(
-      changedFileNote("/ext/Docs/notes.md", original?.copy ?? ""),
+      changedFileNote("/ext/Docs/notes.md", shellPath(original?.copy ?? "")),
     );
     expect(again.changedNote).toBeUndefined();
   });

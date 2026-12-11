@@ -24,7 +24,13 @@ import { connectionsAsMacosSays } from "./mac-app";
 import { signsInDirectly, siteOfSignIn } from "./site";
 import { installedAppsHereAmong } from "./step-probes";
 import { grokPlanSignedIn, isXApp } from "./x-site";
-import { type AppInfo, listApps, readAppGuide } from "./store";
+import { TOOL_NAMES } from "../../tools/name";
+import {
+  type AppInfo,
+  listApps,
+  listServicesToSetUp,
+  readAppGuide,
+} from "./store";
 
 /**
  * What the chat is told about apps when its session starts: the apps
@@ -85,6 +91,7 @@ export async function buildAppsContextText(): Promise<string> {
   );
 
   const installed = await installedNotConnected(apps);
+  const toSetUp = toSetUpText(await listServicesToSetUp());
 
   const lines = [
     rows.length > 0
@@ -96,11 +103,50 @@ export async function buildAppsContextText(): Promise<string> {
           `Installed on this computer and not connected: ${installed.map((entry) => `${entry.name} (${entry.slug})`).join(", ")}. The directory reaches each through the app itself. For work in one, look it up (\`${APP_COMMAND.name} catalog <id>\`) and connect it before looking for its files on disk.`,
         ]
       : []),
+    ...(toSetUp === undefined ? [] : [toSetUp]),
   ];
 
   return [lines.join("\n"), ...standing.filter((text) => text !== undefined)]
     .join("\n\n")
     .trimEnd();
+}
+
+/**
+ * The services the user picked to set up on this computer and has not
+ * connected (`listServicesToSetUp`), by the directory's name and slug, so
+ * "set up my apps" needs no names: how to connect them on one card, and
+ * the browser extensions among them, which no chat sets up. Nothing when
+ * there are none.
+ */
+function toSetUpText(services: string[]): string | undefined {
+  if (services.length === 0) {
+    return undefined;
+  }
+  const catalog = getAppCatalog();
+  const entries = services.map((slug) => {
+    const entry = catalog.find((each) => each.slug === slug);
+    return {
+      extension:
+        entry !== undefined && catalogEntryExtension(entry) !== undefined,
+      name: entry?.name ?? slug,
+      slug,
+    };
+  });
+  const extensions = entries.filter((entry) => entry.extension);
+  const named = entries
+    .map(
+      (entry) =>
+        `${entry.name} (${entry.slug}${entry.extension ? ", a browser extension" : ""})`,
+    )
+    .join(", ");
+  return [
+    `The user picked these to set up on this computer, not connected yet: ${named}. When they ask to set up their apps, these are the ones. Set each up from the directory, then open the site of every web app among them in a tab (one tab, visiting each in turn), and only then call ${TOOL_NAMES.connectApp} once, covering every app, with those whose site loaded signed in in \`signedIn\`.`,
+    ...(extensions.length > 0
+      ? [
+          `No chat sets up a browser extension: in your first reply, name each and link its page, where the user adds it (${extensions.map((entry) => `\`[${entry.name}](instrument://app/${entry.slug})\``).join(", ")}).`,
+        ]
+      : []),
+  ].join(" ");
 }
 
 /**

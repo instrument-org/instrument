@@ -8,7 +8,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildAppsContextText } from "./context";
 import { createMemoryAppsConfig } from "./memory-config";
 import { registerInstalledApps } from "./step-probes";
-import { loadApp, publishSignIn } from "./store";
+import { addServicesToSetUp, loadApp, publishSignIn } from "./store";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { writeDeviceFile } from "../records/device-file";
 import { DeviceIdSchema } from "../records/device-id";
@@ -470,5 +470,21 @@ describe("apps installed on this computer", () => {
     expect(await buildAppsContextText()).not.toContain(
       "Installed on this computer",
     );
+  });
+});
+
+describe("apps to set up on this computer", () => {
+  it("names each by the directory's name and slug, and an extension apart", async () => {
+    await addServicesToSetUp(["gmail", "slack", "1password"]);
+    const line = (await buildAppsContextText())
+      .split("\n")
+      .find((each) => each.startsWith("The user picked these"));
+    expect(line).toMatchInlineSnapshot(
+      `"The user picked these to set up on this computer, not connected yet: Gmail (gmail), Slack (slack), 1Password (1password, a browser extension). When they ask to set up their apps, these are the ones. Set each up from the directory, then open the site of every web app among them in a tab (one tab, visiting each in turn), and only then call connect_app once, covering every app, with those whose site loaded signed in in \`signedIn\`. No chat sets up a browser extension: in your first reply, name each and link its page, where the user adds it (\`[1Password](instrument://app/1password)\`)."`,
+    );
+  });
+
+  it("says nothing when none is waiting", async () => {
+    expect(await buildAppsContextText()).not.toContain("The user picked these");
   });
 });

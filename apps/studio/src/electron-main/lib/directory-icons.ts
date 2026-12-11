@@ -11,14 +11,14 @@ import path from "node:path";
 
 const UNPACKAGED_DIRECTORY_ICONS_DIR = path.resolve(
   import.meta.dirname,
-  "../../../../packages/workspace",
+  "../../../../packages/directory",
   DIRECTORY_ICONS_DIR_NAME,
 );
 
 /** A cutout's file name under `dark/`: a slug's PNG. */
 const CUTOUT_FILE_PATTERN = /^[a-z0-9][a-z0-9-]*\.png$/;
 
-/** The directory's icons: the workspace package's folder, copied under resources once packaged. */
+/** The directory's icons: the directory package's folder, copied under resources once packaged. */
 export function getDirectoryIconsDir(): string {
   return app.isPackaged
     ? path.join(process.resourcesPath, DIRECTORY_ICONS_DIR_NAME)

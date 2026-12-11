@@ -1,6 +1,10 @@
-import { type SessionMessagePart } from "@instrument-org/workspace/client";
+import {
+  isHandoffNotesPath,
+  type SessionMessagePart,
+} from "@instrument-org/workspace/client";
 
 import { FileToolCard } from "./file-tool-card";
+import { StepSentence } from "./step-sentence";
 import { stripPatchHeader } from "./tool-call-utils";
 import { ToolCardEmpty } from "./tool-card";
 
@@ -18,6 +22,14 @@ export function ToolEditFile({ part }: { part: EditFilePart }) {
   if (!filePath) {
     return (
       <ToolCardEmpty message="The file being edited has not arrived yet." />
+    );
+  }
+
+  if (isHandoffNotesPath(filePath)) {
+    return (
+      <StepSentence>
+        Saved a summary of the chat so far, so it can keep going.
+      </StepSentence>
     );
   }
 

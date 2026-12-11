@@ -147,6 +147,7 @@ export {
   type StepShows,
   type StepStatus,
   type TranscriptMessage,
+  isHandoffNotesPath,
   thoughtText,
   transcriptMessage,
   type TranscriptPart,

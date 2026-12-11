@@ -1,3 +1,6 @@
+import os from "node:os";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../../schemas/session/message";
@@ -171,6 +174,40 @@ describe("summaryInput", () => {
 
         Start of the final reply: The database is ready, with all 14 videos in it."
       `);
+  });
+
+  it("reads a handoff notes write as summarizing the chat, not as a file", () => {
+    const notes = path.join(
+      os.tmpdir(),
+      "chats",
+      "2026-12-10-launch",
+      "notes",
+      `${sessionId}.dev_A.md`,
+    );
+    const noted = message("assistant", (id) => [
+      call(
+        id,
+        "write_file",
+        {
+          activity: "Preserving launch context",
+          content: "Goal: the launch videos",
+          explanation: "Saving decisions and remaining work",
+          filePath: notes,
+        },
+        { filePath: notes, isNewFile: true },
+      ),
+      said(id, "Done."),
+    ]);
+    expect(summaryInput(turnOf(typed, noted))).toMatchInlineSnapshot(`
+      "The person's message: Make a database of the launch videos
+
+      Steps, in order:
+      - Summarizing the chat so far
+
+      Tools: write_file 1
+
+      Start of the final reply: Done."
+    `);
   });
 });
 

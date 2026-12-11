@@ -15,6 +15,7 @@ import { activityTelemetry, connectionFor } from "../activity/record";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import {
+  isHandoffNotesPath,
   isStepPart,
   transcriptMessage,
 } from "../transcript/transcript-message";
@@ -155,7 +156,9 @@ function factLines(turn: Turn, taskTitles: readonly string[]): string[] {
         file.change === "read" ? [] : [file.path],
       ),
     ]),
-  ).map(baseName);
+  )
+    .filter((path) => !isHandoffNotesPath(path))
+    .map(baseName);
   const failed = steps.filter((step) => step.status === "failed").length;
   const named = (label: string, items: readonly string[], separator = ", ") =>
     items.length > 0

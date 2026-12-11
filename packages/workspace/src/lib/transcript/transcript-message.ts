@@ -1,4 +1,7 @@
-import { isInterruptedByClosing } from "../../constants";
+import {
+  HANDOFF_NOTES_FOLDER_NAME,
+  isInterruptedByClosing,
+} from "../../constants";
 import { withoutWww, MARKDOWN_EXTENSIONS } from "@instrument-org/shared";
 import { z } from "zod";
 
@@ -139,6 +142,21 @@ const READ_THOUGH_HIDDEN = new Set<SessionMessagePart.DataPart["type"]>([
   "data-viewContext",
   "data-workSummary",
 ]);
+
+/**
+ * A session's handoff notes (`handoffNotesPath`, `chats/<chat>/notes/<session>.<device>.md`),
+ * which the agent writes when its context runs out. Its call draws as that
+ * step, never as a file being written: the notes repeat the chat itself.
+ */
+const HANDOFF_NOTES_PATH = new RegExp(
+  String.raw`[\\/]chats[\\/][^\\/]+[\\/]${HANDOFF_NOTES_FOLDER_NAME}[\\/]ses_[^\\/]+\.md$`,
+);
+
+export const isHandoffNotesPath = (path: string) =>
+  HANDOFF_NOTES_PATH.test(path);
+
+/** The row a call writing the handoff notes draws, whatever it called itself. */
+const HANDOFF_NOTES_ACTIVITY = "Summarizing the chat so far";
 
 /** The most of a file's words a step carries; the rest opens with the file. */
 const FILE_WORDS_CHARS = 1500;
@@ -353,10 +371,15 @@ function toolStep(
       ? StepOutputSchema.safeParse(part.output)
       : undefined;
   const output = parsedOutput?.success ? parsedOutput.data : {};
-  const activity = isStillArriving(part, "activity")
-    ? undefined
-    : input.activity?.trim();
-  const explanation = input.explanation?.trim();
+  const writesNotes =
+    (part.type === "tool-write_file" || part.type === "tool-edit_file") &&
+    isHandoffNotesPath(input.filePath ?? output.filePath ?? "");
+  const activity = writesNotes
+    ? HANDOFF_NOTES_ACTIVITY
+    : isStillArriving(part, "activity")
+      ? undefined
+      : input.activity?.trim();
+  const explanation = writesNotes ? undefined : input.explanation?.trim();
   const startedTasks = (output.handOffs ?? []).flatMap((handOff) =>
     handOff.kind === "created" ? [handOff.sessionId as StoreId.Session] : [],
   );
@@ -372,7 +395,9 @@ function toolStep(
       : [],
   );
   const status = stepStatus(part, siblings, output);
-  const shows = stepShows(part.type, input, output, status);
+  const shows = writesNotes
+    ? undefined
+    : stepShows(part.type, input, output, status);
   const sites = stepSites(part.type, input, output, status);
   const putsUpCard =
     (part.type === "tool-ask_permission" && output.state === "asked") ||

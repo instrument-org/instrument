@@ -1523,25 +1523,30 @@ describe("sessionMachine", () => {
 
       // Stop before the next step: the agent never read it, so it is stored
       // as sent, for Stop to take back, not as a message that joined the turn.
-      it("is held unread by the person's stop before the next step", async () => {
-        answersAsChat();
-        const result = await startTurn([writeFileChunks, finishChunks]);
-        result.actor.send({
-          model: createMockAIGatewayModel(),
-          type: "addMessage",
-          value: userMessage("Make it about a submarine captain instead."),
-        });
-        result.actor.send({
-          notice: { by: "person", wakesChat: false },
-          type: "stop",
-        });
+      it.each(["person", "agent"] as const)(
+        "is held unread by the %s's stop before the next step",
+        async (by) => {
+          answersAsChat();
+          const result = await startTurn([writeFileChunks, finishChunks]);
+          result.actor.send({
+            model: createMockAIGatewayModel(),
+            type: "addMessage",
+            value: userMessage("Make it about a submarine captain instead."),
+          });
+          result.actor.send({
+            notice: { by, wakesChat: false },
+            type: "stop",
+          });
 
-        const shorthand = sessionToShorthand(await runTestMachine(result));
-        expect(shorthand).toContain("submarine captain");
-        expect(shorthand).not.toContain(
-          "The user sent this while you were working on their last message.",
-        );
-      });
+          const shorthand = sessionToShorthand(await runTestMachine(result));
+          expect(shorthand).toContain("submarine captain");
+          // Nor does a new turn start on it once the stopped one winds down.
+          expect(shorthand).not.toContain("I'm done.");
+          expect(shorthand).not.toContain(
+            "The user sent this while you were working on their last message.",
+          );
+        },
+      );
 
       // The person picked another model and then sent, so that model answers.
       it("stops the turn and runs the message on the model it was sent with", async () => {

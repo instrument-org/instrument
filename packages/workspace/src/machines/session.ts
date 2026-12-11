@@ -117,8 +117,8 @@ export const sessionMachine = setup({
 
     holdQueued: assign(({ context }) => heldQueue(context)),
 
-    holdQueuedOnPersonsStop: assign(({ context, event }) =>
-      event.type === "stop" && event.notice?.by === "person"
+    holdQueuedUnlessSuperseded: assign(({ context, event }) =>
+      event.type === "stop" && event.notice !== undefined
         ? heldQueue(context)
         : {},
     ),
@@ -466,23 +466,23 @@ export const sessionMachine = setup({
           },
           target: ".AgentDone",
         },
-        // The person's Stop of a running turn holds what waits behind it too,
-        // a message or a wake note, which would otherwise start the agent
-        // again as soon as it winds down. Any other stop of a running turn
-        // leaves the queue to run: a newer message superseding the reply is
-        // the one that has to.
+        // A stop of a running turn, the person's, the agent's `task stop` or
+        // the app's quit, holds what waits behind it too, a message or a wake
+        // note, which would otherwise start the agent again as soon as it
+        // winds down. A newer message superseding the reply is the one stop
+        // that leaves the queue to run: that message is the one that has to.
         stop: [
           {
             actions: [
               "rememberStopNotice",
-              "holdQueuedOnPersonsStop",
+              "holdQueuedUnlessSuperseded",
               "stopAgent",
             ],
             guard: "isAgentRefActive",
             target: ".Stopping",
           },
           {
-            actions: ["rememberStopNotice", "holdQueuedOnPersonsStop"],
+            actions: ["rememberStopNotice", "holdQueuedUnlessSuperseded"],
             target: ".AgentDone",
           },
         ],
@@ -513,7 +513,7 @@ export const sessionMachine = setup({
           },
           on: {
             stop: {
-              actions: ["rememberStopNotice", "holdQueuedOnPersonsStop"],
+              actions: ["rememberStopNotice", "holdQueuedUnlessSuperseded"],
             },
           },
         },
@@ -535,7 +535,7 @@ export const sessionMachine = setup({
             // whose it was and what it holds, and the failsafe keeps the
             // deadline the first stop set.
             stop: {
-              actions: ["rememberStopNotice", "holdQueuedOnPersonsStop"],
+              actions: ["rememberStopNotice", "holdQueuedUnlessSuperseded"],
             },
           },
         },

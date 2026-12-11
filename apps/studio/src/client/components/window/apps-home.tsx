@@ -946,6 +946,13 @@ function useReadyToSetUp({
     rpcClient.apps.closeReadyToSetUp.mutationOptions(),
   );
   const dropPick = useMutation(rpcClient.apps.dropToSetUp.mutationOptions());
+  // An AI whose plan is connected is the person's already, as the side
+  // panel lists it (`useOwnApps`), so it is not offered here.
+  const plans = useConnectedPlans();
+  const isOwnPlan = ({ entry }: ReadyService<CatalogEntry>) => {
+    const plan = planOfApp(entry);
+    return plan !== undefined && plans?.[plan] === true;
+  };
   const picked = pickedToSetUp({
     apps: apps ?? [],
     listed,
@@ -972,7 +979,9 @@ function useReadyToSetUp({
       fromBrowser === undefined ||
       onThisComputer === undefined
         ? undefined
-        : readyToSetUp({ closed, fromBrowser, onThisComputer, picked }),
+        : readyToSetUp({ closed, fromBrowser, onThisComputer, picked }).filter(
+            (service) => !isOwnPlan(service),
+          ),
   };
 }
 

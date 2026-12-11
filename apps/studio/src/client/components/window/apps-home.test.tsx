@@ -588,12 +588,24 @@ describe("AppsHome ready to set up", () => {
       { host: "www.figma.com", slug: "figma" },
     ];
     served.onThisMac = [{ slug: "chatgpt" }];
+    served.plans = { chatgpt: false, claude: false, grok: false };
     page();
     await waitFor(async () => {
       expect(await rows()).toEqual([
         "ChatGPT: On this Mac",
         "Figma: In this browser",
       ]);
+    });
+  });
+
+  it("leaves out an AI whose plan is connected, which is the person's already", async () => {
+    served.catalog = [figma, chatgpt];
+    served.fromBrowser = [{ host: "www.figma.com", slug: "figma" }];
+    served.onThisMac = [{ slug: "chatgpt" }];
+    served.plans = { chatgpt: true, claude: false, grok: false };
+    page();
+    await waitFor(async () => {
+      expect(await rows()).toEqual(["Figma: In this browser"]);
     });
   });
 

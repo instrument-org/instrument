@@ -49,6 +49,8 @@ const config: KnipConfig = {
         "scripts/*.{ts,tsx,js}!",
         // Loaded as an extension and run as its native host by scripts/check-extension-runtime.ts.
         "scripts/extension-runtime-fixture/*.{js,mjs}!",
+        // Copied into the Getting started project and run by its chats' agent.
+        "src/electron-main/getting-started/pages/*/*.mjs!",
         "electron-builder/win-cloud-hsm-sign.js!",
         "electron-builder/win-sign-file.js!",
         "src/client/components/ui/*.tsx!",

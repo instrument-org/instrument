@@ -40,6 +40,7 @@ import { type PageEditorBoot, type PageEditorBridge } from "./bridge";
 import { installObserver } from "./editor/observer";
 import { watchEntries } from "./entries";
 import { offerGuide } from "./guide";
+import { sizeWindowAsPage } from "./outer-size";
 
 /** Whether this frame is the page's own, not one embedded in it. */
 const isMainFrame = window === window.top;
@@ -711,6 +712,7 @@ function reportPictureInPicture() {
   document.addEventListener("leavepictureinpicture", tell, { capture: true });
 }
 
+sizeWindowAsPage();
 reportCapture();
 reportEdits();
 reportPictureInPicture();

@@ -44,6 +44,16 @@ export const WEB_APP_UNMARKED = `not checked on this computer yet: the user may 
 export const WEB_APP_NOT_SIGNED_IN = `not checked on this computer yet. Open its site in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} with it in \`signedIn\`, which records that and shows no card, and carry on there; if it loads signed out, ask with ${TOOL_NAMES.connectApp}`;
 
 /**
+ * A web app whose sites the in-app browser keeps nothing for
+ * (`browserHasNothingFor`), so no sign-in can be there and looking at the
+ * site would only show it signed out: the card is asked for at once.
+ */
+export function noSignInInBrowser(url: string): string {
+  const host = URL.parse(url)?.host ?? url;
+  return `${APP_NAME}'s browser has no cookies or site data for ${host} yet, so the user is not signed in there: ask with ${TOOL_NAMES.connectApp} now, without opening the site to check`;
+}
+
+/**
  * An app whose own sign-in lapsed while its site may still be signed in, in
  * the list every chat starts with and when a call is refused: where it
  * stands, and with `nextSteps` what to do. The site is the way in until a

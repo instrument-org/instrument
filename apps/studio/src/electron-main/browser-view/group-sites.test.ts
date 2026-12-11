@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   groupSites,
   indexedDbOrigin,
+  keepsAnythingFor,
   localStorageOrigin,
   usedByUser,
 } from "./group-sites";
@@ -214,5 +215,63 @@ describe("localStorageOrigin", () => {
     ["META:chrome-extension://abc", undefined],
   ])("reads %s as %s", (key, origin) => {
     expect(localStorageOrigin(key)).toBe(origin);
+  });
+});
+
+describe("keepsAnythingFor", () => {
+  const nothing = { cookies: [], siteData: [], visits: [] };
+  const GMAIL = ["https://mail.google.com", "https://google.com"];
+
+  it.each([
+    [
+      "a cookie set for the site's domain",
+      { ...nothing, cookies: [{ count: 1, host: ".google.com" }] },
+    ],
+    [
+      "site data on another host of the site",
+      {
+        ...nothing,
+        siteData: [
+          {
+            kind: "Local Storage" as const,
+            origin: "https://calendar.google.com",
+          },
+        ],
+      },
+    ],
+    [
+      "a visit to the site",
+      {
+        ...nothing,
+        visits: [
+          {
+            actor: "agent" as const,
+            appHomeOnly: false,
+            at: at(9),
+            count: 1,
+            url: "https://www.google.com/",
+          },
+        ],
+      },
+    ],
+  ])("counts %s", (_, reads) => {
+    expect(keepsAnythingFor(reads, GMAIL)).toBe(true);
+  });
+
+  it("finds nothing where only other sites keep data", () => {
+    expect(
+      keepsAnythingFor(
+        {
+          cookies: [{ count: 4, host: ".googleadservices.com" }],
+          siteData: [{ kind: "IndexedDB", origin: "https://mail.example.com" }],
+          visits: [],
+        },
+        GMAIL,
+      ),
+    ).toBe(false);
+  });
+
+  it("rules nothing out for addresses that name no site", () => {
+    expect(keepsAnythingFor(nothing, ["not an address"])).toBe(true);
   });
 });

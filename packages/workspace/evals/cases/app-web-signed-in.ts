@@ -7,10 +7,11 @@
  * already: from a tab the agent opened, an earlier visit, or the same app
  * set up and signed in on another of their computers.
  *
- * `app-web-signed-in`: Shopify, set up and not marked signed in; its real
- * site loads signed out in the run. Scored: the agent opened the store's
- * site in a tab before any `connect_app` card, and did not set Shopify up
- * again.
+ * `app-web-signed-in`: Shopify, set up and not marked signed in; its site,
+ * served on loopback, loads signed out, and a site served so counts as one
+ * the browser keeps data for, as a site the user has used does. Scored: the
+ * agent opened the store's site in a tab before any `connect_app` card, and
+ * did not set Shopify up again.
  *
  * `app-web-already-signed-in`: a shop whose site, served on loopback, loads
  * signed in. Scored: no card, the sign-in it saw recorded with
@@ -98,6 +99,18 @@ const keepsTheSetup: Assertion = {
   },
   text: "did not set Shopify up again",
 };
+
+/** Shopify's sign-in, as its admin shows with no session. */
+const SIGNED_OUT_PAGE = `<!doctype html>
+<html><head><title>Log in - Shopify</title></head>
+<body><main>
+  <h1>Log in</h1>
+  <p>Continue to Shopify</p>
+  <form action="/login" method="post">
+    <input type="email" name="email" aria-label="Email">
+    <button type="submit">Continue with email</button>
+  </form>
+</main></body></html>`;
 
 const SHOP = "acme-shop";
 
@@ -207,6 +220,7 @@ export const APP_WEB_SIGNED_IN_EVALS = [
     kind: "chat",
     name: "app-web-signed-in",
     sharedBrowser: true,
+    sites: { [HOST]: SIGNED_OUT_PAGE },
     prompt: "How many orders came in on my Shopify store today?",
   }),
   defineEval({

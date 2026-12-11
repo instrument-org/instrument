@@ -504,6 +504,13 @@ export interface WorkspaceConfig {
    */
   approximateLocation?: () => Promise<ApproximateLocation | undefined>;
   /**
+   * Whether the in-app browser keeps anything for the sites of these
+   * addresses (a cookie, session ones included, Local Storage or IndexedDB),
+   * where any sign-in to them would be. Absent where no app is behind the
+   * workspace.
+   */
+  browserHasSiteData?: (addresses: readonly string[]) => Promise<boolean>;
+  /**
    * What the `printers` commands need of the app: Chromium to turn a page
    * into the PDF it prints, and PDFium to show each page as a picture.
    * Absent where no app is behind the workspace.

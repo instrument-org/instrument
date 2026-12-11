@@ -276,12 +276,16 @@ async function appInstructionsText(app: AppInfo): Promise<string | undefined> {
 export function appStanding(
   app: AppInfo,
   connection: AppConnection | undefined,
-  { nextSteps = true }: { nextSteps?: boolean } = {},
+  {
+    nextSteps = true,
+    noSignInAt,
+  }: { nextSteps?: boolean; noSignInAt?: string } = {},
 ): string {
   const { manifest } = app;
   const standing = describeConnection(connection, app.manifestHash, {
     direct: signsInDirectly(manifest),
     nextSteps,
+    noSignInAt,
     site: siteOfSignIn(app),
     web: manifest.type === "web",
   });

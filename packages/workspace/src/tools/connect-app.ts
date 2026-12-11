@@ -18,6 +18,7 @@ import { describeLocalLaunch } from "../lib/apps/mcp/local-server";
 import { wayOfApp } from "../lib/apps/app-way";
 import { onSameSite } from "../lib/apps/same-site";
 import { appSiteFor } from "../lib/apps/site";
+import { browserHasNothingFor } from "../lib/apps/browser-site-data";
 import { runAppTest } from "../lib/apps/test-app";
 import {
   grokPlanRefusedLately,
@@ -83,7 +84,7 @@ const connectAppCapability = defineCapability({
   surfaces: {
     tool: {
       description: dedent`
-    Ask the user to connect apps you have set up with \`${APP_COMMAND.name} new\`. One card appears in the conversation with a row for each app: sign-in buttons for an OAuth app, a secure field for a key, for an app whose server runs on this machine, what would run and a button to allow it, and for a web app, a ${SITE_SIGN_IN_WORDS.signIn} button that opens its sign-in in the window's browser, where the user presses ${SITE_SIGN_IN_WORDS.done} once signed in. A web app may already be signed in on this computer, and a row for it asks for a sign-in the user has done: open its site in a tab first, and put one that loads signed in in \`signedIn\`, which gets no row. A web app whose site this chat has not opened is not asked for. Name every app the work needs in one call: several calls make several cards. Your turn ends on a call that puts up a card, so do what does not depend on the connection first. You are woken once, with a note, when the user has answered every row: signed in, saved a key, or declined. Never ask for a key in prose instead.
+    Ask the user to connect apps you have set up with \`${APP_COMMAND.name} new\`. One card appears in the conversation with a row for each app: sign-in buttons for an OAuth app, a secure field for a key, for an app whose server runs on this machine, what would run and a button to allow it, and for a web app, a ${SITE_SIGN_IN_WORDS.signIn} button that opens its sign-in in the window's browser, where the user presses ${SITE_SIGN_IN_WORDS.done} once signed in. A web app may already be signed in on this computer, and a row for it asks for a sign-in the user has done: open its site in a tab first, and put one that loads signed in in \`signedIn\`, which gets no row. A web app whose site this chat has not opened is not asked for, unless the browser has no cookies or site data for its site, where it cannot be signed in. Name every app the work needs in one call: several calls make several cards. Your turn ends on a call that puts up a card, so do what does not depend on the connection first. You are woken once, with a note, when the user has answered every row: signed in, saved a key, or declined. Never ask for a key in prose instead.
   `,
       execute: async ({ input, messageId, partId, sessionId, chatId }) => {
         const signedIn = new Set(input.signedIn);
@@ -215,9 +216,13 @@ async function askFor(
     // Nothing sees a session in the browser, so the site is looked at before
     // the user is asked: a card over a site already signed in asks for a
     // sign-in they have done. Said in the description alone, the card went
-    // up unlooked for an app set up a moment earlier, so it is refused here.
+    // up unlooked for an app set up a moment earlier, so it is refused here,
+    // unless the browser keeps nothing for the site, where no sign-in can be.
     const sites = [manifest.url, ...(manifest.signIn ? [manifest.signIn] : [])];
-    if (!visited.some((host) => sites.some((url) => onSameSite(host, url)))) {
+    if (
+      !visited.some((host) => sites.some((url) => onSameSite(host, url))) &&
+      (seenSignedIn || !(await browserHasNothingFor(slug, manifest)))
+    ) {
       return {
         message: `This chat hasn't opened ${manifest.url} yet, and the user may already be signed in there. Open it in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} again with "${slug}" in \`signedIn\`, which records that and shows no card; if it loads signed out, ask for it in \`slugs\` alone.`,
         slug,

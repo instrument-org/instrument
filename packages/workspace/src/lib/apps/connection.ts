@@ -1,5 +1,6 @@
 import {
   lapsedSignInOnSite,
+  noSignInInBrowser,
   WEB_APP_NOT_SIGNED_IN,
   WEB_APP_UNMARKED,
 } from "../../model-text/commands/app-command";
@@ -138,12 +139,15 @@ export function describeConnection(
   {
     direct = false,
     nextSteps = true,
+    noSignInAt,
     role = "chat",
     site,
     web = false,
   }: {
     direct?: boolean;
     nextSteps?: boolean;
+    /** A web app's address, where the browser keeps nothing for its sites (`browserHasNothingFor`). */
+    noSignInAt?: string;
     role?: "chat" | "task";
     site?: { slug: string; url: string };
     web?: boolean;
@@ -152,11 +156,15 @@ export function describeConnection(
   // What to run next, for the chat alone: a task neither tests nor connects.
   const next = (step: string) =>
     nextSteps && role === "chat" ? ` (${step})` : "";
-  // A web app's sign-in may already be there, unsaid: the site says.
+  // A web app's sign-in may already be there, unsaid: the site says, unless
+  // the browser has nothing for it.
   if (web && (!connection || connection.status === "needs-sign-in")) {
-    return nextSteps && role === "chat"
-      ? WEB_APP_NOT_SIGNED_IN
-      : WEB_APP_UNMARKED;
+    if (nextSteps && role === "chat") {
+      return noSignInAt === undefined
+        ? WEB_APP_NOT_SIGNED_IN
+        : `not signed in on this computer. ${noSignInInBrowser(noSignInAt)}`;
+    }
+    return WEB_APP_UNMARKED;
   }
   if (!connection) {
     return `not connected${next("run `instrument app test`")}`;

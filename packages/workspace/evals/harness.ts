@@ -27,6 +27,7 @@ import {
 } from "../src/electron";
 import { type WorkspaceActorRef } from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
+import { siteOf } from "../src/lib/apps/same-site";
 import { registerInstalledApps } from "../src/lib/apps/step-probes";
 import { pythonBaseReady } from "../src/lib/python-base";
 import { workspaceLayout } from "../src/lib/workspace-layout";
@@ -1140,6 +1141,26 @@ export async function runEvals(
               ...createStubBrowserConfig(),
               hasNoWindow: true,
             }),
+        // What the shared Chrome keeps, as the app reads its own browser's
+        // profile: its cookies, and every stand-in site and page a case
+        // serves on loopback, each standing for a real site the user may be
+        // signed in to.
+        ...(sharedChrome && {
+          browserHasSiteData: async (addresses: readonly string[]) => {
+            const kept = new Set(
+              [
+                ...(await sharedChrome.cookieDomains()),
+                ...Object.keys(sites),
+                "127.0.0.1",
+              ].map((domain) => siteOf(domain.replace(/^\./, ""))),
+            );
+            const wanted = addresses.flatMap((address) => {
+              const url = URL.parse(address);
+              return url?.hostname ? [siteOf(url.hostname)] : [];
+            });
+            return wanted.length === 0 || wanted.some((site) => kept.has(site));
+          },
+        }),
         captureException: (...args: unknown[]) => {
           console.error("captureException", ...args);
         },

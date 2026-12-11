@@ -1,7 +1,11 @@
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
 
-import { APP_COMMAND } from "../../model-text/commands/app-command";
+import {
+  APP_COMMAND,
+  noSignInInBrowser,
+} from "../../model-text/commands/app-command";
+import { browserHasNothingFor } from "./browser-site-data";
 import { type AppStep } from "./catalog";
 import { macAppStatus } from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -576,7 +580,15 @@ async function testWebApp({
     status: "pass",
   });
   const connection = await readConnection(slug);
-  checks.push(webCredentialCheck({ app, connection }));
+  checks.push(
+    webCredentialCheck({
+      app,
+      connection,
+      nothingInBrowser:
+        !isConnected(connection, app.manifestHash) &&
+        (await browserHasNothingFor(slug, manifest)),
+    }),
+  );
   const findings = scanAppRecord({
     keys: [],
     guide: guide ?? "",
@@ -619,9 +631,12 @@ async function testWebApp({
 function webCredentialCheck({
   app: { manifest, manifestHash, name, slug },
   connection,
+  nothingInBrowser,
 }: {
   app: AppInfo & { manifest: WebAppManifest };
   connection: AppConnection | undefined;
+  /** Whether the browser keeps nothing for the app's sites (`browserHasNothingFor`). */
+  nothingInBrowser: boolean;
 }): AppTestCheck {
   if (isConnected(connection, manifestHash)) {
     return {
@@ -638,6 +653,13 @@ function webCredentialCheck({
       ...failure(
         `The manifest changed since the sign-in was recorded, so it may be for another site. Open ${manifest.url} in a tab: if it loads signed in, call ${TOOL_NAMES.connectApp} with "${slug}" in \`signedIn\`; otherwise ask with ${TOOL_NAMES.connectApp}.`,
       ),
+    };
+  }
+  if (nothingInBrowser) {
+    return {
+      detail: `${noSignInInBrowser(manifest.url)}; the card opens ${manifest.signIn ?? manifest.url} in ${APP_NAME}'s browser.`,
+      name: "credential",
+      status: "skip",
     };
   }
   return {

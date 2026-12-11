@@ -413,6 +413,25 @@ describe("a web app", () => {
     );
   });
 
+  it("says to ask at once where the browser keeps nothing for the site", async () => {
+    await putApp(slug, "Google Drive", manifest);
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      browserHasSiteData: () => Promise.resolve(false),
+    });
+    try {
+      const report = await testApp(slug);
+      expect(
+        report.checks.find((check) => check.name === "credential")?.detail,
+      ).toMatchInlineSnapshot(
+        `"Instrument's browser has no cookies or site data for drive.google.com yet, so the user is not signed in there: ask with connect_app now, without opening the site to check; the card opens https://drive.google.com in Instrument's browser."`,
+      );
+    } finally {
+      setWorkspaceConfig(config);
+    }
+  });
+
   it("passes once the sign-in is recorded, saying it cannot check the session and how to work the site", async () => {
     const { apps } = getWorkspaceConfig();
     await putApp(slug, "Google Drive", manifest);

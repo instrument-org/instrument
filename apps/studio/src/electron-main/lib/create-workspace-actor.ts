@@ -19,7 +19,10 @@ import {
   isHostedFeatureAvailable,
   isPlatformSearchForEveryModel,
 } from "@/electron-main/lib/hosted-features";
-import { browserSites } from "@/electron-main/browser-view/browser-sites";
+import {
+  browserHasSiteData,
+  browserSites,
+} from "@/electron-main/browser-view/browser-sites";
 import { approximateLocation } from "@/electron-main/platform-api/location";
 import {
   leavePagesForQuit,
@@ -303,6 +306,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         getWorkspacePreferences().get("suggestNextMessage"),
       approximateLocation,
       readBrowserSites: browserSites,
+      browserHasSiteData,
       readPersonHistory: personHistory,
       printing: { pagePictures, pdfOfPage, printSilently },
       pnpmBinPath: getPNPMBinPath(),

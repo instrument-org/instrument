@@ -79,6 +79,8 @@ interface Page {
 export interface SharedChrome {
   browser: (base: BrowserConfig) => BrowserConfig;
   close: () => void;
+  /** The domain of every cookie the browser has, a domain cookie's with its leading dot. */
+  cookieDomains: () => Promise<string[]>;
   /** Makes the page for a tab id if there is none, at `url` when given. */
   ensure: (id: string, url?: string) => Promise<void>;
   evaluate: (id: string, expression: string) => Promise<unknown>;
@@ -496,6 +498,13 @@ export async function launchSharedChrome(
   const partitionDir = AbsolutePathSchema.parse(profile);
 
   return {
+    cookieDomains: async () => {
+      // CDP's answer; its shape is Chrome's.
+      const { cookies } = (await send("Storage.getCookies")) as {
+        cookies: { domain: string }[];
+      };
+      return cookies.map((cookie) => cookie.domain);
+    },
     browser: (base) => ({
       ...base,
       closeTarget: (targetId) => remove(targetId),

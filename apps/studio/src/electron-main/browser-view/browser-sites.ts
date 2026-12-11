@@ -8,14 +8,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { browserSession } from "./browsing-data";
 import {
   groupSites,
   indexedDbOrigin,
+  keepsAnythingFor,
   localStorageOrigin,
   type SiteReads,
   usedByUser,
 } from "./group-sites";
-import { configureGuestSession } from "./guest-session";
+import { configureGuestSession, sessionCookiesRestored } from "./guest-session";
 import { getHistoryStore } from "./history-store";
 import { levelDbKeys } from "./leveldb-keys";
 import { log } from "./log";
@@ -127,6 +129,30 @@ export async function browserSites(): Promise<BrowserSite[]> {
     siteData,
     visits: getHistoryStore().visitedPages(),
   });
+}
+
+/**
+ * Whether the in-app browser keeps anything for the sites of `addresses`
+ * (`browserHasSiteData` on the workspace's config): a cookie, read from the
+ * live session so the session cookies kept across a quit count, Local
+ * Storage, IndexedDB or a visit in its history.
+ */
+export async function browserHasSiteData(
+  addresses: readonly string[],
+): Promise<boolean> {
+  await sessionCookiesRestored();
+  const [live, siteData] = await Promise.all([
+    browserSession().cookies.get({}),
+    siteDataOrigins(getBrowserSessionDir()),
+  ]);
+  return keepsAnythingFor(
+    {
+      cookies: live.map(({ domain = "" }) => ({ count: 1, host: domain })),
+      siteData,
+      visits: getHistoryStore().visitedPages(),
+    },
+    addresses,
+  );
 }
 
 /**

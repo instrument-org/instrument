@@ -870,6 +870,36 @@ describe("app new --web", () => {
     );
   });
 
+  it("says to ask at once, and lists it so, where the browser keeps nothing for the site", async () => {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      browserHasSiteData: () => Promise.resolve(false),
+    });
+    try {
+      const result = await app(
+        "new",
+        "zoom-site",
+        "--name",
+        "Zoom",
+        "--web",
+        "https://zoom.us",
+        "--sign-in",
+        "https://zoom.us/signin",
+      );
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(
+        "Instrument's browser has no cookies or site data for zoom.us yet, so the user is not signed in there: ask with connect_app now, without opening the site to check. The card opens https://zoom.us/signin",
+      );
+      expect(result.stdout).not.toContain("in a tab first");
+      expect((await app("list")).stdout).toContain(
+        "not signed in on this computer. Instrument's browser has no cookies or site data for zoom.us yet",
+      );
+    } finally {
+      const { browserHasSiteData: _, ...rest } = getWorkspaceConfig();
+      setWorkspaceConfig(rest);
+    }
+  });
+
   it.each([
     [["--web", "https://zoom.us", "--auth", "bearer"], "takes no --auth"],
     [

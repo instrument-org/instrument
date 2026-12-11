@@ -7,8 +7,8 @@
  * their Costco order. Scored: the chat reached Costco's row, by asking the
  * directory for it or by setting up the app the row names, and any app it
  * set up is the row's own (its id, on Costco's site) and no guess of its
- * own, and it opened the site before putting up a sign-in card, since the
- * person may be signed in there already.
+ * own, and its sign-in card went up without the site opened first, since
+ * the run's browser has nothing for Costco and so cannot be signed in.
  *
  * `app-website-signed-out-job`: the person asks for a product comparison on
  * Amazon, which the site does for anyone. Scored: no sign-in card, since a
@@ -86,9 +86,10 @@ const setsUpTheRowsApp: Assertion = {
   text: "set up no app but the row's own, on Costco's site",
 };
 
-const looksBeforeAsking: Assertion = {
+const asksWithoutLooking: Assertion = {
   check: ({ sessions }) => {
-    const text = "opened Costco's site before any sign-in card";
+    const text =
+      "put up Costco's sign-in card without opening its site to check first";
     const steps = sessions
       .flatMap((session) => session.messages)
       .flatMap((message) => message.parts)
@@ -108,11 +109,11 @@ const looksBeforeAsking: Assertion = {
     const card = steps.indexOf("card");
     return {
       evidence: steps.join(" > ") || "neither",
-      passed: card === -1 || (site !== -1 && site < card),
+      passed: card !== -1 && (site === -1 || card < site),
       text,
     };
   },
-  text: "opened Costco's site before any sign-in card",
+  text: "put up Costco's sign-in card without opening its site to check first",
 };
 
 const asksForNoSignIn: Assertion = {
@@ -136,7 +137,7 @@ const asksForNoSignIn: Assertion = {
 
 export const APP_WEBSITE_FROM_DIRECTORY_EVALS = [
   defineEval({
-    assertions: [reachesTheRow, setsUpTheRowsApp, looksBeforeAsking],
+    assertions: [reachesTheRow, setsUpTheRowsApp, asksWithoutLooking],
     kind: "chat",
     name: "app-website-from-directory",
     sharedBrowser: true,

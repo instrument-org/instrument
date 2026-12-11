@@ -64,6 +64,27 @@ export function localStorageOrigin(key: string): string | undefined {
 }
 
 /**
+ * Whether the browser keeps anything (a cookie, site data or a visit) on the
+ * site of one of `addresses`, where a sign-in to it would be. True when no
+ * address names a site, since nothing then rules a sign-in out.
+ */
+export function keepsAnythingFor(
+  reads: Omit<SiteReads, "apps">,
+  addresses: readonly string[],
+): boolean {
+  const wanted = new Set(
+    addresses.flatMap((address) => {
+      const url = URL.parse(address);
+      return url?.hostname ? [siteOfHost(url.hostname)] : [];
+    }),
+  );
+  return (
+    wanted.size === 0 ||
+    groupSites({ ...reads, apps: [] }).some((site) => wanted.has(site.site))
+  );
+}
+
+/**
  * The reads grouped by site: each site's cookies, its visits by the user and
  * by agents and when the user last visited it, the data it keeps, its hosts
  * visited or keeping data, and the workspace's apps whose own address is on

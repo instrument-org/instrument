@@ -1,6 +1,6 @@
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import ms from "ms";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readConnection, recordConnection } from "../lib/apps/connection";
 import { signInProgress } from "../lib/apps/sign-in-group";
@@ -399,6 +399,63 @@ describe("connect_app for a web app", () => {
     const connection = await readConnection("amazon");
     expect(connection?.status).toBe("connected");
     expect(connection?.signInCookieSites).toBe(undefined);
+  });
+
+  describe("where the chat has not opened the site", () => {
+    /** The browser's answer to whether it keeps anything for a site, and the addresses it was asked about. */
+    function browserAnswers(answer: () => Promise<boolean>) {
+      const asked: (readonly string[])[] = [];
+      setWorkspaceConfig({
+        ...getWorkspaceConfig(),
+        browserHasSiteData: (addresses) => {
+          asked.push(addresses);
+          return answer();
+        },
+      });
+      return asked;
+    }
+
+    afterEach(() => {
+      const { browserHasSiteData: _, ...rest } = getWorkspaceConfig();
+      setWorkspaceConfig(rest);
+    });
+
+    it("puts the card up where the browser keeps nothing for any of the app's sites", async () => {
+      const asked = browserAnswers(() => Promise.resolve(false));
+      const lisbon = await chat();
+
+      expect(await ask(lisbon, ["amazon"])).toMatchObject({
+        apps: [{ kind: "web", slug: "amazon", state: "asked" }],
+      });
+      // Its address and the directory's site for it.
+      expect(asked).toEqual([["https://www.amazon.com", "https://amazon.com"]]);
+    });
+
+    it.each([
+      ["keeps something for it", () => Promise.resolve(true)],
+      ["cannot be read", () => Promise.reject(new Error("locked"))],
+    ])(
+      "puts no card up where the browser %s",
+      async (_, answer: () => Promise<boolean>) => {
+        browserAnswers(answer);
+        const lisbon = await chat();
+
+        expect(await ask(lisbon, ["amazon"])).toMatchObject({
+          apps: [{ slug: "amazon", state: "failure" }],
+        });
+        expect(await openAsks(lisbon.chatId)).toEqual([]);
+      },
+    );
+
+    it("records no sign-in the agent says it saw, even where the browser keeps nothing", async () => {
+      browserAnswers(() => Promise.resolve(false));
+      const lisbon = await chat();
+
+      expect(
+        await ask(lisbon, ["amazon"], undefined, ["amazon"]),
+      ).toMatchObject({ apps: [{ slug: "amazon", state: "failure" }] });
+      expect(await readConnection("amazon")).toBe(undefined);
+    });
   });
 
   it("puts the card up for a site the chat opened that loaded signed out", async () => {

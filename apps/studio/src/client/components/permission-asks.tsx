@@ -574,7 +574,7 @@ function LocationPlaceRow({ here }: { here: boolean }) {
       <span className="flex min-w-0 flex-1 flex-col">
         {here && !isPending ? (
           <span className="truncate text-sm">
-            {place ? `Near ${place}` : "Location not found"}
+            {place ? `Near ${place}` : "Couldn’t find a location"}
           </span>
         ) : null}
         <span className="truncate text-[13px] text-muted-foreground">

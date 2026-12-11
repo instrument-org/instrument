@@ -138,6 +138,7 @@ import {
 import { ensureChat } from "../src/lib/chat/chat-records";
 import { createProject, updateProject } from "../src/lib/chat/projects";
 import { StoreId } from "../src/schemas/store-id";
+import { type ApproximateLocation } from "../src/schemas/approximate-location";
 import { browserTargetOf, type WorkspaceConfig } from "../src/types";
 import { makeToolBinIn } from "../scripts/lib/tool-bin-dir";
 import { newDeviceId } from "../src/lib/records/device-id";
@@ -616,6 +617,14 @@ export interface EvalCase {
   declinesApps?: boolean;
   /** Every app the agent asks to use is answered as the user allowing it. */
   allowsApps?: boolean;
+  /**
+   * Where this computer's internet address puts it, which `instrument
+   * location` reads; without it the command is not offered, as in an app
+   * that cannot reach the API.
+   */
+  approximateLocation?: ApproximateLocation;
+  /** How every card asking for the user's location is answered; left open otherwise. */
+  locationAnswer?: "allowed" | "declined";
   /**
    * How every card asking to run a command as an administrator is answered:
    * `declined` as Don't allow, `allowed`, which a stand-in for the system's
@@ -1148,6 +1157,13 @@ export async function runEvals(
           : {}),
         ...(macAppsStandInFor && { macAppsServer: macAppsStandInFor.launch }),
         modelCache: noopModelCache,
+        ...(evals.some((evalCase) => evalCase.approximateLocation) && {
+          approximateLocation: () =>
+            Promise.resolve(
+              evals.find((evalCase) => evalCase.approximateLocation)
+                ?.approximateLocation,
+            ),
+        }),
         windowCamera: standInWindow.camera,
         readPersonHistory: readSeededHistory,
         // Where the request log is indexed, as the app keeps it, for a case
@@ -1617,6 +1633,20 @@ export async function runEvals(
                     call(
                       chatsRoute.answerQuestion,
                       { answer: picked, askId: ask.id, id },
+                      { context },
+                    );
+                } else if (ask.kind === "location") {
+                  const decision = evalCase.locationAnswer;
+                  write(
+                    `${evalPrefix(label)}${c.cyan}asked${c.reset}${c.dim} for the location${decision ? `; answering ${decision}` : ""}${c.reset}\n`,
+                  );
+                  if (decision === undefined) {
+                    continue;
+                  }
+                  answer = () =>
+                    call(
+                      permissionsRoute.answer,
+                      { askId: ask.id, decision, id },
                       { context },
                     );
                 } else if (ask.kind === "admin") {

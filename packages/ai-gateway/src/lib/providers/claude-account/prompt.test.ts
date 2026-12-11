@@ -169,6 +169,38 @@ describe("toolResultToMCP", () => {
 });
 
 describe("replayFrames", () => {
+  it("hands narration back as the signed thinking block it came as", () => {
+    const [, reply] = replayFrames(
+      [
+        { content: [{ text: "email Dana", type: "text" }], role: "user" },
+        {
+          content: [
+            {
+              providerOptions: {
+                "claude-account": {
+                  model: "claude-sonnet-5-5",
+                  signature: "sig",
+                },
+              },
+              text: "Here is the draft.",
+              type: "text",
+            },
+          ],
+          role: "assistant",
+        },
+        { content: [{ text: "send it", type: "text" }], role: "user" },
+      ],
+      "mcp__instrument__",
+    );
+    expect(reply).toEqual({
+      content: [
+        { signature: "sig", thinking: "Here is the draft.", type: "thinking" },
+      ],
+      model: "claude-sonnet-5-5",
+      role: "assistant",
+    });
+  });
+
   it("tells our history as Claude's own, with tool calls, results and images intact", () => {
     expect(
       replayFrames(

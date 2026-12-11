@@ -255,6 +255,51 @@ describe("recorded Claude Code steps", () => {
     `);
   });
 
+  it.each([
+    { kind: "narration", shown: "text" },
+    { kind: "thinking", shown: "reasoning" },
+  ])("shows a signed $kind block as $shown", async ({ kind, shown }) => {
+    const [step] = fixture("text-and-thinking");
+    if (!step) {
+      throw new Error("The fixture has no step.");
+    }
+    // A signature's start as Claude's are, naming the block's kind, then
+    // filler where the real one is opaque.
+    const signature = Buffer.concat([
+      Buffer.from("080412aa070a110814180238014209", "hex"),
+      Buffer.from(kind),
+      Buffer.alloc(32, 7),
+    ]).toString("base64");
+    const signed = {
+      ...step,
+      messages: step.messages.flatMap((message) =>
+        isBlockStop(message, 0)
+          ? [
+              {
+                event: {
+                  delta: { signature, type: "signature_delta" },
+                  index: 0,
+                  type: "content_block_delta",
+                },
+                parent_tool_use_id: null,
+                type: "stream_event",
+              },
+              message,
+            ]
+          : [message],
+      ),
+    };
+    const { parts } = await replayStep(signed);
+    const end = parts.find(
+      (part) => part.type === "reasoning-end" || part.type === "text-end",
+    );
+    expect(end?.type).toBe(`${shown}-end`);
+    expect(end?.providerMetadata?.["claude-account"]?.signature).toBe(
+      signature,
+    );
+    expect(unbalancedBlocks(parts)).toEqual([]);
+  });
+
   it("reads the window Claude Code ran the step's model in", async () => {
     const [step] = fixture("text-and-thinking");
     if (!step) {
@@ -288,5 +333,21 @@ function isResult(message: unknown): message is { type: "result" } {
     message !== null &&
     "type" in message &&
     message.type === "result"
+  );
+}
+
+function isBlockStop(message: unknown, index: number) {
+  return (
+    typeof message === "object" &&
+    message !== null &&
+    "type" in message &&
+    message.type === "stream_event" &&
+    "event" in message &&
+    typeof message.event === "object" &&
+    message.event !== null &&
+    "type" in message.event &&
+    message.event.type === "content_block_stop" &&
+    "index" in message.event &&
+    message.event.index === index
   );
 }

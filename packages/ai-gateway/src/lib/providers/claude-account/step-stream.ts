@@ -36,13 +36,13 @@ export async function pumpStep(
     number,
     {
       id: string;
+      /** A tool call's input so far, or a thinking block's text. */
       input: string;
       kind: "reasoning" | "text" | "tool";
       /** A redacted thinking block's opaque data. */
       redactedData?: string;
       /** A thinking block's signature, which lets it go back to Claude. */
       signature?: string;
-      started: boolean;
       toolName: string;
     }
   >();
@@ -184,18 +184,16 @@ export async function pumpStep(
                 id,
                 input: "",
                 kind: "text",
-                started: true,
                 toolName: "",
               });
               controller.enqueue({ id, type: "text-start" });
             } else if (block.type === "thinking") {
-              // Opened at its first text: the CLI streams a thinking block
-              // whose text it leaves out, which would be an empty part.
+              // The CLI streams a thinking block whose text it leaves out,
+              // which makes a part only when it is signed.
               blocks.set(event.index, {
                 id,
                 input: "",
                 kind: "reasoning",
-                started: false,
                 toolName: "",
               });
             } else if (block.type === "redacted_thinking") {
@@ -204,7 +202,6 @@ export async function pumpStep(
                 input: "",
                 kind: "reasoning",
                 redactedData: block.data,
-                started: false,
                 toolName: "",
               });
             } else if (
@@ -232,7 +229,6 @@ export async function pumpStep(
                 id: block.id,
                 input: "",
                 kind: "tool",
-                started: true,
                 toolName,
               });
               controller.enqueue({
@@ -256,15 +252,9 @@ export async function pumpStep(
                 type: "text-delta",
               });
             } else if (delta.type === "thinking_delta" && delta.thinking) {
-              if (!block.started) {
-                block.started = true;
-                controller.enqueue({ id: block.id, type: "reasoning-start" });
-              }
-              controller.enqueue({
-                delta: delta.thinking,
-                id: block.id,
-                type: "reasoning-delta",
-              });
+              // Held to the block's end: only its signature, which comes
+              // last, says whether it is reasoning or words for the user.
+              block.input += delta.thinking;
             } else if (delta.type === "signature_delta") {
               block.signature = (block.signature ?? "") + delta.signature;
             } else if (delta.type === "input_json_delta") {
@@ -287,30 +277,54 @@ export async function pumpStep(
               controller.enqueue({ id: block.id, type: "text-end" });
             } else if (block.kind === "reasoning") {
               // Kept with the part, so a replay can hand Claude its own
-              // reasoning back: a signed block from this model, or a
+              // thinking block back: a signed block from this model, or a
               // redacted one.
               const signed =
                 block.signature !== undefined ||
                 block.redactedData !== undefined;
-              if (!block.started && signed) {
-                controller.enqueue({ id: block.id, type: "reasoning-start" });
-              }
-              if (block.started || signed) {
+              const providerMetadata = signed
+                ? {
+                    [CLAUDE_ACCOUNT_PROVIDER_ID]: {
+                      ...(messageModel && { model: messageModel }),
+                      ...(block.redactedData !== undefined && {
+                        redactedData: block.redactedData,
+                      }),
+                      ...(block.signature !== undefined && {
+                        signature: block.signature,
+                      }),
+                    },
+                  }
+                : undefined;
+              if (
+                block.input &&
+                block.signature !== undefined &&
+                isNarration(block.signature)
+              ) {
+                // Words for the user that the model wrote as a thinking
+                // block, which Claude Code shows as the agent's own.
+                controller.enqueue({ id: block.id, type: "text-start" });
+                controller.enqueue({
+                  delta: block.input,
+                  id: block.id,
+                  type: "text-delta",
+                });
                 controller.enqueue({
                   id: block.id,
-                  providerMetadata: signed
-                    ? {
-                        [CLAUDE_ACCOUNT_PROVIDER_ID]: {
-                          ...(messageModel && { model: messageModel }),
-                          ...(block.redactedData !== undefined && {
-                            redactedData: block.redactedData,
-                          }),
-                          ...(block.signature !== undefined && {
-                            signature: block.signature,
-                          }),
-                        },
-                      }
-                    : undefined,
+                  providerMetadata,
+                  type: "text-end",
+                });
+              } else if (block.input || signed) {
+                controller.enqueue({ id: block.id, type: "reasoning-start" });
+                if (block.input) {
+                  controller.enqueue({
+                    delta: block.input,
+                    id: block.id,
+                    type: "reasoning-delta",
+                  });
+                }
+                controller.enqueue({
+                  id: block.id,
+                  providerMetadata,
                   type: "reasoning-end",
                 });
               }
@@ -460,3 +474,17 @@ function usageOf(usage: AnthropicUsage): LanguageModelV4Usage {
 export function emptyUsage(): LanguageModelV4Usage {
   return usageOf({});
 }
+
+/**
+ * Whether a thinking block is narration: words for the user, which Claude
+ * Code shows with the agent's text. Only the signature says so, in the kind
+ * near the start of the protobuf it encodes (`thinking` or `narration`).
+ */
+function isNarration(signature: string) {
+  return Buffer.from(signature, "base64")
+    .subarray(0, 64)
+    .includes(NARRATION_KIND);
+}
+
+/** The kind as the signature spells it, after its length. */
+const NARRATION_KIND = Buffer.from("\tnarration");

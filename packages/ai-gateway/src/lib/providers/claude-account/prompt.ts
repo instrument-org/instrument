@@ -106,7 +106,10 @@ export type ReplayFrame =
       role: "assistant";
     };
 
-/** What a reasoning part of ours carries back to Claude, written by `pumpStep`. */
+/**
+ * What a reasoning part of ours, or a narration text part, carries back to
+ * Claude, written by `pumpStep`.
+ */
 interface ClaudeReasoningMetadata {
   /** The model that thought it; Claude Code drops a signed block from another. */
   model?: string;
@@ -237,7 +240,20 @@ export function replayFrames(
             readExecuted();
           }
           if (part.type === "text" && part.text.length > 0) {
-            content.push({ text: part.text, type: "text" });
+            // Signed text is narration, which Claude wrote as thinking.
+            const { signature, model: signedBy } = reasoningMetadataOf(
+              part.providerOptions,
+            );
+            if (signature === undefined) {
+              content.push({ text: part.text, type: "text" });
+            } else {
+              content.push({
+                signature,
+                thinking: part.text,
+                type: "thinking",
+              });
+              model ??= signedBy;
+            }
           } else if (part.type === "reasoning") {
             const metadata = reasoningMetadataOf(part.providerOptions);
             if (metadata.redactedData !== undefined) {

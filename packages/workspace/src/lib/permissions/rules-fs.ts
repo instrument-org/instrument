@@ -1,6 +1,7 @@
 import { APP_NAME } from "@instrument-org/shared";
 import { DefenseInDepthBox, type IFileSystem } from "just-bash";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import nodePath from "node:path";
 
@@ -325,9 +326,9 @@ export interface Listings {
 }
 
 /** The hidden entries directly in a folder, as host paths; none when it can't be read. */
-function hiddenEntriesIn(folder: string): string[] {
+async function hiddenEntriesIn(folder: string): Promise<string[]> {
   try {
-    return readdirSync(folder)
+    return (await readdir(folder))
       .filter((name) => name.startsWith("."))
       .map((name) => nodePath.join(folder, name));
   } catch {
@@ -408,7 +409,7 @@ export function rulesFs({
    * closed in Settings): the delegate deletes or moves the whole tree on
    * disk without asking the rules about anything inside it.
    */
-  const checkNothingKeptWithin = (syscall: string, mountPath: string) => {
+  const checkNothingKeptWithin = async (syscall: string, mountPath: string) => {
     const shown = spell(given(mountPath));
     for (const hostPath of hostsOf(mountPath)) {
       for (const rule of rules.rules) {
@@ -417,7 +418,7 @@ export function rulesFs({
           continue;
         }
         const held = rule.dotEntries
-          ? hiddenEntriesIn(rule.path)
+          ? await hiddenEntriesIn(rule.path)
           : existsSync(rule.path)
             ? [rule.path]
             : [];
@@ -545,7 +546,7 @@ export function rulesFs({
         return async (...args: unknown[]) => {
           check(reads.has(key) ? "read" : "write", key, String(args[0]));
           if (key === "rm") {
-            checkNothingKeptWithin(key, String(args[0]));
+            await checkNothingKeptWithin(key, String(args[0]));
           }
           return macosRefused(String(args[0]), () => call(...args), {
             isRead: reads.has(key),
@@ -566,7 +567,7 @@ export function rulesFs({
             );
           }
           if (key === "mv") {
-            checkNothingKeptWithin(key, first ?? "");
+            await checkNothingKeptWithin(key, first ?? "");
           }
           check("write", key, second ?? "");
           return call(...args);

@@ -20,20 +20,32 @@ function rowOf(group: string) {
 
 const nameField = () => page.getByRole("textbox", { name: "Tab group name" });
 
-it("names a group from its row clicked again once it is up, not from the click that puts it up", async () => {
+it("names a group from a double-click on its row once it is up, and closes the field on a click to another group", async () => {
   await renderAppWindow();
   runWindowCommand("newChat");
   await settled();
   const first = getDefaultStore().get(groupOnScreenAtom) ?? "";
   runWindowCommand("newChat");
   await settled();
-  expect(getDefaultStore().get(groupOnScreenAtom)).not.toBe(first);
+  const second = getDefaultStore().get(groupOnScreenAtom) ?? "";
+  expect(second).not.toBe(first);
 
-  await userEvent.click(rowOf(first));
+  // A double-click on a row not yet up only puts it up.
+  await userEvent.dblClick(rowOf(first));
   await settled();
   expect(getDefaultStore().get(groupOnScreenAtom)).toBe(first);
   expect(nameField().query()).toBeNull();
 
+  // A single click on the row up does nothing more.
   await userEvent.click(rowOf(first));
+  await settled();
+  expect(nameField().query()).toBeNull();
+
+  await userEvent.dblClick(rowOf(first));
   await expect.element(nameField()).toHaveFocus();
+
+  await userEvent.click(rowOf(second));
+  await settled();
+  expect(getDefaultStore().get(groupOnScreenAtom)).toBe(second);
+  expect(nameField().query()).toBeNull();
 });

@@ -1276,10 +1276,11 @@ export function GroupRow({
   });
   const layout = useGroupLayout(entry.group);
   const sides = rowSidesOf(layout);
-  // A plain press on the row already up, so its click names the group, as
-  // the Finder renames a selected file clicked again; the click that puts
-  // a row up never does, and a press that becomes a drag has no click.
+  // A double-click names the group only when its first click lands on the
+  // row already up: a plain press there marks the click, and the second
+  // click of the pair names it. A press that becomes a drag has no click.
   const isNamingPress = useRef(false);
+  const isFirstClickOnUp = useRef(false);
   // Named as a group, by the title its row shows, so a row whose tab is a
   // page the sidebar also has a button for (Activity) is told apart from
   // that button.
@@ -1385,10 +1386,18 @@ export function GroupRow({
           onClose(entry.group);
         }
       }}
-      onClick={() => {
+      onClick={(event) => {
         onShow?.(entry.group, { newWindow: false });
-        if (isNamingPress.current) {
-          isNamingPress.current = false;
+        const isNamingClick = isNamingPress.current;
+        isNamingPress.current = false;
+        if (event.detail === 1) {
+          isFirstClickOnUp.current = isNamingClick;
+        } else if (
+          event.detail === 2 &&
+          isNamingClick &&
+          isFirstClickOnUp.current
+        ) {
+          isFirstClickOnUp.current = false;
           naming.start();
         }
       }}

@@ -1,3 +1,5 @@
+import fs from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -5,6 +7,7 @@ import { type LayoutSnapshot } from "../../schemas/group-layout";
 import { StoreId } from "../../schemas/store-id";
 import { ChatWrites } from "../chat-writes";
 import { sessionOfChat } from "../record-folders";
+import { getWorkspaceConfig } from "../workspace-config";
 import { ensureChat } from "./chat-records";
 import { leftOpenOf } from "./left-open";
 
@@ -211,5 +214,68 @@ describe("leftOpenOf", () => {
   it("answers nothing for a chat whose last layout is the chat alone", async () => {
     const chatId = await chatWithLayouts([layoutOf()]);
     expect(await leftOpenOf(chatId)).toBeUndefined();
+  });
+
+  it("answers a file another computer recorded where it is on this one", async () => {
+    const otherRoot =
+      "/Users/other-mac-user/Library/Mobile Documents/com~apple~CloudDocs/Instrument";
+    const { rootDir } = getWorkspaceConfig();
+    const here = path.join(rootDir, "Files", "Report", "missed.html");
+    await fs.mkdir(path.dirname(here), { recursive: true });
+    await fs.writeFile(here, "<p>made</p>");
+    const chatId = await chatWithLayouts([
+      layoutOf({
+        address: `${otherRoot}/Files/Report/missed.html`,
+        id: "tab_a",
+        kind: "file",
+        title: "missed.html",
+      }),
+    ]);
+    const sessionId = sessionOfChat(chatId);
+    if (sessionId === undefined) {
+      throw new Error("The chat has no session");
+    }
+    const id = StoreId.newMessageId();
+    const createdAt = new Date();
+    const told = await ChatWrites.saveMessageWithParts(
+      {
+        id,
+        metadata: {
+          agentName: "instrument",
+          createdAt,
+          environment: {
+            computer: "Other Mac, macOS 27.0.1",
+            homeFolder: "/Users/other-mac-user",
+            outputFolder: `${otherRoot}/Files`,
+            platform: "darwin",
+            timeZone: "America/Chicago",
+            workspaceSkillsFolder: `${otherRoot}/Skills`,
+          },
+          realRole: "user",
+          sessionId,
+        },
+        parts: [
+          {
+            metadata: {
+              createdAt,
+              id: StoreId.newPartId(),
+              messageId: id,
+              sessionId,
+            },
+            state: "done",
+            text: "<system_info>…</system_info>",
+            type: "text",
+          },
+        ],
+        role: "session-context",
+      },
+      chatId,
+    );
+    if (told.isErr()) {
+      throw told.error;
+    }
+    expect((await leftOpenOf(chatId))?.tabs.map((tab) => tab.address)).toEqual([
+      here,
+    ]);
   });
 });

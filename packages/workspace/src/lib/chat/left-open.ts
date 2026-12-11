@@ -1,6 +1,7 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type LayoutTab } from "../../schemas/group-layout";
 import { writingChatRecords } from "../records/chat-records";
+import { resolveWorkspaceFilePaths } from "../resolve-workspace-file-path";
 import { resolveChat, sessionOfChat } from "../record-folders";
 
 /**
@@ -33,6 +34,9 @@ const REOPENABLE = new Set<LayoutTab["kind"]>(["file", "folder", "website"]);
  * (`data-groupLayout`) or as a turn ended (`data-turnEndLayout`), each
  * written when the group changed since the one before. Undefined for a chat
  * with no layout or nothing reopenable in it.
+ *
+ * A file or folder is answered where it is on this computer, so a layout
+ * another computer recorded names the tab open here by the same address.
  */
 export async function leftOpenOf(
   chatId: ChatId,
@@ -74,17 +78,26 @@ export async function leftOpenOf(
       ),
     ),
   );
+  const reopenable = part.data.sides
+    .flatMap((side) => side.tabs)
+    .filter((tab) => tab.isThisChat !== true && REOPENABLE.has(tab.kind));
+  const here = await resolveWorkspaceFilePaths({
+    chatId,
+    filePaths: reopenable
+      .filter((tab) => tab.kind !== "website")
+      .map((tab) => tab.address),
+  });
   // Tabs on one address are one, Instrument's only if every one of them was.
   const byAddress = new Map<string, LeftOpenTab>();
-  for (const tab of part.data.sides.flatMap((side) => side.tabs)) {
-    if (tab.isThisChat === true || !REOPENABLE.has(tab.kind)) {
-      continue;
-    }
-    const kept = byAddress.get(tab.address);
+  for (const tab of reopenable) {
+    const address =
+      (tab.kind === "website" ? undefined : here.get(tab.address)) ??
+      tab.address;
+    const kept = byAddress.get(address);
     const byAgent =
       tab.byAgent === true && (kept === undefined || kept.byAgent === true);
-    byAddress.set(tab.address, {
-      address: tab.address,
+    byAddress.set(address, {
+      address,
       ...(byAgent ? { byAgent } : {}),
       ids: [...(kept?.ids ?? []), tab.id],
       ...(everUp.has(tab.address) ? { wasUp: true } : {}),

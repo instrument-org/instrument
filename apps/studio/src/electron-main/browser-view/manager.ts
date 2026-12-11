@@ -147,7 +147,7 @@ import { alarms } from "@instrument-org/shared/alarms";
 import { log } from "./log";
 import {
   askBeforeClosingPage,
-  closePageForQuit,
+  closePageAfterAsking,
   guardPageLeaving,
   isDebuggerDialogEvent,
   pageDialogs,
@@ -446,6 +446,14 @@ export interface BrowserViewManager {
 }
 
 let managerInstance: BrowserViewManager | undefined;
+
+/** How long a closing tab's page gets to run its leave handlers before its guest goes anyway. */
+const PAGE_CLOSE_MS = 1000;
+
+/** Whether a guest has a page running, one that can run its leave handlers. */
+function hasLivePage(guest: WebContents) {
+  return !guest.isDestroyed() && !guest.isCrashed();
+}
 
 /** How each tab's last main-frame load ended, until its next one starts. */
 const lastLoads = new WeakMap<BrowserEntry, GuestLastLoad>();
@@ -2166,24 +2174,48 @@ function createBrowserViewManager(): BrowserViewManager {
     }
   }
 
-  const browser: BrowserConfig = {
-    hasNoWindow: false,
-    closeTarget: (targetId) =>
-      new Promise<void>((resolve) => {
-        keptHistories.forget(targetId);
-        saveHistoriesLater();
-        // Resolve only after the destruction listener fires (which happens as
-        // part of the disposer chain). If the entry is already gone,
-        // onTargetDestroyed fires the listener synchronously.
-        onTargetDestroyed(targetId, resolve);
-        // Beside the sleep and wake lines, so a tab unloaded while hidden
-        // (`window-browser.ts`) is told apart in the log from one asleep.
-        log.info(
-          `guest closed targetId=${targetId} asleep=${String(entries.get(targetId)?.asleep ?? false)}`,
-        );
+  /**
+   * Ends a target's guest. With `unload`, a live page first closes as a tab's
+   * close does, running its leave handlers (`closePageAfterAsking`), for at
+   * most PAGE_CLOSE_MS; the entry then goes either way. Resolves once it has.
+   */
+  function endTarget(
+    targetId: BrowserTargetId,
+    { unload }: { unload: boolean },
+  ): Promise<void> {
+    keptHistories.forget(targetId);
+    saveHistoriesLater();
+    const entry = entries.get(targetId);
+    // Beside the sleep and wake lines, so a tab unloaded while hidden
+    // (`window-browser.ts`) is told apart in the log from one asleep.
+    log.info(
+      `guest closed targetId=${targetId} asleep=${String(entry?.asleep ?? false)}`,
+    );
+    // Resolve only after the destruction listener fires (which happens as
+    // part of the disposer chain). If the entry is already gone,
+    // onTargetDestroyed fires the listener synchronously.
+    const gone = new Promise<void>((resolve) => {
+      onTargetDestroyed(targetId, resolve);
+    });
+    const guest = entry?.webContents;
+    const leaving =
+      unload && entry && !entry.spare && guest && hasLivePage(guest)
+        ? Promise.race([closePageAfterAsking(guest), sleep(PAGE_CLOSE_MS)])
+        : Promise.resolve();
+    void leaving.then(() => {
+      // The page's own close took the entry with it, or the tab came back
+      // under its id while the page left.
+      if (entries.get(targetId) === entry) {
         destroyEntry(entries, targetId);
         notifyEntriesChanged();
-      }),
+      }
+    });
+    return gone;
+  }
+
+  const browser: BrowserConfig = {
+    hasNoWindow: false,
+    closeTarget: (targetId) => endTarget(targetId, { unload: true }),
     createTarget,
     discardTarget: async (targetId) => {
       // A popup unloaded could never be loaded again with its link to the
@@ -2192,7 +2224,9 @@ function createBrowserViewManager(): BrowserViewManager {
         return;
       }
       const history = historyOfGuest(targetId);
-      const closed = browser.closeTarget(targetId);
+      // A discard runs none of the page's leave handlers, as Chromium's does
+      // not: the page is put away to load again, not left.
+      const closed = endTarget(targetId, { unload: false });
       keptHistories.keep(targetId, history);
       saveHistoriesLater();
       await closed;
@@ -2760,9 +2794,9 @@ function createBrowserViewManager(): BrowserViewManager {
       await Promise.all(
         [...entries.values()].flatMap((entry) => {
           const guest = entry.webContents;
-          return entry.spare || !guest || guest.isDestroyed()
+          return entry.spare || !guest || !hasLivePage(guest)
             ? []
-            : [closePageForQuit(guest)];
+            : [closePageAfterAsking(guest)];
         }),
       );
     },

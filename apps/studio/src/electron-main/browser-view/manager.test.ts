@@ -20,6 +20,14 @@ vi.mock("electron", () => ({
 vi.mock("./page-dialogs", () => ({
   answerAgentDialog: () => ({}),
   askBeforeClosingPage: vi.fn(() => Promise.resolve(true)),
+  // The page's own close, which settles as the guest goes.
+  closePageAfterAsking: (guest: WebContents) =>
+    new Promise<void>((resolve) => {
+      guest.once("destroyed", () => {
+        resolve();
+      });
+      guest.close({ waitForBeforeUnload: true });
+    }),
   guardPageLeaving: vi.fn(),
   isDebuggerDialogEvent: () => false,
   noteAgentLeaving: vi.fn(),
@@ -133,8 +141,15 @@ describe("getBrowserViewManager", () => {
       {
         entries = [],
         index = 0,
-      }: { entries?: { title: string; url: string }[]; index?: number } = {},
+        live = false,
+      }: {
+        entries?: { title: string; url: string }[];
+        index?: number;
+        // A page running, which a close asks to leave rather than drops.
+        live?: boolean;
+      } = {},
     ) => {
+      const close = vi.fn();
       const restore = vi.fn(() => Promise.resolve());
       const params = {
         partition: browserPartition(targetId),
@@ -145,6 +160,7 @@ describe("getBrowserViewManager", () => {
         Object.assign(new EventEmitter(), {
           id: guestId,
           isDestroyed: () => false,
+          ...(live ? { close, isCrashed: () => false } : {}),
           navigationHistory: {
             canGoBack: () => index > 0,
             canGoForward: () => index < entries.length - 1,
@@ -162,7 +178,7 @@ describe("getBrowserViewManager", () => {
         },
       );
       host.emit("did-attach-webview", {}, guest);
-      return { params, restore };
+      return { close, guest, params, restore };
     };
 
     it("mounts a guest only in the window that asked for it", () => {
@@ -592,6 +608,42 @@ describe("getBrowserViewManager", () => {
 
       expect(sent).toHaveLength(1);
       await expect(sent[0]).rejects.toThrow("Browser target closing");
+    });
+
+    it("lets a closing tab's page run its leave handlers before its guest goes", async () => {
+      const host = hostWith(631);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 631 })
+        .catch(() => undefined);
+      const { close, guest } = attachGuest(host, targetId, 6301, {
+        live: true,
+      });
+      const gone = vi.fn();
+
+      void manager.browser.closeTarget(targetId).then(gone);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(close).toHaveBeenCalledWith({ waitForBeforeUnload: true });
+      expect(gone).not.toHaveBeenCalled();
+
+      guest.emit("destroyed");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(gone).toHaveBeenCalledOnce();
+    });
+
+    it("drops a discarded tab's page without its leave handlers", async () => {
+      const host = hostWith(641);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 641 })
+        .catch(() => undefined);
+      const { close } = attachGuest(host, targetId, 6401, { live: true });
+
+      await manager.browser.discardTarget(targetId);
+
+      expect(close).not.toHaveBeenCalled();
     });
 
     it("tells an agent watching a page that it closed when it is handed to another window, so it attaches to the new one", async () => {

@@ -262,15 +262,16 @@ async function main() {
   );
 
   // tabs.query: TabsQueryFunction in the same file. Each window has an
-  // active tab; currentWindow is the caller's.
+  // active tab, kept when another window's changes; currentWindow is the
+  // caller's.
   const elsewhere = new BrowserWindow({
     show: false,
     webPreferences: { session: guestSession },
   });
   await elsewhere.loadURL("data:text/html,elsewhere");
   extensions.addTab(elsewhere.webContents, elsewhere);
-  extensions.selectTab(elsewhere.webContents);
   extensions.selectTab(window.webContents);
+  extensions.selectTab(elsewhere.webContents);
   check(
     "tabs.query's currentWindow means the caller's window",
     await run(
@@ -286,10 +287,9 @@ async function main() {
   await run(
     `new Promise((resolve) => chrome.contextMenus.create({ contexts: ["page"], id: "fill", title: "Fill" }, resolve))`,
   );
-  check(
-    "a contextMenus item for pages is in the page's menu",
-    ElectronChromeExtensions.fromSession(guestSession)
-      ?.getContextMenuItems(window.webContents, {
+  const pageMenuLabels = () =>
+    extensions
+      .getContextMenuItems(window.webContents, {
         editFlags: {},
         frameURL: "",
         linkURL: "",
@@ -297,7 +297,10 @@ async function main() {
         pageURL: window.webContents.getURL(),
         srcURL: "",
       } as Electron.ContextMenuParams)
-      .map((item) => item.label),
+      .map((item) => item.label);
+  check(
+    "a contextMenus item for pages is in the page's menu",
+    pageMenuLabels(),
     ["Fill"],
   );
 
@@ -401,6 +404,16 @@ async function main() {
 
   extensions.selectTab(window.webContents);
   let opened = await openPopup();
+  // Another window focused last, so only the popup's own window answers.
+  other.emit("focus");
+  check(
+    "windows.getCurrent from a popup answers the window of its button",
+    await opened?.browserWindow?.webContents.executeJavaScript(
+      `chrome.windows.getCurrent().then((current) => current?.id ?? null, (error) => String(error))`,
+    ),
+    window.id,
+  );
+  window.emit("focus");
   await opened?.browserWindow?.webContents.executeJavaScript(
     `document.addEventListener("keydown", (event) => { if (event.key === "Escape") event.preventDefault(); }, { once: true }); true`,
   );
@@ -494,6 +507,14 @@ async function main() {
     "a page left after its extension unloads throws nothing in main",
     uncaught,
     [],
+  );
+  // MenuManager keeps an extension's items in its state store and reads them
+  // back when it loads again, so those made once in onInstalled come back.
+  await guestSession.extensions.loadExtension(fixture);
+  check(
+    "contextMenus items come back when the extension loads again",
+    pageMenuLabels(),
+    ["Fill"],
   );
 
   fs.rmSync(userData, { force: true, recursive: true });

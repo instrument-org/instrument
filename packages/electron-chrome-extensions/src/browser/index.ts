@@ -280,6 +280,11 @@ export class ElectronChromeExtensions extends EventEmitter {
       : undefined
   }
 
+  /** The tab active in a window, the one `selectTab` last chose there. */
+  getActiveTab(window: Electron.BaseWindow): Electron.WebContents | undefined {
+    return this.ctx.store.getActiveTabFromWindow(window)
+  }
+
   /** Notify extension system that the active tab has changed. */
   selectTab(tab: Electron.WebContents) {
     this.checkWebContentsArgument(tab)

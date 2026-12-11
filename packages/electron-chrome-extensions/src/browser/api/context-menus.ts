@@ -1,4 +1,6 @@
 import { Menu, MenuItem } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
 import { MenuItemConstructorOptions } from 'electron/main'
 import { ExtensionContext } from '../context'
 import { ExtensionEvent } from '../router'
@@ -90,13 +92,61 @@ export class ContextMenusAPI {
     handle('contextMenus.removeAll', this.removeAll)
 
     const sessionExtensions = ctx.session.extensions || ctx.session
+    sessionExtensions.on('extension-loaded', (event, extension) => {
+      this.restoreItems(extension.id)
+    })
     sessionExtensions.on('extension-unloaded', (event, extension) => {
       if (this.menus.has(extension.id)) {
         this.menus.delete(extension.id)
       }
     })
+    for (const extension of sessionExtensions.getAllExtensions()) {
+      this.restoreItems(extension.id)
+    }
 
     this.ctx.store.buildMenuItems = this.buildMenuItemsForExtension.bind(this)
+  }
+
+  /**
+   * Where an extension's items are kept between its loads, as Chrome keeps
+   * them (MenuManager's state store), so items an extension creates once in
+   * runtime.onInstalled are back after a relaunch or a turn off and on.
+   * Undefined for a session kept only in memory.
+   */
+  private storedItemsPath(extensionId: string) {
+    const dir = this.ctx.session.storagePath
+    return dir ? path.join(dir, 'Extension Context Menus', `${extensionId}.json`) : undefined
+  }
+
+  private restoreItems(extensionId: string) {
+    const file = this.storedItemsPath(extensionId)
+    if (!file || this.menus.has(extensionId)) return
+    let items: unknown
+    try {
+      items = JSON.parse(fs.readFileSync(file, 'utf8'))
+    } catch {
+      return
+    }
+    if (!Array.isArray(items)) return
+    for (const props of items as ContextItemProps[]) {
+      if (typeof props?.id === 'string') this.addContextItem(extensionId, props)
+    }
+  }
+
+  private storeItems(extensionId: string) {
+    const file = this.storedItemsPath(extensionId)
+    if (!file) return
+    const items = [...(this.menus.get(extensionId)?.values() ?? [])]
+    try {
+      if (items.length === 0) {
+        fs.rmSync(file, { force: true })
+      } else {
+        fs.mkdirSync(path.dirname(file), { recursive: true })
+        fs.writeFileSync(file, JSON.stringify(items))
+      }
+    } catch (error) {
+      console.error(`Could not keep context menu items for ${extensionId}`, error)
+    }
   }
 
   private addContextItem(extensionId: string, props: ContextItemProps) {
@@ -299,6 +349,7 @@ export class ContextMenusAPI {
     }
 
     this.addContextItem(extension.id, createProperties)
+    this.storeItems(extension.id)
   }
 
   private remove = ({ extension }: ExtensionEvent, menuItemId: string) => {
@@ -308,11 +359,13 @@ export class ContextMenusAPI {
       if (items.size === 0) {
         this.menus.delete(extension.id)
       }
+      this.storeItems(extension.id)
     }
   }
 
   private removeAll = ({ extension }: ExtensionEvent) => {
     this.menus.delete(extension.id)
+    this.storeItems(extension.id)
   }
 
   private onClicked(

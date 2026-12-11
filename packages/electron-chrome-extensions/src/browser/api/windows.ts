@@ -1,3 +1,4 @@
+import { BrowserWindow } from 'electron'
 import { ExtensionContext } from '../context'
 import { ExtensionEvent } from '../router'
 import { validateExtensionUrl } from './common'
@@ -98,13 +99,19 @@ export class WindowsAPI {
   }
 
   /**
-   * The window a page calling in is a tab of, which Chrome takes as its
-   * current window before the last focused one
+   * The window a page calling in is a tab of, or an action popup's, which
+   * Chrome takes as its current window before the last focused one
    * (ChromeExtensionFunctionDetails::GetCurrentWindowController).
    */
   private getCallerWindow(event?: ExtensionEvent) {
     if (event?.type !== 'frame') return undefined
-    const window = this.ctx.store.tabToWindow.get(event.sender)
+    let window: Electron.BaseWindow | null | undefined = this.ctx.store.tabToWindow.get(
+      event.sender,
+    )
+    if (!window && !event.sender.isDestroyed()) {
+      const parent = BrowserWindow.fromWebContents(event.sender)?.getParentWindow()
+      if (parent && this.ctx.store.windows.has(parent)) window = parent
+    }
     return window && !window.isDestroyed() ? window : undefined
   }
 

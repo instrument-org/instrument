@@ -440,9 +440,10 @@ export class TabsAPI {
 
     this.ctx.store.setActiveTab(tab)
 
-    // invalidate cache since 'active' has changed
+    // Each window has its own active tab, so only this window's change.
+    const windowId = win && !win.isDestroyed() ? win.id : -1
     this.ctx.store.tabDetailsCache.forEach((tabInfo, cacheTabId) => {
-      tabInfo.active = tabId === cacheTabId
+      if (tabInfo.windowId === windowId) tabInfo.active = tabId === cacheTabId
     })
 
     this.ctx.router.broadcastEvent('tabs.onActivated', {

@@ -22,6 +22,7 @@ import {
   appsTest,
 } from "./apps-setup";
 import { activityList } from "./activity";
+import { locationGet } from "./location";
 import {
   bookmarksAdd,
   bookmarksAddress,
@@ -134,6 +135,7 @@ export const CAPABILITIES: readonly Capability[] = [
   chatsMarkUnread,
   chatsStop,
   generateImageCapability,
+  locationGet,
   memoryList,
   memorySave,
   memoryShow,

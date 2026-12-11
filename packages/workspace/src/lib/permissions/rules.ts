@@ -18,6 +18,7 @@ import {
 import { readJsonRecord, updateJsonRecord } from "../json-record-file";
 import { type Asker } from "../chat/asks";
 import { workspaceMachineDir } from "../workspace-machine-dir";
+import { forgetChatLocation, resetLocationPermissions } from "./location";
 import {
   appFolderParents,
   type Level,
@@ -239,9 +240,9 @@ export async function updatePermissionSettings(
 
 /**
  * Every rule as a new install has it: the places at their defaults, none of
- * the person's own folders or apps, asking switched back on, and nothing
- * allowed or refused in any chat or granted under any project, so each chat
- * asks again.
+ * the person's own folders or apps, location back to Ask first, asking
+ * switched back on, and nothing allowed or refused in any chat or granted
+ * under any project, so each chat asks again.
  */
 export async function resetPermissionSettings(): Promise<PermissionSettings> {
   let chats: string[] = [];
@@ -249,6 +250,7 @@ export async function resetPermissionSettings(): Promise<PermissionSettings> {
     chats = Object.keys(settings.chats);
     return PermissionSettingsSchema.parse({});
   });
+  await resetLocationPermissions();
   for (const chatId of chats) {
     const chat = ChatIdSchema.safeParse(chatId);
     if (chat.success) {
@@ -299,6 +301,7 @@ export async function updateChatPermissions(
 /** Forgets everything one chat held, for a chat that has been deleted. */
 export async function forgetChatPermissions(chatId: string): Promise<void> {
   await updateChatPermissions(chatId, () => EMPTY_CHAT_PERMISSIONS);
+  await forgetChatLocation(chatId);
 }
 
 const EMPTY_CHAT_PERMISSIONS: ChatPermissions = {

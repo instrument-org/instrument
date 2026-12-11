@@ -146,6 +146,8 @@ export function cardNotice(
       return { buttons: false, line: `Can Instrument use ${ask.target}?` };
     case "admin":
       return { buttons: false, line: "Run as administrator?" };
+    case "location":
+      return { buttons: false, line: "Can Instrument use your location?" };
     case "page":
       return {
         buttons: false,

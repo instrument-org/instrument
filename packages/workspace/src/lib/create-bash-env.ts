@@ -51,6 +51,7 @@ import { answerChannel, type ChannelAnswer } from "./capabilities/channel";
 import { unavailableReason } from "./capabilities/admit";
 import { commandRefusal } from "./capabilities/cli";
 import { printersList } from "./capabilities/printers";
+import { locationGet } from "./capabilities/location";
 import { type CapabilityScope } from "./capabilities/context";
 import { scriptSurfaceOpen } from "./capabilities/script-surface";
 import { MAX_RUNNING_AGE_MS } from "./shell-commands/background-job-commands";
@@ -67,6 +68,8 @@ import {
 import { createInstrumentCommand } from "./shell-commands/instrument";
 import { INSTRUMENT_COMMAND } from "../model-text/commands/instrument-command";
 import { createActivityCommand } from "./shell-commands/activity";
+import { createLocationCommand } from "./shell-commands/location";
+import { LOCATION_COMMAND } from "../model-text/commands/location-command";
 import { ACTIVITY_COMMAND } from "../model-text/commands/activity-command";
 import { createDuCommand } from "./shell-commands/du";
 import { createFfmpegCommand, FFMPEG_COMMAND } from "./shell-commands/ffmpeg";
@@ -791,7 +794,8 @@ function describedCommandNames(): string[] {
 /**
  * What this computer's shell has beyond the bash tool's description: the
  * commands only its platform, or a program of its own, answers (`ps`, `top`,
- * `tasklist`), and `instrument printers` where this computer prints. Told
+ * `tasklist`), `instrument printers` where this computer prints, and
+ * `instrument location` where the app can look the place up. Told
  * in the session's system information and in a note when it changes, so
  * the tool definition stays the same on every computer.
  * Empty when there are none.
@@ -811,6 +815,9 @@ export function computerCommandsText(): string {
       : "",
     unavailableReason(printersList, "chat") === undefined
       ? PRINTERS_COMMAND.computerLine
+      : "",
+    unavailableReason(locationGet, "chat") === undefined
+      ? LOCATION_COMMAND.computerLine
       : "",
   ]
     .filter(Boolean)
@@ -1045,6 +1052,7 @@ export async function createLocalBashEnv({
         command: createAppCommand(scope),
       },
       { ...BOOKMARKS_COMMAND, command: createBookmarksCommand(scope) },
+      { ...LOCATION_COMMAND, command: createLocationCommand(scope) },
       { ...SETTINGS_COMMAND, command: createSettingsCommand(scope) },
       { ...MESSAGE_COMMAND, command: createMessageCommand(scope) },
       { ...CHATS_COMMAND, command: createChatsCommand(scope) },

@@ -402,6 +402,10 @@ export {
   type SignInCookieSite,
 } from "./schemas/session/message-data-part";
 export {
+  type ApproximateLocation,
+  ApproximateLocationSchema,
+} from "./schemas/approximate-location";
+export {
   type PlatformSearchRefusal,
   type WebSearchClient,
   type WebSearchClientResult,

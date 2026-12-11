@@ -1,0 +1,113 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { type ApproximateLocation } from "../../schemas/approximate-location";
+import { ChatIdSchema } from "../../schemas/chat-id";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { StoreId } from "../../schemas/store-id";
+import { recordAsk } from "../chat/asks";
+import {
+  answerLocationInChat,
+  setLocationLevel,
+} from "../permissions/location";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { type CapabilityContext } from "./define";
+import { LOCATION_ASK_TARGET, locationGet } from "./location";
+
+vi.mock(import("../chat/asks"), () => ({
+  recordAsk: vi.fn(() => Promise.resolve("ask-1")),
+}));
+
+const LISBON: ApproximateLocation = {
+  city: "Lisbon",
+  country: "PT",
+  latitude: 38.7,
+  longitude: -9.1,
+  region: "Lisbon",
+  timezone: "Europe/Lisbon",
+};
+
+const chatId = ChatIdSchema.parse("chat-a");
+const ctx = {
+  asker: { chatId, sessionId: StoreId.newSessionId() },
+  chatId,
+} as CapabilityContext;
+let found: ApproximateLocation | undefined;
+const lookUp = vi.fn(() => Promise.resolve(found));
+
+beforeEach(() => {
+  found = LISBON;
+  lookUp.mockClear();
+  vi.mocked(recordAsk).mockClear();
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "location-command-"));
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    approximateLocation: lookUp,
+    rootDir: WorkspaceDirSchema.parse(rootDir),
+    workspaceMachineDir: AbsolutePathSchema.parse(`${rootDir}-machine`),
+  });
+});
+
+describe("instrument location", () => {
+  it("prints the place once the chat may have it", async () => {
+    await answerLocationInChat(chatId, "allowed");
+    expect(await locationGet.gate?.({}, ctx)).toEqual({ kind: "allowed" });
+    expect(locationGet.text(await locationGet.run({}, ctx)))
+      .toMatchInlineSnapshot(`
+      "The user's approximate location, from this computer's internet address. A VPN can put it somewhere else, so name the place when you use it.
+      City: Lisbon
+      Region: Lisbon
+      Country: Portugal (PT)
+      Time zone: Europe/Lisbon
+      Coordinates: 38.7, -9.1 (rounded, to about 11 km)"
+    `);
+  });
+
+  it.each([
+    [
+      "a not now in this chat",
+      () => answerLocationInChat(chatId, "declined"),
+      "The user didn't allow their location in this chat. Ask the user where they are (a city is enough) rather than guessing from the time zone.",
+    ],
+    [
+      "Not allowed in Settings",
+      () => setLocationLevel("never"),
+      "Location is Not allowed in Settings › Permissions, so nothing was looked up. Ask the user where they are (a city is enough) rather than guessing from the time zone.",
+    ],
+  ])(
+    "refuses after %s, telling the agent to ask, and looks nothing up",
+    async (_, answer, message) => {
+      await answer();
+      expect(await locationGet.gate?.({}, ctx)).toEqual({
+        kind: "refused",
+        message,
+      });
+      expect(lookUp).not.toHaveBeenCalled();
+      expect(recordAsk).not.toHaveBeenCalled();
+    },
+  );
+
+  it("looks the place up, then puts up the card with the agent's reason", async () => {
+    const gate = await locationGet.gate?.(
+      { reason: "So I can suggest places near you." },
+      ctx,
+    );
+    expect(gate).toMatchObject({ askId: "ask-1", kind: "card" });
+    expect(lookUp).toHaveBeenCalledOnce();
+    expect(recordAsk).toHaveBeenCalledWith(
+      { ...ctx.asker, reason: "So I can suggest places near you." },
+      "location",
+      LOCATION_ASK_TARGET,
+    );
+  });
+
+  it("asks nothing when the lookup found no place", async () => {
+    found = undefined;
+    expect(await locationGet.gate?.({}, ctx)).toMatchObject({
+      kind: "refused",
+    });
+    expect(recordAsk).not.toHaveBeenCalled();
+  });
+});

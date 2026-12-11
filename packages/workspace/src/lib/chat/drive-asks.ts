@@ -33,6 +33,10 @@ import { hostPathWithin } from "../host-path";
 import { appBundleId, grantApp } from "../permissions/apps";
 import { setDenied } from "../permissions/denials";
 import {
+  answerLocationInChat,
+  setLocationLevel,
+} from "../permissions/location";
+import {
   lookAsTheApp,
   macAppStatus,
   macosRefusalStatus,
@@ -386,6 +390,16 @@ async function carryOut(
   if (answer.decision === "declined") {
     // Kept before the close, so an asker that asks again meets it; one
     // that cannot be kept is reported, and the askers still hear the no.
+    if (ask.on === "location") {
+      await answerLocationInChat(chatId, "declined").catch(
+        getWorkspaceConfig().captureException,
+      );
+      if ("never" in answer && answer.never === true) {
+        await setLocationLevel("never").catch(
+          getWorkspaceConfig().captureException,
+        );
+      }
+    }
     if (ask.on === "app" || ask.on === "folder") {
       await setDenied(chatId, ask.on, ask.target, true).catch(
         getWorkspaceConfig().captureException,
@@ -403,6 +417,30 @@ async function carryOut(
         ...data,
         ...(ask.on === "page" && (await pageNow(chatId, ask))),
         answer: "declined",
+      }),
+      answer,
+    );
+    return undefined;
+  }
+  if (ask.on === "location") {
+    // Kept before the close, so the command the note says to run again
+    // finds the yes. Nothing to look inside: the place was looked up
+    // already, and the command reads it again.
+    try {
+      await answerLocationInChat(chatId, "allowed");
+      if (answer.decision === "always") {
+        await setLocationLevel("allow");
+      }
+    } catch (error) {
+      await failTaken(chatId, ask.id, answer, error);
+      throw error;
+    }
+    await close(
+      chatId,
+      ask.id,
+      permissionOutcome({
+        ...data,
+        answer: answer.decision === "always" ? "always" : "allowed",
       }),
       answer,
     );
@@ -1317,11 +1355,14 @@ export async function answerAsk(
     never &&
     !(
       decision === "declined" &&
-      (ask.on === "app" || (ask.on === "folder" && !ask.file))
+      (ask.on === "app" ||
+        ask.on === "location" ||
+        (ask.on === "folder" && !ask.file))
     )
   ) {
     throw new ORPCError("BAD_REQUEST", {
-      message: "Only a no to a folder or app can be kept for every chat.",
+      message:
+        "Only a no to a folder, an app or the location can be kept for every chat.",
     });
   }
   if (ask.on !== "admin" && isAdminOnlyDecision(decision)) {
@@ -1605,7 +1646,7 @@ async function grant(
   home = false,
 ): Promise<void> {
   const { on, target } = ask;
-  if (on === "page" || on === "admin") {
+  if (on === "page" || on === "admin" || on === "location") {
     return;
   }
   await setDenied(chatId, on, target, false);

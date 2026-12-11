@@ -32,6 +32,7 @@ import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type PermissionDecision } from "../../schemas/ask";
 import { chatDenials } from "../../lib/permissions/denials";
+import { locationLevel } from "../../lib/permissions/location";
 import {
   type AdminRun,
   setAdminRunner,
@@ -388,6 +389,52 @@ describe("permissions.answer", () => {
       "using Contacts needs the person's yes first.",
     );
   });
+  describe("a card for the location", () => {
+    async function locationCard() {
+      const { chatId, own } = await chatWithTask();
+      await recordAsk({ chatId, sessionId: own }, "location", "your location");
+      const [card] = await openAsks(chatId);
+      expect(card).toMatchObject({ kind: "location" });
+      return { card, chatId, own };
+    }
+
+    it.each([
+      ["allowed", undefined, "allow", "ask", "ask"],
+      ["always", undefined, "allow", "allow", "allow"],
+      ["declined", undefined, "never", "ask", "ask"],
+      ["declined", true, "never", "never", "never"],
+    ] as const)(
+      "keeps %s (for every chat: %s) where the command reads it",
+      async (decision, never, here, elsewhere, settings) => {
+        const { card, chatId, own } = await locationCard();
+        const other = await chatWithTask();
+        const sentBefore = sent.length;
+
+        await call(
+          permissions.answer,
+          {
+            askId: card?.id ?? "",
+            decision,
+            id: chatId,
+            ...(never && { never }),
+          },
+          { context: context() },
+        );
+
+        expect(wokenSince(sentBefore)).toEqual([
+          { answer: [decision], sessionId: own },
+        ]);
+        expect(await openAsks(chatId)).toEqual([]);
+        expect((await locationLevel(chatId)).level).toBe(here);
+        expect((await locationLevel(other.chatId)).level).toBe(elsewhere);
+        expect(
+          (await call(permissions.get, undefined, { context: context() }))
+            .location,
+        ).toBe(settings);
+      },
+    );
+  });
+
   describe("a card for one file directly in the home folder", () => {
     const home = "/Users/me";
     const notes = `${home}/notes.txt`;
@@ -486,7 +533,7 @@ describe("permissions.answer", () => {
           { context: context() },
         ),
       ).rejects.toThrow(
-        "Only a no to a folder or app can be kept for every chat.",
+        "Only a no to a folder, an app or the location can be kept for every chat.",
       );
     });
   });

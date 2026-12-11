@@ -3,6 +3,7 @@ import { workspaceRouter } from "@instrument-org/workspace/electron";
 import { accountCheck } from "./account-check";
 import { actions } from "./actions";
 import { activity } from "./activity";
+import { approximateLocation } from "./approximate-location";
 import { appCommands } from "./app-commands";
 import { apps } from "./apps";
 import { auth } from "./auth";
@@ -46,6 +47,7 @@ export const router = {
   actions,
   activity,
   appCommands,
+  approximateLocation,
   apps,
   auth,
   billing,

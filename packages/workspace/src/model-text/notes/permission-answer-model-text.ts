@@ -3,6 +3,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { adminAnswerText } from "./admin-command-model-text";
 import { systemNote } from "./system-note";
+import { LOCATION_COMMAND } from "../commands/location-command";
 import { WAIT_CARD_WORDS } from "../../lib/screen-words";
 import { TOOL_NAMES } from "../../tools/name";
 
@@ -18,6 +19,9 @@ export function permissionAnswerModelNote(
   }
   if (data.kind === "admin") {
     return systemNote`${adminAnswerText(data)}`;
+  }
+  if (data.kind === "location") {
+    return systemNote`${locationAnswer(data)}`;
   }
   const what =
     data.kind === "app"
@@ -59,4 +63,13 @@ function pageAnswer({
   return answer === "declined"
     ? `The user skipped what you waited on them for in tab ${target}.${now} Carry on without it, and say in a line what that left out.`
     : `The user pressed ${WAIT_CARD_WORDS.done} on tab ${target}.${now} ${look}, since ${WAIT_CARD_WORDS.done} says only that they finished.`;
+}
+
+/** What the person said to sharing their approximate location. */
+function locationAnswer({
+  answer,
+}: SessionMessageDataPart.PermissionAnswerDataPart): string {
+  return answer === "declined"
+    ? "The user didn't allow their location. Ask them where they are (a city is enough) rather than guessing from the time zone."
+    : `The user allowed their approximate location${answer === "always" ? " for every chat" : " in this chat"}. Run \`${LOCATION_COMMAND.name}\` again for it.`;
 }

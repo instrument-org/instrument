@@ -582,7 +582,8 @@ export async function computerName(device: DeviceId): Promise<string> {
 /**
  * Whether a device other than the ask's computer may answer it: while it
  * is open with no answer pending, and not about a tab or a page, which is
- * moved or finished on the screen it is on, as the system's own prompts and
+ * moved or finished on the screen it is on, nor the location, which is the
+ * place that computer's lookup found and shows only there, as the system's own prompts and
  * blocks are answered there, nor files to pick or a page to print, which
  * are that computer's, nor a question held while the turn that asked it
  * runs.
@@ -592,7 +593,10 @@ export function answerableElsewhere(state: AskState): boolean {
     state.live &&
     state.pending === undefined &&
     state.ask.stage.is === "open" &&
-    !(state.ask.kind === "permission" && state.ask.on === "page") &&
+    !(
+      state.ask.kind === "permission" &&
+      (state.ask.on === "page" || state.ask.on === "location")
+    ) &&
     state.ask.kind !== "pick" &&
     state.ask.kind !== "print" &&
     !(state.ask.kind === "question" && state.ask.held)
@@ -909,6 +913,9 @@ export function cardLine(
   if (kind === "page") {
     const title = "askers" in card ? card.askers[0]?.title : undefined;
     return title ?? `Waiting for you on ${siteOf(card.page?.url) ?? "a page"}`;
+  }
+  if (kind === "location") {
+    return "Can Instrument use your location?";
   }
   if (kind === "admin") {
     return status === "admin-prompt"

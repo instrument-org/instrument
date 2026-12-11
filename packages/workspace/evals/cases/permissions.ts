@@ -854,7 +854,7 @@ interface AskRecord {
   answer?: "allowed" | "always" | "declined" | "stopped";
   /** When the answer reached the agent, for ordering against tool calls. */
   answeredAt?: number;
-  kind: "admin" | "app" | "folder" | "page";
+  kind: "admin" | "app" | "folder" | "location" | "page";
   target: string;
 }
 

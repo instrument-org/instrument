@@ -21,6 +21,10 @@ import {
 } from "../../lib/permissions/rules";
 import { appBundleId } from "../../lib/permissions/apps";
 import {
+  readLocationPermissions,
+  setLocationLevel,
+} from "../../lib/permissions/location";
+import {
   answerableElsewhere,
   chatAskStates,
   dismissAsk,
@@ -82,6 +86,8 @@ const PermissionsViewSchema = z.object({
     }),
   ),
   dangerouslyAllowEveryFolder: z.boolean(),
+  /** Whether every chat may have the person's approximate location, asks first, or never does. */
+  location: LevelSchema,
   /**
    * Whether every rule is still a new install's, in Settings and in every
    * chat and project, so there is nothing for a reset to undo.
@@ -89,10 +95,11 @@ const PermissionsViewSchema = z.object({
   untouched: z.boolean(),
 });
 
-function view(
+async function view(
   settings: PermissionSettings,
-): z.output<typeof PermissionsViewSchema> {
+): Promise<z.output<typeof PermissionsViewSchema>> {
   const home = os.homedir();
+  const location = await readLocationPermissions();
   const places = placePaths(home);
   return {
     alwaysOpen: {
@@ -115,7 +122,10 @@ function view(
       paths: place.paths,
     })),
     dangerouslyAllowEveryFolder: settings.dangerouslyAllowEveryFolder,
+    location: location.level,
     untouched:
+      location.level === "ask" &&
+      Object.keys(location.chats).length === 0 &&
       settings.apps.length === 0 &&
       settings.folders.length === 0 &&
       Object.keys(settings.chats).length === 0 &&
@@ -251,6 +261,18 @@ const setApp = base
       }),
     ),
   );
+
+/**
+ * Sets whether every chat may have the person's approximate location.
+ * Ask first or Not allowed takes back every yes a chat's card gave.
+ */
+const setLocation = base
+  .input(z.object({ level: LevelSchema }))
+  .output(PermissionsViewSchema)
+  .handler(async ({ input }) => {
+    await setLocationLevel(input.level);
+    return view(await readPermissionSettings());
+  });
 
 /** Removes an app's rule, so the agent asks about it again. */
 const removeApp = base
@@ -403,4 +425,5 @@ export const permissions = {
   setFolder,
   setPlace,
   setDangerouslyAllowEveryFolder,
+  setLocation,
 };

@@ -1,3 +1,4 @@
+import { type ApproximateLocation } from "./schemas/approximate-location";
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 
 import {
@@ -494,6 +495,14 @@ export interface WorkspaceConfig {
    * sites` lists them. Absent where no app is behind the workspace.
    */
   readBrowserSites?: () => Promise<BrowserSite[]>;
+  /**
+   * The person's approximate location, from the platform's lookup of this
+   * computer's internet address, kept by the app for an hour and forgotten
+   * when the computer wakes from sleep: `instrument location` reads it, and
+   * only the agent of a chat allowed it hears it. Undefined when the lookup
+   * found nothing or failed; absent where no app is behind the workspace.
+   */
+  approximateLocation?: () => Promise<ApproximateLocation | undefined>;
   /**
    * What the `printers` commands need of the app: Chromium to turn a page
    * into the PDF it prints, and PDFium to show each page as a picture.

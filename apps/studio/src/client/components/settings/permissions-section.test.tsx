@@ -13,6 +13,7 @@ const NO_PLACES: View = {
   dangerouslyAllowEveryFolder: false,
   folders: [],
   home: "/Users/sam",
+  location: "ask",
   places: [],
   untouched: true,
 };
@@ -97,14 +98,15 @@ describe("PermissionsSection", () => {
     });
     expect(rows.map((row) => row.getAttribute("aria-label")))
       .toMatchInlineSnapshot(`
-      [
-        "Access for Desktop",
-        "Access for Documents",
-        "Access for Taxes",
-        "Access for Downloads",
-        "Access for Projects",
-      ]
-    `);
+        [
+          "Access for Desktop",
+          "Access for Documents",
+          "Access for Taxes",
+          "Access for Downloads",
+          "Access for Projects",
+          "Access for Approximate location",
+        ]
+      `);
   });
 
   it.each([

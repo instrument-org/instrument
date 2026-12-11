@@ -573,6 +573,7 @@ describe("the registry", () => {
         "chats.rename": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
         "chats.stop": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
         "chats.unarchive": "only the chat organizes the user's chats. Say in your report what the chat should rename, archive, file, bookmark, mark read or stop.",
+        "location.get": "location.get is not available on this computer.",
         "memory.forget": "only the chat saves and forgets memories. Say in your report what the chat should remember or forget.",
         "memory.save": "only the chat saves and forgets memories. Say in your report what the chat should remember or forget.",
         "message.sent": "only the chat marks its message cards sent. Say in your report what you sent.",

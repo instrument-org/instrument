@@ -1610,9 +1610,17 @@ export namespace SessionMessageDataPart {
    * chat's own the agent waits on the person to finish something in
    * (`instrument window wait`), which Done hands back, or a command the
    * agent asked to run as an administrator (`bash` with `admin`), which
-   * only the computer that asked runs, behind the system's own prompt.
+   * only the computer that asked runs, behind the system's own prompt, or
+   * the person's approximate location (`instrument location`), which only
+   * the computer that looked it up answers for.
    */
-  export const PermissionOnSchema = z.enum(["admin", "app", "folder", "page"]);
+  export const PermissionOnSchema = z.enum([
+    "admin",
+    "app",
+    "folder",
+    "location",
+    "page",
+  ]);
 
   export type PermissionOn = z.output<typeof PermissionOnSchema>;
 

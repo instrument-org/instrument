@@ -61,6 +61,7 @@ import { HouseIcon } from "@phosphor-icons/react/House";
 import { ImagesIcon } from "@phosphor-icons/react/Images";
 import { InfoIcon } from "@phosphor-icons/react/Info";
 import { KeyIcon } from "@phosphor-icons/react/Key";
+import { MapPinIcon } from "@phosphor-icons/react/MapPin";
 import { MinusCircleIcon } from "@phosphor-icons/react/MinusCircle";
 import { MusicNotesIcon } from "@phosphor-icons/react/MusicNotes";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -172,6 +173,12 @@ export function PermissionsSection() {
       onSuccess: refresh,
     }),
   );
+  const setLocation = useMutation(
+    rpcClient.workspace.permissions.setLocation.mutationOptions({
+      onError,
+      onSuccess: refresh,
+    }),
+  );
   const setDangerouslyAllowEveryFolder = useMutation(
     rpcClient.workspace.permissions.setDangerouslyAllowEveryFolder.mutationOptions(
       {
@@ -253,8 +260,8 @@ export function PermissionsSection() {
       <div className="space-y-1.5">
         <h3 className="text-base font-semibold">Permissions</h3>
         <p className="text-sm text-muted-foreground">
-          Instrument asks you in a chat the first time it needs a folder or an
-          app. You can change your answer here anytime.
+          Instrument asks you in a chat the first time it needs a folder, an app
+          or your location. You can change your answer here anytime.
         </p>
       </div>
       {view.sandboxOff === "windows" ? (
@@ -416,6 +423,27 @@ export function PermissionsSection() {
             ))}
           </div>
         )}
+      </section>
+      <section className="space-y-2">
+        <h4 className="text-sm font-medium text-muted-foreground">Location</h4>
+        <div className="overflow-hidden rounded-lg border">
+          <div className="flex items-center gap-3 p-3">
+            <PlaceTile icon={MapPinIcon} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-sm">Approximate location</span>
+              <span className="truncate text-xs text-muted-foreground">
+                From your internet address
+              </span>
+            </span>
+            <LevelSelect
+              label="Approximate location"
+              level={view.location}
+              onSelect={(level) => {
+                setLocation.mutate({ level });
+              }}
+            />
+          </div>
+        </div>
       </section>
       <AlwaysOpenAppLinks />
       <EveryChatCanUse

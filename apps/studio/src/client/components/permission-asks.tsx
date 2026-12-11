@@ -10,6 +10,7 @@ import { toast } from "@/client/lib/toast";
 import {
   askTargetName,
   type ChatId,
+  placeLine,
   type FileUpload,
   type SessionMessageDataPart,
   WAIT_CARD_WORDS,
@@ -33,6 +34,7 @@ import { ArrowBendUpRightIcon } from "@phosphor-icons/react/ArrowBendUpRight";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { FilesIcon } from "@phosphor-icons/react/Files";
+import { MapPinIcon } from "@phosphor-icons/react/MapPin";
 import { QuestionIcon } from "@phosphor-icons/react/Question";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
@@ -445,6 +447,8 @@ function PermissionAskCard({
           })}
           path={ask.target}
         />
+      ) : ask.kind === "location" ? (
+        <LocationPlaceRow here={ask.here} />
       ) : (
         <div className="mt-2.5 flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2">
           <span className="grid size-8 shrink-0 place-items-center">
@@ -545,6 +549,38 @@ function PermissionAskCard({
           ) : null}
         </ButtonRow>
       )}
+    </div>
+  );
+}
+
+/**
+ * The place a location card would share, as the lookup on this computer
+ * found it, so the person sees what the agent gets before saying yes. Read
+ * here rather than from the ask, which keeps it out of the chat's records
+ * until they allow it; on another computer, which can't answer the card,
+ * the place stays unsaid.
+ */
+function LocationPlaceRow({ here }: { here: boolean }) {
+  const { data: found, isPending } = useQuery({
+    ...rpcClient.approximateLocation.get.queryOptions(),
+    enabled: here,
+  });
+  const place = placeLine(found ?? undefined);
+  return (
+    <div className="mt-2.5 flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2">
+      <span className="grid size-8 shrink-0 place-items-center text-muted-foreground">
+        <MapPinIcon className="size-5" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        {here && !isPending ? (
+          <span className="truncate text-sm">
+            {place ? `Near ${place}` : "Location not found"}
+          </span>
+        ) : null}
+        <span className="truncate text-[13px] text-muted-foreground">
+          Approximate, from your internet address
+        </span>
+      </span>
     </div>
   );
 }
@@ -1101,7 +1137,9 @@ function cardTitle(ask: Ask, name: string): string {
         ? "Can Instrument change this file?"
         : ask.kind === "folder"
           ? "Can Instrument use this folder?"
-          : "Can Instrument use this app?";
+          : ask.kind === "location"
+            ? "Can Instrument use your location?"
+            : "Can Instrument use this app?";
   }
 }
 
@@ -1392,7 +1430,9 @@ export function PermissionAnswerNote({
   return (
     <p className={NOTE_ROW}>
       <span className={NOTE_MARK}>
-        {data.answer === "declined" ? (
+        {data.kind === "location" ? (
+          <MapPinIcon className="size-3.5" />
+        ) : data.answer === "declined" ? (
           <ShieldSlashIcon className="size-3.5" />
         ) : (
           <ShieldCheckIcon className="size-3.5" />

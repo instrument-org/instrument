@@ -47,6 +47,8 @@ import { turnNoteFor } from "../lib/turn-note";
 import * as setupNews from "./notes/setup-news-model-text";
 import * as appCommand from "./commands/app-command";
 import * as instrumentCommand from "./commands/instrument-command";
+import * as locationCommand from "./commands/location-command";
+import * as locationModelText from "./commands/location-model-text";
 import * as memoryCommand from "./commands/memory-command";
 import * as messageCommand from "./commands/message-command";
 import * as officeCommand from "./commands/office-command";
@@ -216,6 +218,8 @@ const MODULES = {
   ignoredBuildsNote,
   instrumentCommand,
   jobEvent,
+  locationCommand,
+  locationModelText,
   macAppGuide,
   maxSteps,
   memory,

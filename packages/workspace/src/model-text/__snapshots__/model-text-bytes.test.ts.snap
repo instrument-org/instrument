@@ -2363,6 +2363,29 @@ exports[`the exported text constants > instrumentCommand 1`] = `
 
 exports[`the exported text constants > jobEvent 1`] = `{}`;
 
+exports[`the exported text constants > locationCommand 1`] = `
+{
+  "LOCATION_COMMAND": {
+    "computerLine": "\`instrument location\` gives the user's city, region, country and rough coordinates, from this computer's internet address: run it when an answer depends on where they are (somewhere nearby, a trip, local weather or hours) rather than guessing from the time zone. The first time in a chat it asks them on a card.",
+    "name": "instrument location",
+    "summary": "The user's approximate location: city, region, country, time zone and rough coordinates.",
+    "word": "location",
+  },
+}
+`;
+
+exports[`the exported text constants > locationModelText 1`] = `
+{
+  "locationModelText": {
+    "asked": "Nothing was looked up for you yet. The user now sees a card above the reply box asking to share their approximate location; your turn ends here, and once they allow it, run \`instrument location\` again.",
+    "declinedHere": "The user didn't allow their location in this chat. Ask the user where they are (a city is enough) rather than guessing from the time zone.",
+    "found": [Function],
+    "notAllowed": "Location is Not allowed in Settings › Permissions, so nothing was looked up. Ask the user where they are (a city is enough) rather than guessing from the time zone.",
+    "notFound": "No location could be found for this computer's internet address (it may be offline). Ask the user where they are (a city is enough) rather than guessing from the time zone.",
+  },
+}
+`;
+
 exports[`the exported text constants > macAppGuide 1`] = `{}`;
 
 exports[`the exported text constants > maxSteps 1`] = `{}`;

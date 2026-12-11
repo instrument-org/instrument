@@ -203,6 +203,31 @@ describe("setUpFromDirectory", () => {
     expect((await manifestOf("linear")).type).toBe("mcp");
   });
 
+  it("sets a connected app up again, keeping its slug and account, when its sign-in cannot start", async () => {
+    await seedApp("slack", {
+      name: "Slack",
+      setup: {
+        account: "Team",
+        auth: { kind: "oauth" },
+        service: "slack",
+        type: "mcp",
+        url: "https://mcp.slack.com/mcp",
+      },
+    });
+    await recordConnection(AppSlugSchema.parse("slack"), {
+      status: "connected",
+    });
+
+    expect(await setUpAgainIfUnreachable(AppSlugSchema.parse("slack"))).toBe(
+      true,
+    );
+    expect(await manifestOf("slack")).toMatchObject({
+      account: "Team",
+      type: "web",
+    });
+    expect((await loadApp("slack-2")).isErr()).toBe(true);
+  });
+
   it("starts a web app's sign-in on the directory's sign-in page", async () => {
     await setUpFromDirectory({ slug: "pagerduty" });
 

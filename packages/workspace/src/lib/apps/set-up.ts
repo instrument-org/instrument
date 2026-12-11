@@ -72,10 +72,13 @@ const OPEN_TEST_TIMEOUT_MS = 30_000;
  * way's steps, and connected on the spot when they are already done.
  */
 export async function setUpFromDirectory({
+  replacing,
   signal,
   slug: entrySlug,
   way: wayId,
 }: {
+  /** An app of the service to write the directory's way over, connected or not, in place of one that never connected. */
+  replacing?: AppSlug;
   signal?: AbortSignal;
   slug: string;
   /** The id of the way to set up on, where it is not the first. */
@@ -116,7 +119,9 @@ export async function setUpFromDirectory({
   // way in that cannot connect.
   const waiting = present.find(
     (app) =>
-      app.neverConnected === true &&
+      (replacing === undefined
+        ? app.neverConnected === true
+        : app.slug === replacing) &&
       catalogEntryForApp(app.slug, app.manifest)?.slug === entry.slug,
   );
   const fields = serviceManifestFields(entry, {
@@ -131,7 +136,14 @@ export async function setUpFromDirectory({
   if (candidate === undefined) {
     return waiting ? { kind: "set-up", slug: waiting.slug } : { kind: "agent" };
   }
-  const manifest = AppManifestSchema.parse(candidate);
+  // An app written over keeps the account it was signed in as.
+  const manifest = AppManifestSchema.parse({
+    ...candidate,
+    ...(replacing !== undefined &&
+      waiting?.manifest.account !== undefined && {
+        account: waiting.manifest.account,
+      }),
+  });
   const keyManifest =
     !byKey && !onSite && keyWay !== undefined
       ? AppManifestSchema.parse(manifestFor(entry, keyWay, fields))
@@ -247,10 +259,12 @@ export function catalogEntryLocalServer(
 }
 
 /**
- * Sets an app that never connected up again from the directory when its
- * server signs in only with a client registered ahead of time that
- * Instrument does not have: an app set up from an older directory, which no
- * sign-in can connect. Whether it was set up again, under the same slug.
+ * Sets an app up again from the directory when its server signs in only with
+ * a client registered ahead of time that Instrument does not have: an app set
+ * up from an older directory, or signed in with a client since withdrawn,
+ * which no sign-in can connect. Whether it connected before makes no
+ * difference, since the sign-in this stands in for would be refused. Whether
+ * it was set up again, under the same slug.
  */
 export async function setUpAgainIfUnreachable(
   slug: AppSlug,
@@ -259,7 +273,7 @@ export async function setUpAgainIfUnreachable(
   const { apps } = await listApps();
   const app = apps.find((candidate) => candidate.slug === slug);
   if (
-    app?.neverConnected !== true ||
+    app === undefined ||
     app.manifest.type !== "mcp" ||
     !catalogEndpointNeedsClient(app.manifest.url)
   ) {
@@ -269,7 +283,11 @@ export async function setUpAgainIfUnreachable(
   if (entry === undefined) {
     return false;
   }
-  const result = await setUpFromDirectory({ signal, slug: entry.slug });
+  const result = await setUpFromDirectory({
+    replacing: slug,
+    signal,
+    slug: entry.slug,
+  });
   return result.kind === "set-up" && result.slug === slug;
 }
 

@@ -404,12 +404,16 @@ export function rulesFs({
     }
   };
   /**
-   * Refuses taking a folder away, by a delete or a move, when something in
-   * it is kept from the agent (the workspace's `.instrument/`, a folder
-   * closed in Settings): the delegate deletes or moves the whole tree on
-   * disk without asking the rules about anything inside it.
+   * Refuses a delete, move or copy of a folder when something in it is
+   * kept from the agent (the workspace's `.instrument/`, a folder closed in
+   * Settings) for `op`: the delegate takes the whole tree on disk without
+   * asking the rules about anything inside it.
    */
-  const checkNothingKeptWithin = async (syscall: string, mountPath: string) => {
+  const checkNothingKeptWithin = async (
+    op: "read" | "write",
+    syscall: string,
+    mountPath: string,
+  ) => {
     const shown = spell(given(mountPath));
     for (const hostPath of hostsOf(mountPath)) {
       for (const rule of rules.rules) {
@@ -426,7 +430,7 @@ export function rulesFs({
           const refusal = ruleRefusal({
             asks: false,
             hostPath: heldPath,
-            op: "write",
+            op,
             rules,
             spell,
           });
@@ -546,7 +550,7 @@ export function rulesFs({
         return async (...args: unknown[]) => {
           check(reads.has(key) ? "read" : "write", key, String(args[0]));
           if (key === "rm") {
-            await checkNothingKeptWithin(key, String(args[0]));
+            await checkNothingKeptWithin("write", key, String(args[0]));
           }
           return macosRefused(String(args[0]), () => call(...args), {
             isRead: reads.has(key),
@@ -566,8 +570,14 @@ export function rulesFs({
               first ?? "",
             );
           }
-          if (key === "mv") {
-            await checkNothingKeptWithin(key, first ?? "");
+          // Either walks the whole tree on disk past these checks, so a
+          // folder with anything kept from the agent inside is refused whole.
+          if (key === "mv" || key === "cp") {
+            await checkNothingKeptWithin(
+              key === "mv" ? "write" : "read",
+              key,
+              first ?? "",
+            );
           }
           check("write", key, second ?? "");
           return call(...args);

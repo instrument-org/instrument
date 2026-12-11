@@ -787,6 +787,23 @@ describe.each(SHAPES)("the app's data $name", (shape) => {
         expect(existsSync(record)).toBe(true);
       },
     );
+
+    it.skipIf(process.platform === "win32")(
+      "copies no kept file out with the folder around it",
+      async () => {
+        const docker = path.join(paths.home, ".docker");
+        mkdirSync(docker, { recursive: true });
+        writeFileSync(path.join(docker, "config.json"), "{}");
+        const bash = new Bash({
+          cwd: layout.chat.shellRoot,
+          fs: await buildBashFs(layout, { maxFileReadSize: 1024 * 1024 }),
+        });
+        await bash.exec(`cp -r '${docker}' ./docker`);
+        expect(
+          existsSync(path.join(layout.chat.shellRoot, "docker", "config.json")),
+        ).toBe(false);
+      },
+    );
   });
 
   describe("a card for something beside the app's own data", () => {

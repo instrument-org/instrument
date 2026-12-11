@@ -14,6 +14,15 @@ describe("AIGatewayModelURI.parse", () => {
     });
   });
 
+  it("keeps the slash in a canonical id an org names its model with", () => {
+    const result = AIGatewayModelURI.parse(
+      "together/meta-llama/Llama-3.3-70B-Instruct-Turbo?provider=openai-compatible&providerConfigId=together-config-id",
+    );
+    expect(result.ok && result.value.canonicalId).toBe(
+      "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    );
+  });
+
   it.each([
     ["no query", "openai/gpt-4"],
     ["no author", "gpt-4?provider=openai&providerConfigId=openai-config-id"],

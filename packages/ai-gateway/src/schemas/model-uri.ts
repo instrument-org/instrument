@@ -86,7 +86,11 @@ export namespace AIGatewayModelURI {
       return Result.error(new TypedError.Parse(`Invalid model URI: ${uri}`));
     }
 
-    const [author, canonicalId] = pathPart.split("/");
+    // The author ends at the first slash; a canonical id can have its own,
+    // as an OpenAI-compatible provider's `meta-llama/Llama-3.3-70B` does.
+    const slash = pathPart.indexOf("/");
+    const author = slash === -1 ? "" : pathPart.slice(0, slash);
+    const canonicalId = slash === -1 ? "" : pathPart.slice(slash + 1);
 
     if (!author || !canonicalId) {
       return Result.error(new TypedError.Parse(`Invalid model URI: ${uri}`));

@@ -671,8 +671,7 @@ function BlockedByMacos({
   return (
     <span className="mt-0.5 flex items-center gap-1.5 text-xs text-warning-700 dark:text-warning-300">
       <ShieldWarningIcon className="size-3.5 shrink-0" />
-      {/* oxlint-disable-next-line studio/no-os-words -- shown only on a Mac */}
-      <span>Your Mac is blocking this.</span>
+      <span>Turned off in Privacy &amp; Security.</span>
       <button
         className="font-medium underline underline-offset-2"
         onClick={() => {

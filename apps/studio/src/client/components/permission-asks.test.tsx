@@ -209,8 +209,11 @@ describe("PermissionAsksFoot", () => {
     showAsks([{ kind: "app", status: "macos-refused", target: "Reminders" }]);
 
     expect(
-      await screen.findByText(
-        "Your Mac prevented Instrument from using Reminders",
+      await screen.findByText("Instrument needs access to Reminders"),
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        "Turn on Instrument in System Settings › Privacy & Security › Reminders.",
       ),
     ).toBeDefined();
     expect(buttons()).toEqual(["Open System Settings", "Don’t allow"]);
@@ -227,7 +230,12 @@ describe("PermissionAsksFoot", () => {
     ]);
 
     expect(
-      await screen.findByText("Instrument needs access to control Photos."),
+      await screen.findByText("Instrument needs permission to control Photos"),
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        "Turn on Photos under Instrument in System Settings › Privacy & Security › Automation.",
+      ),
     ).toBeDefined();
     expect(buttons()).toEqual(["Open System Settings", "Don’t allow"]);
   });

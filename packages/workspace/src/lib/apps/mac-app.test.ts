@@ -554,7 +554,7 @@ describe("a Mac app's connection as macOS says", () => {
     ["allowed", "connected", undefined],
     ["unknown", "connected", undefined],
     ["not-asked", "needs-approval", undefined],
-    ["denied", "failed", "macOS is keeping Instrument out of Reminders."],
+    ["denied", "failed", "Instrument needs access to Reminders."],
   ] as const)(
     "reads macOS answering %s as %s",
     async (answer, status, error) => {

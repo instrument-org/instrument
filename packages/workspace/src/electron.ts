@@ -140,6 +140,7 @@ export {
   bundledMacApp,
   connectionsAsMacosSays,
   lookAgainAtBundledMacApps,
+  macosRefusalError,
 } from "./lib/apps/mac-app";
 export {
   AccountNameRefused,

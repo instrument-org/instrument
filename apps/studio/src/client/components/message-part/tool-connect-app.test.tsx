@@ -307,6 +307,39 @@ describe("the card for a local server that reads a key", () => {
   });
 });
 
+describe("the card for a Mac app macOS refused", () => {
+  it("says where to turn the permission on", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          authKind: "none",
+          bundled: true,
+          connection: { status: "failed", updatedAt: 1 },
+          endpoint: "reminders",
+          hasCredential: false,
+          keys: [],
+          name: "Reminders",
+          slug: "outlook",
+          status: "failed",
+          type: "mcp-local",
+        },
+      ],
+    });
+    renderCard(undefined, {
+      kind: "run",
+      name: "Reminders",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    await waitFor(() => {
+      expect(reads()).toContain(
+        "Turn on Instrument in System Settings › Privacy & Security › Reminders, then connect again.",
+      );
+    });
+  });
+});
+
 describe("the card for an app that takes several keys", () => {
   const datadog = (
     keys: { endsIn?: string; isSaved: boolean; label: string }[],

@@ -27,7 +27,7 @@ import {
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { WindowContext } from "@/client/components/window/context";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
-import { privacyPaneForApp } from "@/client/lib/privacy-pane";
+import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { cn, currentOs, osConventions } from "@/client/lib/utils";
 import { ArrowBendUpRightIcon } from "@phosphor-icons/react/ArrowBendUpRight";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -428,8 +428,11 @@ function PermissionAskCard({
         <p className="mt-0.5 text-[13px] text-muted-foreground">
           {reason ??
             (ask.automation
-              ? `Instrument needs access to control ${name}.`
-              : `Instrument needs access to ${name} to finish your task.`)}
+              ? // oxlint-disable-next-line studio/no-os-words -- macOS alone refuses this way
+                `Turn on ${name} under Instrument in System Settings › Privacy & Security › Automation.`
+              : isFolder
+                ? `Instrument needs access to ${name} to finish your task.`
+                : `${macAppPermission(name).turnOn}.`)}
         </p>
       ) : null}
       {isFolder ? (
@@ -1080,13 +1083,17 @@ function PageWaitCard({
 function cardTitle(ask: Ask, name: string): string {
   switch (ask.status) {
     case "macos-asking":
-      return `Your Mac is asking about ${name}`;
+      return ask.kind === "folder"
+        ? `Your Mac is asking about ${name}`
+        : `Allow Instrument to use ${name}?`;
     case "macos-private":
       return `Your Mac keeps ${name} private`;
     case "macos-refused":
       return ask.kind === "folder"
         ? `Your Mac prevented Instrument from accessing ${name}`
-        : `Your Mac prevented Instrument from using ${name}`;
+        : ask.automation
+          ? `Instrument needs permission to control ${name}`
+          : macAppPermission(name).need;
     case "windows-blocked":
       return `Windows is blocking Instrument from changing ${name}`;
     default:
@@ -1395,8 +1402,7 @@ export function PermissionAnswerNote({
         {data.answer !== "declined" && data.through === "windows-protection"
           ? `Windows now lets Instrument change ${shown}.`
           : data.answer !== "declined" && data.through === "macos"
-            ? // oxlint-disable-next-line studio/no-os-words -- only macOS's own prompt writes through: macos
-              `Your Mac now lets Instrument use ${shown}.`
+            ? `Instrument can now use ${shown}.`
             : data.answer === "allowed" && data.home
               ? "You allowed your home folder in this chat."
               : data.answer === "allowed"

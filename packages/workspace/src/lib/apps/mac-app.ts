@@ -200,7 +200,7 @@ export async function connectionAsMacosSays(
     case "denied": {
       return {
         ...connection,
-        error: `macOS is keeping ${APP_NAME} out of ${app.name}.`,
+        error: macosRefusalError(app),
         status: "failed",
       };
     }
@@ -208,6 +208,17 @@ export async function connectionAsMacosSays(
       return connection;
     }
   }
+}
+
+/**
+ * What a connection macOS refuses says of `app`: the permission the app
+ * needs, which is controlling a Mac app reached through its scripts and
+ * access to the data of one reached through the helper.
+ */
+export function macosRefusalError(app: MacAppDefinition): string {
+  return app.through === "helper"
+    ? `${APP_NAME} needs access to ${app.name}.`
+    : `${APP_NAME} needs permission to control ${app.name}.`;
 }
 
 /** Every app's connection by slug, each as `connectionAsMacosSays` reads it. */

@@ -27,6 +27,7 @@ import {
 } from "@/client/components/window/site-sign-in";
 import { signInsWaitingAtom } from "@/client/components/window/use-sign-in-landing";
 import { connectLine } from "@/client/lib/connect-copy";
+import { macAppPermission } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -449,9 +450,12 @@ function rowLine(
       return "Skipped";
     }
     case "failed": {
+      const app = appOf(row.slug);
       return connection?.keyRefused
-        ? `${row.name} didn’t accept ${(appOf(row.slug)?.keys.length ?? 0) > 1 ? "these keys" : "this key"}.`
-        : `${row.name} didn’t connect.`;
+        ? `${row.name} didn’t accept ${(app?.keys.length ?? 0) > 1 ? "these keys" : "this key"}.`
+        : app?.type === "mcp-local" && app.bundled
+          ? `${macAppPermission(row.name).turnOn}, then connect again.`
+          : `${row.name} didn’t connect.`;
     }
     case "refused": {
       return `Direct connections aren’t available for ${row.name}.`;

@@ -460,6 +460,40 @@ describe("a Mac app waiting on macOS", () => {
 
     expect(await screen.findByText("Connect Tally")).toBeTruthy();
   });
+
+  it("names the permission macOS refused and where to turn it on", async () => {
+    const { onToApps, wrap } = setUp([
+      {
+        authKind: "none",
+        bundled: true,
+        connection: {
+          error: "Instrument needs permission to control Notes.",
+          status: "failed",
+          updatedAt: 1,
+        },
+        endpoint: "notes",
+        hasCredential: false,
+        keys: [],
+        name: "Notes",
+        service: "notes",
+        slug: "notes",
+        status: "failed",
+        type: "mcp-local",
+      },
+    ]);
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="notes" />),
+    );
+
+    expect(
+      await screen.findByText("Instrument needs permission to control Notes"),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Turn on Notes under Instrument in System Settings › Privacy & Security › Automation, then try again.",
+      ),
+    ).toBeTruthy();
+  });
 });
 
 describe("a service added as a Chrome extension", () => {

@@ -212,6 +212,8 @@ describe("PermissionsSection", () => {
     });
 
     await screen.findByLabelText("sam › Desktop › Pricing");
-    expect(screen.getAllByText("Your Mac is blocking this.")).toHaveLength(2);
+    expect(
+      screen.getAllByText("Turned off in Privacy & Security."),
+    ).toHaveLength(2);
   });
 });

@@ -94,6 +94,7 @@ import {
   askMacosForBundledApp,
   bundledMacApp,
   connectionsAsMacosSays,
+  macosRefusalError,
   readConnection,
   recordSiteSeen,
   type AppSlug,
@@ -1431,15 +1432,15 @@ const allow = base
  */
 async function allowApp(
   slug: AppSlug,
-  {
-    manifest,
-    manifestHash,
-    name,
-  }: { manifest: AppManifest; manifestHash: string; name: string },
+  { manifest, manifestHash }: { manifest: AppManifest; manifestHash: string },
   signal: AbortSignal | undefined,
 ): Promise<AppTestReport> {
-  if ((await askMacosForBundledApp(manifest)) === "denied") {
-    const detail = `macOS is keeping ${APP_NAME} out of ${name}.`;
+  const macApp = bundledMacApp(manifest);
+  if (
+    macApp !== undefined &&
+    (await askMacosForBundledApp(manifest)) === "denied"
+  ) {
+    const detail = macosRefusalError(macApp);
     await settleConnection(slug, { error: detail, status: "failed" });
     return {
       checks: [{ detail, name: "macos", status: "fail" }],

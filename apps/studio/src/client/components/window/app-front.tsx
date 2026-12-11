@@ -89,7 +89,7 @@ import { planOfApp } from "@/client/lib/ai-apps";
 import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { cn, osConventions } from "@/client/lib/utils";
-import { privacyPaneForApp } from "@/client/lib/privacy-pane";
+import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
@@ -1202,7 +1202,9 @@ function AppSetUp({
     : isFailed
       ? keyRefused
         ? `${name} didn’t accept the ${several ? `${keyName}s` : keyName}`
-        : `${name} didn’t connect`
+        : isBundled
+          ? macAppPermission(name).need
+          : `${name} didn’t connect`
       : asksForKey
         ? several
           ? `Add ${keyName}s from ${name}`
@@ -1244,8 +1246,7 @@ function AppSetUp({
     ) : failure === "refused" ? (
       `${name} won’t let Instrument connect directly, but it can look for another way.`
     ) : isFailed && isBundled ? (
-      // oxlint-disable-next-line studio/no-os-words -- a Mac app's page shows only on a Mac
-      `Allow Instrument to use ${name} in System Settings, then try again.`
+      `${macAppPermission(name).turnOn}, then try again.`
     ) : isFailed ? (
       "Try again, or let Instrument look for another way."
     ) : app?.status === "stale" ? (
@@ -1259,7 +1260,7 @@ function AppSetUp({
       app.connection?.connectedAt !== undefined ? (
       `You’ve been signed out of ${name}.`
     ) : isBundled || (app === undefined && isMacApp) ? (
-      `macOS will ask you once before Instrument uses ${name}.`
+      `You’ll be asked to allow access to ${name} when you connect.`
     ) : (
       gets
     );

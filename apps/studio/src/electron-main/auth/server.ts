@@ -86,6 +86,8 @@ async function start() {
   });
 
   if (!bound) {
+    // The next sign-in tries the bind again.
+    startPromise = undefined;
     return;
   }
 

@@ -843,7 +843,7 @@ function AppsSection({
 
 /**
  * The services picked in setup and not set up yet, as one row: a few of
- * their icons overlapping and how many there are. It opens the Apps page's
+ * their icons side by side and how many there are. It opens the Apps page's
  * Ready to set up, where they come first.
  */
 function ToSetUpRow({
@@ -861,10 +861,10 @@ function ToSetUpRow({
       {...bookmarkClicks(`${APPS_HREF}?show=ready`, openAppsPage)}
       type="button"
     >
-      <span className="flex shrink-0 -space-x-1">
+      <span className="flex shrink-0 gap-1">
         {picked.slice(0, 3).map((entry) => (
           <AppIcon
-            className="size-5 ring-2 ring-background"
+            className="size-5"
             icon={entry.icon}
             key={entry.slug}
             name={entry.name}

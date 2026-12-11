@@ -305,14 +305,13 @@ const setupTheme = ({ pick = "Light" } = {}) =>
     foot: setupFoot(),
   });
 
-/** The last page (look.tsx AllSetPage): the 88px icon, "You’re all set, <name>!" (the name only from an Instrument account), and Open Instrument, which finishes setup. */
+/** The last page (look.tsx AllSetPage): the 88px icon, "Instrument is ready, <name>" (the name only from an Instrument account), and Open Instrument, which finishes setup. */
 const setupAllSet = ({ name = "Sam" } = {}) =>
   setupWin({
     body: setupPage({
       align: "center",
       hero: `<div class="mb-4">${brandMark("size-22")}</div>`,
-      title: name ? `You’re all set, ${name}!` : "You’re all set!",
-      sub: "Welcome to Instrument",
+      title: name ? `Instrument is ready, ${name}` : "Instrument is ready",
       body: `<div class="mt-8">${setupButton("Open Instrument", { tone: "brand", w: "" })}</div>`,
     }),
     foot: setupFoot({ back: false, next: "" }),

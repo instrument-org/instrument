@@ -17,6 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
+import { LocationPlace } from "@/client/components/settings/location-place";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { ExternalLink } from "@/client/components/external-link";
 import { Button } from "@/client/components/ui/button";
@@ -431,8 +432,9 @@ export function PermissionsSection() {
             <PlaceTile icon={MapPinIcon} />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm">Approximate location</span>
-              <span className="truncate text-xs text-muted-foreground">
-                From your internet address
+              <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
+                <span>From your internet address</span>
+                <LocationPlace />
               </span>
             </span>
             <LevelSelect

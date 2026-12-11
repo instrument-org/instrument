@@ -13,7 +13,7 @@ export const LOCATION_KEPT_MS = 60 * 60 * 1000;
 const LOOKUP_TIMEOUT_MS = 10_000;
 
 /** What the platform said: a place, or that it found none (a 204). */
-type Looked = ApproximateLocation | "none";
+export type Looked = ApproximateLocation | "none";
 
 /**
  * The approximate location, looked up at most once an hour and kept only in
@@ -64,6 +64,13 @@ export function createLocationCache({
         return undefined;
       }
     },
+    /**
+     * What the last lookup found while it stands, without asking the
+     * platform: undefined when there is none to read.
+     */
+    kept(): Looked | undefined {
+      return kept && now() - kept.at < keptMs ? kept.looked : undefined;
+    },
     forget() {
       generation++;
       kept = undefined;
@@ -103,11 +110,21 @@ let watchingSleep = false;
 export function approximateLocation(): Promise<
   ApproximateLocation | undefined
 > {
+  watchSleep();
+  return cache.get();
+}
+
+/** What the last lookup found, if it still stands; never asks the platform. */
+export function keptApproximateLocation(): Looked | undefined {
+  watchSleep();
+  return cache.kept();
+}
+
+function watchSleep() {
   if (!watchingSleep) {
     watchingSleep = true;
     powerMonitor.on("resume", () => {
       cache.forget();
     });
   }
-  return cache.get();
 }

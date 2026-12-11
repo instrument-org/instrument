@@ -3,10 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { createLocationCache, LOCATION_KEPT_MS } from "./location";
 
 vi.mock(import("electron"), () => ({ powerMonitor: { on: vi.fn() } }) as never);
-vi.mock(import("./headers"), () => ({
-  getAnonymousPlatformApiHeaders: () => ({}),
-  getPlatformApiHeaders: () => ({}),
-}));
+// The real headers read the app's version from Electron, which this test has none of.
+vi.mock(import("./headers"), () => ({ getPlatformApiHeaders: vi.fn() }));
 
 const LISBON = { city: "Lisbon", country: "PT" };
 const PORTO = { city: "Porto", country: "PT" };
@@ -91,5 +89,16 @@ describe("the location cache", () => {
     expect(await before).toEqual(LISBON);
     expect(await cache.get()).toEqual(PORTO);
     expect(lookUp).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads what a lookup found without asking the platform, while it stands", async () => {
+    const { cache, lookUp, pass } = cacheWith(() => Promise.resolve(LISBON));
+    expect(cache.kept()).toBeUndefined();
+    expect(lookUp).not.toHaveBeenCalled();
+    await cache.get();
+    expect(cache.kept()).toEqual(LISBON);
+    pass(LOCATION_KEPT_MS);
+    expect(cache.kept()).toBeUndefined();
+    expect(lookUp).toHaveBeenCalledOnce();
   });
 });

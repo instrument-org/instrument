@@ -915,10 +915,7 @@ function ClaudeUsage({ accountId }: { accountId: string }) {
 function ChatGPTUsage({ onOpenLink }: { onOpenLink: () => void }) {
   const openUsage = useOpenChatGPTUsage();
   return (
-    <div className="mx-3 mb-2 flex shrink-0 items-center gap-3 border-t px-1.5 pt-2 pb-0.5">
-      <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-        ChatGPT shows your usage on its site.
-      </p>
+    <div className="mx-3 mb-2 flex shrink-0 items-center border-t px-1.5 pt-2 pb-0.5">
       <Button
         onClick={() => {
           onOpenLink();
@@ -927,7 +924,7 @@ function ChatGPTUsage({ onOpenLink }: { onOpenLink: () => void }) {
         size="sm"
         variant="ghost"
       >
-        Manage usage
+        View your ChatGPT usage
         <ArrowUpRightIcon />
       </Button>
     </div>

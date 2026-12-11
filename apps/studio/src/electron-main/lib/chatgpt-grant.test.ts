@@ -179,4 +179,16 @@ describe("a ChatGPT grant", () => {
     actor.send({ type: "signedIn" });
     expect(delays.at(-1)).toBe(0);
   });
+
+  it("keeps a sign-in that lands after a sign-out asked during a refresh", async () => {
+    const { actor, refreshes, revoke, state } = grant();
+    actor.send({ type: "refreshDue" });
+    actor.send({ type: "signOut" });
+    actor.send({ type: "signedIn" });
+    await vi.advanceTimersByTimeAsync(DELAY_MS);
+    refreshes.at(-1)?.resolve("refreshed");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(revoke).not.toHaveBeenCalled();
+    expect(state()).toBe('{"active":"waiting"}');
+  });
 });

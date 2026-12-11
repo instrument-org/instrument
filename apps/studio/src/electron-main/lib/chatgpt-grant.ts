@@ -104,7 +104,7 @@ export const grantMachine = setup({
           target: "signedOut",
         },
         signedIn: {
-          actions: assign({ failures: 0 }),
+          actions: assign({ failures: 0, signOutAsked: false }),
           reenter: true,
           target: "active",
         },

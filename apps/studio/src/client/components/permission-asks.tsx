@@ -434,6 +434,8 @@ function PermissionAskCard({
       ) : null}
       {isFolder ? (
         <FolderRow
+          // The folder is on the computer that asked.
+          actions={ask.here}
           className="mt-2.5 rounded-xl bg-muted/50 px-3 py-2"
           {...(ask.file && {
             mark: <FileTypeIcon className="size-6" fileName={ask.target} />,

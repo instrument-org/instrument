@@ -333,11 +333,8 @@ describe("PermissionAsksFoot", () => {
           "Your answer goes to Studio Mac, which asked for this.",
         ),
       ).toBeDefined();
-      expect(buttons()).toEqual([
-        "Show in Finder: Pantry",
-        "Allow",
-        "Don’t allow",
-      ]);
+      // The folder is on the computer that asked, so nothing here shows it.
+      expect(buttons()).toEqual(["Allow", "Don’t allow"]);
     });
 
     it.each([
@@ -375,7 +372,7 @@ describe("PermissionAsksFoot", () => {
         showAsks([{ elsewhere, kind, status, target: "/Users/sam/Pantry" }]);
 
         expect(await screen.findByText(line)).toBeDefined();
-        expect(buttons()).toEqual(["Show in Finder: Pantry", "Dismiss"]);
+        expect(buttons()).toEqual(["Dismiss"]);
       },
     );
 

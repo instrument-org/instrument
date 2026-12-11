@@ -1452,11 +1452,15 @@ describe("window list", () => {
     });
 
     const result = await run({}, "list");
+    const everyGroup = await run({}, "list", "--all");
     for (const tabId of [reading, blank]) {
       forgetTablessPage(tabId);
     }
     setWorkspaceConfig(config);
 
+    expect(everyGroup.stdout).toContain(
+      `${reading}  no tab   Menu · https://example.com/menu`,
+    );
     expect(result.exitCode).toBe(0);
     expect(pinnedList(result.stdout)).toMatchInlineSnapshot(`
       "Tab group "Prices" instrument://group/group_a, split, on screen:

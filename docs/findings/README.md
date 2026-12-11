@@ -20,6 +20,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A file tab's new page loses what the workspace kept by page](a-file-tabs-new-page-loses-what-was-kept-by-page.md): fixed for the records;
 - [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): open, measured 2026-11-28 on the arm64 zips of 2.1.0-beta.6, 7, 8 and 10.
 - [A part the store took is not a record yet](a-part-the-store-took-is-not-a-record-yet.md): closed 2026-10-15.
+- [A refused show leaves a page with no tab as a hidden tab](a-refused-show-leaves-a-tabless-page-a-hidden-tab.md): open, last checked 2026-12-11.
 - [A reply that arrives twice](a-reply-that-arrives-twice.md): fixed in f35744340, checked 2026-10-02.
 - [A script's python at a first launch is not the shell's](a-scripts-python-at-a-first-launch-is-not-the-shells.md): open.
 - [A sleeping Mac answers in dark wakes, late and with no promise](a-sleeping-mac-answers-in-dark-wakes.md): working as the platform designs it, researched and observed 2026-11-12.

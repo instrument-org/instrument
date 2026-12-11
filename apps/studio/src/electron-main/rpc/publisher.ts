@@ -109,7 +109,7 @@ interface PublisherEvents {
     background: boolean;
     /** A popup an agent's click opened, whose tab is linked to nothing and never makes a group. */
     byAgent?: boolean;
-    /** The chat whose page with no tab opened the popup, which opens beside the chat's tab. */
+    /** The chat whose page with no tab opened the popup, which opens behind the chat's tab. */
     chatId?: ChatId;
     /** With `asBookmark`, an app link's Open Link from the page's menu: in the page's own tab. */
     here?: boolean;

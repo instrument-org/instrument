@@ -5,6 +5,7 @@ import { type BrowserTargetId, parseBrowserTargetId } from "../../types";
 import { resolveChat } from "../record-folders";
 import { noteTabPages } from "../tab-activity";
 import { getWorkspaceConfig } from "../workspace-config";
+import { liveTabTitles } from "./tab-page";
 import { tablessPagesOf } from "./tabless-pages";
 import { askWindow } from "./window-tab";
 
@@ -63,19 +64,24 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
   });
   // The chat's pages with no tab come after its tabs, each until it has one.
   const { browser } = getWorkspaceConfig();
+  const tabless = tablessPagesOf(chatId).filter(
+    (page) => !listed.some((tab) => tab.id === page.tabId),
+  );
+  const titles =
+    tabless.length === 0
+      ? new Map<BrowserTargetId, string>()
+      : await liveTabTitles(browser);
   const pages = [
     ...listed,
-    ...tablessPagesOf(chatId)
-      .filter((page) => !listed.some((tab) => tab.id === page.tabId))
-      .map(
-        (page): ChatPageTab => ({
-          id: page.tabId,
-          tabless: true,
-          targetId: page.targetId,
-          title: "",
-          url: browser.getTargetAddress(page.targetId) ?? "about:blank",
-        }),
-      ),
+    ...tabless.map(
+      (page): ChatPageTab => ({
+        id: page.tabId,
+        tabless: true,
+        targetId: page.targetId,
+        title: titles.get(page.targetId) ?? "",
+        url: browser.getTargetAddress(page.targetId) ?? "about:blank",
+      }),
+    ),
   ];
   noteTabPages(pages);
   const standing = new Set<string>(pages.map((tab) => tab.id));

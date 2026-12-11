@@ -500,7 +500,7 @@ export const windowList = defineCapability({
   },
   text: ({ all, layout, windows, ...facts }) =>
     all || layout === undefined
-      ? allWindowsLines(windows, facts).join("\n")
+      ? [...allWindowsLines(windows, facts), ...tablessLines(facts)].join("\n")
       : [
           ...groupLines(layout, { facts }),
           ...tablessLines(facts),

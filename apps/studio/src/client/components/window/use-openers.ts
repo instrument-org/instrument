@@ -2011,7 +2011,7 @@ export function useOpeners({
     targetId: string;
     url: string;
   }) => {
-    // An agent's page with no tab opens beside its chat's tab.
+    // A popup from an agent's page with no tab opens behind its chat's tab.
     const asking =
       tabOfPage(targetId) ??
       (byAgent && chatId !== undefined

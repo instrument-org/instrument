@@ -30,7 +30,7 @@ import { writingChatRecords } from "./records/chat-records";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
 import { transcriptMessage } from "./transcript/transcript-message";
 import { turnsOf } from "./transcript/turns-of";
-import { cutOffAtOutputLimit, opensTypedTurn, turnNoteFor } from "./turn-note";
+import { cutOffAtOutputLimit, turnNoteFor } from "./turn-note";
 
 // No session is alive in a test, which the chat's row reads from the machine.
 vi.mock(import("./workspace-actor-ref"), () => ({
@@ -328,7 +328,6 @@ describe("a message whose only other part is a request's note", () => {
         }),
       modelHistory,
       movedPast: own && movedPastOf(own.messages, own.stopped),
-      opens: opensTypedTurn(modelHistory),
       // A request's note is said again before the reply it is on, and
       // nothing else of the request changes with it but where the cache
       // breakpoints fall.

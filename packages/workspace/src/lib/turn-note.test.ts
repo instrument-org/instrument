@@ -4,9 +4,7 @@ import { type SessionMessage } from "../schemas/session/message";
 import { SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { MID_TURN_NOTE } from "./chat/mid-turn";
-import { systemNoteBody } from "../model-text/notes/system-note";
-import { TURN_NOTE } from "../model-text/request/turn-notes";
-import { cutOffAtOutputLimit, opensTypedTurn } from "./turn-note";
+import { cutOffAtOutputLimit } from "./turn-note";
 
 const sessionId = StoreId.newSessionId();
 const createdAt = new Date("2026-10-07T12:00:00Z");
@@ -100,39 +98,6 @@ function message(
         role,
       };
 }
-
-describe("opensTypedTurn", () => {
-  const asked = message("user", ["text"]);
-
-  it.each<[string, SessionMessage.WithParts[], boolean]>([
-    ["the first step of a turn the user typed", [asked], true],
-    ["a later step", [asked, message("assistant", ["tool"])], false],
-    [
-      "the retry of a first step that failed",
-      [asked, message("assistant", [], { error: true })],
-      true,
-    ],
-    ["a turn a finished task started", [message("user", ["wake"])], false],
-    [
-      "a message that joined a turn under way",
-      [
-        asked,
-        message("assistant", ["tool"]),
-        message("user", ["text", "midTurn"]),
-      ],
-      false,
-    ],
-    ["a session with no message yet", [], false],
-  ])("%s", (_, messages, expected) => {
-    expect(opensTypedTurn(messages)).toBe(expected);
-  });
-
-  it("asks for a sentence before any tool", () => {
-    expect(systemNoteBody(TURN_NOTE)).toMatchInlineSnapshot(
-      `"Before your first tool call, tell the user in a sentence what you are doing. If no tool is needed, just answer."`,
-    );
-  });
-});
 
 describe("cutOffAtOutputLimit", () => {
   const asked = message("user", ["text"]);

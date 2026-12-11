@@ -41,7 +41,7 @@ Alongside it:
 
 - Fork on interrupt (`lib/fork-on-interrupt.ts`) is always on for chats. Superseded on 2026-10-10: a message typed mid-turn now joins the running turn, and the chat forks its own work with `task new` when the message is about something else. In the real 2.0 chats on two machines, 33 of 36 mid-turn messages continued, corrected, added to, or stopped the running work, and the auto-fork split those into two agents doing one job.
 - Every tool call carries `activity`, a short heading for the phase of work, beside `explanation` (`tools/base.ts`).
-- The first step of each turn the user typed carries `TURN_NOTE` (`lib/turn-note.ts`): one sentence to the user before any tool, then quiet until the outcome. It is placed after the cache breakpoints for that one request and never stored. Forks get none.
+- The first step of each turn the user typed carried `TURN_NOTE` (`lib/turn-note.ts`): one sentence to the user before any tool, then quiet until the outcome. It was removed on 2026-12-11 (see [Rejected](#the-note-against-the-prompts-own-line)).
 
 There is no flag, mode, or environment switch for any of it. Older records keep working: a stored baseline naming `main` or `instrument-one` is rebuilt under this agent, and a briefed task keeps its own folder, mounted read-only in its chat at `/tasks/<id>`.
 
@@ -181,6 +181,8 @@ Haiku's share of chatty turns (26%) came from a handful of cases, so those cases
 ### The note against the prompt's own line
 
 Rechecked 2026-11-15 on claude-haiku-5.5 through the Claude account, 5 chat cases x 3 trials: with `TURN_NOTE`, 13 of 15 first turns said a sentence before the first tool; without it, 1 of 15, though the system prompt asks for the same sentence. Pass rates and tokens did not move. Remove the note only on a fresh eval that shows otherwise.
+
+That eval came on 2026-12-11, on claude-haiku-5.5 through the Claude account, six runs per arm on five prompts (two pages, a spreadsheet, a deck, a diagram). The 11-15 recheck had counted only whether the opening line was written. With the note, every multi-call run opened on a line and kept narrating, 3 to 21 lines between calls; without it, the prompt's own "one short line before your first call" kept, 5 of 24 runs opened on a line and 18 wrote at most one between calls. Tokens and time stayed within run-to-run spread, and the page runs loaded the page skill in their first two calls 12 of 12 times against 5 of 12, and ran its layout probe 10 of 12 against 6 of 12. The note is gone; the prompt's line stays, since dropping it too cost 30 to 60 percent more tokens for no check the runs passed more often.
 
 ## Whole-design scenarios
 

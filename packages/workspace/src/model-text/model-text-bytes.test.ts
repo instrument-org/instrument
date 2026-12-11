@@ -65,7 +65,6 @@ import * as taskEvent from "./notes/task-event-model-text";
 import * as undoneChanges from "./notes/undone-changes-model-text";
 import { DATA_PART_SAMPLES } from "../lib/transcript/developer-note-samples";
 import * as summaryInstruction from "./request/summary-instruction";
-import { TURN_NOTE } from "./request/turn-notes";
 import * as viewContext from "./notes/view-context-model-text";
 import {
   getWorkspaceConfig,
@@ -244,8 +243,6 @@ const MODULES = {
   taskCommand,
   summaryInstruction,
   taskEvent,
-  // LENGTH_NOTE is pinned through turnNoteFor, below.
-  turnNote: { TURN_NOTE },
   viewContext,
   windowCommand,
   workspaceInstructions,
@@ -333,7 +330,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
     }).toMatchSnapshot();
   });
 
-  it("pins the notes a typed turn's first step and a cut-off step are sent with", async () => {
+  it("pins the note a cut-off step is sent with", async () => {
     const sessionId = sessionOfChat(chatId);
     if (!sessionId) throw new Error("missing chat session");
     const save = async (message: SessionMessage.WithParts) =>
@@ -357,7 +354,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
       ],
       role: "user",
     });
-    const typed = await turnNoteFor({ chatId, sessionId });
+    expect(await turnNoteFor({ chatId, sessionId })).toBeUndefined();
     const replyId = StoreId.newMessageId();
     await save({
       id: replyId,
@@ -383,10 +380,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
       ],
       role: "assistant",
     });
-    expect({
-      cutOff: await turnNoteFor({ chatId, sessionId }),
-      typed,
-    }).toMatchSnapshot();
+    expect(await turnNoteFor({ chatId, sessionId })).toMatchSnapshot();
   });
 });
 

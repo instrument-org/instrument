@@ -1,4 +1,4 @@
-# Haiku narrates between tool calls, and prompt wording does not move it
+# Haiku narrates between tool calls while a turn note asks for its first line
 
 The agent's prompt says work over several calls gets one line at the start and the outcome at the end, with nothing between. Claude Haiku 5.5 writes between calls anyway, in about half of its multi-call stretches; GPT-6.1 Sol almost never does.
 
@@ -16,6 +16,8 @@ The agent's prompt says work over several calls gets one line at the start and t
 
 Every run passed its other assertions, and every typed turn but one still opened on a line. So pointing the habit at `explanation`, and saying it again at every step, moves it no more than the stronger rule did.
 
+**What moved it.** Every arm above kept the turn note, which asked for a sentence before the first tool call. Removed, with the prompt's own line asking for the same kept (2026-12-11, Haiku 5.5, six repeats on two page prompts, a spreadsheet and a deck): lines between calls went from 3 to 21 a turn with the note to at most one in 18 of 24 runs; the rest wrote 2 to 9, and one 19. Asked for one line before acting by a note sent last, Haiku kept writing one before each later call too.
+
 **Why it matters less now.** A finished turn whose work holds only finished steps, answered cards and words folds behind its Worked row, the narration with it (`foldedRows` in `turns-of.ts`), so what Haiku writes between calls is read only by someone who opens the fold.
 
-**What might resolve it.** Not prompt text, which three wordings have now failed to move. What the product does with the words: keeping text written beside a tool call in the fold while the turn is still running, so only the first line and the outcome stand in the transcript, whatever the model writes.
+**What might resolve the rest.** Haiku still narrates in some runs without the note (the 7 above). If that stays visible, what the product does with the words: keeping text written beside a tool call in the fold while the turn is still running, so only the outcome stands in the transcript, whatever the model writes.

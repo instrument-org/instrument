@@ -1735,7 +1735,7 @@ describe("llmRequestLogic", () => {
   // A Claude account's process compares each request with the last one it
   // saw, and the note is gone by the next step; counted as seen, it reads
   // as an edited message and restarts the process from a replay.
-  it("sends the turn note last, as a message a Claude account counts as seen", async () => {
+  it("sends a request note last, as a message a Claude account counts as seen", async () => {
     const testMachine = await createTestMachine({ chunks: [] });
     const messageId = StoreId.newMessageId();
     await ChatWrites.saveMessage(
@@ -1763,8 +1763,8 @@ describe("llmRequestLogic", () => {
       testMachine.chatId,
     );
     vi.mocked(turnNoteFor).mockResolvedValueOnce({
-      kind: "turn",
-      text: "Say what you are doing.",
+      kind: "correction",
+      text: "Check the links in your reply.",
     });
 
     await runTestMachine({
@@ -1777,7 +1777,7 @@ describe("llmRequestLogic", () => {
         "content": [
           {
             "providerOptions": undefined,
-            "text": "Say what you are doing.",
+            "text": "Check the links in your reply.",
             "type": "text",
           },
         ],
@@ -1786,7 +1786,7 @@ describe("llmRequestLogic", () => {
       }
     `);
     expect(await recordedNotes(testMachine.chatId)).toEqual([
-      { kind: "turn", text: "Say what you are doing." },
+      { kind: "correction", text: "Check the links in your reply." },
     ]);
   });
 
@@ -1853,8 +1853,8 @@ describe("llmRequestLogic", () => {
       ],
     });
     vi.mocked(turnNoteFor).mockResolvedValueOnce({
-      kind: "turn",
-      text: "Say what you are doing.",
+      kind: "correction",
+      text: "Check the links in your reply.",
     });
     const captureException = vi.spyOn(getWorkspaceConfig(), "captureException");
 
@@ -1862,7 +1862,9 @@ describe("llmRequestLogic", () => {
     savePartSpy.mockRestore();
 
     expect(prompts).toHaveLength(1);
-    expect(JSON.stringify(prompts[0])).not.toContain("Say what you are doing.");
+    expect(JSON.stringify(prompts[0])).not.toContain(
+      "Check the links in your reply.",
+    );
     expect(messages.at(-1)?.parts.map((part) => part.type)).toContain("text");
     expect(captureException).toHaveBeenCalledTimes(1);
   });

@@ -71,7 +71,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The file-open cache is sized for a cost that no longer exists](file-open-cache-is-sized-for-a-vanished-cost.md): open.
 - [The folder trail's test cuts nothing on CI](folding-trail-test-cuts-nothing-on-ci.md): closed by deleting the browser test, checked 2026-11-29.
 - [GNU text commands on bundled uutils](gnu-text-commands-on-bundled-uutils.md): resolved, measured 2026-10-15: the GNU text commands answer from bundled uutils by a fixed table (native-and-builtin-commands.md has the table as it runs), n...
-- [Haiku narrates between tool calls, and prompt wording does not move it](haiku-narrates-between-calls.md)
+- [Haiku narrates between tool calls while a turn note asks for its first line](haiku-narrates-between-calls.md)
 - [HTML file artifacts: in-iframe link navigation can't be tracked or driven](html-artifact-iframe-navigation.md): moot: the sandboxed iframe was removed in 15dae28cb (checked 2026-10-02).
 - [A workspace in a backed-up iCloud Drive makes the whole app stop loading](icloud-backlog-freezes-the-app.md): open, cause found in macOS's hang reports.
 - [In-app browser: device/viewport emulation isn't safe for agent-browser](in-app-browser-device-emulation.md): superseded: the request is honored again, by a different mechanism.

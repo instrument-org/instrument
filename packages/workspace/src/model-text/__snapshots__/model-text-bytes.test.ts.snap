@@ -2204,22 +2204,13 @@ The skills installed on this machine when this session started. Load one with \`
 ]
 `;
 
-exports[`the context message > pins the notes a typed turn's first step and a cut-off step are sent with 1`] = `
+exports[`the context message > pins the note a cut-off step is sent with 1`] = `
 {
-  "cutOff": {
-    "kind": "output-limit",
-    "text": "
+  "kind": "output-limit",
+  "text": "
 <instrument-system-note>
 Your last reply was cut off at the output limit, mid-word. Carry on from exactly where it stops, without repeating what is already there and without starting over. Write less at a time.
 </instrument-system-note>",
-  },
-  "typed": {
-    "kind": "turn",
-    "text": "
-<instrument-system-note>
-Before your first tool call, tell the user in a sentence what you are doing. If no tool is needed, just answer.
-</instrument-system-note>",
-  },
 }
 `;
 
@@ -2535,15 +2526,6 @@ exports[`the exported text constants > taskCommand 1`] = `
 `;
 
 exports[`the exported text constants > taskEvent 1`] = `{}`;
-
-exports[`the exported text constants > turnNote 1`] = `
-{
-  "TURN_NOTE": "
-<instrument-system-note>
-Before your first tool call, tell the user in a sentence what you are doing. If no tool is needed, just answer.
-</instrument-system-note>",
-}
-`;
 
 exports[`the exported text constants > unshownRefusals 1`] = `
 {

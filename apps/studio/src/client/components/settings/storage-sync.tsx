@@ -63,7 +63,7 @@ function SyncLine({ name, sync }: { name?: string; sync: Sync }) {
   if (sync.heldUp) {
     return (
       <Status
-        icon={<PauseCircleIcon className="size-4 text-amber-600" />}
+        icon={<PauseCircleIcon className="size-4 text-warning-500" />}
         title="Paused"
       >
         {name ? `${name} isn’t responding` : "The folder isn’t responding"}
@@ -106,7 +106,9 @@ function SyncLine({ name, sync }: { name?: string; sync: Sync }) {
   }
   return (
     <Status
-      icon={<CheckCircleIcon className="size-4 text-emerald-600" />}
+      icon={
+        <CheckCircleIcon className="size-4 text-success-700 dark:text-success-300" />
+      }
       title="Up to date"
     >
       {sync.syncedAt !== undefined && <LastSynced at={sync.syncedAt} />}

@@ -89,7 +89,7 @@ Whether Instrument keeps a history of what you do in it, whether chats can use i
 Where your Instrument folder is, how this computer’s chats sync with it, and chats in it that can’t be opened.
 
 - **Instrument folder** (`instrument-folder`): Where your chats, projects, and memories are kept, and moving them.
-- **Sync** (`sync`): Whether chats and settings on this computer are up to date with your Instrument folder, chats not downloaded yet, and chats that couldn’t sync.
+- **Sync** (`sync`): Whether chats and settings on this computer are up to date with your Instrument folder, when they last synced, and chats that couldn’t sync.
 - **LibreOffice** (`libreoffice`): The LibreOffice downloaded for Word, PowerPoint and Excel files, and removing it.
 - **Chats that can’t be opened** (`broken-folders`): Chats in your Instrument folder that can’t be opened.
 

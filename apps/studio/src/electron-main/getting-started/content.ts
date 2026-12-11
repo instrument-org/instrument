@@ -45,6 +45,11 @@ export const GETTING_STARTED = {
       words: "Take the browser for a spin while I watch.",
     },
     {
+      name: "Make a page",
+      words:
+        "Make me a page for a perfect weekend somewhere interesting, with photos, a map and a plan for each day.",
+    },
+    {
       name: "Tidy my Downloads",
       words:
         "Tidy my Downloads folder, and tell me about the oldest thing in there I forgot about.",

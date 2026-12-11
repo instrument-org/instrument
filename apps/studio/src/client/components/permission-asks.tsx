@@ -577,8 +577,9 @@ function LocationPlaceRow({ here }: { here: boolean }) {
             {place ? `Near ${place}` : "Couldn’t find a location"}
           </span>
         ) : null}
-        <span className="truncate text-[13px] text-muted-foreground">
-          Approximate, from your internet address
+        <span className="text-[13px] text-muted-foreground">
+          Estimated from your internet address. Nothing is saved on Instrument’s
+          servers.
         </span>
       </span>
     </div>

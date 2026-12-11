@@ -75,6 +75,7 @@ import {
   insertFiles,
   obsidianEmbeds,
 } from "./images";
+import { linkFoldsPlugin } from "./link-folds";
 import { type LinkPlace, linksPlugin } from "./links";
 import { fitSelectionToolbar, fitSlashMenu } from "./toolbar-fit";
 
@@ -632,6 +633,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
     .use(htmlContainerPlugin)
     .use(nearCaretPlugin)
     .use(links)
+    .use(linkFoldsPlugin())
     .use(calloutsPlugin)
     .use(askMarksPlugin);
   await editor.create();

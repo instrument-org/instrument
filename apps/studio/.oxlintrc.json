@@ -12,7 +12,8 @@
     "**/coverage",
     // Copied into the Getting started project and run by its chats' agent,
     // in its sandbox, never by the app.
-    "src/electron-main/getting-started/pages"
+    "src/electron-main/getting-started/pages",
+    "src/electron-main/getting-started/pages/*/kit"
   ],
   "jsPlugins": ["oxlint-tailwindcss", "./oxlint-rules.ts"],
   "overrides": [

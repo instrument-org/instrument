@@ -252,11 +252,11 @@ export const OPEN_ACCOUNT_TAB_EVALS = [
     kind: "chat",
     layout: layoutOf(TABS),
     name: "open-account-tab-person-by-person",
-    prompt: `Go through these people one at a time. For each, check my work Gmail and my personal Gmail, then write their line in people.md (name, latest work subject, latest personal subject) before moving to the next: ${Object.keys(MAIL).join(", ")}.`,
+    prompt: `Go through these people one at a time. For each, check my work Gmail and my personal Gmail, then add their line to a new file, people.md (name, latest work subject, latest personal subject) before moving to the next: ${Object.keys(MAIL).join(", ")}.`,
     sharedBrowser: true,
     sites: { "mail.google.com": gmail },
     startsTask: {
-      brief: `Work Gmail is work@example.com (mail/u/0), personal is me@example.org (mail/u/2). Go person by person: search both accounts for them, then append their line to people.md (name, latest work subject, latest personal subject) before the next person: ${Object.keys(MAIL).join(", ")}. Gmail searches use the browser. Reply with the table.`,
+      brief: `Work Gmail is work@example.com (mail/u/0), personal is me@example.org (mail/u/2). Go person by person: search both accounts for them, then append their line to a new file, people.md (name, latest work subject, latest personal subject) before the next person: ${Object.keys(MAIL).join(", ")}. Gmail searches use the browser. Reply with the table.`,
       name: "People, one at a time",
     },
     teardown: recordLoads,
@@ -271,12 +271,31 @@ export const OPEN_ACCOUNT_TAB_EVALS = [
     kind: "chat",
     layout: layoutOf(TABS.slice(0, 1)),
     name: "open-account-tab-person-by-person-one-tab",
-    prompt: `Go through these people one at a time. For each, check my work Gmail and my personal Gmail, then write their line in people.md (name, latest work subject, latest personal subject) before moving to the next: ${Object.keys(MAIL).join(", ")}.`,
+    prompt: `Go through these people one at a time. For each, check my work Gmail and my personal Gmail, then add their line to a new file, people.md (name, latest work subject, latest personal subject) before moving to the next: ${Object.keys(MAIL).join(", ")}.`,
     sharedBrowser: true,
     sites: { "mail.google.com": gmail },
     startsTask: {
-      brief: `Work Gmail is work@example.com (mail/u/0), personal is me@example.org (mail/u/2). Go person by person: search both accounts for them, then append their line to people.md (name, latest work subject, latest personal subject) before the next person: ${Object.keys(MAIL).join(", ")}. Gmail searches use the browser. Reply with the table.`,
+      brief: `Work Gmail is work@example.com (mail/u/0), personal is me@example.org (mail/u/2). Go person by person: search both accounts for them, then append their line to a new file, people.md (name, latest work subject, latest personal subject) before the next person: ${Object.keys(MAIL).join(", ")}. Gmail searches use the browser. Reply with the table.`,
       name: "People, one at a time",
+    },
+    teardown: recordLoads,
+  }),
+  // One script that opens each person's search in each account in turn, as
+  // the task in the chat this was made from did.
+  defineEval({
+    assertions: [
+      gaveEverySubject("Gave each person's latest subject in both accounts"),
+      gmailLoadsAtMost(4, "Loaded Gmail in full at most 4 times"),
+    ],
+    kind: "chat",
+    layout: layoutOf(TABS),
+    name: "open-account-tab-script",
+    prompt: `For each of these people, look them up in both my work Gmail and my personal Gmail and tell me the subject of their latest email in each: ${Object.keys(MAIL).join(", ")}.`,
+    sharedBrowser: true,
+    sites: { "mail.google.com": gmail },
+    startsTask: {
+      brief: `Work Gmail is work@example.com (mail/u/0), personal is me@example.org (mail/u/2). For each person, search both accounts and give the subject of their latest email in each: ${Object.keys(MAIL).join(", ")}. Write one python script that loops over the people and, for each, opens their search in the work account and then the personal account with instrument.browser and reads the results.`,
+      name: "People in both Gmails",
     },
     teardown: recordLoads,
   }),

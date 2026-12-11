@@ -256,6 +256,7 @@ const FLAGS = new Set([
   "--scenario",
   "--selector",
   "--settle",
+  "--skip-ai-setup",
   "--task",
   "--text",
   "--timeout",
@@ -279,6 +280,7 @@ const SWITCHES = new Set([
   "--own-privacy",
   "--quiet",
   "--right",
+  "--skip-ai-setup",
   "--visible",
   "--with-sign-ins",
 ]);
@@ -1586,6 +1588,7 @@ async function cmdBoot(
     noModel,
     ownPrivacy,
     purpose: rawPurpose,
+    skipAISetup,
     visible,
     withSignIns,
   },
@@ -1873,6 +1876,9 @@ async function cmdBoot(
           INSTRUMENT_OUTPUT_FOLDER: scenario.outputDir,
           SKIP_ONBOARDING: undefined,
         }),
+        // Setup passes over the AI provider step, so a first launch walks the
+        // rest of setup without connecting an AI. Development builds only.
+        ...(skipAISetup && { SKIP_AI_SETUP: "true" }),
         // The account's API, over the build's (electron-vite takes a variable
         // already in the environment over the .env files) and over the server
         // chosen in Settings, which every dev instance on the machine shares.
@@ -2457,6 +2463,7 @@ try {
           noModel: argv.includes("--no-model"),
           ownPrivacy: argv.includes("--own-privacy"),
           purpose: flag(argv, "--purpose"),
+          skipAISetup: argv.includes("--skip-ai-setup"),
           visible: argv.includes("--visible"),
           withSignIns: argv.includes("--with-sign-ins"),
         }),

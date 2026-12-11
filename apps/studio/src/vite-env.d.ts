@@ -154,6 +154,8 @@ declare namespace NodeJS {
       /** The person's login shell, read for its PATH when the passwd entry names none. */
       SHELL: string | undefined;
       SIGNTOOL_PATH: string | undefined;
+      /** Dev only: `true` passes over setup's AI provider step. */
+      SKIP_AI_SETUP: string | undefined;
       /** Smoke test only: read Safe Storage without the keychain guide, which an unsigned build would put up on every relaunch. */
       SKIP_KEYCHAIN_GUIDE: string | undefined;
       SKIP_MOVE_TO_APPLICATIONS: string | undefined;

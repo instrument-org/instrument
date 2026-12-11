@@ -15,6 +15,7 @@ import {
 } from "@/electron-main/lib/workspace-run";
 import { writeJsonAtomic } from "@/electron-main/lib/workspaces";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
+import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { getMachineState } from "@/electron-main/stores/machine/state";
@@ -57,6 +58,16 @@ function facts(): SetupFactsSource {
 
 function isSkipped() {
   return process.env.SKIP_ONBOARDING === "true";
+}
+
+/**
+ * Dev only: `SKIP_AI_SETUP=true` passes over the AI provider step, so a test
+ * copy walks the rest of setup without connecting an AI.
+ */
+function skippedSteps(): ReadonlySet<SetupStep> {
+  return !app.isPackaged && process.env.SKIP_AI_SETUP === "true"
+    ? new Set(["choose-ai"])
+    : new Set();
 }
 
 // Held in memory, since the window asks on every key press and the store
@@ -148,6 +159,7 @@ export function readSetupState(): SetupState {
     facts: facts().read(),
     record: readRecord(),
     skip: isSkipped(),
+    skipped: skippedSteps(),
   });
 }
 

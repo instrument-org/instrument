@@ -78,18 +78,22 @@ const NEEDED: Record<
  * come up, and a fact that turns (signing out of every AI,
  * the folder back in app data) never reopens setup. With no workspace yet,
  * whatever the record says, the folder step is the one: nothing else can
- * run until it places one.
+ * run until it places one. A step in `skipped` is never needed.
  */
 export function currentSetupStep(
   facts: SetupFacts,
   record: SetupRecord,
+  skipped: ReadonlySet<SetupStep> = new Set(),
 ): null | SetupStep {
   if (!facts.hasWorkspace) {
     return "folder";
   }
   return (
     SETUP_STEPS.find(
-      (step) => !isAnswered(facts, record, step) && NEEDED[step](facts, record),
+      (step) =>
+        !skipped.has(step) &&
+        !isAnswered(facts, record, step) &&
+        NEEDED[step](facts, record),
     ) ?? null
   );
 }
@@ -98,11 +102,15 @@ export function currentSetupStep(
  * Setup is back after finishing, for only the steps added since. Not for a
  * workspace with no folder, whose folder step is setup's first.
  */
-export function isNewStepOnly(facts: SetupFacts, record: SetupRecord): boolean {
+export function isNewStepOnly(
+  facts: SetupFacts,
+  record: SetupRecord,
+  skipped: ReadonlySet<SetupStep> = new Set(),
+): boolean {
   return (
     facts.hasWorkspace &&
     record.finishedAt !== undefined &&
-    currentSetupStep(facts, record) !== null
+    currentSetupStep(facts, record, skipped) !== null
   );
 }
 
@@ -225,25 +233,28 @@ export function finishedRecord(record: SetupRecord, at: Date): SetupRecord {
 
 /**
  * Setup's state from its facts and record. `skip` (`SKIP_ONBOARDING`) hides
- * setup without writing anything, for fixtures and smoke tests.
+ * setup without writing anything, for fixtures and smoke tests; `skipped`
+ * (`SKIP_AI_SETUP` in a dev build) passes over those steps alone.
  */
 export function setupStateFrom({
   facts,
   record,
   skip,
+  skipped,
 }: {
   facts: SetupFacts;
   record: SetupRecord;
   skip: boolean;
+  skipped?: ReadonlySet<SetupStep>;
 }): SetupState {
   if (skip) {
     return { back: null, facts, isNewStepOnly: false, step: null };
   }
-  const step = currentSetupStep(facts, record);
+  const step = currentSetupStep(facts, record, skipped);
   return {
     back: step === null ? null : stepBefore(facts, record, step),
     facts,
-    isNewStepOnly: isNewStepOnly(facts, record),
+    isNewStepOnly: isNewStepOnly(facts, record, skipped),
     step,
   };
 }

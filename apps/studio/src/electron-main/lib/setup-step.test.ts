@@ -554,6 +554,29 @@ describe("setupStateFrom", () => {
       setupStateFrom({ facts: NEW, record: EMPTY, skip: false }).step,
     ).toBe("folder");
   });
+
+  it("walks every other step with no AI when the AI step is skipped", () => {
+    const skipped = new Set(["choose-ai"] as const);
+    const seen: string[] = [];
+    let record = answered("welcome-back", "folder");
+    let step = setupStateFrom({
+      facts: PLACED,
+      record,
+      skip: false,
+      skipped,
+    }).step;
+    while (step !== null && seen.length < 20) {
+      seen.push(step);
+      record = answeredStep(record, step, AT);
+      step = setupStateFrom({
+        facts: PLACED,
+        record,
+        skip: false,
+        skipped,
+      }).step;
+    }
+    expect(seen).toEqual(["model", "apps", "notifications", "look"]);
+  });
 });
 
 describe("stepBefore", () => {

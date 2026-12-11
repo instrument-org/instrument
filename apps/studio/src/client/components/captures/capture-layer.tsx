@@ -41,6 +41,14 @@ const CaptureEditor = lazy(() =>
   import("./capture-editor").then((m) => ({ default: m.CaptureEditor })),
 );
 
+/**
+ * How long a capture waits after the window draws with the thumbnail hidden.
+ * Drawn is not yet on screen, and `capturePage` copies what is on screen, so
+ * without it a busy computer's capture can still show the thumbnail before it.
+ * Nothing tells the page when a frame reaches the screen, so this is a margin,
+ * not a guarantee.
+ */
+const PRESENT_MS = 80;
 /** How long the white flash over the window takes to fade. */
 const FLASH_MS = 220;
 /** How long the picture takes to shrink into the corner. */
@@ -101,7 +109,13 @@ async function takeAndFly({
           .then((chat) => chat?.title)
           .catch(() => undefined)
       : undefined,
-    nextPaint(),
+    nextPaint().then(
+      () =>
+        new Promise((resolve) => {
+          // oxlint-disable-next-line studio/no-loose-timers -- no event says a frame is on screen; resolving late only delays the capture
+          setTimeout(resolve, PRESENT_MS);
+        }),
+    ),
   ]);
   const capture = await rpcClient.captures.take.call({
     ...context,

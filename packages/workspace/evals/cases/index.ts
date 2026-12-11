@@ -1,6 +1,7 @@
 import { ADMIN_SETTINGS_EVALS } from "./admin-settings";
 import { SETTINGS_LINKS_EVALS } from "./settings-links";
 import { FILES_FOLDER_EVALS } from "./files-folder";
+import { GETTING_STARTED_SHOEBOX_EVALS } from "./getting-started-shoebox";
 import { WORKSPACE_INSTRUCTIONS_EVALS } from "./workspace-instructions";
 import { ACTIVITY_CONTEXT_EVALS } from "./activity-context";
 import { AI_REQUESTS_EVALS } from "./ai-requests";
@@ -120,6 +121,7 @@ import { WHITEBOARD_EVALS } from "./whiteboard";
 export const EVALS = [
   ...WORKSPACE_INSTRUCTIONS_EVALS,
   ...FILES_FOLDER_EVALS,
+  ...GETTING_STARTED_SHOEBOX_EVALS,
   ...ACTIVITY_CONTEXT_EVALS,
   ...AI_REQUESTS_EVALS,
   ...APP_ACCOUNTS_EVALS,

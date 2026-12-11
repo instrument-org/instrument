@@ -26,19 +26,24 @@ export const fetchForMcp: typeof fetch = async (input, init) => {
   }
   let shared = refreshes.get(refresh);
   if (shared === undefined) {
-    shared = globalResponse(input, init).then(async (response) => ({
-      body: await response.arrayBuffer(),
-      init: {
-        headers: response.headers,
-        status: response.status,
-        statusText: response.statusText,
-      },
-    }));
+    shared = globalResponse(input, init).then(async (response) => {
+      const body = await response.arrayBuffer();
+      logFailedRefresh(refresh, response.status, body);
+      return (
+        refusalAsOAuthError(body, response.status) ?? {
+          body,
+          init: {
+            headers: response.headers,
+            status: response.status,
+            statusText: response.statusText,
+          },
+        }
+      );
+    });
     refreshes.set(refresh, shared);
     const settled = shared;
     settled.then(
-      ({ body, init: answered }) => {
-        logFailedRefresh(refresh, answered.status, body);
+      ({ init: answered }) => {
         // A refused or failed refresh is not kept: a later attempt may be
         // answered differently.
         if (answered.status < 200 || answered.status >= 300) {
@@ -87,6 +92,67 @@ async function globalResponse(
   }
   const foreign = response as Response;
   return new Response(foreign.body, foreign);
+}
+
+/** Codes Slack answers `ok: false` with for trouble of its own, which a later refresh may get past. */
+const SLACK_TRANSIENT_CODES = new Set([
+  "fatal_error",
+  "internal_error",
+  "ratelimited",
+  "request_timeout",
+  "service_unavailable",
+]);
+
+/**
+ * Slack's token endpoint refuses a refresh with a 200 and
+ * `{"ok":false,"error":...}`, which the SDK reads as an answer it cannot
+ * parse, so as a refresh that went unanswered, and the agent is told to try
+ * again. The refusal is handed on as the OAuth error it is, `invalid_grant`,
+ * so the SDK clears the tokens and a new sign-in is asked for. Undefined for
+ * any other answer, Slack's codes for its own trouble included.
+ */
+function refusalAsOAuthError(
+  body: ArrayBuffer,
+  status: number,
+):
+  | undefined
+  | {
+      body: ArrayBuffer;
+      init: { headers: Headers; status: number; statusText: string };
+    } {
+  if (status < 200 || status >= 300) {
+    return undefined;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    return undefined;
+  }
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    !("ok" in parsed) ||
+    parsed.ok !== false ||
+    !("error" in parsed) ||
+    typeof parsed.error !== "string" ||
+    SLACK_TRANSIENT_CODES.has(parsed.error)
+  ) {
+    return undefined;
+  }
+  return {
+    body: new TextEncoder().encode(
+      JSON.stringify({
+        error: "invalid_grant",
+        error_description: parsed.error,
+      }),
+    ).buffer,
+    init: {
+      headers: new Headers({ "content-type": "application/json" }),
+      status: 400,
+      statusText: "Bad Request",
+    },
+  };
 }
 
 /**

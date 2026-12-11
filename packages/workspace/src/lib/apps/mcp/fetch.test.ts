@@ -52,6 +52,40 @@ describe("fetchForMcp", () => {
     expect((await refresh("rt-retry")).status).toBe(200);
   });
 
+  it.each([
+    [
+      "a refusal as invalid_grant",
+      "bad_client_secret",
+      {
+        body: {
+          error: "invalid_grant",
+          error_description: "bad_client_secret",
+        },
+        status: 400,
+      },
+    ],
+    [
+      "Slack's own trouble as it was",
+      "internal_error",
+      { body: { error: "internal_error", ok: false }, status: 200 },
+    ],
+  ])(
+    "hands on a refresh answered ok: false with %s",
+    async (_, code, expected) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => Response.json({ error: code, ok: false })),
+      );
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      const answer = await refresh(`rt-${code}`);
+
+      expect({ body: await answer.json(), status: answer.status }).toEqual(
+        expected,
+      );
+    },
+  );
+
   it("logs the host, status and error code of a refresh refused with a 200, never a token", async () => {
     vi.stubGlobal(
       "fetch",

@@ -1,6 +1,6 @@
 # Why Slack's MCP sign-in lapses within a day
 
-**Status:** open · **Check after:** 2026-12-17, or the next time Slack asks to be connected again on a build with the refresh log · **Last checked:** never
+**Status:** open · **Check after:** the first lapse of a sign-in made with the Marketplace-approved Slack app · **Last checked:** 2026-12-11
 
 ## What we're waiting to learn
 
@@ -25,4 +25,8 @@ The installed app's `<userData>/logs/main.log` and `main.old.log`, and the `logs
 | Any other code | Read Slack's docs for that code before changing anything |
 | No refresh line before a lapse | The sign-in is lost some other way; trace what wrote `needs-sign-in` |
 
-Whatever the code, a 200 with `ok: false` from a refresh is a refusal, and the provider should treat it as `refresh-refused` so the agent is not told to try again.
+`fetchForMcp` hands a 200 with `ok: false` on to the SDK as `invalid_grant` (Slack's codes for its own trouble aside), so the provider reads it as `refresh-refused` and the agent is not told to try again.
+
+## Checked 2026-12-11
+
+Both Macs logged `bad_client_secret`. The sign-ins they refreshed were made with the Slack app deleted on 2026-12-10, so the code says only that its client is gone, nothing about the lapses before. Check again once sign-ins use the approved app.

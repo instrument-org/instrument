@@ -63,7 +63,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Which RPC procedures send a window megabytes](rpc-payload-sizes.md): open · Check after: 2026-12-10, once the stream limits are checked against real stream counts · Last checked: 2026-11-26
 - [Whether a site guide shown whole keeps agents out of Amazon's search box](site-guide-shown-whole.md): open · Check after: 2026-12-23, or after five real Amazon chats on a build that shows the guide whole · Last checked: never
 - [How many skills the agent saves on its own, and how many get used](skills-the-agent-saves.md): open · Check after: 2026-12-12 · Last checked: never
-- [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: 2026-12-17, or the next time Slack asks to be connected again on a build with the refresh log · Last checked: never
+- [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: the first lapse of a sign-in made with the Marketplace-approved Slack app · Last checked: 2026-12-11
 - [Whether the stacking guardrails help agents or get in their way](stacking-guardrails.md): open · Check after: 2026-12-24, two weeks after the guardrails reach main · Last checked: never
 - [Whether the unattended-step and output-limit caps ever trip](step-and-output-caps.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Why the stopped-reply test fails on Linux CI](stopped-reply-words-on-disk.md): closed 2026-10-26 · Check after: 2026-11-08, or the next CI failure of the test · Last checked: 2026-10-26

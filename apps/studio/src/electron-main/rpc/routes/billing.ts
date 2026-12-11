@@ -1,5 +1,5 @@
 import { waitOnWebsite } from "@/electron-main/auth/client";
-import { getAuthServerPort } from "@/electron-main/auth/state";
+import { startAuthCallbackServer } from "@/electron-main/auth/server";
 import {
   recordHostedFeatures,
   setHostedFeaturesReader,
@@ -103,8 +103,8 @@ const openWebsite = base
   )
   .handler(async ({ input }) => {
     const query = new URLSearchParams();
-    const port = getAuthServerPort();
-    if (port !== null) {
+    const port = (await startAuthCallbackServer())?.port;
+    if (port !== undefined) {
       query.set("port", String(port));
     }
     if (input.plan) {

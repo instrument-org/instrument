@@ -6,6 +6,7 @@ import {
   signOut as signOutFn,
   takeClaimedInvite,
 } from "@/electron-main/auth/client";
+import { startAuthCallbackServer } from "@/electron-main/auth/server";
 import { hasToken as hasTokenUtil } from "@/electron-main/platform-api/utils";
 import { base } from "@/electron-main/rpc/base";
 
@@ -32,6 +33,9 @@ const live = {
 
 const signInSocial = base.handler(async ({ errors }) => {
   try {
+    // A sign-in pressed as the app starts can come before the callback
+    // server has bound its port.
+    await startAuthCallbackServer();
     return await signInSocialFn();
   } catch (error) {
     throw errors.API_ERROR({

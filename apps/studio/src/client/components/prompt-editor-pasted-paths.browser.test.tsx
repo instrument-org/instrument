@@ -172,6 +172,13 @@ describe("a pasted path with spaces", () => {
   });
 
   it("goes in the quotes around words typed while waiting", async () => {
+    // The disk gets two seconds by `Date.now()` to answer, and a busy runner
+    // can hold the keys back past that, so the clock stops: the answer comes
+    // in time however long the typing takes.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const answer = heldAnswer();
     const ref = await renderEditor();
 

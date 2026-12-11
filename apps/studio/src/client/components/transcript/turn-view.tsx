@@ -442,7 +442,7 @@ function TurnBody({
   const card =
     isFolded || !hasCard || isUnderWords ? undefined : workCardOf(turn);
   const cardOpens = useCardOpens(card !== undefined && !isCardAway);
-  const pinnedRow = usePinnedRow(turn, isFolded);
+  const { onFoldClosed, pinnedRow } = usePinnedRow(turn, isFolded);
   const rows = shown.flatMap((row, index) => {
     const out = [];
     if (isFolded && row.id === turn.foldLineAt) {
@@ -508,7 +508,11 @@ function TurnBody({
   });
   return (
     <>
-      <AnimatePresence custom={isFolded} initial={false}>
+      <AnimatePresence
+        custom={isFolded}
+        initial={false}
+        onExitComplete={onFoldClosed}
+      >
         {rows}
       </AnimatePresence>
       {turn.live?.kind === "thinking" && !isHolding && (
@@ -659,30 +663,40 @@ function useHeldFrom(turn: Turn, isFolded: boolean): number {
   return heldFrom;
 }
 
-/** How long after a fold starts its rows have closed, with a few frames to spare. */
-const FOLD_SETTLED_MS = FOLD_TRANSITION.duration * 1000 + 160;
-
 /**
  * The row the scroller keeps still on screen while the turn folds: the answer,
  * the first row after the work the fold takes. It is held from the turn's end
  * until the fold has closed, so what folds above it scrolls away rather than
  * pulling it up from where it is being read. None for a turn first drawn
  * already folded, which never folds in front of the reader.
+ *
+ * The fold has closed once its rows are gone from the page, which
+ * `onFoldClosed`, given to the rows' `AnimatePresence` as `onExitComplete`,
+ * hears. The row is let go a frame later, once the scroller has measured the
+ * rows' removal with the row still held; let go in the same frame, the
+ * removal would pull it up by their height.
  */
-function usePinnedRow(turn: Turn, isFolded: boolean): string | undefined {
+function usePinnedRow(
+  turn: Turn,
+  isFolded: boolean,
+): { onFoldClosed: () => void; pinnedRow: string | undefined } {
   const [hasSeenWork] = useState(!isFolded);
   const [hasFolded, setHasFolded] = useState(false);
-  useEffect(() => {
-    if (!isFolded) {
-      return;
+  const letGo = useRef(0);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(letGo.current);
+    },
+    [],
+  );
+  const onFoldClosed = () => {
+    if (isFolded) {
+      cancelAnimationFrame(letGo.current);
+      letGo.current = requestAnimationFrame(() => {
+        setHasFolded(true);
+      });
     }
-    const timer = window.setTimeout(() => {
-      setHasFolded(true);
-    }, FOLD_SETTLED_MS);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [isFolded]);
+  };
   const { endedAt, foldedRowIds, rows } = turn;
   if (
     !hasSeenWork ||
@@ -690,11 +704,15 @@ function usePinnedRow(turn: Turn, isFolded: boolean): string | undefined {
     endedAt === undefined ||
     foldedRowIds.size === 0
   ) {
-    return undefined;
+    return { onFoldClosed, pinnedRow: undefined };
   }
   const lastFolded = rows.findLastIndex((row) => foldedRowIds.has(row.id));
-  return rows.slice(lastFolded + 1).find((row) => !foldedRowIds.has(row.id))
-    ?.id;
+  return {
+    onFoldClosed,
+    pinnedRow: rows
+      .slice(lastFolded + 1)
+      .find((row) => !foldedRowIds.has(row.id))?.id,
+  };
 }
 
 /** Whether the turn is folded now, turning so when its wait for a summary runs out. */

@@ -103,6 +103,10 @@ The Windows test host's main log since November 20, six launches on 3.0.x: 37 st
 - **Settings writes.** 5 stalls in electron-store's synchronous write and `closeSync`, up to 2.6 s, all within about two minutes after the December 1 update. Measured outside that window, the same write takes 0.3 to 4 ms. Not changed: likely the disk was busy with the same post-update scans.
 - **Launch after an update with no stack** (13), one activity insert (1), one filter-engine load already fixed in 3.0.8 (1), and one 130 s stall that was the computer asleep.
 
+## Known and not fixed
+
+- **The foreground check as a chat finishes, on Windows.** `windowsForegroundProcessId` in `apps/studio/src/electron-main/windows/app-in-front.ts` starts PowerShell from the main thread each time a chat settles or a task's card needs a notification while an app window looks focused. A problem report from a team Windows machine on 3.0.8 had main stall 1,035 ms with the stack `windowsForegroundProcessId < isAppInFront < showNotification`, right after an update, so a scan of the newly installed binaries is likely part of it. Starting the program from the worker `packages/workspace/src/lib/program-runner.ts` uses, as setup's runs do, takes the start off the main thread.
+
 ## Next check
 
 On the laptop, after a week on a beta carrying the held-time commit: expect a handful of stalls a week, none of minutes. Many long stalls clustered on dark wakes would mean holds the watchdog does not see (under 2 s each, or a watchdog that failed to start: look for `Could not start the freeze watchdog`).

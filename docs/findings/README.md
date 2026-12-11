@@ -12,6 +12,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 
 - [A chat whose conversion is refused reads as empty, and nobody is told](a-chat-whose-conversion-is-refused-reads-as-empty.md): half closed.
 - [A converted message is the read of its row, not the row](a-converted-message-is-the-read-not-the-row.md): open, and measured as costing nothing on the install this converter exists for.
+- [A draft names another computer's file by its path](a-draft-names-another-computers-file-by-its-path.md): open, low impact, checked 2026-12-11.
 - [A drag area under a screen still takes the press](a-drag-area-under-a-screen-still-takes-the-press.md): fixed for inert content by a rule in `globals.css`, and `drag-audit.mjs` finds any other case.
 - [A driven chord opens the About panel](a-driven-chord-opens-the-about-panel.md): fixed on both paths (drive skill and guest relay d91dd7a74), checked 2026-10-02.
 - [A fetch that succeeds and returns no content](a-fetch-that-succeeds-and-returns-no-content.md): open.

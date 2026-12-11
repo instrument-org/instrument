@@ -2753,6 +2753,13 @@ function tempBeside(file: string): string {
 }
 
 /**
+ * Windows flushes only a descriptor open for writing. Read from the OS this
+ * runs on when the module loads, so a test standing in for another
+ * platform still flushes the way this one can.
+ */
+const FLUSH_NEEDS_WRITE = process.platform === "win32";
+
+/**
  * Flushes a file's bytes to disk: done before a copy takes its name, or a
  * position says it was copied, so neither stands for bytes a power loss
  * took. Opened for writing, which Windows needs to flush.
@@ -2760,13 +2767,10 @@ function tempBeside(file: string): string {
 async function syncFile(file: string): Promise<void> {
   // The copy keeps its source's mode, which can be read-only (a git
   // object, a locked file). Elsewhere a read-only descriptor flushes.
-  if (process.platform === "win32") {
+  if (FLUSH_NEEDS_WRITE) {
     await fs.promises.chmod(file, 0o666);
   }
-  const handle = await fs.promises.open(
-    file,
-    process.platform === "win32" ? "r+" : "r",
-  );
+  const handle = await fs.promises.open(file, FLUSH_NEEDS_WRITE ? "r+" : "r");
   try {
     await handle.sync();
   } finally {

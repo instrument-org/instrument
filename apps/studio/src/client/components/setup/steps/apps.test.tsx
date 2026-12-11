@@ -78,6 +78,7 @@ const chatgpt = entry("chatgpt", "ChatGPT", "ai", 3);
 const linear = entry("linear", "Linear", "tasks", 4);
 const notes = entry("apple-notes", "Notes", "notes", 5);
 const figma = entry("figma", "Figma", "design", 6);
+const slack = entry("slack", "Slack", "mail", 7);
 
 function step() {
   const props = {
@@ -97,12 +98,12 @@ const tile = (name: string) => screen.findByRole("checkbox", { name });
 beforeEach(() => {
   served.added = [];
   served.apps = [];
-  served.catalog = [gmail, notion, chatgpt, linear, notes, figma];
+  served.catalog = [gmail, notion, chatgpt, linear, notes, figma, slack];
   served.onThisMac = [];
 });
 
 describe("AppsStep", () => {
-  it("offers Popular, leaving out the AIs and the apps the workspace has", async () => {
+  it("offers the popular apps in their order, leaving out the apps the workspace has", async () => {
     served.apps = [
       {
         name: "Figma",
@@ -113,30 +114,23 @@ describe("AppsStep", () => {
       },
     ];
     step();
-    await tile("Gmail");
+    await tile("Slack");
     expect(
       screen.getAllByRole("checkbox").map((one) => one.textContent),
-    ).toEqual(["Gmail", "Notion", "Linear", "Notes"]);
+    ).toEqual(["Slack", "Notion", "Linear"]);
   });
 
   it("puts the apps found on this computer first, and not again under Popular", async () => {
-    served.onThisMac = [{ slug: "apple-notes" }, { slug: "chatgpt" }];
+    served.onThisMac = [
+      { slug: "apple-notes" },
+      { slug: "chatgpt" },
+      { slug: "slack" },
+    ];
     step();
     await screen.findByText(/^On this /);
     expect(
       screen.getAllByRole("checkbox").map((one) => one.textContent),
-    ).toEqual(["Notes", "Gmail", "Notion", "Linear", "Figma"]);
-  });
-
-  it("shows a category's apps, keeping picks made under another", async () => {
-    step();
-    fireEvent.click(await tile("Gmail"));
-    fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
-    expect(
-      screen.getAllByRole("checkbox").map((one) => one.textContent),
-    ).toEqual(["Linear"]);
-    fireEvent.click(screen.getByRole("button", { name: "Popular" }));
-    expect((await tile("Gmail")).getAttribute("aria-checked")).toBe("true");
+    ).toEqual(["Notes", "Slack", "Notion", "Figma", "Linear"]);
   });
 
   it("shows only results while searching", async () => {
@@ -152,20 +146,24 @@ describe("AppsStep", () => {
       ).toEqual(["Linear"]);
     });
     expect(screen.queryByText(/^On this /)).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search apps" }), {
+      target: { value: "chatgpt" },
+    });
+    await screen.findByText(/No results/);
   });
 
   it("skips with nothing picked, and continues with the picks counted", async () => {
     const props = step();
     expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull();
     fireEvent.click(await tile("Notion"));
-    fireEvent.click(await tile("Gmail"));
+    fireEvent.click(await tile("Slack"));
     fireEvent.click(
       screen.getByRole("button", { name: "Continue with 2 apps" }),
     );
     await waitFor(() => {
       expect(props.onContinue).toHaveBeenCalled();
     });
-    expect(served.added).toEqual([["notion", "gmail"]]);
+    expect(served.added).toEqual([["notion", "slack"]]);
   });
 
   it("skips without putting anything aside", async () => {

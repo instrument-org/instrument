@@ -11,6 +11,7 @@ import { useAtom } from "jotai";
 import { SetupPageSwitch } from "./kit/setup-page-switch";
 
 import { SETUP_PAGES } from "./step-pages";
+import { useWarmAppsStep } from "./steps/apps";
 import {
   heldSetupStepAtom,
   useFinishSetup,
@@ -37,6 +38,11 @@ export function SetupHost() {
   const finish = useFinishSetup();
   const isReduced = useReducedMotion() ?? false;
   const isNewStepOnly = held?.isNewStepOnly ?? state?.isNewStepOnly ?? false;
+  useWarmAppsStep(
+    step !== null &&
+      state?.facts.hasWorkspace === true &&
+      SETUP_STEPS.indexOf(step) < SETUP_STEPS.indexOf("apps"),
+  );
 
   return (
     <AnimatePresence>

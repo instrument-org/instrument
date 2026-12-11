@@ -74,6 +74,15 @@ vi.mock("@/client/rpc/client", () => {
   });
   return {
     rpcClient: {
+      apps: {
+        live: { catalog: live("catalog"), list: live("apps") },
+        onThisMac: {
+          queryOptions: () => ({
+            queryFn: () => new Promise(() => {}),
+            queryKey: ["onThisMac"],
+          }),
+        },
+      },
       preferences: { live: { get: live("preferences", {}) } },
       setup: {
         answer: mutation(rpc.answer),

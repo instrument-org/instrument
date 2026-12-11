@@ -28,6 +28,7 @@ import {
   type RailBounds,
   StudioSidebarRail,
 } from "@/client/components/studio-sidebar-rail";
+import { buttonVariants } from "@/client/components/ui/button";
 import { contextMenuComponents } from "@/client/components/ui/menu-components";
 import {
   Tooltip,
@@ -843,8 +844,8 @@ function AppsSection({
 
 /**
  * The services picked in setup and not set up yet, as one row: how many
- * there are, then a few of their icons at its end. It opens the Apps page's
- * Ready to set up, where they come first.
+ * there are, then a few of their icons at its end, drawn as a secondary
+ * button. It opens the Apps page's Ready to set up, where they come first.
  */
 function ToSetUpRow({
   openAppsPage,
@@ -857,7 +858,12 @@ function ToSetUpRow({
   return (
     <button
       aria-label={label}
-      className={cn(ROW, "mt-0.5")}
+      className={buttonVariants({
+        className:
+          "mt-0.5 h-8 w-full cursor-default justify-start gap-2 px-2 text-left text-[13px] font-normal",
+        size: "sm",
+        variant: "secondary",
+      })}
       {...bookmarkClicks(`${APPS_HREF}?show=ready`, openAppsPage)}
       type="button"
     >

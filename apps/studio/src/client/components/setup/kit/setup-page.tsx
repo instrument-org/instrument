@@ -18,7 +18,9 @@ import {
  * `SetupPageSwitch` the body slides in and out as setup moves, all but a
  * picture the page before shared, which moves itself. In a dialog
  * (`fit="dialog"`) the page leaves out the window's band and takes the
- * dialog's narrower gutters.
+ * dialog's narrower gutters. With `scrolls="content"` the title stays put
+ * and the page's content scrolls itself: the content is then a column that
+ * fills what is left, and scrolls a part of it of its own.
  */
 export function SetupPage({
   align = "top",
@@ -27,6 +29,7 @@ export function SetupPage({
   fit = "window",
   footer,
   hero,
+  scrolls = "page",
   subtitle,
   title,
 }: {
@@ -40,6 +43,8 @@ export function SetupPage({
   footer?: ReactNode;
   /** What sits over the title: an illustration, the app icon, a brand tile. */
   hero?: ReactNode;
+  /** What scrolls when the page is taller than the window: all of it, or only its content. */
+  scrolls?: "content" | "page";
   subtitle?: ReactNode;
   title: ReactNode;
 }) {
@@ -59,7 +64,10 @@ export function SetupPage({
     <div className="flex min-h-0 flex-1 flex-col">
       <div
         className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y",
+          "flex min-h-0 flex-1 flex-col",
+          scrolls === "page"
+            ? "overflow-y-auto scroll-fade-y"
+            : "overflow-hidden",
           fit === "dialog" ? "px-10" : "px-17",
         )}
         {...(heroMorph ? {} : moves)}
@@ -70,7 +78,8 @@ export function SetupPage({
         )}
         <div
           className={cn(
-            "flex flex-1 shrink-0 flex-col items-center",
+            "flex flex-1 flex-col items-center",
+            scrolls === "page" ? "shrink-0" : "min-h-0",
             fit === "dialog" ? "pt-12 pb-4" : "pb-6",
             align === "center"
               ? "justify-center-safe"

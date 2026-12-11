@@ -9,8 +9,13 @@ import { AppsStep } from "./apps";
 const served = vi.hoisted(() => ({
   added: [] as string[][],
   apps: [] as unknown[],
+  canMean: false,
   catalog: [] as unknown[],
+  meant: [] as unknown[],
   onThisMac: [] as { icon?: string; slug: string }[],
+}));
+vi.mock("@/client/hooks/use-decision", () => ({
+  useDecisionModelAvailable: () => served.canMean,
 }));
 vi.mock("@/client/rpc/client", () => {
   const live = (key: string, read: () => unknown) => ({
@@ -26,6 +31,19 @@ vi.mock("@/client/rpc/client", () => {
               served.added.push(services);
               return Promise.resolve();
             },
+          }),
+        },
+        catalogByMeaning: {
+          queryOptions: ({
+            enabled,
+            input,
+          }: {
+            enabled: boolean;
+            input: { query: string };
+          }) => ({
+            enabled,
+            queryFn: () => served.meant,
+            queryKey: ["catalogByMeaning", input.query],
           }),
         },
         live: {
@@ -94,16 +112,25 @@ function step() {
 }
 
 const tile = (name: string) => screen.findByRole("checkbox", { name });
+const tiles = () =>
+  screen.getAllByRole("checkbox").map((one) => one.textContent);
+const search = (words: string) => {
+  fireEvent.change(screen.getByRole("textbox", { name: "Search apps" }), {
+    target: { value: words },
+  });
+};
 
 beforeEach(() => {
   served.added = [];
   served.apps = [];
+  served.canMean = false;
+  served.meant = [];
   served.catalog = [gmail, notion, chatgpt, linear, notes, figma, slack];
   served.onThisMac = [];
 });
 
 describe("AppsStep", () => {
-  it("offers the popular apps in their order, leaving out the apps the workspace has", async () => {
+  it("offers the popular apps first, then the rest, leaving out the AIs and the apps the workspace has", async () => {
     served.apps = [
       {
         name: "Figma",
@@ -115,9 +142,7 @@ describe("AppsStep", () => {
     ];
     step();
     await tile("Slack");
-    expect(
-      screen.getAllByRole("checkbox").map((one) => one.textContent),
-    ).toEqual(["Slack", "Notion", "Linear"]);
+    expect(tiles()).toEqual(["Slack", "Notion", "Gmail", "Linear", "Notes"]);
   });
 
   it("puts the apps found on this computer first, and not again under Popular", async () => {
@@ -128,28 +153,72 @@ describe("AppsStep", () => {
     ];
     step();
     await screen.findByText(/^On this /);
-    expect(
-      screen.getAllByRole("checkbox").map((one) => one.textContent),
-    ).toEqual(["Notes", "Slack", "Notion", "Figma", "Linear"]);
+    expect(tiles()).toEqual([
+      "Notes",
+      "Slack",
+      "Notion",
+      "Gmail",
+      "Figma",
+      "Linear",
+    ]);
+  });
+
+  it("shows a category's apps by its chip, keeping picks made under another", async () => {
+    step();
+    fireEvent.click(await tile("Gmail"));
+    fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
+    expect(tiles()).toEqual(["Linear"]);
+    fireEvent.click(screen.getByRole("button", { name: "Popular" }));
+    expect((await tile("Gmail")).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("adds rows with More apps until every app shows", async () => {
+    served.catalog = Array.from({ length: 30 }, (_, index) =>
+      entry(`app-${index}`, `App ${index}`, "notes", index),
+    );
+    step();
+    await tile("App 0");
+    expect(tiles()).toHaveLength(16);
+    fireEvent.click(screen.getByRole("button", { name: "More apps" }));
+    expect(tiles()).toHaveLength(24);
+    fireEvent.click(screen.getByRole("button", { name: "More apps" }));
+    expect(tiles()).toHaveLength(30);
+    expect(screen.queryByRole("button", { name: "More apps" })).toBeNull();
   });
 
   it("shows only results while searching", async () => {
     served.onThisMac = [{ slug: "apple-notes" }];
     step();
     await tile("Notes");
-    fireEvent.change(screen.getByRole("textbox", { name: "Search apps" }), {
-      target: { value: "lin" },
-    });
+    search("lin");
     await waitFor(() => {
-      expect(
-        screen.getAllByRole("checkbox").map((one) => one.textContent),
-      ).toEqual(["Linear"]);
+      expect(tiles()).toEqual(["Linear"]);
     });
     expect(screen.queryByText(/^On this /)).toBeNull();
-    fireEvent.change(screen.getByRole("textbox", { name: "Search apps" }), {
-      target: { value: "chatgpt" },
-    });
-    await screen.findByText(/No results/);
+  });
+
+  it("asks what a search means when no name matches, leaving out an AI", async () => {
+    served.canMean = true;
+    served.meant = [chatgpt, linear];
+    step();
+    await tile("Slack");
+    search("todo list");
+    await screen.findByText("Related");
+    expect(tiles()).toEqual(["Linear"]);
+  });
+
+  it("says nothing was found and clears the search", async () => {
+    served.canMean = true;
+    step();
+    await tile("Slack");
+    search("zebra");
+    await screen.findByText("No results for “zebra”");
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(
+      screen.getByRole<HTMLInputElement>("textbox", { name: "Search apps" })
+        .value,
+    ).toBe("");
+    await tile("Slack");
   });
 
   it("skips with nothing picked, and continues with the picks counted", async () => {

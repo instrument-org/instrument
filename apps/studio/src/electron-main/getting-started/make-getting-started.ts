@@ -24,9 +24,16 @@ import {
   type SyncedStore,
   updateProject,
 } from "@instrument-org/workspace/electron";
+import { app as electronApp } from "electron";
+import path from "node:path";
 import { ulid } from "ulid";
 
-import { GETTING_STARTED } from "./content";
+import { GETTING_STARTED, type GettingStartedGroup } from "./content";
+import {
+  GETTING_STARTED_DEMOS,
+  gettingStartedPagesDir,
+  placeDemos,
+} from "./demos";
 import { groupsForPicks } from "./groups-for-picks";
 import {
   type GettingStartedMade,
@@ -54,6 +61,12 @@ let isNew = false;
 let store: Promise<SyncedStore> | undefined;
 /** The work under way, one run after another, so two never make two sets. */
 let running: Promise<void> = Promise.resolve();
+
+/** `pages/` in the source tree, from the built main process in `out/main`. */
+const UNPACKAGED_PAGES_DIR = path.resolve(
+  import.meta.dirname,
+  "../../src/electron-main/getting-started/pages",
+);
 
 /**
  * Starts watching for the moment to make Getting started, once the workspace
@@ -86,12 +99,17 @@ export function gettingStartedAfterSetup(): void {
 
 /**
  * Makes Getting started again from the content file, for development: takes
- * back the groups and the unsent drafts it made last time, and reuses its
- * project where that is still in use. Running it twice leaves one set.
+ * back the groups and the unsent drafts it made last time, reuses its
+ * project where that is still in use, and copies the demos' files over
+ * their copies. Running it twice leaves one set.
  */
 export function makeGettingStartedAgain(): Promise<void> {
   return inTurn(async (synced) => {
-    await make(synced, { previous: gettingStartedMade(synced), show: true });
+    await make(synced, {
+      previous: gettingStartedMade(synced),
+      refresh: true,
+      show: true,
+    });
   });
 }
 
@@ -108,7 +126,7 @@ function makeWhenDue() {
     if (isGettingStartedMade(synced)) {
       return;
     }
-    await make(synced, { previous: undefined, show: isNew });
+    await make(synced, { previous: undefined, refresh: false, show: isNew });
   }).catch((error: unknown) => {
     // Left for the next launch, or the next time setup moves.
     logger.warn("Getting started: not made", error);
@@ -147,17 +165,20 @@ async function make(
   synced: SyncedStore,
   {
     previous,
+    refresh,
     show,
-  }: { previous: GettingStartedMade | undefined; show: boolean },
+  }: {
+    previous: GettingStartedMade | undefined;
+    /** Copy the demos' files over their copies, as Make again does. */
+    refresh: boolean;
+    show: boolean;
+  },
 ): Promise<void> {
   const groups = groupsForPicks({
     connected: await connectedServices(),
     toSetUp: await listServicesToSetUp(),
   });
-  const project = await projectFor(
-    previous?.project,
-    groups.map((group) => group.name),
-  );
+  const project = await projectFor(previous?.project, groups, refresh);
   changeProjectWells(projectWellCommand("pin", { id: project }));
   const replacing = previous?.drafts ?? [];
   await loadedDrafts();
@@ -220,21 +241,24 @@ export function takeBackReplacedDrafts(replacing: readonly string[]): void {
 /**
  * The project's id: the one made last time where it is still there, back in
  * use if it was deleted, its instructions written again; else a new one with
- * its instructions. A project of the person's own already called that is
- * used as it is, its `AGENTS.md` left alone, and so is one they deleted,
- * which comes back.
+ * its instructions. Either way its folder gets the demos' files. A project of
+ * the person's own already called that is used as it is, its folder and
+ * `AGENTS.md` left alone, and so is one they deleted, which comes back.
  */
 async function projectFor(
   previous: string | undefined,
-  groups: readonly string[],
+  groups: readonly GettingStartedGroup[],
+  refresh: boolean,
 ): Promise<string> {
-  const instructions = GETTING_STARTED.instructions(groups);
   const projects = await listProjects();
   const kept = projects.find(
     (project) => project.id === previous && project.aliasOf === undefined,
   );
   if (kept !== undefined) {
-    await updateProject(kept.id, { instructions, retired: false });
+    await updateProject(kept.id, {
+      instructions: await placeAndInstruct(kept.folder, groups, refresh),
+      retired: false,
+    });
     return kept.id;
   }
   const isNamed = projects.some(
@@ -244,10 +268,52 @@ async function projectFor(
   const created = await createProject({
     color: GETTING_STARTED.color,
     icon: GETTING_STARTED.icon,
-    ...(isNamed ? {} : { instructions }),
     name: GETTING_STARTED.name,
   });
+  if (!isNamed) {
+    const { folder } =
+      (await listProjects()).find((project) => project.id === created.id) ??
+      created;
+    await updateProject(created.id, {
+      instructions: await placeAndInstruct(folder, groups, refresh),
+    });
+  }
   return created.id;
+}
+
+/**
+ * Copies the groups' demos into the project's folder on this computer and
+ * gives back its `AGENTS.md`, naming each demo's steps by full path there.
+ */
+async function placeAndInstruct(
+  folder: string | undefined,
+  groups: readonly GettingStartedGroup[],
+  refresh: boolean,
+): Promise<string> {
+  const demos = groups.flatMap((group) => group.demo ?? []);
+  if (folder !== undefined) {
+    await placeDemos({
+      demos,
+      pagesDir: gettingStartedPagesDir({
+        isPackaged: electronApp.isPackaged,
+        resourcesPath: process.resourcesPath,
+        unpackaged: UNPACKAGED_PAGES_DIR,
+      }),
+      projectDir: folder,
+      refresh,
+    }).catch((error: unknown) => {
+      // The groups are still worth making; a demo short of its files says so in its chat.
+      logger.warn("Getting started: demos not placed", error);
+    });
+  }
+  return GETTING_STARTED.instructions(
+    groups.map(({ demo, name }) => ({
+      name,
+      ...(demo === undefined || folder === undefined
+        ? {}
+        : { steps: path.join(folder, GETTING_STARTED_DEMOS[demo].steps) }),
+    })),
+  );
 }
 
 /** The directory services of the workspace's apps that connected, on any computer. */

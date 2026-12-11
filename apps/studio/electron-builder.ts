@@ -208,6 +208,18 @@ const config: Configuration = {
       from: "../../packages/directory/directory-icons",
       to: PACKAGED_RESOURCES.directoryIcons,
     },
+    // The demos Getting started copies into its project's folder
+    // (getting-started/demos.ts), without what only makes or checks them.
+    {
+      filter: [
+        "**/*",
+        "!**/*.test.ts",
+        "!shoebox/make-files.py",
+        "!shoebox/answer-key.json",
+      ],
+      from: "src/electron-main/getting-started/pages",
+      to: PACKAGED_RESOURCES.gettingStartedPages,
+    },
   ],
   files: [
     "out/**/*",

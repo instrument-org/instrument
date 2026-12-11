@@ -7,13 +7,18 @@
  * group with `when: "toSetUp"` is made only while this computer's To set up
  * list has something on it. Of the groups with `services`, only the first
  * whose services meet a pick or a connected app is made (directory slugs,
- * as in `packages/directory/services/`); none, and none of them is. At most
- * four groups are made.
+ * as in `packages/directory/services/`); none, and none of them is. A group
+ * with a `demo` puts that demo's files in the project's folder
+ * (`demos.ts`), and `AGENTS.md` points its chats at the demo's steps.
  */
 
 import { PROJECT_COLOR_HEXES } from "@instrument-org/shared/project-marks";
 
+import { type GettingStartedDemo } from "./demos";
+
 export interface GettingStartedGroup {
+  /** The demo its chat works through, placed in the project's folder. */
+  demo?: GettingStartedDemo;
   /** The tab group's name in the sidebar. */
   name: string;
   /** Made only when one of these services was picked or is connected; the first such group wins. */
@@ -33,6 +38,11 @@ export const GETTING_STARTED = {
       when: "toSetUp",
       words:
         "Set up my apps, then show me one thing you can do with each that I’d never think to ask.",
+    },
+    {
+      demo: "instrument-tour",
+      name: "A tour of Instrument",
+      words: "Show me around Instrument.",
     },
     {
       name: "What needs a reply today",
@@ -59,6 +69,23 @@ export const GETTING_STARTED = {
         "Dig up the to-dos I wrote in my notes and never finished, stalest first.",
     },
     {
+      demo: "browser-gym",
+      name: "Watch me use a browser",
+      words: "Take the Browser Gym for a spin while I watch.",
+    },
+    {
+      demo: "several-at-once",
+      name: "Three dogs, side by side",
+      words:
+        "I’m not getting a dog. But if I were, which three breeds would be happiest in a small apartment? Look into all three at once and lay them out side by side.",
+    },
+    {
+      demo: "shoebox",
+      name: "The shoebox",
+      words:
+        "My Shoebox folder is a month of receipts I swore I’d deal with. Sort it out and show me where the money went. Be gentle.",
+    },
+    {
       name: "Make a page",
       words:
         "Make me a page for a perfect weekend somewhere I’ve never been, with photos, a map and a plan for each day.",
@@ -68,25 +95,34 @@ export const GETTING_STARTED = {
       words:
         "Tidy my Downloads folder, and tell me about the oldest thing in there I forgot about.",
     },
+    {
+      demo: "set-me-up",
+      name: "Set me up",
+      words:
+        "Interview me and set Instrument up for my actual life. Keep it quick, I have things to do.",
+    },
   ],
   /** A Phosphor icon from the projects' set (`project-marks.ts`). */
   icon: "compass",
   /**
-   * Written as the project's `AGENTS.md`, from the names of the groups
-   * made; the agent reads it in every chat filed here.
+   * Written as the project's `AGENTS.md`, from the groups made: each one's
+   * name, and for a demo the full path of its steps on this computer.
    */
-  instructions: (groups: readonly string[]) =>
+  instructions: (groups: readonly { name: string; steps?: string }[]) =>
     `This project is for trying Instrument.
 
 Pages made here use images, color and a real layout, never a plain text page.
 
-When a chat here finishes, suggest one of the other tab groups in this project by name: ${groups.map((name) => `"${name}"`).join(", ")}.
+Some tab groups here are demos with their own steps. When a chat asks for one, or works on its files, your first call is read_file on its steps, before you say anything; then follow them:
+${groups.flatMap(({ name, steps }) => (steps === undefined ? [] : [`- “${name}”: ${steps}`])).join("\n")}
+
+When a chat here finishes, suggest one of the other tab groups in this project by name: ${groups.map(({ name }) => `"${name}"`).join(", ")}.
 `,
   name: "Getting started",
 } as const satisfies {
   color: string;
   groups: readonly GettingStartedGroup[];
   icon: string;
-  instructions: (groups: readonly string[]) => string;
+  instructions: (groups: readonly { name: string; steps?: string }[]) => string;
   name: string;
 };

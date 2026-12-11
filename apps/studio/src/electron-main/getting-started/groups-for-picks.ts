@@ -1,7 +1,7 @@
 import { GETTING_STARTED, type GettingStartedGroup } from "./content";
 
 /** How many groups Getting started makes at most. */
-const MOST_GROUPS = 4;
+const MOST_GROUPS = 9;
 
 /**
  * The Getting started groups, in the order the content file gives them, for

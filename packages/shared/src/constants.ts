@@ -213,6 +213,8 @@ export const PACKAGED_RESOURCES = {
   directoryIcons: "directory-icons",
   /** The Mac bridge's binaries (`MAC_BRIDGE_FILES`). */
   bin: "bin",
+  /** The demos Getting started copies into its project's folder, from Studio's `getting-started/pages`. */
+  gettingStartedPages: "getting-started-pages",
 } as const;
 
 /**

@@ -7,13 +7,19 @@ import {
   type BookmarksSnapshot,
 } from "@/shared/bookmarks";
 import {
+  addressOnThisComputer,
+  type ComputerPlaces,
   type DeviceId,
   openSyncedStore,
+  readOtherDevicePlaces,
+  runningDevicesFolder,
   storeFolders,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { BrowserWindow, ipcMain } from "electron";
+import os from "node:os";
 import path from "node:path";
+import { isEqual } from "radashi";
 
 import { logger } from "../lib/electron-logger";
 import { createBookmarkStore, importBookmarksFile } from "./bookmark-store";
@@ -33,6 +39,56 @@ const mainListeners = new Set<Parameters<typeof watchBookmarks>[0]>();
 /** The number of main's own last batch, which it sends as a window does. */
 let mainSeq = 0;
 
+/**
+ * Where this computer and the workspace's others keep their home folder and
+ * the workspace, which a bookmark to a file another computer kept is read
+ * through.
+ */
+let places: { here: ComputerPlaces; others: ComputerPlaces[] } = {
+  here: {},
+  others: [],
+};
+
+/**
+ * The bookmarks as this computer opens them: one to a file another computer
+ * kept is at the address of the same file here (`addressOnThisComputer`),
+ * so it opens, and the star shows on that file. What is stored stays as the
+ * computer that kept it wrote it.
+ */
+function onThisComputer(snapshot: BookmarksSnapshot): BookmarksSnapshot {
+  return places.others.length === 0
+    ? snapshot
+    : {
+        ...snapshot,
+        bookmarks: snapshot.bookmarks.map((bookmark) => {
+          const url = addressOnThisComputer(bookmark.url, places);
+          return url === bookmark.url ? bookmark : { ...bookmark, url };
+        }),
+      };
+}
+
+/**
+ * Reads the other computers' places again, and tells the windows again when
+ * they changed, as when a computer new to the workspace kept bookmarks.
+ */
+async function readPlaces(device: DeviceId, rootDir: string): Promise<void> {
+  const others = [
+    ...(
+      await readOtherDevicePlaces({
+        device,
+        devicesDir: runningDevicesFolder().devicesDir,
+      })
+    ).values(),
+  ];
+  const read = { here: { home: os.homedir(), workspace: rootDir }, others };
+  if (!isEqual(read, places)) {
+    places = read;
+    if (store) {
+      tellWindows(store.snapshot());
+    }
+  }
+}
+
 /** What a window loading before the workspace opens reads. */
 const NO_BOOKMARKS: BookmarksSnapshot = {
   acks: {},
@@ -50,7 +106,7 @@ const NO_BOOKMARKS: BookmarksSnapshot = {
  */
 export function serveBookmarks(): void {
   ipcMain.on(BOOKMARKS_CHANNEL.load, (event) => {
-    event.returnValue = store?.snapshot() ?? NO_BOOKMARKS;
+    event.returnValue = store ? onThisComputer(store.snapshot()) : NO_BOOKMARKS;
   });
   ipcMain.handle(BOOKMARKS_CHANNEL.apply, async (_event, batch: unknown) => {
     if (!isOpBatch<BookmarkOp>(batch)) {
@@ -104,7 +160,20 @@ async function open(device: DeviceId): Promise<void> {
       logger.warn("Bookmarks: could not read another device's changes", error);
     },
   });
-  const opened = createBookmarkStore({ onChange: tellWindows, store: synced });
+  await readPlaces(device, rootDir).catch((error: unknown) => {
+    logger.warn(
+      "Bookmarks: could not read the other computers' folders",
+      error,
+    );
+  });
+  const opened = createBookmarkStore({
+    onChange: (snapshot) => {
+      tellWindows(snapshot);
+      // A computer new to the workspace may be what changed them.
+      void readPlaces(device, rootDir).catch(() => undefined);
+    },
+    store: synced,
+  });
   try {
     const imported = await importBookmarksFile(
       path.join(layout.dataDir, "bookmarks.json"),
@@ -123,7 +192,8 @@ async function open(device: DeviceId): Promise<void> {
   tellWindows(opened.snapshot());
 }
 
-function tellWindows(snapshot: BookmarksSnapshot) {
+function tellWindows(stored: BookmarksSnapshot) {
+  const snapshot = onThisComputer(stored);
   for (const listener of mainListeners) {
     listener(snapshot, (id) => store?.changedAt(id));
   }
@@ -146,7 +216,7 @@ export async function readBookmarks(): Promise<{
   if (!store) {
     throw new Error("Bookmarks are not available yet");
   }
-  const { bookmarks, folders } = store.snapshot();
+  const { bookmarks, folders } = onThisComputer(store.snapshot());
   return { bookmarks: { bookmarks, folders }, changedAt: store.changedAt };
 }
 

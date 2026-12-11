@@ -13,9 +13,10 @@ import { DEVICE_ID_PATTERN, type DeviceId } from "./device-id";
  * What a device says about itself to every other reader of the workspace,
  * in `.instrument/devices/<device>/device.json`, written by that device
  * alone: the name a person knows the computer by and its platform, so a
- * record's device id can be shown as "Alex's MacBook Pro", and when it last
+ * record's device id can be shown as "Alex's MacBook Pro", when it last
  * ran the app, to within a week, so a reader can set aside a computer no
- * longer in use.
+ * longer in use, and where it keeps its home folder and the workspace, so a
+ * path it wrote is read where the same place is on another (`device-places.ts`).
  *
  * A device stands for a person. Devices whose files name no `person` are
  * all the workspace's owner, which is every device today. A service that
@@ -29,6 +30,8 @@ import { DEVICE_ID_PATTERN, type DeviceId } from "./device-id";
 export const DEVICE_FILE_NAME = "device.json";
 
 const DeviceFileSchema = z.object({
+  /** The computer's home folder, as a host path; none from a build before this field. */
+  home: z.string().optional(),
   /** The computer's own name, as its system shows it. */
   name: z.string().min(1),
   /** `process.platform` of the computer the device runs on. */
@@ -38,6 +41,8 @@ const DeviceFileSchema = z.object({
    * none from a build before this field, or from the phone.
    */
   seenAt: z.string().optional(),
+  /** The workspace's folder on the computer, as a host path; none from a build before this field. */
+  workspace: z.string().optional(),
 });
 
 export type DeviceFile = z.output<typeof DeviceFileSchema>;
@@ -69,6 +74,8 @@ export async function writeDeviceFile({
         typeof current.seenAt === "string" ? Date.parse(current.seenAt) : NaN;
       return current.name === file.name &&
         current.platform === file.platform &&
+        current.home === file.home &&
+        current.workspace === file.workspace &&
         now.getTime() - seenAt < SEEN_REFRESH_MS
         ? undefined
         : { ...file, seenAt: now.toISOString() };

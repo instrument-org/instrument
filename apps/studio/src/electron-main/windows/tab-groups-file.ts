@@ -21,17 +21,21 @@ import {
   TabGroupsFileSchema,
 } from "@/shared/tab-groups-file";
 import {
+  addressOnThisComputer,
+  type ComputerPlaces,
   type DeviceId,
   DeviceIdSchema,
-  readDeviceName,
+  readDeviceFile,
   runningDevicesFolder,
 } from "@instrument-org/workspace/electron";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { isEqual } from "radashi";
 import { z } from "zod";
 
 import { createScopedLogger } from "../lib/electron-logger";
+import { getWorkspaceFolder } from "../lib/get-workspace-folder";
 
 const log = createScopedLogger("tabGroupsFile");
 
@@ -226,6 +230,43 @@ export function writeTabGroupsFileNow(): void {
   writeNow?.();
 }
 
+/** The query values of a screen's route that name a file or folder. */
+const PATH_PARAMS = ["file", "path", "root"];
+
+/**
+ * A group another computer listed, its files and folders named where the
+ * same places are on this computer (`addressOnThisComputer`): a page's
+ * `file://` address, and the paths in a screen's route.
+ */
+function groupOnThisComputer(
+  group: FileGroup,
+  places: { here: ComputerPlaces; others: ComputerPlaces[] },
+): FileGroup {
+  const tabOf = (tab: FileTab): FileTab => {
+    if (tab.kind === "page") {
+      return { ...tab, url: addressOnThisComputer(tab.url, places) };
+    }
+    const href = new URL(tab.href, "instrument://app");
+    let isMoved = false;
+    for (const param of PATH_PARAMS) {
+      const value = href.searchParams.get(param);
+      const moved =
+        value === null ? null : addressOnThisComputer(value, places);
+      if (moved !== value && moved !== null) {
+        href.searchParams.set(param, moved);
+        isMoved = true;
+      }
+    }
+    return isMoved
+      ? { ...tab, href: `${href.pathname}${href.search}${href.hash}` }
+      : tab;
+  };
+  return {
+    ...group,
+    sides: group.sides.map((side) => ({ ...side, tabs: side.tabs.map(tabOf) })),
+  };
+}
+
 /**
  * The tab groups every other computer of the workspace has open, newest list
  * first: each computer's `tab-groups.json` that reads, has a group in it and
@@ -269,10 +310,17 @@ export async function readTabGroupsOnOtherComputers(
         ) {
           return undefined;
         }
+        const device = await readDeviceFile({ device: folder, devicesDir });
+        const places = {
+          here: { home: os.homedir(), workspace: getWorkspaceFolder() },
+          others: [{ home: device?.home, workspace: device?.workspace }],
+        };
         return {
           device: folder,
-          groups: parsed.groups,
-          name: await readDeviceName({ device: folder, devicesDir }),
+          groups: parsed.groups.map((group) =>
+            groupOnThisComputer(group, places),
+          ),
+          name: device?.name,
           writtenAt,
         };
       }),

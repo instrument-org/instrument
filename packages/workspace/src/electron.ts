@@ -271,10 +271,16 @@ export {
 export {
   DEVICE_FILE_NAME,
   readComputerName,
+  readDeviceFile,
   readDeviceName,
   whenWorkspaceHasPhone,
   writeDeviceFile,
 } from "./lib/records/device-file";
+export {
+  addressOnThisComputer,
+  type ComputerPlaces,
+  readOtherDevicePlaces,
+} from "./lib/records/device-places";
 export {
   DEVICE_STATUS_FILE_NAME,
   DEVICE_STATUS_HEARTBEAT_MS,

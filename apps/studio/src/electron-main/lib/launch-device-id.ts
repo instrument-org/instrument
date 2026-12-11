@@ -9,10 +9,14 @@ import {
   runningDevicesFolder,
   writeDeviceFile,
 } from "@instrument-org/workspace/electron";
+import os from "node:os";
 import path from "node:path";
 
 import { logger } from "./electron-logger";
-import { workspaceMachineDir } from "./get-workspace-folder";
+import {
+  getWorkspaceFolder,
+  workspaceMachineDir,
+} from "./get-workspace-folder";
 import { openElsewhereBy } from "./workspaces";
 
 /**
@@ -93,7 +97,12 @@ async function describeDevice(deviceId: DeviceId): Promise<void> {
     await writeDeviceFile({
       device: deviceId,
       devicesDir,
-      file: { name: await readComputerName(), platform: process.platform },
+      file: {
+        home: os.homedir(),
+        name: await readComputerName(),
+        platform: process.platform,
+        workspace: getWorkspaceFolder(),
+      },
     });
   } catch (error) {
     logger.error(`Could not describe device ${deviceId}`, error);

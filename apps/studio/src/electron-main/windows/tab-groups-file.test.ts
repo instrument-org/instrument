@@ -1,9 +1,13 @@
 import { TAB_GROUPS_KEY, WINDOW_TABS_KEY } from "@/shared/kept-state";
-import { TAB_GROUPS_FILE_NAME } from "@/shared/tab-groups-file";
+import {
+  TAB_GROUPS_FILE_FORMAT,
+  TAB_GROUPS_FILE_NAME,
+} from "@/shared/tab-groups-file";
 import { newDeviceId } from "@instrument-org/workspace/electron";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const kept = vi.hoisted(() => ({
@@ -21,6 +25,9 @@ vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
   runningDevicesFolder: () => ({
     devicesDir: path.join(kept.dir, ".instrument", "devices"),
   }),
+}));
+vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
+  getWorkspaceFolder: () => kept.dir,
 }));
 vi.mock("@/electron-main/windows/app-window-ids", () => ({
   openAppWindowIds: () => kept.openWindows,
@@ -203,5 +210,62 @@ describe("tab-groups.json", () => {
     });
     startTabGroupsFile(HERE);
     expect(await readTabGroupsOnOtherComputers()).toEqual([]);
+  });
+
+  it("opens another computer's files where the same files are on this one", async () => {
+    const otherHome = "/Users/other-mac-user";
+    const otherWorkspace = "/Volumes/Work/Instrument";
+    fs.mkdirSync(path.join(devicesDir(), THERE), { recursive: true });
+    fs.writeFileSync(
+      path.join(devicesDir(), THERE, "device.json"),
+      JSON.stringify({
+        home: otherHome,
+        name: "MacBook Air",
+        platform: "darwin",
+        workspace: otherWorkspace,
+      }),
+    );
+    fs.writeFileSync(
+      path.join(devicesDir(), THERE, TAB_GROUPS_FILE_NAME),
+      JSON.stringify({
+        device: THERE,
+        format: TAB_GROUPS_FILE_FORMAT,
+        groups: [
+          {
+            id: "g",
+            sides: [
+              {
+                tabs: [
+                  {
+                    kind: "page",
+                    url: `file://${otherWorkspace}/Files/Missed%20messages.html`,
+                  },
+                  {
+                    href: `/files?${new URLSearchParams({ file: `${otherHome}/wireframes/a.html`, path: "", root: "~", view: "columns" }).toString()}`,
+                    kind: "screen",
+                  },
+                  { kind: "page", url: "https://example.com/" },
+                ],
+                up: 0,
+              },
+            ],
+          },
+        ],
+        writtenAt: new Date().toISOString(),
+      }),
+    );
+
+    const [read] = await readTabGroupsOnOtherComputers();
+    const tabs = read?.groups[0]?.sides[0]?.tabs ?? [];
+    expect(tabs[0]).toEqual({
+      kind: "page",
+      url: pathToFileURL(path.join(kept.dir, "Files", "Missed messages.html"))
+        .href,
+    });
+    const href = tabs[1]?.kind === "screen" ? tabs[1].href : "";
+    expect(new URL(href, "instrument://app").searchParams.get("file")).toBe(
+      path.join(os.homedir(), "wireframes", "a.html"),
+    );
+    expect(tabs[2]).toEqual({ kind: "page", url: "https://example.com/" });
   });
 });

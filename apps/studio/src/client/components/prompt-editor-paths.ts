@@ -243,7 +243,7 @@ const stepOverPathQuote =
  * where the key before left it. Undefined for a selection that is not a
  * caret in the editor.
  */
-function caretOnPage(view: EditorView) {
+export function caretOnPage(view: EditorView) {
   const selection = view.dom.ownerDocument.getSelection();
   if (
     !selection?.isCollapsed ||

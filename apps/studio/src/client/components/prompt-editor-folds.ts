@@ -7,10 +7,10 @@ import {
   PluginKey,
   TextSelection,
 } from "prosemirror-state";
-import { Decoration, DecorationSet } from "prosemirror-view";
+import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 
 import { foldedLinks, siteIcon } from "./prompt-editor-links";
-import { foldedPaths, glyphOf } from "./prompt-editor-paths";
+import { caretOnPage, foldedPaths, glyphOf } from "./prompt-editor-paths";
 
 // A long address or path in the reply box, drawn as one token: the site's or
 // the file's icon and a short label, where a whole address would wrap across
@@ -159,22 +159,29 @@ export const addressFoldsPlugin = (platform: string) =>
     },
   });
 
-/** The token a caret stands at one end of, the `end` it names. */
+/**
+ * The token a caret stands at one end of, the `end` it names. The caret as
+ * the page has it, which can be ahead of the editor's own selection when the
+ * key before moved it.
+ */
 const foldAt = (
   state: EditorState,
   platform: string,
   end: "from" | "to",
+  view: EditorView | undefined,
 ): AddressFold | undefined => {
-  const { $cursor } = state.selection as TextSelection;
-  return $cursor
-    ? addressFolds(state, platform).find((fold) => fold[end] === $cursor.pos)
-    : undefined;
+  const caret = view
+    ? caretOnPage(view)
+    : (state.selection as TextSelection).$cursor?.pos;
+  return caret === undefined
+    ? undefined
+    : addressFolds(state, platform).find((fold) => fold[end] === caret);
 };
 
 const stepOver =
   (platform: string, direction: -1 | 1): Command =>
-  (state, dispatch) => {
-    const fold = foldAt(state, platform, direction < 0 ? "to" : "from");
+  (state, dispatch, view) => {
+    const fold = foldAt(state, platform, direction < 0 ? "to" : "from", view);
     if (!fold) {
       return false;
     }
@@ -188,8 +195,8 @@ const stepOver =
 
 const remove =
   (platform: string, direction: -1 | 1): Command =>
-  (state, dispatch) => {
-    const fold = foldAt(state, platform, direction < 0 ? "to" : "from");
+  (state, dispatch, view) => {
+    const fold = foldAt(state, platform, direction < 0 ? "to" : "from", view);
     if (!fold) {
       return false;
     }

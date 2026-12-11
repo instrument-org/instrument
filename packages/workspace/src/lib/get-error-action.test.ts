@@ -232,6 +232,27 @@ describe("getErrorAction", () => {
       provider: "openai",
     },
     {
+      case: "rolls over a size refusal the provider says not to retry",
+      error: apiCall({
+        classification: "context-overflow",
+        shouldRetry: false,
+        statusCode: 400,
+      }),
+      expected: { type: "retry" },
+      provider: "anthropic",
+    },
+    {
+      case: "leaves out blamed media the provider says not to retry",
+      error: apiCall({
+        classification: "unsendable-content",
+        shouldRetry: false,
+        statusCode: 400,
+      }),
+      expected: { type: "retry" },
+      provider: "anthropic",
+      refusedMedia: ["digest"],
+    },
+    {
       case: "retries an overflow reported inside a 200 stream",
       error: {
         classification: "context-overflow",

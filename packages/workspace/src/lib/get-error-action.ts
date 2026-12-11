@@ -77,6 +77,24 @@ export function getErrorAction(message: SessionMessage.Assistant): ErrorAction {
     return { type: "stop" };
   }
 
+  // A refusal blamed on media its request newly carried: the next request
+  // leaves that media out (`lib/refused-media.ts`), and a retry is how the
+  // blame is put to the test. Ahead of the provider's "no retry", which
+  // Anthropic and OpenAI send on these, because the next request differs.
+  if (message.metadata.refusedMedia?.length) {
+    return { type: "retry" };
+  }
+
+  // The provider refused the request for size. The next request is the one
+  // that answers it, by rolling the window over (`lib/context-overflow.ts`).
+  // Ahead of the provider's "no retry" for the same reason.
+  if (
+    "classification" in error &&
+    error.classification === "context-overflow"
+  ) {
+    return { type: "retry" };
+  }
+
   // The provider's own verdict on its response, which the OpenAI and
   // Anthropic SDKs put ahead of the status too. A "yes" waits below the
   // refusals no retry can change.
@@ -104,13 +122,6 @@ export function getErrorAction(message: SessionMessage.Assistant): ErrorAction {
     return { type: "retry" };
   }
 
-  // A refusal blamed on media its request newly carried: the next request
-  // leaves that media out (`lib/refused-media.ts`), and a retry is how the
-  // blame is put to the test.
-  if (message.metadata.refusedMedia?.length) {
-    return { type: "retry" };
-  }
-
   // Content the provider refused goes out byte for byte on a retry and is
   // refused again, and so does a request its content rules refused.
   // Stopping leaves the error on the message for the user.
@@ -119,12 +130,6 @@ export function getErrorAction(message: SessionMessage.Assistant): ErrorAction {
     classification === "content-policy"
   ) {
     return { type: "stop" };
-  }
-
-  // The provider refused the request for size. The next request is the one
-  // that answers it, by rolling the window over (`lib/context-overflow.ts`).
-  if (classification === "context-overflow") {
-    return { type: "retry" };
   }
 
   if (error.kind === "unknown") {

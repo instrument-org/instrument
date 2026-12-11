@@ -47,7 +47,7 @@ import {
 /**
  * Editing a page's file in place, from the window's side.
  *
- * The page tab's guest runs the editor itself (see `page-editor-guest/`); the
+ * The page tab's guest runs the editor itself (see `browser-guest/editor/`); the
  * window turns Edit on and off, writes what the editor saves, tells it when
  * the file changed under it, and stages what the person asks about the page
  * beside the file's other asks, keeping the page's pins and the dock's list

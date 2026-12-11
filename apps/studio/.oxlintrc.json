@@ -260,7 +260,7 @@
     {
       // The preloads. The rest repeats the root rule, whose options this
       // replaces.
-      "files": ["src/electron-preload/**", "src/page-editor-guest/**"],
+      "files": ["src/electron-preload/**", "src/browser-guest/**"],
       "rules": {
         "no-restricted-properties": [
           "error",

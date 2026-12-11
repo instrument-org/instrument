@@ -22,7 +22,7 @@ import {
 } from "@/shared/page-editor-messages";
 import { answerRequest, createRequests } from "@/shared/page-editor-requests";
 
-import { type PageEditorBridge } from "../bridge";
+import { type PageEditorBridge } from "./bridge";
 import { createAsks } from "./asks";
 import { classify, measure, textBlockFor } from "./classify";
 import {

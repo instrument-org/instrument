@@ -103,14 +103,15 @@ const previewDefine = {
 let stagingCounter = 0;
 
 /**
- * The page editor's two guest files, built beside main: the preload every
+ * The browser guest's two files, built beside main: the preload every
  * browser guest gets (sandboxed, so one CommonJS file with nothing but
- * `electron` left to require) and the editor bundle it evaluates in the
- * guest's isolated world when a page's file is being edited (one IIFE, since
- * it arrives as text over IPC). Registered on the main build, which every
- * dev and build invocation runs; main reads both from `out/page-editor`.
+ * `electron` left to require), read from `out/browser-guest`, and the page
+ * editor's bundle it evaluates in the guest's isolated world when a page's
+ * file is being edited (one IIFE, since it arrives as text over IPC), read
+ * from `out/page-editor`. Registered on the main build, which every dev and
+ * build invocation runs.
  */
-function buildPageEditorGuest({
+function buildBrowserGuest({
   minify,
   record,
 }: {
@@ -118,8 +119,7 @@ function buildPageEditorGuest({
   record: boolean;
 }): Plugin {
   const root = path.dirname(fileURLToPath(import.meta.url));
-  const outDir = path.join(root, "out/page-editor");
-  const guestDir = path.join(root, "src/page-editor-guest");
+  const guestDir = path.join(root, "src/browser-guest");
   const common = {
     configFile: false as const,
     define: {
@@ -143,10 +143,10 @@ function buildPageEditorGuest({
             formats: ["cjs"],
           },
           minify,
-          outDir,
+          outDir: path.join(root, "out/browser-guest"),
           rollupOptions: { external: ["electron"] },
         },
-        plugins: record ? [recordBundledPackages("page-editor-preload")] : [],
+        plugins: record ? [recordBundledPackages("browser-guest-preload")] : [],
       });
       await viteBuild({
         ...common,
@@ -159,12 +159,12 @@ function buildPageEditorGuest({
             name: "instrumentPageEditor",
           },
           minify,
-          outDir,
+          outDir: path.join(root, "out/page-editor"),
         },
         plugins: record ? [recordBundledPackages("page-editor-guest")] : [],
       });
     },
-    name: "page-editor-guest",
+    name: "browser-guest",
   };
 }
 
@@ -532,7 +532,7 @@ export default defineConfig(({ command }) => {
       plugins: [
         ...(command === "serve" ? [externalizeJustBashInDev()] : []),
         copyVendorAssets(),
-        buildPageEditorGuest({ minify: isProduction, record: isProduction }),
+        buildBrowserGuest({ minify: isProduction, record: isProduction }),
         ...(isProduction
           ? [
               recordBundledPackages("main"),

@@ -57,8 +57,8 @@ const config: KnipConfig = {
         "src/electron-main/boot.ts!",
         "src/electron-preload/index.ts!",
         // Page editor guest: built by a nested Vite build in electron.vite.config.ts.
-        "src/page-editor-guest/preload.ts!",
-        "src/page-editor-guest/editor/index.ts!",
+        "src/browser-guest/preload.ts!",
+        "src/browser-guest/editor/index.ts!",
         "electron.vite.config.ts!",
         "src/index.html!",
         "electron-builder.ts!",

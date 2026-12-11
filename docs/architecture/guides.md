@@ -16,7 +16,7 @@ Main reads the block from the file on disk (`guideDeclaredIn`, `shared/guides.ts
 
 ## The object
 
-The page guest preload (`page-editor-guest/guide.ts`) asks main at document start whether the page is a guide (`guide:boot`, synchronous, main frame of a `file:` page only), and when it is, puts `window.instrument.guide` in the page's world before its first script:
+The page guest preload (`browser-guest/guide.ts`) asks main at document start whether the page is a guide (`guide:boot`, synchronous, main frame of a `file:` page only), and when it is, puts `window.instrument.guide` in the page's world before its first script:
 
 - `start(step, words, { choice, continues, title })` writes `words` into a chat's box as a request for the person to send: a new chat's, in a tab beside the guide, or with `continues` the box of the chat that step was sent to. A step pressed again after it was sent goes back to the chat it went to, so only starting over opens another chat for a step. `title` is the step's name as the page shows it ("Step 2 · Make the comparison"), and `choice` names one of several requests a step offers. Answers the step as `steps()` gives it, or null when the call was refused.
 - `check(step, done)` marks a step the person does themselves.

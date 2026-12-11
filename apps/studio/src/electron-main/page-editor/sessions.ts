@@ -57,10 +57,6 @@ function versionOf(text: string) {
 const bundlePath = () =>
   path.join(import.meta.dirname, "../page-editor/guest.js");
 
-/** The guest's preload: tiny, and inert unless the load is an edit. */
-export const pageEditorPreloadPath = () =>
-  path.join(import.meta.dirname, "../page-editor/preload.cjs");
-
 let cachedBundle: string | undefined;
 
 /**

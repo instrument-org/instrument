@@ -36,7 +36,7 @@ import { type PageEditorGuestMessage } from "@/shared/page-editor-messages";
  */
 import { contextBridge, ipcRenderer, webFrame } from "electron";
 
-import { type PageEditorBoot, type PageEditorBridge } from "./bridge";
+import { type PageEditorBoot, type PageEditorBridge } from "./editor/bridge";
 import { installObserver } from "./editor/observer";
 import { watchEntries } from "./entries";
 import { offerGuide } from "./guide";

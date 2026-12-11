@@ -47,7 +47,6 @@ import {
 } from "electron";
 import { noop, sleep, throttle } from "radashi";
 
-import { pageEditorPreloadPath } from "../page-editor/sessions";
 import { isDrivenInstance } from "../windows/on-screen";
 import {
   runGuestCommandMenuChord,
@@ -1770,7 +1769,10 @@ function createBrowserViewManager(): BrowserViewManager {
       // page itself. Each of its jobs says which frames it runs in. On a file
       // being edited in place it hands the editor to the guest's isolated
       // world; see page-editor/sessions.ts.
-      webPreferences.preload = pageEditorPreloadPath();
+      webPreferences.preload = path.join(
+        import.meta.dirname,
+        "../browser-guest/preload.cjs",
+      );
       webPreferences.nodeIntegrationInSubFrames = true;
 
       // Electron loads the element's address as it attaches, over whatever

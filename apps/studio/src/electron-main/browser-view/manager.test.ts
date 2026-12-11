@@ -63,9 +63,6 @@ vi.mock("./extensions", () => ({
   activateExtensionTab: vi.fn(),
   selectExtensionTab: vi.fn(),
 }));
-vi.mock("../page-editor/sessions", () => ({
-  pageEditorPreloadPath: () => "/preload.js",
-}));
 vi.mock("../windows/on-screen", () => ({ isDrivenInstance: () => false }));
 // The tabs' histories kept for the next launch, in a folder of the run's own.
 vi.mock("@/electron-main/lib/get-workspace-folder", async () => {

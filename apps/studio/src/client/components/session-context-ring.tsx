@@ -1,6 +1,9 @@
 import { formatNumber } from "@/client/lib/format-number";
 import { rpcClient } from "@/client/rpc/client";
-import { type AIGatewayModel } from "@instrument-org/ai-gateway/client";
+import {
+  type AIGatewayModel,
+  modelDisplayName,
+} from "@instrument-org/ai-gateway/client";
 import { type StoreId, type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
@@ -106,16 +109,29 @@ export function SessionContextRing({
   const tokens = data?.inputTokens ?? 0;
 
   const { estimated, tokens: contextWindow } = getContextWindowForModel(model);
+  // Where a conversation on this model is held to, when its provider names a
+  // working limit below the window.
+  const limit = Math.min(
+    contextWindow,
+    model?.autoCompactTokenLimit ?? contextWindow,
+  );
+  // A count another model made, as after a switch, is in that model's tokens.
+  const countedBy =
+    data?.modelId !== undefined &&
+    model !== undefined &&
+    data.modelId !== model.canonicalId
+      ? modelDisplayName(data.modelId)
+      : undefined;
 
   if (tokens === 0) {
     return null;
   }
 
-  // Against the model's own window, so the ring answers "how full is this
-  // model" rather than how full some other limit would have been. A ring that
-  // fills against a threshold the model does not have reads as running out
-  // while there is most of a window left.
-  const ratio = Math.min(tokens / contextWindow, 1);
+  // Against this model's own limit, the point where its conversation is
+  // compacted, so the ring answers "how close is this chat to compacting". A
+  // ring that fills against a threshold the model does not have reads as
+  // running out while there is most of a window left.
+  const ratio = Math.min(tokens / limit, 1);
   const dashOffset = CIRCUMFERENCE * (1 - ratio);
 
   const percentUsed = Math.round(ratio * 100);
@@ -163,13 +179,16 @@ export function SessionContextRing({
           <div className="flex items-baseline justify-between gap-6">
             <span className="opacity-80">Tokens used:</span>
             <span className="font-medium tabular-nums">
-              {formatNumber(tokens)} / {formatNumber(contextWindow)}
+              {formatNumber(tokens)} / {formatNumber(limit)}
             </span>
           </div>
           <div className="flex items-baseline justify-between gap-6">
             <span className="opacity-80">Usage:</span>
             <span className="font-medium tabular-nums">{percentUsed}%</span>
           </div>
+          {countedBy && (
+            <div className="max-w-52 opacity-60">Counted by {countedBy}</div>
+          )}
           {estimated && (
             <div className="max-w-52 opacity-60">
               This provider doesn’t share model limits, so this is an estimate.

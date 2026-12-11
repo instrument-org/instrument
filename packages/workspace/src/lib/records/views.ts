@@ -299,25 +299,25 @@ export function chatSitesView(read: ChatRead): string[] {
 
 /**
  * What the session's context meter shows: the input tokens the last reply
- * that reported any was built from. Zero where no reply has reported one.
+ * that reported any was built from, and the model asked for that reply, whose
+ * tokenizer counted them. Zero, and no model, where no reply has reported one.
  */
 export function contextTokensView(
   read: ChatRead,
   sessionId: StoreId.Session,
-): number {
-  return inputTokensIn(recordedMessagesOf(read, sessionId, {}));
-}
-
-function inputTokensIn(messages: SessionMessage.Type[]): number {
-  const reported = messages.findLast(
+): { inputTokens: number; modelId?: string } {
+  const reported = recordedMessagesOf(read, sessionId, {}).findLast(
     (message) =>
       message.role === "assistant" &&
       Number.isFinite(message.metadata.usage?.inputTokens) &&
       (message.metadata.usage?.inputTokens ?? 0) > 0,
   );
   return reported?.role === "assistant"
-    ? (reported.metadata.usage?.inputTokens ?? 0)
-    : 0;
+    ? {
+        inputTokens: reported.metadata.usage?.inputTokens ?? 0,
+        modelId: reported.metadata.modelId,
+      }
+    : { inputTokens: 0 };
 }
 
 /** The session's messages with the content they hold, and no developer's note. */

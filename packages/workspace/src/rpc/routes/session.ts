@@ -255,17 +255,17 @@ const contextTokens = base
       sessionId: StoreId.SessionSchema,
     }),
   )
-  .output(z.object({ inputTokens: z.number() }))
+  .output(z.object({ inputTokens: z.number(), modelId: z.string().optional() }))
   .handler(async ({ errors, input }) => {
     const { id, sessionId } = input;
     const chatId = id;
 
-    const inputTokens = await ChatReads.contextTokens({ chatId, sessionId });
-    if (inputTokens.isErr()) {
-      throw toORPCError(inputTokens.error, errors);
+    const counted = await ChatReads.contextTokens({ chatId, sessionId });
+    if (counted.isErr()) {
+      throw toORPCError(counted.error, errors);
     }
 
-    return { inputTokens: inputTokens.value };
+    return counted.value;
   });
 
 const live = {

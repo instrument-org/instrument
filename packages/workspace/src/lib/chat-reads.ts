@@ -234,7 +234,7 @@ export namespace ChatReads {
 
   /**
    * What the session's context meter shows: the input tokens the last reply
-   * that reported any was built from.
+   * that reported any was built from, and the model that counted them.
    */
   export function contextTokens({
     chatId,
@@ -242,7 +242,7 @@ export namespace ChatReads {
   }: {
     chatId: ChatId;
     sessionId: StoreId.Session;
-  }): ResultAsync<number, Failure> {
+  }): ResultAsync<ReturnType<typeof contextTokensView>, Failure> {
     return read(chatId).map((chat) => contextTokensView(chat, sessionId));
   }
 

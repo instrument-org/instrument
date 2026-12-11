@@ -39,6 +39,7 @@ import { pageCertificates } from "./page-certificates";
 import { pageIdentities } from "./page-identity";
 import { watchPageMedia } from "./page-media";
 import { listenForPictureInPicture } from "./page-picture-in-picture";
+import { listenForPageSize } from "./page-size";
 import { refusePasskeys } from "./passkey-policy";
 import {
   confineLocalPagesToTheirFolder,
@@ -280,6 +281,7 @@ export function configureGuestSession(profileDir: string): Session {
   listenForPageCapture();
   listenForPageEdits();
   listenForPictureInPicture();
+  listenForPageSize();
   const preferences = getWorkspacePreferences();
   if (preferences.get("searchEngine") === "google") {
     void contactGoogle(guestSession);

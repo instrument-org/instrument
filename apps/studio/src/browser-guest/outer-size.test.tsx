@@ -1,19 +1,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  readsDevToolsFromWindowSize,
-  sizeWindowAsPageInPage,
-} from "./outer-size";
+import { sizeWindowAsPageInPage } from "./outer-size";
 
 vi.mock("electron", () => ({
   contextBridge: { executeInMainWorld: vi.fn() },
+  ipcRenderer: { on: vi.fn(), send: vi.fn(), sendSync: vi.fn() },
 }));
 
-/** Discord's own test for docked DevTools, from its web client. */
+/** The common test for docked DevTools, Discord's among them. */
 function looksLikeDevToolsOpen() {
   const wide = window.outerWidth - window.innerWidth > 160;
   const tall = window.outerHeight - window.innerHeight > 160;
   return !(wide && tall) && (wide || tall);
+}
+
+/** A 1240 × 840 window around a viewport of `inner`, as a `<webview>` reports it. */
+function windowAround(inner: [number, number]) {
+  const values = {
+    innerHeight: inner[1],
+    innerWidth: inner[0],
+    outerHeight: 840,
+    outerWidth: 1240,
+  };
+  for (const [name, value] of Object.entries(values)) {
+    Object.defineProperty(window, name, {
+      configurable: true,
+      get: () => value,
+    });
+  }
 }
 
 describe("sizeWindowAsPageInPage", () => {
@@ -29,38 +43,28 @@ describe("sizeWindowAsPageInPage", () => {
   });
 
   it("gives a page beside the sidebar a window that does not read as DevTools open", () => {
-    // A 1240 px window with the sidebar open leaves the page 960 px of it.
-    Object.defineProperty(window, "outerWidth", {
-      configurable: true,
-      value: 1240,
-    });
-    Object.defineProperty(window, "outerHeight", {
-      configurable: true,
-      value: 840,
-    });
-    Object.defineProperty(window, "innerWidth", {
-      configurable: true,
-      value: 960,
-    });
-    Object.defineProperty(window, "innerHeight", {
-      configurable: true,
-      value: 780,
-    });
+    windowAround([960, 780]);
     expect(looksLikeDevToolsOpen()).toBe(true);
 
-    sizeWindowAsPageInPage(85);
+    sizeWindowAsPageInPage(85, null);
 
     expect(looksLikeDevToolsOpen()).toBe(false);
     expect([window.outerWidth, window.outerHeight]).toEqual([960, 865]);
   });
-});
 
-describe("readsDevToolsFromWindowSize", () => {
-  it.each([
-    ["discord.com", true],
-    ["ptb.discord.com", true],
-    ["notdiscord.com", false],
-  ])("%s → %s", (hostname, expected) => {
-    expect(readsDevToolsFromWindowSize(hostname)).toBe(expected);
+  it("gives a frame in the page the page's window", () => {
+    windowAround([300, 200]);
+
+    sizeWindowAsPageInPage(85, () => [960, 780]);
+
+    expect([window.outerWidth, window.outerHeight]).toEqual([960, 865]);
+  });
+
+  it("leaves a frame the real window while the page's size is not known", () => {
+    windowAround([300, 200]);
+
+    sizeWindowAsPageInPage(85, () => null);
+
+    expect([window.outerWidth, window.outerHeight]).toEqual([1240, 840]);
   });
 });

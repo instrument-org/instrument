@@ -59,6 +59,16 @@ export const PAGE_EDIT_CHANNEL = "page-edit";
  */
 export const PAGE_PICTURE_IN_PICTURE_CHANNEL = "page-picture-in-picture";
 
+/**
+ * The size of a page's viewport, as width and height: from the guest
+ * preload's main frame to main each time it changes, and from main on to
+ * every other frame in the page, which reports it as its window's.
+ */
+export const PAGE_SIZE_CHANNEL = "page-size";
+
+/** A frame's synchronous ask for its page's size before it has heard one; main answers with the last the page told, or `null`. */
+export const PAGE_SIZE_ASK_CHANNEL = "page-size:ask";
+
 /** From main to the guest's preload: end every track the page is capturing. */
 export const PAGE_CAPTURE_STOP_CHANNEL = "page-capture:stop";
 

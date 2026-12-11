@@ -55,7 +55,7 @@ One bash call, with `HERE` spelled out: each project's name, then a name for its
 bash "HERE/group.sh" "Corner Bakery" "Orders and menus" "Lisbon Trip" "Plans and bookings" "Health" "Training plan"
 ```
 
-It prints a link for each group; keep them for your reply.
+Each group goes under its project in the sidebar. It prints a link for each; keep them for your reply.
 
 ## 5. Fill the page
 

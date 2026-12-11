@@ -94,6 +94,12 @@ describe("where an agent's open from its chat lands", () => {
       { after: "mine", front: false, kind: "insert", side: 0 },
     ],
     [
+      "A: alone, what it shows behind when asked waits behind the chat on its side",
+      windowOf([chatTab], "chat"),
+      { ...SHOWN, behind: true },
+      { after: "chat", front: false, kind: "insert", side: 0 },
+    ],
+    [
       "A: alone with other tabs on its side, a page it shows still makes the right side",
       windowOf([chatTab, page("notes")], "chat"),
       SHOWN,
@@ -1104,6 +1110,43 @@ describe("a file a reply handed over, opened as the turn ends", () => {
       expect(groupLayoutOf(opened.state, G).sides[1]?.up).toBe("mine");
     },
   );
+
+  it.each<[string, WindowTab]>([
+    ["file tab", { ...screenAt(REPORT), id: "mine", openedBy: CHAT }],
+    [
+      "page",
+      {
+        group: G,
+        id: "mine",
+        kind: "page",
+        openedAt: 0,
+        openedBy: CHAT,
+        url: "file:///Users/mac-user/report.html",
+      },
+    ],
+  ])(
+    "brings the agent's own %s waiting behind a chat alone across, up beside it, the keyboard staying in the chat",
+    (_label, mine) => {
+      const opened = hand(windowOf([chatTab, mine], "chat"));
+      expect(opened).toMatchObject({ front: true, id: "mine", isNew: false });
+      expect(opened.state.tabs).toHaveLength(2);
+      expect(groupLayoutOf(opened.state, G)).toMatchObject({
+        focused: 0,
+        sides: [{ up: "chat" }, { up: "mine" }],
+      });
+    },
+  );
+
+  it("leaves a tab of the person's behind a chat alone where it is", () => {
+    const theirs: WindowTab = { ...screenAt(REPORT), id: "theirs" };
+    const state = windowOf([chatTab, theirs], "chat");
+    expect(hand(state)).toEqual({
+      front: false,
+      id: undefined,
+      isNew: false,
+      state,
+    });
+  });
 
   it("opens beside the chat when only another group shows it", () => {
     const elsewhere: WindowTab = {

@@ -12,6 +12,7 @@ import {
   isChatTab,
   isHomeTab,
   isWrittenNewTab,
+  moveTabTo,
   openInGroup,
   raiseTab,
   replaceTab,
@@ -363,7 +364,8 @@ function personPlacementOf(
  * behind it, right after the agent's previous page there or else right
  * after the chat, as a Cmd-click does; the page comes across once the agent
  * clicks or types in it (`sideAcrossFromChat`). What it shows gets a side
- * made for it, up there, while the chat is up. While another tab is up over
+ * made for it, up there, while the chat is up, unless asked to wait behind
+ * (`behind`), which places it as a page it opens. While another tab is up over
  * the chat, a side made would halve what the person is looking at, so what
  * it shows opens nowhere, as it does across from a chat on the side with the
  * keyboard below: behind that tab when asked to (`behind`), and over it when
@@ -419,7 +421,7 @@ export function agentPlacementOf(
     const overChat = own.find(
       (tab) => tab.id === layout.sides[0]?.up && tab.id !== chatTab,
     );
-    if (isShown && overChat === undefined) {
+    if (isShown && overChat === undefined && !behind) {
       return { after: undefined, front: true, kind: "insert", side: 1 };
     }
     // Another tab is up over the chat: the person's view is that tab, which
@@ -647,7 +649,8 @@ export function openBesideChat(
 /**
  * A file a chat's reply handed over, opened beside the chat as its turn ends:
  * the chat's group's tab already showing it brought up on its side
- * (`tabShowing`), the keyboard staying where it is, or else a tab of the
+ * (`tabShowing`), the keyboard staying where it is, one of the agent's own
+ * waiting behind a chat alone moved across first (`sideAcrossFromChat`), or else a tab of the
  * agent's own (`openedBy`), placed as `agentPlacementOf` places what is
  * handed over. In a group a window has on screen (`isOnScreen`), neither
  * covers a tab the person opened: a tab showing the file comes up only over
@@ -684,6 +687,24 @@ export function handOverBesideChat(
   const showing = tabShowing(state, [group], href);
   if (showing !== undefined) {
     const layout = groupLayoutOf(state, group);
+    // The agent's own page waiting behind a chat alone, as one it opened to
+    // check the file, comes across to a side made for it, as a click in it
+    // or `window show` brings it.
+    const across =
+      layout.sides.length === 1 && showing.openedBy === openedBy
+        ? sideAcrossFromChat(layout, chatTab, showing.id)
+        : undefined;
+    if (across !== undefined) {
+      return {
+        front: true,
+        id: showing.id,
+        isNew: false,
+        state: raiseTab(
+          moveTabTo(state, { group, id: showing.id, side: across }),
+          showing.id,
+        ),
+      };
+    }
     const index = sideIndexOf(layout, showing.id);
     const side = index === undefined ? undefined : layout.sides[index];
     const up = side?.tabs.find((tab) => tab.id === side.up);

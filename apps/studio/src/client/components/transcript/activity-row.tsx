@@ -384,8 +384,8 @@ export function ActivityRowView({
             exit={{ height: 0, opacity: 0 }}
             transition={isReduced ? { duration: 0 } : FOLD_TRANSITION}
           >
-            <ArrivingWords
-              text={liveDetail(label, current, lastStep, isSummarizing)}
+            <LiveDetail
+              detail={liveDetail(label, current, lastStep, isSummarizing)}
             />
           </motion.span>
         )}
@@ -486,12 +486,12 @@ function liveDetail(
   current: TurnStep | undefined,
   lastStep: TurnStep | undefined,
   isSummarizing: boolean,
-): string {
+): { lines?: number; words?: string } {
   const tool = lastStep && toolOf(lastStep);
   const isRunning =
     lastStep?.status === "running" || lastStep?.status === "writing";
   if (isSummarizing && !isRunning) {
-    return SUMMARIZING_LINE;
+    return { words: SUMMARIZING_LINE };
   }
   const said = [
     current?.explanation,
@@ -503,10 +503,32 @@ function liveDetail(
       ? lastStep.shows.lines
       : undefined;
   if (lines !== undefined) {
-    const counted = `${lines.toString()} ${lines === 1 ? "line" : "lines"}`;
-    return said === undefined ? counted : `${said} · ${counted}`;
+    return { lines, words: said };
   }
-  return said ?? (isRunning ? "Working" : "Thinking");
+  return { words: said ?? (isRunning ? "Working" : "Thinking") };
+}
+
+/**
+ * `liveDetail` drawn: its words fade in as they change, and a file's line
+ * count beside them changes in place, since a new count with every chunk
+ * would otherwise fade the whole line in again.
+ */
+function LiveDetail({
+  detail: { lines, words },
+}: {
+  detail: ReturnType<typeof liveDetail>;
+}) {
+  return (
+    <>
+      {words !== undefined && <ArrivingWords text={words} />}
+      {lines !== undefined && (
+        <span className="tabular-nums">
+          {words === undefined ? "" : " · "}
+          {lines.toString()} {lines === 1 ? "line" : "lines"}
+        </span>
+      )}
+    </>
+  );
 }
 
 function StepRow({

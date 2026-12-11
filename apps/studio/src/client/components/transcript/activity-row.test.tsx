@@ -148,6 +148,28 @@ describe("ActivityRowView", () => {
     },
   );
 
+  it("keeps the words beside a file's line count still as the count grows", () => {
+    const writing = (lines: number): TurnStep => ({
+      ...call("Writing the scraper"),
+      shows: { kind: "file", lines, path: "/w/scrape.py" },
+      status: "writing",
+      tool: "tool-write_file",
+    });
+    const row = (lines: number) => (
+      <ActivityRowView
+        chatId={chatId}
+        isLive
+        row={activity([writing(lines)], "Building the scraper")}
+      />
+    );
+    const { container, rerender } = renderWithProviders(row(48));
+    rerender(row(49));
+    expect(
+      screen.getByText(wholeLine("Writing the scraper · 49 lines")),
+    ).toBeTruthy();
+    expect(container.querySelector("[data-stream-word]")).toBeNull();
+  });
+
   it("says a summary is being written between calls, over the last call's words", () => {
     renderWithProviders(
       <ActivityRowView

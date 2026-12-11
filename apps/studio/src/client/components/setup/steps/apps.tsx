@@ -248,7 +248,6 @@ export function AppsStep({
     <SetupPage
       footer={
         <SetupFooter
-          label={`Continue with ${picked.length} ${picked.length === 1 ? "app" : "apps"}`}
           next={picked.length > 0 ? "primary" : "none"}
           onBack={onBack}
           onContinue={() => {
@@ -330,7 +329,7 @@ export function AppsStep({
                   </TileGrid>
                 </>
               )}
-              <div className="mt-3 flex gap-1.5">
+              <div className="mt-6 mb-2 flex gap-1.5">
                 {CHIPS.map(([id, label]) => (
                   <CategoryChip
                     isOn={chip === id}

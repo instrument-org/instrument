@@ -223,14 +223,12 @@ describe("AppsStep", () => {
     await tile("Slack");
   });
 
-  it("skips with nothing picked, and continues with the picks counted", async () => {
+  it("skips with nothing picked, and continues once something is picked", async () => {
     const props = step();
     expect(screen.queryByRole("button", { name: /^Continue/ })).toBeNull();
     fireEvent.click(await tile("Notion"));
     fireEvent.click(await tile("Slack"));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Continue with 2 apps" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => {
       expect(props.onContinue).toHaveBeenCalled();
     });

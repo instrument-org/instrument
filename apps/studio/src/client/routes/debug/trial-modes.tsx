@@ -73,7 +73,7 @@ const surfaces = [
     render: (mode: TrialModeId) => {
       const step = modelsHeldBack(trialModeStatus(mode), new Date());
       return (
-        <div className="w-100 rounded-xl border border-border bg-popover pt-2">
+        <div className="w-116 rounded-xl border border-border bg-popover pt-2">
           {step && (
             <PlanNeeded
               models={["Auto", "ChatGPT", "Claude", "Gemini"]}

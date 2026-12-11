@@ -378,7 +378,7 @@ describe("ModelPicker in a browser", () => {
 
   const freeAllowance = (
     state: string,
-    next: { action: string; label: string },
+    next: { action: string; label: string; page?: string },
   ): Status => ({
     account: { next, state, tier: "free" },
     canSubscribe: true,
@@ -407,8 +407,8 @@ describe("ModelPicker in a browser", () => {
             - text: Instrument models (has the chosen model)
           - button "Add a provider"
         - listbox "Suggestions":
-          - paragraph: Start your free trial to use Instrument’s models.
-          - paragraph: Auto and Claude work as soon as it starts.
+          - paragraph: Start your free trial to use Instrument’s AI models.
+          - paragraph: Use Instrument Auto or Claude during your trial period.
           - button "Start free trial""
       `);
     } finally {
@@ -432,7 +432,55 @@ describe("ModelPicker in a browser", () => {
           - button "Add a provider"
         - listbox "Suggestions":
           - paragraph: Your free trial has ended.
-          - paragraph: Every plan includes Auto and Claude.
+          - paragraph: Choose a plan to use Instrument Auto and Claude in Instrument.
+          - button "Choose a plan""
+      `);
+    } finally {
+      account.status = onBasic;
+    }
+  });
+
+  it("names no models beside a step that isn't a plan or a trial", async () => {
+    account.status = freeAllowance("seat-unassigned", {
+      action: "open-team",
+      label: "Open team",
+      page: "/team",
+    });
+    try {
+      const tree = await openPicker(autoModel, { models: ourLineup() });
+      expect(await tree()).toMatchInlineSnapshot(`
+        "- combobox "Search models" [expanded]
+        - navigation "AI providers":
+          - button "Instrument models (has the chosen model)":
+            - img
+            - text: Instrument models (has the chosen model)
+          - button "Add a provider"
+        - listbox "Suggestions":
+          - paragraph: You can’t use Instrument’s AI models right now.
+          - button "Open team""
+      `);
+    } finally {
+      account.status = onBasic;
+    }
+  });
+
+  it("names what a plan includes when the title already asks for one", async () => {
+    account.status = freeAllowance("plan-required", {
+      action: "choose-plan",
+      label: "Choose a plan",
+    });
+    try {
+      const tree = await openPicker(autoModel, { models: ourLineup() });
+      expect(await tree()).toMatchInlineSnapshot(`
+        "- combobox "Search models" [expanded]
+        - navigation "AI providers":
+          - button "Instrument models (has the chosen model)":
+            - img
+            - text: Instrument models (has the chosen model)
+          - button "Add a provider"
+        - listbox "Suggestions":
+          - paragraph: Choose a plan to use Instrument’s AI models.
+          - paragraph: Every plan includes Instrument Auto and Claude.
           - button "Choose a plan""
       `);
     } finally {

@@ -1434,40 +1434,52 @@ export function PlanNeeded({
   models: string[];
   step: NextStep;
 }) {
-  const named = new Intl.ListFormat("en", { type: "conjunction" }).format(
-    models,
-  );
+  const named = (type: "conjunction" | "disjunction") =>
+    new Intl.ListFormat("en", { type }).format(models);
+  // A title that already says what the button does ("Choose a plan to…")
+  // leaves the line to name what a plan includes.
+  const titleAsks =
+    step.action !== undefined && step.title.startsWith(step.action.label);
   const line =
     step.line ??
     (models.length === 0
       ? undefined
       : step.action?.kind === "start-trial"
-        ? `${named} ${models.length === 1 ? "works" : "work"} as soon as it starts.`
-        : `Every plan includes ${named}.`);
+        ? `Use ${APP_NAME} ${named("disjunction")} during your trial period.`
+        : step.action?.kind === "choose-plan"
+          ? titleAsks
+            ? `Every plan includes ${APP_NAME} ${named("conjunction")}.`
+            : `Choose a plan to use ${APP_NAME} ${named("conjunction")} in ${APP_NAME}.`
+          : undefined);
   return (
     <div
-      className="flex flex-col items-center gap-3 px-8 py-8 text-center"
+      className="flex flex-col items-center px-6 py-8 text-center"
       data-billing-picker="plan-needed"
     >
-      <div aria-hidden>
+      <div aria-hidden className="mb-3">
         <AIProviderIcon
           className="size-7"
           colored
           type={OUR_MODELS.providerType}
         />
       </div>
-      <p className="text-base font-medium">{step.title}</p>
+      <p className="text-base leading-snug font-medium text-balance">
+        {step.title}
+      </p>
       {line && (
-        <p className="text-sm text-balance text-muted-foreground">{line}</p>
+        <p className="mt-1 text-sm text-balance text-muted-foreground">
+          {line}
+        </p>
       )}
       {step.action && (
         <Button
+          className="mt-4"
           onClick={() => {
             if (step.action) {
               actOnPlan(step.action);
             }
           }}
-          variant="brand"
+          size="sm"
         >
           {step.action.label}
         </Button>

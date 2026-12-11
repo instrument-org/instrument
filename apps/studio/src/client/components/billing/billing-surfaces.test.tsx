@@ -1097,7 +1097,7 @@ describe("the chat's billing notice", () => {
 
     expect(
       await screen.findByText(
-        "Start your free trial to use Instrument’s models.",
+        "Start your free trial to use Instrument’s AI models.",
       ),
     ).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
@@ -1257,7 +1257,9 @@ describe("the chat's billing notice", () => {
     );
 
     expect(
-      await screen.findByText("You can’t use Instrument’s models right now."),
+      await screen.findByText(
+        "You can’t use Instrument’s AI models right now.",
+      ),
     ).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Ask your admin" }));
     expect(openWebsite).toHaveBeenCalledWith({ page: "/team" });

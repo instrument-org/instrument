@@ -382,7 +382,7 @@ function actionFor(
 const PURPOSE = {
   dictation: "use dictation",
   images: "make images",
-  models: `use ${APP_NAME}’s models`,
+  models: `use ${APP_NAME}’s AI models`,
   search: `use ${APP_NAME}’s web search`,
 } satisfies Record<BlockedThing, string>;
 
@@ -431,7 +431,6 @@ export function nextStep(
         case "access-revoked": {
           return {
             ...step,
-            line: `Get in touch with the ${APP_NAME} team.`,
             title: `${APP_NAME} isn’t available on this account.`,
           };
         }
@@ -444,7 +443,7 @@ export function nextStep(
         case "payment-failed": {
           return {
             ...step,
-            line: "Update your card to keep going.",
+            line: "Please try again.",
             title: "Your payment didn’t go through.",
           };
         }

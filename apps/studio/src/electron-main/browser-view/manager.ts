@@ -1101,7 +1101,8 @@ function createBrowserViewManager(): BrowserViewManager {
     // keys are taken from `before-mouse-event` and `before-input-event`,
     // which hear every frame's: a press on a frame from another site (a video
     // player a search result embeds) uses the tab as one on the page does.
-    // Touches, which neither of those hears, come from `input-event`.
+    // Touches and the wheel, which neither of those hears, come from
+    // `input-event`, so a wheel in a frame below the main one goes unheard.
     const notePersonInput = (type: InputEvent["type"]) => {
       const record = guests.get(guest.id);
       if (record && type === "mouseWheel") {
@@ -1221,6 +1222,7 @@ function createBrowserViewManager(): BrowserViewManager {
       // The wheel reaches main here alone: `before-mouse-event` never
       // carries it.
       if (input.type === "mouseWheel") {
+        notePersonInput("mouseWheel");
         const wheeled = entries.get(targetId);
         if (wheeled) {
           noteWheelAfterWake(wheeled);

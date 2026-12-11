@@ -42,15 +42,13 @@ export type SettledStep = FilesStep & { view: FileSystemView };
 
 /**
  * The layout a folder opens in when arrived at directly: its own, the one it
- * was last set to by hand, or else the last one chosen anywhere. List is a
- * folder's only when set on it by hand, so a last choice of List opens a
- * folder of no layout of its own in the columns.
+ * was last set to by hand, or else the last one chosen anywhere.
  */
 export function arrivalView(
   own: FileSystemView | undefined,
   lastChosen: FileSystemView,
 ): FileSystemView {
-  return own ?? (lastChosen === "list" ? "columns" : lastChosen);
+  return own ?? lastChosen;
 }
 
 /**

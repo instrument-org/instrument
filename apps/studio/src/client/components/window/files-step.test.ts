@@ -314,8 +314,7 @@ describe("an address arriving from outside the tab", () => {
   });
 
   it.each([
-    [undefined, "list", "columns"],
-    [undefined, "icons", "icons"],
+    [undefined, "list", "list"],
     ["list", "icons", "list"],
   ] as const)(
     "opens a folder whose own layout is %s, the last chosen %s, in %s",

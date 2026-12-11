@@ -1175,7 +1175,7 @@ export function ComputerPage({
                       onTrash={(picked) => void trash(picked)}
                       openFolders={isRecents ? undefined : openFolders}
                       onViewChange={(next) => {
-                        if (next !== "list") setDefaultView(next);
+                        setDefaultView(next);
                         keepLook({
                           group: shown.group,
                           sort: shown.sort,

@@ -131,7 +131,7 @@ describe("AppsStep", () => {
   it("shows a category's apps, keeping picks made under another", async () => {
     step();
     fireEvent.click(await tile("Gmail"));
-    fireEvent.click(screen.getByRole("button", { name: "Tasks & projects" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
     expect(
       screen.getAllByRole("checkbox").map((one) => one.textContent),
     ).toEqual(["Linear"]);

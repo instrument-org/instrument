@@ -24,14 +24,17 @@ import { type SetupStepProps } from "../step-props";
 
 type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
 
-/** The categories whose chips show before More. */
-const FIRST_CHIPS: AppCategory[] = [
-  "mail",
-  "calendar",
-  "notes",
-  "tasks",
-  "files",
-];
+/**
+ * The categories whose chips show before More, each by a short name so the
+ * row fits on one line; the chips More shows take the directory's names.
+ */
+const FIRST_CHIPS: Partial<Record<AppCategory, string>> = {
+  mail: "Mail",
+  calendar: "Calendar",
+  notes: "Notes",
+  tasks: "Tasks",
+  files: "Files",
+};
 /**
  * How many apps found on this computer show, most used first: two rows of
  * four, so the categories stay in view. The rest are under their category.
@@ -85,7 +88,7 @@ export function AppsStep({
   );
   const chips: Chip[] = [
     "popular",
-    ...categories.filter((id) => FIRST_CHIPS.includes(id) || isMoreShown),
+    ...categories.filter((id) => id in FIRST_CHIPS || isMoreShown),
   ];
 
   const toggle = (slug: string) => {
@@ -189,8 +192,9 @@ export function AppsStep({
                 >
                   {id === "popular"
                     ? "Popular"
-                    : APP_CATEGORIES.find((category) => category.id === id)
-                        ?.label}
+                    : (FIRST_CHIPS[id] ??
+                      APP_CATEGORIES.find((category) => category.id === id)
+                        ?.label)}
                 </CategoryChip>
               ))}
               {!isMoreShown && chips.length < categories.length + 1 && (

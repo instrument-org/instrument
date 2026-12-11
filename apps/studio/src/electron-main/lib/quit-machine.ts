@@ -7,10 +7,11 @@ import { assign, fromPromise, setup } from "xstate";
 export const BROWSER_SESSIONS_CLOSE_MS = 3000;
 
 /**
- * How long the tabs' pages get to run their unload before teardown moves on
- * and `app.exit` ends them where they are.
+ * How long the tabs' pages get to be read for their `sessionStorage` (a
+ * second at most) and then run their unload before teardown moves on and
+ * `app.exit` ends them where they are.
  */
-export const PAGES_CLOSE_MS = 1000;
+export const PAGES_CLOSE_MS = 2000;
 
 /**
  * A quit, from the first ask to `app.exit`.

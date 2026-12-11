@@ -452,7 +452,8 @@ export interface BrowserViewManager {
   // the browser's site data.
   forgetSessionStorage: () => void;
   // Close every tab's page for an approved quit, running its unload as a
-  // tab's close does. Settles once every page is gone.
+  // tab's close does, once its `sessionStorage` is read and saved for the
+  // next launch. Settles once every page is gone.
   closePagesForQuit: () => Promise<void>;
   // Close the pages a window mounts as the window closes, running their
   // unload as a tab's close does, the window mounting none again. Settles
@@ -2901,13 +2902,20 @@ function createBrowserViewManager(): BrowserViewManager {
           ? [record.contents]
           : [],
       );
+      const live = [...entries.values()].flatMap((entry) => {
+        const guest = entry.webContents;
+        return entry.spare || !guest || !hasLivePage(guest)
+          ? []
+          : [{ guest, targetId: entry.targetId }];
+      });
+      // What each page has in `sessionStorage` now, over the last periodic
+      // read, for its tab after the relaunch: read before its unload runs.
+      await Promise.all(
+        live.map(({ targetId }) => readSessionStorageOf(targetId)),
+      );
+      keptSessionStorage.writeNow(sessionStorageToSave());
       await Promise.all([
-        ...[...entries.values()].flatMap((entry) => {
-          const guest = entry.webContents;
-          return entry.spare || !guest || !hasLivePage(guest)
-            ? []
-            : [closePageAfterAsking(guest)];
-        }),
+        ...live.map(({ guest }) => closePageAfterAsking(guest)),
         ...popupWindows.map((contents) => closePageAfterAsking(contents)),
       ]);
     },

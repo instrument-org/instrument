@@ -210,7 +210,7 @@ function sidePanelBounds(width: number): RailBounds {
 }
 
 /** The least a group with one side keeps beside the side panel before the panel steps away. */
-const ONE_SIDE_BESIDE_PANEL = 640;
+const ONE_SIDE_BESIDE_PANEL = 560;
 /** The least each side of a split keeps beside the side panel before the panel steps away. */
 const SPLIT_SIDE_BESIDE_PANEL = 420;
 

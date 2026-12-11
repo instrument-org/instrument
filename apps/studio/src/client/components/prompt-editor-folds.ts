@@ -35,8 +35,14 @@ interface AddressFold {
   to: number;
 }
 
-/** The address's own characters, still there for the caret and a copy but taking no room. */
-const HIDDEN_CLASS_NAME = "text-[0px]";
+/**
+ * The address's own characters, still there for the caret and a copy but
+ * taking no room, in height too. The box's line height is a length
+ * (`leading-6`), which even characters of no size take up around the
+ * baseline, deepening the line so the token, set to its bottom, sits below
+ * the words beside it.
+ */
+const HIDDEN_CLASS_NAME = "text-[0px] leading-none";
 
 const TOKEN_CLASS_NAME =
   "prompt-address-token inline-block max-w-full truncate rounded-md bg-muted px-1 align-bottom select-none";

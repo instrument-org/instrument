@@ -95,16 +95,13 @@ it("fits the folder's path in the bar of a group that settled in", async () => {
   await linkFolderFromOutside(getDefaultStore().get(groupOnScreenAtom));
   const trail = [
     ...document.querySelectorAll<HTMLElement>(
-      "[data-app-tab-active] [data-group-up] span",
+      "[data-app-tab-active] [data-group-up] [data-folding-trail]",
     ),
-  ].find(
-    (span) =>
-      span.className.includes("interpolate-size") && span.checkVisibility(),
-  );
+  ].find((span) => span.checkVisibility());
   expect(trail).toBeDefined();
   // The whole path shows from its start: nothing folded to a ··· and
   // nothing scrolled off the front.
-  const folded = [...(trail?.querySelectorAll("span") ?? [])].filter(
+  const folded = [...(trail?.querySelectorAll("span, button") ?? [])].filter(
     (span) =>
       span.textContent === "···" &&
       span.checkVisibility({ visibilityProperty: true }),

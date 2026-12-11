@@ -9,6 +9,8 @@ import {
   ContextMenu,
   ContextMenuTrigger,
 } from "@/client/components/ui/context-menu";
+import { DropdownMenuItem } from "@/client/components/ui/dropdown-menu";
+import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
 import { AppIcon } from "@/client/components/window/app-icon";
 import { FoldingTrail } from "@/client/components/window/folding-trail";
 import {
@@ -596,6 +598,24 @@ function Field({
       {locationSeparator(location, window.api.homeDir)}
     </span>
   );
+  // What a press on a part does: one of the app's own pages is a step back
+  // out on this tab, since the window would only bring up the page's tab as
+  // it is, the one tab it keeps for it; anything else opens as its row does.
+  const openOf = (crumb: LocationCrumb) => {
+    const open = (
+      crumb.to ? gesturesFor(crumb.to) : undefined
+    )?.destinations.find((destination) => destination.id === "open");
+    if (!open) {
+      return undefined;
+    }
+    return () => {
+      if (onVisit && crumb.to?.kind === "screen" && crumb.path === undefined) {
+        onVisit(crumb.to.href);
+      } else {
+        open.run();
+      }
+    };
+  };
   const crumbAt = (crumb: LocationCrumb, index: number, content: ReactNode) => {
     const isHere = index === last;
     if (index < appWords) {
@@ -620,9 +640,7 @@ function Field({
       );
     }
     const gestures = crumb.to ? gesturesFor(crumb.to) : undefined;
-    const open = gestures?.destinations.find(
-      (destination) => destination.id === "open",
-    );
+    const open = openOf(crumb);
     // A part of a path on the computer offers what the sidebar offers for a
     // place, the last one included: a press there still opens the field, and
     // its pill shows only while its menu is up.
@@ -642,22 +660,7 @@ function Field({
         onClick={(event) => {
           // A click with Command or Shift opens the part in a tab of its
           // own, as it does on any row that opens something.
-          gestures
-            ?.opening(() => {
-              // A part of one of the app's own pages is a step back out on
-              // this tab: the window would only bring up the page's tab as
-              // it is, the one tab it keeps for it.
-              if (
-                onVisit &&
-                crumb.to?.kind === "screen" &&
-                crumb.path === undefined
-              ) {
-                onVisit(crumb.to.href);
-              } else {
-                open.run();
-              }
-            })
-            .onClick(event);
+          gestures?.opening(open).onClick(event);
         }}
         {...(menu ? {} : { onContextMenu: gestures?.onContextMenu })}
         type="button"
@@ -702,6 +705,24 @@ function Field({
         // A file's or folder's name loses its middle, as the Finder cuts
         // one; a title keeps its start.
         cutsAtEnd={() => !isPath}
+        foldedMenu={(indexes) =>
+          indexes.map((at) => {
+            const crumb = words[at];
+            const press = at < appWords ? toAppIndex : crumb && openOf(crumb);
+            return crumb ? (
+              <DropdownMenuItem
+                disabled={!press}
+                key={`${String(at)}:${crumb.label}`}
+                onSelect={press}
+              >
+                {isPath ? (
+                  <SystemFolderIcon className="size-4 shrink-0" />
+                ) : null}
+                <span className="min-w-0 flex-1 truncate">{crumb.label}</span>
+              </DropdownMenuItem>
+            ) : null;
+          })
+        }
         // A path's folders are names alone, the chip or the lead mark being
         // its one mark, so they fold into ··· rather than to marks.
         foldsUnmarked={isPath}

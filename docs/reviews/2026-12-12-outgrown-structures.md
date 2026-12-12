@@ -51,7 +51,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### H. A group's side panel floats by one window-wide flag
 
-- Status: open
+- Status: fixed
 - Where: [side-panel-state.ts:57](/apps/studio/src/client/components/window/side-panel-state.ts#L57), `window/use-side-panel-room.ts:133`
 - What: `shownWithoutRoomAtom` is one value for the window, reset only when the room changes. Float group A's panel in a narrow window, switch by keyboard to group B with the same side count and its panel shown (a new chat group starts that way), and B's panel floats unasked.
 

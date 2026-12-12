@@ -53,15 +53,17 @@ export const sidesFitAtomOf = atomFamily((_sides: number) => atom(true));
  */
 export const sidesResizingAtom = atom(false);
 
-/** A panel the person showed while the window had no room for it, floating until the room changes. */
-const shownWithoutRoomAtom = atom(false);
+/** The groups whose panel the person showed while the window had no room for it, floating until the room changes. */
+const shownWithoutRoomAtom = atom<ReadonlySet<string>>(new Set<string>());
 
 /** The window's room for the side panel beside the group up, of `sides` sides, changed: a panel shown without room for it follows the room again. */
 export const sidePanelRoomChangedAtom = atom(
   null,
-  (_get, set, { hasRoom, sides }: { hasRoom: boolean; sides: number }) => {
+  (get, set, { hasRoom, sides }: { hasRoom: boolean; sides: number }) => {
     set(sidePanelRoomAtomOf(sides), hasRoom);
-    set(shownWithoutRoomAtom, false);
+    if (get(shownWithoutRoomAtom).size > 0) {
+      set(shownWithoutRoomAtom, new Set<string>());
+    }
   },
 );
 
@@ -166,8 +168,26 @@ export function takePanelPickAcross(group: string): boolean {
  */
 export function useSidePanel(group: string | undefined) {
   const windowTabs = useWindowTabs();
-  const [isShownWithoutRoom, setShownWithoutRoom] =
+  const [shownWithoutRoom, setShownWithoutRoomIn] =
     useAtom(shownWithoutRoomAtom);
+  const isShownWithoutRoom = group !== undefined && shownWithoutRoom.has(group);
+  const setShownWithoutRoom = (isShown: boolean) => {
+    if (group === undefined) {
+      return;
+    }
+    setShownWithoutRoomIn((previous) => {
+      if (isShown === previous.has(group)) {
+        return previous;
+      }
+      const next = new Set(previous);
+      if (isShown) {
+        next.add(group);
+      } else {
+        next.delete(group);
+      }
+      return next;
+    });
+  };
   const [view, setView] = useAtom(sidePanelViewAtom(group ?? ""));
   const setChatFilters = useSetAtom(sidePanelChatFiltersAtom(group ?? ""));
   const setSearchAsked = useSetAtom(sidePanelSearchAskedAtom(group ?? ""));

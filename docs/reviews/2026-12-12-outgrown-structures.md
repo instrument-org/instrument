@@ -33,7 +33,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### E. `isQuitApproved()` is true before any quit exists
 
-- Status: open
+- Status: fixed
 - Where: [quit.ts:29](/apps/studio/src/electron-main/lib/quit.ts#L29), [app-window.ts:1474](/apps/studio/src/electron-main/windows/app-window.ts#L1474)
 - What: the quit actor starts in `createWorkspaceActor`, so before a workspace opens the answer is `?? true`, meaning "nothing to ask". The renderer-crash handler reads it as "the app is quitting" and skips recovery, so a crash at setup's folder step leaves a dead window.
 

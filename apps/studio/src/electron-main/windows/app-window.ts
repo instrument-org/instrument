@@ -14,6 +14,7 @@ import { loadWindowURL } from "@/electron-main/lib/load-window-url";
 import { openExternal } from "@/electron-main/lib/open-external";
 import {
   isQuitApproved,
+  isQuitUnderWay,
   quitsWithLastWindow,
   requestQuitApproval,
 } from "@/electron-main/lib/quit";
@@ -1471,7 +1472,7 @@ function createAppWindow(
       window.destroy();
       return;
     }
-    if (!isQuitApproved()) {
+    if (!isQuitUnderWay()) {
       void recoverRenderer(window, reason);
     }
   });

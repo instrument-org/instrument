@@ -29,6 +29,11 @@ describe("requestQuitApproval", () => {
     expect(quit.isQuitApproved()).toBe(true);
   });
 
+  // A renderer lost at setup's folder step is not part of a quit.
+  it("reports no quit under way before the quit is started", () => {
+    expect(quit.isQuitUnderWay()).toBe(false);
+  });
+
   it.each([
     [true, true],
     [false, false],
@@ -42,6 +47,7 @@ describe("requestQuitApproval", () => {
 
     await expect(quit.requestQuitApproval()).resolves.toBe(expected);
     expect(quit.isQuitApproved()).toBe(expected);
+    expect(quit.isQuitUnderWay()).toBe(expected);
   });
 
   it("shares one prompt between overlapping requests", async () => {

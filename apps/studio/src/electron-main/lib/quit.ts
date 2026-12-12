@@ -30,6 +30,15 @@ export function isQuitApproved() {
   return quit?.getSnapshot().hasTag("approved") ?? true;
 }
 
+/**
+ * True once a quit is approved and on its way, which a window's renderer
+ * going away then is part of. False before boot has started the quit, when
+ * there is no quit at all.
+ */
+export function isQuitUnderWay() {
+  return quit?.getSnapshot().hasTag("approved") ?? false;
+}
+
 /** True while the quit waits on the person's answer to its questions. */
 export function isQuitApproving() {
   return quit?.getSnapshot().matches("approving") ?? false;

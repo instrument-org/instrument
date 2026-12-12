@@ -63,6 +63,8 @@ export function startSchedules({
       });
     },
     isDarkWake: async () => (await readDarkWake()) === true,
+    isTrashed: (chatId) =>
+      workspaceRef.getSnapshot().context.chatsBeingTrashed.includes(chatId),
     isWorking: chatIsWorking,
     lastRunDue: lastScheduledRunDue,
     listSchedules: async () =>

@@ -66,6 +66,12 @@ export interface SchedulerDeps {
    */
   interrupt: (chatId: ChatId) => void;
   isDarkWake: () => Promise<boolean>;
+  /**
+   * Whether the chat is on its way to the Trash, which runs nothing of it.
+   * Once it is gone `chatRemoved` drops it, and a put back reads it again
+   * (`scheduleChanged`), so its schedule picks up as it was.
+   */
+  isTrashed: (chatId: ChatId) => boolean;
   isWorking: (chatId: ChatId) => Promise<boolean>;
   /**
    * The latest run time the chat's records say a run was for; rejects when
@@ -189,7 +195,7 @@ export function createScheduler(deps: SchedulerDeps) {
     const now = Date.now();
     for (const chat of chats.values()) {
       const { chatId, schedule } = chat;
-      if (schedule.runsOn !== deps.deviceId) {
+      if (schedule.runsOn !== deps.deviceId || deps.isTrashed(chatId)) {
         continue;
       }
       if (chat.handledThrough === undefined) {
@@ -308,6 +314,7 @@ export function createScheduler(deps: SchedulerDeps) {
           chat.setAt !== start.setAt ||
           chat.schedule.paused ||
           chat.schedule.runsOn !== deps.deviceId ||
+          deps.isTrashed(start.chatId) ||
           !deps.enabled()
         ) {
           continue;
@@ -431,14 +438,15 @@ export function createScheduler(deps: SchedulerDeps) {
     },
     /**
      * The person's Run Now: starts a run at once, past the queue, unless
-     * the chat is working or its schedule runs on another computer. Leaves
-     * the next run time as it was.
+     * the chat is working, is being trashed, or its schedule runs on another
+     * computer. Leaves the next run time as it was.
      */
     async runNow(chatId: ChatId) {
       const chat = chats.get(chatId) ?? (await deps.readSchedule(chatId));
       if (
         !chat ||
         chat.schedule.runsOn !== deps.deviceId ||
+        deps.isTrashed(chatId) ||
         running.has(chatId) ||
         (await deps.isWorking(chatId))
       ) {

@@ -4,6 +4,7 @@ import {
   type RunVerdict,
   type Schedule,
 } from "@instrument-org/workspace/electron";
+import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -50,6 +51,7 @@ function harness({
   const state = {
     darkWake: false,
     memoryLow: false,
+    trashing: new Set<ChatId>(),
     verdict: "done" as RunVerdict | undefined,
     working: new Set<ChatId>(),
   };
@@ -65,6 +67,7 @@ function harness({
     },
     interrupt: vi.fn(),
     isDarkWake: () => Promise.resolve(state.darkWake),
+    isTrashed: (chatId) => state.trashing.has(chatId),
     isWorking: (chatId) => Promise.resolve(state.working.has(chatId)),
     lastRunDue: () => Promise.resolve(lastRunDue),
     listSchedules: () => Promise.resolve(chats),
@@ -210,6 +213,31 @@ describe("the scheduler", () => {
     expect(runs().map((run) => run.chatId)).toEqual([NEWS]);
     await vi.advanceTimersByTimeAsync(1000);
     expect(runs().map((run) => run.chatId)).toEqual([NEWS, PRICES]);
+  });
+
+  it("runs nothing of a chat on its way to the Trash, and catches up its latest run time once put back", async () => {
+    vi.setSystemTime(at("07:59:30"));
+    const { runs, scheduler, state } = harness({ lastRunDue: at("07:00:00") });
+    await scheduler.start();
+    state.trashing.add(NEWS);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await scheduler.runNow(NEWS)).toBe(false);
+    scheduler.chatRemoved(NEWS);
+    state.trashing.delete(NEWS);
+    await vi.advanceTimersByTimeAsync(ms("2 hours"));
+    expect(runs()).toEqual([]);
+    await scheduler.scheduleChanged(NEWS);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(runs()).toEqual([
+      {
+        by: "schedule",
+        chatId: NEWS,
+        due: "2026-12-07T15:00:00.000Z",
+        name: "Every hour",
+        skipped: ["2026-12-07T13:00:00.000Z", "2026-12-07T14:00:00.000Z"],
+        timeZone: "America/New_York",
+      },
+    ]);
   });
 
   it("skips run times that pass while paused, and doesn't catch them up after", async () => {

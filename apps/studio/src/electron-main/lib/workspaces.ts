@@ -1,15 +1,19 @@
 import {
   APP_FLAVOR,
   type AppFlavor,
+  PRIVATE_FOLDER_NAME,
+  SETTINGS_FILE_NAME,
   WORKSPACE_MACHINE_ENTRIES,
 } from "@instrument-org/shared";
 import {
   instrumentFolderInDocuments,
   instrumentFolderUnchosen,
   isDirectorySync,
+  LEGACY_TASK_DB_FILE_NAME,
   type LayoutMarkStore,
   localRecordsLayout,
   rewriteStoredPaths,
+  TASKS_DIR_NAME,
 } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { execFileSync } from "node:child_process";
@@ -257,16 +261,39 @@ export function unchosenOutputFolder(
 
 /**
  * Whether this computer has used the app before, by whether the workspace
- * the app keeps in its own data holds a chat.
+ * the app keeps in its own data holds a chat, or a task 1.x left there.
  *
  * Not by its identity file: startup settles that before anything asks where
- * finished work goes, so on a first launch it is already there. A chat is
- * made by a person rather than by starting up, so a workspace with one has
- * been used, and the folder in Documents, if there is one, is where that
- * use put its finished work.
+ * finished work goes, so on a first launch it is already there. A chat or a
+ * task is made by a person rather than by starting up, so a workspace with
+ * one has been used, and the folder in Documents, if there is one, is where
+ * that use put its finished work. A 1.x task counts because the first launch
+ * after 1.x asks before the layout migration has made its tasks into chats.
  */
 function usedBefore(userDataDir: string): boolean {
-  return workspaceHasChats(defaultWorkspacePath(userDataDir));
+  const workspacePath = defaultWorkspacePath(userDataDir);
+  return (
+    workspaceHasChats(workspacePath) ||
+    hasLegacyTask(path.join(workspacePath, TASKS_DIR_NAME))
+  );
+}
+
+/** A task 1.x left at the workspace's top level that no migration has moved yet. */
+export function hasLegacyTask(tasksDir: string): boolean {
+  let tasks: string[];
+  try {
+    tasks = fs.readdirSync(tasksDir);
+  } catch {
+    // No tasks folder: a workspace 1.x never used.
+    return false;
+  }
+  return tasks.some((task) => {
+    const privateDir = path.join(tasksDir, task, PRIVATE_FOLDER_NAME);
+    return (
+      fs.existsSync(path.join(privateDir, SETTINGS_FILE_NAME)) ||
+      fs.existsSync(path.join(privateDir, LEGACY_TASK_DB_FILE_NAME))
+    );
+  });
 }
 
 /**

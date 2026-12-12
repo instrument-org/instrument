@@ -753,6 +753,25 @@ describe("where finished work goes while the workspace is the app's own", () => 
     );
   });
 
+  // The first launch after 1.x asks before the layout migration has made
+  // its tasks into chats.
+  it("keeps the older folder in Documents where 1.x left a task", () => {
+    fs.mkdirSync(inHome("Documents", "Instrument"), { recursive: true });
+    plantWorkspace();
+    const privateDir = path.join(
+      defaultWorkspacePath(userDataDir),
+      "tasks",
+      "a-task",
+      ".instrument",
+    );
+    fs.mkdirSync(privateDir, { recursive: true });
+    fs.writeFileSync(path.join(privateDir, "task.db"), "");
+
+    expect(unchosenOutputFolder(userDataDir)).toBe(
+      inHome("Documents", "Instrument"),
+    );
+  });
+
   it("leaves the installed app's folder in Documents to it", () => {
     fs.mkdirSync(inHome("Documents", "Instrument"), { recursive: true });
     plantChat();

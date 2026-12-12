@@ -6,7 +6,11 @@
 // (`apps/studio/scripts/check-startup-bundle.ts`) fails a build whose code
 // before the window grows past its budget or takes in `ai`, just-bash or the
 // MCP SDK.
-export { CHAT_FOLDER_NAMES } from "./constants";
+export {
+  CHAT_FOLDER_NAMES,
+  LEGACY_TASK_DB_FILE_NAME,
+  TASKS_DIR_NAME,
+} from "./constants";
 export {
   instrumentFolderInDocuments,
   instrumentFolderUnchosen,

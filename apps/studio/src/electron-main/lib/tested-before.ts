@@ -1,18 +1,15 @@
 import {
-  LEGACY_TASK_DB_FILE_NAME,
   localRecordsLayout,
   parseRecordFileName,
   TASKS_DIR_NAME,
   upgradeLeftoversDir,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
-import {
-  PRIVATE_FOLDER_NAME,
-  SETTINGS_FILE_NAME,
-} from "@instrument-org/shared";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+
+import { hasLegacyTask } from "./workspaces";
 
 /**
  * Whether a build is one only testers ran: a `-beta.` prerelease of 2.x, or
@@ -143,17 +140,6 @@ function readHeader(
       fs.closeSync(fd);
     }
   }
-}
-
-/** A task 1.x left at the workspace's top level that no migration has moved yet. */
-function hasLegacyTask(tasksDir: string): boolean {
-  return entries(tasksDir).some((task) => {
-    const privateDir = path.join(tasksDir, task, PRIVATE_FOLDER_NAME);
-    return (
-      fs.existsSync(path.join(privateDir, SETTINGS_FILE_NAME)) ||
-      fs.existsSync(path.join(privateDir, LEGACY_TASK_DB_FILE_NAME))
-    );
-  });
 }
 
 function hasEntries(dir: string): boolean {

@@ -22,7 +22,7 @@ import {
 } from "@/client/components/ui/select";
 import { StateArrival } from "@/client/components/state-arrival";
 import { ZoomStepper } from "@/client/components/zoom-controls";
-import { isMacOS, osConventions } from "@/client/lib/utils";
+import { isLinux, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { BellSimpleIcon } from "@phosphor-icons/react/BellSimple";
@@ -197,6 +197,13 @@ function Background() {
   const openAtLogin = useQuery(
     rpcClient.preferences.openAtLogin.queryOptions(),
   );
+  // Asked each time the section shows: a tray can come and go with the
+  // desktop's extensions.
+  const trayHost = useQuery({
+    ...rpcClient.preferences.trayHost.queryOptions(),
+    enabled: isLinux(),
+    staleTime: 0,
+  });
   const onError = (error: Error) => {
     toast.error("Couldn’t change that setting", { cause: error });
   };
@@ -222,7 +229,9 @@ function Background() {
           description={
             isMacOS()
               ? `When you quit, your chats keep working and the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
-              : `When you close the last window, the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
+              : trayHost.data === false
+                ? `This desktop has no system tray, so closing the last window quits ${APP_NAME}.`
+                : `When you close the last window, the ${APP_NAME} icon stays in ${trayPlace}. Choose Quit from that icon to stop everything.`
           }
           title={`Keep running in ${trayPlace}`}
           {...settingAnchor("keep-running")}

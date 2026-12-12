@@ -53,10 +53,13 @@ import workingBlack2x from "../../../resources/menu-bar/working-black@2x.png?ass
 import workingWhite from "../../../resources/menu-bar/working-white.png?asset";
 import workingWhite2x from "../../../resources/menu-bar/working-white@2x.png?asset";
 
+import { trayHostPresent, watchTrayHost } from "./tray-host";
 import {
   isTrayUp,
   setAppMenuQuit,
   setIconQuitStops,
+  setTrayHostCheck,
+  setTrayHostShowing,
   setTrayUp,
 } from "./tray-up";
 import {
@@ -93,6 +96,7 @@ const ICONS = {
 
 let tray: Tray | null = null;
 let following: AbortController | null = null;
+let hostWatch: ReturnType<typeof watchTrayHost> | null = null;
 let chats: readonly Chat[] = [];
 let shownMenu = "";
 let shownIcon: TrayIcon | undefined;
@@ -369,7 +373,25 @@ function showTray() {
   setTrayUp(true);
   following = new AbortController();
   void followChats(following.signal);
-  if (!showsIcon()) {
+  if (!IS_LINUX) {
+    makeIcon();
+    return;
+  }
+  // Made only once the desktop has a host to show it in (`watchTrayHost`).
+  setTrayHostShowing(false);
+  const watch = watchTrayHost({
+    isPresent: () => trayHostPresent(),
+    onFound: makeIcon,
+    setShowing: setTrayHostShowing,
+  });
+  hostWatch = watch;
+  setTrayHostCheck(watch.check);
+  void watch.check();
+}
+
+/** Puts the icon up, once. */
+function makeIcon() {
+  if (!following || !showsIcon() || (tray && !tray.isDestroyed())) {
     return;
   }
   tray = new Tray(iconFor("idle"));
@@ -390,6 +412,10 @@ function showTray() {
 function hideTray() {
   following?.abort();
   following = null;
+  hostWatch?.stop();
+  hostWatch = null;
+  setTrayHostCheck(undefined);
+  setTrayHostShowing(true);
   tray?.destroy();
   tray = null;
   setTrayUp(false);

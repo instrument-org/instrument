@@ -13,6 +13,7 @@ import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
 import { opensAtLogin, setOpensAtLogin } from "@/electron-main/tray/login-item";
+import { trayHostPresent } from "@/electron-main/tray/tray-host";
 import {
   buildDefaultPlatformApiBaseUrl,
   platformApiBaseUrl,
@@ -198,6 +199,12 @@ const setKeepRunning = base
   .handler(({ input }) => {
     getMachinePreferences().set("keepRunning", input.enabled);
   });
+
+/**
+ * Whether the desktop has a tray to show the app's icon in, asked as
+ * Settings shows Keep running: always off Linux.
+ */
+const trayHost = base.output(z.boolean()).handler(() => trayHostPresent());
 
 /** Whether the system opens the app at login, as the system itself has it. */
 const openAtLogin = base.output(z.boolean()).handler(() => opensAtLogin());
@@ -448,4 +455,5 @@ export const preferences = {
   setSuggestSearches,
   setTheme,
   removeFavoritePlace,
+  trayHost,
 };

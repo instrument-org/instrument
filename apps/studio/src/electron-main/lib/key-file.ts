@@ -119,8 +119,18 @@ export function keyFileSerializer({
     try {
       // oxlint-disable-next-line studio/no-sync-content-read -- a store's serialize is synchronous, and the keys folder is in this computer's machine folder, never a synced one
       return fs.readFileSync(path.join(dir(), keyFileName(name)), "utf8");
-    } catch {
-      return "";
+    } catch (error) {
+      // A file that is there but failed to read (busy, no permission) is
+      // still the keys a launch with the keyring wrote, and answering empty
+      // would write over them. conf's own read throws the same way.
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        return "";
+      }
+      throw error;
     }
   };
 }

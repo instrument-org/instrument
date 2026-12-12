@@ -166,6 +166,23 @@ describe("an unreadable key file", () => {
     );
   });
 
+  it("throws rather than answer empty when a save with no keyring can't read the file", () => {
+    open().set("token", "kept");
+    encryption.available = false;
+    const serialize = keyFileSerializer({
+      dir: () => dir,
+      log: { error: vi.fn() },
+      name: "keys",
+    });
+    vi.spyOn(fs, "readFileSync").mockImplementationOnce(() => {
+      throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY" });
+    });
+
+    expect(() => serialize({ token: "typed without a keyring" })).toThrow(
+      /EBUSY/,
+    );
+  });
+
   it("writes an empty file where there is none and no keyring", () => {
     encryption.available = false;
 

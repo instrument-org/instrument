@@ -17,6 +17,25 @@ A concrete defect that should be fixed before it ships: a correctness bug, a sec
 
 Naming, structure, refactors, prose, and test layout are Nits at most.
 
+## Outgrown structure
+
+State grows one field, flag or map per fix until its pieces stop agreeing, and the next fix is then a bug in the gap between them. Ask these of a diff that adds a piece to existing state, and of a whole area when auditing it on purpose (the [2026-12-12 review](docs/reviews/2026-12-12-outgrown-structures.md) is the worked example, and the commits named here are the repo's own fixes of each shape). A shape is Important when you can give the sequence it breaks on; without one it is a Nit, worth naming when the diff adds the next piece to it.
+
+- **Parallel maps or sets keyed by one id.** Are they one object's state? Does every delete clear all of them, and should they survive when the same id comes back (a remount, a reopen)? (`d325c9555`)
+- **Several `useState`s, refs or flags whose combination decides what shows.** Would one reducer or stage make the bad combinations unrepresentable? (`0aa798f76`)
+- **Two writers of one value.** Can one side ask by name instead? (`28544eadb`)
+- **Several parties deciding one fact at different times.** Who owns it, and is its rule pure? (`cd7c8ab71`)
+- **The same switch over a kind in several files, or a hand list of a closed set a registry already answers.** Type the reader as an exhaustive record. (`9f9f6e402`)
+- **Booleans or optional fields standing for one stage or kind.** Is it a stage enum or a discriminated union? A stored shape keeps its bytes and is classified on read. (`7348495df`)
+- **A feature building its own copy of a mechanism.** Did one copy get a guard the siblings lack? (`3a79c7a20`)
+- **A whole record read, changed in one field and saved, where the save diffs against current state.** Every stale field then reads as an intended change; write the one change by name.
+- **Module state changed inside a read-modify-write updater.** What if the write after it fails?
+- **A child's "already asked" set over a parent's cache, or a selection kept by index in a live list.** What happens when the parent drops an entry, or the list re-ranks?
+- **A fallback that means something else** (`?? true` on "is approved"), or a clear-once step at the end of an `a || b || set.delete(x)` chain that an earlier test skips.
+- **An entity whose id is its current state's id.** Which fields survive each transition, and who picks?
+- **An invariant run only in one party's effect, with a second repair elsewhere.** Can the owner of the data run it after every change?
+- **A file whose history is a chain of "keep X when Y" fixes around one concept** (`git log --format='%h %s' -- <file>`). What structure makes each rule a row?
+
 ## Do not report
 
 - What `pnpm check-and-test` already enforces: formatting, lint, types, spelling, unused code, the lockfile, and its other checks.

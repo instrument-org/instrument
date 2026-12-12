@@ -4,8 +4,8 @@ import { type ReactNode } from "react";
 import { folderNameOf, siteOf } from "./omnibar-match";
 
 /**
- * A result row's words, the same in the address field's list and the command
- * menu: the name, cut short first, then one muted word for where it lives.
+ * A command menu row's words: the name, cut short first, then one smaller
+ * muted word for where it lives, as the address field's list writes it.
  */
 export function RowText({
   name,
@@ -18,7 +18,7 @@ export function RowText({
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <span className="min-w-0 truncate">{name}</span>
       {where ? (
-        <span className="max-w-[40%] shrink-0 truncate text-muted-foreground">
+        <span className="max-w-[40%] shrink-0 truncate text-xs font-normal text-muted-foreground">
           {where}
         </span>
       ) : null}

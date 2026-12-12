@@ -1721,8 +1721,11 @@ function CommandMenuField({
     (row) => row.type === "item" && row.id === selection.id,
   );
   return (
-    <div className={cn("flex h-9 items-center gap-2 px-3", containerClassName)}>
-      <MagnifyingGlassIcon className="size-4 shrink-0 opacity-50" />
+    // The glass and the words start where a row's icon and name do.
+    <div
+      className={cn("flex h-9 items-center gap-2 px-4.5", containerClassName)}
+    >
+      <MagnifyingGlassIcon className="size-4 shrink-0 text-muted-foreground" />
       <input
         aria-activedescendant={at === -1 ? undefined : `${listId}-${at}`}
         aria-autocomplete="list"
@@ -1732,7 +1735,7 @@ function CommandMenuField({
         autoComplete="off"
         autoCorrect="off"
         className={cn(
-          "flex h-10 w-full rounded-md bg-transparent py-3 text-sm outline-hidden placeholder:text-muted-foreground",
+          "h-full w-full min-w-0 bg-transparent text-[15px] outline-hidden placeholder:text-muted-foreground/70",
           className,
         )}
         onChange={(event) => {
@@ -1808,7 +1811,7 @@ function CommandMenuList({
           selection={selection}
         />
       ) : words !== "" && !(isBang && words.length < 3) ? (
-        <div className="flex h-20 flex-col items-center justify-center gap-1 text-sm text-muted-foreground">
+        <div className="flex h-24 flex-col items-center justify-center gap-1 text-[13px] text-muted-foreground">
           {noResultsFor(words)}
         </div>
       ) : null}
@@ -1944,6 +1947,7 @@ export function CommandMenu({
         // Held by its top, so the field stays put as the list under it grows
         // and shrinks.
         className="top-[12%] translate-y-0 overflow-hidden rounded-2xl p-0"
+        maxWidth="40rem"
         // Once it is out of sight, so the list does not visibly empty first
         // and the next opening does not start from the last one's rows.
         onExitComplete={() => {
@@ -1951,9 +1955,9 @@ export function CommandMenu({
         }}
         showCloseButton={false}
       >
-        <div className="flex size-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground">
+        <div className="flex size-full flex-col overflow-hidden bg-popover text-popover-foreground">
           <CommandMenuField
-            containerClassName="h-10"
+            containerClassName="h-13"
             listId={listId}
             onValueChange={setSearch}
             placeholder={COMMAND_MENU_PLACEHOLDER}
@@ -1962,7 +1966,7 @@ export function CommandMenu({
             value={search}
           />
           <CommandMenuList
-            className="max-h-[min(28rem,calc(100vh/var(--content-zoom)-120px))]"
+            className="max-h-[min(30rem,calc(100vh/var(--content-zoom)-132px))]"
             held={held}
             isBang={isBang}
             itemClassName="py-2"
@@ -1972,7 +1976,7 @@ export function CommandMenu({
             words={words}
           />
           {page ? (
-            <p className="flex items-center gap-1.5 border-t px-3 py-2 text-xs text-muted-foreground">
+            <p className="flex items-center gap-1.5 border-t px-4.5 py-2.5 text-xs text-muted-foreground">
               Press
               <ShortcutKeys
                 accelerator={WINDOW_SHORTCUTS.commandMenu.accelerator}
@@ -2011,9 +2015,11 @@ function ResultRows({
     estimateSize: (i) => {
       const row = rows[i];
       return row?.type === "header"
-        ? 28
+        ? i === 0
+          ? 28
+          : 40
         : row?.type === "divider"
-          ? 9
+          ? 17
           : row?.type === "item" && row.groupRow
             ? 52
             : 36;
@@ -2040,7 +2046,7 @@ function ResultRows({
 
   return (
     <div
-      className="max-h-[inherit] overflow-y-auto scroll-fade-y p-1"
+      className="max-h-[inherit] overflow-y-auto scroll-fade-y p-2"
       ref={parentRef}
     >
       <div
@@ -2062,22 +2068,32 @@ function ResultRows({
               style={{ transform: `translateY(${virtualItem.start}px)` }}
             >
               {row.type === "header" ? (
-                <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                // Over a row's icon, with more room above than below, so a
+                // heading reads as its own rows' and apart from the last ones.
+                <div
+                  className={cn(
+                    "px-2.5 pb-1 text-xs leading-4 font-medium text-muted-foreground",
+                    virtualItem.index === 0 ? "pt-2" : "pt-5",
+                  )}
+                >
                   {row.label}
                 </div>
               ) : row.type === "divider" ? (
-                <div className="px-2 py-1">
-                  <div className="h-px bg-border" />
+                <div className="px-2.5 py-2">
+                  {/* A border, which is drawn one screen pixel thin. */}
+                  <div className="h-px border-t-[0.5px]" />
                 </div>
               ) : (
                 <div
                   aria-selected={row.id === selection.id}
                   className={cn(
-                    "relative flex cursor-default items-center gap-2 rounded-sm px-3 text-sm outline-hidden select-none data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+                    // A name as a tab group's row writes its title, so the
+                    // two kinds of row read as one list.
+                    "relative flex cursor-default items-center gap-2 rounded-lg px-2.5 text-[13px] leading-5 font-medium text-foreground/85 outline-hidden select-none data-[selected=true]:bg-foreground/6 data-[selected=true]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
                     // A column, as the sidebar's row is, so a group with no second
                     // line is as short here as there.
                     row.groupRow
-                      ? "flex-col items-stretch rounded-lg py-1.5"
+                      ? "flex-col items-stretch py-1.5"
                       : itemClassName,
                   )}
                   data-selected={row.id === selection.id}
@@ -2149,7 +2165,7 @@ function ResultRows({
                         row.ending
                       )}
                       {row.chord === undefined ? null : (
-                        <CommandShortcut>
+                        <CommandShortcut className="pl-2 font-normal text-muted-foreground/80">
                           {formatAcceleratorText(row.chord)}
                         </CommandShortcut>
                       )}

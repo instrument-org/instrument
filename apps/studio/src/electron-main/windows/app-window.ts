@@ -98,6 +98,7 @@ import {
   noteSpareAppWindow,
   nameAppWindow,
 } from "@/electron-main/windows/app-window-ids";
+import { closesWithoutAsking } from "@/electron-main/windows/close-agreement";
 import { askBeforeClosing } from "@/electron-main/windows/ask-before-closing";
 import { createPhoneChatGroups } from "@/electron-main/windows/phone-chat-groups";
 import {
@@ -1426,11 +1427,14 @@ function createAppWindow(
   // elsewhere took its chats with them.
   window.on("close", (event) => {
     if (
-      isQuitApproved() ||
-      (quitsWithLastWindow && !hasVisibleWindowOtherThan(window)) ||
-      spareOf(webContentsId) ||
-      emptied.has(window) ||
-      agreedToClose.delete(window)
+      closesWithoutAsking(
+        window,
+        agreedToClose,
+        isQuitApproved() ||
+          (quitsWithLastWindow && !hasVisibleWindowOtherThan(window)) ||
+          Boolean(spareOf(webContentsId)) ||
+          emptied.has(window),
+      )
     ) {
       return;
     }

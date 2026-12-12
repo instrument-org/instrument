@@ -39,7 +39,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### F. A window's close is three sets and two listeners, and one returns before clearing its flag
 
-- Status: open
+- Status: fixed
 - Where: [app-window.ts:151](/apps/studio/src/electron-main/windows/app-window.ts#L151), [app-window.ts:1407](/apps/studio/src/electron-main/windows/app-window.ts#L1407)
 - What: on Windows and Linux, close A (a chat at work, so it asks), close B while A's question is up, confirm in A: A is now last, the quit prompt takes the close, and the second listener returns before `agreedToClose.delete(window)`. Cancel the quit, open a window, close A: it closes at once without asking and its chats keep running. Also `adoptedBeforeUp` is never cleared on close, and "is this a spare" is answered three ways.
 

@@ -213,6 +213,24 @@ describe("notePersonUsedTab", () => {
     ]);
   });
 
+  it("keeps a use from before the entry pending when writing the entry fails", async () => {
+    const id = newTab();
+    const session = StoreId.newSessionId();
+    notePersonUsedTab(id, () => undefined);
+    await settle();
+    // The entry is read and changed, and only writing it fails.
+    vi.spyOn(fs, "writeFile").mockRejectedValueOnce(new Error("disk full"));
+    await expect(noteOpenedTab(chatId, id, session)).rejects.toThrow(
+      "disk full",
+    );
+
+    await noteOpenedTab(chatId, id, session);
+
+    expect((await getChatState(chatDir(chatId))).openedTabs).toEqual([
+      { id, openedIn: session, usedByPerson: true },
+    ]);
+  });
+
   it("tries a failed write again only after a pause, reporting it once", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const id = newTab();

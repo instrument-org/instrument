@@ -127,13 +127,16 @@ function noteUse(
     });
 }
 
-/** Whether the person used a tab before its entry was written, taking that word: `noteOpenedTab` marks it. */
-export function takePendingUse(id: string): boolean {
-  if (!pending.delete(id)) {
-    return false;
+/** Whether the person used a tab before its entry was written, which `noteOpenedTab` marks as it writes the entry. */
+export function hasPendingUse(id: string): boolean {
+  return pending.has(id);
+}
+
+/** Puts a tab's pending use on record, once `noteOpenedTab` wrote its mark. */
+export function confirmPendingUse(id: string): void {
+  if (pending.delete(id)) {
+    noted.add(id);
   }
-  noted.add(id);
-  return true;
 }
 
 /**

@@ -8,7 +8,7 @@ import { actsIn } from "../tab-activity";
 import { isWorking } from "./activity";
 import { listChildTasks } from "./children";
 import { chatPageTabs } from "./chat-page-tabs";
-import { takePendingUse } from "./person-used-tabs";
+import { confirmPendingUse, hasPendingUse } from "./person-used-tabs";
 
 export {
   agentTabIdOf,
@@ -30,9 +30,13 @@ export async function noteOpenedTab(
   id: BrowserTargetId,
   openedIn: StoreId.Session,
 ): Promise<void> {
+  let markedPendingUse = false;
   await updateChatState(chatDir(chatId), ({ openedTabs }) => {
+    // Read here and confirmed after the write, so a write that fails leaves
+    // the use pending for the next one.
+    markedPendingUse = hasPendingUse(id);
     const used =
-      takePendingUse(id) ||
+      markedPendingUse ||
       openedTabs.some((tab) => tab.id === id && tab.usedByPerson);
     return {
       openedTabs: [
@@ -45,6 +49,10 @@ export async function noteOpenedTab(
       ],
     };
   });
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- set inside the update callback
+  if (markedPendingUse) {
+    confirmPendingUse(id);
+  }
 }
 
 /** Forgets tabs that are gone or closing, so nothing counts or closes them again. */

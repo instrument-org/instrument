@@ -58,7 +58,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### I. A tab's "used by the person" moves from pending to noted before the write
 
-- Status: open
+- Status: fixed
 - Where: [chat-tabs.ts:34](/packages/workspace/src/lib/chat/chat-tabs.ts#L34), [person-used-tabs.ts:18](/packages/workspace/src/lib/chat/person-used-tabs.ts#L18)
 - What: `takePendingUse` runs inside `updateChatState`'s updater. If the write fails, `pending` is gone and `noted` blocks every later mark, so the person's use is never written while the page lives and the hidden-tab cap or archiving can close a tab they used.
 

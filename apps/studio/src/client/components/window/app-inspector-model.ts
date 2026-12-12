@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import type { RPCOutput } from "@/client/rpc/client";
 
 /**
@@ -306,7 +307,7 @@ export function summaryOf(value: unknown, count: number): string {
       .map((entry) => titleOf(entry));
     return first
       ? `${names.join(", ")}${count > 3 ? ", …" : ""} (${count})`
-      : `${count} items`;
+      : `${count.toLocaleString(displayLocale)} items`;
   }
   if (isObject(value)) {
     const named = [...TITLE_KEYS, ...ID_KEYS].some(

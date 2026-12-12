@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import {
   FILES_LIST_WIDTH_INITIAL,
   type FileTab,
@@ -164,7 +165,9 @@ export function FilesPreviewBody({
     return <PreviewNote>No selection</PreviewNote>;
   }
   if (shown.kind === "several") {
-    return <PreviewNote>{`${shown.count.toLocaleString()} items`}</PreviewNote>;
+    return (
+      <PreviewNote>{`${shown.count.toLocaleString(displayLocale)} items`}</PreviewNote>
+    );
   }
   const { target } = shown;
   if (target.kind === "folder") {

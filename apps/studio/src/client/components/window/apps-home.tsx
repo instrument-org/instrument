@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { useDecisionModelAvailable } from "@/client/hooks/use-decision";
 import { FieldKeys } from "@/client/components/field-keys";
 import { Button } from "@/client/components/ui/button";
@@ -705,7 +706,9 @@ export function AppsHome({
                 }
               }}
               placeholder={
-                more.length > 0 ? `Search ${more.length} apps` : "Search apps"
+                more.length > 0
+                  ? `Search ${more.length.toLocaleString(displayLocale)} apps`
+                  : "Search apps"
               }
               value={query}
             />

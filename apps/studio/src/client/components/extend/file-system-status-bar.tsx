@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { osConventions } from "@/client/lib/utils";
 
 import { formatFreeSpace } from "./file-system-format";
@@ -24,12 +25,12 @@ export function FileSystemStatusBar({
   searchPending: boolean;
   selected: number;
 }) {
-  const counted = count.toLocaleString();
+  const counted = count.toLocaleString(displayLocale);
   const listed =
     selected > 0
-      ? `${selected.toLocaleString()} of ${counted} selected`
+      ? `${selected.toLocaleString(displayLocale)} of ${counted} selected`
       : partialFolder
-        ? `${counted} most recent of ${partialFolder.total.toLocaleString()} items`
+        ? `${counted} most recent of ${partialFolder.total.toLocaleString(displayLocale)} items`
         : `${counted} ${count === 1 ? "item" : "items"}`;
   return (
     <div

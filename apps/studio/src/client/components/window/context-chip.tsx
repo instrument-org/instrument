@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { type ChosenItem } from "@/shared/drafts";
 import { type WindowTab } from "@/client/atoms/window";
@@ -436,7 +437,7 @@ function nameOfChip(chip: SentChip) {
   const [one, ...rest] = chip.items;
   return one !== undefined && rest.length === 0
     ? nameOfPath(one.path)
-    : `${chip.items.length} items`;
+    : `${chip.items.length.toLocaleString(displayLocale)} items`;
 }
 
 /** What tells a sent chip from the others over its message. */

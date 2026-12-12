@@ -1,24 +1,31 @@
 import { displayLocale } from "@/client/lib/display-locale";
 import { isWindows } from "@/client/lib/utils";
 
+// Two decimals under 10, one under 100, none above: `4.62 MB`, `46.2 MB`, `462 MB`.
+const SIZE_FORMATS = [2, 1, 0].map(
+  (digits) =>
+    new Intl.NumberFormat(displayLocale, { maximumFractionDigits: digits }),
+);
 /**
  * A size the way the system's file manager writes it: File Explorer counts a
  * kilobyte as 1024 bytes, and the Finder and GNOME's Files as 1000, so a disk
  * reads the same here as there.
  */
+export function formatByteSize(size: number): string;
+export function formatByteSize(size: number | undefined): null | string;
 export function formatByteSize(size: number | undefined) {
   if (size === undefined) return null;
   const step = isWindows() ? 1024 : 1000;
-  if (size < step) return `${size} bytes`;
+  if (size < step) return `${size.toLocaleString(displayLocale)} bytes`;
   const units = ["KB", "MB", "GB", "TB"];
-  let value = size;
-  for (const unit of units) {
+  let value = size / step;
+  let index = 0;
+  while (value >= 1000 && index < units.length - 1) {
     value /= step;
-    if (value < 1000 || unit === "TB") {
-      return `${value >= 100 ? Math.round(value) : value.toFixed(value >= 10 ? 1 : 2).replace(/\.?0+$/, "")} ${unit}`;
-    }
+    index += 1;
   }
-  return null;
+  const format = SIZE_FORMATS[value >= 100 ? 2 : value >= 10 ? 1 : 0];
+  return `${format?.format(value) ?? String(value)} ${units[index] ?? ""}`;
 }
 // The decimals the Finder's status bar gives a disk's free space in each
 // unit: none for kilobytes, one for megabytes, two from gigabytes up.

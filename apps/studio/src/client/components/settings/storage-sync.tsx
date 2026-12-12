@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -167,7 +168,7 @@ function SyncDetails({ name, sync }: { name?: string; sync: Sync }) {
           label="Chats"
           value={
             sync.arriving.length > 0
-              ? `${total - sync.arriving.length} of ${total} synced`
+              ? `${(total - sync.arriving.length).toLocaleString(displayLocale)} of ${total.toLocaleString(displayLocale)} synced`
               : "All synced"
           }
         />

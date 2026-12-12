@@ -28,7 +28,7 @@ import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { WORKSPACE_COLOR_HEX } from "@/client/components/window/workspace-colors";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { formatBytes } from "@instrument-org/workspace/client";
+import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "@/client/lib/toast";
@@ -471,7 +471,7 @@ function SwitchWorkspaceDialog({
 
 /** Blank until `du` answers, and wherever it cannot (Windows). */
 function formatSize(bytes: null | number | undefined) {
-  return bytes == null ? null : formatBytes(bytes);
+  return bytes == null ? null : formatByteSize(bytes);
 }
 
 function lastOpened(row: WorkspaceRow) {

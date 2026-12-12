@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { type ParsedTable, parseTable } from "./parse-body";
 import { parseValue } from "./parse-value";
 import { plainTextOf } from "./plain-text";
@@ -193,11 +194,13 @@ export function chartTicks(
   return ticks;
 }
 
-const compact = new Intl.NumberFormat("en-US", {
+const compact = new Intl.NumberFormat(displayLocale, {
   maximumFractionDigits: 1,
   notation: "compact",
 });
-const plain = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const plain = new Intl.NumberFormat(displayLocale, {
+  maximumFractionDigits: 2,
+});
 
 /** A minus sign in place of the hyphen a number format writes. */
 const withMinus = (text: string) => text.replace(/^-/, "\u2212");
@@ -215,7 +218,7 @@ const fixedFormats = new Map<number, Intl.NumberFormat>();
 const fixedFormat = (decimals: number) => {
   let format = fixedFormats.get(decimals);
   if (!format) {
-    format = new Intl.NumberFormat("en-US", {
+    format = new Intl.NumberFormat(displayLocale, {
       maximumFractionDigits: decimals,
       minimumFractionDigits: decimals,
     });

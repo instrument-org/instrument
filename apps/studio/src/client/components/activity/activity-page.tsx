@@ -535,7 +535,7 @@ export function ActivityPage({
         <div className="shrink-0 px-4 pt-3 @min-[640px]/activity:px-6">
           <div className="flex h-9 min-w-0 items-center gap-3 rounded-lg bg-foreground/6 px-3 text-sm">
             <span className="font-medium">
-              {`${checkedEntries.length} selected`}
+              {`${checkedEntries.length.toLocaleString(displayLocale)} selected`}
             </span>
             <span className="flex-1" />
             <Button
@@ -791,7 +791,7 @@ function Empty({
 function removeCheckedTitle(count: number) {
   return count === 1
     ? "Remove this item from History?"
-    : `Remove ${count} items from History?`;
+    : `Remove ${count.toLocaleString(displayLocale)} items from History?`;
 }
 
 /** The page's ⋯: what is done with the whole history, and where its settings are. */

@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { TOOLBAR_ICON_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { guestBottomCorners } from "@/client/lib/guest-bottom-radius";
@@ -1396,7 +1397,9 @@ function GridEditMenuItems({
             }}
             variant="destructive"
           >
-            {rowCount > 1 ? `Delete ${rowCount} rows` : "Delete row"}
+            {rowCount > 1
+              ? `Delete ${rowCount.toLocaleString(displayLocale)} rows`
+              : "Delete row"}
           </ContextMenuItem>
         </>
       )}

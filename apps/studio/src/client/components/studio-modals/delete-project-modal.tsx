@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { deleteProjectModalAtom } from "@/client/atoms/delete-project-modal";
 import { FolderTrail } from "@/client/components/folder-trail";
 import {
@@ -161,7 +162,7 @@ function DeleteProjectSheet({
                 label={
                   chats.length === 1
                     ? "Also delete its chat"
-                    : `Also delete its ${chats.length.toString()} chats`
+                    : `Also delete its ${chats.length.toLocaleString(displayLocale)} chats`
                 }
                 onCheckedChange={setChatsChecked}
               />

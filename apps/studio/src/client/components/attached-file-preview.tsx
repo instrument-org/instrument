@@ -1,5 +1,5 @@
 import { type OpenTarget } from "@/client/lib/open-target";
-import { formatBytes } from "@instrument-org/workspace/client";
+import { formatByteSize } from "@/client/components/extend/file-system-format";
 
 import { AttachedItemPreview } from "./attached-item-preview";
 import { FileTypeIcon } from "./extend/file-system-icons";
@@ -64,7 +64,7 @@ export function AttachedFilePreview({
       tooltip={
         <div className="flex items-center gap-2">
           <p>{filename}</p>
-          {size && <Badge variant="secondary">{formatBytes(size)}</Badge>}
+          {size && <Badge variant="secondary">{formatByteSize(size)}</Badge>}
         </div>
       }
     />

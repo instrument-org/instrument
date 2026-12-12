@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import {
   type AttachedImage,
   feedbackDraftAtom,
@@ -1315,7 +1316,9 @@ function LogLine({ content }: { content: string }) {
         }}
         type="button"
       >
-        <span className="flex-1">The last {lines.toLocaleString()} lines</span>
+        <span className="flex-1">
+          The last {lines.toLocaleString(displayLocale)} lines
+        </span>
         <Caret className="size-3.5 text-muted-foreground" />
       </button>
       {open && (

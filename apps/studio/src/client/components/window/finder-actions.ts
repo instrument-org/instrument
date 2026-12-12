@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { type FileTab } from "@/client/atoms/window";
 import type {
   FileSystemFileItem,
@@ -238,13 +239,13 @@ export function placedMessage({
         ? " The one it replaced is in the Trash."
         : replaced === 1
           ? " The one they replaced is in the Trash."
-          : ` The ${replaced.toString()} items they replaced are in the Trash.`;
+          : ` The ${replaced.toLocaleString(displayLocale)} items they replaced are in the Trash.`;
   const [only] = placed;
   if (placed.length === 1 && only) {
     const name = only.path.split(/[\\/]/).at(-1) ?? only.path;
     return `${verb} “${name}” into “${folderName}”${inTrash ? `.${inTrash}` : ""}`;
   }
-  return `${verb} ${placed.length.toString()} items into “${folderName}”${inTrash ? `.${inTrash}` : ""}`;
+  return `${verb} ${placed.length.toLocaleString(displayLocale)} items into “${folderName}”${inTrash ? `.${inTrash}` : ""}`;
 }
 
 /** The disk a path on a Mac is on, by where disks are mounted. */

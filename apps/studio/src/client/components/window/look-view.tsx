@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { computerHiddenFilesAtom, type FileTab } from "@/client/atoms/window";
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { formatTimestamp } from "@/client/components/extend/file-system-format";
@@ -160,7 +161,7 @@ export function FolderCard({
             ? data?.kind === "refused"
               ? "Can’t be read"
               : "Folder"
-            : `${count.toLocaleString()}${data?.kind === "listing" && data.truncated ? "+" : ""} ${count === 1 ? "item" : "items"}`}
+            : `${count.toLocaleString(displayLocale)}${data?.kind === "listing" && data.truncated ? "+" : ""} ${count === 1 ? "item" : "items"}`}
         </div>
         {modified ? (
           <div className="text-sm text-muted-foreground">

@@ -332,7 +332,7 @@ function Detail({
         {drilledRecords.length > 0 ? (
           <div className="flex flex-col gap-1">
             <p className="text-xs font-medium text-muted-foreground">
-              {drilledRecords.length} in it
+              {drilledRecords.length.toLocaleString(displayLocale)} in it
             </p>
             <ul className="-mx-2 flex flex-col">
               {drilledRecords.map((entry, index) => (

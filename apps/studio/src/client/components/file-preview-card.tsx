@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import type { RefObject } from "react";
 
 import { type ViewerFile } from "@/client/atoms/viewer-file";
@@ -205,7 +206,7 @@ export function FolderRowCard({
               ? "Folder"
               : count === 0
                 ? "Empty folder"
-                : `${count.toLocaleString()} ${count === 1 ? "item" : "items"}`}
+                : `${count.toLocaleString(displayLocale)} ${count === 1 ? "item" : "items"}`}
           </span>
           {size !== undefined && count !== undefined && count > 0 && (
             <span className="whitespace-pre" data-slot="file-size">

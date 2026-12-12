@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { zoomAtom } from "@/client/atoms/zoom";
 import { AddressMark } from "@/client/components/window/app-chip";
 import { cn } from "@/client/lib/utils";
@@ -540,7 +541,9 @@ function HeldChip({
   if (!first) {
     return held.kind === "files" ? (
       <span className="min-w-0 truncate">
-        {held.count === 1 ? "1 file" : `${String(held.count)} files`}
+        {held.count === 1
+          ? "1 file"
+          : `${held.count.toLocaleString(displayLocale)} files`}
       </span>
     ) : null;
   }

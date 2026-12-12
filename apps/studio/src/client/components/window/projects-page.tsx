@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { FieldKeys } from "@/client/components/field-keys";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
@@ -261,7 +262,8 @@ function ProjectRow({ chats, newest, project }: ProjectEntry) {
       projectWellCommand(isPinned ? "unpin" : "pin", { id: project.id }),
     );
   };
-  const count = chats === 1 ? "1 chat" : `${chats.toString()} chats`;
+  const count =
+    chats === 1 ? "1 chat" : `${chats.toLocaleString(displayLocale)} chats`;
   return (
     <ProjectMenu
       isPinned={isPinned}

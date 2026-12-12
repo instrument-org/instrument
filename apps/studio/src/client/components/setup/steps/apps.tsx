@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { Button } from "@/client/components/ui/button";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { AppIcon } from "@/client/components/window/app-icon";
@@ -281,7 +282,7 @@ export function AppsStep({
             }}
             placeholder={
               offered.length > 0
-                ? `Search ${offered.length.toLocaleString()} apps`
+                ? `Search ${offered.length.toLocaleString(displayLocale)} apps`
                 : "Search apps"
             }
             ref={searchRef}

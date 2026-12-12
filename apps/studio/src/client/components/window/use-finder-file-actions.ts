@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { undoOnShow } from "@/client/lib/undo-toast";
 import { useLatest } from "@/client/hooks/use-latest";
 import { filesCutAtom } from "@/client/atoms/window";
@@ -254,7 +255,7 @@ export function useFinderFileActions({
       toastWithUndo(
         moved === 1 && only
           ? `Moved “${segmentsOf(only).at(-1) ?? only}” to the ${osConventions().trash}`
-          : `Moved ${moved} items to the ${osConventions().trash}`,
+          : `Moved ${moved.toLocaleString(displayLocale)} items to the ${osConventions().trash}`,
         undoable.length === moved
           ? {
               journalIds: undoable,

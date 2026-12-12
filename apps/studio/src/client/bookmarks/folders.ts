@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { toast } from "@/client/lib/toast";
 import {
@@ -84,7 +85,7 @@ export function useBookmarkFolders() {
               description:
                 inside.length === 1
                   ? "The bookmark in it was deleted too."
-                  : `The ${inside.length.toString()} bookmarks in it were deleted too.`,
+                  : `The ${inside.length.toLocaleString(displayLocale)} bookmarks in it were deleted too.`,
             }
           : {}),
       });

@@ -24,7 +24,7 @@ import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { formatBytes } from "@instrument-org/workspace/client";
+import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
@@ -486,8 +486,8 @@ function statusLine(download: Download): string {
   const { receivedBytes, state, totalBytes } = download;
   if (state === "progressing") {
     return totalBytes > 0
-      ? `${formatBytes(receivedBytes)} of ${formatBytes(totalBytes)}`
-      : formatBytes(receivedBytes);
+      ? `${formatByteSize(receivedBytes)} of ${formatByteSize(totalBytes)}`
+      : formatByteSize(receivedBytes);
   }
   if (state === "interrupted") {
     return "Waiting for the connection to come back";
@@ -502,7 +502,7 @@ function statusLine(download: Download): string {
     return "Moved or deleted";
   }
   const site = siteOf(download.url);
-  const size = formatBytes(totalBytes || receivedBytes);
+  const size = formatByteSize(totalBytes || receivedBytes);
   return site ? `${size} · ${site}` : size;
 }
 

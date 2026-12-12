@@ -1,4 +1,5 @@
 import { TOOLBAR_OUTLINED_BUTTON_CLASSNAME } from "@/client/components/toolbar-control";
+import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
@@ -30,7 +31,6 @@ import {
 
 const ROW_HEIGHT = 28;
 const INDENT = 16;
-const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"];
 
 /**
  * What an archive holds, without unpacking it.
@@ -133,7 +133,7 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
           {/* Sizes are what the archive says about itself, which is exactly
               what a compression bomb overstates, so the total is labeled as a
               claim rather than presented as a measurement. */}
-          {` · ${formatBytes(root.size)} unpacked`}
+          {` · ${formatByteSize(root.size)} unpacked`}
         </ViewerCount>
         <ViewerToolbarSpacer />
         <ExtractButton file={file} />
@@ -243,7 +243,7 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
                 <span className="w-20 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
                   {isFolder
                     ? `${node.fileCount.toLocaleString(displayLocale)} ${node.fileCount === 1 ? "item" : "items"}`
-                    : formatBytes(node.entry.uncompressedSize)}
+                    : formatByteSize(node.entry.uncompressedSize)}
                 </span>
               </div>
             );
@@ -283,22 +283,6 @@ function basename(path: string) {
 
 function dirname(path: string) {
   return path.slice(0, path.lastIndexOf("/") + 1);
-}
-
-function formatBytes(bytes: number) {
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < BYTE_UNITS.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  const label = BYTE_UNITS[unit] ?? "B";
-  // Raw bytes stay whole; anything scaled keeps one decimal until it is big
-  // enough that the decimal is noise.
-  if (unit === 0) {
-    return `${value} ${label}`;
-  }
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${label}`;
 }
 
 /**

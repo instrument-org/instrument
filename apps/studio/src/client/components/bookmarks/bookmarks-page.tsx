@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
@@ -530,7 +531,7 @@ export function BookmarksPage({
           title:
             ids.length === 1
               ? titleOfRow(row)
-              : `${ids.length.toString()} bookmarks`,
+              : `${ids.length.toLocaleString(displayLocale)} bookmarks`,
         },
         onHeld,
       );
@@ -849,7 +850,7 @@ function OutlineRowView({
     row.kind !== "bookmark"
       ? row.count === 1
         ? "1 bookmark"
-        : `${row.count.toString()} bookmarks`
+        : `${row.count.toLocaleString(displayLocale)} bookmarks`
       : isSearch && (row.folder ?? row.root)
         ? `${kindOf(row.bookmark.url)} · in ${row.folder?.title ?? OTHER_ROOT_TITLE}`
         : kindOf(row.bookmark.url);

@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import {
   type ChatSeparator,
   chatSeparators,
@@ -295,7 +296,8 @@ function EarlierInTheChat({
           type="button"
         >
           <span className="h-px flex-1 bg-border" />
-          Earlier in the chat · {count} {count === 1 ? "message" : "messages"}
+          Earlier in the chat · {count.toLocaleString(displayLocale)}{" "}
+          {count === 1 ? "message" : "messages"}
           <CaretDownIcon
             className={cn(
               "-ml-2 size-3 transition duration-150",

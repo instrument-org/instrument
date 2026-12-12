@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { computerHiddenFilesAtom } from "@/client/atoms/window";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
 import {
@@ -668,7 +669,7 @@ function FolderInfo({
           ) : count === undefined ? (
             <Calculating />
           ) : (
-            `${count.toLocaleString()}${listing.data?.kind === "listing" && listing.data.truncated ? "+" : ""} ${count === 1 ? "item" : "items"}`
+            `${count.toLocaleString(displayLocale)}${listing.data?.kind === "listing" && listing.data.truncated ? "+" : ""} ${count === 1 ? "item" : "items"}`
           )}
         </InfoRow>
       ) : null}
@@ -730,7 +731,7 @@ function SeveralInfo({ items }: { items: FileInfoItem[] }) {
   const modified = formatDateSpan(items.map(({ modifiedAt }) => modifiedAt));
   return (
     <InfoFrame
-      name={`${items.length} items`}
+      name={`${items.length.toLocaleString(displayLocale)} items`}
       picture={<StackIcon className="size-9 text-muted-foreground" />}
       sub={
         place && places.size === 1
@@ -845,7 +846,7 @@ function Calculating() {
 }
 
 function shortSize(bytes: number) {
-  return formatByteSize(bytes) ?? `${bytes} bytes`;
+  return formatByteSize(bytes);
 }
 
 /** A size in the file manager's units, then its exact bytes where those differ. */
@@ -853,7 +854,7 @@ function sizeWords(bytes: number) {
   const short = shortSize(bytes);
   return short === `${bytes} bytes`
     ? short
-    : `${short} (${bytes.toLocaleString()} bytes)`;
+    : `${short} (${bytes.toLocaleString(displayLocale)} bytes)`;
 }
 
 /** A length as a player shows it: `2:41`, or `1:02:41` past the hour. */

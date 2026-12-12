@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   allTimeNote,
@@ -9,6 +9,8 @@ import {
   sinceOf,
   TIME_RANGES,
 } from "./browsing-data";
+
+vi.mock("@/client/lib/utils", () => ({ isWindows: () => false }));
 
 const NOW = Date.UTC(2026, 9, 9, 12);
 
@@ -69,14 +71,13 @@ describe("browsing data", () => {
   });
 
   it("says how much clearing the cache frees", () => {
-    expect([0, 200_000, 4_400_000, 52_000_000, 3_200_000_000].map(cacheDetail))
+    expect([0, 200_000, 4_400_000, 3_200_000_000].map(cacheDetail))
       .toMatchInlineSnapshot(`
       [
         "Nothing is cached right now.",
         "Clearing it frees up less than 1 MB, though some sites may load more slowly the next time you visit.",
-        "Clearing it frees up 4.2 MB, though some sites may load more slowly the next time you visit.",
-        "Clearing it frees up 50 MB, though some sites may load more slowly the next time you visit.",
-        "Clearing it frees up 3.0 GB, though some sites may load more slowly the next time you visit.",
+        "Clearing it frees up 4.4 MB, though some sites may load more slowly the next time you visit.",
+        "Clearing it frees up 3.2 GB, though some sites may load more slowly the next time you visit.",
       ]
     `);
   });

@@ -142,14 +142,14 @@ function blockLabel(block: GridBlock, columns: GridColumn[], width: number) {
       ? `row ${first + 1}`
       : runs
         ? `rows ${first + 1}-${last + 1}`
-        : `${block.rows.length} rows`;
+        : `${block.rows.length.toLocaleString(displayLocale)} rows`;
   if (block.columns.length === width) {
     return rows;
   }
   const names = block.columns.map(
     (column) => columns[column]?.name || `column ${column + 1}`,
   );
-  return `${rows} · ${names.length > 3 ? `${names.length} columns` : names.join(", ")}`;
+  return `${rows} · ${names.length > 3 ? `${names.length.toLocaleString(displayLocale)} columns` : names.join(", ")}`;
 }
 
 /**

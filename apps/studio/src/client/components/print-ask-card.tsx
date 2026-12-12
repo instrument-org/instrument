@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { rpcClient } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
@@ -294,7 +295,7 @@ export function PrintAskCard({
             {preview.data &&
             preview.data.pageCount > preview.data.pages.length ? (
               <p className="shrink-0 self-center text-[13px] text-muted-foreground">
-                {`${preview.data.pageCount - preview.data.pages.length} more pages`}
+                {`${(preview.data.pageCount - preview.data.pages.length).toLocaleString(displayLocale)} more pages`}
               </p>
             ) : null}
           </div>

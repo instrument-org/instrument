@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { deleteProjectModalAtom } from "@/client/atoms/delete-project-modal";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
@@ -148,7 +149,7 @@ async function trashTheRest(
     toast.error(
       failed === 1
         ? "Couldn’t delete a chat"
-        : `Couldn’t delete ${failed.toString()} chats`,
+        : `Couldn’t delete ${failed.toLocaleString(displayLocale)} chats`,
       {
         description:
           "Close anything using their folders, like an editor, a terminal or a server, and try again.",
@@ -190,7 +191,8 @@ async function putBackFromTrash(
 
 /** What the toast says went to the Trash with the project; nothing when only the project went. */
 function trashedLine(folderName: string | undefined, chats: number) {
-  const chatWords = chats === 1 ? "1 chat" : `${chats.toString()} chats`;
+  const chatWords =
+    chats === 1 ? "1 chat" : `${chats.toLocaleString(displayLocale)} chats`;
   const what =
     folderName === undefined
       ? chats === 0

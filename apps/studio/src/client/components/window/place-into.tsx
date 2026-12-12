@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { toast } from "@/client/lib/toast";
 import { isMacOS } from "@/client/lib/utils";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
@@ -207,7 +208,7 @@ export function usePlaceInto({
       toast(
         changed.length === 1
           ? `“${nameOf(first.source)}” changed before it could be put there, so it was left where it was.`
-          : `${changed.length.toString()} items changed before they could be put there, so they were left where they were.`,
+          : `${changed.length.toLocaleString(displayLocale)} items changed before they could be put there, so they were left where they were.`,
       );
     }
     const there = skipped.filter((each) => each.why === "already-there");

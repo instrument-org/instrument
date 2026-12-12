@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/client/bookmarks/address";
@@ -1419,7 +1420,7 @@ export function AllChats({
         }}
         type="button"
       >
-        {outside.length} more outside this filter
+        {outside.length.toLocaleString(displayLocale)} more outside this filter
       </button>
       <span className="h-px flex-1 bg-foreground/10" />
     </div>

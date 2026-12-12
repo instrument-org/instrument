@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
@@ -445,7 +446,7 @@ export function useDictatedText({
       change(fitted.text);
       if (fitted.trimmed) {
         toast.info("Dictation was too long", {
-          description: `The limit is ${maxLength.toLocaleString("en-US")} characters, so the rest was left out.`,
+          description: `The limit is ${maxLength.toLocaleString(displayLocale)} characters, so the rest was left out.`,
         });
       }
     },

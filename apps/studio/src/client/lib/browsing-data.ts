@@ -1,3 +1,7 @@
+import { displayLocale } from "@/client/lib/display-locale";
+import { formatByteSize } from "@/client/components/extend/file-system-format";
+import { isWindows } from "@/client/lib/utils";
+
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
@@ -44,7 +48,7 @@ export function sinceOf(id: TimeRangeId, now: number): number | undefined {
 
 /** "3 other sites", "1 other site". */
 function moreSites(count: number) {
-  return `${count} other ${count === 1 ? "site" : "sites"}`;
+  return `${count.toLocaleString(displayLocale)} other ${count === 1 ? "site" : "sites"}`;
 }
 
 /**
@@ -86,14 +90,8 @@ export function cookiesDetail(cookieSites: string[]): string {
 
 /** "12 MB", "1.4 GB", or "less than 1 MB". */
 function formatCacheSize(bytes: number): string {
-  const mb = bytes / 1024 / 1024;
-  if (mb < 1) {
-    return "less than 1 MB";
-  }
-  if (mb < 1024) {
-    return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
-  }
-  return `${(mb / 1024).toFixed(1)} GB`;
+  const megabyte = (isWindows() ? 1024 : 1000) ** 2;
+  return bytes < megabyte ? "less than 1 MB" : formatByteSize(bytes);
 }
 
 export function cacheDetail(bytes: number): string {

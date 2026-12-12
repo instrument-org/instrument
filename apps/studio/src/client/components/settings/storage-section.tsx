@@ -29,7 +29,7 @@ import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
-import { formatBytes } from "@instrument-org/workspace/client";
+import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOutlineVertical";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
@@ -122,7 +122,7 @@ function OfficeDownload() {
             </Button>
           }
           name={`LibreOffice ${office.version}`}
-          note={formatBytes(office.bytes)}
+          note={formatByteSize(office.bytes)}
           path={office.path}
         />
       </div>

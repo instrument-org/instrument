@@ -64,7 +64,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### J. `lastStopper` is per chat and written by every session's end
 
-- Status: open
+- Status: fixed
 - Where: [chats.ts:355](/packages/workspace/src/lib/chat/chats.ts#L355), [chats.ts:448](/packages/workspace/src/lib/chat/chats.ts#L448)
 - What: a task's `session.done` sets it too. The chat writes a reply while t1 works, the person stops t1 alone, and the chat settles `by: "person"`: no unread mark and no notification for a reply nobody stopped.
 

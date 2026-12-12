@@ -351,7 +351,11 @@ export function settleIsNews({ by }: { by?: Stopper }): boolean {
 /** Whether each chat was last seen working, by `chatIsWorking`. */
 const seenWorking = new Map<ChatId, boolean>();
 
-/** Who stopped the turn that ended last in each chat, when a stop ended it. */
+/**
+ * Who stopped the chat's own turn that ended last, when a stop ended it, or
+ * the app when its quit stopped any of the chat's sessions. A task the
+ * person or the chat stopped says nothing of the chat's own reply.
+ */
 const lastStopper = new Map<ChatId, Stopper | undefined>();
 
 /** The chats whose own session had a message written since they last settled. */
@@ -375,10 +379,14 @@ const settleChecks = new Map<ChatId, Promise<void>>();
  * never when the app's quit settled it: neither is news to anyone.
  */
 export function startChatSettle(): void {
-  publisher.subscribe("session.done", ({ id, notice }) => {
+  publisher.subscribe("session.done", ({ id, notice, sessionId }) => {
     // The session was at work until now, whatever the agents say yet.
     seenWorking.set(id, true);
-    lastStopper.set(id, notice?.by);
+    if (sessionId === sessionOfChat(id)) {
+      lastStopper.set(id, notice?.by);
+    } else if (notice?.by === "app") {
+      lastStopper.set(id, "app");
+    }
     checkSettled(id);
   });
   publisher.subscribe("record.changed", ({ id, kind, message }) => {

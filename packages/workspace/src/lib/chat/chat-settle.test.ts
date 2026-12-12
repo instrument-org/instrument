@@ -200,9 +200,7 @@ describe("a chat settling", () => {
       sessionId: taskSession,
     });
     await vi.waitFor(() => {
-      expect(settlesOf(chatId)).toEqual([
-        { by: "agent", id: chatId, sessionId: own },
-      ]);
+      expect(settlesOf(chatId)).toEqual([{ id: chatId, sessionId: own }]);
     });
     await settledDown();
     expect(settlesOf(chatId)).toHaveLength(1);
@@ -230,6 +228,31 @@ describe("a chat settling", () => {
     });
     await settledDown();
     expect((await chatById(chatId))?.unread).toBe(false);
+  });
+
+  // The chat replied while its task worked, and the person stopped the
+  // task alone: the chat's reply is news nobody stopped.
+  it("settles as news when the person stopped only a task", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const own = sessionOfChat(chatId);
+    if (!own) {
+      throw new Error("expected the chat's session");
+    }
+    alive.add(taskSession);
+
+    publisher.publish("session.done", { id: chatId, sessionId: own });
+    await settledDown();
+    alive.delete(taskSession);
+    publisher.publish("session.done", {
+      id: chatId,
+      notice: { by: "person", wakesChat: false },
+      sessionId: taskSession,
+    });
+    await vi.waitFor(() => {
+      expect(settlesOf(chatId)).toEqual([{ id: chatId, sessionId: own }]);
+    });
+    await settledDown();
+    expect((await chatById(chatId))?.unread).toBe(true);
   });
 
   it("does not settle while a task's finish is on its way to the chat", async () => {

@@ -663,7 +663,7 @@ export function ChatConversation({
     if (!selectedModelURI) {
       toast.error("Couldn’t try again", {
         action: { label: "Choose a model", onClick: chooseModel },
-        description: "Choose a model first.",
+        description: "No model selected.",
       });
       return;
     }
@@ -685,7 +685,7 @@ export function ChatConversation({
     if (!modelURI) {
       toast.error("Couldn’t try again", {
         action: { label: "Choose a model", onClick: chooseModel },
-        description: "Choose a model first.",
+        description: "No model selected.",
       });
       return;
     }
@@ -1038,7 +1038,7 @@ export function ChatConversation({
     if (!selectedModelURI) {
       toast.error("Couldn’t send your message", {
         action: { label: "Choose a model", onClick: chooseModel },
-        description: "Choose a model first.",
+        description: "No model selected.",
       });
       return false;
     }
@@ -1165,7 +1165,7 @@ export function ChatConversation({
       if (!selectedModelURI) {
         toast.error("Couldn’t send your message", {
           action: { label: "Choose a model", onClick: chooseModel },
-          description: "Choose a model first.",
+          description: "No model selected.",
         });
         reject(new Error("No model chosen"));
         return;

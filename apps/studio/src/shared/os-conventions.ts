@@ -148,7 +148,7 @@ export interface OsConventions {
   trash: string;
   /** Where the app's own icon waits while it runs with no window, in running text: "Keep running in the menu bar". */
   trayPlace: string;
-  /** How to quit the app from that icon, as a sentence calling the app "it". */
+  /** Where that icon is and how to quit from it, calling the app "it": "Quit from its icon in the menu bar." */
   trayQuit: string;
 }
 
@@ -302,7 +302,8 @@ export const OS_CONVENTIONS = {
     systemSettings: "Settings",
     trash: "Recycle Bin",
     trayPlace: "the system tray",
-    trayQuit: "Right-click its icon in the system tray to quit.",
+    trayQuit:
+      "Its icon is under ^ on the taskbar. Right-click the icon to quit.",
   },
 } as const satisfies Record<Os, OsConventions>;
 

@@ -198,7 +198,7 @@ describe("OS_CONVENTIONS", () => {
           "thisComputer": "this PC",
           "trash": "Recycle Bin",
           "trayPlace": "the system tray",
-          "trayQuit": "Right-click its icon in the system tray to quit.",
+          "trayQuit": "Its icon is under ^ on the taskbar. Right-click the icon to quit.",
         },
       }
     `);

@@ -4,72 +4,10 @@
   "ignorePatterns": ["coverage", "fixtures"],
   "jsPlugins": ["../../apps/studio/oxlint-rules.ts"],
   "rules": {
-    "studio/no-bare-windows-program": "error",
     "studio/no-chmod-denial-on-windows": "error",
-    "studio/no-read-error-as-missing": [
-      "error",
-      {
-        // Reads from before the rule whose every error reads as a
-        // missing file. A count only falls: fix one by answering the
-        // default for ENOENT alone, or mark a best-effort read with a
-        // disable comment and its reason, then lower the file's count.
-        "src/lib/actions/log.ts": 2,
-        "src/lib/activity/store.ts": 2,
-        "src/lib/agent-browser-cleanup.ts": 1,
-        "src/lib/apps/directory-icon.ts": 1,
-        "src/lib/apps/mcp/local-server.ts": 1,
-        "src/lib/broken-links.ts": 1,
-        "src/lib/capabilities/runtime-file.ts": 1,
-        "src/lib/chat/legacy-projects.ts": 2,
-        "src/lib/chat/restore-project-names.ts": 1,
-        "src/lib/chats-folder/folder-moves.ts": 1,
-        "src/lib/data-dir-readme.ts": 1,
-        "src/lib/dlx-outside.ts": 1,
-        "src/lib/drafts/draft-folder.ts": 2,
-        "src/lib/drafts/send-from-folder.ts": 1,
-        "src/lib/fold-task-state-file.ts": 1,
-        "src/lib/fold-task-work-dir.ts": 1,
-        "src/lib/get-system-info.ts": 2,
-        "src/lib/handoff-notes.ts": 2,
-        "src/lib/mac-apps/backend.ts": 1,
-        "src/lib/migrate-legacy-tasks.ts": 2,
-        "src/lib/migrate-workspace-layout.ts": 1,
-        "src/lib/native-sandbox/bwrap.ts": 1,
-        "src/lib/native-sandbox/mxc-canary.ts": 2,
-        "src/lib/office/install.ts": 4,
-        "src/lib/office/profile.ts": 1,
-        "src/lib/own-processes.ts": 1,
-        "src/lib/permissions/move-project-folders.ts": 1,
-        "src/lib/permissions/run-as-admin.ts": 1,
-        "src/lib/pnpm-outside.ts": 2,
-        "src/lib/printing/printers.ts": 1,
-        "src/lib/projects-move.ts": 2,
-        "src/lib/python-base.ts": 1,
-        "src/lib/reached-fs.ts": 1,
-        "src/lib/record-folders.ts": 2,
-        "src/lib/run-uv.ts": 1,
-        "src/lib/setup-snapshot.ts": 1,
-        "src/lib/shell-commands/unsandboxed-uutils-integrity.ts": 1,
-        "src/lib/site-guides.ts": 2,
-        "src/lib/skill-environments.ts": 1,
-        "src/lib/skill-runtime.ts": 1,
-        "src/lib/subprocess-tree.ts": 1,
-        "src/lib/validate-skill.ts": 1,
-        "src/lib/work-folders.ts": 1
-      }
-    ],
     "studio/no-stacked-doc-comments": "error"
   },
   "overrides": [
-    {
-      // A test that runs a Windows program by name runs it on a test host,
-      // where nothing is planted.
-      "files": ["**/*.test.*", "src/test/**"],
-      "rules": {
-        "studio/no-bare-windows-program": "off",
-        "studio/no-read-error-as-missing": "off"
-      }
-    },
     {
       // Code that acts outside every sandbox on paths a chat names or can
       // change. A link the agent put in such a path must lead the app
@@ -204,6 +142,59 @@
     {
       "files": ["src/**"],
       "rules": {
+        "studio/no-bare-windows-program": "error",
+        "studio/no-read-error-as-missing": [
+          "error",
+          {
+            // Reads from before the rule whose every error reads as a
+            // missing file. A count only falls: fix one by answering the
+            // default for ENOENT alone, or mark a best-effort read with a
+            // disable comment and its reason, then lower the file's count.
+            "src/lib/actions/log.ts": 2,
+            "src/lib/activity/store.ts": 2,
+            "src/lib/agent-browser-cleanup.ts": 1,
+            "src/lib/apps/directory-icon.ts": 1,
+            "src/lib/apps/mcp/local-server.ts": 1,
+            "src/lib/broken-links.ts": 1,
+            "src/lib/capabilities/runtime-file.ts": 1,
+            "src/lib/chat/legacy-projects.ts": 2,
+            "src/lib/chat/restore-project-names.ts": 1,
+            "src/lib/chats-folder/folder-moves.ts": 1,
+            "src/lib/data-dir-readme.ts": 1,
+            "src/lib/dlx-outside.ts": 1,
+            "src/lib/drafts/draft-folder.ts": 2,
+            "src/lib/drafts/send-from-folder.ts": 1,
+            "src/lib/fold-task-state-file.ts": 1,
+            "src/lib/fold-task-work-dir.ts": 1,
+            "src/lib/get-system-info.ts": 2,
+            "src/lib/handoff-notes.ts": 2,
+            "src/lib/mac-apps/backend.ts": 1,
+            "src/lib/migrate-legacy-tasks.ts": 2,
+            "src/lib/migrate-workspace-layout.ts": 1,
+            "src/lib/native-sandbox/bwrap.ts": 1,
+            "src/lib/native-sandbox/mxc-canary.ts": 2,
+            "src/lib/office/install.ts": 4,
+            "src/lib/office/profile.ts": 1,
+            "src/lib/own-processes.ts": 1,
+            "src/lib/permissions/move-project-folders.ts": 1,
+            "src/lib/permissions/run-as-admin.ts": 1,
+            "src/lib/pnpm-outside.ts": 2,
+            "src/lib/printing/printers.ts": 1,
+            "src/lib/projects-move.ts": 2,
+            "src/lib/python-base.ts": 1,
+            "src/lib/reached-fs.ts": 1,
+            "src/lib/record-folders.ts": 2,
+            "src/lib/run-uv.ts": 1,
+            "src/lib/setup-snapshot.ts": 1,
+            "src/lib/shell-commands/unsandboxed-uutils-integrity.ts": 1,
+            "src/lib/site-guides.ts": 2,
+            "src/lib/skill-environments.ts": 1,
+            "src/lib/skill-runtime.ts": 1,
+            "src/lib/subprocess-tree.ts": 1,
+            "src/lib/validate-skill.ts": 1,
+            "src/lib/work-folders.ts": 1
+          }
+        ],
         // Listings and copies from before the rule covered them. A count only falls.
         "studio/no-sync-content-read": [
           "error",
@@ -231,6 +222,15 @@
             "src/lib/system-clutter.ts": 1
           }
         ]
+      }
+    },
+    {
+      // A test that runs a Windows program by name runs it on a test host,
+      // where nothing is planted.
+      "files": ["**/*.test.*", "src/test/**"],
+      "rules": {
+        "studio/no-bare-windows-program": "off",
+        "studio/no-read-error-as-missing": "off"
       }
     },
     {

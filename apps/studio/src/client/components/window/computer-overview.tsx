@@ -180,7 +180,7 @@ export function ComputerOverview({
                       />
                     </span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {`${formatByteSize(drive.space.free) ?? ""} free of ${formatByteSize(drive.space.total) ?? ""}`}
+                      {`${formatByteSize(drive.space.free)} free of ${formatByteSize(drive.space.total)}`}
                     </span>
                   </>
                 ) : null,

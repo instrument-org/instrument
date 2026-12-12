@@ -355,6 +355,8 @@ export function useGesturesFor() {
        * of its own.
        */
       outsideApp: outside ? outsideOf(target)?.app : undefined,
+      /** Opens it outside the app, as an Option-click does; none where it has no way out. */
+      openOutside: outside?.run,
       /** Open in New Tab's tab in front, as a Shift-click asks; the plain place where there is none. */
       inFront,
       primary,

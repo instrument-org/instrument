@@ -132,7 +132,7 @@ import {
   InlineLink,
 } from "./inline-link";
 import { MarkdownTable } from "./markdown-table";
-import { MiddleClickOpens } from "./middle-click-opens";
+import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
 import { PictureCard, PictureRows } from "./picture-card";
 import { MarkdownChatContext } from "./markdown-chat-context";
 import { ChecklistBox, ChecklistItem } from "./reply-blocks/checklist-item";
@@ -1323,7 +1323,9 @@ const MarkdownImage = ({
       url: resolvedSrc,
     };
     return (
-      <MiddleClickOpens target={{ chatId, kind: "path", path: filePath }}>
+      <MiddleOrOptionClickOpens
+        target={{ chatId, kind: "path", path: filePath }}
+      >
         <PictureCard
           alt={alt}
           file={file}
@@ -1333,7 +1335,7 @@ const MarkdownImage = ({
             showChatFile(filePath);
           }}
         />
-      </MiddleClickOpens>
+      </MiddleOrOptionClickOpens>
     );
   }
   if (resolvedSrc === failedSrc) {

@@ -34,7 +34,7 @@ import { useTranscriptHostPaths } from "./transcript/transcript-data";
 import { useRestoreFileVersion } from "./window/file-versions";
 import { SystemFolderIcon } from "./icons/folder-glyph";
 import { MarkdownChatContext } from "./markdown-chat-context";
-import { MiddleClickOpens } from "./middle-click-opens";
+import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
 import { OutsideHintTooltip } from "./outside-hint";
 import { VersionTag } from "./version-tag";
 
@@ -287,7 +287,9 @@ export function FilePathsGrid({
                 data-slot="files-grid-card"
                 key={path}
               >
-                <MiddleClickOpens target={{ chatId, kind: "path", path }}>
+                <MiddleOrOptionClickOpens
+                  target={{ chatId, kind: "path", path }}
+                >
                   <FolderRowCard
                     hostPath={folderHostPaths[path.slice(0, -1)] ?? undefined}
                     onClick={() => {
@@ -295,7 +297,7 @@ export function FilePathsGrid({
                     }}
                     path={path}
                   />
-                </MiddleClickOpens>
+                </MiddleOrOptionClickOpens>
               </div>
             ))}
           </div>

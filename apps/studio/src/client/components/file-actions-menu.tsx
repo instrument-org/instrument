@@ -19,6 +19,7 @@ import { isMacOS, osConventions } from "../lib/utils";
 import { CardVersionContext } from "./card-version";
 import { ShowInFolderIcon } from "./icons/reveal-in-folder";
 import { OpenInAppMenuItems } from "./open-in-app";
+import { OptionClickOpensOutsideContext } from "./middle-or-option-click-opens";
 import { LinkRowItems } from "./window/place-items";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { Button } from "./ui/button";
@@ -79,14 +80,18 @@ export function FileActionsMenu({ file }: { file: ViewerFile }) {
  * from the top.
  */
 export function FileActionsMenuItems({
-  altClickOpensOutside = false,
+  altClickOpensOutside: altClickOpensOutsideHere,
   canCopy = true,
   file,
   menuComponents,
   onAddToChat,
   opening,
 }: {
-  /** Whether an Option-click on what the menu is over opens the file in its app, which the app's row then says. */
+  /**
+   * Whether an Option-click on what the menu is over opens the file in its
+   * app, which the app's row then says; a card inside
+   * `MiddleOrOptionClickOpens` knows it from there.
+   */
   altClickOpensOutside?: boolean;
   // Overrides showCopy to false when the preview couldn't actually be decoded
   // (e.g. a TIFF Chromium can't render) even though the file's mime type would
@@ -99,6 +104,8 @@ export function FileActionsMenuItems({
   opening?: OpenDestination[] | undefined;
 }) {
   const { Item, Separator } = menuComponents;
+  const altClickOpensOutside =
+    useContext(OptionClickOpensOutsideContext) || altClickOpensOutsideHere;
   const fileActions = useFileActionVisibility(file);
   const showCopy = fileActions.showCopy && canCopy;
   const { showOpen } = useFileOpenTarget(file);

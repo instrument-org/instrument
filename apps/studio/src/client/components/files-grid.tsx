@@ -18,7 +18,7 @@ import { type CardVersion, CardVersionContext } from "./card-version";
 import { FilePreviewCard } from "./file-preview-card";
 import { FilePreviewListItem } from "./file-preview-list-item";
 import { MEDIA_CARD_ASPECT } from "./media-card-shape";
-import { MiddleClickOpens } from "./middle-click-opens";
+import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
 import { PictureCard, PicturePlaceholder, PictureRows } from "./picture-card";
 import { Skeleton } from "./ui/skeleton";
 
@@ -179,14 +179,14 @@ export function FilesGrid({
               key={file.hostPath}
               value={versions?.get(file.hostPath)}
             >
-              <MiddleClickOpens target={targetOf(file)}>
+              <MiddleOrOptionClickOpens target={targetOf(file)}>
                 <PictureCard
                   file={file}
                   onOpen={() => {
                     handleFileClick(file);
                   }}
                 />
-              </MiddleClickOpens>
+              </MiddleOrOptionClickOpens>
             </CardVersionContext>
           ))}
           {hasPendingPicture && (
@@ -207,7 +207,7 @@ export function FilesGrid({
                 key={file.hostPath}
               >
                 <CardVersionContext value={versions?.get(file.hostPath)}>
-                  <MiddleClickOpens target={targetOf(file)}>
+                  <MiddleOrOptionClickOpens target={targetOf(file)}>
                     <FilePreviewCard
                       file={file}
                       onClick={() => {
@@ -215,7 +215,7 @@ export function FilesGrid({
                       }}
                       shape={mediaTileShape}
                     />
-                  </MiddleClickOpens>
+                  </MiddleOrOptionClickOpens>
                 </CardVersionContext>
               </div>
             ))}
@@ -250,7 +250,7 @@ export function FilesGrid({
                 key={file.hostPath}
               >
                 <CardVersionContext value={versions?.get(file.hostPath)}>
-                  <MiddleClickOpens target={targetOf(file)}>
+                  <MiddleOrOptionClickOpens target={targetOf(file)}>
                     <FilePreviewCard
                       keepsActionsRoom={rowCards.keepsActionsRoom}
                       file={file}
@@ -258,7 +258,7 @@ export function FilesGrid({
                         handleFileClick(file);
                       }}
                     />
-                  </MiddleClickOpens>
+                  </MiddleOrOptionClickOpens>
                 </CardVersionContext>
               </div>
             ))}
@@ -275,14 +275,14 @@ export function FilesGrid({
         >
           {otherFiles.map((file) => (
             <div className="h-12 max-w-48 min-w-0" key={file.hostPath}>
-              <MiddleClickOpens target={targetOf(file)}>
+              <MiddleOrOptionClickOpens target={targetOf(file)}>
                 <FilePreviewListItem
                   file={file}
                   onClick={() => {
                     handleFileClick(file);
                   }}
                 />
-              </MiddleClickOpens>
+              </MiddleOrOptionClickOpens>
             </div>
           ))}
         </div>

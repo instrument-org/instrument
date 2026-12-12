@@ -40,6 +40,26 @@ describe("SkillLink", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
+  it("opens the skill in a tab of its own on a Command-click", () => {
+    const openScreen = vi.fn();
+    const context = {
+      ask: vi.fn(),
+      browser: null,
+      openPage: vi.fn(),
+      openPath: vi.fn(),
+      openScreen,
+      chatId: ChatIdSchema.parse("2026-10-01-skills"),
+    } satisfies WindowContextValue;
+    renderWithProviders(<WindowContext value={context}>{link}</WindowContext>);
+    fireEvent.click(screen.getByRole("button", { name: "create-page" }), {
+      ctrlKey: true,
+      metaKey: true,
+    });
+    expect(openScreen).toHaveBeenCalledWith("/skills/create-page", {
+      gesture: "background",
+    });
+  });
+
   it("is the name alone where no screen can be opened", () => {
     renderWithProviders(link);
     expect(screen.getByText("create-page").tagName).toBe("SPAN");

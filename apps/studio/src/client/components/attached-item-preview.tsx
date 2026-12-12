@@ -2,14 +2,18 @@ import type { MouseEvent, ReactNode } from "react";
 
 import { MiddleTruncate } from "./middle-truncate";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
-import { useGesturesFor } from "@/client/hooks/use-open-target";
+import {
+  keepMiddleButtonFromScrolling,
+  type OutsideApp,
+  useGesturesFor,
+} from "@/client/hooks/use-open-target";
 import { type OpenTarget } from "@/client/lib/open-target";
 import { ITEM_IN } from "@/client/lib/motion";
 import { cn } from "@/client/lib/utils";
 import { motion, useIsPresent } from "motion/react";
 import { XIcon } from "@phosphor-icons/react/X";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { OutsideHintTooltip } from "./outside-hint";
 
 /**
  * The look every chip over a composer's words shares, what was attached and
@@ -67,8 +71,10 @@ export function AttachedItemPreview({
   icon,
   isSelected = false,
   label,
+  onAuxClick,
   onClick,
   onRemove,
+  outsideApp,
   target,
   tooltip,
 }: {
@@ -80,9 +86,13 @@ export function AttachedItemPreview({
   /** Whether what it names is the one shown under the composer or beside it. */
   isSelected?: boolean;
   label: string;
+  /** A middle click on the chip, which asks for a place of its own. */
+  onAuxClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   /** A press on the chip, with what held keys say about where it opens. */
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   onRemove?: () => void;
+  /** Where an Option-click on the chip opens what it names, which its tooltip says while Option is held. */
+  outsideApp?: OutsideApp | undefined;
   /** What the chip names, whose menu a right click raises; none for words pasted in. */
   target?: OpenTarget;
   tooltip?: ReactNode;
@@ -94,8 +104,10 @@ export function AttachedItemPreview({
       {...dragProps}
       aria-pressed={onClick ? isSelected : undefined}
       className="flex h-full min-w-0 cursor-default items-center gap-1.5 rounded-md"
+      onAuxClick={onAuxClick}
       onClick={onClick}
       onContextMenu={target && gesturesFor(target).onContextMenu}
+      {...(onAuxClick ? { onMouseDown: keepMiddleButtonFromScrolling } : {})}
       type="button"
     >
       <span className="grid size-4 shrink-0 place-items-center overflow-hidden rounded-[3px] [&_img]:size-4 [&_svg]:size-4">
@@ -113,20 +125,16 @@ export function AttachedItemPreview({
       )}
       data-slot="attached-chip"
     >
-      {tooltip ? (
-        <Tooltip>
-          <TooltipTrigger asChild>{body}</TooltipTrigger>
-          <TooltipContent
-            className="wrap-break-word"
-            collisionPadding={10}
-            maxWidth="500px"
-          >
-            {tooltip}
-          </TooltipContent>
-        </Tooltip>
-      ) : (
-        body
-      )}
+      <OutsideHintTooltip
+        app={outsideApp}
+        className="wrap-break-word"
+        collisionPadding={10}
+        content={tooltip}
+        detail={label}
+        maxWidth="500px"
+      >
+        {body}
+      </OutsideHintTooltip>
       {onRemove && (
         <button
           aria-label={`Remove ${label}`}

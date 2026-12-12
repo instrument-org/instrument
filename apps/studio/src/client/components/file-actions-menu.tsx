@@ -15,7 +15,7 @@ import {
 } from "../hooks/use-open-target";
 import { fileRowWords, showInFolder } from "../lib/show-in-files";
 import { toast } from "../lib/toast";
-import { isMacOS } from "../lib/utils";
+import { isMacOS, osConventions } from "../lib/utils";
 import { CardVersionContext } from "./card-version";
 import { ShowInFolderIcon } from "./icons/reveal-in-folder";
 import { OpenInAppMenuItems } from "./open-in-app";
@@ -79,12 +79,15 @@ export function FileActionsMenu({ file }: { file: ViewerFile }) {
  * from the top.
  */
 export function FileActionsMenuItems({
+  altClickOpensOutside = false,
   canCopy = true,
   file,
   menuComponents,
   onAddToChat,
   opening,
 }: {
+  /** Whether an Option-click on what the menu is over opens the file in its app, which the app's row then says. */
+  altClickOpensOutside?: boolean;
   // Overrides showCopy to false when the preview couldn't actually be decoded
   // (e.g. a TIFF Chromium can't render) even though the file's mime type would
   // otherwise mark it copyable.
@@ -191,6 +194,7 @@ export function FileActionsMenuItems({
         render={{
           openWith: (
             <OpenInAppMenuItems
+              keys={altClickOpensOutside ? osConventions().altClick : undefined}
               menuComponents={menuComponents}
               target={{ hostPath: file.hostPath }}
             />

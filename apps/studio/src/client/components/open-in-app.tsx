@@ -121,16 +121,19 @@ export function OpenInAppButton({
  * them, and the submenu lists the apps they all open in.
  */
 export function OpenInAppMenuItems({
+  keys,
   menuComponents,
   others = [],
   target,
 }: {
+  /** The click beside the app's row that does the same, where the surface's click does. */
+  keys?: string | undefined;
   menuComponents: MenuComponents;
   /** The rest of a selection the file is opened with. */
   others?: readonly { hostPath: string }[];
   target: OpenInAppTarget;
 }) {
-  const { Item } = menuComponents;
+  const { Item, Shortcut } = menuComponents;
   const app = useOpenInApp(target);
   const file = "hostPath" in target ? target : undefined;
   const group = file && others.length > 0 ? [file, ...others] : [];
@@ -174,6 +177,7 @@ export function OpenInAppMenuItems({
         src={row.iconUrl}
       />
       <span>{row.label}</span>
+      {keys && <Shortcut>{keys}</Shortcut>}
     </Item>
   ) : null;
   if (file && isMacOS()) {

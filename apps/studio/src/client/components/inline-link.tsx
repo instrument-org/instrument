@@ -3,7 +3,10 @@ import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { type OpenTarget } from "@/client/lib/open-target";
-import { useGesturesFor } from "@/client/hooks/use-open-target";
+import {
+  keepMiddleButtonFromScrolling,
+  useGesturesFor,
+} from "@/client/hooks/use-open-target";
 import {
   markIconlessThisSession,
   useFaviconUrl,
@@ -53,6 +56,7 @@ import { EmailLink } from "./email-link";
 import { ExternalLink } from "./external-link";
 import { FAVICON_SCHEME_CLASS_NAME, PageFavicon } from "./favicon";
 import { OpenAppLinkDialog } from "./open-app-link-dialog";
+import { OutsideHintTooltip } from "./outside-hint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { LinkedTabsContext } from "./transcript/linked-tabs-context";
 import { AppIcon } from "./window/app-icon";
@@ -408,6 +412,15 @@ function OtherAppLink({
       onActivate={() => {
         void open();
       }}
+      // Another app has one place to open in, so the middle button opens
+      // it there as any click does.
+      onAuxClick={(event) => {
+        if (event.button === 1) {
+          event.preventDefault();
+          void open();
+        }
+      }}
+      onMouseDown={keepMiddleButtonFromScrolling}
     >
       <ChipBody
         icon={
@@ -727,53 +740,56 @@ function TabLink(props: {
   );
   const clicks = pageGestures.opening(open.run);
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          {...dragProps}
-          className={cn(
-            INLINE_LINK_CLASS_NAME,
-            // Prose colors only an anchor as a link, and only an
-            // `ExternalLink` gets the pointer.
-            "cursor-pointer! text-(--tw-prose-links)",
-            className,
-          )}
-          onAuxClick={pageGestures.onAuxClick}
-          onClick={clicks.onClick}
-          onContextMenu={pageGestures.onContextMenu}
-          onMouseDown={clicks.onMouseDown}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              open.run();
-            }
-          }}
-          role="link"
-          tabIndex={0}
-        >
-          <span className="whitespace-nowrap">
-            <PageFavicon
-              className="my-0! mr-1 inline-block size-3.5 align-middle"
-              favicon={here?.kind === "page" ? here.favicon : undefined}
-              hasTooltip={false}
-              url={page.url}
-            />
-            <bdi
-              className={cn(
-                "whitespace-normal",
-                INLINE_LINK_UNDERLINE_CLASS_NAME,
-              )}
-            >
-              {children}
-            </bdi>
-          </span>
+    <OutsideHintTooltip
+      app={pageGestures.outsideApp}
+      content={
+        <>
+          {page.title && <p className="mb-1">{page.title}</p>}
+          <LinkDestination url={url} />
+        </>
+      }
+      maxWidth="24rem"
+    >
+      <span
+        {...dragProps}
+        className={cn(
+          INLINE_LINK_CLASS_NAME,
+          // Prose colors only an anchor as a link, and only an
+          // `ExternalLink` gets the pointer.
+          "cursor-pointer! text-(--tw-prose-links)",
+          className,
+        )}
+        onAuxClick={pageGestures.onAuxClick}
+        onClick={clicks.onClick}
+        onContextMenu={pageGestures.onContextMenu}
+        onMouseDown={clicks.onMouseDown}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            open.run();
+          }
+        }}
+        role="link"
+        tabIndex={0}
+      >
+        <span className="whitespace-nowrap">
+          <PageFavicon
+            className="my-0! mr-1 inline-block size-3.5 align-middle"
+            favicon={here?.kind === "page" ? here.favicon : undefined}
+            hasTooltip={false}
+            url={page.url}
+          />
+          <bdi
+            className={cn(
+              "whitespace-normal",
+              INLINE_LINK_UNDERLINE_CLASS_NAME,
+            )}
+          >
+            {children}
+          </bdi>
         </span>
-      </TooltipTrigger>
-      <TooltipContent maxWidth="24rem">
-        {page.title && <p className="mb-1">{page.title}</p>}
-        <LinkDestination url={url} />
-      </TooltipContent>
-    </Tooltip>
+      </span>
+    </OutsideHintTooltip>
   );
 }
 
@@ -1031,12 +1047,17 @@ function WebLink({
   }
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{anchor}</TooltipTrigger>
-      <TooltipContent maxWidth="24rem">
-        {title && <p className="mb-1">{title}</p>}
-        <LinkDestination url={url} />
-      </TooltipContent>
-    </Tooltip>
+    <OutsideHintTooltip
+      app={{ url: href }}
+      content={
+        <>
+          {title && <p className="mb-1">{title}</p>}
+          <LinkDestination url={url} />
+        </>
+      }
+      maxWidth="24rem"
+    >
+      {anchor}
+    </OutsideHintTooltip>
   );
 }

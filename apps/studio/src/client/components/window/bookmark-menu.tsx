@@ -16,8 +16,12 @@ import { SCREENS } from "@/shared/instrument-screens";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import {
   openClickGestures,
+  type OutsideWay,
+  useOutsideOf,
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
+import { OutsideMenuItem } from "@/client/components/outside-hint";
+import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { rpcClient } from "@/client/rpc/client";
 import { copyableOfAddress } from "@/client/bookmarks/address";
 import { useBookmarkFolders } from "@/client/bookmarks/folders";
@@ -84,10 +88,15 @@ export type OpenAddress = (address: string, asked?: OpenAsk) => void;
  * What a press on a bookmark, or any mark on the bookmarks bar, does, as on
  * any link the app draws (`openClickGestures`): a click opens it in this
  * tab, whatever it names, a Cmd-click or a middle click in a new tab behind
- * this one, and a Shift-click in a new tab in front, as the menu's Open in
- * New Tab does.
+ * this one, a Shift-click in a new tab in front, as the menu's Open in New
+ * Tab does, and an Option-click outside the app where it has a way out
+ * (`outside`, `useAddressOutside`).
  */
-export function bookmarkClicks(address: string, open: OpenAddress) {
+export function bookmarkClicks(
+  address: string,
+  open: OpenAddress,
+  outside?: OutsideWay,
+) {
   return openClickGestures({
     open: () => {
       open(address);
@@ -98,7 +107,28 @@ export function bookmarkClicks(address: string, open: OpenAddress) {
     openInNewTab: () => {
       open(address, { gesture: "background" });
     },
+    ...(outside ? { openOutside: outside.run } : {}),
   });
+}
+
+/**
+ * An address's way out of the app, by what it names (`useOutsideOf`): a
+ * site to the default browser, a file to its own app and a folder to the
+ * file manager; none for a place in the app.
+ */
+export function useAddressOutside() {
+  const outsideOf = useOutsideOf();
+  return (address: string) => {
+    const hostPath = hostPathOfFileUrl(address);
+    return outsideOf(
+      hostPath === undefined
+        ? { kind: "page", url: address }
+        : {
+            kind: "path",
+            path: address.endsWith("/") ? `${hostPath}/` : hostPath,
+          },
+    );
+  };
 }
 
 /**
@@ -122,6 +152,7 @@ export function BookmarkContextMenu({
 }) {
   const edits = useBookmarkEdits();
   const placesOf = useWindowPlaces();
+  const outside = useAddressOutside()(bookmark.url);
   const [isEditing, setEditing] = useState(false);
   // The editor asked for is opened as the menu closes: a dialog opened
   // while the menu still holds the keyboard loses it at once.
@@ -156,6 +187,16 @@ export function BookmarkContextMenu({
             })}
           />
           <ContextMenuSeparator />
+          {outside && (
+            <>
+              <OutsideMenuItem
+                app={outside.app}
+                components={contextMenuComponents}
+                run={outside.run}
+              />
+              <ContextMenuSeparator />
+            </>
+          )}
           <ContextMenuItem
             onClick={() => {
               editing.current = true;

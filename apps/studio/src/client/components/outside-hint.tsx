@@ -1,7 +1,7 @@
 import { useFileOpenTarget } from "@/client/hooks/use-file-open-target";
 import { useOpenInApp } from "@/client/hooks/use-open-in-app";
 import { type OutsideApp } from "@/client/hooks/use-open-target";
-import { osConventions } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -16,6 +16,7 @@ import {
 import { createOutsideHint, isAltAlone } from "@/client/lib/outside-hint";
 
 import { IconWithFallback } from "./icon-with-fallback";
+import { type MenuComponents } from "./ui/menu-components";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /**
@@ -141,6 +142,7 @@ export function OutsideHintTooltip({
   children,
   content,
   detail,
+  triggerProps,
   ...contentProps
 }: Omit<ComponentProps<typeof TooltipContent>, "children" | "content"> & {
   /** Where an Option-click opens it; none for an item that has no way out, whose tooltip is as it was. */
@@ -150,13 +152,17 @@ export function OutsideHintTooltip({
   content?: ReactNode;
   /** What the line names the item by where it has no tooltip of its own. */
   detail?: ReactNode;
+  /** Props the trigger is handed on to the item, as a context menu's. */
+  triggerProps?: Omit<ComponentProps<typeof TooltipTrigger>, "asChild">;
 }) {
   const hasTooltip = content !== undefined && content !== null;
   const hint = useOutsideHint(hasTooltip);
   if (!app) {
     return hasTooltip ? (
       <Tooltip>
-        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipTrigger asChild {...triggerProps}>
+          {children}
+        </TooltipTrigger>
         <TooltipContent {...contentProps}>{content}</TooltipContent>
       </Tooltip>
     ) : (
@@ -165,7 +171,7 @@ export function OutsideHintTooltip({
   }
   return (
     <Tooltip onOpenChange={hint.onOpenChange} open={hint.open}>
-      <TooltipTrigger asChild {...hint.trigger}>
+      <TooltipTrigger asChild {...triggerProps} {...hint.trigger}>
         {children}
       </TooltipTrigger>
       <TooltipContent {...contentProps}>
@@ -179,71 +185,96 @@ export function OutsideHintTooltip({
   );
 }
 
-/** "Open in Safari", with the app's icon: where an Option-click opens the item. */
-function OutsideHintLine({ app }: { app: OutsideApp }) {
-  return "url" in app ? (
-    <BrowserLine url={app.url} />
-  ) : (
-    <FileAppLine app={app} />
-  );
-}
-
-function BrowserLine({ url }: { url: string }) {
-  const browser = useOpenInApp({ url });
-  return (
-    <AppLine
-      iconUrl={browser.iconUrl}
-      name={
-        browser.isPending ? undefined : (browser.appName ?? "Default Browser")
-      }
-    />
-  );
-}
-
-function FileAppLine({
-  app,
-}: {
-  app: Extract<OutsideApp, { hostPath: unknown }>;
-}) {
+/**
+ * The app an Option-click opens an item in, named and with its icon, or
+ * undefined while it is looked up, so nothing reads as another app first.
+ * Its own query: drawn only once wanted (a tooltip's line, a menu's row).
+ */
+function useOutsideAppName(app: OutsideApp) {
+  const url = "url" in app ? app.url : undefined;
+  const browser = useOpenInApp(url === undefined ? undefined : { url });
   const { data: hostPath } = useQuery({
-    queryFn: app.hostPath,
-    queryKey: ["outside-hint-host-path", app.key],
+    enabled: "hostPath" in app,
+    queryFn: () => ("hostPath" in app ? app.hostPath() : ""),
+    queryKey: ["outside-app-host-path", "key" in app ? app.key : ""],
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
   });
-  const target = useFileOpenTarget(
-    hostPath === undefined ? undefined : { hostPath },
+  const file = useFileOpenTarget(
+    hostPath === undefined || url !== undefined ? undefined : { hostPath },
   );
-  const name =
-    target.appName ??
-    (app.isFolder ? osConventions().fileManager : "Default App");
+  if (url !== undefined) {
+    return browser.isPending
+      ? undefined
+      : {
+          iconUrl: browser.iconUrl,
+          name: browser.appName ?? "Default Browser",
+        };
+  }
+  if (hostPath === undefined || file.isPending) {
+    return undefined;
+  }
+  return {
+    iconUrl: file.iconUrl,
+    name:
+      file.appName ??
+      ("isFolder" in app && app.isFolder
+        ? osConventions().fileManager
+        : "Default App"),
+  };
+}
+
+/** The app's icon, or the mark for leaving the app where it has none. */
+function AppMark({
+  className,
+  src,
+}: {
+  className: string;
+  src: null | string;
+}) {
   return (
-    <AppLine
-      iconUrl={target.iconUrl}
-      name={hostPath === undefined || target.isPending ? undefined : name}
+    <IconWithFallback
+      className={className}
+      fallback={<ArrowSquareOutIcon className={className} />}
+      src={src}
     />
   );
 }
 
-/** The line itself, held empty until the app is named so it never reads as another first. */
-function AppLine({
-  iconUrl,
-  name,
-}: {
-  iconUrl: null | string;
-  name: string | undefined;
-}) {
-  if (name === undefined) {
+/** "Open in Safari", with the app's icon: where an Option-click opens the item. */
+function OutsideHintLine({ app }: { app: OutsideApp }) {
+  const named = useOutsideAppName(app);
+  if (!named) {
     return null;
   }
   return (
     <p className="mb-0.5 flex items-center gap-1.5 font-medium in-data-[side=bottom]:mt-0.5 in-data-[side=bottom]:mb-0">
-      <IconWithFallback
-        className="size-3.5"
-        fallback={<ArrowSquareOutIcon className="size-3.5" />}
-        src={iconUrl}
-      />
-      Open in {name}
+      <AppMark className="size-3.5" src={named.iconUrl} />
+      Open in {named.name}
     </p>
+  );
+}
+
+/**
+ * The row of a menu the app draws that opens an item outside the app, for a
+ * menu that has no list of rows to run it from (`linkMenuRows`): "Open in
+ * Safari" with ⌥ Click beside it, held empty while the app is looked up.
+ */
+export function OutsideMenuItem({
+  app,
+  components: { Item, Shortcut },
+  run,
+}: {
+  app: OutsideApp;
+  components: MenuComponents;
+  run: () => void;
+}) {
+  const named = useOutsideAppName(app);
+  return (
+    <Item className={cn(!named && "invisible")} disabled={!named} onClick={run}>
+      <AppMark className="size-4" src={named?.iconUrl ?? null} />
+      <span>Open in {named?.name}</span>
+      <Shortcut>{osConventions().altClick}</Shortcut>
+    </Item>
   );
 }

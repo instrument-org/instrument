@@ -117,6 +117,7 @@ import {
   ManageBookmarksItem,
   NewFolderItem,
   ShowBookmarksBarItem,
+  useAddressOutside,
 } from "./bookmark-menu";
 import { bookmarkName } from "./bookmark-edits";
 import { chatListOptions } from "./chat-list-query";
@@ -1926,6 +1927,7 @@ function BookmarkTree({
   const state = useAtomValue(bookmarksStateAtom);
   const store = useStore();
   const openAll = useOpenAllBookmarks();
+  const addressOutside = useAddressOutside();
   const [isOpen, setOpen] = useState<ReadonlySet<string>>(
     () => new Set(isBarOpenAtFirst ? [BAR_ROW] : []),
   );
@@ -2065,6 +2067,7 @@ function BookmarkTree({
             );
           }
           const { bookmark } = row;
+          const outside = addressOutside(bookmark.url);
           return (
             <BookmarkContextMenu
               bookmark={bookmark}
@@ -2075,12 +2078,13 @@ function BookmarkTree({
               open={open}
             >
               <PageTooltip
+                outsideApp={outside?.app}
                 title={bookmark.title || undefined}
                 url={bookmark.url}
               >
                 <button
                   {...marks}
-                  {...bookmarkClicks(bookmark.url, open)}
+                  {...bookmarkClicks(bookmark.url, open, outside)}
                   data-bookmark-id={bookmark.id}
                   onPointerDown={(event) => {
                     pressBookmark(event, bookmark);

@@ -5,12 +5,16 @@ import {
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { useComputersHolding } from "@/client/hooks/use-computers-holding";
-import { useOpenGestures } from "@/client/hooks/use-open-target";
+import {
+  keepMiddleButtonFromScrolling,
+  useOpenGestures,
+} from "@/client/hooks/use-open-target";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
 import { getFileKindLabel, isMediaFile } from "@/client/lib/get-file-type";
 import { cn } from "@/client/lib/utils";
 import {
+  type ChatId,
   isAddressableChatFilePath,
   isFolderPath,
   nameOfPath,
@@ -31,6 +35,7 @@ import { useRestoreFileVersion } from "./window/file-versions";
 import { SystemFolderIcon } from "./icons/folder-glyph";
 import { MarkdownChatContext } from "./markdown-chat-context";
 import { MiddleClickOpens } from "./middle-click-opens";
+import { OutsideHintTooltip } from "./outside-hint";
 import { VersionTag } from "./version-tag";
 
 /**
@@ -200,6 +205,7 @@ export function FilePathsGrid({
         {paths.map((path) =>
           isFolderPath(path) ? (
             <FolderLine
+              chatId={chatId}
               key={path}
               onClick={() => {
                 showChatFile(path);
@@ -208,6 +214,7 @@ export function FilePathsGrid({
             />
           ) : (
             <FileLine
+              chatId={chatId}
               file={fileOf(path)}
               isUnreachable={isUnreachable(path)}
               key={path}
@@ -336,6 +343,7 @@ export function FilePathsGrid({
  * yet is the line alone, since there is nothing to ask after.
  */
 function FileLine({
+  chatId,
   file,
   isUnreachable,
   missingLabel,
@@ -343,6 +351,8 @@ function FileLine({
   onClick,
   path,
 }: {
+  /** The chat whose reply named it, which the path is read against. */
+  chatId: ChatId;
   file: undefined | ViewerFile;
   /** This computer has no place for the path, so the line reads as missing. */
   isUnreachable: boolean;
@@ -357,39 +367,46 @@ function FileLine({
   const presence = useFilePresence<HTMLButtonElement>(file?.url);
   const { ref } = presence;
   const isMissing = isUnreachable || presence.isMissing;
-  const { onAuxClick, onContextMenu } = useOpenGestures({ kind: "path", path });
+  const gestures = useOpenGestures({ chatId, kind: "path", path });
   // A missing file opens nothing, so the line stops being a control: a press
   // that could only end in an error is not offered.
   return (
-    <button
-      className={cn(
-        "flex h-8 w-full items-center gap-2 rounded-md border border-border bg-card px-2 text-left text-xs",
-        isMissing ? "text-muted-foreground" : "hover:bg-accent/50",
-      )}
-      disabled={isMissing}
-      onAuxClick={onAuxClick}
-      onClick={onClick}
-      onContextMenu={isMissing ? undefined : onContextMenu}
-      ref={ref}
-      type="button"
+    <OutsideHintTooltip
+      app={isMissing ? undefined : gestures.outsideApp}
+      detail={filename}
+      maxWidth="24rem"
     >
-      <FileTypeIcon
-        className={cn("size-4", isMissing && "opacity-50")}
-        fileName={filename}
-      />
-      <span className="flex min-w-0 flex-1">
-        <MiddleTruncate extension text={filename} />
-      </span>
-      {number !== undefined && !isMissing && (
-        <VersionTag className="h-4 text-[10px]" number={number} />
-      )}
-      <span className="shrink-0 text-[10px] text-muted-foreground">
-        {isMissing ? missingLabel : getFileKindLabel({ filename })}
-      </span>
-      {!isMissing && (
-        <ArrowUpRightIcon className="size-3 shrink-0 text-muted-foreground" />
-      )}
-    </button>
+      <button
+        className={cn(
+          "flex h-8 w-full items-center gap-2 rounded-md border border-border bg-card px-2 text-left text-xs",
+          isMissing ? "text-muted-foreground" : "hover:bg-accent/50",
+        )}
+        disabled={isMissing}
+        onAuxClick={gestures.onAuxClick}
+        onClick={gestures.opening(onClick).onClick}
+        onContextMenu={isMissing ? undefined : gestures.onContextMenu}
+        onMouseDown={keepMiddleButtonFromScrolling}
+        ref={ref}
+        type="button"
+      >
+        <FileTypeIcon
+          className={cn("size-4", isMissing && "opacity-50")}
+          fileName={filename}
+        />
+        <span className="flex min-w-0 flex-1">
+          <MiddleTruncate extension text={filename} />
+        </span>
+        {number !== undefined && !isMissing && (
+          <VersionTag className="h-4 text-[10px]" number={number} />
+        )}
+        <span className="shrink-0 text-[10px] text-muted-foreground">
+          {isMissing ? missingLabel : getFileKindLabel({ filename })}
+        </span>
+        {!isMissing && (
+          <ArrowUpRightIcon className="size-3 shrink-0 text-muted-foreground" />
+        )}
+      </button>
+    </OutsideHintTooltip>
   );
 }
 
@@ -402,23 +419,41 @@ function FileLine({
  * and the answer it gives instead is a 404 -- which is a line reading "Missing"
  * over a folder that is sitting right where the reply said it was.
  */
-function FolderLine({ onClick, path }: { onClick: () => void; path: string }) {
-  const { onAuxClick, onContextMenu } = useOpenGestures({ kind: "path", path });
+function FolderLine({
+  chatId,
+  onClick,
+  path,
+}: {
+  /** The chat whose reply named it, which the path is read against. */
+  chatId: ChatId;
+  onClick: () => void;
+  path: string;
+}) {
+  const gestures = useOpenGestures({ chatId, kind: "path", path });
   return (
-    <button
-      className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-card px-2 text-left text-xs hover:bg-accent/50"
-      onAuxClick={onAuxClick}
-      onClick={onClick}
-      onContextMenu={onContextMenu}
-      type="button"
+    <OutsideHintTooltip
+      app={gestures.outsideApp}
+      detail={nameOfPath(path)}
+      maxWidth="24rem"
     >
-      <SystemFolderIcon className="size-4 shrink-0" />
-      <span className="flex min-w-0 flex-1">
-        <MiddleTruncate text={nameOfPath(path)} />
-      </span>
-      <span className="shrink-0 text-[10px] text-muted-foreground">Folder</span>
-      <ArrowUpRightIcon className="size-3 shrink-0 text-muted-foreground" />
-    </button>
+      <button
+        className="flex h-8 w-full items-center gap-2 rounded-md border border-border bg-card px-2 text-left text-xs hover:bg-accent/50"
+        onAuxClick={gestures.onAuxClick}
+        onClick={gestures.opening(onClick).onClick}
+        onContextMenu={gestures.onContextMenu}
+        onMouseDown={keepMiddleButtonFromScrolling}
+        type="button"
+      >
+        <SystemFolderIcon className="size-4 shrink-0" />
+        <span className="flex min-w-0 flex-1">
+          <MiddleTruncate text={nameOfPath(path)} />
+        </span>
+        <span className="shrink-0 text-[10px] text-muted-foreground">
+          Folder
+        </span>
+        <ArrowUpRightIcon className="size-3 shrink-0 text-muted-foreground" />
+      </button>
+    </OutsideHintTooltip>
   );
 }
 

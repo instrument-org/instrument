@@ -1,7 +1,7 @@
 import { AttachedItemPreview } from "@/client/components/attached-item-preview";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
-import { openClickGestures } from "@/client/hooks/use-open-target";
+import { useGesturesFor } from "@/client/hooks/use-open-target";
 import {
   asFolderPath,
   displayPath,
@@ -26,32 +26,33 @@ export function SentFolderChips({
   // Opened where the surface opens files, which in a chat is the chat's own
   // tabs; a surface with nowhere to open it shows the folder in Finder.
   const openFile = useContext(FileOpenContext);
-  return folders.map((folder) => (
-    <AttachedItemPreview
-      hostPath={folder.path}
-      target={{ kind: "path", path: asFolderPath(folder.path) }}
-      icon={<SystemFolderIcon className="size-4 shrink-0" />}
-      key={folder.path}
-      label={folderLabel(folder.path)}
-      onClick={(event) => {
-        if (openFile) {
-          const path = asFolderPath(folder.path);
-          openClickGestures({
-            open: () => {
-              openFile(path, {});
-            },
-            openInFront: () => {
-              openFile(path, { gesture: "newTab" });
-            },
-            openInNewTab: () => {
-              openFile(path, { gesture: "background" });
-            },
-          }).onClick(event);
-          return;
-        }
-        void showInFolder(folder.path, { kind: "folder" });
-      }}
-      tooltip={displayPath(folder.path)}
-    />
-  ));
+  const gesturesFor = useGesturesFor();
+  return folders.map((folder) => {
+    const path = asFolderPath(folder.path);
+    const gestures = gesturesFor({ kind: "path", path });
+    const clicks = openFile
+      ? gestures.opening(() => {
+          openFile(path, {});
+        })
+      : undefined;
+    return (
+      <AttachedItemPreview
+        hostPath={folder.path}
+        target={{ kind: "path", path }}
+        icon={<SystemFolderIcon className="size-4 shrink-0" />}
+        key={folder.path}
+        label={folderLabel(folder.path)}
+        onAuxClick={clicks?.onAuxClick}
+        onClick={(event) => {
+          if (clicks) {
+            clicks.onClick(event);
+            return;
+          }
+          void showInFolder(folder.path, { kind: "folder" });
+        }}
+        outsideApp={gestures.outsideApp}
+        tooltip={displayPath(folder.path)}
+      />
+    );
+  });
 }

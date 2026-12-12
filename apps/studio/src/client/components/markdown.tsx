@@ -9,6 +9,7 @@ import { useTranscriptHostPaths } from "@/client/components/transcript/transcrip
 import {
   destinationsOf,
   useBookmarkRow,
+  useOutsideOf,
   useWindowPlaces,
   openClickGestures,
 } from "@/client/hooks/use-open-target";
@@ -52,6 +53,7 @@ import {
   createContext,
   isValidElement,
   memo,
+  type ReactElement,
   type ReactNode,
   useCallback,
   useContext,
@@ -159,6 +161,7 @@ import {
 import { contextMenuComponents } from "./ui/menu-components";
 import { displayPath } from "@/client/lib/path-utils";
 import { readColor } from "@/client/lib/read-color";
+import { OutsideHintTooltip } from "./outside-hint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { WindowContext } from "./window/context";
 import { type OpenAsk } from "./window/open-ask";
@@ -705,6 +708,7 @@ const ChatFileLink = ({
   const showChatFile = useShowChatFile();
   const placesOf = useWindowPlaces();
   const bookmarkRow = useBookmarkRow();
+  const outsideOf = useOutsideOf();
   const { bookmarkOf } = useBookmarkActions();
   // A window with tabs gives the file a tab of its own on a middle or
   // modified click, and offers one in the menu.
@@ -728,10 +732,16 @@ const ChatFileLink = ({
   const show = (options: OpenAsk) => () => {
     showChatFile(filePath, { ...atPage, ...(hasTabs ? options : {}) });
   };
+  // Its own app, once where it is on this computer is known.
+  const outside =
+    chatId && hostPath
+      ? outsideOf({ kind: "path", path: hostPath })
+      : undefined;
   const clicks = openClickGestures({
     open: show({}),
     openInFront: show({ gesture: "newTab" }),
     openInNewTab: show({ gesture: "background" }),
+    ...(outside ? { openOutside: outside.run } : {}),
   });
 
   const chip = (
@@ -756,13 +766,16 @@ const ChatFileLink = ({
   );
 
   // Where the file is, the home folder shortened to ~ as everywhere else.
-  const withTooltip = (trigger: ReactNode) => (
-    <Tooltip>
-      <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-      <TooltipContent maxWidth="24rem">
+  const withTooltip = (trigger: ReactElement) => (
+    <OutsideHintTooltip
+      app={outside?.app}
+      content={
         <span className="break-all">{displayPath(hostPath ?? filePath)}</span>
-      </TooltipContent>
-    </Tooltip>
+      }
+      maxWidth="24rem"
+    >
+      {trigger}
+    </OutsideHintTooltip>
   );
 
   // A chip whose file is not known on this computer (no chat around it, as
@@ -812,6 +825,7 @@ const ChatFileLink = ({
       {withTooltip(<ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>)}
       <ContextMenuContent>
         <FileActionsMenuItems
+          altClickOpensOutside
           file={viewerFile}
           menuComponents={contextMenuComponents}
           onAddToChat={

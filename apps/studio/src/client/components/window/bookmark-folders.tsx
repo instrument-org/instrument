@@ -55,6 +55,7 @@ import {
   bookmarkClicks,
   folderClicks,
   OpenAllItems,
+  useAddressOutside,
 } from "./bookmark-menu";
 import { DROP_TONE } from "./drag/tone";
 import { pressBookmark, pressFolder } from "./drag/press-bookmark";
@@ -346,10 +347,11 @@ function BookmarkMenuItem({
   line: boolean;
   open: OpenAddress;
 }) {
+  const outside = useAddressOutside()(bookmark.url);
   return (
     <BookmarkContextMenu bookmark={bookmark} open={open}>
       <DropdownMenuItem
-        {...bookmarkClicks(bookmark.url, open)}
+        {...bookmarkClicks(bookmark.url, open, outside)}
         className={cn("relative", isHeld && "opacity-50")}
         data-bookmark-id={bookmark.id}
         onPointerDown={(event) => {

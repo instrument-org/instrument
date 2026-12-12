@@ -14,17 +14,19 @@ import { type OpenAsk } from "@/client/components/window/open-ask";
 import {
   type OpenDestination,
   openClickGestures,
+  type OutsideApp,
   useBookmarkRow,
   useShowOpenMenu,
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
+import { rpcClient } from "@/client/rpc/client";
 import {
   locateTypedPath,
   missedPathNotice,
 } from "@/client/lib/locate-typed-path";
 import { MAX_PATH_LABEL_LENGTH, shortPathLabel } from "@/client/lib/path-text";
 import { toast } from "@/client/lib/toast";
-import { cn } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import {
   FILE_MISSING_LABEL,
   useFilePresence,
@@ -35,7 +37,7 @@ import { type TypedPath, typedFileName } from "@/client/lib/typed-path";
 import { fileHref, folderHref, missingPathHref } from "@/shared/computer-href";
 import { type ReactElement, type ReactNode, useContext } from "react";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { OutsideHintTooltip } from "./outside-hint";
 import { segmentsOf } from "./window/host-path";
 
 /**
@@ -99,14 +101,19 @@ export function PathChip({ path }: { path: TypedPath }) {
   const { isMissing, ref } = useFilePresence<HTMLSpanElement>(fileUrlOf(path));
   const icon = <PathIcon className={INLINE_CHIP_ICON_CLASS_NAME} path={path} />;
   const body = <PathChipBody icon={icon} text={shortPathLabel(path.shown)} />;
-  const withWholePath = (chip: ReactElement) => (
-    <Tooltip>
-      <TooltipTrigger asChild>{chip}</TooltipTrigger>
-      <TooltipContent maxWidth="24rem">
-        <p className="break-all">{path.shown}</p>
-        {isMissing && <p className="mt-1 opacity-70">{FILE_MISSING_LABEL}</p>}
-      </TooltipContent>
-    </Tooltip>
+  const withWholePath = (chip: ReactElement, app?: OutsideApp) => (
+    <OutsideHintTooltip
+      app={app}
+      content={
+        <>
+          <p className="break-all">{path.shown}</p>
+          {isMissing && <p className="mt-1 opacity-70">{FILE_MISSING_LABEL}</p>}
+        </>
+      }
+      maxWidth="24rem"
+    >
+      {chip}
+    </OutsideHintTooltip>
   );
   if (!appWindow) {
     return withWholePath(
@@ -135,6 +142,26 @@ export function PathChip({ path }: { path: TypedPath }) {
       );
     });
   };
+  // Where it is on this computer, for its own app or the file manager.
+  const hostPath = async () => {
+    const located = await locateTypedPath(path);
+    if (located.kind === "failed" || located.kind === "missing") {
+      throw new Error(missedPathNotice(located, path.shown));
+    }
+    return located.path;
+  };
+  const outsideApp: OutsideApp = {
+    hostPath,
+    isFolder: typedFileName(path) === undefined,
+    key: path.typed,
+  };
+  const openOutside = () => {
+    hostPath()
+      .then((filepath) => rpcClient.utils.openPath.call({ filepath }))
+      .catch((error: unknown) => {
+        toast.error("Couldn’t open it", { cause: error });
+      });
+  };
   const destinations: OpenDestination[] = [
     {
       id: "open",
@@ -144,18 +171,29 @@ export function PathChip({ path }: { path: TypedPath }) {
       },
     },
     ...placesOf(open),
-    bookmarkRow(async () => {
-      const located = await locateTypedPath(path);
-      if (located.kind === "failed" || located.kind === "missing") {
-        throw new Error(missedPathNotice(located, path.shown));
-      }
-      return {
-        title: segmentsOf(located.path).at(-1) ?? located.path,
-        url: fileAddressOf(located.path, {
-          isFolder: located.kind === "folder",
-        }),
-      };
-    }),
+    {
+      id: "openWith",
+      keys: osConventions().altClick,
+      label: "Open in Default App",
+      opensInDefaultApp: hostPath,
+      run: openOutside,
+      startsGroup: true,
+    },
+    {
+      ...bookmarkRow(async () => {
+        const located = await locateTypedPath(path);
+        if (located.kind === "failed" || located.kind === "missing") {
+          throw new Error(missedPathNotice(located, path.shown));
+        }
+        return {
+          title: segmentsOf(located.path).at(-1) ?? located.path,
+          url: fileAddressOf(located.path, {
+            isFolder: located.kind === "folder",
+          }),
+        };
+      }),
+      startsGroup: true,
+    },
     {
       id: "copy",
       label: "Copy Path",
@@ -178,6 +216,7 @@ export function PathChip({ path }: { path: TypedPath }) {
     openInNewTab: () => {
       open({ gesture: "background" });
     },
+    openOutside,
   });
   return withWholePath(
     <ChipButton
@@ -193,6 +232,7 @@ export function PathChip({ path }: { path: TypedPath }) {
     >
       {body}
     </ChipButton>,
+    outsideApp,
   );
 }
 

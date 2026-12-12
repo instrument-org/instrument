@@ -1,5 +1,3 @@
-import { toast } from "@/client/lib/toast";
-
 import { ExternalLink } from "./external-link";
 
 export function EmailLink({
@@ -23,19 +21,8 @@ export function EmailLink({
   const query = params.join("&");
   const href = `mailto:${email}${query ? `?${query}` : ""}`;
 
-  const handleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    void navigator.clipboard.writeText(email);
-    toast.info(`Copied ${email} to clipboard`);
-    rest.onClick?.(event);
-  };
-
   return (
-    <ExternalLink
-      {...rest}
-      addReferral={false}
-      href={href}
-      onClick={handleClick}
-    >
+    <ExternalLink {...rest} addReferral={false} href={href}>
       {children}
     </ExternalLink>
   );

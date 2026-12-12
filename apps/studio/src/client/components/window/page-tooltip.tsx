@@ -1,8 +1,6 @@
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/client/components/ui/tooltip";
+import { OutsideHintTooltip } from "@/client/components/outside-hint";
+import { type TooltipTrigger } from "@/client/components/ui/tooltip";
+import { type OutsideApp } from "@/client/hooks/use-open-target";
 import type { ComponentProps, ReactElement } from "react";
 import { withoutWww } from "@instrument-org/shared";
 
@@ -16,35 +14,43 @@ import { withoutWww } from "@instrument-org/shared";
  */
 export function PageTooltip({
   children,
+  outsideApp,
   title,
   url,
   ...props
 }: Omit<ComponentProps<typeof TooltipTrigger>, "title"> & {
   children: ReactElement;
+  /** Where an Option-click on the row opens the page, which the tooltip says while Option is held. */
+  outsideApp?: OutsideApp | undefined;
   title: string | undefined;
   url: string;
 }) {
   const address = readableAddress(url);
   return (
-    <Tooltip>
-      <TooltipTrigger asChild {...props}>
-        {children}
-      </TooltipTrigger>
-      <TooltipContent collisionPadding={10} maxWidth="22rem">
-        {title ? (
-          <span className="block font-medium wrap-break-word">{title}</span>
-        ) : null}
-        <span
-          className={
-            title
-              ? "block break-all text-popover-foreground/60"
-              : "block break-all"
-          }
-        >
-          {address}
-        </span>
-      </TooltipContent>
-    </Tooltip>
+    <OutsideHintTooltip
+      app={outsideApp}
+      collisionPadding={10}
+      content={
+        <>
+          {title ? (
+            <span className="block font-medium wrap-break-word">{title}</span>
+          ) : null}
+          <span
+            className={
+              title
+                ? "block break-all text-popover-foreground/60"
+                : "block break-all"
+            }
+          >
+            {address}
+          </span>
+        </>
+      }
+      maxWidth="22rem"
+      triggerProps={props}
+    >
+      {children}
+    </OutsideHintTooltip>
   );
 }
 

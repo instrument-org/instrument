@@ -43,7 +43,7 @@ export function ScreenLink({
       <button
         className={className}
         onAuxClick={gestures.onAuxClick}
-        onClick={open.run}
+        onClick={gestures.opening(open.run).onClick}
         onContextMenu={gestures.onContextMenu}
         tabIndex={tabIndex}
         type="button"

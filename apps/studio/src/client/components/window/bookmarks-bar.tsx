@@ -50,6 +50,7 @@ import {
   type OpenAddress,
   ShowBookmarksBarItem,
   bookmarkClicks,
+  useAddressOutside,
   useShowsBookmarksBar,
 } from "./bookmark-menu";
 import {
@@ -144,6 +145,7 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
   const others = rootItems(state, OTHER_ROOT);
   const bar = useRef<HTMLDivElement>(null);
   const { chip, setOpenFolder } = useOpenFolder();
+  const addressOutside = useAddressOutside();
   // A folder being named in a dialog: a new one, placed after the item whose
   // menu asked for it, or one of the bar's under a new name.
   const [naming, setNaming] = useState<
@@ -283,6 +285,7 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
                   }
                   const { bookmark } = item;
                   const name = bookmarkName(bookmark);
+                  const outside = addressOutside(bookmark.url);
                   return (
                     <BookmarkContextMenu
                       bookmark={bookmark}
@@ -293,6 +296,7 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
                       open={open}
                     >
                       <PageTooltip
+                        outsideApp={outside?.app}
                         title={bookmark.title || undefined}
                         url={bookmark.url}
                       >
@@ -305,7 +309,7 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
                             "flex h-6 max-w-40 shrink-0 cursor-default items-center gap-1.5 rounded-md px-1.5 text-xs text-foreground/80 hover:bg-foreground/8 hover:text-foreground data-[state=open]:bg-foreground/8",
                             isOver && "invisible",
                           )}
-                          {...bookmarkClicks(bookmark.url, open)}
+                          {...bookmarkClicks(bookmark.url, open, outside)}
                           data-bookmark-id={bookmark.id}
                           onPointerDown={(event) => {
                             pressBookmark(event, bookmark);

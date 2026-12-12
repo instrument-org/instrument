@@ -69,6 +69,59 @@
       "rules": {
         "studio/no-bare-windows-program": "error",
         "studio/no-either-command-key": "error",
+        "studio/no-read-error-as-missing": [
+          "error",
+          {
+            // Reads from before the rule whose every error reads as a
+            // missing file. A count only falls: fix one by answering the
+            // default for ENOENT alone, or mark a best-effort read with a
+            // disable comment and its reason, then lower the file's count.
+            "src/electron-main/bookmarks/bookmark-store.ts": 1,
+            "src/electron-main/browser-import/chromium.ts": 1,
+            "src/electron-main/browser-view/extension-connection.ts": 1,
+            "src/electron-main/browser-view/extension-installs.ts": 1,
+            "src/electron-main/browser-view/leveldb-keys.ts": 1,
+            "src/electron-main/browser-view/memory-level.ts": 1,
+            "src/electron-main/browser-view/page-guides.ts": 2,
+            "src/electron-main/browser-view/page-thumbnails.ts": 1,
+            "src/electron-main/browser-view/session-cookies.ts": 1,
+            "src/electron-main/browser-view/tab-session-storage.ts": 1,
+            "src/electron-main/drafts/draft-store.ts": 2,
+            "src/electron-main/drafts/new-tab-drafts.ts": 1,
+            "src/electron-main/lib/app-catalog.ts": 1,
+            "src/electron-main/lib/app-protocol.ts": 5,
+            "src/electron-main/lib/app-session.ts": 1,
+            "src/electron-main/lib/directory-icons.ts": 2,
+            "src/electron-main/lib/download-mark.ts": 1,
+            "src/electron-main/lib/drawing-pictures.ts": 1,
+            "src/electron-main/lib/file-journal.ts": 1,
+            "src/electron-main/lib/file-open-target/cache-store.ts": 1,
+            "src/electron-main/lib/file-open-target/resolve-linux.ts": 2,
+            "src/electron-main/lib/file-thumbnails.ts": 1,
+            "src/electron-main/lib/key-file.ts": 1,
+            "src/electron-main/lib/launch-overrides.ts": 1,
+            "src/electron-main/lib/machine-data-migration.ts": 1,
+            "src/electron-main/lib/main-thread-freezes.ts": 1,
+            "src/electron-main/lib/model-settings.ts": 1,
+            "src/electron-main/lib/problem-reports.ts": 1,
+            "src/electron-main/lib/register-crash-diagnostics.ts": 1,
+            "src/electron-main/lib/rendered-pictures.ts": 1,
+            "src/electron-main/lib/settings-migration.ts": 1,
+            "src/electron-main/lib/setup-bin-directory.ts": 1,
+            "src/electron-main/lib/site-icons.ts": 2,
+            "src/electron-main/lib/system-sidebar.ts": 1,
+            "src/electron-main/lib/update-bridge.ts": 2,
+            "src/electron-main/lib/update.ts": 2,
+            "src/electron-main/lib/updater-cache.ts": 1,
+            "src/electron-main/lib/video-storyboard.ts": 2,
+            "src/electron-main/lib/workspace-move.ts": 3,
+            "src/electron-main/lib/workspaces.ts": 3,
+            "src/electron-main/rpc/routes/files.ts": 1,
+            "src/electron-main/stores/workspace/session.ts": 1,
+            "src/electron-main/windows/hover-pictures.ts": 1,
+            "src/electron-main/windows/tab-groups-file.ts": 1
+          }
+        ],
         "studio/no-os-words": "error",
         "studio/no-whole-query-result": "error",
         "studio/stage-reader-opts-out": "error"
@@ -79,7 +132,8 @@
       // where nothing is planted.
       "files": ["**/*.test.*", "src/tests/**"],
       "rules": {
-        "studio/no-bare-windows-program": "off"
+        "studio/no-bare-windows-program": "off",
+        "studio/no-read-error-as-missing": "off"
       }
     },
     {

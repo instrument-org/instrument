@@ -1326,6 +1326,140 @@ const noSyncWrite = defineRule({
   },
 });
 
+/**
+ * Calls that read a file's contents: `node:fs`'s and the repo's wrappers
+ * (`readText`, `readJsonRecord`).
+ */
+const CONTENT_READ = /^(?:readFile(?:Sync)?|read(?:Text|Json)\w*)$/;
+
+const isFunctionNode = (node: ESTree.Node): node is FunctionNode =>
+  node.type === "ArrowFunctionExpression" ||
+  node.type === "FunctionDeclaration" ||
+  node.type === "FunctionExpression";
+
+/**
+ * A read whose every error is answered as "no file yet": a `catch` that never
+ * looks at its error, or a `.catch` callback on the read that never does. A
+ * file that is there and failed to read (busy, denied, a cloud copy still
+ * downloading) then reads as missing, and a write after it puts a default
+ * over what was there. The places from before the rule are a ratchet.
+ */
+const noReadErrorAsMissing = defineRule({
+  create(context) {
+    const names = fsCallNames();
+    const found = ratchet(context, "no-read-error-as-missing");
+    // Catches and `.catch` callbacks to judge, with the read each covers and
+    // whether it names its error or throws.
+    const handlers = new Map<
+      ESTree.Node,
+      { param: ESTree.Node | undefined; read: string; seen: boolean }
+    >();
+    // A destructured error (`catch ({ code })`) is one the handler reads.
+    const isPattern = (param: ESTree.Node | undefined) =>
+      param !== undefined && param.type !== "Identifier";
+    const handlerParam = (node: ESTree.Node): ESTree.Node | undefined => {
+      const param =
+        node.type === "CatchClause"
+          ? node.param
+          : isFunctionNode(node)
+            ? node.params[0]
+            : undefined;
+      return param ?? undefined;
+    };
+    return {
+      CallExpression(node) {
+        const name = names.nameOf(node);
+        if (name !== undefined && CONTENT_READ.test(name)) {
+          // The try whose block the read is in, inside the same function.
+          let child: ESTree.Node = node;
+          for (let at: ESTree.Node | null = node.parent; at; at = at.parent) {
+            if (isFunctionNode(at)) {
+              break;
+            }
+            if (
+              at.type === "TryStatement" &&
+              at.block === child &&
+              at.handler
+            ) {
+              const existing = handlers.get(at.handler);
+              handlers.set(at.handler, {
+                param: handlerParam(at.handler),
+                read: name,
+                seen: existing?.seen ?? isPattern(handlerParam(at.handler)),
+              });
+              break;
+            }
+            child = at;
+          }
+        }
+        const callee = node.callee;
+        const callback = node.arguments[0];
+        if (
+          callee.type === "MemberExpression" &&
+          callee.property.type === "Identifier" &&
+          callee.property.name === "catch" &&
+          callee.object.type === "CallExpression" &&
+          callback !== undefined &&
+          isFunctionNode(callback)
+        ) {
+          const read = names.nameOf(callee.object);
+          if (read !== undefined && CONTENT_READ.test(read)) {
+            handlers.set(callback, {
+              param: handlerParam(callback),
+              read,
+              seen: isPattern(handlerParam(callback)),
+            });
+          }
+        }
+      },
+      Identifier(node) {
+        for (let at: ESTree.Node | null = node.parent; at; at = at.parent) {
+          const handler = handlers.get(at);
+          if (
+            handler?.param?.type === "Identifier" &&
+            handler.param !== node &&
+            handler.param.name === node.name
+          ) {
+            handler.seen = true;
+            return;
+          }
+        }
+      },
+      ImportDeclaration: names.ImportDeclaration,
+      "Program:exit"(node) {
+        for (const [handler, { read, seen }] of handlers) {
+          if (!seen) {
+            found.add("asMissing", handler, { name: read });
+          }
+        }
+        found.report(node);
+      },
+      ThrowStatement(node) {
+        for (let at: ESTree.Node | null = node.parent; at; at = at.parent) {
+          const handler = handlers.get(at);
+          if (handler) {
+            handler.seen = true;
+            return;
+          }
+          if (isFunctionNode(at)) {
+            return;
+          }
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      asMissing:
+        "Every error of this {{name}} is answered as if the file were missing ({{count}} here, {{allowed}} recorded). A file that is there and failed to read (busy, denied, a cloud copy still downloading) then reads as empty, and a write after it puts the default over what was there. Answer the default only for ENOENT and rethrow the rest. A best-effort read nothing writes back (a cache, a preview) takes `// oxlint-disable-next-line studio/no-read-error-as-missing -- <why>`.",
+      fewer:
+        "This file has {{count}} reads answered as missing on any error where {{allowed}} are recorded. Lower its count under studio/no-read-error-as-missing in the package's .oxlintrc.json, or drop the entry at none.",
+    },
+    schema: RATCHET_SCHEMA,
+    type: "problem",
+  },
+});
+
 type FunctionNode = ESTree.ArrowFunctionExpression | ESTree.Function;
 
 const optsOutOfMemo = (fn: FunctionNode) =>
@@ -2075,6 +2209,7 @@ export default definePlugin({
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,
     "no-raw-anchor": noRawAnchor,
+    "no-read-error-as-missing": noReadErrorAsMissing,
     "no-raw-webview": noRawWebview,
     "no-router-link": noRouterLink,
     "no-shared-shadow-on-float": noSharedShadowOnFloat,

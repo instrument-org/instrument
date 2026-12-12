@@ -701,3 +701,50 @@ new RuleTester({
     `if (import.meta.url === pathToFileURL(process.argv[1]).href) main();`,
   ],
 });
+
+const readErrorRule = plugin.rules["no-read-error-as-missing"];
+if (!readErrorRule) {
+  throw new Error("The plugin has no studio/no-read-error-as-missing rule");
+}
+
+const asMissing = (code: string) => ({
+  code,
+  errors: [{ messageId: "asMissing" }],
+});
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-read-error-as-missing", readErrorRule, {
+  invalid: [
+    asMissing(
+      `async function load() { try { return JSON.parse(await readFile(file, "utf8")); } catch { return {}; } }`,
+    ),
+    asMissing(
+      `function load() { try { return fs.readFileSync(file, "utf8"); } catch (error) { return ""; } }`,
+    ),
+    asMissing(
+      `async function load() { try { return await readJsonRecord(file); } catch { return undefined; } }`,
+    ),
+    asMissing(
+      `const text = await fs.promises.readFile(file, "utf8").catch(() => "");`,
+    ),
+    {
+      code: `try { const a = readFileSync(one); } catch { a = ""; }
+try { const b = readFileSync(two); } catch { b = ""; }`,
+      errors: [{ messageId: "asMissing" }, { messageId: "asMissing" }],
+      options: [{ "/file.ts": 1 }],
+    },
+  ],
+  valid: [
+    `async function load() { try { return await readFile(file, "utf8"); } catch (error) { if (isMissing(error)) return ""; throw error; } }`,
+    `function load() { try { return readFileSync(file, "utf8"); } catch (error) { if (error instanceof Error && "code" in error && error.code === "ENOENT") return ""; throw error; } }`,
+    `function load() { try { return readFileSync(file, "utf8"); } catch { throw new Error("Can't read"); } }`,
+    `function load() { try { return readFileSync(file, "utf8"); } catch ({ code }) { if (code === "ENOENT") return ""; throw new Error(code); } }`,
+    `const text = await readFile(file, "utf8").catch((error) => (isMissing(error) ? "" : Promise.reject(error)));`,
+    `try { await writeFile(file, text); } catch { return; }`,
+    `try { items.map(async () => readFile(file)); } catch { return; }`,
+    `try { const a = readFileSync(one); } catch { a = ""; }`,
+  ].map((code, index) =>
+    index === 7 ? { code, options: [{ "file.ts": 1 }] } : code,
+  ),
+});

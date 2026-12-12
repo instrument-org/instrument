@@ -589,3 +589,63 @@ it("writes a card asking to choose files, and the files chosen on it", () => {
   expect(written).toContain("Asked you to choose your signed lease.");
   expect(written).toContain("You added 1 file: Lease.pdf");
 });
+
+it("writes the notes the chat shows for what a turn changed", () => {
+  const other = CHAT;
+  const note = (index: number, type: string, data: unknown) =>
+    partRecord(
+      index + 3,
+      SessionMessagePart.coerce({
+        data,
+        metadata: {
+          createdAt: at(100),
+          id: partId(index + 1),
+          messageId: messageId(2),
+          sessionId: chatSession,
+        },
+        type,
+      }),
+    );
+  const changed = foldChat([
+    log(DEVICE_A, [
+      header(0, { device: DEVICE_A, id: chatSession }),
+      messageRecord(1, userMessage(chatSession, messageId(1), at(0))),
+      partRecord(
+        2,
+        textPart(chatSession, messageId(1), partId(0), "Tidy up.", at(0)),
+      ),
+      messageRecord(3, assistantMessage(chatSession, messageId(2), at(100))),
+      note(1, "data-chatChanges", {
+        changes: [
+          { after: "Trip", before: "Untitled", chat: other, field: "title" },
+          { after: true, before: false, chat: other, field: "archived" },
+        ],
+      }),
+      note(2, "data-folderChanges", {
+        added: [],
+        removed: [{ path: "/Users/someone/Old" }],
+      }),
+      note(3, "data-pageTakeover", {
+        page: { title: "Bank", url: "https://bank.example/" },
+        stage: "taken",
+        tab: "tab-1",
+      }),
+      note(4, "data-ratingCard", {}),
+    ]),
+  ]);
+  expect(render(changed)?.split("\n").slice(-11)).toMatchInlineSnapshot(`
+    [
+      "Tidy up.",
+      "",
+      "### Instrument at 12:01 PM UTC",
+      "",
+      "Organized a chat",
+      "- [Trip](instrument://chat/records-test): renamed from “Untitled”, archived",
+      "",
+      "Removed /Users/someone/Old",
+      "",
+      "You took over Bank.",
+      "",
+    ]
+  `);
+});

@@ -6,11 +6,13 @@ import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
-import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
 import { TOOL_NAMES } from "../../tools/name";
 import { clipLine, partCreatedAt, partEndedAt } from "../chat/call-label";
+import { chatChangesByChat, chatChangesHeading } from "../chat-change-groups";
+import { isAddressableChatFilePath } from "../chat-file-path";
 import { chooseQuestions } from "../choose-call";
 import { shownTitle } from "../chat/shown-title";
 import { isToolPart } from "../is-tool-part";
@@ -56,23 +58,21 @@ export interface ChatMarkdownInput {
 /** How much of one line of reasoning or of an instruction the file keeps. */
 const CLIP_LENGTH = 1000;
 
-/** Parts of a message the person sees in the chat, by type. */
-const VISIBLE = new Set<string>([
-  "data-asks",
-  "data-attachments",
-  "data-modelChange",
-  "data-permissionAnswer",
-  "data-printAnswer",
-  "data-questionAnswer",
-  "data-bookmarkChanges",
-  "data-settingChanges",
-  "data-setupChanges",
-  "data-taskEvent",
-  "file",
-  "text",
+/** The tools whose calls the chat draws as a card of their own rather than a step of the work. */
+const CARD_TOOLS = new Set<string>([
   `tool-${TOOL_NAMES.choose}`,
   `tool-${TOOL_NAMES.connectApp}`,
   `tool-${TOOL_NAMES.pickFiles}`,
+]);
+
+/**
+ * Data parts no reader sees as a row of their own, which the file writes
+ * where the chat shows them on what they belong to: the files in the
+ * person's message, the answer on the card that asked.
+ */
+const SHOWN_ON_ANOTHER = new Set<string>([
+  "data-attachments",
+  "data-questionAnswer",
 ]);
 
 const WEEKDAYS = [
@@ -256,9 +256,6 @@ function visibleBlocks(
     return [];
   }
   return message.parts.flatMap((part) => {
-    if (!VISIBLE.has(part.type)) {
-      return [];
-    }
     const text = visibleBlock(part);
     return text === undefined || text === ""
       ? []
@@ -274,143 +271,285 @@ function visibleBlock(part: SessionMessagePart.Type): string | undefined {
     case "file": {
       return `${part.filename ?? "A file"} (${part.mediaType})`;
     }
-    case "data-attachments": {
-      const { picked } = part.data;
-      if (picked) {
-        const names = part.data.files.map((file) => file.filename);
-        return names.length === 0
-          ? undefined
-          : `You added ${pickedCount(names.length, picked.of)}: ${names.join(", ")}`;
-      }
-      const sent = [
-        ...part.data.files.map((file) => file.filename),
-        ...(part.data.folders ?? []).map((folder) => folder.path),
-      ];
-      return sent.length === 0 ? undefined : `Sent: ${sent.join(", ")}`;
-    }
-    case "data-asks": {
-      return part.data.asks
-        .map(
-          (ask) =>
-            `- ${ask.file.name}, ${ask.target}: ${clipLine(ask.instruction, CLIP_LENGTH)}`,
-        )
-        .join("\n");
-    }
-    case "data-modelChange": {
-      const { from, to } = part.data;
-      return `Switched the model from ${from.name ?? from.modelId} to ${to.name ?? to.modelId}.`;
-    }
-    case "data-printAnswer": {
-      const name = part.data.file.split(/[\\/]/).pop() ?? part.data.file;
-      switch (part.data.result) {
-        case "printed":
-          return `Printed “${name}”${part.data.settings ? ` (${part.data.settings})` : ""}.`;
-        case "in-dialog":
-          return `You printed “${name}” from the Print dialog.`;
-        case "declined":
-          return `You chose not to print “${name}”.`;
-        case "canceled":
-          return `Printing “${name}” was canceled.`;
-        case "interrupted":
-          return `Printing “${name}” was interrupted. It may have printed.`;
-        case "failed":
-          return `Couldn’t print “${name}”${part.data.message ? `: ${part.data.message}` : ""}.`;
-      }
-    }
-    case "data-permissionAnswer": {
-      const { answer, kind, page, target } = part.data;
-      if (kind === "page") {
-        const site = page?.title || page?.url || "the page";
-        return answer === "declined"
-          ? `You skipped what Instrument waited for on ${site}.`
-          : `You finished on ${site}.`;
-      }
-      if (
-        kind === "admin" &&
-        answer !== "ran-by-hand" &&
-        answer !== "without-admin"
-      ) {
-        return answer === "declined" || part.data.run?.is === "canceled"
-          ? `Not allowed: ${target}`
-          : part.data.run?.is === "ran"
-            ? `Ran as administrator: ${target}`
-            : `Couldn't run as administrator: ${target}`;
-      }
-      switch (answer) {
-        case "allowed": {
-          return `You allowed ${target}.`;
-        }
-        case "always": {
-          return `You allowed ${target} from now on.`;
-        }
-        case "declined": {
-          return `You said no to ${target}.`;
-        }
-        // A command to run as an administrator's own answers.
-        case "ran-by-hand": {
-          return `You ran: ${target}`;
-        }
-        case "without-admin": {
-          return `Not run as administrator: ${target}`;
-        }
-      }
-    }
-    case "data-questionAnswer": {
-      const { answer, questions } = part.data;
-      const note =
-        answer.note === undefined ? "" : ` You added: ${answer.note}`;
-      const said = (reply: SessionMessageDataPart.QuestionReply | undefined) =>
-        reply === undefined || "skipped" in reply
-          ? "You skipped it."
-          : `You chose ${reply.picked.map((picked) => `“${picked}”`).join(", ")}.`;
-      if (questions.length === 1) {
-        const [reply] = answer.replies;
-        return reply === undefined || "skipped" in reply
-          ? `You skipped the question.${note}`
-          : `${said(reply)}${note}`;
-      }
-      return [
-        ...questions.map(
-          (question, index) => `${question} ${said(answer.replies[index])}`,
-        ),
-        ...(answer.note === undefined ? [] : [`You added: ${answer.note}`]),
-      ].join("\n");
-    }
-    case "data-bookmarkChanges": {
-      return part.data.changes
-        .flatMap((change) => bookmarkChangeLines(change))
-        .join("\n");
-    }
-    case "data-settingChanges": {
-      return part.data.changes
-        .map(
-          ({ after, before, title }) =>
-            `Changed ${title}: ${before.label} → ${after.label}`,
-        )
-        .join("\n");
-    }
-    case "data-setupChanges": {
-      return part.data.changes
-        .map((change) => {
-          const { after, before, label } = setupChangeSentence(change);
-          return `${before}${label}${after}`;
-        })
-        .join("\n");
-    }
-    case "data-taskEvent": {
-      // A task's news shows in the chat where the person or the app stopped
-      // it; the rest of what a task did is the fold's to say.
-      const stopped = part.data.events.flatMap((event) =>
-        event.stoppedBy === undefined
-          ? []
-          : [
-              `${event.stoppedBy === "person" ? "You stopped" : "The app stopped"} the task ${event.title}.`,
-            ],
-      );
-      return stopped.length === 0 ? undefined : stopped.join("\n");
-    }
     default: {
-      return isToolPart(part) ? card(part) : undefined;
+      if (isDataPart(part)) {
+        return dataBlock(part);
+      }
+      return isToolPart(part) && CARD_TOOLS.has(part.type)
+        ? card(part)
+        : undefined;
+    }
+  }
+}
+
+function isDataPart(
+  part: SessionMessagePart.Type,
+): part is SessionMessagePart.DataPart {
+  return part.type.startsWith("data-");
+}
+
+/** The data parts the file writes: every kind the chat shows, and the two it shows on what they belong to. */
+type WrittenName =
+  | SessionMessageDataPart.NameWith<{ shown: "always" }>
+  | "attachments"
+  | "questionAnswer";
+
+type DataPartOf<N extends WrittenName> = Extract<
+  SessionMessagePart.DataPart,
+  { type: `data-${N}` }
+>;
+
+/** A kind the chat shows that the file leaves out, and why. */
+interface LeftOut {
+  leftOut: string;
+}
+
+/**
+ * What the file writes for each data part it writes, or why it leaves one
+ * the chat shows out. A kind the chat shows that is missing here does not
+ * compile.
+ */
+const DATA_BLOCKS: {
+  [N in WrittenName]: ((part: DataPartOf<N>) => string | undefined) | LeftOut;
+} = {
+  appEvent: {
+    leftOut:
+      "the chat draws no row for it; the reply after it says what came of it",
+  },
+  asks: (part) =>
+    part.data.asks
+      .map(
+        (ask) =>
+          `- ${ask.file.name}, ${ask.target}: ${clipLine(ask.instruction, CLIP_LENGTH)}`,
+      )
+      .join("\n"),
+  attachments: (part) => {
+    const { picked } = part.data;
+    if (picked) {
+      const names = part.data.files.map((file) => file.filename);
+      return names.length === 0
+        ? undefined
+        : `You added ${pickedCount(names.length, picked.of)}: ${names.join(", ")}`;
+    }
+    const sent = [
+      ...part.data.files.map((file) => file.filename),
+      ...(part.data.folders ?? []).map((folder) => folder.path),
+    ];
+    return sent.length === 0 ? undefined : `Sent: ${sent.join(", ")}`;
+  },
+  bookmarkChanges: (part) =>
+    part.data.changes
+      .flatMap((change) => bookmarkChangeLines(change))
+      .join("\n"),
+  branchedFrom: (part) =>
+    `Branched from [${part.data.title}](${chatAddressOf(part.data.chat)})`,
+  chatChanges: (part) => chatChangesBlock(part.data.changes),
+  fileChanges: (part) => {
+    // As the chat draws it: what a task left in `output/`, deleted files
+    // aside.
+    const paths = [
+      ...new Set(
+        part.data.files
+          .filter(
+            (file) =>
+              file.status !== "deleted" &&
+              file.filePath.startsWith("output/") &&
+              isAddressableChatFilePath(file.filePath),
+          )
+          .map((file) => file.filePath),
+      ),
+    ];
+    return paths.length === 0 ? undefined : `Files: ${paths.join(", ")}`;
+  },
+  folderChanges: (part) => {
+    // A folder granted shows where it was sent or allowed; one taken back
+    // shows here.
+    const removed = part.data.removed.map((folder) => folder.path);
+    return removed.length === 0 ? undefined : `Removed ${removed.join(", ")}`;
+  },
+  fromChat: {
+    leftOut: "it is on a task's messages, and the file writes the chat's own",
+  },
+  modelChange: (part) => {
+    const { from, to } = part.data;
+    return `Switched the model from ${from.name ?? from.modelId} to ${to.name ?? to.modelId}.`;
+  },
+  pageTakeover: (part) => {
+    const site = part.data.page.title || part.data.page.url;
+    switch (part.data.stage) {
+      case "taken": {
+        return `You took over ${site}.`;
+      }
+      case "closed": {
+        return `You closed ${site}.`;
+      }
+      // Giving the page back or continuing draws nothing.
+      case "returned":
+      case "continued": {
+        return undefined;
+      }
+    }
+  },
+  permissionAnswer: (part) => {
+    const { answer, kind, page, target } = part.data;
+    if (kind === "page") {
+      const site = page?.title || page?.url || "the page";
+      return answer === "declined"
+        ? `You skipped what Instrument waited for on ${site}.`
+        : `You finished on ${site}.`;
+    }
+    if (
+      kind === "admin" &&
+      answer !== "ran-by-hand" &&
+      answer !== "without-admin"
+    ) {
+      return answer === "declined" || part.data.run?.is === "canceled"
+        ? `Not allowed: ${target}`
+        : part.data.run?.is === "ran"
+          ? `Ran as administrator: ${target}`
+          : `Couldn't run as administrator: ${target}`;
+    }
+    switch (answer) {
+      case "allowed": {
+        return `You allowed ${target}.`;
+      }
+      case "always": {
+        return `You allowed ${target} from now on.`;
+      }
+      case "declined": {
+        return `You said no to ${target}.`;
+      }
+      // A command to run as an administrator's own answers.
+      case "ran-by-hand": {
+        return `You ran: ${target}`;
+      }
+      case "without-admin": {
+        return `Not run as administrator: ${target}`;
+      }
+    }
+  },
+  printAnswer: (part) => {
+    const name = part.data.file.split(/[\\/]/).pop() ?? part.data.file;
+    switch (part.data.result) {
+      case "printed":
+        return `Printed “${name}”${part.data.settings ? ` (${part.data.settings})` : ""}.`;
+      case "in-dialog":
+        return `You printed “${name}” from the Print dialog.`;
+      case "declined":
+        return `You chose not to print “${name}”.`;
+      case "canceled":
+        return `Printing “${name}” was canceled.`;
+      case "interrupted":
+        return `Printing “${name}” was interrupted. It may have printed.`;
+      case "failed":
+        return `Couldn’t print “${name}”${part.data.message ? `: ${part.data.message}` : ""}.`;
+    }
+  },
+  questionAnswer: (part) => {
+    const { answer, questions } = part.data;
+    const note = answer.note === undefined ? "" : ` You added: ${answer.note}`;
+    const said = (reply: SessionMessageDataPart.QuestionReply | undefined) =>
+      reply === undefined || "skipped" in reply
+        ? "You skipped it."
+        : `You chose ${reply.picked.map((picked) => `“${picked}”`).join(", ")}.`;
+    if (questions.length === 1) {
+      const [reply] = answer.replies;
+      return reply === undefined || "skipped" in reply
+        ? `You skipped the question.${note}`
+        : `${said(reply)}${note}`;
+    }
+    return [
+      ...questions.map(
+        (question, index) => `${question} ${said(answer.replies[index])}`,
+      ),
+      ...(answer.note === undefined ? [] : [`You added: ${answer.note}`]),
+    ].join("\n");
+  },
+  ratingCard: {
+    leftOut:
+      "it asks the person how the chat went, which is no part of the chat",
+  },
+  settingChanges: (part) =>
+    part.data.changes
+      .map(
+        ({ after, before, title }) =>
+          `Changed ${title}: ${before.label} → ${after.label}`,
+      )
+      .join("\n"),
+  setupChanges: (part) =>
+    part.data.changes
+      .map((change) => {
+        const { after, before, label } = setupChangeSentence(change);
+        return `${before}${label}${after}`;
+      })
+      .join("\n"),
+  taskEvent: (part) => {
+    // A task's news shows in the chat where the person or the app stopped
+    // it; the rest of what a task did is the fold's to say.
+    const stopped = part.data.events.flatMap((event) =>
+      event.stoppedBy === undefined
+        ? []
+        : [
+            `${event.stoppedBy === "person" ? "You stopped" : "The app stopped"} the task ${event.title}.`,
+          ],
+    );
+    return stopped.length === 0 ? undefined : stopped.join("\n");
+  },
+};
+
+/** What the file writes for a data part: one the chat shows, or one it shows on what it belongs to. */
+function dataBlock(part: SessionMessagePart.DataPart): string | undefined {
+  if (
+    SessionMessageDataPart.kindOf(part.type)?.shown !== "always" &&
+    !SHOWN_ON_ANOTHER.has(part.type)
+  ) {
+    return undefined;
+  }
+  // The checks above leave only the names `DATA_BLOCKS` is keyed by, each
+  // paired with its own part's writer, which TypeScript cannot follow
+  // through a name read off the part.
+  const block = DATA_BLOCKS[part.type.slice("data-".length) as WrittenName] as
+    | ((part: SessionMessagePart.DataPart) => string | undefined)
+    | LeftOut;
+  return "leftOut" in block ? undefined : block(part);
+}
+
+/**
+ * What a turn did to the person's chats, as the chat's card says it: the
+ * heading, then a line for each chat it touched, which opens that chat.
+ */
+function chatChangesBlock(
+  changes: readonly SessionMessageDataPart.ChatChange[],
+): string {
+  return [
+    chatChangesHeading(changes),
+    ...chatChangesByChat(changes).map(({ changes: ofChat, chat }) => {
+      const renamed = ofChat.findLast((change) => change.field === "title");
+      const title = renamed?.after ?? "A chat";
+      return `- [${title}](${chatAddressOf(chat)}): ${ofChat.map(chatChangeWords).join(", ")}`;
+    }),
+  ].join("\n");
+}
+
+/** What one change did to a chat, as the chat's card says it; a project by no name, which the records do not keep. */
+function chatChangeWords(change: SessionMessageDataPart.ChatChange): string {
+  switch (change.field) {
+    case "title": {
+      return `renamed from “${change.before}”`;
+    }
+    case "archived": {
+      return change.after ? "archived" : "unarchived";
+    }
+    case "starred": {
+      return change.after ? "starred" : "unstarred";
+    }
+    case "unread": {
+      return change.after ? "marked as unread" : "marked as read";
+    }
+    case "project": {
+      return change.after === null
+        ? "removed from its project"
+        : "moved to a project";
     }
   }
 }
@@ -521,7 +660,7 @@ function workLines(
           }
           continue;
         }
-        if (!isToolPart(part) || VISIBLE.has(part.type)) {
+        if (!isToolPart(part) || CARD_TOOLS.has(part.type)) {
           continue;
         }
         lines.push({

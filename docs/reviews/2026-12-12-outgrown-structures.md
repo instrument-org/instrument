@@ -27,7 +27,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### D. The Markdown export lists visible parts by hand beside `KINDS`
 
-- Status: open
+- Status: fixed
 - Where: [chat-markdown.ts:59](/packages/workspace/src/lib/chat-markdown/chat-markdown.ts#L59), [message-data-part.ts:149](/packages/workspace/src/schemas/session/message-data-part.ts#L149)
 - What: `VISIBLE` got settings and bookmark cards one commit each and never `data-chatChanges`, which the chat draws (`note-part.tsx:73`). `CHAT.md` drops the card for a renamed or moved chat while keeping its siblings. appEvent, pageTakeover, folderChanges, fromChat, branchedFrom and ratingCard are also `shown: "always"` and absent, with nothing saying whether on purpose. Same root as single-source F.
 

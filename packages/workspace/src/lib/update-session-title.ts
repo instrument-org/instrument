@@ -31,14 +31,13 @@ export async function updateSessionTitle({
   if (!canReplace) {
     return false;
   }
-  const renameResult = await ChatWrites.saveSession(
-    {
-      ...storedSession.value,
-      title: cappedTitle(title),
-      updatedAt: new Date(),
+  const renameResult = await ChatWrites.setting(chatId, sessionId, {
+    field: "title",
+    value: {
+      auto: storedSession.value.titleSettledAt === undefined,
+      text: cappedTitle(title),
     },
-    chatId,
-  );
+  });
   if (renameResult.isErr()) {
     getWorkspaceConfig().captureException(renameResult.error);
     return false;

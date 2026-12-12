@@ -1,6 +1,6 @@
 import { ChatWrites } from "../../chat-writes";
 import { isWorking } from "../../chat/activity";
-import { type ChatTask, touchTask } from "../../chat/children";
+import { type ChatTask } from "../../chat/children";
 import { newMessage } from "../../new-message";
 import { getWorkspaceActorRef } from "../../workspace-actor-ref";
 import { type ChatId } from "../../../schemas/chat-id";
@@ -60,6 +60,5 @@ export async function deliver({
       sessionId,
     },
   });
-  await touchTask(task.chatId, sessionId);
   return { message: message.value, running };
 }

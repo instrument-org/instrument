@@ -15,7 +15,7 @@ import { stuckFile } from "../test/helpers/stuck-file";
 import { ChatReads, RECORDS_READ_PROMPTLY_MS } from "./chat-reads";
 import { BLOB_READ_PROMPTLY_MS } from "./records/chat-records";
 import { ChatWrites } from "./chat-writes";
-import { addChildTask, touchTask } from "./chat/children";
+import { addChildTask, markTaskStopped } from "./chat/children";
 import { createSession } from "./create-session";
 import { isToolPart } from "./is-tool-part";
 import { forgetChatFolders } from "./record-folders";
@@ -318,7 +318,7 @@ describe("the reads that build a model request", () => {
 
     // A stop holds until a message starts a turn after it, so a task the
     // person stopped and then sent to reads as running again.
-    await touchTask(chatId, task.id, { stoppedBy: "person" });
+    await markTaskStopped(chatId, task.id, "person");
     expect(
       (await ChatReads.session({ chatId, sessionId: task.id }))._unsafeUnwrap()
         .stoppedBy,

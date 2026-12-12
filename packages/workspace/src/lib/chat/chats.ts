@@ -6,6 +6,7 @@ import { z } from "zod";
 import { publisher } from "../../rpc/publisher";
 import { type QuestionAsk } from "../../schemas/chat-state";
 import { type Session } from "../../schemas/session";
+import { type SettingChange } from "../records/chat-records";
 import { SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { isTypedByUser } from "../typed-by-user";
@@ -179,7 +180,7 @@ interface Shared {
  * where it was: putting a chat away is not something happening in it.
  */
 export async function archiveChat(chatId: ChatId): Promise<boolean> {
-  return saveArchivedAt(chatId, new Date());
+  return saveArchived(chatId, true);
 }
 
 /** One chat, or none for an id that is not a chat's. */
@@ -294,13 +295,11 @@ export async function chatReadProblem(
 
 /** Takes the unread mark off a chat: the user has looked at it, or said they have. */
 export async function markChatRead(chatId: ChatId): Promise<boolean> {
-  return saveMark(chatId, (session) => {
-    if (session.unreadAt === undefined) {
-      return session;
-    }
-    const { unreadAt: _at, unreadByUser: _byUser, ...rest } = session;
-    return rest;
-  });
+  return saveMark(chatId, (session) =>
+    session.unreadAt === undefined
+      ? undefined
+      : { field: "unread", value: null },
+  );
 }
 
 /**
@@ -313,11 +312,16 @@ export async function markChatUnread(
   chatId: ChatId,
   { byUser }: { byUser: boolean },
 ): Promise<boolean> {
-  return saveMark(chatId, (session) => ({
-    ...session,
-    unreadAt: session.unreadAt ?? new Date(),
-    ...(byUser || session.unreadByUser ? { unreadByUser: true } : {}),
-  }));
+  return saveMark(chatId, (session) => {
+    const value = byUser || session.unreadByUser ? "marked" : "new";
+    const was =
+      session.unreadAt === undefined
+        ? undefined
+        : session.unreadByUser === true
+          ? "marked"
+          : "new";
+    return was === value ? undefined : { field: "unread", value };
+  });
 }
 
 /**
@@ -484,10 +488,9 @@ export async function renameChat(
   chatId: ChatId,
   title: string,
 ): Promise<boolean> {
-  return saveMark(chatId, (session) => ({
-    ...session,
-    title: cappedTitle(title),
-    titleSettledAt: new Date(),
+  return saveMark(chatId, () => ({
+    field: "title",
+    value: { auto: false, text: cappedTitle(title) },
   }));
 }
 
@@ -511,10 +514,11 @@ export async function setChatStarred(
   chatId: ChatId,
   starred: boolean,
 ): Promise<boolean> {
-  return saveMark(chatId, (session) => {
-    const { starredAt: _was, ...rest } = session;
-    return { ...rest, ...(starred ? { starredAt: new Date() } : {}) };
-  });
+  return saveMark(chatId, (session) =>
+    (session.starredAt !== undefined) === starred
+      ? undefined
+      : { field: "starred", value: starred },
+  );
 }
 
 /**
@@ -527,10 +531,12 @@ export async function setChatProject(
   projectId: null | string,
 ): Promise<boolean> {
   const known = projectId !== null && (await isProject(projectId));
-  return saveMark(chatId, (session) => {
-    const { project: _was, ...rest } = session;
-    return { ...rest, ...(known && projectId ? { project: projectId } : {}) };
-  });
+  const project = known && projectId ? projectId : null;
+  return saveMark(chatId, (session) =>
+    (session.project ?? null) === project
+      ? undefined
+      : { field: "project", value: project },
+  );
 }
 
 /**
@@ -554,15 +560,16 @@ export async function markChatStopped(
 
 /** Records that the app is done naming a chat, leaving any rename after it to the user. */
 export async function settleChatTitle(chatId: ChatId): Promise<boolean> {
-  return saveMark(chatId, (session) => ({
-    ...session,
-    titleSettledAt: new Date(),
-  }));
+  return saveMark(chatId, (session) =>
+    session.titleSettledAt === undefined
+      ? { field: "title", value: { auto: false, text: session.title } }
+      : undefined,
+  );
 }
 
 /** Brings a chat back into the inbox. */
 export async function unarchiveChat(chatId: ChatId): Promise<boolean> {
-  return saveArchivedAt(chatId, undefined);
+  return saveArchived(chatId, false);
 }
 
 /**
@@ -1130,29 +1137,28 @@ function openedHostsIn(command: string): string[] {
   return hosts.filter((host) => host !== "");
 }
 
-/**
- * Writes when the chat was put away, or takes it off the record. Saving
- * the session announces the change, which is what makes the live list
- * re-read.
- */
-async function saveArchivedAt(
+/** Puts the chat away, or brings it back. */
+async function saveArchived(
   chatId: ChatId,
-  archivedAt: Date | undefined,
+  archived: boolean,
 ): Promise<boolean> {
-  return saveMark(chatId, (session) => {
-    const { archivedAt: _was, ...rest } = session;
-    return { ...rest, ...(archivedAt ? { archivedAt } : {}) };
-  });
+  return saveMark(chatId, (session) =>
+    (session.archivedAt !== undefined) === archived
+      ? undefined
+      : { field: "archived", value: archived },
+  );
 }
 
 /**
- * Writes a mark of the user's onto the chat's session record, announcing the
- * change so the live list re-reads. Marks on one chat queue behind each
- * other, so a star and a rename landing together each build on the other.
+ * Writes a mark of the user's as one of the chat's session settings,
+ * announcing the change so the live list re-reads. `mark` reads the session
+ * as it stands for what the mark depends on, and names only the setting it
+ * changes, so a mark landing meanwhile on another setting stands; none when
+ * the session already has it. Marks on one chat queue behind each other.
  */
 function saveMark(
   chatId: ChatId,
-  mark: (session: Session.Type) => Session.Type,
+  mark: (session: Session.Type) => SettingChange | undefined,
 ): Promise<boolean> {
   return markQueue(chatId, async () => {
     const sessionId = sessionOfChat(chatId);
@@ -1163,7 +1169,11 @@ function saveMark(
     if (session.isErr()) {
       return false;
     }
-    const saved = await ChatWrites.saveSession(mark(session.value), chatId);
+    const change = mark(session.value);
+    if (!change) {
+      return true;
+    }
+    const saved = await ChatWrites.setting(chatId, sessionId, change);
     return saved.isOk();
   });
 }

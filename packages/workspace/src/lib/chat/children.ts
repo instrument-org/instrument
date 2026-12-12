@@ -1,7 +1,7 @@
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { z } from "zod";
 
-import { StopperSchema } from "../../schemas/stop-notice";
+import { type Stopper, StopperSchema } from "../../schemas/stop-notice";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type Session } from "../../schemas/session";
@@ -28,9 +28,6 @@ export const ChatTaskSchema = z.object({
 });
 
 export type ChatTask = z.output<typeof ChatTaskSchema>;
-
-/** One queue per task, for the writes to its session. */
-const taskWrites = createWriteQueue();
 
 /** One queue per chat, so two tasks started together get handles of their own. */
 const taskStarts = createWriteQueue();
@@ -120,31 +117,19 @@ export function sessionRole(
 }
 
 /**
- * Writes what the task list reads onto a task's session: who stopped its
- * last turn, and that something happened in it now. Queued per task, so two
- * landing together each build on the other.
- *
- * A stop is never taken off here: it is a record of something that happened,
- * and what retires it is a message starting a turn after it (`session-of.ts`).
+ * Writes who stopped a task's last turn, which the task list reads. A stop
+ * is never taken off here: it is a record of something that happened, and
+ * what retires it is a message starting a turn after it (`session-of.ts`).
  */
-export function touchTask(
+export async function markTaskStopped(
   chatId: ChatId,
   sessionId: StoreId.Session,
-  changes: Pick<Session.Type, "stoppedBy"> = {},
+  by: Stopper,
 ): Promise<void> {
-  return taskWrites(sessionId, async () => {
-    const session = await ChatReads.session({ chatId, sessionId });
-    if (session.isErr()) {
-      return;
-    }
-    const saved = await ChatWrites.saveSession(
-      { ...session.value, ...changes, updatedAt: new Date() },
-      chatId,
-    );
-    if (saved.isErr()) {
-      throw saved.error;
-    }
-  });
+  const written = await ChatWrites.stopped(chatId, sessionId, by, new Date());
+  if (written.isErr()) {
+    throw written.error;
+  }
 }
 
 function taskOf(chatId: ChatId, session: Session.Type): ChatTask {

@@ -611,7 +611,7 @@ describe("sessionMachine", () => {
       done.push(payload);
     });
     result.actor.start();
-    expect(result.actor.getSnapshot().matches("UpdatingSession")).toBe(true);
+    expect(result.actor.getSnapshot().matches("FindingSession")).toBe(true);
     result.actor.send({
       notice: { by: "person", wakesChat: false },
       type: "stop",

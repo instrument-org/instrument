@@ -541,13 +541,13 @@ describe("instrument chats archive and unarchive", () => {
   });
 
   it("fails the line of a chat that could not be changed and goes on to the rest", async () => {
-    const saveSession = ChatWrites.saveSession.bind(ChatWrites);
+    const setting = ChatWrites.setting.bind(ChatWrites);
     const spy = vi
-      .spyOn(ChatWrites, "saveSession")
-      .mockImplementation((session, chatId, startedAs) =>
+      .spyOn(ChatWrites, "setting")
+      .mockImplementation((chatId, sessionId, change) =>
         chatId === "porto"
           ? errAsync(new TypedError.Storage("The disk is full"))
-          : saveSession(session, chatId, startedAs),
+          : setting(chatId, sessionId, change),
       );
     const archived = await one(
       "instrument chats archive lisbon porto groceries",

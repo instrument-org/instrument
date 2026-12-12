@@ -22,7 +22,7 @@ import {
   setChatProject,
   settleChatTitle,
 } from "./chat/chats";
-import { addChildTask, touchTask } from "./chat/children";
+import { addChildTask, markTaskStopped } from "./chat/children";
 import { createProject } from "./chat/projects";
 import { createSession } from "./create-session";
 import { recordVisitedHosts } from "./browser-state";
@@ -427,10 +427,9 @@ describe("a chat written through its records", () => {
       updatedAt: new Date(),
     });
 
-    await touchTask(chatId, task.id, { stoppedBy: "person" });
-    // The row is written again with the stop it already carries, which says
-    // nothing new.
-    await touchTask(chatId, task.id);
+    await markTaskStopped(chatId, task.id, "person");
+    // The same stop again says nothing new.
+    await markTaskStopped(chatId, task.id, "person");
 
     const read = await records.service.read(chatId);
     expect(
@@ -454,7 +453,7 @@ describe("a chat written through its records", () => {
       title: "Find hotels",
       updatedAt: new Date(),
     });
-    await touchTask(chatId, task.id, { stoppedBy: "person" });
+    await markTaskStopped(chatId, task.id, "person");
     const later = new Date(NOW.getTime() + 1000);
     vi.setSystemTime(later);
     (
@@ -463,13 +462,10 @@ describe("a chat written through its records", () => {
         chatId,
       )
     )._unsafeUnwrap();
-    // The turn that message started ends on its own, and its row reads with
-    // no stop.
-    await touchTask(chatId, task.id);
     const stoppedAgain = new Date(later.getTime() + 1000);
     vi.setSystemTime(stoppedAgain);
 
-    await touchTask(chatId, task.id, { stoppedBy: "person" });
+    await markTaskStopped(chatId, task.id, "person");
 
     const read = await records.service.read(chatId);
     expect(

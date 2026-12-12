@@ -1104,6 +1104,32 @@ describe("listChats", () => {
     ]);
   });
 
+  it("keeps a mark that lands while the app names the chat", async () => {
+    const chatId = await freshChat();
+    const sessionId = await session(chatId, "Untitled chat", 1);
+    await userSays(chatId, sessionId, "make me a grocery list", 1);
+    const id = await chatFor(sessionId);
+    // The person stars and archives the chat between the namer's read and
+    // its write.
+    const read = ChatReads.session;
+    vi.spyOn(ChatReads, "session").mockImplementationOnce((which) =>
+      read(which).map(async (row) => {
+        await setChatStarred(id, true);
+        await archiveChat(id);
+        return row;
+      }),
+    );
+
+    await updateSessionTitle({ chatId: id, sessionId, title: "Grocery list" });
+
+    const [named] = await listChats();
+    expect([named?.title, named?.starred, named?.archived]).toEqual([
+      "Grocery list",
+      true,
+      true,
+    ]);
+  });
+
   it("cuts a typed name to the length its folder is named under", async () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Groceries", 1);

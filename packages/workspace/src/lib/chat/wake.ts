@@ -44,7 +44,7 @@ import {
   childTask,
   listChildTasks,
   sessionRole,
-  touchTask,
+  markTaskStopped,
 } from "./children";
 import { stepInFlight } from "./in-flight";
 import { cutForNote, lastAssistantText } from "./latest-session";
@@ -287,9 +287,7 @@ export async function noteTasksInterruptedByQuit(
       );
       const events = await Promise.all(chatTasks.map(interruptedEvent));
       await Promise.all(
-        chatTasks.map((task) =>
-          touchTask(chatId, task.id, { stoppedBy: "app" }),
-        ),
+        chatTasks.map((task) => markTaskStopped(chatId, task.id, "app")),
       );
       const sessionId = sessionOfChat(chatId);
       if (sessionId !== undefined) {
@@ -336,7 +334,7 @@ async function noteTasksCutOffByCrash(
   }
   const events = await Promise.all(tasks.map(interruptedEvent));
   await Promise.all(
-    tasks.map((task) => touchTask(chatId, task.id, { stoppedBy: "app" })),
+    tasks.map((task) => markTaskStopped(chatId, task.id, "app")),
   );
   await saveNote(chatId, chatSessionId, {
     data: { events },
@@ -497,7 +495,9 @@ async function onSessionDone(
     ...(said === undefined ? [] : needsNamedIn(said)),
     ...(stop ? [] : (await openAsksOf(chatId, sessionId)).map(cardNeed)),
   ];
-  await touchTask(chatId, sessionId, stop ? { stoppedBy: stop.by } : {});
+  if (stop) {
+    await markTaskStopped(chatId, sessionId, stop.by);
+  }
   // The pages it leaves open, which the chat may show the user.
   const tabs = await openTabsOf(ref);
   // Its agent-browser daemons, which would otherwise idle out on their own
@@ -690,15 +690,6 @@ function schedule(
   workspaceRef: WorkspaceActorRef,
 ) {
   void enqueueWake({
-    // A report is the task's latest activity: the list orders by it, and the
-    // chat's line names a task that finished since the user last wrote by it.
-    beforeNote: async (part) => {
-      if (part.type === "data-taskEvent") {
-        await Promise.all(
-          part.data.events.map((each) => touchTask(chatId, each.sessionId)),
-        );
-      }
-    },
     chatId,
     debounceMs: WAKE_DEBOUNCE_MS,
     key: "tasks",

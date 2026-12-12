@@ -15,7 +15,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### B. A session save writes back every field it read, so a stale read reverts newer marks
 
-- Status: open
+- Status: fixed
 - Where: [chat-records.ts:548](/packages/workspace/src/lib/records/chat-records.ts#L548), [chat-records.ts:1818](/packages/workspace/src/lib/records/chat-records.ts#L1818), [update-session-title.ts:36](/packages/workspace/src/lib/update-session-title.ts#L36)
 - What: writers read the `Session.Type` row, spread one change and save it whole; `saveSession` reads the fold again and writes a setting for every field that differs. A star, archive, project or unread mark that lands between the writer's read and that fold read (the first-message titler is fire-and-forget) is written back to its old value, stamped newer, and wins on every device. The rollover boundary hit the same thing and was carved out in `1a6e484c9`.
 

@@ -215,7 +215,7 @@ export const sessionMachine = setup({
       return result.value;
     }),
 
-    updateSession: fromPromise<
+    findSession: fromPromise<
       void,
       {
         sessionId: StoreId.Session;
@@ -232,17 +232,6 @@ export const sessionMachine = setup({
         throw new Error(
           `Failed to get session: ${existingSession.error.message}`,
         );
-      } else {
-        const result = await ChatWrites.saveSession(
-          {
-            ...existingSession.value,
-            updatedAt: new Date(),
-          },
-          chatId,
-        );
-        if (result.isErr()) {
-          throw new Error(`Failed to update session: ${result.error.message}`);
-        }
       }
     }),
   },
@@ -324,7 +313,7 @@ export const sessionMachine = setup({
     };
   },
   id: "session",
-  initial: "UpdatingSession",
+  initial: "FindingSession",
   on: {
     "*": {
       actions: ({ event, self }) => {
@@ -666,7 +655,7 @@ export const sessionMachine = setup({
       tags: ["agent.alive"],
     },
 
-    UpdatingSession: {
+    FindingSession: {
       invoke: {
         input: ({ context }) => ({
           sessionId: context.sessionId,
@@ -679,7 +668,7 @@ export const sessionMachine = setup({
           actions: "assignEventError",
           target: "Done",
         },
-        src: "updateSession",
+        src: "findSession",
       },
       tags: ["agent.alive"],
     },

@@ -7,7 +7,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { INTERRUPTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
 import { ChatWrites } from "../chat-writes";
-import { touchTask } from "./children";
+import { markTaskStopped } from "./children";
 import { taskStatus } from "./task-status";
 
 let counter = 0;
@@ -305,7 +305,7 @@ describe("taskStatus", () => {
       ),
       chatId,
     );
-    await touchTask(chatId, sessionId, { stoppedBy: "app" });
+    await markTaskStopped(chatId, sessionId, "app");
 
     const status = await taskStatus({
       isRunning: false,

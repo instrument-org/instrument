@@ -11,10 +11,10 @@ import { updateSessionTitle } from "./update-session-title";
 import { getWorkspaceConfig } from "./workspace-config";
 
 vi.mock("./chat-reads", () => ({ ChatReads: { session: vi.fn() } }));
-vi.mock("./chat-writes", () => ({ ChatWrites: { saveSession: vi.fn() } }));
+vi.mock("./chat-writes", () => ({ ChatWrites: { setting: vi.fn() } }));
 
 const mockGetSession = vi.mocked(ChatReads.session);
-const mockSaveSession = vi.mocked(ChatWrites.saveSession);
+const mockSetting = vi.mocked(ChatWrites.setting);
 
 const chatId = createMockChatConfigForDir("/tmp/instrument-test-task");
 const sessionId = StoreId.newSessionId();
@@ -26,7 +26,7 @@ function storedSession(title: string): Session.Type {
 describe("updateSessionTitle", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSaveSession.mockReturnValue(okAsync(storedSession("saved")));
+    mockSetting.mockReturnValue(okAsync(undefined));
   });
 
   it("replaces when the stored title still matches expectedCurrentTitle", async () => {
@@ -41,10 +41,10 @@ describe("updateSessionTitle", () => {
       }),
     ).resolves.toBe(true);
 
-    expect(mockSaveSession).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Login bug fix" }),
-      chatId,
-    );
+    expect(mockSetting).toHaveBeenCalledWith(chatId, sessionId, {
+      field: "title",
+      value: { auto: true, text: "Login bug fix" },
+    });
   });
 
   it("cuts a title the model wrote long to the length its folder is named under", async () => {
@@ -59,13 +59,13 @@ describe("updateSessionTitle", () => {
       }),
     ).resolves.toBe(true);
 
-    expect(mockSaveSession).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title:
-          "A very long title about dishwashers that runs on and on past what a folder name",
-      }),
-      chatId,
-    );
+    expect(mockSetting).toHaveBeenCalledWith(chatId, sessionId, {
+      field: "title",
+      value: {
+        auto: true,
+        text: "A very long title about dishwashers that runs on and on past what a folder name",
+      },
+    });
   });
 
   it("skips when the user renamed while generation was in flight", async () => {
@@ -80,7 +80,7 @@ describe("updateSessionTitle", () => {
       }),
     ).resolves.toBe(false);
 
-    expect(mockSaveSession).not.toHaveBeenCalled();
+    expect(mockSetting).not.toHaveBeenCalled();
   });
 
   it("replaces an untitled session's title when no expected title is given", async () => {
@@ -90,7 +90,7 @@ describe("updateSessionTitle", () => {
       updateSessionTitle({ sessionId, chatId, title: "Weather inquiry" }),
     ).resolves.toBe(true);
 
-    expect(mockSaveSession).toHaveBeenCalled();
+    expect(mockSetting).toHaveBeenCalled();
   });
 
   it("keeps a titled session's title when no expected title is given", async () => {
@@ -100,14 +100,12 @@ describe("updateSessionTitle", () => {
       updateSessionTitle({ sessionId, chatId, title: "Weather inquiry" }),
     ).resolves.toBe(false);
 
-    expect(mockSaveSession).not.toHaveBeenCalled();
+    expect(mockSetting).not.toHaveBeenCalled();
   });
 
   it("returns false and captures the error when the save fails", async () => {
     mockGetSession.mockReturnValue(okAsync(storedSession("Fix login bug")));
-    mockSaveSession.mockReturnValue(
-      errAsync(new TypedError.Storage("disk full")),
-    );
+    mockSetting.mockReturnValue(errAsync(new TypedError.Storage("disk full")));
     const captureException = vi
       .spyOn(getWorkspaceConfig(), "captureException")
       .mockReturnValue(undefined);

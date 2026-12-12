@@ -52,11 +52,6 @@ const WAKE_MODEL_RETRY_DELAYS_MS = [
 
 /** One wake of a session, as its source hands it over. */
 export interface Wake {
-  /**
-   * Runs once the wake is sure to be written, before its note: what the
-   * source records about the news being told.
-   */
-  beforeNote?: (part: WakePart) => Promise<void>;
   chatId: ChatId;
   /** How long it waits for more of the same before it goes; none goes at once. */
   debounceMs?: number;
@@ -333,7 +328,6 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
   const release = countOnItsWay(chatId);
   try {
     const modelRead = await readChatModelURI(chatId);
-    await wake.beforeNote?.(part);
     const message = await saveNote(chatId, sessionId, part, {
       withLayout: true,
     });

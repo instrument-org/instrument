@@ -690,6 +690,122 @@ const noShellOpenPath = defineRule({
 });
 
 /**
+ * Programs Windows ships in System32 that this repo runs. Programs that are
+ * also on macOS and Linux (`tar`, `where`) are left out, since cross-platform
+ * code runs those by name on purpose.
+ */
+const WINDOWS_SYSTEM_PROGRAM =
+  /^(?:attrib|certutil|cmd|icacls|msiexec|netsh|powershell|reg|robocopy|rundll32|schtasks|takeown|taskkill|tasklist|wevtutil|wmic)(?:\.exe)?$/i;
+const SPAWN_CALLS = new Set([
+  "exec",
+  "execFile",
+  "execFileAsync",
+  "execFileSync",
+  "execSync",
+  "spawn",
+  "spawnSync",
+]);
+
+const noBareWindowsProgram = defineRule({
+  create(context) {
+    const check = (node: ESTree.Node | undefined) => {
+      if (
+        node?.type === "Literal" &&
+        typeof node.value === "string" &&
+        WINDOWS_SYSTEM_PROGRAM.test(node.value)
+      ) {
+        context.report({
+          data: { name: node.value },
+          messageId: "bareName",
+          node,
+        });
+      }
+    };
+    return {
+      CallExpression(node) {
+        const callee = node.callee;
+        const name =
+          callee.type === "Identifier"
+            ? callee.name
+            : callee.type === "MemberExpression" &&
+                callee.property.type === "Identifier"
+              ? callee.property.name
+              : undefined;
+        if (name !== undefined && SPAWN_CALLS.has(name)) {
+          check(node.arguments[0]);
+        }
+      },
+      Property(node) {
+        if (
+          node.key.type === "Identifier" &&
+          (node.key.name === "file" || node.key.name === "command")
+        ) {
+          check(node.value);
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      bareName:
+        "Windows looks for a bare “{{name}}” in the working folder and on the PATH first, so a program of that name planted there runs in its place, outside any sandbox. Run it by its System32 path: windowsSystemProgram(name), or windowsPowerShell() (lib/windows-system-program.ts).",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+const isImportMetaUrl = (node: ESTree.Node) =>
+  node.type === "MemberExpression" &&
+  node.object.type === "MetaProperty" &&
+  node.property.type === "Identifier" &&
+  node.property.name === "url";
+
+const noImportMetaUrlPathname = defineRule({
+  create(context) {
+    return {
+      BinaryExpression(node) {
+        if (node.operator !== "===" && node.operator !== "!==") {
+          return;
+        }
+        const [meta, other] = isImportMetaUrl(node.left)
+          ? [node.left, node.right]
+          : [node.right, node.left];
+        if (
+          isImportMetaUrl(meta) &&
+          other.type === "TemplateLiteral" &&
+          other.quasis[0]?.value.raw.startsWith("file:")
+        ) {
+          context.report({ messageId: "mainModule", node });
+        }
+      },
+      MemberExpression(node) {
+        if (
+          node.property.type === "Identifier" &&
+          node.property.name === "pathname" &&
+          node.object.type === "NewExpression" &&
+          node.object.callee.type === "Identifier" &&
+          node.object.callee.name === "URL" &&
+          node.object.arguments.some(isImportMetaUrl)
+        ) {
+          context.report({ messageId: "pathname", node });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      mainModule:
+        "import.meta.url is percent-encoded (a space is %20), so it never equals a file:// URL built from a raw path in a checkout whose path has a space. Compare paths: path.resolve(process.argv[1]) === import.meta.filename.",
+      pathname:
+        "A URL's pathname is percent-encoded (a space is %20) and on Windows starts /C:/, so a script in a checkout whose path has a space can't find its own files. Use import.meta.dirname or import.meta.filename.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+/**
  * Names that end in `Library` and are not the Mac's folder. Any other
  * `Library` in text can be the folder, "Photos Library" included.
  */
@@ -1951,9 +2067,11 @@ export default definePlugin({
     "bold-icons": boldIcons,
     "curly-apostrophes": curlyApostrophes,
     "float-outside-tab": floatOutsideTab,
+    "no-bare-windows-program": noBareWindowsProgram,
     "no-chmod-denial-on-windows": noChmodDenialOnWindows,
     "no-doubled-edge": noDoubledEdge,
     "no-either-command-key": noEitherCommandKey,
+    "no-import-meta-url-pathname": noImportMetaUrlPathname,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,
     "no-raw-anchor": noRawAnchor,

@@ -648,3 +648,56 @@ new RuleTester({
     `import x from "./it's";`,
   ],
 });
+
+const windowsProgramRule = plugin.rules["no-bare-windows-program"];
+if (!windowsProgramRule) {
+  throw new Error("The plugin has no studio/no-bare-windows-program rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-bare-windows-program", windowsProgramRule, {
+  invalid: [
+    `execFile("reg", ["query", key]);`,
+    `spawn("powershell.exe", ["-NoProfile"]);`,
+    `childProcess.spawnSync("taskkill", ["/pid", pid]);`,
+    `await execFileAsync("MSIEXEC", ["/x", code]);`,
+    `run({ file: "cmd", args: ["/c", line] });`,
+  ].map((code) => ({ code, errors: [{ messageId: "bareName" }] })),
+  valid: [
+    `execFile(windowsSystemProgram("reg"), ["query", key]);`,
+    `spawn(windowsPowerShell(), ["-NoProfile"]);`,
+    `spawn("tar", ["-xf", archive]);`,
+    `spawn("git", ["status"]);`,
+    `run({ file: "notes.md" });`,
+  ],
+});
+
+const importMetaRule = plugin.rules["no-import-meta-url-pathname"];
+if (!importMetaRule) {
+  throw new Error("The plugin has no studio/no-import-meta-url-pathname rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-import-meta-url-pathname", importMetaRule, {
+  invalid: [
+    {
+      code: `const here = path.dirname(new URL(import.meta.url).pathname);`,
+      errors: [{ messageId: "pathname" }],
+    },
+    {
+      code: `const page = new URL("./page.html", import.meta.url).pathname;`,
+      errors: [{ messageId: "pathname" }],
+    },
+    {
+      code: "if (import.meta.url === `file://${process.argv[1]}`) main();",
+      errors: [{ messageId: "mainModule" }],
+    },
+  ],
+  valid: [
+    `const here = import.meta.dirname;`,
+    `const here = path.dirname(fileURLToPath(import.meta.url));`,
+    `if (import.meta.url === pathToFileURL(process.argv[1]).href) main();`,
+  ],
+});

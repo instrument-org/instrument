@@ -4,10 +4,19 @@
   "ignorePatterns": ["coverage", "fixtures"],
   "jsPlugins": ["../../apps/studio/oxlint-rules.ts"],
   "rules": {
+    "studio/no-bare-windows-program": "error",
     "studio/no-chmod-denial-on-windows": "error",
     "studio/no-stacked-doc-comments": "error"
   },
   "overrides": [
+    {
+      // A test that runs a Windows program by name runs it on a test host,
+      // where nothing is planted.
+      "files": ["**/*.test.*", "src/test/**"],
+      "rules": {
+        "studio/no-bare-windows-program": "off"
+      }
+    },
     {
       // Code that acts outside every sandbox on paths a chat names or can
       // change. A link the agent put in such a path must lead the app

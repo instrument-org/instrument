@@ -43,6 +43,7 @@
     "packages/electron-chrome-extensions/script",
     "packages/electron-chrome-*/esbuild.config.js"
   ],
+  "jsPlugins": ["./apps/studio/oxlint-rules.ts"],
   "options": {
     "reportUnusedDisableDirectives": "error",
     "typeAware": true
@@ -134,6 +135,7 @@
   ],
   "plugins": ["unicorn", "typescript", "oxc", "import", "react", "vitest"],
   "rules": {
+    "studio/no-import-meta-url-pathname": "error",
     "import/no-cycle": ["error"],
     "import/no-named-as-default": ["error"],
     // The date-fns root re-exports every function module, and importing it

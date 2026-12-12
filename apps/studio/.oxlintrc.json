@@ -67,10 +67,19 @@
     {
       "files": ["src/**"],
       "rules": {
+        "studio/no-bare-windows-program": "error",
         "studio/no-either-command-key": "error",
         "studio/no-os-words": "error",
         "studio/no-whole-query-result": "error",
         "studio/stage-reader-opts-out": "error"
+      }
+    },
+    {
+      // A test that runs a Windows program by name runs it on a test host,
+      // where nothing is planted.
+      "files": ["**/*.test.*", "src/tests/**"],
+      "rules": {
+        "studio/no-bare-windows-program": "off"
       }
     },
     {

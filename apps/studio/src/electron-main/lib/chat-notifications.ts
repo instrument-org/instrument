@@ -4,6 +4,8 @@ interface Shown {
   close: () => void;
   /** Put up over the app itself, where the chat may be on screen already. */
   overApp: boolean;
+  /** About a scheduled run, which the chat's next run's takes the place of. */
+  run: boolean;
 }
 
 /**
@@ -13,6 +15,8 @@ interface Shown {
  * the one the person works in, or beside another app, has not been come to.
  * One put up while the app was in front, which the person asked for in
  * Settings, stays until they answer it: its chat may be on screen already.
+ * A scheduled run's takes the place of the chat's earlier run's, so a chat
+ * that runs every hour shows its latest run once rather than a stack.
  */
 export function createChatNotifications<Window>() {
   const shown = new Map<ChatId, Set<Shown>>();
@@ -32,10 +36,22 @@ export function createChatNotifications<Window>() {
     /** Adds a notification, and answers with what takes it back out. */
     add: (
       chat: ChatId,
-      { close, overApp }: { close: () => void; overApp: boolean },
+      {
+        close,
+        overApp,
+        run = false,
+      }: { close: () => void; overApp: boolean; run?: boolean },
     ) => {
-      const one: Shown = { close, overApp };
+      const one: Shown = { close, overApp, run };
       const ofChat = shown.get(chat) ?? new Set();
+      if (run) {
+        for (const earlier of ofChat) {
+          if (earlier.run) {
+            earlier.close();
+            ofChat.delete(earlier);
+          }
+        }
+      }
       shown.set(chat, ofChat.add(one));
       return () => {
         ofChat.delete(one);

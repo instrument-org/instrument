@@ -360,7 +360,7 @@ export function startAgentCompletionNotifications({
         actions: folderActions({ askId: card.id, context, id }),
       }),
       body: notice.body,
-      chat: { id, overApp: inFront },
+      chat: { id, overApp: inFront, run: scheduled },
       onClick: () => {
         revealChat(id);
       },
@@ -594,7 +594,7 @@ export async function notifyRunStalled({
   const title = await chatTitle(id).catch(() => undefined);
   presentNotification({
     body: "Scheduled run stopped before it finished",
-    chat: { id, overApp: inFront },
+    chat: { id, overApp: inFront, run: true },
     onClick: () => {
       revealChat(id);
     },
@@ -664,8 +664,12 @@ function presentNotification({
   /** Buttons, and what pressing the one at an index does. */
   actions?: { labels: string[]; onAction: (index: number) => void };
   body: string | undefined;
-  /** The chat it is about, and whether the app was in front as it went up. */
-  chat?: { id: ChatId; overApp: boolean };
+  /**
+   * The chat it is about, whether the app was in front as it went up, and
+   * whether it is about a scheduled run, which takes the place of the chat's
+   * earlier run's (`createChatNotifications`).
+   */
+  chat?: { id: ChatId; overApp: boolean; run?: boolean };
   onClick?: () => void;
   /** Which sound a Mac plays; other systems play their own. */
   sound: keyof typeof NOTIFICATION_SOUNDS;
@@ -690,6 +694,7 @@ function presentNotification({
           notification.close();
         },
         overApp: chat.overApp,
+        ...(chat.run === true && { run: true }),
       })
     : undefined;
   notification.once("click", () => {

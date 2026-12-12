@@ -9,7 +9,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/worktree-setup.sh\"",
+            "command": "r=$(git rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git ${r:+-C \"$r\"} rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/worktree-setup.sh\"",
             "timeout": 600
           }
         ]
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/worktree-setup.sh\"",
+            "command": "r=$(git rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git ${r:+-C \"$r\"} rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/worktree-setup.sh\"",
             "timeout": 600
           }
         ]
@@ -32,17 +32,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; node \"$(dirname \"$d\")/node_modules/@instrument-org/agent-hooks/format.mjs\"",
+            "command": "r=$(git rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git ${r:+-C \"$r\"} rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; node \"$(dirname \"$d\")/node_modules/@instrument-org/agent-hooks/format.mjs\"",
             "timeout": 30
           },
           {
             "type": "command",
-            "command": "d=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/commit-skill-gate.sh\"",
+            "command": "r=$(git rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git ${r:+-C \"$r\"} rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/commit-skill-gate.sh\"",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "d=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; node \"$(dirname \"$d\")/scripts/checkout-guard.ts\"",
+            "command": "r=$(git rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git ${r:+-C \"$r\"} rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; node \"$(dirname \"$d\")/scripts/checkout-guard.ts\"",
             "timeout": 10
           }
         ]
@@ -54,7 +54,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; node \"$(dirname \"$d\")/node_modules/@instrument-org/agent-hooks/format.mjs\"",
+            "command": "r=$(git rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git ${r:+-C \"$r\"} rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; node \"$(dirname \"$d\")/node_modules/@instrument-org/agent-hooks/format.mjs\"",
             "timeout": 30
           }
         ]
@@ -64,7 +64,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/worktree-setup.sh\"",
+            "command": "r=$(git rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git ${r:+-C \"$r\"} rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/worktree-setup.sh\"",
             "timeout": 600
           }
         ]
@@ -75,7 +75,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/stop-checks.sh\"",
+            "command": "r=$(git rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git ${r:+-C \"$r\"} rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/stop-checks.sh\"",
             "timeout": 600
           }
         ]
@@ -86,7 +86,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "d=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/stop-checks.sh\"",
+            "command": "r=$(git rev-parse --show-superproject-working-tree 2>/dev/null); d=$(git ${r:+-C \"$r\"} rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; bash \"$(dirname \"$d\")/.claude/hooks/stop-checks.sh\"",
             "timeout": 600
           }
         ]

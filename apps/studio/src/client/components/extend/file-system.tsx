@@ -1,4 +1,5 @@
 import { noResultsFor } from "@/client/lib/no-results";
+import { useLatest } from "@/client/hooks/use-latest";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import {
   DropdownMenuLabel,
@@ -183,6 +184,7 @@ export function FileSystem({
   group: groupProp,
   items,
   pendingFolders,
+  followedFolders,
   listColumns: listColumnsProp,
   listColumnWidths: listColumnWidthsProp,
   loadChildren: loadChildrenGiven,
@@ -882,7 +884,11 @@ export function FileSystem({
     observer.observe(root);
     return () => observer.disconnect();
   }, [toolbarRoom]);
-  const requestedFoldersRef = React.useRef(new Set<string>());
+  // The folders whose load is under way, which another ask for waits out.
+  const loadingRef = React.useRef(new Set<string>());
+  // Read when a folder is wanted, so the caller letting go of a folder that
+  // went away asks for nothing until the folder is wanted again.
+  const followedFoldersRef = useLatest(followedFolders);
   const [fetchingFolders, setFetchingFolders] = React.useState<Set<string>>(
     () => new Set(),
   );
@@ -899,16 +905,18 @@ export function FileSystem({
       const folder = index.folders.get(folderPath);
       if (!folder?.hasChildren) return;
       if (index.children.get(folderPath)?.length) return;
-      if (requestedFoldersRef.current.has(folderPath)) return;
-      requestedFoldersRef.current.add(folderPath);
+      if (followedFoldersRef.current?.has(folderPath)) return;
+      if (loadingRef.current.has(folderPath)) return;
+      loadingRef.current.add(folderPath);
       setFetchingFolders((previous) => new Set(previous).add(folderPath));
       void loadAllPages(loadChildren, folderPath, (pageItems) => {
         setLoadedItems((previous) => [...previous, ...pageItems]);
       })
         .catch(() => {
-          requestedFoldersRef.current.delete(folderPath);
+          // A failed load is asked for again when the folder is next wanted.
         })
         .then(() => {
+          loadingRef.current.delete(folderPath);
           setFetchingFolders((previous) => {
             const next = new Set(previous);
             next.delete(folderPath);
@@ -916,7 +924,7 @@ export function FileSystem({
           });
         });
     },
-    [index, loadChildren],
+    [followedFoldersRef, index, loadChildren],
   );
   // Walking to a folder, with `select` selected in it. Navigation exits
   // search, like Finder. A caller holding the folder is told of the walk

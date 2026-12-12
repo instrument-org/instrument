@@ -153,6 +153,12 @@ export type FileSystemProps = {
    * Each reads as loading rather than empty until it leaves the set.
    */
   pendingFolders?: ReadonlySet<string>;
+  /**
+   * Folders whose entries the caller already follows into `items`, by path.
+   * `loadChildren` is asked only for the others, so a folder the caller lets
+   * go of is asked for again when it is next wanted.
+   */
+  followedFolders?: ReadonlySet<string>;
   /** Lazily fetch children for folders with `hasChildren` and no loaded entries. */
   loadChildren?: (
     args: FileSystemLoadChildrenArgs,

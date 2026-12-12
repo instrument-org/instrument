@@ -1185,6 +1185,7 @@ export function ComputerPage({
                         go({ type: "setLayout", view: next });
                       }}
                       pendingFolders={pendingFolders}
+                      followedFolders={new Set(prefixes)}
                       // Resting on a folder reads it ahead, so opening it in place
                       // is the listing already in hand.
                       prefetchChildren={readAhead}

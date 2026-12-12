@@ -21,7 +21,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### C. Files keeps its own "already asked" folders under the caller's listing
 
-- Status: open
+- Status: fixed
 - Where: [file-system.tsx:885](/apps/studio/src/client/components/extend/file-system.tsx#L885), `window/use-folder-listings.ts`
 - What: `requestedFoldersRef` drops a folder only when its load fails; the caller's listing drops one when it disappears. Open `a/` in Table or List view, delete it and bring it back, and its row shows empty, with no loading state, until the tab remounts.
 

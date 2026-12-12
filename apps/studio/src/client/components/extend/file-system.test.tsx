@@ -925,6 +925,37 @@ describe("FileSystem", () => {
     expect(onOpenFolderChange.mock.calls).toEqual([["drafts/", false]]);
   });
 
+  // The caller lets go of a folder that went away; when it comes back, open
+  // in the table, it is asked for again rather than drawn empty.
+  it("asks for an open folder's entries again once the caller lets go of it", async () => {
+    const loadChildren = vi.fn(() => Promise.resolve({ items: [] }));
+    const folder: FileSystemItem = {
+      hasChildren: true,
+      kind: "folder",
+      path: "a/",
+    };
+    const view = (items: FileSystemItem[], followed: string[]) => (
+      <FileSystem
+        defaultView="table"
+        followedFolders={new Set(followed)}
+        items={items}
+        loadChildren={loadChildren}
+        openFolders={new Set(["a/"])}
+      />
+    );
+    const { rerender } = renderWithProviders(view([folder], []));
+    rerender(view([folder], []));
+    expect(loadChildren).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      rerender(view([folder], ["a/"]));
+    });
+    rerender(view([], []));
+    rerender(view([folder], []));
+
+    expect(loadChildren).toHaveBeenCalledTimes(2);
+  });
+
   it("selects a run down the list from a row's blank space, and drags nothing out", () => {
     const startFileDrag = vi.fn();
     Object.defineProperty(window, "api", {

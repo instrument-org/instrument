@@ -210,7 +210,11 @@ export function useShowOpenMenu() {
     );
     // Unnamed where the system cannot say, as the row reads before it is.
     const system = asksSystem
-      ? rpcClient.utils.defaultBrowser.call().catch(() => undefined)
+      ? rpcClient.utils.defaultBrowser.call().catch(() => {
+          // The row keeps its generic name ("Default Browser"); the menu
+          // still opens, and the row still works.
+          return undefined;
+        })
       : Promise.resolve(undefined);
     void Promise.all(
       destinations.map(
@@ -241,6 +245,7 @@ export function useShowOpenMenu() {
               // A lookup that has not answered by then leaves the row
               // unnamed rather than holding the menu back.
               new Promise<undefined>((resolve) => {
+                // oxlint-disable-next-line studio/no-loose-timers -- resolving a settled race does nothing, so there is nothing to cancel
                 setTimeout(resolve, APP_LOOKUP_WAIT_MS);
               }),
             ]);

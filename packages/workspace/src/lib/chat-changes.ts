@@ -1,5 +1,5 @@
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
-import { getTurnContext, type TurnKey, turnKey } from "./turn-context";
+import { type TurnKey, TurnTrackers } from "./turn-context";
 
 export type ChatChange = SessionMessageDataPart.ChatChange;
 
@@ -8,10 +8,10 @@ export type ChatChange = SessionMessageDataPart.ChatChange;
  * order first changed. A command knows what it set and what was there, so
  * nothing is compared afterward, as the setup's tracker has to.
  */
-const TURNS = new Map<string, Map<string, ChatChange>>();
+const TURNS = new TurnTrackers<Map<string, ChatChange>>();
 
 export function beginChatChangeTracking(turn: TurnKey): void {
-  TURNS.set(turnKey(turn), new Map());
+  TURNS.begin(turn, new Map());
 }
 
 /**
@@ -20,8 +20,7 @@ export function beginChatChangeTracking(turn: TurnKey): void {
  * what the turn did as a whole and Undo goes back to before it.
  */
 export function recordChatChange(change: ChatChange): void {
-  const context = getTurnContext();
-  const changes = context && TURNS.get(turnKey(context));
+  const changes = TURNS.current();
   if (!changes) {
     return;
   }
@@ -39,9 +38,7 @@ export function recordChatChange(change: ChatChange): void {
 
 /** What the turn's commands changed, less what ended where it began. Ends the tracking. */
 export function consumeChatChanges(turn: TurnKey): ChatChange[] {
-  const key = turnKey(turn);
-  const changes = TURNS.get(key);
-  TURNS.delete(key);
+  const changes = TURNS.take(turn);
   return [...(changes?.values() ?? [])].filter(
     (change) => change.before !== change.after,
   );

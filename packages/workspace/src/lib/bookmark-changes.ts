@@ -4,19 +4,18 @@ import {
   type BookmarkChange,
   type BookmarkSide,
 } from "../schemas/bookmark-change";
-import { getTurnContext, type TurnKey, turnKey } from "./turn-context";
+import { type TurnKey, TurnTrackers } from "./turn-context";
 
 /** What each turn's `bookmarks` commands changed, by chat and session, then by bookmark or folder. */
-const TURNS = new Map<string, Map<string, BookmarkChange>>();
+const TURNS = new TurnTrackers<Map<string, BookmarkChange>>();
 
 export function beginBookmarkChangeTracking(turn: TurnKey): void {
-  TURNS.set(turnKey(turn), new Map());
+  TURNS.begin(turn, new Map());
 }
 
 /** The changes of the turn running now, or none where no turn is, and so no card would show them. */
 function changesNow(): Map<string, BookmarkChange> | undefined {
-  const context = getTurnContext();
-  return context && TURNS.get(turnKey(context));
+  return TURNS.current();
 }
 
 /** Whether a change made now is shown on the turn's card, with Undo. */
@@ -56,9 +55,7 @@ export function recordBookmarkChanges(made: readonly BookmarkChange[]): void {
 
 /** What the turn's commands changed, less what ended where it began. Ends the tracking. */
 export function consumeBookmarkChanges(turn: TurnKey): BookmarkChange[] {
-  const key = turnKey(turn);
-  const changes = TURNS.get(key);
-  TURNS.delete(key);
+  const changes = TURNS.take(turn);
   return [...(changes?.values() ?? [])].filter(
     (change) => !sameSide(change.before, change.after),
   );

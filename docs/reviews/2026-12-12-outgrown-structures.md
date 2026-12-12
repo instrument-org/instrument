@@ -8,7 +8,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### A. Three of four turn change trackers skip the turn check the fourth explains
 
-- Status: open
+- Status: fixed
 - Where: [setup-changes.ts:374](/packages/workspace/src/lib/setup-changes.ts#L374), [chat-changes.ts:24](/packages/workspace/src/lib/chat-changes.ts#L24), [setting-changes.ts:23](/packages/workspace/src/lib/setting-changes.ts#L23), [bookmark-changes.ts:19](/packages/workspace/src/lib/bookmark-changes.ts#L19)
 - What: setup changes compare the context's `turnId` because "a continuation started during an earlier turn still carries that turn's context"; the chat, setting and bookmark trackers look up by `turnKey` alone. A call left over from turn N (a promoted background job, a call still running after a force-stop) that renames the chat, sets a setting or changes a bookmark lands on turn N+1's card with N+1's Undo. After a force-stop skips `onFinish`, the orphaned map also lets a bookmark change through between turns, recorded where the next `onStart` throws it away.
 - Note: the shape is five registries begun in `onStart` and consumed in `onFinish` (`agents/instrument.ts:149-296`); one turn record owned by `turn-context.ts` would keep the next tracker from skipping the check.

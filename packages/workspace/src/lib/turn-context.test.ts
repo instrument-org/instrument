@@ -7,6 +7,7 @@ import {
   endTurn,
   getTurnContext,
   type TurnKey,
+  TurnTrackers,
   withTurnContext,
 } from "./turn-context";
 
@@ -101,5 +102,33 @@ describe("withTurnContext", () => {
 
     const seen = withTurnContext(turn, () => getTurnContext());
     expect(seen).toBeUndefined();
+  });
+});
+
+describe("TurnTrackers", () => {
+  it("keeps a call left over from an earlier turn off the next turn's tracker", async () => {
+    const turn = newTurn();
+    const trackers = new TurnTrackers<string[]>();
+    beginTurn(turn);
+    trackers.begin(turn, ["first"]);
+    let resume: (() => void) | undefined;
+    const paused = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    // A call the first turn started, still running when the next one begins.
+    const leftOver = withTurnContext(turn, async () => {
+      await paused;
+      return trackers.current();
+    });
+    endTurn(turn);
+    beginTurn(turn);
+    trackers.begin(turn, ["second"]);
+
+    resume?.();
+    await expect(leftOver).resolves.toBeUndefined();
+    expect(withTurnContext(turn, () => trackers.current())).toEqual(["second"]);
+    expect(trackers.take(turn)).toEqual(["second"]);
+    expect(trackers.take(turn)).toBeUndefined();
+    endTurn(turn);
   });
 });

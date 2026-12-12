@@ -1,15 +1,15 @@
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type AppSettings } from "./app-settings";
-import { getTurnContext, type TurnKey, turnKey } from "./turn-context";
+import { type TurnKey, TurnTrackers } from "./turn-context";
 import { getWorkspaceConfig } from "./workspace-config";
 
 export type SettingChange = SessionMessageDataPart.SettingChange;
 
 /** What each turn's `settings` commands set, by chat and session, then by setting. */
-const TURNS = new Map<string, Map<string, SettingChange>>();
+const TURNS = new TurnTrackers<Map<string, SettingChange>>();
 
 export function beginSettingChangeTracking(turn: TurnKey): void {
-  TURNS.set(turnKey(turn), new Map());
+  TURNS.begin(turn, new Map());
 }
 
 /**
@@ -19,8 +19,7 @@ export function beginSettingChangeTracking(turn: TurnKey): void {
  * it in between, whose value Undo goes back to.
  */
 export function recordSettingChange(change: SettingChange): void {
-  const context = getTurnContext();
-  const changes = context && TURNS.get(turnKey(context));
+  const changes = TURNS.current();
   if (!changes) {
     return;
   }
@@ -32,9 +31,7 @@ export function recordSettingChange(change: SettingChange): void {
 
 /** What the turn's commands set, less what ended where it began. Ends the tracking. */
 export function consumeSettingChanges(turn: TurnKey): SettingChange[] {
-  const key = turnKey(turn);
-  const changes = TURNS.get(key);
-  TURNS.delete(key);
+  const changes = TURNS.take(turn);
   return [...(changes?.values() ?? [])].filter(
     (change) => change.before.value !== change.after.value,
   );

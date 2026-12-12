@@ -11,10 +11,9 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 import {
   beginTurn,
   endTurn,
-  getTurnContext,
   type TurnId,
   type TurnKey,
-  turnKey,
+  TurnTrackers,
 } from "./turn-context";
 import { getWorkspaceConfig } from "./workspace-config";
 import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
@@ -120,12 +119,8 @@ interface TurnTracker {
   turnId: TurnId;
 }
 
-/**
- * The turns being tracked, by chat and session. Keyed by session rather than
- * turn so a turn that never reached `consumeSetupChanges` is replaced by the
- * next one on its session; the turn id is what proves a write is this turn's.
- */
-const TURNS = new Map<string, TurnTracker>();
+/** The turns being tracked, by chat and session. */
+const TURNS = new TurnTrackers<TurnTracker>();
 
 /**
  * The last turn to write each item of the setup itself, and when, by
@@ -145,12 +140,13 @@ export function setSetupTouchForwarder(next: (touch: SetupTouch) => void) {
 }
 
 export function beginSetupChangeTracking(turn: TurnKey): void {
-  TURNS.set(turnKey(turn), {
+  const turnId = beginTurn(turn);
+  TURNS.begin(turn, {
     fields: new Map(),
     memoryTexts: new Map(),
     looks: new Map(),
     touched: new Map(),
-    turnId: beginTurn(turn),
+    turnId,
   });
 }
 
@@ -167,7 +163,7 @@ export function recordSetupTouch(touch: SetupTouch): void {
     forwardTouch(touch);
     return;
   }
-  const tracker = trackerForCurrentTurn();
+  const tracker = TURNS.current();
   if (!tracker) {
     return;
   }
@@ -198,7 +194,7 @@ export function recordProjectChange(
   project: ProjectLooks,
   changes: readonly ProjectFieldChange[],
 ): void {
-  const tracker = trackerForCurrentTurn();
+  const tracker = TURNS.current();
   if (!tracker) {
     return;
   }
@@ -241,7 +237,7 @@ export function recordProjectChange(
  * what the turn did as a whole and Undo goes back to before it.
  */
 export function recordMemoryChange(name: string, texts: MemoryTexts): void {
-  const tracker = trackerForCurrentTurn();
+  const tracker = TURNS.current();
   if (!tracker) {
     return;
   }
@@ -267,9 +263,7 @@ export function recordMemoryChange(name: string, texts: MemoryTexts): void {
 export async function consumeSetupChanges(
   turn: TurnKey,
 ): Promise<SetupChange[]> {
-  const key = turnKey(turn);
-  const tracker = TURNS.get(key);
-  TURNS.delete(key);
+  const tracker = TURNS.take(turn);
   endTurn(turn);
   if (!tracker) {
     return [];
@@ -365,20 +359,6 @@ async function setupItemExists(
     (stats) => stats.isFile(),
     () => false,
   );
-}
-
-/**
- * The tracker a write lands in, or none when the write has no owner. A
- * continuation started during an earlier turn still carries that turn's
- * context, and the turn id keeps it off the turn running now.
- */
-function trackerForCurrentTurn(): TurnTracker | undefined {
-  const context = getTurnContext();
-  if (!context) {
-    return undefined;
-  }
-  const tracker = TURNS.get(turnKey(context));
-  return tracker?.turnId === context.turnId ? tracker : undefined;
 }
 
 /** A setup folder as a mounted filesystem names it. */

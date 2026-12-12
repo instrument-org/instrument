@@ -58,7 +58,7 @@ export function getTurnContext(): TurnContext | undefined {
   return TURN_CONTEXT.getStore();
 }
 
-export function turnKey({ id, sessionId }: TurnKey): string {
+function turnKey({ id, sessionId }: TurnKey): string {
   return `${id}:${sessionId}`;
 }
 
@@ -85,4 +85,44 @@ export function withTurnContext<T>(turn: TurnKey, callback: () => T): T {
 
 function getActiveTurnId(turn: TurnKey): TurnId | undefined {
   return ACTIVE_TURNS.get(turnKey(turn));
+}
+
+/**
+ * What one kind of change tracker keeps for each turn, by chat and session.
+ * Keyed by session rather than turn so a turn that never reached its `take`
+ * is replaced by the next one on its session; the turn id stored with each is
+ * what proves a write is that turn's, since a continuation started during an
+ * earlier turn still carries that turn's context.
+ */
+export class TurnTrackers<T> {
+  readonly #turns = new Map<
+    string,
+    { tracker: T; turnId: TurnId | undefined }
+  >();
+
+  /** Starts tracking the turn running now on a session, after `beginTurn`. */
+  begin(turn: TurnKey, tracker: T): void {
+    this.#turns.set(turnKey(turn), {
+      tracker,
+      turnId: getActiveTurnId(turn),
+    });
+  }
+
+  /** The tracker of the turn the calling code runs under, or none when the call has no turn or belongs to an earlier one. */
+  current(): T | undefined {
+    const context = getTurnContext();
+    if (!context) {
+      return undefined;
+    }
+    const entry = this.#turns.get(turnKey(context));
+    return entry?.turnId === context.turnId ? entry.tracker : undefined;
+  }
+
+  /** Ends tracking a session's turn and answers what it kept. */
+  take(turn: TurnKey): T | undefined {
+    const key = turnKey(turn);
+    const entry = this.#turns.get(key);
+    this.#turns.delete(key);
+    return entry?.tracker;
+  }
 }

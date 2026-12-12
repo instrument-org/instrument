@@ -47,6 +47,7 @@ import {
   getWorkspaceFolder,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
+import { testCopy } from "@instrument-org/workspace/test-copy";
 
 const log = createScopedLogger("Notices");
 
@@ -135,9 +136,8 @@ function usageParams(
 }
 
 function noticesTestSource() {
-  const source = process.env.INSTRUMENT_NOTICES_TEST_SOURCE;
-  if (source === "smoke-test" || source === "manual-test") {
-    return source;
+  if (testCopy()) {
+    return "test";
   }
   switch (APP_FLAVOR.kind) {
     case "development":

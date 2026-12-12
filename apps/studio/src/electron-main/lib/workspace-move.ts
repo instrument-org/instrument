@@ -78,7 +78,7 @@ const MoveRefusalSchema = z.enum([
   "newer",
   /** Not a whole path. */
   "not-absolute",
-  /** This process is pinned to its workspace by `INSTRUMENT_WORKSPACE`. */
+  /** This process is pinned to its workspace at launch. */
   "pinned",
   /** Holds a `.instrument` folder that is not a workspace's. */
   "taken",

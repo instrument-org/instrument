@@ -1,3 +1,4 @@
+import { HOME_FOLDERS } from "@instrument-org/shared";
 import {
   listFixtureNames,
   loadWorkspaceFixture,
@@ -76,14 +77,15 @@ async function seedAndLaunch(
 ) {
   const root = path.join(base, under);
   const userDataDir = path.join(root, "userdata");
-  const home = path.join(root, "home");
+  const home = `${userDataDir}-home`;
   fs.mkdirSync(userDataDir, { recursive: true });
   fs.mkdirSync(home, { recursive: true });
   userData.dir = userDataDir;
-  // Where finished work goes, as studio-drive points a fixture's, so the
-  // launch never writes into the developer's real Instrument folder.
-  const outputFolder = path.join(root, "output");
-  vi.stubEnv("INSTRUMENT_OUTPUT_FOLDER", outputFolder);
+  // A test copy, as studio-drive boots a fixture, so finished work
+  // goes to the Instrument folder in its stand-in home and never into the
+  // developer's real one.
+  const outputFolder = path.join(home, HOME_FOLDERS.instrument);
+  vi.stubEnv("INSTRUMENT_TEST_COPY", userDataDir);
 
   const loaded = await loadWorkspaceFixture(name);
   // Pins beyond what the fixture does, so every kind of preference is seen to

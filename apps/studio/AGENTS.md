@@ -51,7 +51,7 @@ A workspace's own data splits in two (`lib/get-workspace-folder.ts`). What follo
 
 The app window runs on the workspace's own Chromium session (`lib/app-session.ts`, `browser/app-session` in its machine folder), and the in-app browser on `browser-session` beside it, so localStorage, cookies, and history never cross workspaces. Anything a session must have (protocol handlers, the user agent, the permission policy) goes in `configureAppSession`, not on `session.defaultSession`.
 
-`ELECTRON_USER_DATA_DIR` still swaps the whole userData, for first-install behavior, the packaged smoke test, and seeded fixtures: `ELECTRON_USER_DATA_DIR=<empty dir> pnpm dev` is a first launch on a fresh machine. A workspace kept in that userData sends finished work to the flavor's folder in the home folder, the developer's real one, unless `INSTRUMENT_OUTPUT_FOLDER` names another; `studio-drive` sets it for a fixture.
+`INSTRUMENT_TEST_COPY` starts a copy for testing (`packages/workspace/src/lib/test-copy.ts`), in any build. An absolute path is its whole userData, for first-install behavior, the packaged smoke test, and seeded fixtures: `INSTRUMENT_TEST_COPY=<empty dir> pnpm dev` is a first launch on a fresh machine. `<dir>-home` beside it stands in for the home folder, so its work folders, its finished work and the folders setup offers stay out of the developer's real ones; with `SKIP_ONBOARDING=true` it opens its own `workspace/`. `1` keeps the computer's own data, for a test machine's installed app. Either way the copy never polls for updates and the notices check labels it `test_source=test`, so it is never counted as a copy in use. A copy in its own folder also passes over the keychain guide and the offer to move to Applications.
 
 ## App-wide modals
 

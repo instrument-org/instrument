@@ -156,6 +156,7 @@ import {
 } from "./lib/main-thread-stalls";
 import { watchMainThreadDelay } from "./lib/main-thread-delay";
 import { watchProcessCpu } from "./lib/process-cpu";
+import { testCopy } from "@instrument-org/workspace/test-copy";
 
 /**
  * Gathers the Finder's files into hand-overs (`createFilesTogether`), made at
@@ -493,7 +494,8 @@ async function bootstrapPrimaryInstance() {
     }
   }, 30_000);
   installAtFolderStep.unref();
-  if (process.env.DISABLE_AUTO_UPDATE_POLLING !== "true") {
+  // A test copy checks only when asked, so a test never downloads an update.
+  if (!testCopy()) {
     updater.pollForUpdates();
     powerMonitor.on("resume", updater.checkAfterWake);
   }

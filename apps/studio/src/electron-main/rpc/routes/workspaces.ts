@@ -83,6 +83,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
+import { homeFolder, testCopy } from "@instrument-org/workspace/test-copy";
 
 const execFileAsync = promisify(execFile);
 
@@ -239,8 +240,7 @@ const switchTo = devOnly
     const resolved = getResolvedWorkspace();
     if (resolved.pinned) {
       throw errors.UNAUTHORIZED({
-        message:
-          "This instance is pinned to its workspace by INSTRUMENT_WORKSPACE",
+        message: "This instance is pinned to its workspace for this launch",
       });
     }
     if (
@@ -337,20 +337,19 @@ const register = devOnly
   });
 
 /**
- * The stand-in home folder a development build was given
- * (`INSTRUMENT_SETUP_HOME`, studio-drive's scenarios), or none. Setup offers
- * its folders inside it and judges a pick against it, so a folder there
- * reads as the same folder in a real home does.
+ * A test copy's stand-in home folder (`INSTRUMENT_TEST_COPY`, as studio-drive
+ * boots a scenario), or none. Setup offers its folders inside it and judges a
+ * pick against it, so a folder there reads as the same folder in a real home
+ * does.
  */
 function setupHome() {
-  return app.isPackaged ? undefined : process.env.INSTRUMENT_SETUP_HOME;
+  return testCopy()?.folder ? homeFolder() : undefined;
 }
 
 /**
- * The folders setup offers. A development build given
- * `INSTRUMENT_SETUP_HOME` (studio-drive's scenarios) offers them inside it,
- * so pressing Continue never makes a folder in the developer's own
- * Documents.
+ * The folders setup offers. A test copy in its own folder offers them inside
+ * its stand-in home, so pressing Continue never makes a folder in the
+ * developer's own Documents.
  */
 function setupFolders() {
   const home = setupHome();
@@ -384,7 +383,7 @@ const folder = base
       cloudService: CloudServiceSchema.optional(),
       inAppData: z.boolean(),
       path: z.string(),
-      /** Set by `INSTRUMENT_WORKSPACE`, which keeps it where it is. */
+      /** Pinned at launch (`INSTRUMENT_WORKSPACE`, or a test copy skipping setup), which keeps it where it is. */
       pinned: z.boolean(),
       suggested: z.string(),
     }),
@@ -691,8 +690,7 @@ const open = base
   .handler(async ({ errors, input }) => {
     if (getResolvedWorkspace().pinned) {
       throw errors.UNAUTHORIZED({
-        message:
-          "This instance is pinned to its workspace by INSTRUMENT_WORKSPACE",
+        message: "This instance is pinned to its workspace for this launch",
       });
     }
     const concern = workspacePlaceConcern({

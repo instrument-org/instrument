@@ -125,7 +125,7 @@
 // section banners labeling whatever landed under them; the cache-location
 // variables belong to a standalone CLI rather than a turbo task; and `dir` is
 // how a path is named everywhere this script reaches, from `chatDir` through
-// `workspaceConfig.chatsDir` to the `ELECTRON_USER_DATA_DIR` it sets.
+// `workspaceConfig.chatsDir` to the `INSTRUMENT_TEST_COPY` it sets.
 
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -349,15 +349,15 @@ function asNameOf(purpose) {
  */
 function fixtureDirs(dirName) {
   const userDataDir = path.join(WORKSPACE_CACHE_ROOT, dirName);
-  // What the instance gets as INSTRUMENT_DATA_HOME: its chats' work folders
-  // and their own folders, beside its data and never in the developer's
-  // home, so they are reaped and rebuilt with it.
+  // The test copy's stand-in home, which the app puts beside its folder: its
+  // chats' work folders, their own folders and its finished work, never in
+  // the developer's home, so they are reaped and rebuilt with it.
   return { home: `${userDataDir}-home`, userDataDir };
 }
 
 /** Runs the seeder for a fixture and answers its JSON summary. */
 function runSeeder(name, flags, dirName = name) {
-  const { home, userDataDir } = fixtureDirs(dirName);
+  const { userDataDir } = fixtureDirs(dirName);
   let output;
   try {
     // What `pnpm workspace:seed` runs, without the two pnpm processes and
@@ -370,8 +370,6 @@ function runSeeder(name, flags, dirName = name) {
         "scripts/seed-workspace.ts",
         "--out",
         userDataDir,
-        "--home",
-        home,
         "--fixture",
         name,
         ...flags,
@@ -398,7 +396,7 @@ function runSeeder(name, flags, dirName = name) {
 /** Records that a fixture was used, since reaping goes by mtime. */
 function touchFixture(name) {
   const { home, userDataDir } = fixtureDirs(name);
-  for (const dir of [userDataDir, home, `${userDataDir}-output`]) {
+  for (const dir of [userDataDir, home]) {
     try {
       utimesSync(dir, new Date(), new Date());
     } catch {
@@ -409,7 +407,7 @@ function touchFixture(name) {
 
 /**
  * Build (or reuse) the workspace this boot will run against, and hand back the
- * directory to point `ELECTRON_USER_DATA_DIR` at. The seeder is idempotent and
+ * test copy's folder to point `INSTRUMENT_TEST_COPY` at. The seeder is idempotent and
  * fast, so calling it on every boot is cheaper than reasoning about whether the
  * fixture has changed since last time. `dirName` names the directory when it
  * is not the fixture's own (a scenario's).
@@ -421,16 +419,6 @@ function prepareWorkspace(name, { dirName = name, fresh, keepTabs }) {
   mkdirSync(WORKSPACE_CACHE_ROOT, { recursive: true });
 
   const result = runSeeder(name, fresh ? ["--fresh"] : [], dirName);
-
-  // Where its agents put finished work. Not in its application data, which
-  // the agent's rules close, and not the flavor's folder in the home folder,
-  // where a workspace in the app's own data sends it otherwise: that is the
-  // developer's real one. Beside it, so it is reaped and rebuilt with it.
-  const outputDir = `${userDataDir}-output`;
-  if (fresh) {
-    rmSync(outputDir, { force: true, recursive: true });
-  }
-  mkdirSync(outputDir, { recursive: true });
 
   // Reaping goes by mtime, so record that this workspace was used even when the
   // seeder had nothing to do and the app writes nothing before it is killed.
@@ -449,7 +437,7 @@ function prepareWorkspace(name, { dirName = name, fresh, keepTabs }) {
     repinSettings(name, machineDir);
   }
 
-  return { home, outputDir, tasks: result.tasks, userDataDir };
+  return { home, tasks: result.tasks, userDataDir };
 }
 
 /**
@@ -775,7 +763,8 @@ function prepareCleanRoom(name, { keepTabs, purpose, withSignIns }) {
       )}\n`,
     );
   }
-  // What the instance gets as INSTRUMENT_DATA_HOME, as for a fixture.
+  // What the instance gets as INSTRUMENT_DATA_HOME: a home beside it, as a
+  // fixture's test copy has.
   const home = `${dir}-home`;
   mkdirSync(home, { recursive: true });
 
@@ -912,7 +901,6 @@ function prepareScenario(name, { keepTabs }) {
   const dirName = `scenario-${name}`;
   const base = path.join(WORKSPACE_CACHE_ROOT, dirName);
   rmSync(base, { force: true, recursive: true });
-  rmSync(`${base}-output`, { force: true, recursive: true });
   rmSync(`${base}-home`, { force: true, recursive: true });
   const seeded = scenario.workspace
     ? prepareWorkspace(scenario.workspace, { dirName, keepTabs })
@@ -941,29 +929,28 @@ function prepareScenario(name, { keepTabs }) {
     ? path.join(`${userDataDir}-home`, "Documents", "Instrument Dev")
     : path.join(userDataDir, "workspace");
 
-  // Where finished work goes. `documents` stands in for the folder in
-  // Documents an earlier build sent it to, inside the scenario's own
-  // folder: a development build never looks in the real one. It is named
-  // for the development build (`HOME_FOLDERS`), which looks for its own
-  // flavor's folder there as a release build looks for `Instrument`.
-  // A Mac always has Documents, so the stand-in home has one too.
+  // Where finished work went. `documents` stands in for the folder in
+  // Documents an earlier build sent it to, in the test copy's stand-in home,
+  // where a test copy looks for it: never the real one. It is named for the
+  // development build (`HOME_FOLDERS`), which looks for its own flavor's
+  // folder there as a release build looks for `Instrument`. A Mac always has
+  // Documents, so the stand-in home has one too.
   mkdirSync(path.join(`${userDataDir}-home`, "Documents"), { recursive: true });
-  let outputDir = `${userDataDir}-output`;
   if (scenario.outputFolder === "documents") {
-    outputDir = path.join(`${userDataDir}-home`, "Documents", "Instrument Dev");
-    mkdirSync(path.join(outputDir, "Squares"), { recursive: true });
-    writeFileSync(
-      path.join(outputDir, "Finished before.md"),
-      "# Earlier work\n",
+    const earlier = path.join(
+      `${userDataDir}-home`,
+      "Documents",
+      "Instrument Dev",
     );
+    mkdirSync(path.join(earlier, "Squares"), { recursive: true });
+    writeFileSync(path.join(earlier, "Finished before.md"), "# Earlier work\n");
     writeFileSync(
-      path.join(outputDir, "Squares", "notes.txt"),
+      path.join(earlier, "Squares", "notes.txt"),
       "Red and blue squares, made earlier.\n",
     );
   } else if (scenario.outputFolder !== undefined) {
     fail(`outputFolder takes only "documents", not ${scenario.outputFolder}`);
   }
-  mkdirSync(outputDir, { recursive: true });
 
   if (scenario.folder === "move-pending") {
     // The move Continue on the folder step records before its restart, which
@@ -1088,8 +1075,6 @@ function prepareScenario(name, { keepTabs }) {
 
   return {
     env: {
-      // The folders setup offers, inside the scenario's own folder.
-      INSTRUMENT_SETUP_HOME: `${userDataDir}-home`,
       ...(scenario.notifications && {
         INSTRUMENT_NOTIFICATION_STATUS: scenario.notifications,
       }),
@@ -1102,7 +1087,6 @@ function prepareScenario(name, { keepTabs }) {
       }),
     },
     home: `${userDataDir}-home`,
-    outputDir,
     userDataDir,
     workspaceDir,
   };
@@ -1305,7 +1289,7 @@ function liveInstanceDirs() {
   }
   const prefix = `${CHECKOUT_KEY}-`;
   const keepWithSiblings = (dir) => {
-    for (const suffix of ["", "-home", "-output"]) {
+    for (const suffix of ["", "-home"]) {
       live.add(`${dir}${suffix}`);
     }
   };
@@ -1572,7 +1556,7 @@ function refuseWhenDiskIsLow() {
   fail(
     `Only ${freeGb.toFixed(1)} GB is free on the volume with studio-drive's caches, under the ${MIN_FREE_GB} GB a boot needs (STUDIO_DRIVE_MIN_FREE_GB sets it).\n` +
       `Each checkout's caches are a folder in ${caches}, named by a hash of its path, with a \`checkout\` file naming the checkout. ` +
-      `Inside, \`scenario-<name>\` (with its \`-home\` and \`-output\`), each fixture's folder and \`clean-rooms/<name>\` are rebuilt on the next boot, so they can go once their instance is stopped (\`studio-drive.mjs stop --scenario <name>\`, \`--workspace <fixture>\` or \`--clean-room <name>\`, run from that checkout). ` +
+      `Inside, \`scenario-<name>\` (with its \`-home\`), each fixture's folder and \`clean-rooms/<name>\` are rebuilt on the next boot, so they can go once their instance is stopped (\`studio-drive.mjs stop --scenario <name>\`, \`--workspace <fixture>\` or \`--clean-room <name>\`, run from that checkout). ` +
       `Never delete one whose instance is running.`,
   );
 }
@@ -1854,10 +1838,7 @@ async function cmdBoot(
         // cannot be committed. Without this the app opens on setup, and a
         // run that skips setup names the workspace setup would have chosen.
         ...(workspace && {
-          ELECTRON_USER_DATA_DIR: workspace.userDataDir,
-          INSTRUMENT_DATA_HOME: workspace.home,
-          INSTRUMENT_OUTPUT_FOLDER: workspace.outputDir,
-          INSTRUMENT_WORKSPACE: path.join(workspace.userDataDir, "workspace"),
+          INSTRUMENT_TEST_COPY: workspace.userDataDir,
           SKIP_ONBOARDING: "true",
         }),
         // Pinned rather than switched to, so the developer's own instance keeps
@@ -1871,9 +1852,7 @@ async function cmdBoot(
         // A scenario is about the state setup reads, so setup decides.
         ...(scenario && {
           ...scenario.env,
-          ELECTRON_USER_DATA_DIR: scenario.userDataDir,
-          INSTRUMENT_DATA_HOME: scenario.home,
-          INSTRUMENT_OUTPUT_FOLDER: scenario.outputDir,
+          INSTRUMENT_TEST_COPY: scenario.userDataDir,
           SKIP_ONBOARDING: undefined,
         }),
         // Setup passes over the AI provider step, so a first launch walks the

@@ -96,8 +96,8 @@ interface FixtureFile {
 }
 
 /**
- * `userDataDir` is what `ELECTRON_USER_DATA_DIR` will point at and `home` what
- * `INSTRUMENT_DATA_HOME` will, so the layout written here has to be the one
+ * `userDataDir` is the test copy's folder (`INSTRUMENT_TEST_COPY`) and `home`
+ * the `-home` folder beside it, so the layout written here has to be the one
  * the app expects to find: the workspace under `workspace/`, its machine
  * folder at `machine/default/`, each chat's work folder in the workspace's
  * folder under `home`'s data folder, settled the way a launch settles it

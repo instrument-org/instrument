@@ -294,8 +294,6 @@ function seed(name) {
       "scripts/seed-workspace.ts",
       "--out",
       dir,
-      "--home",
-      `${dir}-home`,
       "--fixture",
       name,
     ],
@@ -339,12 +337,8 @@ async function launch(build, debugPort) {
       env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: undefined,
-        ELECTRON_USER_DATA_DIR: build.userDataDir,
-        INSTRUMENT_DATA_HOME: `${build.userDataDir}-home`,
-        INSTRUMENT_OUTPUT_FOLDER: `${build.userDataDir}-output`,
-        INSTRUMENT_WORKSPACE: path.join(build.userDataDir, "workspace"),
+        INSTRUMENT_TEST_COPY: build.userDataDir,
         SKIP_ONBOARDING: "true",
-        DISABLE_AUTO_UPDATE_POLLING: "true",
         // Holds its windows off screen, as studio-drive's are.
         STUDIO_DRIVE_PURPOSE: "launch timing",
       },

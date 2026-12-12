@@ -200,7 +200,8 @@ export interface ResolvedWorkspace {
   isDefault: boolean;
   path: string;
   /**
-   * Set by `INSTRUMENT_WORKSPACE`, for the life of the process. A pinned
+   * Set at launch (`INSTRUMENT_WORKSPACE`, or a test copy skipping setup),
+   * for the life of the process. A pinned
    * process never moves `active`, which belongs to the person's own instance.
    */
   pinned: boolean;
@@ -252,18 +253,6 @@ export function unchosenOutputFolder(
     isDirectorySync(older)
     ? older
     : instrumentFolderUnchosen();
-}
-
-/**
- * Where finished work goes for a workspace kept in the app's own data:
- * `INSTRUMENT_OUTPUT_FOLDER`, a driven fixture's or a test's own folder so
- * its agents never write into the developer's real Instrument folder, and
- * otherwise {@link unchosenOutputFolder}.
- */
-export function appDataOutputFolder(userDataDir: string): string {
-  return process.env.INSTRUMENT_OUTPUT_FOLDER
-    ? path.resolve(process.env.INSTRUMENT_OUTPUT_FOLDER)
-    : unchosenOutputFolder(userDataDir);
 }
 
 /**
@@ -868,7 +857,7 @@ function readJson(filePath: string): unknown {
 /**
  * Read the registry, with paths inside this userData made absolute again. They
  * are stored relative to it, so a copied application-data directory (an APFS
- * clone under ELECTRON_USER_DATA_DIR) opens its own workspaces rather than the
+ * clone in a test copy's folder) opens its own workspaces rather than the
  * original's.
  */
 function readRegistryFile(userDataDir: string): {

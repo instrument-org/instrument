@@ -1,6 +1,7 @@
 import { is } from "@electron-toolkit/utils";
 import { APP_FLAVOR } from "@instrument-org/shared";
 import { app } from "electron";
+import { testCopy } from "@instrument-org/workspace/test-copy";
 
 /**
  * Whether the launch asks to move the app into the Applications folder,
@@ -13,6 +14,6 @@ export function asksToMoveToApplications() {
     !is.dev &&
     APP_FLAVOR.kind !== "preview" &&
     !app.isInApplicationsFolder() &&
-    process.env.SKIP_MOVE_TO_APPLICATIONS !== "true"
+    !testCopy()?.folder
   );
 }

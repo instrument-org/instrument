@@ -18,6 +18,7 @@ import { app } from "electron";
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { testCopy } from "@instrument-org/workspace/test-copy";
 
 /**
  * How long the helper may take, which the launch waits for; it normally
@@ -98,9 +99,9 @@ export function readKeychainCheck(result: HelperResult): KeychainCheck {
   };
 }
 
-// Read before `setup-environment` applies the same override at launch.
+// Read before `setup-environment` points a test copy at its own folder.
 function userDataDir() {
-  return process.env.ELECTRON_USER_DATA_DIR ?? app.getPath("userData");
+  return testCopy()?.folder ?? app.getPath("userData");
 }
 
 /**

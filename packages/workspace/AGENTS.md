@@ -41,8 +41,8 @@ A commit that adds, drops, or reverses a rule for how an agent behaves (its prom
 
 `scripts/seed-workspace.ts` builds a throwaway app workspace from a committed
 description in `fixtures/workspaces/` at the **repo root** (this package's own
-`fixtures/` is something else), for `ELECTRON_USER_DATA_DIR` and
-`INSTRUMENT_DATA_HOME`.
+`fixtures/` is something else), for a test copy's folder
+(`INSTRUMENT_TEST_COPY`).
 `scripts/record-fixture-session.ts` captures a real chat (with every task in it, each a session in its records) or a lone 1.x task folder into one.
 
 ```bash

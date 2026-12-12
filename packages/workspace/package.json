@@ -30,6 +30,7 @@
     "./record-file-names": "./src/lib/records/file-names.ts",
     "./report-outline": "./src/lib/report-outline.ts",
     "./system-proxy": "./src/lib/system-proxy.ts",
+    "./test-copy": "./src/lib/test-copy.ts",
     "./work-folders": "./src/lib/work-folders.ts",
     "./fixture-workspaces": "./scripts/lib/fixture-workspaces.ts",
     "./package.json": "./package.json"

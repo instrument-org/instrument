@@ -34,7 +34,6 @@ declare namespace NodeJS {
       /** Set by Claude Code: its own pid, which the dev supervisor stops a run by once it exits. */
       CLAUDE_PID: string | undefined;
       DEVELOPER_DIR: string | undefined;
-      DISABLE_AUTO_UPDATE_POLLING: string | undefined;
       /** Dev only: keep main and preload at the bytes they booted with. */
       DISABLE_DEV_RELAUNCH: string | undefined;
       /** `true` keeps no spare page guest in any window (`spare-guests.ts`). */
@@ -43,7 +42,6 @@ declare namespace NodeJS {
       ELECTRON_DEV_USER_FOLDER_SUFFIX: string | undefined;
       ELECTRON_ENABLE_CONSOLE_LOGGING: string | undefined;
       ELECTRON_RENDERER_URL: string | undefined;
-      ELECTRON_USER_DATA_DIR: string | undefined;
       FAKE_MICROPHONE: string | undefined;
       FORCE_DEV_AUTO_UPDATE: string | undefined;
       GITHUB_ACTIONS: string | undefined;
@@ -52,10 +50,10 @@ declare namespace NodeJS {
       IDLE_RESTART_FAST: string | undefined;
       /** Dev only: stage a made-up update and install it by restarting the same build. */
       IDLE_RESTART_SIMULATE: string | undefined;
+      /** A copy started for testing: an absolute path for its own folder, or `1` to keep this computer's data. See packages/workspace/src/lib/test-copy.ts. */
+      INSTRUMENT_TEST_COPY: string | undefined;
       /** Test seam, preview builds only: the update feed a preview checks, which turns its updater on. */
       INSTRUMENT_TEST_UPDATE_FEED: string | undefined;
-      /** Test seam: `smoke-test` or `manual-test`, sent with a test launch's notices fetch. */
-      INSTRUMENT_NOTICES_TEST_SOURCE: string | undefined;
       /** Test seam, set when a Windows build is made, never for a release: the Velopack feed it reads. */
       INSTRUMENT_VELOPACK_FEED_URL: string | undefined;
       /** scripts/billing-e2e.ts: the internal repo's apps/api checkout. */
@@ -103,12 +101,6 @@ declare namespace NodeJS {
        */
       INSTRUMENT_DATA_HOME: string | undefined;
       /**
-       * Where finished work goes for a workspace in the app's own data, in
-       * place of the flavor's folder in the home folder: studio-drive sets it
-       * for a fixture. See create-workspace-actor.ts.
-       */
-      INSTRUMENT_OUTPUT_FOLDER: string | undefined;
-      /**
        * Dev only: what setup's launch account checks answer (`ready`,
        * `no-plan`, `out-of-usage`, `signed-out`) in place of a real check.
        * See electron-main/lib/setup-facts.ts.
@@ -122,8 +114,6 @@ declare namespace NodeJS {
        * notification clicked at once (`requestNotifications`, `showTestNotification`).
        */
       INSTRUMENT_NOTIFICATION_ANSWER: string | undefined;
-      /** Dev only: a stand-in home folder for the folders setup offers (`workspaces.folder`). */
-      INSTRUMENT_SETUP_HOME: string | undefined;
       /**
        * Development builds only: the platform API this launch talks to, over
        * the build's and the one chosen in Settings. See setup-environment.ts.
@@ -156,9 +146,6 @@ declare namespace NodeJS {
       SIGNTOOL_PATH: string | undefined;
       /** Dev only: `true` passes over setup's AI provider step. */
       SKIP_AI_SETUP: string | undefined;
-      /** Smoke test only: read Safe Storage without the keychain guide, which an unsigned build would put up on every relaunch. */
-      SKIP_KEYCHAIN_GUIDE: string | undefined;
-      SKIP_MOVE_TO_APPLICATIONS: string | undefined;
       SKIP_ONBOARDING: string | undefined;
       /** Smoke test only: a packaged app's output folder to test instead of building one. */
       SMOKE_TEST_DIST_DIR: string | undefined;

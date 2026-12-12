@@ -57,11 +57,11 @@ let chatDir = "";
 
 beforeAll(async () => {
   const userDataDir = path.join(base, "userdata");
-  const home = path.join(base, "home");
+  const home = `${userDataDir}-home`;
   fs.mkdirSync(userDataDir, { recursive: true });
   fs.mkdirSync(home, { recursive: true });
   userData.dir = userDataDir;
-  vi.stubEnv("INSTRUMENT_OUTPUT_FOLDER", path.join(base, "output"));
+  vi.stubEnv("INSTRUMENT_TEST_COPY", userDataDir);
   const log = { info: () => undefined, warn: () => undefined };
   await seedWorkspace({
     fixture: await loadWorkspaceFixture("documents"),

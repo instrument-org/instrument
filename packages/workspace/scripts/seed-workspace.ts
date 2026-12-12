@@ -1,4 +1,5 @@
-// Build a disposable workspace from committed fixtures, for `ELECTRON_USER_DATA_DIR`.
+// Build a disposable workspace from committed fixtures, for a test copy's
+// folder (`INSTRUMENT_TEST_COPY`).
 //
 //   pnpm workspace:seed --out <dir> --fixture documents
 //   pnpm workspace:seed --out <dir> --fixture documents --fresh
@@ -7,9 +8,8 @@
 //
 // Idempotent, and cheap enough to run before every boot: a workspace whose
 // marker matches the fixtures' current contents and the seeder's own is left
-// alone. `--home` is the folder standing for the home folder, where the
-// chats' work folders and their own folders go (`<out>-home` unless named),
-// which the instance booted on it gets as `INSTRUMENT_DATA_HOME`. `--check`
+// alone. `<out>-home` stands for the home folder, where the chats' work
+// folders and their own folders go, as a test copy's home does. `--check`
 // changes nothing and says whether the workspace is current. Prints a JSON
 // summary on stdout (`studio-drive.mjs boot --purpose <purpose> --workspace`
 // reads it), so progress goes to stderr.
@@ -21,6 +21,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import { isMissing } from "../src/lib/tool-fs";
 import type { SeededTask } from "./lib/seed-workspace";
 import {
   fixtureKeys,
@@ -45,7 +46,6 @@ const { values } = parseArgs({
     check: { default: false, type: "boolean" },
     fixture: { multiple: true, type: "string" },
     fresh: { default: false, type: "boolean" },
-    home: { type: "string" },
     list: { default: false, type: "boolean" },
     out: { type: "string" },
   },
@@ -117,7 +117,7 @@ async function main() {
 
   if (!values.out) {
     throw new TypeError(
-      "Usage: pnpm workspace:seed --out <dir> --fixture <name> [--fixture <name>] [--home <dir>] [--fresh | --check]",
+      "Usage: pnpm workspace:seed --out <dir> --fixture <name> [--fixture <name>] [--fresh | --check]",
     );
   }
 
@@ -127,7 +127,7 @@ async function main() {
   }
 
   const userDataDir = path.resolve(values.out);
-  const home = path.resolve(values.home ?? `${userDataDir}-home`);
+  const home = `${userDataDir}-home`;
   const fixtures = await Promise.all(fixtureNames.map(loadWorkspaceFixture));
 
   assertNoDuplicateTaskKeys(fixtures);
@@ -183,8 +183,16 @@ async function main() {
 }
 
 async function readMarker(dir: string) {
+  let raw: string;
   try {
-    const raw = await fs.readFile(path.join(dir, MARKER_FILE_NAME), "utf8");
+    raw = await fs.readFile(path.join(dir, MARKER_FILE_NAME), "utf8");
+  } catch (error) {
+    if (isMissing(error)) {
+      return;
+    }
+    throw error;
+  }
+  try {
     return JSON.parse(raw) as {
       // Absent while a seed is in flight, so an interrupted run never reads as
       // a finished one.
@@ -199,9 +207,8 @@ async function readMarker(dir: string) {
 
 /**
  * Only ever deletes a directory this script created, which it marks first.
- * `--out` ends up in `ELECTRON_USER_DATA_DIR` and `--home` in
- * `INSTRUMENT_DATA_HOME`, and the obvious typo in either is a real folder
- * holding someone's actual work.
+ * `--out` ends up as a test copy's folder, and the obvious typo in it is a
+ * real folder holding someone's actual work.
  */
 async function removeSeededWorkspace(dir: string) {
   let entries: string[];

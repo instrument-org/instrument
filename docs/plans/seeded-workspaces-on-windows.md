@@ -55,7 +55,7 @@ The helper refuses a `userDataDir` that is relative or inside the checkout, befo
 
 ### 3. The seeded scheduled task
 
-Landed as the second option: a `dev-seeded` target with its own task, CDP port and user data directory, whose action already sets `ELECTRON_USER_DATA_DIR`, `SKIP_ONBOARDING=true` and `INSTRUMENT_WORKSPACE` (the `workspace` folder inside that directory). Nothing is rewritten at run time, a plain `start --target dev` is untouched, and `status` reports each task's real action. `start` validates all three against the profile before it starts anything.
+Landed as the second option: a `dev-seeded` target with its own task, CDP port and user data directory, whose action already sets `INSTRUMENT_TEST_COPY` to that directory and `SKIP_ONBOARDING=true`, so the app opens the `workspace` folder inside it. Nothing is rewritten at run time, a plain `start --target dev` is untouched, and `status` reports each task's real action. `start` validates all three against the profile before it starts anything.
 
 Two consequences worth knowing:
 
@@ -74,6 +74,6 @@ Not verified on a host. The generated PowerShell is parse-checked and its helper
 
 ## Not in scope
 
-The packaged product. `ELECTRON_USER_DATA_DIR` is honored by any build, but `__studioDrive` ships only in a dev build, so the `installed` target keeps using `eval`/`click`/`wait` and has no reason to want a seeded workspace.
+The packaged product. `INSTRUMENT_TEST_COPY` is honored by any build, but `__studioDrive` ships only in a dev build, so the `installed` target keeps using `eval`/`click`/`wait` and has no reason to want a seeded workspace.
 
 Making `studio-drive boot` work on Windows. Four separate POSIX assumptions would have to go, and the result would duplicate what `windows-studio-host.mjs` already does correctly.

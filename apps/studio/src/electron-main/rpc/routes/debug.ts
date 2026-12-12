@@ -30,6 +30,7 @@ import { z } from "zod";
 
 import { browserImportProbe } from "./browser-import-probe";
 import { drive } from "./drive";
+import { testCopy } from "@instrument-org/workspace/test-copy";
 
 const systemInfo = devOnly.handler(async ({ context }) => {
   const pnpmVersionValue = await pnpmVersion();
@@ -307,13 +308,12 @@ function driveColor() {
 }
 
 /**
- * An instance pointed at its own user data directory -- a seeded workspace, say
- * -- is named by that directory. One on the shared dev directory has nothing to
- * add.
+ * A test copy in its own folder -- a seeded workspace, say -- is named by that
+ * folder. One on the shared dev directory has nothing to add.
  */
 function userDataName() {
-  const dir = process.env.ELECTRON_USER_DATA_DIR;
-  return dir ? path.basename(dir) : undefined;
+  const folder = testCopy()?.folder;
+  return folder ? path.basename(folder) : undefined;
 }
 
 const getAppEnvironment = devOnly

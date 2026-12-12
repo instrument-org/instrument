@@ -178,15 +178,15 @@ describe("notices", () => {
       expect(usage(1)).toEqual({});
     });
 
-    it.each(["smoke-test", "manual-test"])(
-      "labels a %s launch without usage flags",
-      async (source) => {
-        vi.stubEnv("INSTRUMENT_NOTICES_TEST_SOURCE", source);
+    it.each(["/tmp/test-copy", "1"])(
+      "labels a test copy (INSTRUMENT_TEST_COPY=%s) without usage flags",
+      async (value) => {
+        vi.stubEnv("INSTRUMENT_TEST_COPY", value);
         const notices = await load();
         answer([notice()]);
         await notices.fetchNotices();
 
-        expect(usage(0)).toEqual({ test_source: source });
+        expect(usage(0)).toEqual({ test_source: "test" });
         expect(notices.listNotices()).toHaveLength(1);
       },
     );

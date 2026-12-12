@@ -6,17 +6,21 @@ import path from "node:path";
 import { z } from "zod";
 
 import { updateJsonRecordSync } from "./json-record-file";
+import { homeFolder, testCopy } from "./test-copy";
 import { homeDataLayout } from "./workspace-layout";
 
 /**
  * The home folder the flavor's data folder is in, and with it every
- * workspace's work folders: the person's own, or the folder
- * `INSTRUMENT_DATA_HOME` names, which a seeded or clean-room instance a
- * dev tool boots sets so its chats' work stays beside its own data. A
- * production build ignores it, so a stray variable cannot move a person's
- * work folders.
+ * workspace's work folders: the person's own, a test copy's stand-in
+ * (`INSTRUMENT_TEST_COPY`), or the folder `INSTRUMENT_DATA_HOME` names, which
+ * a clean-room instance studio-drive boots sets so its chats' work stays
+ * beside its own data. A production build ignores `INSTRUMENT_DATA_HOME`, so
+ * a stray variable cannot move a person's work folders.
  */
 export function dataHome(): string {
+  if (testCopy()?.folder) {
+    return homeFolder();
+  }
   return (
     (process.env.NODE_ENV !== "production" &&
       process.env.INSTRUMENT_DATA_HOME) ||

@@ -277,11 +277,9 @@ async function bootStudio(): Promise<StudioApp> {
       cwd: STUDIO_DIR,
       env: {
         ...process.env,
-        // Its own preferences, workspace, and session: never the shared dev
-        // user data a person's instance runs on.
-        ELECTRON_USER_DATA_DIR: userData,
-        // Setup is where a workspace is chosen, so a run that skips it names one.
-        INSTRUMENT_WORKSPACE: path.join(userData, "workspace"),
+        // A test copy with its own preferences, workspace, and session: never
+        // the shared dev user data a person's instance runs on.
+        INSTRUMENT_TEST_COPY: userData,
         MAIN_VITE_APP_API_BASE_URL: BASE_URL,
         SKIP_ONBOARDING: "true",
       },

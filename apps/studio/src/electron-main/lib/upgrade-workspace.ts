@@ -50,7 +50,7 @@ import {
 } from "./get-workspace-folder";
 import { getOpenedWithoutRecords } from "./workspace-run";
 import {
-  appDataOutputFolder,
+  unchosenOutputFolder,
   readWorkspaceIdentity,
   readWorkspaceIdentityToChange,
   WORKSPACE_FORMAT_VERSION,
@@ -597,7 +597,7 @@ function workspaceOutputDir({
   inAppData: boolean;
   rootDir: string;
 }): string {
-  return inAppData ? appDataOutputFolder(getUserDataDir()) : rootDir;
+  return inAppData ? unchosenOutputFolder(getUserDataDir()) : rootDir;
 }
 
 /**
@@ -790,7 +790,7 @@ async function upgradeAppDataLayout(
     const migration = await migrateWorkspaceLayout({
       machineDir: workspaceMachineDir(),
       filesDir: path.join(
-        appDataOutputFolder(getUserDataDir()),
+        unchosenOutputFolder(getUserDataDir()),
         FILES_FOLDER_NAME,
       ),
       marks: workspaceLayoutMarks(rootDir),

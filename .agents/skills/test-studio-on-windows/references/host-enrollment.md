@@ -53,15 +53,14 @@ The development task must:
 The seeded development task is that same task with two additions, and is what makes a seeded run possible: the task environment is fixed at enrollment, so there is nowhere for a per-start variable to go. It must:
 
 - Meet everything above, with `REMOTE_DEBUGGING_PORT` set to `devSeeded.cdpPort` instead.
-- Set `ELECTRON_USER_DATA_DIR` to `devSeeded.userDataDir`.
-- Set `SKIP_ONBOARDING` to `true`. A seeded workspace has no provider credentials and must not have any, so without it the app opens on setup and never reveals the workspace, which reads as a hang.
-- Set `INSTRUMENT_WORKSPACE` to the seeded workspace folder, `devSeeded.userDataDir` followed by `\workspace`. Setup is where a workspace is chosen, so a run that skips it names one, and the app refuses to start without it.
+- Set `INSTRUMENT_TEST_COPY` to `devSeeded.userDataDir`, which makes it a test copy with that folder as its data.
+- Set `SKIP_ONBOARDING` to `true`. A seeded workspace has no provider credentials and must not have any, so without it the app opens on setup and never reveals the workspace, which reads as a hang. A test copy that skips setup opens its own workspace.
 - Redirect output to a different log than the development task, so a run against a seeded workspace is separable from a plain one.
 
 The installed task must:
 
 - Use the executable's directory as its working directory.
-- Set `DISABLE_AUTO_UPDATE_POLLING=true`.
+- Set `INSTRUMENT_TEST_COPY=1`, which keeps the host's own data but checks for updates only when asked and is never counted as a copy in use.
 - Launch the configured executable with `--remote-debugging-port=<installed.cdpPort>`.
 - Redirect output to a host-local log outside the checkout.
 
@@ -82,6 +81,6 @@ node "$HOST_HELPER" start --host <ssh-host> --target dev-seeded --workspace docu
 node "$HOST_HELPER" start --host <ssh-host> --target installed
 ```
 
-Confirm `status` reports the expected checkout SHA, every task action, and `cdpConfigured`, `commandConfigured`, `loopback`, `ownerMatches`, `rendererReady`, `userAgentMatches`, and `workingDirectoryMatches` as `true`. The installed target must also report `updaterPollingDisabled: true`, and the seeded target `onboardingSkipped: true` and `seededWorkspaceConfigured: true`.
+Confirm `status` reports the expected checkout SHA, every task action, and `cdpConfigured`, `commandConfigured`, `loopback`, `ownerMatches`, `rendererReady`, `userAgentMatches`, and `workingDirectoryMatches` as `true`. The installed target must also report `testCopy: true`, and the seeded target `onboardingSkipped: true` and `seededWorkspaceConfigured: true`.
 
 `seed` before the first seeded start: it fails on its own if the checkout cannot build a workspace, which is a clearer failure than a start that times out waiting for a window.

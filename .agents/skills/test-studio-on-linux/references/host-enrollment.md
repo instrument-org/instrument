@@ -40,7 +40,7 @@ Create the launcher as a **user** unit, not a system one. A user unit needs no r
 The unit must:
 
 - Use the executable's directory as its working directory.
-- Set `DISABLE_AUTO_UPDATE_POLLING=true`. This gates the periodic poll only. It does not prevent a check made through the app's own UI, and it does not prevent a staged update from installing on quit.
+- Set `INSTRUMENT_TEST_COPY=1`: the app keeps the VM's own data, is never counted as a copy in use, and skips the periodic update poll. That gates the poll only. It does not prevent a check made through the app's own UI, and it does not prevent a staged update from installing on quit.
 - Launch the configured executable with `--remote-debugging-port=<installed.cdpPort>`.
 - Pass the same display-platform flag the installed desktop entry uses, so what you test is the path real users get rather than a different rendering backend.
 - Set a short `TimeoutStopSec`. An app whose main thread is blocked by a desktop-modal prompt never processes `SIGTERM`, and the default stop timeout makes every stop in that state look like a hang.
@@ -67,6 +67,6 @@ node "$HOST_HELPER" start --host <ssh-host> --target installed
 node "$HOST_HELPER" stop --host <ssh-host> --target installed
 ```
 
-Confirm `status` reports the expected installed version, `session.present`, and `cdpConfigured`, `commandConfigured`, `loopback`, `ownerMatches`, `rendererReady`, `updaterPollingDisabled`, `userAgentMatches`, and `workingDirectoryMatches` as `true`.
+Confirm `status` reports the expected installed version, `session.present`, and `cdpConfigured`, `commandConfigured`, `loopback`, `ownerMatches`, `rendererReady`, `testCopy`, `userAgentMatches`, and `workingDirectoryMatches` as `true`.
 
 Confirm `stop` reports `portReleased: true` and no surviving processes. A desktop environment can re-home a launched application into its own scope, outside the unit's control group; stopping the unit then reports success while children stay alive holding the debug port, and the next start refuses because the app appears to be running without CDP.

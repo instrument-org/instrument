@@ -1,12 +1,12 @@
 # Seeded workspaces
 
-A committed description of an app workspace, and the inputs it needs. `pnpm workspace:seed` builds one on disk; pointing `ELECTRON_USER_DATA_DIR` at the result, and `INSTRUMENT_DATA_HOME` at the home beside it, boots Studio against it. So a scripted run, a repro, or a screenshot pass works from a known workspace instead of whatever the developer happened to do last.
+A committed description of an app workspace, and the inputs it needs. `pnpm workspace:seed` builds one on disk, and `INSTRUMENT_TEST_COPY` pointed at the result boots Studio against it, with the home beside it. So a scripted run, a repro, or a screenshot pass works from a known workspace instead of whatever the developer happened to do last.
 
 ```text
 committed here                            built on demand, never committed
 ──────────────                            ────────────────────────────────
 documents/
-  manifest.yaml     ── the chats, ──┐     <out>/  (ELECTRON_USER_DATA_DIR)
+  manifest.yaml     ── the chats, ──┐     <out>/  (INSTRUMENT_TEST_COPY)
                        the settings │       workspace/.instrument/
   chats/                            │         workspace.json  (layout version)
     red-and-blue-squares/           │         chats/red-and-blue-squares/
@@ -16,7 +16,7 @@ documents/
         generated-pdf/              │       machine/default/
           session.json ── the task  │         preferences.json, permissions.json
           files/                  ──┘         work-folders.json
-                                          <out>-home/  (INSTRUMENT_DATA_HOME)
+                                          <out>-home/  (the test copy's home)
                                             .instrument-dev/work/documents-<suffix>/
                                               red-and-blue-squares/work/red-blue-squares.pdf
                                             Instrument/red-blue-squares/…
@@ -28,10 +28,10 @@ A fixture describes what the app makes today: **chats**, each with the tasks it 
 
 ```bash
 pnpm workspace:seed --list
-pnpm workspace:seed --out <dir> --fixture documents [--home <dir>] [--fresh | --check]
+pnpm workspace:seed --out <dir> --fixture documents [--fresh | --check]
 ```
 
-Idempotent: a workspace built from the fixture's current contents by the current seeder is left alone, so calling it before every run is cheap. Anything else is cleared and rebuilt, since seeding on top of a workspace built from an older description would keep the stale chats. `--fresh` forces that rebuild, and `--check` only says whether one is needed. `--home` is the folder that stands for the home folder, `<out>-home` unless named: the chats' work folders and their granted folders go there, outside the app's data. Either way it refuses to clear a directory it did not create.
+Idempotent: a workspace built from the fixture's current contents by the current seeder is left alone, so calling it before every run is cheap. Anything else is cleared and rebuilt, since seeding on top of a workspace built from an older description would keep the stale chats. `--fresh` forces that rebuild, and `--check` only says whether one is needed. `<out>-home` stands for the home folder, as a test copy's does: the chats' work folders and their granted folders go there, outside the app's data. Either way it refuses to clear a directory it did not create.
 
 Usually you want `studio-drive` to do all of it:
 
@@ -40,7 +40,7 @@ node .agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs boot --purpo
 node .agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs goto /chats/red-and-blue-squares --workspace documents
 ```
 
-It seeds into the OS cache directory keyed by checkout, sets `SKIP_ONBOARDING`, points the fixture's output folder at a folder beside it (`INSTRUMENT_OUTPUT_FOLDER`) and its home at `<fixture>-home` (`INSTRUMENT_DATA_HOME`) so its agents never write into your real `~/Instrument Dev` or `~/.instrument-dev/work`, and picks a port of its own. Pass `--workspace` to every command of that run, not just `boot`: it selects the instance. Workspaces nobody has driven for 3 days are dropped at the next boot, and so are dependencies installed in a chat's work folder; both cost a reseed, which is seconds. For a state setup reads (a first launch, a beta tester, a step added later), boot a scenario instead ([../scenarios/README.md](../scenarios/README.md)), which seeds a fixture too and leaves `SKIP_ONBOARDING` off.
+It seeds into the OS cache directory keyed by checkout, boots it as a test copy (`INSTRUMENT_TEST_COPY`) with `SKIP_ONBOARDING`, whose home is `<fixture>-home`, so its agents never write into your real `~/Instrument Dev` or `~/.instrument-dev/work`, and picks a port of its own. Pass `--workspace` to every command of that run, not just `boot`: it selects the instance. Workspaces nobody has driven for 3 days are dropped at the next boot, and so are dependencies installed in a chat's work folder; both cost a reseed, which is seconds. For a state setup reads (a first launch, a beta tester, a step added later), boot a scenario instead ([../scenarios/README.md](../scenarios/README.md)), which seeds a fixture too and leaves `SKIP_ONBOARDING` off.
 
 ## What belongs in a fixture, and what does not
 

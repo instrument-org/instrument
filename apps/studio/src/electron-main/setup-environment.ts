@@ -5,6 +5,7 @@ import {
   installAISDKWarningLogger,
   startLoginShellPath,
 } from "@instrument-org/workspace/launch";
+import { testCopy } from "@instrument-org/workspace/test-copy";
 import { app, systemPreferences } from "electron";
 import path from "node:path";
 
@@ -21,6 +22,7 @@ import {
   settleMachineFolders,
 } from "./lib/open-workspace";
 import { setupDBusEnvironment } from "./lib/setup-dbus-env";
+import { defaultWorkspacePath } from "./lib/workspaces";
 import { trustSystemCertificates } from "./lib/system-certificates";
 import { settlePlatformApiServer } from "./platform-api/base-url";
 import { getMachinePreferences } from "./stores/machine/preferences";
@@ -38,11 +40,16 @@ Error.stackTraceLimit = STACK_FRAME_LIMIT;
  * Especially electron-store, which runs in the module scope.
  */
 function configureUserDataDirectory() {
-  if (process.env.ELECTRON_USER_DATA_DIR) {
-    console.log(
-      `Using custom user data dir: ${process.env.ELECTRON_USER_DATA_DIR}`,
-    );
-    app.setPath("userData", process.env.ELECTRON_USER_DATA_DIR);
+  let folder: string | undefined;
+  try {
+    folder = testCopy()?.folder;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+  if (folder) {
+    console.log(`Test copy in ${folder}`);
+    app.setPath("userData", folder);
     return;
   }
 
@@ -166,23 +173,27 @@ function openWorkspace() {
   // writes a stored path where it went: each of those writes every store
   // registered here.
   registerAppStoredPaths();
+  const userDataDir = getUserDataDir();
   // A run that skips setup skips the step where the person chooses the
-  // workspace, so it names one itself.
-  if (
-    process.env.SKIP_ONBOARDING === "true" &&
-    !process.env.INSTRUMENT_WORKSPACE
-  ) {
+  // workspace, so it is pinned to one: the one INSTRUMENT_WORKSPACE names, or
+  // a test copy's own.
+  const skipsSetup = process.env.SKIP_ONBOARDING === "true";
+  const pin =
+    process.env.INSTRUMENT_WORKSPACE ??
+    (skipsSetup && testCopy()?.folder
+      ? defaultWorkspacePath(userDataDir)
+      : undefined);
+  if (skipsSetup && !pin) {
     const message =
-      "SKIP_ONBOARDING skips setup, where the workspace is chosen, so it needs INSTRUMENT_WORKSPACE naming one: a registered id or an absolute path";
+      "SKIP_ONBOARDING skips setup, where the workspace is chosen, so it needs a workspace: INSTRUMENT_TEST_COPY naming the copy's own folder, or INSTRUMENT_WORKSPACE naming a registered id or an absolute path";
     console.error(message);
     logger.error(message);
     process.exit(1);
   }
-  const userDataDir = getUserDataDir();
   const launch = resolveLaunchWorkspace({
     log: logger,
     packaged: app.isPackaged,
-    pin: process.env.INSTRUMENT_WORKSPACE,
+    pin,
     userDataDir,
   });
   if (launch.kind === "refused") {
@@ -193,7 +204,7 @@ function openWorkspace() {
   // would write it again from defaults, and a pinned run has no setup to
   // find it.
   if (launch.kind === "pinned-lost") {
-    const message = `INSTRUMENT_WORKSPACE names ${launch.lost.path}, which can't be opened: ${launch.lost.reason}`;
+    const message = `The pinned workspace ${launch.lost.path} can't be opened: ${launch.lost.reason}`;
     console.error(message);
     logger.error(message);
     process.exit(1);

@@ -300,7 +300,7 @@ def validation(properties, status):
         "loopback": bool(status.get("live")) and owner.get("localAddress") in ("127.0.0.1", "[::1]", "::1"),
         "ownerMatches": bool(status.get("live")) and bool(executable) and owner.get("executablePath") == executable,
         "rendererReady": renderer_ready(status),
-        "updaterPollingDisabled": "DISABLE_AUTO_UPDATE_POLLING=true" in (properties.get("Environment") or ""),
+        "testCopy": "INSTRUMENT_TEST_COPY=1" in (properties.get("Environment") or ""),
         "userAgentMatches": "Instrument/" in agent and "Instrument(Dev)/" not in agent,
         "workingDirectoryMatches": bool(executable) and (properties.get("WorkingDirectory") or "") == os.path.dirname(executable),
     }
@@ -652,9 +652,9 @@ if properties.get("LoadState") != "loaded":
     fail("Missing systemd user unit: %s" % target["unit"])
 
 checks = validation(properties, {"live": False})
-if not checks["commandConfigured"] or not checks["cdpConfigured"] or not checks["updaterPollingDisabled"]:
+if not checks["commandConfigured"] or not checks["cdpConfigured"] or not checks["testCopy"]:
     fail(
-        "%s must launch the configured executable, disable updater polling, and pass its configured CDP port."
+        "%s must launch the configured executable, set INSTRUMENT_TEST_COPY=1, and pass its configured CDP port."
         % target["unit"]
     )
 if not checks["workingDirectoryMatches"]:
@@ -994,7 +994,7 @@ if not existing["live"]:
         [
             "systemd-run", "--user", "--collect", "--unit=" + target["unit"],
             "--property=ExitType=cgroup",
-            "--setenv=DISABLE_AUTO_UPDATE_POLLING=true",
+            "--setenv=INSTRUMENT_TEST_COPY=1",
             "--working-directory=" + os.path.dirname(executable),
             executable, "--remote-debugging-port=%d" % target["cdpPort"],
         ],

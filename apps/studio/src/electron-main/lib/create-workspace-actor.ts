@@ -126,7 +126,7 @@ import {
   workspaceMachineDir,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
-import { appDataOutputFolder, workspaceDbFileOf } from "./workspaces";
+import { unchosenOutputFolder, workspaceDbFileOf } from "./workspaces";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
 import { ensureOutputFolderIcon } from "./output-folder-icon";
@@ -289,7 +289,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       ...(inAppData
         ? {
             legacyTasks: true,
-            outputDir: appDataOutputFolder(getUserDataDir()),
+            outputDir: unchosenOutputFolder(getUserDataDir()),
           }
         : { outputDir: rootDir }),
       // Passwords and sign-ins stay out of every native command's reach.

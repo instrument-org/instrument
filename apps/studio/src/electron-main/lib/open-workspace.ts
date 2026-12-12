@@ -51,7 +51,7 @@ export function resolveLaunchWorkspace({
   log: LaunchLog;
   /** Whether this is a packaged build (`migrateWorkspaceSettings`). */
   packaged: boolean;
-  /** `INSTRUMENT_WORKSPACE`: a registered id or an absolute path. */
+  /** `INSTRUMENT_WORKSPACE` (a registered id or an absolute path), or a test copy's own workspace when it skips setup. */
   pin: string | undefined;
   userDataDir: string;
 }):

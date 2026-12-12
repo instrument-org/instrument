@@ -407,15 +407,8 @@ describe("Studio Smoke Test", () => {
       {
         env: {
           ...appEnv,
-          DISABLE_AUTO_UPDATE_POLLING: "true",
           ELECTRON_ENABLE_CONSOLE_LOGGING: "true",
-          ELECTRON_USER_DATA_DIR: tempUserDataDir,
-          INSTRUMENT_NOTICES_TEST_SOURCE: "smoke-test",
-          // Setup is where a workspace is chosen, so a run that skips it
-          // names one.
-          INSTRUMENT_WORKSPACE: path.join(tempUserDataDir, "workspace"),
-          SKIP_KEYCHAIN_GUIDE: "true",
-          SKIP_MOVE_TO_APPLICATIONS: "true",
+          INSTRUMENT_TEST_COPY: tempUserDataDir,
           SKIP_ONBOARDING: "true",
         },
         stdio: ["ignore", "pipe", "pipe"],
@@ -875,12 +868,7 @@ async function launchApp(
     {
       env: {
         ...env,
-        DISABLE_AUTO_UPDATE_POLLING: "true",
-        ELECTRON_USER_DATA_DIR: userData,
-        INSTRUMENT_NOTICES_TEST_SOURCE: "smoke-test",
-        INSTRUMENT_WORKSPACE: path.join(userData, "workspace"),
-        SKIP_KEYCHAIN_GUIDE: "true",
-        SKIP_MOVE_TO_APPLICATIONS: "true",
+        INSTRUMENT_TEST_COPY: userData,
         SKIP_ONBOARDING: "true",
       },
       stdio: ["ignore", "ignore", "pipe"],

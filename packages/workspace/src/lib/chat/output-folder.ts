@@ -3,12 +3,13 @@ import {
   APP_NAME,
   type AppFlavor,
   HOME_FOLDERS,
+  homeFoldersOf,
 } from "@instrument-org/shared";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 
 import { FILES_FOLDER_NAME } from "../../constants";
+import { homeFolder, testCopy } from "../test-copy";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 
 /** Creates the output folder if it is not there yet, answering whether it made it now. */
@@ -30,7 +31,7 @@ export async function ensureOutputFolder(): Promise<boolean> {
  * was for, and the folder-icon step waited behind it.
  */
 export function instrumentFolderUnchosen(): string {
-  return path.join(os.homedir(), HOME_FOLDERS.instrument);
+  return path.join(homeFolder(), HOME_FOLDERS.instrument);
 }
 
 /**
@@ -39,13 +40,18 @@ export function instrumentFolderUnchosen(): string {
  * so its finished work does not split across two folders; the app decides
  * that where it can tell this is not a first launch (`unchosenOutputFolder`).
  * Nothing for a development run or a preview, which would otherwise take the
- * installed app's folder for their own.
+ * installed app's folder for their own, unless it is a test copy in its own
+ * folder: its home folder is a stand-in, and it looks for its own flavor's
+ * folder there.
  */
 export function instrumentFolderInDocuments(
   flavor: AppFlavor = APP_FLAVOR,
 ): string | undefined {
-  return flavor.kind === "release"
-    ? path.join(os.homedir(), "Documents", APP_NAME)
+  if (flavor.kind === "release") {
+    return path.join(homeFolder(), "Documents", APP_NAME);
+  }
+  return testCopy()?.folder
+    ? path.join(homeFolder(), "Documents", homeFoldersOf(flavor).instrument)
     : undefined;
 }
 

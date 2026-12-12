@@ -105,7 +105,7 @@ export function StorageWorkspaces() {
           Delete moves a workspace&apos;s .instrument folder to the{" "}
           {osConventions().trash} and leaves the rest of its folder.
           {data?.pinned === true &&
-            " INSTRUMENT_WORKSPACE pins this one, so switching is off."}
+            " This launch is pinned to this one, so switching is off."}
         </p>
         <div className="overflow-hidden rounded-lg border border-dashed border-dev-700/40 bg-dev-500/5 dark:border-dev-300/30">
           <ul className="min-w-0 divide-y divide-dev-700/20 dark:divide-dev-300/15">

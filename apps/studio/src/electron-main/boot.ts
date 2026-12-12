@@ -7,6 +7,7 @@
 import { app, safeStorage } from "electron";
 
 import { noteReady } from "./lib/launch-clock";
+import { testCopy } from "@instrument-org/workspace/test-copy";
 
 void app.whenReady().then(noteReady);
 
@@ -44,11 +45,8 @@ if (gotTheLock) {
       // what the first encrypted can't be read on the next launch. Asking
       // safeStorage first makes the one key before any cookie is read.
       // Where that read would ask, the keychain guide comes first and has
-      // it ask.
-      if (
-        keychain?.item === "asks" &&
-        process.env.SKIP_KEYCHAIN_GUIDE !== "true"
-      ) {
+      // it ask, except in a test copy with its own folder.
+      if (keychain?.item === "asks" && !testCopy()?.folder) {
         const { guideKeychainPrompt } =
           await import("./windows/keychain-guide");
         await guideKeychainPrompt({

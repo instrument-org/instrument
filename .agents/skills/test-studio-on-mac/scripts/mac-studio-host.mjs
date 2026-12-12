@@ -239,7 +239,7 @@ else
   fi
   reused=false
   # open, so the app is its own responsible process for privacy prompts.
-  open -n -g -a "$app" --env DISABLE_AUTO_UPDATE_POLLING=true --args --remote-debugging-port=${CDP_PORT}
+  open -n -g -a "$app" --env INSTRUMENT_TEST_COPY=1 --args --remote-debugging-port=${CDP_PORT}
 fi
 for i in $(seq 1 $((${timeoutSeconds} * 2))); do
   if curl -sf "http://127.0.0.1:${CDP_PORT}/json/list" 2>/dev/null | grep -Eq 'app\\.asar/out/renderer|://app/index\\.html'; then

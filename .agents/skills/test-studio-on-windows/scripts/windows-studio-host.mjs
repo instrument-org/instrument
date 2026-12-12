@@ -505,7 +505,7 @@ if (-not $existing.live) {
   $launcher = Join-Path $env:LOCALAPPDATA 'instrument-preview-test.cmd'
   Set-Content -LiteralPath $launcher -Encoding ASCII -Value @(
     '@echo off',
-    'set DISABLE_AUTO_UPDATE_POLLING=true',
+    'set INSTRUMENT_TEST_COPY=1',
     "\`"$($executable.FullName)\`" --remote-debugging-port=$($target.cdpPort) > \`"$log\`" 2>&1"
   )
   if ($launcher -match '\\s') {
@@ -955,13 +955,12 @@ function Get-TargetPage($cdp) {
 }`;
   // A seeded workspace has no provider credentials and must not have any, so
   // without SKIP_ONBOARDING the app opens on setup and never reveals the
-  // workspace, which reads as a hang rather than as a missing setting. Setup
-  // is where the workspace is chosen, so the task names it in
-  // INSTRUMENT_WORKSPACE, or the app refuses to start.
+  // workspace, which reads as a hang rather than as a missing setting. A test
+  // copy that skips setup opens its own workspace.
   const seededContract = isSeeded
     ? `
-if ($taskArguments.IndexOf('ELECTRON_USER_DATA_DIR=' + $target.userDataDir, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $taskArguments -notmatch 'SKIP_ONBOARDING=true' -or $taskArguments -notmatch 'INSTRUMENT_WORKSPACE=') {
-  throw "$($target.taskName) must point ELECTRON_USER_DATA_DIR at $($target.userDataDir), set SKIP_ONBOARDING=true, and set INSTRUMENT_WORKSPACE to its workspace folder ($($target.userDataDir)\\workspace)."
+if ($taskArguments.IndexOf('INSTRUMENT_TEST_COPY=' + $target.userDataDir, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $taskArguments -notmatch 'SKIP_ONBOARDING=true') {
+  throw "$($target.taskName) must set INSTRUMENT_TEST_COPY to $($target.userDataDir) and SKIP_ONBOARDING=true."
 }`
     : "";
   const taskContract =
@@ -971,8 +970,8 @@ $expectedWorkingDirectory = Split-Path -Parent $profile.installed.executable
 if (-not [string]::Equals($taskAction.WorkingDirectory, $expectedWorkingDirectory, [StringComparison]::OrdinalIgnoreCase)) {
   throw "The installed task working directory is $($taskAction.WorkingDirectory), expected $expectedWorkingDirectory"
 }
-if ($taskArguments.IndexOf($profile.installed.executable, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $taskArguments -notmatch 'DISABLE_AUTO_UPDATE_POLLING=true' -or $taskArguments -notmatch "--remote-debugging-port=$($target.cdpPort)") {
-  throw 'The installed task must use the configured executable, disable updater polling, and pass its configured CDP port.'
+if ($taskArguments.IndexOf($profile.installed.executable, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $taskArguments -notmatch 'INSTRUMENT_TEST_COPY=1' -or $taskArguments -notmatch "--remote-debugging-port=$($target.cdpPort)") {
+  throw 'The installed task must use the configured executable, set INSTRUMENT_TEST_COPY=1, and pass its configured CDP port.'
 }`
       : `$taskAction = @($task.Actions)[0]
 $expectedWorkingDirectory = [IO.Path]::Combine($profile.repo, 'apps', 'studio')
@@ -1083,11 +1082,10 @@ function Get-TaskStatus($target, [string] $kind) {
       commandConfigured = $commandConfigured
       loopback = $loopback
       onboardingSkipped = $arguments -match 'SKIP_ONBOARDING=true'
-      workspacePinned = $arguments -match 'INSTRUMENT_WORKSPACE='
       ownerMatches = $ownerMatches
       rendererReady = $rendererReady
-      seededWorkspaceConfigured = $target.userDataDir -and $arguments.IndexOf('ELECTRON_USER_DATA_DIR=' + $target.userDataDir, [StringComparison]::OrdinalIgnoreCase) -ge 0
-      updaterPollingDisabled = $arguments -match 'DISABLE_AUTO_UPDATE_POLLING=true'
+      seededWorkspaceConfigured = $target.userDataDir -and $arguments.IndexOf('INSTRUMENT_TEST_COPY=' + $target.userDataDir, [StringComparison]::OrdinalIgnoreCase) -ge 0
+      testCopy = $arguments -match 'INSTRUMENT_TEST_COPY='
       userAgentMatches = $userAgentMatches
       workingDirectoryMatches = [string]::Equals($action.WorkingDirectory, $expectedWorkingDirectory, [StringComparison]::OrdinalIgnoreCase)
     }

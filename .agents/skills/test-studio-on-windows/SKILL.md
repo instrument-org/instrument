@@ -74,7 +74,7 @@ node "$WINDOWS_HOST" start --host "$HOST" --target installed
 
 A launch that refuses its workspace (one made by a newer build, or a folder it cannot read) shows only a window of its own, with no renderer behind it. `start` still returns once that window is up, with `refusal: true` and a line saying so; drive it with `studio-drive`'s `--page refusal`.
 
-The installed task must set `DISABLE_AUTO_UPDATE_POLLING=true` and pass `--remote-debugging-port=<port>` to the executable. Confirm both in `status`; do not run an installed-product test if the task omits either. A packaged app already running without CDP must be closed first because its single-instance lock prevents a second launch from adding the debug flag.
+The installed task must set `INSTRUMENT_TEST_COPY=1`, which keeps the host's own data but checks for updates only when asked and is never counted as a copy in use, and pass `--remote-debugging-port=<port>` to the executable. Confirm both in `status`; do not run an installed-product test if the task omits either. A packaged app already running without CDP must be closed first because its single-instance lock prevents a second launch from adding the debug flag.
 
 Open a foreground SSH tunnel. Choose an unused local port, especially when local Studio instances are running:
 
@@ -189,7 +189,7 @@ you grant everything is measuring the session, not the sandbox.
 - `curl` reaches the forwarded endpoint but `studio-drive` reports no debug endpoint: the command runner is blocking Node's localhost access; rerun the driver with local-network permission.
 - Dev starts with the wrong Node or pnpm: the scheduled task must prepend the configured Node installation to `PATH` and run `pnpm.cmd run dev` from `apps/studio`, bypassing the root Turbo/Corepack re-entry.
 - The seeded target starts but only an onboarding window appears: its task is missing `SKIP_ONBOARDING=true`. `status` reports it as `devSeeded.validation.onboardingSkipped`.
-- The seeded target exits at once: its task sets `SKIP_ONBOARDING=true` without `INSTRUMENT_WORKSPACE` naming the seeded workspace (`<userDataDir>\workspace`). `status` reports it as `devSeeded.validation.workspacePinned`.
+- The seeded target exits at once: its task sets `SKIP_ONBOARDING=true` without `INSTRUMENT_TEST_COPY` naming `devSeeded.userDataDir`, so it has no workspace to open. `status` reports it as `devSeeded.validation.seededWorkspaceConfigured`.
 - Seeding fails: the seeder's own message comes back on the remote command's stderr. Run `seed` alone to read it without a start timeout in the way.
 - `start --target dev-seeded` reports the running instance holds another fixture: stop that target, then start it again with the fixture you want.
 - Main-process hot reload loses CDP with `bind() failed: Address already in use`: stop the configured dev target and start it again.

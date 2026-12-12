@@ -16,7 +16,7 @@ import {
   showHeldWindows,
 } from "@/electron-main/windows/on-screen";
 import { OS_CONVENTIONS, osOf } from "@/shared/os-conventions";
-import { APP_NAME } from "@instrument-org/shared";
+import { APP_FLAVOR, APP_NAME } from "@instrument-org/shared";
 import {
   type Chat,
   type ChatId,
@@ -53,6 +53,7 @@ import workingBlack2x from "../../../resources/menu-bar/working-black@2x.png?ass
 import workingWhite from "../../../resources/menu-bar/working-white.png?asset";
 import workingWhite2x from "../../../resources/menu-bar/working-white@2x.png?asset";
 
+import { trayGuidOf } from "./tray-guid";
 import { trayHostPresent, watchTrayHost } from "./tray-host";
 import {
   isTrayUp,
@@ -394,7 +395,11 @@ function makeIcon() {
   if (!following || !showsIcon() || (tray && !tray.isDestroyed())) {
     return;
   }
-  tray = new Tray(iconFor("idle"));
+  const guid = trayGuidOf(process.platform, APP_FLAVOR);
+  tray =
+    guid === undefined
+      ? new Tray(iconFor("idle"))
+      : new Tray(iconFor("idle"), guid);
   tray.setToolTip(app.getName());
   shownIcon = "idle";
   shownMenu = "";

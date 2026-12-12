@@ -76,7 +76,7 @@ export function ErrorDetails({ error }: { error: unknown }) {
           </pre>
           {errorInfo.cause != null && (
             <div className="mt-2 border-t border-border/40 pt-2">
-              <p className="mb-1 text-xs font-medium tracking-wide text-muted-foreground/70 uppercase">
+              <p className="mb-1 text-xs font-medium text-muted-foreground">
                 Caused by
               </p>
               <pre className="font-mono text-xs wrap-break-word whitespace-pre-wrap text-muted-foreground">

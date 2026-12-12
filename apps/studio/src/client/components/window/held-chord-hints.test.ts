@@ -193,6 +193,15 @@ describe("createModifierHold", () => {
     });
   });
 
+  // Off a Mac, Alt over a link is the start of an Alt-click, whose line the
+  // link's tooltip shows instead.
+  it("shows no group numbers for Alt held on an item an Alt-click opens outside", () => {
+    const keys = hold(false);
+    keys.keydown(key("Alt"), { isOnOutsideItem: true, isTyping: false });
+    vi.advanceTimersByTime(1000);
+    expect(seen).toEqual([]);
+  });
+
   it.each([
     { expected: "tabs", isMac: true, name: "Meta" },
     { expected: "groups", isMac: true, name: "Control" },

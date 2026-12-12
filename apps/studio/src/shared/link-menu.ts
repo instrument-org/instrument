@@ -79,7 +79,11 @@ export interface LinkSurface {
   hasTabs: boolean;
   /** Opens it where it is drawn: in the page it is on, or the surface's own place for it. */
   opensHere: boolean;
-  /** Hands it to the program the system opens it with: the default browser for a website, the mail app for an address. */
+  /**
+   * Hands it to the program the system opens it with: the default browser for
+   * a website, the mail app for an address, a file's default app and a
+   * folder's file manager where no Open With lists them all (`opensWith`).
+   */
   opensOutside: boolean;
   /** Adds a file to what is being written in the chat's reply box. */
   addsToChat?: boolean;
@@ -230,6 +234,17 @@ export function defaultBrowserLabel(label: string, name: string | undefined) {
   return name ? label.replace(DEFAULT_BROWSER, name) : label;
 }
 
+/** What the row that opens a file or folder in its own app calls that app before the menu names it. */
+const DEFAULT_APP = "Default App";
+
+/** That row's label, naming the app where the system says which it is: "Open in Numbers", "Open in Finder". */
+export function defaultAppLabel(
+  label: string,
+  name: null | string | undefined,
+) {
+  return name ? label.replace(DEFAULT_APP, name) : label;
+}
+
 /**
  * The rows over a link of a kind on a surface, in order, in groups: opening
  * it (here, then the window's places), the default browser or the apps that
@@ -273,7 +288,9 @@ export function linkMenuRows(
       ? [{ id: "openBrowser", label: `${opens} in ${DEFAULT_BROWSER}` }]
       : isFile && surface.opensWith
         ? [{ id: "openWith", label: "Open With" }]
-        : [];
+        : isFile && surface.opensOutside
+          ? [{ id: "openWith", label: `${opens} in ${DEFAULT_APP}` }]
+          : [];
   const writing: LinkMenuRow[] =
     isFile && surface.addsToChat
       ? [{ id: "addToChat", label: "Add to Chat" }]

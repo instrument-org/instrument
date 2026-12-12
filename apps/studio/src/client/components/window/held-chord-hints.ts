@@ -96,6 +96,10 @@ function isGroupChord(event: HoldKey, isMac: boolean): boolean {
  * (`sidebarPeekAtom`): a "groups" hold whose key went somewhere that takes
  * no typing. A key whose landing is unknown, as one a browser page had,
  * counts as typing.
+ *
+ * Alt held with the pointer on an item an Alt-click opens outside the app
+ * (`isOnOutsideItem`) starts no hold: there it shows only that item's line
+ * (`OutsideHintTooltip`).
  */
 export function createModifierHold({
   delayMs = HOLD_DELAY_MS,
@@ -142,7 +146,10 @@ export function createModifierHold({
     },
     keydown: (
       event: HoldKey,
-      { isTyping = true }: { isTyping?: boolean } = {},
+      {
+        isOnOutsideItem = false,
+        isTyping = true,
+      }: { isOnOutsideItem?: boolean; isTyping?: boolean } = {},
     ) => {
       // The modifier's own repeat while it is still held alone.
       if (event.repeat && held?.key === event.key) {
@@ -153,7 +160,11 @@ export function createModifierHold({
       }
       reset();
       const hint = hintOfKey(event.key, isMac);
-      if (hint === undefined || !isAlone(event)) {
+      if (
+        hint === undefined ||
+        !isAlone(event) ||
+        (event.key === "Alt" && isOnOutsideItem)
+      ) {
         return;
       }
       held = { hint, key: event.key, peeks: hint === "groups" && !isTyping };
@@ -265,7 +276,12 @@ export function useHeldChordHints() {
     });
     windowHold = hold;
     const onKeyDown = (event: KeyboardEvent) => {
-      hold.keydown(event, { isTyping: isTypingInto(event.target) });
+      hold.keydown(event, {
+        isOnOutsideItem:
+          event.key === "Alt" &&
+          document.querySelector("[data-opens-outside]:hover") !== null,
+        isTyping: isTypingInto(event.target),
+      });
     };
     const onBlur = () => {
       hold.blur();

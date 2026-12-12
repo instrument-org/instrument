@@ -7,7 +7,10 @@ import {
 import { recordFileOpen } from "@/electron-main/browser-view/history-store";
 import { storeFileOpenNativeImage } from "@/electron-main/lib/app-protocol";
 import { computerFileBase as computerFileBaseUrl } from "@/electron-main/lib/computer-files";
-import { defaultBrowserName } from "@/electron-main/lib/default-browser";
+import {
+  defaultBrowserName,
+  defaultMailAppName,
+} from "@/electron-main/lib/default-browser";
 import { readLogTail, saveLogCopy } from "@/electron-main/lib/diagnostic-log";
 import { prepareFileDrag } from "@/electron-main/lib/file-drag";
 import {
@@ -187,11 +190,17 @@ const shareFiles = base
  * What the default browser is called, for the row of a link's menu that
  * opens a website there ("Open Link in Safari"), read as the menu opens, or
  * null where that browser is this app and the row would open the link back
- * here.
+ * here; and the mail app, for a mail link's ("Open in Mail"), null where the
+ * system names none.
  */
 const defaultBrowser = base
-  .output(z.object({ name: z.string().nullable() }))
-  .handler(() => ({ name: defaultBrowserName() }));
+  .output(
+    z.object({ mailApp: z.string().nullable(), name: z.string().nullable() }),
+  )
+  .handler(() => ({
+    mailApp: defaultMailAppName(),
+    name: defaultBrowserName(),
+  }));
 
 /** A path on this computer, which is how the renderer names every file it shows. */
 const HostPathSchema = z

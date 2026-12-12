@@ -30,7 +30,8 @@ import {
   shareFiles,
   showInFolder,
 } from "@/client/lib/show-in-files";
-import { commandKeyHeld, isMacOS } from "@/client/lib/utils";
+import { isAltAlone } from "@/client/lib/outside-hint";
+import { commandKeyHeld, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   instrumentAddressOf,
@@ -44,6 +45,7 @@ import {
   WINDOW_ID,
 } from "@instrument-org/workspace/client";
 import {
+  defaultAppLabel,
   defaultBrowserLabel,
   type LinkKind,
   linkKindOf,
@@ -102,8 +104,18 @@ const MIDDLE_BUTTON = 1;
 
 /** One place a target can be opened, as a row of a menu and the thing that row does. */
 export interface OpenDestination extends LinkMenuRow {
+  /** The click beside the row that does the same, in the menu's shortcut column. */
+  keys?: string;
+  /**
+   * The row that opens a file or folder in the app the system opens it with,
+   * which the menu names for that app as it opens, by where the file is on
+   * this computer.
+   */
+  opensInDefaultApp?: () => Promise<string>;
   /** The row that opens a website in the default browser, which the menu names for the browser as it opens. */
   opensInDefaultBrowser?: true;
+  /** The row that opens a mail link, which the menu names for the mail app as it opens. */
+  opensInMailApp?: true;
   run: () => void;
   /** Open in New Tab's tab waiting behind, as a Cmd-click or a middle click asks. */
   runBehind?: () => void;
@@ -111,7 +123,13 @@ export interface OpenDestination extends LinkMenuRow {
 
 /** What a row of the shared list does on a surface, for each row the surface can do. */
 export type RowRuns = Partial<
-  Record<LinkMenuRowId, Pick<OpenDestination, "run" | "runBehind">>
+  Record<
+    LinkMenuRowId,
+    Pick<
+      OpenDestination,
+      "opensInDefaultApp" | "opensInMailApp" | "run" | "runBehind"
+    >
+  >
 >;
 
 /**
@@ -146,9 +164,9 @@ export function destinationsOf(
 
 /**
  * Raises the destinations as the window's right-click menu, a line above
- * each group after the first. The default browser's row is named for the
- * browser the system has as the menu opens, and left out where that is this
- * app.
+ * each group after the first. The rows that leave the app are named for the
+ * app the system has as the menu opens: the default browser's, left out
+ * where that is this app; the mail app's; and a file's or folder's own app.
  */
 export function useShowOpenMenu() {
   const showMenu = useShowRightClickMenu();
@@ -157,47 +175,89 @@ export function useShowOpenMenu() {
     destinations: OpenDestination[],
   ) => {
     const at = { clientX: event.clientX, clientY: event.clientY };
-    const show = (browser: null | string | undefined) => {
-      const shown = destinations.flatMap((destination): OpenDestination[] => {
-        if (!destination.opensInDefaultBrowser) {
-          return [destination];
-        }
-        return browser === null
-          ? []
-          : [
-              {
-                ...destination,
-                label: defaultBrowserLabel(destination.label, browser),
-              },
-            ];
-      });
+    const show = (named: (OpenDestination | undefined)[]) => {
+      const shown = named.filter((destination) => destination !== undefined);
       showMenu(
         at,
         shown.flatMap((destination, index) => [
           ...(destination.startsGroup && index > 0
             ? [{ separator: true as const }]
             : []),
-          { label: destination.label, run: destination.run },
+          {
+            ...(destination.keys === undefined
+              ? {}
+              : { keys: destination.keys }),
+            label: destination.label,
+            run: destination.run,
+          },
         ]),
       );
     };
     if (
-      !destinations.some((destination) => destination.opensInDefaultBrowser)
+      !destinations.some(
+        (destination) =>
+          destination.opensInDefaultBrowser ||
+          destination.opensInMailApp ||
+          destination.opensInDefaultApp,
+      )
     ) {
-      show(undefined);
+      show(destinations);
       return;
     }
-    // Unnamed where the system cannot say, as the row reads before it is.
-    rpcClient.utils.defaultBrowser.call().then(
-      ({ name }) => {
-        show(name);
-      },
-      () => {
-        show(undefined);
-      },
+    const asksSystem = destinations.some(
+      (destination) =>
+        destination.opensInDefaultBrowser || destination.opensInMailApp,
     );
+    // Unnamed where the system cannot say, as the row reads before it is.
+    const system = asksSystem
+      ? rpcClient.utils.defaultBrowser.call().catch(() => undefined)
+      : Promise.resolve(undefined);
+    void Promise.all(
+      destinations.map(
+        async (destination): Promise<OpenDestination | undefined> => {
+          if (destination.opensInDefaultBrowser) {
+            const browser = (await system)?.name;
+            return browser === null
+              ? undefined
+              : {
+                  ...destination,
+                  label: defaultBrowserLabel(destination.label, browser),
+                };
+          }
+          if (destination.opensInMailApp) {
+            const mailApp = (await system)?.mailApp;
+            return mailApp
+              ? { ...destination, label: `Open in ${mailApp}` }
+              : destination;
+          }
+          if (destination.opensInDefaultApp) {
+            const app = await Promise.race([
+              destination
+                .opensInDefaultApp()
+                .then((filePath) =>
+                  rpcClient.utils.fileOpenTarget.call({ filePath }),
+                )
+                .catch(() => undefined),
+              // A lookup that has not answered by then leaves the row
+              // unnamed rather than holding the menu back.
+              new Promise<undefined>((resolve) => {
+                setTimeout(resolve, APP_LOOKUP_WAIT_MS);
+              }),
+            ]);
+            return {
+              ...destination,
+              label: defaultAppLabel(destination.label, app?.appName),
+            };
+          }
+          return destination;
+        },
+      ),
+    ).then(show);
   };
 }
+
+/** How long a menu waits for a file's app to be named before it comes up with the row unnamed. */
+const APP_LOOKUP_WAIT_MS = 400;
 
 /** How a surface asks for a target's gestures. */
 interface OpenAsked {
@@ -215,15 +275,27 @@ interface OpenAsked {
 export function useGesturesFor() {
   const destinationsFor = useDestinationsFor();
   const showOpenMenu = useShowOpenMenu();
+  const outsideOf = useOutsideOf();
   return (target: OpenTarget, options?: OpenAsked) => {
     const destinations = destinationsFor(target, options);
+    // The row that opens it outside the app, which an Option-click does as
+    // well, and says so beside it.
+    const outside = destinations.find(isOutsideRow);
+    const withClick = (rows: OpenDestination[]) =>
+      rows.map((destination) =>
+        isOutsideRow(destination)
+          ? { ...destination, keys: osConventions().altClick }
+          : destination,
+      );
     // A link's menu leaves out the plain Open its click does, where that
     // opens it in the app; a mail link's Open is the only way to open it.
     const menuOf = (rows: OpenDestination[]) =>
-      options?.isLink === true &&
-      (target.kind !== "page" || isWebPage(target.url))
-        ? rows.filter((destination) => destination.id !== "open")
-        : rows;
+      withClick(
+        options?.isLink === true &&
+          (target.kind !== "page" || isWebPage(target.url))
+          ? rows.filter((destination) => destination.id !== "open")
+          : rows,
+      );
     const menu = menuOf(destinations);
     // The surface's own place wherever it has one, and the OS browser only
     // where it has none.
@@ -243,6 +315,7 @@ export function useGesturesFor() {
       open: () => primary?.run(),
       openInFront: () => inFront?.run(),
       openInNewTab: () => separate?.run(),
+      ...(outside ? { openOutside: outside.run } : {}),
     });
     return {
       onAuxClick: clicks.onAuxClick,
@@ -274,7 +347,14 @@ export function useGesturesFor() {
           open,
           openInFront: () => inFront?.run(),
           openInNewTab: () => separate?.run(),
+          ...(outside ? { openOutside: outside.run } : {}),
         }),
+      /**
+       * The app an Option-click opens it in, for the line a tooltip adds
+       * while Option is held (`OutsideHint`); none where it has no way out
+       * of its own.
+       */
+      outsideApp: outside ? outsideOf(target)?.app : undefined,
       /** Open in New Tab's tab in front, as a Shift-click asks; the plain place where there is none. */
       inFront,
       primary,
@@ -311,21 +391,32 @@ export type ClickModifiers = {
 /** A mouse event, React's or the DOM's, as the gestures read it. */
 type ClickEvent = ClickModifiers & { button: number; preventDefault(): void };
 
+/** Whether the row opens its target outside the app, the row an Option-click does. */
+function isOutsideRow(destination: OpenDestination) {
+  return destination.id === "openBrowser" || destination.id === "openWith";
+}
+
 /**
  * The clicks every openable row and card answers the same way: a plain click
  * opens it where the surface says, a Cmd-click (Ctrl off macOS) or a middle
  * click opens it in a tab of its own behind the one up, the way a browser
  * opens a link, and a Shift-click, or either of those with Shift, in a tab of
  * its own in front (`openInFront`, the background tab where none is given).
+ * An Option-click (Alt off macOS) opens it outside the app where it has a
+ * way out (`openOutside`: a website in the default browser, a file in its
+ * own app, a folder in the file manager), and is a plain click where it has
+ * none.
  */
 export function openClickGestures({
   open,
   openInFront,
   openInNewTab,
+  openOutside,
 }: {
   open: () => void;
   openInFront?: () => void;
   openInNewTab: () => void;
+  openOutside?: () => void;
 }) {
   const inFront = openInFront ?? openInNewTab;
   return {
@@ -342,7 +433,9 @@ export function openClickGestures({
     onClick: (event: ClickModifiers) => {
       // Shift and a click, a browser's new window, is a new tab here: only
       // a menu's Open in New Tab Group makes a group.
-      if (wantsNewWindow(event)) {
+      if (openOutside && wantsOutside(event)) {
+        openOutside();
+      } else if (wantsNewWindow(event)) {
         inFront();
       } else if (wantsNewTab(event)) {
         (event.shiftKey ? inFront : openInNewTab)();
@@ -370,6 +463,15 @@ export function keepMiddleButtonFromScrolling(event: ClickEvent) {
  */
 export function wantsNewTab(event: { ctrlKey: boolean; metaKey: boolean }) {
   return commandKeyHeld(event);
+}
+
+/**
+ * Whether a click is asking to open what it is on outside the app: Option
+ * (Alt off macOS) and nothing else, so Option with another key keeps what
+ * that key asks.
+ */
+export function wantsOutside(event: ClickModifiers) {
+  return isAltAlone(event);
 }
 
 /**
@@ -604,6 +706,89 @@ function useTargetBookmarkRow() {
 }
 
 /**
+ * What a target opens in outside the app, as the line a tooltip adds while
+ * Option is held looks it up: the default browser for a website, and for a
+ * file or folder the app the system opens it with, found by where it is on
+ * this computer (`hostPath`, worked out when asked).
+ */
+export type OutsideApp =
+  | { hostPath: () => Promise<string>; isFolder: boolean; key: string }
+  | { url: string };
+
+/** A target's way out of the app: the app it opens in, and opening it there. */
+export interface OutsideWay {
+  app: OutsideApp;
+  run: () => void;
+}
+
+/**
+ * Where a file or folder a path names is on this computer, for what acts on
+ * it there: a path a known chat kept read against it, as Copy Path reads it,
+ * and refused where it names nothing here.
+ */
+async function hostPathOfTarget(target: Extract<OpenTarget, { kind: "path" }>) {
+  const hostPath = await copiedValue(target, target.path);
+  if (!isHostPath(hostPath)) {
+    throw new Error(`No file on this computer at ${target.path}`);
+  }
+  return hostPath.replace(/[\\/]$/, "");
+}
+
+/**
+ * A target's way out of the app (`OutsideWay`), which a menu's outside row
+ * and an Option-click both take: a website to the default browser, a file
+ * to its own app and a folder to the system's file manager. None for what
+ * already opens outside on a click (a mail link, another app's) or has no
+ * place outside the app (a chat, a tab, a setting).
+ */
+export function useOutsideOf() {
+  const openExternalLink = useOpenExternalLink();
+  return (
+    target: OpenTarget,
+    { addReferral = true }: { addReferral?: boolean } = {},
+  ): OutsideWay | undefined => {
+    if (target.kind === "page") {
+      const { url } = target;
+      return isWebPage(url)
+        ? {
+            app: { url },
+            run: () => {
+              openExternalLink(url, { addReferral });
+            },
+          }
+        : undefined;
+    }
+    if (target.kind !== "path") {
+      return undefined;
+    }
+    const hostPath = () => hostPathOfTarget(target);
+    return {
+      app: {
+        hostPath,
+        isFolder: isFolderPath(target.path),
+        key: `${target.chatId ?? ""}:${target.path}`,
+      },
+      run: () => {
+        hostPath().then(
+          (found) => {
+            // As `useOpenFile` opens one, asked without a query client, which
+            // not every surface drawing a link has.
+            rpcClient.utils.openPath
+              .call({ filepath: found })
+              .catch((error: unknown) => {
+                toast.error("Couldn’t open the file", { cause: error });
+              });
+          },
+          (error: unknown) => {
+            toast.error("Couldn’t find it on this computer", { cause: error });
+          },
+        );
+      },
+    };
+  };
+}
+
+/**
  * Everywhere this target can be opened from where it is drawn, in the order a
  * menu should list them, the first being what a plain click does.
  *
@@ -633,6 +818,7 @@ function useDestinationsFor(): (
   const from = useContext(GroupTabContext)?.id;
   const bookmarkRowOf = useTargetBookmarkRow();
   const fileRowRuns = useFileRowRuns();
+  const outsideOf = useOutsideOf();
 
   return (target, { addReferral = true, isLink = false, title } = {}) => {
     const copyable = copyableOf(target);
@@ -708,6 +894,9 @@ function useDestinationsFor(): (
           },
         };
         const kind = linkKindOf(url);
+        if (kind === "mail") {
+          runs.open.opensInMailApp = true;
+        }
         return rowsOf(kind === "mail" ? kind : "other", surface);
       }
       // The surface's own place for a page, or the default browser where
@@ -720,11 +909,10 @@ function useDestinationsFor(): (
           },
         };
       }
-      runs.openBrowser = {
-        run: () => {
-          openExternalLink(url, { addReferral });
-        },
-      };
+      const outside = outsideOf(target, { addReferral });
+      if (outside) {
+        runs.openBrowser = { run: outside.run };
+      }
       // The Mac's share menu, as a page's own ⋮ offers it.
       if (isMacOS()) {
         runs.share = {
@@ -756,15 +944,16 @@ function useDestinationsFor(): (
       const { path, place } = target;
       // What shows the file where it is, from where it is on this computer.
       const fileRows = fileRowRuns(
-        async () => {
-          const hostPath = await copiedValue(target, path);
-          if (!isHostPath(hostPath)) {
-            throw new Error(`No file on this computer at ${path}`);
-          }
-          return hostPath.replace(/[\\/]$/, "");
-        },
+        () => hostPathOfTarget(target),
         isFolderPath(path) ? "folder" : "file",
       );
+      const outside = outsideOf(target);
+      if (outside && "hostPath" in outside.app) {
+        runs.openWith = {
+          opensInDefaultApp: outside.app.hostPath,
+          run: outside.run,
+        };
+      }
       Object.assign(runs, {
         ...(fileRows.info ? { info: fileRows.info } : {}),
         ...(fileRows.preview ? { preview: fileRows.preview } : {}),

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   copiedLinkOf,
+  defaultAppLabel,
   defaultBrowserLabel,
   FILE_SURFACES,
   type LinkKind,
@@ -126,7 +127,7 @@ describe("linkMenuRows", () => {
       "a file's link in a document",
       "file",
       DOCUMENT,
-      "Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group, | Add Link to Bookmarks…, Copy Path",
+      "Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group, | Open Link in Default App, | Add Link to Bookmarks…, Copy Path",
     ],
     [
       "a website's link in a document",
@@ -252,6 +253,16 @@ describe("defaultBrowserLabel", () => {
     ["Open Link in Default Browser", undefined, "Open Link in Default Browser"],
   ])("names %s for %s", (label, name, named) => {
     expect(defaultBrowserLabel(label, name)).toBe(named);
+  });
+});
+
+describe("defaultAppLabel", () => {
+  it.each<[string, null | string, string]>([
+    ["Open in Default App", "Numbers", "Open in Numbers"],
+    ["Open in Default App", "Finder", "Open in Finder"],
+    ["Open in Default App", null, "Open in Default App"],
+  ])("names %s for %s", (label, name, named) => {
+    expect(defaultAppLabel(label, name)).toBe(named);
   });
 });
 

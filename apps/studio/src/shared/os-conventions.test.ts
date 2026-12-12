@@ -18,6 +18,7 @@ describe("OS_CONVENTIONS", () => {
         "linux": {
           "adminPasteLine": "Command copied. Paste it in a terminal, then choose Done.",
           "adminPromptWait": "Waiting for the system",
+          "altClick": "Alt+Click",
           "appFiles": ".config and .local/share",
           "appIconAlert": "The window asks for your attention when a chat asks you something while you’re in another app.",
           "appIconBadge": null,
@@ -71,6 +72,7 @@ describe("OS_CONVENTIONS", () => {
         "mac": {
           "adminPasteLine": "Command copied. Paste it in Terminal, then choose Done.",
           "adminPromptWait": "Waiting for your password in macOS",
+          "altClick": "⌥ Click",
           "appFiles": "Library",
           "appIconAlert": "The Dock icon bounces when a chat asks you something while you’re in another app.",
           "appIconBadge": "The Dock icon shows how many chats are waiting for your answer.",
@@ -136,6 +138,7 @@ describe("OS_CONVENTIONS", () => {
         "windows": {
           "adminPasteLine": "Command copied. Paste it in PowerShell as administrator, then choose Done.",
           "adminPromptWait": "Waiting for Windows",
+          "altClick": "Alt+Click",
           "appFiles": "AppData",
           "appIconAlert": "The taskbar button flashes when a chat asks you something while you’re in another app.",
           "appIconBadge": "A dot shows on the taskbar button while a chat is waiting for your answer.",

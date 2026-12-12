@@ -23,8 +23,8 @@ const hostPaths = vi.fn(
     Object.fromEntries(
       filePaths.map((filePath) => [
         filePath,
-        filePath === "workspace:/Notes/plan.md"
-          ? "/Users/sam/Instrument/Notes/plan.md"
+        filePath.startsWith("workspace:/Notes")
+          ? filePath.replace("workspace:/", "/Users/sam/Instrument/")
           : null,
       ]),
     ),
@@ -37,19 +37,34 @@ const { toastError, toastSaid } = vi.hoisted(() => ({
 vi.mock("@/client/lib/toast", () => ({
   toast: Object.assign(toastSaid, { error: toastError }),
 }));
-const { defaultBrowser } = vi.hoisted(() => ({
-  defaultBrowser: vi.fn(() =>
-    Promise.resolve<{ name: null | string }>({ name: "Safari" }),
-  ),
-}));
+const { defaultBrowser, fileOpenTarget, openExternal, openOnComputer } =
+  vi.hoisted(() => ({
+    defaultBrowser: vi.fn(() =>
+      Promise.resolve<{ mailApp: null | string; name: null | string }>({
+        mailApp: "Mail",
+        name: "Safari",
+      }),
+    ),
+    fileOpenTarget: vi.fn(({ filePath }: { filePath: string }) =>
+      Promise.resolve({
+        appName: filePath.endsWith(".csv") ? "Numbers" : "Finder",
+      }),
+    ),
+    openExternal: vi.fn(),
+    openOnComputer: vi.fn(() => Promise.resolve()),
+  }));
 
-// Nothing here opens a link.
+// Nothing here opens a link; what would is noted.
 vi.mock("@/client/hooks/use-open-external-link", () => ({
-  useOpenExternalLink: () => () => undefined,
+  useOpenExternalLink: () => openExternal,
 }));
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
-    utils: { defaultBrowser: { call: defaultBrowser } },
+    utils: {
+      defaultBrowser: { call: defaultBrowser },
+      fileOpenTarget: { call: fileOpenTarget },
+      openPath: { call: openOnComputer },
+    },
     workspace: {
       chats: {
         files: {
@@ -154,6 +169,36 @@ describe("a click on a link", () => {
   // Only a menu's Open in New Tab Group makes a group, so Shift, a
   // browser's new window, is a new tab too.
   it.each([
+    [{ altKey: true }, "outside"],
+    [{ altKey: true, shiftKey: true }, "here"],
+    [{ altKey: true, ctrlKey: true, metaKey: true }, "behind"],
+  ] as const)("reads Option and %o as %s", (keys, where) => {
+    const opened: string[] = [];
+    openClickGestures({
+      open: () => opened.push("here"),
+      openInNewTab: () => opened.push("behind"),
+      openOutside: () => opened.push("outside"),
+    }).onClick({
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+      ...keys,
+    });
+    expect(opened).toEqual([where]);
+  });
+
+  it("takes Option and a click as a plain click with no way out", () => {
+    const open = vi.fn();
+    openClickGestures({ open, openInNewTab: vi.fn() }).onClick({
+      altKey: true,
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: false,
+    });
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
     { expected: [1, 0], keys: {}, name: "plain, here" },
     { expected: [0, 1], keys: { meta: true }, name: "Command, a tab" },
     { expected: [0, 1], keys: { shift: true }, name: "Shift, a tab" },
@@ -221,6 +266,8 @@ describe("a link's menu in a window with tabs", () => {
   afterEach(() => {
     store.set(rightClickMenuAtom, null);
     defaultBrowser.mockClear();
+    openExternal.mockClear();
+    openOnComputer.mockClear();
     openPage.mockClear();
     openPath.mockClear();
     openScreen.mockClear();
@@ -239,6 +286,8 @@ describe("a link's menu in a window with tabs", () => {
       "Open in Split",
       "Open in New Tab Group",
       ...(target.kind === "page" ? ["Open in Default Browser"] : []),
+      // A file or folder goes outside the app to the app that opens it.
+      ...(target.kind === "path" ? ["Open in Default App"] : []),
       // A file shows where it is from wherever a link to it is: over the
       // window, at its corner, in the file manager (this window has no
       // Files of its own), and in the Mac's share menu.
@@ -434,7 +483,7 @@ describe("a link's menu in a window with tabs", () => {
   // Where Instrument is the default browser, the row would open the link
   // back here.
   it("leaves the default browser's row out where it is this app", async () => {
-    defaultBrowser.mockResolvedValueOnce({ name: null });
+    defaultBrowser.mockResolvedValueOnce({ mailApp: null, name: null });
     menuOf(
       { kind: "page", url: "https://example.com/" },
       { isLink: true },
@@ -452,6 +501,123 @@ describe("a link's menu in a window with tabs", () => {
       "Copy Link",
       "Share…",
     ]);
+  });
+
+  const optionClick = {
+    altKey: true,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault: vi.fn(),
+    shiftKey: false,
+  } as unknown as React.MouseEvent;
+
+  // Outside the app is where the system would open it: a website in the
+  // default browser, a file in its own app, a folder in the file manager.
+  it.each([
+    { kind: "page", url: "https://example.com/" },
+    { chatId, kind: "path", path: "workspace:/Notes/plan.md" },
+    { chatId, kind: "path", path: "workspace:/Notes/" },
+  ] as const)(
+    "opens a $kind outside the app on an Option-click",
+    async (target) => {
+      menuOf(target, { isLink: true }).onClick(optionClick);
+      if (target.kind === "page") {
+        expect(openExternal).toHaveBeenCalledWith(target.url, {
+          addReferral: true,
+        });
+      } else {
+        await waitFor(
+          () => {
+            expect(openOnComputer).toHaveBeenCalledTimes(1);
+          },
+          { interval: 1 },
+        );
+      }
+      expect(surfaceOpen).not.toHaveBeenCalled();
+      expect(openOnComputer.mock.calls).toEqual(
+        target.kind === "path"
+          ? [
+              [
+                {
+                  filepath: target.path
+                    .replace("workspace:/", "/Users/sam/Instrument/")
+                    .replace(/\/$/, ""),
+                },
+              ],
+            ]
+          : [],
+      );
+    },
+  );
+
+  // A chat, a setting or a tab group has nowhere outside the app to open,
+  // and a mail link opens outside on any click.
+  it.each([
+    { href: "/chat-list", kind: "screen" },
+    { kind: "page", url: "mailto:sam@example.com" },
+  ] as const)("takes an Option-click on a $kind as a plain click", (target) => {
+    menuOf(target, { isLink: true }).onClick(optionClick);
+    if (target.kind === "screen") {
+      expect(openScreen).toHaveBeenCalledWith(target.href);
+    } else {
+      expect(openExternal).toHaveBeenCalledWith(target.url, {
+        addReferral: true,
+      });
+    }
+  });
+
+  it("keeps a new tab for Option with the command key", () => {
+    menuOf({ kind: "page", url: "https://example.com/" }).onClick({
+      ...optionClick,
+      ctrlKey: true,
+      metaKey: true,
+    } as unknown as React.MouseEvent);
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(openPage).toHaveBeenCalledWith("https://example.com/", {
+      from: { kind: "tab", tab: "tab-left" },
+      gesture: "background",
+    });
+  });
+
+  /** The right-click menu's rows as it was last raised, each with the click beside it. */
+  const menuRowsWithKeys = () =>
+    store
+      .get(rightClickMenuAtom)
+      ?.rows.flatMap((row) =>
+        "separator" in row
+          ? []
+          : [row.keys === undefined ? row.label : `${row.label} [${row.keys}]`],
+      );
+
+  // The outside row, named for the app as the menu opens, is the one row
+  // that says an Option-click does the same; a mail link's opens outside
+  // on any click, so it says nothing.
+  it.each([
+    [
+      { kind: "page", url: "https://example.com/" },
+      "Open Link in Safari [⌥ Click]",
+    ],
+    [
+      { chatId, kind: "path", path: "workspace:/Notes/plan.csv" },
+      "Open in Numbers [⌥ Click]",
+    ],
+    [
+      { chatId, kind: "path", path: "workspace:/Notes/" },
+      "Open in Finder [⌥ Click]",
+    ],
+    [{ kind: "page", url: "mailto:sam@example.com" }, "Open in Mail"],
+  ] as const)("names the way out of a %o", async (target, row) => {
+    menuOf(target, { isLink: target.kind === "page" }).onContextMenu(
+      rightClick,
+    );
+    await waitFor(() => {
+      expect(menuRowsWithKeys()).toBeDefined();
+    });
+    expect(
+      menuRowsWithKeys()?.filter((each) =>
+        /^Open(?: Link)? in (?!New |Split)/.test(each),
+      ),
+    ).toEqual([row]);
   });
 
   // A reply's link passes no name of its own, so its bookmark is named by

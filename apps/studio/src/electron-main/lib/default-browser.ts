@@ -16,6 +16,17 @@ export function defaultBrowserName(): null | string {
   return name === app.getName() ? null : name;
 }
 
+/**
+ * The name of the app the system has for `mailto:` ("Mail"), or null where
+ * it names none, for the row of a mail link's menu that opens it there.
+ */
+export function defaultMailAppName(): null | string {
+  const name = app
+    .getApplicationNameForProtocol("mailto:")
+    .replace(/\.(app|exe)$/i, "");
+  return name === "" ? null : name;
+}
+
 /** What the row that opens a website in the default browser says, naming it ("Open Link in Safari"), or nothing where it is this app. */
 function defaultBrowserRowLabel(label: string): string | undefined {
   const name = defaultBrowserName();

@@ -1,15 +1,16 @@
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
 } from "@/client/components/ui/dropdown-menu";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { atom, useAtom, useSetAtom } from "jotai";
 
 import { TabMenuAtPoint } from "./tab-menu-items";
 
-/** One row of a right-click menu, or the line between two groups of them. */
+/** One row of a right-click menu, with the keys or click beside it that do the same, or the line between two groups of them. */
 export type RightClickMenuRow =
-  | { label: string; run: () => void }
+  | { keys?: string; label: string; run: () => void }
   | { separator: true };
 
 /** The right-click menu up in this window: where it was asked for, on screen, its rows, and what had the keyboard then. */
@@ -76,6 +77,9 @@ export function RightClickMenu() {
             }}
           >
             {row.label}
+            {row.keys && (
+              <DropdownMenuShortcut>{row.keys}</DropdownMenuShortcut>
+            )}
           </DropdownMenuItem>
         ),
       )}

@@ -34,6 +34,11 @@ type CommandChord = { alt: boolean; key: string; shift: boolean };
 
 export interface OsConventions {
   /**
+   * A click with the Option or Alt key held alone, as a menu row's shortcut
+   * column writes it: what opens a link or a file outside the app.
+   */
+  altClick: string;
+  /**
    * What an admin card says once I'll run it myself copied its command: where
    * to paste it, which is somewhere it runs as an administrator.
    */
@@ -145,6 +150,7 @@ export interface OsConventions {
 
 export const OS_CONVENTIONS = {
   linux: {
+    altClick: "Alt+Click",
     appIconAlert:
       "The window asks for your attention when a chat asks you something while you’re in another app.",
     appIconBadge: null,
@@ -195,6 +201,7 @@ export const OS_CONVENTIONS = {
     trash: "Trash",
   },
   mac: {
+    altClick: "⌥ Click",
     appIconAlert:
       "The Dock icon bounces when a chat asks you something while you’re in another app.",
     appIconBadge:
@@ -239,6 +246,7 @@ export const OS_CONVENTIONS = {
     trash: "Trash",
   },
   windows: {
+    altClick: "Alt+Click",
     appIconAlert:
       "The taskbar button flashes when a chat asks you something while you’re in another app.",
     appIconBadge:

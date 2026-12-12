@@ -38,7 +38,7 @@ const HOURLY: Schedule = {
 /** A time on Dec 7 in New York (UTC-5), as epoch ms. */
 const at = (time: string) => Date.parse(`2026-12-07T${time}-05:00`);
 
-const iso = (ms: number) => new Date(ms).toISOString();
+const iso = (time: number) => new Date(time).toISOString();
 
 function harness({
   chats = [{ chatId: NEWS, schedule: HOURLY, setAt: at("00:00:00") }],

@@ -139,7 +139,7 @@ export function createScheduler(deps: SchedulerDeps) {
 
   const wait = (delay: number) =>
     new Promise<void>((resolve) => {
-      setTimeout(resolve, delay).unref?.();
+      setTimeout(resolve, delay).unref();
     });
 
   function arm() {
@@ -164,7 +164,7 @@ export function createScheduler(deps: SchedulerDeps) {
       },
       Math.max(0, Math.min(MAX_TIMER_MS, soonest - now)),
     );
-    timer.unref?.();
+    timer.unref();
   }
 
   function skip(chat: Timed, times: number[]) {

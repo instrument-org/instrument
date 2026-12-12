@@ -370,6 +370,23 @@ const restoreTimers = new Map<BrowserTargetId, ReturnType<typeof setTimeout>>();
 // again after the person has zoomed it themselves.
 const shownOnce = new Set<BrowserTargetId>();
 
+// `shownOnce` and `agentLayouts` belong to the tab rather than to one mounting
+// of its guest, so they outlive a guest put away while its tab stays in the
+// window (a discard, a crash remount), and are forgotten once the tab has left
+// the window (`pagePanes`) and its guest is gone. A viewport the agent asked
+// for before its guest mounts keeps its layout until main takes it back.
+function forgetAgentLayoutUnlessHeld(targetId: BrowserTargetId) {
+  if (
+    pool.has(targetId) ||
+    pagePanes.has(targetId) ||
+    desiredSurfaces.has(targetId)
+  ) {
+    return;
+  }
+  agentLayouts.delete(targetId);
+  shownOnce.delete(targetId);
+}
+
 // Ids of targets whose guest has attached, mirrored from the desired-targets
 // stream so the UI can show the live guest vs a placeholder without a second
 // polled endpoint, and whose element here is ready to drive (see
@@ -1195,9 +1212,13 @@ function disposeWebview(targetId: BrowserTargetId) {
   clearTimeout(restoreTimers.get(targetId));
   restoreTimers.delete(targetId);
   layeredPages.delete(targetId);
+  // The zoom was this guest's own; the next one is zoomed again from the
+  // layout. A layout until hidden ends with the guest out of sight.
   agentZooms.delete(targetId);
-  agentLayouts.delete(targetId);
-  shownOnce.delete(targetId);
+  if (agentLayouts.get(targetId)?.untilHidden === true) {
+    agentLayouts.delete(targetId);
+  }
+  forgetAgentLayoutUnlessHeld(targetId);
   if (pooled.lastReportedShown === true) {
     notifyShown();
   }
@@ -1630,6 +1651,9 @@ export function setPagePanes(panes: ReadonlyMap<BrowserTargetId, string>) {
       const { height, width } = pooled.lastVisibleBounds;
       paneSizes.set(pane, { height, width });
     }
+  }
+  for (const targetId of new Set([...agentLayouts.keys(), ...shownOnce])) {
+    forgetAgentLayoutUnlessHeld(targetId);
   }
   const standing = new Set(panes.values());
   for (const pane of paneSizes.keys()) {

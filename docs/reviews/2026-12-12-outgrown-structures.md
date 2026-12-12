@@ -45,7 +45,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### G. An agent page's zoom is five structures that die with the guest
 
-- Status: open
+- Status: fixed
 - Where: [browser-pool.ts:340](/apps/studio/src/client/lib/browser-pool.ts#L340), [browser-pool.ts:1200](/apps/studio/src/client/lib/browser-pool.ts#L1200), [browser-pool.ts:1743](/apps/studio/src/client/lib/browser-pool.ts#L1743)
 - What: "the person zoomed this page" is `shownOnce` having the target while `agentLayouts` does not. `disposeWebview` clears both, so after a discard, a move to another window or a crash remount, the first desktop-width slot zooms the agent's page out again over the person's own zoom.
 

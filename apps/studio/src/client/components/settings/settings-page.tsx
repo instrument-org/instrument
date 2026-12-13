@@ -57,8 +57,8 @@ const MATCH_CLASS = "rounded-xs bg-brand-500/35 font-semibold text-foreground";
 /** How long a jump waits for its row to be drawn before giving up on it. */
 const FLASH_WAIT_MS = 2000;
 
-/** The sidebar's width and its rail's, in layout px: `w-44` and `w-12`. */
-const NAV_LIST_PX = 176;
+/** The sidebar's width and its rail's, in layout px: `w-60` and `w-12`. */
+const NAV_LIST_PX = 240;
 const NAV_RAIL_PX = 48;
 
 interface NavItem {
@@ -302,7 +302,7 @@ export function SettingsPage({
           ) : (
             <nav
               aria-label="Settings"
-              className="flex w-44 shrink-0 flex-col gap-2 overflow-y-auto scroll-fade-y px-3 py-3"
+              className="flex w-60 shrink-0 flex-col gap-2 overflow-y-auto scroll-fade-y px-3 py-3"
             >
               {searchField}
               {isSearching ? (

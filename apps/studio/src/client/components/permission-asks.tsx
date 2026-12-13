@@ -305,7 +305,7 @@ function PermissionAskCard({
     },
     pending: pending?.decision === decision && pending.home !== true,
   });
-  // The box beside the answers: on a folder or app card it keeps either
+  // The box beside the answers: on a folder, app or location card it keeps either
   // answer for every chat, and on a card for one file directly in the home
   // folder it widens a yes to the whole home folder, for a person tired of
   // being asked file by file. Left off a folder of sign-ins, so nobody keeps
@@ -315,7 +315,9 @@ function PermissionAskCard({
     ? undefined
     : ask.file
       ? "Allow the whole home folder"
-      : "Remember for every chat";
+      : ask.kind === "location"
+        ? "Don’t ask again"
+        : "Remember for every chat";
   const keep = box !== undefined && boxChecked;
   const allow = {
     disabled: false,

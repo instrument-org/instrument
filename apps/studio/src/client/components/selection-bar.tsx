@@ -47,7 +47,9 @@ export function SelectionBar({
           Clear
         </Button>
         <Button
-          className="text-destructive"
+          // Dark mode sets the default button's words and their hover color of
+          // its own, so the red is set for both.
+          className="text-destructive dark:text-destructive dark:not-disabled:hover:text-destructive"
           disabled={isActing}
           onClick={onAct}
           size="sm"

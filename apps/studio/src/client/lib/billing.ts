@@ -845,25 +845,6 @@ export function autoIncludedLine(status: Status | undefined) {
     : "Included with your plan";
 }
 
-/**
- * What setup's model step says of Instrument's models: that the free trial
- * or the plan includes them, in words true of either before the status is
- * read, and nothing for an account with neither.
- */
-export function ourModelsIncludedLine(status: Status | undefined) {
-  if (status === undefined) {
-    return "All of these are included.";
-  }
-  switch (status.account.tier) {
-    case "trial":
-      return "Your free trial includes all of these.";
-    case "paid":
-      return "Your plan includes all of these.";
-    default:
-      return undefined;
-  }
-}
-
 /** How long a dismissed note about something Instrument offers stays away. */
 export const NOTE_DISMISSED_FOR_MS = 7 * 86_400_000;
 

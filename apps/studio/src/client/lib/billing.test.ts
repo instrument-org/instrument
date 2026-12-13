@@ -15,7 +15,6 @@ import {
   nextStepFor,
   NOTE_DISMISSED_FOR_MS,
   offersTrial,
-  ourModelsIncludedLine,
   refusalNotice,
   stopLineText,
   usageWarning,
@@ -810,24 +809,6 @@ describe("autoIncludedLine", () => {
         "Included with your plan",
         undefined,
         undefined,
-      ]
-    `);
-  });
-});
-
-describe("ourModelsIncludedLine", () => {
-  it("names the trial or the plan, and words true of both before the status is read", () => {
-    expect([
-      ourModelsIncludedLine(trialActive),
-      ourModelsIncludedLine(onPlan()),
-      ourModelsIncludedLine(onFree()),
-      ourModelsIncludedLine(undefined),
-    ]).toMatchInlineSnapshot(`
-      [
-        "Your free trial includes all of these.",
-        "Your plan includes all of these.",
-        undefined,
-        "All of these are included.",
       ]
     `);
   });

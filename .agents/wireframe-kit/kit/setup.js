@@ -236,7 +236,7 @@ const setupModelRow = ([name, mark, sub = "", tag = ""], picked = false) =>
 const setupModel = ({
   plan = "ChatGPT",
   mark = "openai",
-  sub = "ChatGPT is connected. New chats use the one you pick, and you can change it any time.",
+  sub = "ChatGPT is connected. New chats start with your default model. You can change it any time.",
   models = [
     ["GPT-5.2", "openai", "", "Recommended"],
     ["GPT-5.2 Thinking", "openai"],
@@ -248,7 +248,7 @@ const setupModel = ({
   setupWin({
     body: setupPage({
       hero: plan ? brandTile(mark) : "",
-      title: plan ? `Pick your main ${plan} model` : "Pick your main model",
+      title: plan ? `Choose a default ${plan} model` : "Choose a default model",
       sub,
       body: `<div class="mt-7 flex w-140 max-w-full flex-col rounded-2xl border border-border bg-card p-2">${models
         .map((m, i) => `${i ? `<div class="ml-13 h-px ${i === pick || i - 1 === pick ? "" : "bg-gray-100"}"></div>` : ""}${setupModelRow(m, i === pick)}`)

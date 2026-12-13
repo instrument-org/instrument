@@ -1,5 +1,3 @@
-import { useBillingStatus } from "@/client/hooks/use-billing-status";
-import { ourModelsIncludedLine } from "@/client/lib/billing";
 import { noResultsFor } from "@/client/lib/no-results";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { ModelMakerIcon } from "@/client/components/model-maker-icon";
@@ -43,9 +41,10 @@ import { SubscriptionMark } from "./choose-ai";
 /** How long the list may load before Continue becomes a skip. */
 const SLOW_LIST_MS = 10_000;
 
-const LATER = "New chats use the one you pick, and you can change it any time.";
+const LATER =
+  "New chats start with your default model. You can change it any time.";
 
-export const MAIN_MODEL_TITLE = "Pick your main model";
+export const MAIN_MODEL_TITLE = "Choose a default model";
 
 /**
  * The main model (frames 04, 28 and 29): every model the connections list,
@@ -86,7 +85,9 @@ export function ModelStep({ onBack, onContinue }: SetupStepProps) {
       }
       subtitle={choice.subtitle}
       title={
-        plan ? `Pick your main ${CONNECT_NAMES[plan]} model` : MAIN_MODEL_TITLE
+        plan
+          ? `Choose a default ${CONNECT_NAMES[plan]} model`
+          : MAIN_MODEL_TITLE
       }
     >
       <MainModelList choice={choice} className="mt-7" />
@@ -147,17 +148,11 @@ export function useMainModelChoice(connection?: LastConnection) {
 
   const connections = connectionsOf(models);
   const [only] = connections;
-  const { data: billing } = useBillingStatus();
-  const included = ourModelsIncludedLine(billing);
   const subtitle = current
     ? `Pick another to switch. ${LATER}`
-    : connections.length === 1 && only?.isOurs
-      ? included
-        ? `${included} ${LATER}`
-        : LATER
-      : connections.length === 1 && only
-        ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
-        : LATER;
+    : connections.length === 1 && only && !only.isOurs
+      ? `${only.name} is connected${isShort ? "" : `, with ${String(models.length)} models ready`}. ${LATER}`
+      : LATER;
   const switchingTo =
     current && chosen !== current.uri
       ? models.find((candidate) => candidate.uri === chosen)

@@ -304,6 +304,24 @@ describe("an address arriving from outside the tab", () => {
       ["a folder with a layout of its own", { path: "Music/", root: "~" }],
       ["a file", { file: "/Users/sam/notes.md", path: "", root: "~" }],
       ["a step", DOCS],
+      [
+        "a folder selected in the folder named, in the columns",
+        {
+          path: "Documents/",
+          root: "~",
+          select: "Documents/Old/",
+          view: "columns",
+        },
+      ],
+      [
+        "a folder selected in the folder named, in the list",
+        {
+          path: "Documents/",
+          root: "~",
+          select: "Documents/Old/",
+          view: "list",
+        },
+      ],
     ];
     expect(
       arrivals.map(
@@ -315,6 +333,8 @@ describe("an address arriving from outside the tab", () => {
         "a folder with a layout of its own: path=Music/ root=~ view=list",
         "a file: file=/Users/sam/notes.md path= root=~ view=table",
         "a step: path=Documents/ query=report root=~ select=Documents/report.pdf view=icons",
+        "a folder selected in the folder named, in the columns: path=Documents/Old/ root=~ select=Documents/Old/ view=columns",
+        "a folder selected in the folder named, in the list: path=Documents/ root=~ select=Documents/Old/ view=list",
       ]
     `);
   });

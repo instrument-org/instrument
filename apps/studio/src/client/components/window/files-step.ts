@@ -54,14 +54,22 @@ export function arrivalView(
 /**
  * An address as it comes in from outside the tab (a place, a new tab, a
  * typed or linked address, a step an earlier build wrote) made a step: one
- * with no layout takes the one its folder arrives in. Walking never needs
- * this, since every walk keeps the step's layout.
+ * with no layout takes the one its folder arrives in. In the columns, a
+ * folder it selects in the folder it names stands in that folder, as
+ * selecting it there would, so its contents show in the next column. Walking
+ * never needs this, since every walk keeps the step's layout.
  */
 export function settleArrival(
   step: FilesStep,
   viewOf: (root: string, path: string) => FileSystemView,
 ): SettledStep {
-  return { ...step, view: step.view ?? viewOf(step.root, step.path) };
+  const view = step.view ?? viewOf(step.root, step.path);
+  const { select } = step;
+  return view === "columns" &&
+    select?.endsWith("/") &&
+    parentPrefix(select) === step.path
+    ? { ...step, path: select, view }
+    : { ...step, view };
 }
 
 /** What the person did to the Files tab, as a change to where it stands. */

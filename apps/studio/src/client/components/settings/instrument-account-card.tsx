@@ -5,6 +5,7 @@ import {
   SettingsRow,
   SettingsRowLogo,
 } from "@/client/components/settings/settings-layout";
+import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { useOfferCopy } from "@/client/hooks/use-offer-copy";
@@ -76,11 +77,7 @@ export function InstrumentAccountCard() {
   );
 }
 
-/**
- * The plan's name beside Instrument's: a pale teal chip lit along its top
- * edge, its word in dark teal, and in dark mode a muted teal fill under
- * light words.
- */
+/** The plan's name beside Instrument's, as a small brand badge. */
 function PlanChip() {
   const { data: status } = useBillingStatus();
   const name =
@@ -90,8 +87,11 @@ function PlanChip() {
     return null;
   }
   return (
-    <span className="inline-flex h-4.5 shrink-0 items-center rounded-md bg-linear-to-b from-[#e9f3f0] to-[#d3e6e0] px-1.5 text-[11px] leading-none font-semibold tracking-[0.01em] text-brand-700 shadow-[inset_0_1px_0_rgb(255_255_255/0.8),inset_0_0_0_0.5px_rgb(14_120_105/0.28),0_0.5px_1px_rgb(10_74_66/0.12)] dark:from-brand-500/40 dark:to-brand-500/30 dark:text-brand-100 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08),inset_0_0_0_0.5px_rgb(108_168_156/0.4)]">
+    <Badge
+      className="h-4.5 rounded-md border-0 px-1.5 py-0 text-[11px] leading-none font-semibold tracking-[0.01em]"
+      variant="brand"
+    >
       {name}
-    </span>
+    </Badge>
   );
 }

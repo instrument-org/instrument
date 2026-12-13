@@ -10,6 +10,10 @@ const badgeVariants = tv({
   },
   variants: {
     variant: {
+      // A pale teal fill lit along its top edge, its word in dark teal, and
+      // in dark mode a muted teal fill under light words.
+      brand:
+        "border-transparent bg-linear-to-b from-brand-500/9 to-brand-500/18 text-brand-700 shadow-[inset_0_1px_0_rgb(255_255_255/0.8),inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-brand-500)_28%,transparent),0_0.5px_1px_color-mix(in_srgb,var(--color-brand-700)_12%,transparent)] dark:from-brand-500/40 dark:to-brand-500/30 dark:text-brand-100 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.08),inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-brand-300)_40%,transparent)]",
       destructive:
         "border-transparent bg-error-500 text-white focus-visible:outline-error-500/20 dark:bg-error-500/60 dark:focus-visible:outline-error-500/40 [a&]:hover:bg-error-500/90",
       outline:

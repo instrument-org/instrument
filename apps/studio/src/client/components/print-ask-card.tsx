@@ -183,6 +183,11 @@ export function PrintAskCard({
   const cancel = useMutation(
     rpcClient.workspace.printing.cancel.mutationOptions({ onError }),
   );
+  // What a card waiting on another computer offers in place of the answers,
+  // since that computer may never come back to take one.
+  const dismiss = useMutation(
+    rpcClient.workspace.permissions.dismiss.mutationOptions({ onError }),
+  );
   const options = useMutation({
     mutationFn: async () => {
       const { path } = await rpcClient.workspace.printing.pdf.call({
@@ -445,21 +450,35 @@ export function PrintAskCard({
             >
               Print
             </Button>
-            <Button
-              className="text-muted-foreground"
-              disabled={!ask.here || busy}
-              onClick={() => {
-                answer.mutate({
-                  askId: ask.id,
-                  decision: "declined",
-                  id: chatId,
-                });
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              Don’t print
-            </Button>
+            {ask.here ? (
+              <Button
+                className="text-muted-foreground"
+                disabled={busy}
+                onClick={() => {
+                  answer.mutate({
+                    askId: ask.id,
+                    decision: "declined",
+                    id: chatId,
+                  });
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                Don’t print
+              </Button>
+            ) : (
+              <Button
+                className="text-muted-foreground"
+                disabled={dismiss.isPending}
+                onClick={() => {
+                  dismiss.mutate({ askId: ask.id, id: chatId });
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                Dismiss
+              </Button>
+            )}
             {ask.here ? (
               <Button
                 className="ml-auto"

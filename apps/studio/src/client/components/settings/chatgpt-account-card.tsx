@@ -1,6 +1,9 @@
 import { Button } from "@/client/components/ui/button";
 import { settingAnchor } from "@/client/components/settings/settings-index";
-import { PlanAccountsCard } from "@/client/components/settings/plan-accounts-card";
+import {
+  PlanAccountsCard,
+  SignedOut,
+} from "@/client/components/settings/plan-accounts-card";
 import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
@@ -19,13 +22,12 @@ export function ChatGPTAccountCard() {
     rpcClient.chatgptAccount.signOut.mutationOptions(),
   );
   const accounts = status?.accounts ?? [];
-  const manageUsage = (size?: "sm") => (
+  const manageUsage = (
     <Button
       onClick={() => {
         openUsage();
       }}
-      size={size}
-      variant="outline"
+      size="sm"
     >
       Manage usage
     </Button>
@@ -40,13 +42,18 @@ export function ChatGPTAccountCard() {
         line: (off: boolean) => (
           <span className="block truncate">
             {account.label}
-            {account.state === "plan-disabled"
-              ? ` · ${APP_NAME} isn’t allowed to use this plan yet`
-              : account.state === "signed-out"
-                ? " · Signed out"
-                : off
-                  ? ` · Disabled, so ${APP_NAME} won’t use it`
-                  : ""}
+            {account.state === "plan-disabled" ? (
+              ` · ${APP_NAME} isn’t allowed to use this plan yet`
+            ) : account.state === "signed-out" ? (
+              <>
+                {" · "}
+                <SignedOut />
+              </>
+            ) : off ? (
+              ` · Disabled, so ${APP_NAME} won’t use it`
+            ) : (
+              ""
+            )}
           </span>
         ),
         signedIn: account.state === "signed-in",
@@ -57,17 +64,17 @@ export function ChatGPTAccountCard() {
               : "Sign in again",
         }),
       }))}
-      // The accounts signed in, so the card settles in when a sign-in
+      // The accounts signed in, so the row settles in when a sign-in
       // finished in the browser lands.
       arrival={status && accounts.map((account) => account.id).join(" ")}
       emptyLine="Pay for ChatGPT Plus or Pro? Use it here."
-      headerActions={manageUsage()}
+      headerActions={manageUsage}
       onSignOut={(account) => {
         signOut.mutate({ accountId: account.id });
       }}
       provider="chatgpt"
-      // On a line of its own, an account leaves usage to the card's button.
-      readyAction={(_, size) => (size === undefined ? manageUsage() : null)}
+      // On a line of its own, an account leaves usage to the row's button.
+      readyAction={(_, alone) => (alone ? manageUsage : null)}
     />
   );
 }

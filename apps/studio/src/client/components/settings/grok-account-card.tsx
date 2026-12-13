@@ -1,6 +1,9 @@
 import { GROK_CONNECT_COPY } from "@/client/lib/connect-copy";
 import { settingAnchor } from "@/client/components/settings/settings-index";
-import { PlanAccountsCard } from "@/client/components/settings/plan-accounts-card";
+import {
+  PlanAccountsCard,
+  SignedOut,
+} from "@/client/components/settings/plan-accounts-card";
 import { Button } from "@/client/components/ui/button";
 import { WaitingLine } from "@/client/components/window/sign-in-button";
 import { usePlanConnect } from "@/client/components/window/use-plan-connect";
@@ -31,42 +34,40 @@ export function GrokAccountCard() {
       accounts={accounts.map((account) => ({
         id: account.id,
         label: account.label,
-        line: (off: boolean) => {
-          const state =
-            account.state === "signed-out"
-              ? "Signed out"
-              : off
-                ? `Disabled, so ${APP_NAME} won’t use it`
-                : undefined;
-          return (
-            <span className="flex min-w-0 flex-col">
-              <span className="truncate">
-                {account.label}
-                {account.plan && ` · ${account.plan}`}
-                {state && ` · ${state}`}
-              </span>
-              {account.state === "no-subscription" && (
-                <span className="text-xs">
-                  This account doesn’t have a paid Grok plan.{" "}
-                  {GROK_CONNECT_COPY.requirement}
-                </span>
+        line: (off: boolean) => (
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate">
+              {account.label}
+              {account.plan && ` · ${account.plan}`}
+              {account.state === "signed-out" ? (
+                <>
+                  {" · "}
+                  <SignedOut />
+                </>
+              ) : (
+                off && ` · Disabled, so ${APP_NAME} won’t use it`
               )}
             </span>
-          );
-        },
+            {account.state === "no-subscription" && (
+              <span>
+                This account doesn’t have a paid Grok plan.{" "}
+                {GROK_CONNECT_COPY.requirement}
+              </span>
+            )}
+          </span>
+        ),
         signedIn: account.state === "signed-in",
         ...(account.state === "signed-out" && {
           signInAgain: "Sign in again",
         }),
         ...(account.state === "no-subscription" && {
-          action: (size: "sm" | undefined) => (
+          action: (
             <Button
               disabled={checkSubscription.isPending}
               onClick={() => {
                 checkSubscription.mutate({ accountId: account.id });
               }}
-              size={size}
-              variant="outline"
+              size="sm"
             >
               Check again
             </Button>

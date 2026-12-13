@@ -3,9 +3,12 @@ import { openSettings } from "@/client/atoms/settings-modal";
 import { BrandMark } from "@/client/components/brand-mark";
 import { ConnectButton } from "@/client/components/connect-button";
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import {
+  SettingsCard,
+  SettingsRow,
+} from "@/client/components/settings/settings-layout";
 import { LogOutButton } from "@/client/components/log-out-button";
 import { InstrumentSignInCheck } from "@/client/components/studio-modals/instrument-log-in";
-import { Card } from "@/client/components/ui/card";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { TermsFooter } from "@/client/components/terms-footer";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
@@ -61,81 +64,79 @@ export function AccountInfo() {
       )}
       {user?.id && !holding ? (
         <UserInfoCard />
+      ) : hasToken && !holding ? (
+        <>
+          {!user && error && (
+            <ContactErrorAlert
+              onRetry={() => {
+                void refetch();
+              }}
+              title="Connection error"
+            >
+              {error.message}
+            </ContactErrorAlert>
+          )}
+          {/* Logged in with no account read yet, or none that will read: the
+              row still has the way out. */}
+          <SettingsCard>
+            <SettingsRow
+              description={
+                isLoading ? <Skeleton className="mt-1 h-3.5 w-48" /> : undefined
+              }
+              lead={
+                isLoading ? (
+                  <Skeleton className="size-10 shrink-0 rounded-full" />
+                ) : undefined
+              }
+              title={
+                isLoading ? (
+                  <Skeleton className="h-4 w-32" />
+                ) : (
+                  `${APP_NAME} account`
+                )
+              }
+              {...settingAnchor("account")}
+            >
+              <LogOutButton size="sm" />
+            </SettingsRow>
+          </SettingsCard>
+        </>
       ) : (
-        <Card className="p-4">
-          <div className="space-y-3" {...settingAnchor("account")}>
-            {hasToken && !holding ? (
-              <>
-                {isLoading && (
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <Skeleton className="size-10 shrink-0 rounded-full" />
-                      <div className="space-y-2">
-                        <Skeleton className="h-5 w-32" />
-                        <Skeleton className="h-4 w-48" />
-                      </div>
-                    </div>
-                    <LogOutButton />
-                  </div>
-                )}
-                {!user && error && (
-                  <>
-                    <ContactErrorAlert
-                      onRetry={() => {
-                        void refetch();
-                      }}
-                      title="Connection error"
-                    >
-                      {error.message}
-                    </ContactErrorAlert>
-                    <div className="flex justify-end gap-4">
-                      <LogOutButton />
-                    </div>
-                  </>
-                )}
-                {!isLoading && !error && (
-                  <div className="flex justify-end gap-4">
-                    <LogOutButton />
-                  </div>
-                )}
-              </>
-            ) : (
-              <div
-                className="flex flex-col items-center px-4 pt-10 pb-6 text-center"
-                inert={signedIn !== undefined}
-              >
-                <BrandMark className="size-16 drop-shadow-md" />
-                <p className="mt-6 font-serif text-2xl font-medium">
-                  Log in to {APP_NAME}
-                </p>
-                <p className="mt-1.5 max-w-88 text-sm text-pretty text-muted-foreground">
-                  A free account adds web search, dictation and image generation
-                  to any AI you use.
-                </p>
-                <div className="mt-7">
-                  <ConnectButton
-                    className="h-10 px-5 text-base text-foreground"
-                    onResult={(result) => {
-                      // Set together, so the card never drops between them.
-                      setConnecting(false);
-                      if (result.outcome.kind === "ready") {
-                        setSignedIn(result);
-                      }
-                    }}
-                    onWaitingChange={(waiting) => {
-                      if (waiting) {
-                        setConnecting(true);
-                      }
-                    }}
-                    provider="instrument"
-                    variant="outline"
-                  />
-                </div>
-                <TermsFooter className="mt-8" />
-              </div>
-            )}
+        <SettingsCard {...settingAnchor("account")}>
+          <div
+            className="flex flex-col items-center px-6 pt-12 pb-8 text-center"
+            inert={signedIn !== undefined}
+          >
+            <BrandMark className="size-16 drop-shadow-md" />
+            <p className="mt-6 font-serif text-[22px] leading-7 font-medium">
+              Log in to {APP_NAME}
+            </p>
+            <p className="mt-1.5 max-w-88 text-sm text-pretty text-muted-foreground">
+              A free account adds web search, dictation and image generation to
+              any AI you use.
+            </p>
+            <div className="mt-7">
+              <ConnectButton
+                className="h-10 px-5 text-base"
+                onResult={(result) => {
+                  // Set together, so the card never drops between them.
+                  setConnecting(false);
+                  if (result.outcome.kind === "ready") {
+                    setSignedIn(result);
+                  }
+                }}
+                onWaitingChange={(waiting) => {
+                  if (waiting) {
+                    setConnecting(true);
+                  }
+                }}
+                provider="instrument"
+                variant="default"
+              />
+            </div>
+            <TermsFooter className="mt-8" />
           </div>
-        </Card>
+        </SettingsCard>
       )}
     </div>
   );

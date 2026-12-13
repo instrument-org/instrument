@@ -1,6 +1,13 @@
 import { APPS_HREF } from "@/client/atoms/window";
+import {
+  SettingsCard,
+  SettingsEmpty,
+  SettingsPageBody,
+  SettingsPageHead,
+  SettingsRow,
+  SettingsSwitchRow,
+} from "@/client/components/settings/settings-layout";
 import { Button } from "@/client/components/ui/button";
-import { Card } from "@/client/components/ui/card";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { AppIcon, SignInBadge } from "@/client/components/window/app-icon";
 import { AppContextMenu } from "@/client/components/window/app-menu";
@@ -10,6 +17,7 @@ import {
 } from "@/client/components/window/app-website";
 import { waitingLine } from "@/client/components/window/apps-home";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
+import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -40,50 +48,52 @@ export function AppsSection() {
     ...apps.filter((app) => app.status !== "connected"),
   ];
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h3 className="text-base font-semibold">Apps</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Connect your existing services to work with them in Instrument.
-          </p>
-        </div>
-        <Button
-          onAuxClick={directory.onAuxClick}
-          onClick={directory.onClick}
-          onContextMenu={directory.onContextMenu}
-          size="sm"
-          variant="outline"
-        >
-          <PlusIcon />
-          Add an app
-        </Button>
+    <SettingsPageBody>
+      <SettingsPageHead
+        actions={
+          <Button
+            onAuxClick={directory.onAuxClick}
+            onClick={directory.onClick}
+            onContextMenu={directory.onContextMenu}
+            size="sm"
+          >
+            <PlusIcon />
+            Add an app
+          </Button>
+        }
+        title="Apps"
+      >
+        Connect the services you use and work with them from any chat.
+      </SettingsPageHead>
+      {/* The list, then the one setting about it, 16px under. */}
+      <div className="flex flex-col gap-4">
+        {list.data === undefined ? (
+          <SettingsCard>
+            {Array.from({ length: 3 }, (_, index) => (
+              <SettingsRow
+                key={index}
+                lead={<Skeleton className="size-8 rounded-lg" />}
+                title={<Skeleton className="h-4 w-32" />}
+              />
+            ))}
+          </SettingsCard>
+        ) : own.length === 0 ? (
+          <SettingsEmpty
+            description="Add an app to use it from any chat."
+            title="No apps connected"
+          />
+        ) : (
+          <SettingsCard>
+            {own.map((app) => (
+              <AppRow app={app} key={app.slug} />
+            ))}
+          </SettingsCard>
+        )}
+        <SettingsCard>
+          <SuggestApps />
+        </SettingsCard>
       </div>
-      {list.data === undefined ? (
-        <Card className="gap-0 divide-y divide-border p-0">
-          {Array.from({ length: 3 }, (_, index) => (
-            <div className="flex items-center gap-3 p-4" key={index}>
-              <Skeleton className="size-8 rounded-lg" />
-              <Skeleton className="h-4 w-32" />
-            </div>
-          ))}
-        </Card>
-      ) : own.length === 0 ? (
-        <Card className="items-center gap-3 px-6 py-8 text-center">
-          <p className="text-sm text-muted-foreground">
-            You haven’t connected any apps yet. Once you do, you can use them
-            from any chat.
-          </p>
-        </Card>
-      ) : (
-        <Card className="gap-0 divide-y divide-border p-0">
-          {own.map((app) => (
-            <AppRow app={app} key={app.slug} />
-          ))}
-        </Card>
-      )}
-      <SuggestApps />
-    </div>
+    </SettingsPageBody>
   );
 }
 
@@ -100,35 +110,36 @@ function SuggestApps() {
     }),
   );
   return (
-    <Card className="p-4">
-      <label
-        className="flex items-start justify-between gap-4"
-        {...settingAnchor("suggest-apps")}
-      >
-        <span className="space-y-1">
-          <span className="block text-sm font-medium">Suggest apps</span>
-          <span className="block text-xs text-muted-foreground">
-            {APP_NAME} can offer to add an app when you visit its site.
-          </span>
-        </span>
-        <Switch
-          checked={preferences?.suggestApps !== false}
-          disabled={setSuggestApps.isPending}
-          onCheckedChange={(enabled) => {
-            setSuggestApps.mutate({ enabled });
-          }}
-        />
-      </label>
-    </Card>
+    <SettingsSwitchRow
+      description={`When you visit a website that has an app, ${APP_NAME} offers to add it.`}
+      title="Suggest apps"
+      {...settingAnchor("suggest-apps")}
+    >
+      <Switch
+        checked={preferences?.suggestApps !== false}
+        disabled={setSuggestApps.isPending}
+        onCheckedChange={(enabled) => {
+          setSuggestApps.mutate({ enabled });
+        }}
+      />
+    </SettingsSwitchRow>
   );
 }
 
-/** One of the workspace's apps: its icon, its name, which account or what it waits for, opening its page. */
+/**
+ * One of the workspace's apps: its icon, its name, which account or what it
+ * waits for, opening its page. The name is the row's button, laid over the
+ * whole row, so a press anywhere on it opens the page.
+ */
 function AppRow({ app }: { app: App }) {
   const page = useOpenGestures(
     { href: `${APPS_HREF}/${app.slug}`, kind: "screen" },
     { isLink: true },
   );
+  const waits =
+    app.status !== "connected" &&
+    !isUncheckedWebApp(app) &&
+    !isUsableOnSite(app);
   const line =
     app.status === "connected"
       ? app.account
@@ -137,28 +148,53 @@ function AppRow({ app }: { app: App }) {
         : isUsableOnSite(app)
           ? "Using the website"
           : waitingLine(app);
+  // A connection that broke, which the person has to mend, stands out down
+  // the list; one that only has a step left to do does not.
+  const isBroken =
+    waits &&
+    (app.status === "failed" ||
+      (app.status === "needs-sign-in" && Boolean(app.connection?.error)));
   return (
     <AppContextMenu app={app} name={app.name} opens={page.destinations}>
-      <button
-        className="flex w-full items-center gap-3 p-4 text-left first:rounded-t-xl last:rounded-b-xl hover:bg-accent/50"
-        onAuxClick={page.onAuxClick}
-        onClick={page.onClick}
-        type="button"
-      >
-        <span className="relative inline-flex shrink-0">
-          <AppIcon icon={app.icon} name={app.name} site={app.site} />
-          {isUsableOnSite(app) && <SignInBadge className="ring-card" />}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{app.name}</span>
-          {line ? (
-            <span className="block truncate text-xs text-muted-foreground">
+      <SettingsRow
+        className="relative hover:bg-foreground/3"
+        description={
+          line ? (
+            <span
+              className={cn(
+                "block truncate",
+                isBroken && "text-warning-700 dark:text-warning-300",
+              )}
+            >
               {line}
             </span>
-          ) : null}
-        </span>
-        <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" />
-      </button>
+          ) : undefined
+        }
+        lead={
+          <span className="relative inline-flex shrink-0">
+            <AppIcon
+              className="size-8"
+              icon={app.icon}
+              name={app.name}
+              plate
+              site={app.site}
+            />
+            {isUsableOnSite(app) && <SignInBadge className="ring-card" />}
+          </span>
+        }
+        title={
+          <button
+            className="min-w-0 text-left outline-none after:absolute after:inset-0 focus-visible:after:inset-ring-3 focus-visible:after:inset-ring-ring/50"
+            onAuxClick={page.onAuxClick}
+            onClick={page.onClick}
+            type="button"
+          >
+            {app.name}
+          </button>
+        }
+      >
+        <CaretRightIcon className="size-3.5 text-muted-foreground" />
+      </SettingsRow>
     </AppContextMenu>
   );
 }

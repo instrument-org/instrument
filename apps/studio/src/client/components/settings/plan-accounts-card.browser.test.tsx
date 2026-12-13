@@ -1,5 +1,5 @@
-// The ChatGPT, Claude and Grok cards share one layout: one account reads like
-// any card, several each get a line under the name.
+// The ChatGPT, Claude and Grok rows share one layout: one account reads like
+// any row, several each get a line under the name.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -115,7 +115,7 @@ describe("plan account cards", () => {
       screen.getByRole("button", { name: "More for Claude account" }),
     );
     await expect
-      .element(page.getByRole("menuitem", { name: "Add another account" }))
+      .element(page.getByRole("menuitem", { name: "Add Another Account" }))
       .toBeVisible();
   });
 
@@ -165,7 +165,7 @@ describe("plan account cards", () => {
       screen.getByRole("button", { name: "More for sam@x.example" }),
     );
     await expect
-      .element(page.getByRole("menuitem", { name: "Add another account" }))
+      .element(page.getByRole("menuitem", { name: "Add Another Account" }))
       .toBeVisible();
   });
 });

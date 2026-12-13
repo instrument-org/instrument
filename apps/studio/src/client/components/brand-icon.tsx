@@ -70,19 +70,61 @@ export const BrandIconGlyph = ({
  * cropped so the disc is 13px across in a 14px slot, the room its two inner
  * lines need, and the stroke thinned by as much, so on screen it is still
  * Phosphor's bold weight, the app's own (`ICON_CONTEXT_VALUE`).
+ *
+ * `gradient` strokes it in the brand's teal, light at the top left to dark at
+ * the bottom right, for the mark standing as Instrument's own logo among
+ * other services' rather than as one icon in a row. Its stroke is a little
+ * thinner there, for the 22px it is drawn at.
  */
-export const LineBrandIconGlyph = ({ className }: { className?: string }) => {
+export const LineBrandIconGlyph = ({
+  className,
+  gradient = false,
+}: {
+  className?: string;
+  gradient?: boolean;
+}) => {
+  // Each one drawn gets a gradient of its own, so none leans on another's.
+  const gradientId = React.useId();
   return (
     <svg
       aria-hidden
       className={className}
       fill="none"
-      stroke="currentColor"
+      stroke={gradient ? `url(#${gradientId})` : "currentColor"}
       strokeLinecap="round"
-      strokeWidth="22"
+      strokeWidth={gradient ? 19 : 22}
       viewBox="12 12 232 232"
       xmlns="http://www.w3.org/2000/svg"
     >
+      {gradient && (
+        <defs>
+          <linearGradient
+            gradientUnits="userSpaceOnUse"
+            id={gradientId}
+            x1="52"
+            x2="204"
+            y1="28"
+            y2="228"
+          >
+            {/* Lighter on a dark ground, where the dark end would sink into it. */}
+            <stop
+              className="dark:[stop-color:#8fdccb]"
+              offset="0"
+              stopColor="#5cc7b0"
+            />
+            <stop
+              className="dark:[stop-color:#3fa893]"
+              offset="0.5"
+              stopColor="#0e7869"
+            />
+            <stop
+              className="dark:[stop-color:#23806f]"
+              offset="1"
+              stopColor="#0a4a42"
+            />
+          </linearGradient>
+        </defs>
+      )}
       {/* One path, so the stroke is painted once: as shapes of their own, a
           see-through color doubled where the lines meet the circle. */}
       <path d="M32 128a96 96 0 1 0 192 0a96 96 0 1 0-192 0ZM36 100H220M36 156H220M128 100V156" />

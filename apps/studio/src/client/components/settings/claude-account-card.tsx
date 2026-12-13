@@ -8,6 +8,7 @@ import { describeWhen } from "@/client/lib/billing";
 import {
   NEW_ACCOUNT,
   PlanAccountsCard,
+  SignedOut,
 } from "@/client/components/settings/plan-accounts-card";
 import { DISABLED_LINE } from "@/client/components/settings/provider-switch";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
@@ -88,7 +89,7 @@ export function ClaudeAccountCard() {
         (account === undefined
           ? !known(status.signingInTo)
           : status.signingInTo === account.id) ? (
-          <ClaudeSignInCode className="mt-2" link={status.signInLink} />
+          <ClaudeSignInCode className="-mt-1.5" link={status.signInLink} />
         ) : account?.kind === "signed-in" && usageOf === account.id ? (
           <PlanUsage accountId={account.id} />
         ) : null
@@ -101,14 +102,13 @@ export function ClaudeAccountCard() {
         signOut.mutate({ accountId: account.id });
       }}
       provider="claude"
-      readyAction={(account, size) => (
+      readyAction={(account) => (
         <Button
           aria-expanded={usageOf === account.id}
           onClick={() => {
             setUsageOf(usageOf === account.id ? undefined : account.id);
           }}
-          size={size}
-          variant="outline"
+          size="sm"
         >
           <CaretRightIcon
             className={
@@ -159,7 +159,13 @@ function describe(account: Status["accounts"][number]) {
         .join(" · ");
     }
     case "signed-out": {
-      return `${account.label} · Signed out`;
+      return (
+        <>
+          {account.label}
+          {" · "}
+          <SignedOut />
+        </>
+      );
     }
     case "not-a-plan": {
       return "This sign-in uses an API key rather than a Claude subscription. Sign in with your Claude account.";
@@ -182,30 +188,29 @@ function PlanUsage({ accountId }: { accountId: string }) {
   );
 
   return (
-    <div className="mt-4 mb-2 flex flex-col gap-3">
+    <div className="flex flex-col border-t border-foreground/6">
       {usage.isPending && (
-        <p className="text-sm text-muted-foreground">Reading your usage…</p>
+        <p className="pt-3 text-[13px] leading-[18px] text-muted-foreground">
+          Reading your usage…
+        </p>
       )}
-      {windows.length > 0 && (
-        <div className="divide-y divide-border">
-          {windows.map((window) => (
-            <UsageMeter
-              detail={
-                window.resetsAt
-                  ? `Resets ${describeWhen(new Date(window.resetsAt), new Date())}`
-                  : undefined
-              }
-              key={window.label}
-              label={`${window.label} usage`}
-              percent={window.used}
-            />
-          ))}
-        </div>
-      )}
+      {windows.map((window) => (
+        <UsageMeter
+          className="border-b border-foreground/6"
+          detail={
+            window.resetsAt
+              ? `Resets ${describeWhen(new Date(window.resetsAt), new Date())}`
+              : undefined
+          }
+          key={window.label}
+          label={`${window.label} usage`}
+          percent={window.used}
+        />
+      ))}
       {runningLow && hasToken === false && (
-        <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/50 px-3 py-2">
-          <p className="text-sm text-muted-foreground">
-            Running low? {APP_NAME}&apos;s own models keep you going until your
+        <div className="mt-3 flex items-center justify-between gap-4 rounded-lg bg-foreground/4 px-3 py-2">
+          <p className="text-[13px] leading-[18px] text-pretty text-muted-foreground">
+            Running low? {APP_NAME}’s own models keep you going until your
             Claude usage resets.
           </p>
           <Button
@@ -219,7 +224,7 @@ function PlanUsage({ accountId }: { accountId: string }) {
         </div>
       )}
       {!usage.isPending && (
-        <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
+        <div className="flex items-center justify-between gap-4 pt-2 text-[13px] leading-[18px] text-muted-foreground">
           <p>
             {usage.isError
               ? "Couldn’t read your subscription’s usage from Claude Code."
@@ -236,7 +241,7 @@ function PlanUsage({ accountId }: { accountId: string }) {
                 void usage.refetch();
               }}
               size="icon-sm"
-              variant="ghost"
+              variant="ghost-muted"
             >
               <ArrowClockwiseIcon />
             </Button>

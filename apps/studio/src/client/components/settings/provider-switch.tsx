@@ -11,13 +11,13 @@ import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 
-/** What a card says in place of its description while its provider is off. */
+/** What a row says in place of its line while its provider is off. */
 export const DISABLED_LINE = `Disabled, so ${APP_NAME} won’t use it until you enable it again.`;
 
 /**
  * Which providers are disabled, and the switch. Disabling one is kept
- * behind each card's more menu, since few people need it; enabling it again
- * is a button on the grayed card.
+ * behind each row's more menu, since few people need it; enabling it again
+ * is a button on the grayed row.
  */
 export function useProviderSwitch() {
   const { data: disabled } = useQuery(
@@ -34,22 +34,23 @@ export function useProviderSwitch() {
   };
 }
 
-/** The "⋯" button at a card's right, opening `children` as its items. */
+/**
+ * The "⋯" button of a provider's row, opening `children` as its items. It
+ * goes before the row's button, so the buttons of every row line up at the
+ * card's edge.
+ */
 export function ProviderMoreMenu({
   children,
   label,
-  size = "icon",
 }: {
   children: ReactNode;
   label: string;
-  /** `icon-sm` beside small buttons, as on an account's own line. */
-  size?: "icon" | "icon-sm";
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size={size} variant="ghost">
-          <DotsThreeIcon className="size-5" />
+        <Button size="icon-sm" variant="ghost-muted">
+          <DotsThreeIcon className="size-4" />
           <span className="sr-only">{`More for ${label}`}</span>
         </Button>
       </DropdownMenuTrigger>

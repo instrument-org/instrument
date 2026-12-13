@@ -4,9 +4,11 @@ import { cn } from "@/client/lib/utils";
 const RUNNING_LOW_PERCENT = 80;
 
 /**
- * One usage limit as a settings row: its name and when it resets on the
- * left, a short meter and the percentage used on the right. The meter keeps
- * its width at any window size, amber from 80% and red when full.
+ * One usage limit as a row: its name and when it resets on the left, a thin
+ * meter and the percentage used on the right. It has a row's height and type
+ * and no side padding of its own, so `className` sets it in a card or under
+ * a row's words. The meter keeps its width at any window size, amber from
+ * 80% and red when full.
  */
 export function UsageMeter({
   className,
@@ -24,13 +26,15 @@ export function UsageMeter({
   const isHigh = shown >= RUNNING_LOW_PERCENT;
   return (
     <div
-      className={cn("flex items-center gap-4 py-3", className)}
+      className={cn("flex min-h-14 items-center gap-4 py-3", className)}
       data-usage-meter={label}
     >
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium">{label}</div>
+        <div className="text-sm leading-5 font-medium">{label}</div>
         {detail && (
-          <div className="mt-0.5 text-xs text-muted-foreground">{detail}</div>
+          <div className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">
+            {detail}
+          </div>
         )}
       </div>
       <div
@@ -38,7 +42,7 @@ export function UsageMeter({
         aria-valuemax={100}
         aria-valuemin={0}
         aria-valuenow={shown}
-        className="h-2.5 w-40 shrink-0 overflow-hidden rounded-full bg-foreground/8"
+        className="h-1.5 w-40 shrink-0 overflow-hidden rounded-full bg-foreground/8"
         role="meter"
       >
         <div
@@ -48,7 +52,7 @@ export function UsageMeter({
               ? "bg-destructive"
               : isHigh
                 ? "bg-warning-500"
-                : "bg-primary",
+                : "bg-brand-500",
           )}
           // A sliver stays visible at 0%, so the track reads as a meter.
           style={{ width: `${Math.max(shown, 3)}%` }}
@@ -56,7 +60,7 @@ export function UsageMeter({
       </div>
       <span
         className={cn(
-          "w-11 shrink-0 text-right text-sm tabular-nums",
+          "w-10 shrink-0 text-right text-sm tabular-nums",
           isFull
             ? "font-medium text-destructive"
             : isHigh && "font-medium text-warning-700 dark:text-warning-300",

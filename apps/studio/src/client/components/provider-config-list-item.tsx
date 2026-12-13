@@ -16,7 +16,10 @@ import {
   DisableItem,
 } from "@/client/components/settings/provider-switch";
 import { settingAnchor } from "@/client/components/settings/settings-index";
-import { Card } from "@/client/components/ui/card";
+import {
+  SettingsRow,
+  SettingsRowLogo,
+} from "@/client/components/settings/settings-layout";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -35,6 +38,11 @@ const formatCredits = (credits: number) => {
 /** The server a custom provider points at, without the path that follows. */
 const hostOf = (url: string) => URL.parse(url)?.host ?? url;
 
+/**
+ * A provider added with a key, as a row of the API keys card: its mark, its
+ * name, one line (what is left to spend where the provider says, else where
+ * it points or what it is), and at the right the more menu, then Manage.
+ */
 export function ProviderConfigListItem({
   className,
   config,
@@ -46,7 +54,7 @@ export function ProviderConfigListItem({
   className?: string;
   config: ClientAIProviderConfig;
   metadata?: ProviderMetadata;
-  /** Disabled: grayed, saying so, with Enable beside Manage. */
+  /** Disabled: grayed, saying so, with Enable after Manage. */
   off?: boolean;
   onConfigure: () => void;
   onSetEnabled: (enabled: boolean) => void;
@@ -70,85 +78,79 @@ export function ProviderConfigListItem({
   const showOriginalName =
     config.displayName && originalName && config.displayName !== originalName;
 
+  // Only OpenRouter says what is left, and that says more than what it is.
+  const line = off
+    ? DISABLED_LINE
+    : config.type === "openrouter"
+      ? isLoadingCredits
+        ? "Loading credits…"
+        : openRouterCredits?.credits
+          ? `$${formatCredits(openRouterCredits.credits.remaining)} remaining`
+          : "Couldn’t load credits"
+      : config.type === "openai-compatible" && config.baseURL
+        ? hostOf(config.baseURL)
+        : (metadata?.description ?? "Metadata not found");
+
   return (
-    <Card className={cn("gap-0 p-4", className)}>
-      <div
-        className="flex items-start justify-between"
+    <>
+      <SettingsRow
+        // Disabled, the mark and the words gray and the buttons stay as they are.
+        className={cn(
+          off && "*:not-last:opacity-50 *:not-last:grayscale",
+          className,
+        )}
+        description={
+          off ? (
+            line
+          ) : (
+            <span className="block truncate">
+              {showOriginalName ? `${originalName} · ${line}` : line}
+            </span>
+          )
+        }
+        lead={
+          <SettingsRowLogo>
+            <AIProviderIcon type={config.type} />
+          </SettingsRowLogo>
+        }
+        title={<span className="min-w-0 truncate">{displayName}</span>}
         {...settingAnchor(`provider:${config.id}`)}
       >
-        <div
-          className={cn(
-            "flex min-w-0 flex-1 items-start gap-3",
-            off && "opacity-50 grayscale",
-          )}
-        >
-          <div className="flex h-6 w-8 shrink-0 items-center justify-center">
-            <AIProviderIcon type={config.type} />
-          </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <h3 className="truncate font-medium text-foreground">
-              {displayName}
-            </h3>
-            {showOriginalName && (
-              <p className="truncate text-sm text-muted-foreground">
-                {originalName}
-              </p>
-            )}
-            {off ? (
-              <p className="text-sm text-muted-foreground">{DISABLED_LINE}</p>
-            ) : config.type === "openai-compatible" && config.baseURL ? (
-              <p className="truncate text-sm text-muted-foreground">
-                {hostOf(config.baseURL)}
-              </p>
-            ) : (
-              <p className="truncate text-sm text-muted-foreground">
-                {metadata?.description ?? "Metadata not found"}
-              </p>
-            )}
-            {config.type === "openrouter" && !off && (
-              <p className="truncate text-sm text-muted-foreground">
-                {isLoadingCredits
-                  ? "Loading credits..."
-                  : openRouterCredits?.credits
-                    ? `$${formatCredits(openRouterCredits.credits.remaining)} remaining`
-                    : "Couldn’t load credits"}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {off && (
-            <Button
-              onClick={() => {
-                onSetEnabled(true);
-              }}
-              variant="outline"
-            >
-              Enable
-            </Button>
-          )}
-          <Button onClick={onConfigure} variant={off ? "ghost" : "outline"}>
-            Manage
-          </Button>
-          <ProviderMoreMenu label={label}>
-            {!off && (
-              <DisableItem
-                onSelect={() => {
-                  onSetEnabled(false);
-                }}
-              />
-            )}
-            <DropdownMenuItem
+        <ProviderMoreMenu label={label}>
+          {!off && (
+            <DisableItem
               onSelect={() => {
-                setConfirmingRemove(true);
+                onSetEnabled(false);
               }}
-              variant="destructive"
-            >
-              Remove…
-            </DropdownMenuItem>
-          </ProviderMoreMenu>
-        </div>
-      </div>
+            />
+          )}
+          <DropdownMenuItem
+            onSelect={() => {
+              setConfirmingRemove(true);
+            }}
+            variant="destructive"
+          >
+            Remove…
+          </DropdownMenuItem>
+        </ProviderMoreMenu>
+        <Button
+          onClick={onConfigure}
+          size="sm"
+          variant={off ? "ghost-muted" : "default"}
+        >
+          Manage
+        </Button>
+        {off && (
+          <Button
+            onClick={() => {
+              onSetEnabled(true);
+            }}
+            size="sm"
+          >
+            Enable
+          </Button>
+        )}
+      </SettingsRow>
       <AlertDialog onOpenChange={setConfirmingRemove} open={confirmingRemove}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -180,6 +182,6 @@ export function ProviderConfigListItem({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </>
   );
 }

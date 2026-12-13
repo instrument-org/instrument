@@ -6,7 +6,6 @@ import { logger } from "./electron-logger";
 
 type Env = typeof process.env & {
   DBUS_SESSION_BUS_ADDRESS?: string;
-  KDE_SESSION_VERSION?: string;
   XDG_RUNTIME_DIR?: string;
 };
 
@@ -22,45 +21,98 @@ const hasValidDBusAddress = (): boolean => {
   );
 };
 
-const hasDBusService = (serviceName: string): boolean => {
+/** Names on the session bus: those with an owner now, and those it starts on demand. */
+type BusNames = { activatable: Set<string>; owned: Set<string> };
+
+const SECRET_SERVICE = "org.freedesktop.secrets";
+
+/** Each KWallet daemon's bus name, newest first, and the store that reaches it. */
+const KWALLET_STORES = [
+  ["org.kde.kwalletd6", "kwallet6"],
+  ["org.kde.kwalletd5", "kwallet5"],
+  ["org.kde.kwalletd", "kwallet"],
+] as const;
+
+/** The names in a `dbus-send --print-reply` answer to ListNames or ListActivatableNames. */
+const parseBusNames = (reply: string): Set<string> =>
+  new Set(
+    Array.from(
+      reply.matchAll(/^\s*string "([^"]*)"$/gm),
+      (match) => match[1] ?? "",
+    ),
+  );
+
+const callBus = (method: string): string =>
+  execSync(
+    `dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.${method}`,
+    { encoding: "utf8", stdio: "pipe", timeout: 2000 },
+  );
+
+/** The session bus's names, or null when the bus can't be asked. */
+export const readBusNames = (call = callBus): BusNames | null => {
+  let owned: Set<string>;
   try {
-    execSync(
-      `dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:${serviceName}`,
-      { encoding: "utf8", stdio: "pipe", timeout: 2000 },
-    );
-    return true;
-  } catch {
-    return false;
+    owned = parseBusNames(call("ListNames"));
+  } catch (error) {
+    logger.warn("Could not list the session bus's names", error);
+    return null;
   }
+  let activatable = new Set<string>();
+  try {
+    activatable = parseBusNames(call("ListActivatableNames"));
+  } catch (error) {
+    logger.warn("Could not list the session bus's activatable names", error);
+  }
+  return { activatable, owned };
 };
 
-const detectKWalletVersion = (): string => {
-  const kdeSession = env.KDE_SESSION_VERSION;
-  if (kdeSession === "6") {
-    return "kwallet6";
+/**
+ * The `--password-store` for this session, or null to leave the choice to
+ * Chromium (by desktop environment: libsecret, KWallet, or none).
+ *
+ * The Secret Service comes first wherever it runs or can be started, KWallet's
+ * own included: earlier builds passed `gnome-libsecret` wherever the bus
+ * answered, so a key they saved is there. KWallet is used only where no Secret
+ * Service is. Where the bus answers and has neither, it stays
+ * `gnome-libsecret`, which finds a Secret Service that starts after this check.
+ * Where the bus can't be asked, Chromium chooses, as it did for earlier builds.
+ */
+export const choosePasswordStore = (names: BusNames | null): null | string => {
+  if (!names) {
+    return null;
   }
-  if (kdeSession === "5") {
-    return "kwallet5";
+  const reachable = (name: string) =>
+    names.owned.has(name) || names.activatable.has(name);
+  if (reachable(SECRET_SERVICE)) {
+    return "gnome-libsecret";
   }
-  return "kwallet";
+  const kwallet = KWALLET_STORES.find(([name]) => reachable(name));
+  return kwallet ? kwallet[1] : "gnome-libsecret";
+};
+
+const describeName = (names: BusNames, name: string): string => {
+  if (names.owned.has(name)) {
+    return "running";
+  }
+  return names.activatable.has(name) ? "startable" : "absent";
 };
 
 const detectPasswordStore = (): null | string => {
-  // Check for GNOME Secrets first
-  if (hasDBusService("org.freedesktop.secrets")) {
-    return "gnome-libsecret";
+  const names = readBusNames();
+  const store = choosePasswordStore(names);
+  if (!names) {
+    logger.info(
+      "Password store left to Chromium: the session bus did not answer",
+    );
+    return store;
   }
-
-  // Check for KWallet services in priority order
-  if (
-    hasDBusService("org.kde.kwalletd6") ||
-    hasDBusService("org.kde.kwalletd5") ||
-    hasDBusService("org.kde.kwalletd")
-  ) {
-    return detectKWalletVersion();
-  }
-
-  return null;
+  const kwallets = KWALLET_STORES.map(
+    ([name]) => `${name} ${describeName(names, name)}`,
+  );
+  logger.info(
+    `Password store: ${store} (${SECRET_SERVICE} ${describeName(names, SECRET_SERVICE)}, ${kwallets.join(", ")})`,
+  );
+  return store;
 };
 
 // --- Environment Setup ---
@@ -151,9 +203,6 @@ export const setupDBusEnvironment = (): null | string => {
     setupDBusAddress();
 
     const passwordStore = detectPasswordStore();
-    if (passwordStore) {
-      logger.info(`Detected password store: ${passwordStore}`);
-    }
 
     logEnvironmentStatus();
 

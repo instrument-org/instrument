@@ -73,6 +73,18 @@ if (gotTheLock) {
       if (keychain?.item === "asks") {
         console.warn(`Keychain check at launch: item asks\n${keychain.output}`);
       }
+      // The store Chromium settled on, which names one even where it could
+      // not be reached, and whether it gave a key.
+      if (process.platform === "linux") {
+        const backend = safeStorage.getSelectedStorageBackend();
+        if (safeStorage.isEncryptionAvailable()) {
+          console.info(`Keyring: ${backend}, encryption available`);
+        } else {
+          console.warn(
+            `Keyring: ${backend}, encryption unavailable, so keys and sign-ins are not saved`,
+          );
+        }
+      }
     })
     .catch(handleBootFailure);
 } else {

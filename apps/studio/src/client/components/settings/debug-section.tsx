@@ -42,9 +42,9 @@ export function DebugSection() {
         {safeStorageInfo.backend && (
           <SettingsRow
             description={
-              safeStorageInfo.backend === "basic_text"
-                ? "No password manager was found, so API keys and sign-ins are not saved and last only until you quit. To keep them, set up a password manager like gnome-libsecret or kwallet on your system."
-                : undefined
+              safeStorageInfo.isAvailable
+                ? undefined
+                : "No password manager was found, so API keys and sign-ins are not saved and last only until you quit. To keep them, set up a password manager like gnome-libsecret or kwallet on your system."
             }
             title="Storage backend"
           >

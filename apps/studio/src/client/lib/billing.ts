@@ -443,7 +443,7 @@ export function nextStep(
         case "payment-failed": {
           return {
             ...step,
-            line: "Please try again.",
+            line: "Update your card to keep going.",
             title: "Your payment didn’t go through.",
           };
         }

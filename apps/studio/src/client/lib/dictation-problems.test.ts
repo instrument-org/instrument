@@ -191,10 +191,10 @@ describe("billing refusals", () => {
     );
     expect(notices).toMatchInlineSnapshot(`
       {
-        "stream refused for a failed payment": "Your payment didn’t go through. / Please try again. [update-card: Update card]",
+        "stream refused for a failed payment": "Your payment didn’t go through. / Update your card to keep going. [update-card: Update card]",
         "take ended, billing silent": "You’ve reached your plan’s limit for now. /  [upgrade: Upgrade]",
         "upload over the plan’s limit": "You’ve reached your plan’s limit for now. / It resets soon. Your recording is safe, so you can send it later. [upgrade: Upgrade]",
-        "upload refused for a failed payment": "Your payment didn’t go through. / Your recording is safe. Update your card, then try again. [update-card: Update card]",
+        "upload refused for a failed payment": "Your payment didn’t go through. / Update your card to keep going. Your recording is safe, so you can send it later. [update-card: Update card]",
         "upload with a trial to start": "Start your free trial to use dictation. / Your recording is safe, so you can send it later. [start-trial: Start free trial]",
         "upload with no plan": "Choose a plan to use dictation. / Your recording is safe, so you can send it later. [choose-plan: Choose a plan]",
       }

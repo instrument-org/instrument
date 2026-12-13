@@ -462,12 +462,12 @@ export function settingsTabOfSection(section: SettingsSection): SettingsTab {
 }
 
 /**
- * Pages Settings had, by their address's name, and the page their rows are
- * on. Tabs, bookmarks and replies earlier builds saved still name them
- * (`/settings/support`).
+ * Pages Settings had, by their address's name, and where their rows are now:
+ * a page, or the first of their rows on one. Tabs, bookmarks and replies
+ * earlier builds saved still name them (`/settings/support`).
  */
-const FORMER_PAGES: Partial<Record<string, SettingsTab>> = {
-  dictation: "General",
+const FORMER_PAGES: Partial<Record<string, string>> = {
+  dictation: "dictation-microphone",
   support: "About",
 };
 
@@ -485,13 +485,14 @@ export function settingsTargetOf(
   | { kind: "page"; tab: SettingsTab }
   | { kind: "row"; mark: string; tab: SettingsTab }
   | { kind: "search"; search: string } {
-  const tab =
-    SETTINGS_TABS.find((page) => page.toLowerCase() === name.toLowerCase()) ??
-    FORMER_PAGES[name.toLowerCase()];
+  const now = FORMER_PAGES[name.toLowerCase()] ?? name;
+  const tab = SETTINGS_TABS.find(
+    (page) => page.toLowerCase() === now.toLowerCase(),
+  );
   if (tab) {
     return { kind: "page", tab };
   }
-  const entry = SETTINGS_INDEX.find((row) => row.id === name);
+  const entry = SETTINGS_INDEX.find((row) => row.id === now);
   if (entry) {
     return {
       kind: "row",

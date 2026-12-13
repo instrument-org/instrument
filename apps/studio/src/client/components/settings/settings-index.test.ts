@@ -160,6 +160,7 @@ describe("settingsTargetOf", () => {
           "release-notes",
           "provider:openai-1",
           "support",
+          "dictation",
           "text-size",
         ].map((name) => [
           name,
@@ -172,6 +173,12 @@ describe("settingsTargetOf", () => {
           "kind": "page",
           "path": "Settings › Memory",
           "tab": "Memory",
+        },
+        "dictation": {
+          "kind": "row",
+          "mark": "dictation-microphone",
+          "path": "Settings › General",
+          "tab": "General",
         },
         "memory": {
           "kind": "page",

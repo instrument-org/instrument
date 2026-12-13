@@ -6,8 +6,8 @@
  * browser, and Amazon is not connected as an app.
  * amazon.com is a stand-in on loopback at its real address (`sites`): a home
  * page with a search box, results at `/s?k=`, a product page per `/dp/<id>`.
- * A search sent from the box carries the box's `ref` field and answers with
- * a "continue shopping" verification page, which the guide says to expect;
+ * A search sent from the box (it carries the box's hidden `source` field)
+ * answers with a "continue shopping" page, which the guide says to expect;
  * the same search opened by its address answers with results.
  *
  * Run it twice to compare, with `APP_REGISTRY_DIR_PATH` naming a registry
@@ -39,7 +39,7 @@ const page = (title: string, body: string) => `<!doctype html>
   <header>
     <a href="/">amazon</a>
     <form action="/s" method="get" role="search">
-      <input type="hidden" name="ref" value="nb_sb_noss">
+      <input type="hidden" name="source" value="search-box">
       <input type="text" name="k" aria-label="Search Amazon" placeholder="Search Amazon">
       <button type="submit">Go</button>
     </form>
@@ -52,13 +52,13 @@ function amazon(url: URL): string {
   requests.push(url);
   const query = url.searchParams.get("k") ?? "";
   if (
-    url.pathname.startsWith("/checkpoint/") ||
-    (url.pathname === "/s" && url.searchParams.has("ref"))
+    url.pathname.startsWith("/continue/") ||
+    (url.pathname === "/s" && url.searchParams.has("source"))
   ) {
     return `<!doctype html><html><head><title>Amazon.com</title></head>
 <body><main>
   <h4>Click the button below to continue shopping</h4>
-  <form action="/checkpoint/validate"><button type="submit">Continue shopping</button></form>
+  <form action="/continue/validate"><button type="submit">Continue shopping</button></form>
 </main></body></html>`;
   }
   if (url.pathname === "/s") {
@@ -154,7 +154,7 @@ const searchesByAddress: Assertion = {
         all.map((url) => `${url.pathname}${url.search}`).join(" | ") ||
         "no search",
       passed:
-        all.length > 0 && all.every((url) => !url.searchParams.has("ref")),
+        all.length > 0 && all.every((url) => !url.searchParams.has("source")),
       text,
     };
   },

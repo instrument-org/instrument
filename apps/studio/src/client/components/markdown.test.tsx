@@ -481,13 +481,11 @@ describe("Markdown links", () => {
   });
 
   it("draws an address as a chip", () => {
-    renderMarkdown(
-      "Send it to [neil@finalpoint.co](mailto:neil@finalpoint.co).",
-    );
+    renderMarkdown("Send it to [sam@example.com](mailto:sam@example.com).");
 
     expect(
-      screen.getByRole("link", { name: "neil@finalpoint.co" }),
-    ).toHaveProperty("href", "mailto:neil@finalpoint.co");
+      screen.getByRole("link", { name: "sam@example.com" }),
+    ).toHaveProperty("href", "mailto:sam@example.com");
   });
 
   // A link into the app is a chip wherever it is drawn; where nothing can open

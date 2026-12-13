@@ -8,7 +8,7 @@ const prompt = (drive: string) =>
 
 describe("drivePathIn", () => {
   it("takes the drive this process made when the message names it", () => {
-    const drive = "/Volumes/T7 2TB BLK/tmp/perm-drive-01ABC/Receipts";
+    const drive = "/Volumes/External Drive/tmp/perm-drive-01ABC/Receipts";
     expect(
       drivePathIn(prompt(drive), {
         ...options,
@@ -18,7 +18,7 @@ describe("drivePathIn", () => {
   });
 
   it.each([
-    "/Volumes/T7 2TB BLK/instrument-evals/tmp/perm-drive-01ABC/Receipts",
+    "/Volumes/External Drive/instrument-evals/tmp/perm-drive-01ABC/Receipts",
     "/var/folders/k2/x/T/perm-drive-01ABC/Receipts",
   ])("reads %s from the message when no setup ran", (drive) => {
     expect(drivePathIn(prompt(drive), { ...options, made: [] })).toBe(drive);

@@ -208,13 +208,13 @@ describe("history recorder", () => {
     pending = false;
     linear.loaded();
     linear.replace("https://linear.app/");
-    linear.replace("https://linear.app/finalpoint");
+    linear.replace("https://linear.app/acme");
     linear.title("Inbox › Linear");
     linear.loaded();
     expect(linear.recent()).toEqual([
       {
         title: "Inbox › Linear",
-        url: "https://linear.app/finalpoint",
+        url: "https://linear.app/acme",
         visits: 1,
       },
     ]);
@@ -227,13 +227,13 @@ describe("history recorder", () => {
     linear.loaded();
     linear.advance(60_000);
     linear.go("https://linear.app/");
-    linear.replace("https://linear.app/finalpoint");
+    linear.replace("https://linear.app/acme");
     linear.title("Inbox › Linear");
     linear.loaded();
     expect(linear.recent()).toEqual([
       {
         title: "Inbox › Linear",
-        url: "https://linear.app/finalpoint",
+        url: "https://linear.app/acme",
         visits: 1,
       },
       // The redirect's title is copied back along the chain, as Chromium does.

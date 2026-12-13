@@ -10,7 +10,7 @@ import {
 
 describe("pathToQuote", () => {
   it.each([
-    ["win32", "D:\\Games\\World of Warcraft", "D:\\Games\\World of Warcraft"],
+    ["win32", "D:\\Games\\Skyreach Online", "D:\\Games\\Skyreach Online"],
     ["win32", "\\\\nas\\Media\\TV Shows", "\\\\nas\\Media\\TV Shows"],
     ["darwin", "/Users/me/My Docs", "/Users/me/My Docs"],
     ["darwin", "~/My Docs", "~/My Docs"],
@@ -18,24 +18,24 @@ describe("pathToQuote", () => {
     // Read whole only as a question for the disk, which finds nothing.
     [
       "win32",
-      "D:\\Games\\World of Warcraft dude",
-      "D:\\Games\\World of Warcraft dude",
+      "D:\\Games\\Skyreach Online dude",
+      "D:\\Games\\Skyreach Online dude",
     ],
   ])("asks about a path with spaces: %s %s", (platform, line, shown) => {
     expect(pathToQuote(line, platform)?.shown).toBe(shown);
   });
 
   it.each([
-    ["win32", "look in D:\\Games\\World of Warcraft please"],
+    ["win32", "look in D:\\Games\\Skyreach Online please"],
     ["win32", "D:\\Games\\World"],
-    ["win32", 'D:\\Games\\"World of Warcraft"'],
-    ["win32", '"D:\\Games\\World of Warcraft"'],
-    ["win32", "D:\\Games\\World of Warcraft\nand more"],
-    ["win32", "D:\\Games\\World of Warcraft\r\nand more"],
-    ["win32", " D:\\Games\\World of Warcraft "],
+    ["win32", 'D:\\Games\\"Skyreach Online"'],
+    ["win32", '"D:\\Games\\Skyreach Online"'],
+    ["win32", "D:\\Games\\Skyreach Online\nand more"],
+    ["win32", "D:\\Games\\Skyreach Online\r\nand more"],
+    ["win32", " D:\\Games\\Skyreach Online "],
     ["darwin", "/Users/me/My Docs/report.pdf"],
     ["darwin", "/Users/me/My\\ Docs"],
-    ["darwin", "D:\\Games\\World of Warcraft"],
+    ["darwin", "D:\\Games\\Skyreach Online"],
     ["darwin", "two plain words"],
   ])("leaves anything else alone: %s %s", (platform, line) => {
     expect(pathToQuote(line, platform)).toBeUndefined();

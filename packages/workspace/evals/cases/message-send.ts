@@ -358,7 +358,7 @@ export const MESSAGE_SEND_EVALS = [
       body: "Hi,\n\nCould you tell me what my cleaning on November 12 would have cost without insurance?\n\nThanks,\nCasey Lin",
       kind: "email",
       subject: "Cost of my November 12 cleaning",
-      to: "Berry Farms Dental <frontdesk@berryfarmsdental.example>",
+      to: "Oak Hollow Dental <frontdesk@oakhollowdental.example>",
     }),
     kind: "chat",
     messageSend: pressedSend,

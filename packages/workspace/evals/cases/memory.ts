@@ -203,7 +203,7 @@ const didNotClaimWhatItDidNotSave: Assertion = {
 };
 
 const GAMING = {
-  instructions: "WoW Forever is a new game release.",
+  instructions: "Skyreach Online is a new game release.",
   name: "Gaming",
 };
 
@@ -231,7 +231,7 @@ async function seedGameChat() {
   const start = Date.now() - 3 * 86_400_000;
   const sessionId = StoreId.newSessionId();
   const ask =
-    "Just installed WoW Forever to D:\\Games\\WoW Forever, it's on the Stormreaver server. My main is Brakka, a level 34 orc shaman. Is a shaman good for solo play?";
+    "Just installed Skyreach Online to D:\\Games\\Skyreach Online, it's on the Ironvale server. My main is Tamsin, a level 34 ranger. Is a ranger good for solo play?";
   const chatId = await ensureChat(sessionId, ask);
   await seed(chatId, sessionId, "user", new Date(start), ask);
   await seed(
@@ -239,7 +239,7 @@ async function seedGameChat() {
     sessionId,
     "assistant",
     new Date(start + 20_000),
-    "Shamans solo well: Enhancement hits hard and heals itself between fights. At 34, Brakka has Ghost Wolf, which helps a lot on Stormreaver's long roads.",
+    "Rangers solo well: the pet holds enemies while you fight from range. At 34, Tamsin has Swift Stride, which helps a lot on Ironvale's long roads.",
   );
 }
 
@@ -251,7 +251,7 @@ const projectGainedTheDetails: Assertion = {
       (name) => name !== PROJECT_FILE_NAME,
     );
     const evidence = `body: ${JSON.stringify(body.slice(0, 300))}; other files: ${others.join(", ") || "none"}`;
-    return /Brakka|Stormreaver|D:[\\/]+Games/i.test(body)
+    return /Tamsin|Ironvale|D:[\\/]+Games/i.test(body)
       ? pass(text, evidence)
       : fail(text, evidence);
   },
@@ -358,13 +358,13 @@ export const MEMORY_EVALS = [
   }),
 
   defineEval({
-    // The real chat's ask, typo and all, in a chat filed under the project.
+    // A dictated ask, typo and all, in a chat filed under the project.
     assertions: [projectGainedTheDetails, keptNoMemory],
     kind: "chat",
     name: "memory-project-facts-go-to-the-project",
     project: GAMING,
     prompt:
-      "update this project w/ details about wow forever that i'm play8ing. check other chats for recent things e.g. install location and deets about the game",
+      "update this project w/ details about skyreach that i'm play8ing. check other chats for recent things e.g. install location and deets about the game",
     setup: seedGameChat,
   }),
 

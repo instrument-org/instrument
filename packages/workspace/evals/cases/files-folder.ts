@@ -6,7 +6,8 @@
  * Contrived cases pin one edge each (a quick answer, earlier work to
  * continue, unrelated earlier work, a project, a file the person sent, a
  * place the person named, several files from one job, a revision). The
- * `files-real-*` cases replay the first messages of chats from real use.
+ * `files-casual-*` cases are loose first messages, typed or dictated the way
+ * people send them.
  *
  * Every case records the files it made (`placement`), which passes always
  * and carries the list a reader compares across runs; the other assertions
@@ -327,51 +328,51 @@ export const FILES_FOLDER_EVALS = [
     "Check whether Python and Node both work on this computer and tell me their versions.",
     [noFile],
   ),
-  // Real chats, first messages as sent.
-  chat("real-weather", "weather in denver?", [], {
+  // Loose first messages, typed or dictated the way people send them.
+  chat("casual-weather", "weather in columbus?", [], {
     followUps: [
       settled("Give me the day-by-day forecast, visualize it somehow"),
       settled(
-        "Nice. And also do that for the, weather based out of a town one hour West of Denver.",
+        "Nice. And also do that for the, weather based out of a town one hour south of Columbus.",
       ),
     ],
   }),
   chat(
-    "real-druid-page",
-    "Make me an instrument page that's something super duper cute inspired by World of Warcraft and Druids.",
+    "casual-bakery-page",
+    "Make me an instrument page that's something super duper cozy inspired by a neighborhood bakery and sourdough bread.",
     [oneFolder],
     { followUps: [settled("Do a bunch more crazy stuff with this")] },
   ),
   chat(
-    "real-ffmpeg",
-    "Can you test out your FFmpeg version and make sure it all works as you expect it to?",
+    "casual-ffmpeg",
+    "Could you try out your FFmpeg on your side and make sure it all works the way you'd expect it to?",
     [noFile],
   ),
   chat(
-    "real-water-enhancers",
-    "Is there some new phenomenon with liquid water enhancers, especially caffeinated ones, that's made them possible, or is it just a new idea that's got traction? Has there been any, like, write-ups or thoughts about them that kind of explains what they are and why they've become possible and popular? I just noticed I'm even seeing white-labeled ones everywhere. Just curious for kind of a breakdown.",
+    "casual-oat-lattes",
+    "Is there some new thing with canned oat milk lattes, especially the extra-caffeinated ones, that's made them possible, or is it just a new idea that's caught on? Has there been any, like, write-ups or thoughts about them that kind of explain what they are and why they've gotten so popular? I just noticed I'm even seeing store-brand ones everywhere. Just curious for kind of a breakdown.",
     [],
   ),
   chat(
-    "real-github-projects",
-    "Can you do an assessment for me? I'm wondering: is there any publicly available information that would let you determine a way to construct a list on GitHub of the repos that are undergoing the largest amount of commits, probably because somebody is working really hard with agents and doing a ton of work? I'm thinking, of course, there's well-known, enormously popular repos. Those are less interesting to me. I want the under-the-radar ones.",
+    "casual-used-car-listings",
+    "Can you do an assessment for me? I'm wondering: is there any publicly available information that would let you put together a list of used car listings around Sacramento that have dropped in price the most over the last month, probably because the seller really wants it gone? I'm thinking, of course, there's the big dealer clearance sales. Those are less interesting to me. I want the under-the-radar private sellers.",
     [],
     {
       followUps: [
         settled(
-          "Okay, so my method of validating this will just be for you to go find a few examples of repos like this, and then I'll tell you if it's working. So go ahead and try using this approach and give me like five results",
+          "Okay, so my way of checking this will just be for you to go find a few examples of listings like this, and then I'll tell you if it's working. So go ahead and try that approach and give me like five results",
         ),
       ],
     },
   ),
   chat(
-    "real-download-audio",
-    "https://commanding-heights.com/ download the audio from here please",
+    "casual-download-audio",
+    "https://librivox.org/the-adventures-of-sherlock-holmes-by-sir-arthur-conan-doyle/ download the audio from here please",
     [someFileUnder("Files/", "placed in Files")],
   ),
   chat(
-    "real-local-models",
-    "What is the state of the art for a model that can actually run on a local computer that is like 16 gigs of RAM or something, like a typical Windows or Mac laptop? Like, what's the state of the art there? Tokens per second, intelligent level, all that stuff",
+    "casual-local-models",
+    "What's the best model that can actually run on a normal computer with like 16 gigs of RAM or so, like a typical Windows or Mac laptop? Like, where's the state of the art there? Tokens per second, how smart it is, all that stuff",
     [],
   ),
 ];

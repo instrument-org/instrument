@@ -26,11 +26,11 @@ describe("splitLinks", () => {
   });
 
   it("finds an address, written either way", () => {
-    expect(shape("ping neil@finalpoint.co about it")).toBe(
-      "ping <neil@finalpoint.co -> mailto:neil@finalpoint.co> about it",
+    expect(shape("ping sam@example.com about it")).toBe(
+      "ping <sam@example.com -> mailto:sam@example.com> about it",
     );
-    expect(shape("ping [Neil](mailto:neil@finalpoint.co)")).toBe(
-      "ping <Neil -> mailto:neil@finalpoint.co>",
+    expect(shape("ping [Sam](mailto:sam@example.com)")).toBe(
+      "ping <Sam -> mailto:sam@example.com>",
     );
   });
 

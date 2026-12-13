@@ -143,7 +143,7 @@ describe("a pasted path with spaces", () => {
       configurable: true,
       value: { process: { platform: "win32" } },
     });
-    const folder = "D:\\Games\\World of Warcraft";
+    const folder = "D:\\Games\\Skyreach Online";
     const ref = await renderEditor();
 
     await paste(folder);

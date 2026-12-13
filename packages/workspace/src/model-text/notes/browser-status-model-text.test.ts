@@ -214,7 +214,7 @@ describe("the pages a task starts with, and what changes after", () => {
       memoryMb: 400,
       openedBy: "task" as const,
       openedIn: { session: CHAT },
-      title: "Reposting linkedin post - work@example.com - Gmail",
+      title: "Venue for the March meeting - work@example.com - Gmail",
       url: "https://mail.google.com/mail/u/0/#inbox/FMfcgz",
       workedIn: { session: CHAT },
     },
@@ -223,32 +223,32 @@ describe("the pages a task starts with, and what changes after", () => {
       id: "tab_01PCTB7T",
       memoryMb: 300,
       onScreen: false,
-      title: "agent-reference - work@example.com - Gmail",
-      url: "https://mail.google.com/mail/u/0/#search/agent-reference",
+      title: "library room - work@example.com - Gmail",
+      url: "https://mail.google.com/mail/u/0/#search/library-room",
     },
     {
       id: "tab_016CGMFJ",
       openedBy: "task" as const,
       openedIn: t6,
       title: "Search results - work@example.com - Gmail",
-      url: "https://mail.google.com/mail/u/0/#search/invite",
+      url: "https://mail.google.com/mail/u/0/#search/rsvp",
       workedIn: { ...t6, working: false },
     },
     {
       id: "tab_014JBG5C",
-      title: "Your Instrument private beta invite - me@example.org - Gmail",
+      title: "Your library card is ready - me@example.org - Gmail",
       url: "https://mail.google.com/mail/u/2/#inbox/QgrcJH",
     },
     {
       id: "tab_01GG5YRW",
       onScreen: true,
-      title: "Beta invite for Aaron Ortbals",
-      url: "https://www.notion.so/Beta-invite-1f2e",
+      title: "Welcome note for Priya Patel",
+      url: "https://www.notion.so/Welcome-note-1f2e",
     },
   ];
   const group = {
     focused: 0,
-    group: { id: "group_01OUTREACH" },
+    group: { id: "group_01BOOKCLUB" },
     sides: [
       {
         tabs: [
@@ -258,13 +258,13 @@ describe("the pages a task starts with, and what changes after", () => {
             isThisChat: true,
             isUp: true,
             kind: "chat" as const,
-            title: "Beta outreach",
+            title: "Book club",
           },
           {
-            address: "/Users/mac-user/Instrument/Beta outreach roster.md",
+            address: "/Users/mac-user/Instrument/Book club roster.md",
             id: "tab_01ROSTER",
             kind: "file" as const,
-            title: "Beta outreach roster.md",
+            title: "Book club roster.md",
           },
         ],
       },
@@ -286,12 +286,12 @@ describe("the pages a task starts with, and what changes after", () => {
       .toMatchInlineSnapshot(`
         "
         <instrument-system-note>
-        On screen: the chat on the left, notion.so tab_01GG5YRW "Beta invite for Aaron Ortbals" on the right.
+        On screen: the chat on the left, notion.so tab_01GG5YRW "Welcome note for Priya Patel" on the right.
         Tab group pages (5), open until someone closes them:
-        - mail.google.com (u/0): tab_01XWEK8T "Reposting linkedin post - work@example.com - Gmail" (opened by the chat, worked in it last); tab_01PCTB7T "agent-reference - work@example.com - Gmail" (asleep); tab_016CGMFJ "Search results - work@example.com - Gmail" (opened by t6, worked in it, idle now)
-        - mail.google.com (u/2): tab_014JBG5C "Your Instrument private beta invite - me@example.org - Gmail"
-        - notion.so: tab_01GG5YRW "Beta invite for Aaron Ortbals" (showing on the right)
-        Also in the tab group: /Users/mac-user/Instrument/Beta outreach roster.md [tab_01ROSTER]
+        - mail.google.com (u/0): tab_01XWEK8T "Venue for the March meeting - work@example.com - Gmail" (opened by the chat, worked in it last); tab_01PCTB7T "library room - work@example.com - Gmail" (asleep); tab_016CGMFJ "Search results - work@example.com - Gmail" (opened by t6, worked in it, idle now)
+        - mail.google.com (u/2): tab_014JBG5C "Your library card is ready - me@example.org - Gmail"
+        - notion.so: tab_01GG5YRW "Welcome note for Priya Patel" (showing on the right)
+        Also in the tab group: /Users/mac-user/Instrument/Book club roster.md [tab_01ROSTER]
         </instrument-system-note>"
       `);
   });
@@ -332,7 +332,7 @@ describe("the pages a task starts with, and what changes after", () => {
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      Tab group pages: mail.google.com (u/0) tab_016CGMFJ "Search results - work@example.com - Gmail" (opened by t6, at work in it); tab_014JBG5C went to calendar.google.com (u/2) "Google Calendar - Week"; new linear.app tab_01NEW "Pricing" (opened by you); gone notion.so tab_01GG5YRW "Beta invite for Aaron Ortbals".
+      Tab group pages: mail.google.com (u/0) tab_016CGMFJ "Search results - work@example.com - Gmail" (opened by t6, at work in it); tab_014JBG5C went to calendar.google.com (u/2) "Google Calendar - Week"; new linear.app tab_01NEW "Pricing" (opened by you); gone notion.so tab_01GG5YRW "Welcome note for Priya Patel".
       </instrument-system-note>"
     `);
   });

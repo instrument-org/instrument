@@ -88,6 +88,8 @@ Never commit machine-local paths (`/Users/...`, `~/code/...`, `C:\...`) or names
 
 The same goes for a real computer's or account's name (a hostname, a login, a person's home folder): where a test, fixture, doc or wireframe needs one, use a generic name that says what it is, `mac-user`, `windows-user`, `linux-user`, and in prose say "the Windows test host".
 
+Anything taken from real use into a test, fixture, eval case, prompt example or doc (a chat, an email, a report, a screenshot) is anonymized first: its people, businesses, places, accounts, and the person's own projects and wording become invented ones from another everyday domain, keeping only the shape the check needs (a dictated typo, a Windows path, a long thread). A well-known public site or product stays where the code under test is about it.
+
 Sources outside this repo are reachable by name instead: `agent-reference.json` (shared) and `agent-reference.local.json` (gitignored, where machine paths go) declare them, and `agent-reference status` lists them.
 
 ## Plans and usage

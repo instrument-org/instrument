@@ -19,7 +19,7 @@ const told = new Set<string>();
 /**
  * The sites an app that signs in by itself (MCP or API) is the service of:
  * the registered domain of its site and of the directory's web app for it,
- * so `finalpoint.slack.com` is Slack's. None for a web app, whose sign-in is
+ * so `acme.slack.com` is Slack's. None for a web app, whose sign-in is
  * its site's, or for one that runs on this computer.
  */
 function sitesOf(app: AppInfo): string[] {

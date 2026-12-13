@@ -36,7 +36,7 @@ describe("signedOutAppAt", () => {
   it("finds an app needing a sign-in on any host of its site", () => {
     expect(
       signedOutAppAt(
-        "finalpoint.slack.com",
+        "acme.slack.com",
         [slackOnWeb, slack],
         standing("needs-sign-in"),
       )?.slug,
@@ -45,17 +45,13 @@ describe("signedOutAppAt", () => {
 
   it("finds none for a connected app", () => {
     expect(
-      signedOutAppAt("finalpoint.slack.com", [slack], standing("connected")),
+      signedOutAppAt("acme.slack.com", [slack], standing("connected")),
     ).toBeUndefined();
   });
 
   it("finds none for a web app, whose sign-in is the page's", () => {
     expect(
-      signedOutAppAt(
-        "finalpoint.slack.com",
-        [slackOnWeb],
-        standing("needs-sign-in"),
-      ),
+      signedOutAppAt("acme.slack.com", [slackOnWeb], standing("needs-sign-in")),
     ).toBeUndefined();
   });
 

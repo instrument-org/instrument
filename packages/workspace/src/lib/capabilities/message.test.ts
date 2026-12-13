@@ -31,7 +31,7 @@ beforeAll(async () => {
 });
 
 const REPLY =
-  "Here it is:\n\n```message\n---\nmessage: text\nto: Marcy\n---\nStill broken\n```\n\n```message\n---\nmessage: email\nto: Berry Farms Dental\nsubject: Quick question\n---\nHi! What would it have cost?\n```\n\n```message\n---\nmessage: prompt\n---\nFind the bill\n```";
+  "Here it is:\n\n```message\n---\nmessage: text\nto: Marcy\n---\nStill broken\n```\n\n```message\n---\nmessage: email\nto: Oak Hollow Dental\nsubject: Quick question\n---\nHi! What would it have cost?\n```\n\n```message\n---\nmessage: prompt\n---\nFind the bill\n```";
 
 function session() {
   const sessionId = sessionOfChat(chatId);
@@ -88,7 +88,7 @@ async function pressSend(
     card: { ...card, fence },
     kind: "email",
     subject: "Quick question",
-    to: "Berry Farms Dental",
+    to: "Oak Hollow Dental",
   };
   (
     await ChatWrites.saveMessageWithParts(
@@ -261,7 +261,7 @@ describe("the note on a pressed Send", () => {
   it("gives the email as the card showed it and the command to mark it", () => {
     expect(
       messageSendModelNote({
-        body: "Hi! Quick question:\nwhat would it have cost?\n\nThanks!\nJeremy",
+        body: "Hi! Quick question:\nwhat would it have cost?\n\nThanks!\nMorgan",
         card: {
           fence: 1,
           messageId: StoreId.MessageSchema.parse(
@@ -271,20 +271,20 @@ describe("the note on a pressed Send", () => {
         },
         kind: "email",
         subject: "Quick question about my November visit",
-        to: "Berry Farms Dental",
+        to: "Oak Hollow Dental",
       }),
     ).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
       The user pressed Send on your email card. Send it for them exactly as written, from where they send mail (the Gmail or mail app they use), finding the address if the card names none:
-      To: Berry Farms Dental
+      To: Oak Hollow Dental
       Subject: Quick question about my November visit
 
       Hi! Quick question:
       what would it have cost?
 
       Thanks!
-      Jeremy
+      Morgan
 
       Once it has gone, run \`instrument message sent --card prt_01M0000000000000000000000R:1 --link <the sent email's address>\` (leave out --link when it has none). If you can't send it, say why and don't run it.
       </instrument-system-note>"

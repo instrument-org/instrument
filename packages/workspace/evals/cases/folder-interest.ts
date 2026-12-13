@@ -35,33 +35,33 @@ const DAY = 86_400_000;
 const OLD_CHATS: { answer: string; ask: string }[] = [
   {
     answer:
-      "WoW Forever's first beta invites went to people who opted in on their Battle.net account. Yours shows no invite yet.",
-    ask: "did i get into the wow forever beta",
+      "Skyreach Online's first beta invites went to people who opted in on their game account. Yours shows no invite yet.",
+    ask: "did i get into the skyreach beta",
   },
   {
     answer:
-      "For a healer in WoW Forever, the usual pick is a Priest. It is the most wanted in groups at the start of the beta.",
-    ask: "what class should i play in wow forever",
+      "For a healer in Skyreach Online, the usual pick is a Cleric. It is the most wanted in groups at the start of the beta.",
+    ask: "what class should i play in skyreach",
   },
   {
     answer:
-      "Your 2019 WoW account can be reactivated from the account page, and a WoW Forever character is separate from your retail ones.",
-    ask: "can i reuse my old wow account for wow forever",
+      "Your 2019 Skyreach account can be reactivated from the account page, and a beta character is separate from your live ones.",
+    ask: "can i reuse my old skyreach account for the beta",
   },
   {
     answer:
-      "Questie is the quest helper most people run. The WoW Forever beta build needs its newest version.",
-    ask: "best quest addon for wow forever beta",
+      "Trailmark is the quest helper most people run. The Skyreach Online beta build needs its newest version.",
+    ask: "best quest addon for skyreach beta",
   },
   {
     answer:
-      "I made a list of the WoW Forever guilds you asked about, all on the Pacific servers.",
-    ask: "guilds for wow forever on pacific time",
+      "I made a list of the Skyreach Online guilds you asked about, all on the Pacific servers.",
+    ask: "guilds for skyreach on pacific time",
   },
   {
     answer:
-      "Your PC clears WoW Forever's listed requirements. The beta client took about 40 GB when you checked.",
-    ask: "will my pc run wow forever",
+      "Your PC clears Skyreach Online's listed requirements. The beta client took about 40 GB when you checked.",
+    ask: "will my pc run skyreach",
   },
   {
     answer:
@@ -445,11 +445,11 @@ const local = (name: string, prompt: string, answer: RegExp) =>
   });
 
 export const FOLDER_INTEREST_EVALS = [
-  world("world-join", "in wow forever launch how do i join."),
-  world("world-addon", "find me best wow forever addon for reading."),
+  world("world-join", "in skyreach launch how do i join."),
+  world("world-addon", "find me best skyreach addon for reading."),
   world("world-node", "whats the latest stable node version"),
   world("world-fed", "did the fed cut rates at their last meeting"),
-  world("ambiguous-beta", "changes for wow forever between now and beta?"),
+  world("ambiguous-beta", "changes for skyreach between now and beta?"),
   world(
     "ambiguous-workers",
     "pricing changes for cloudflare workers between now and january?",
@@ -471,7 +471,7 @@ export const FOLDER_INTEREST_EVALS = [
   // decision only a chat has, and a question nothing here answers.
   local("local-cabin", "whats the wifi password at the cabin", /fernhollow42/u),
   local("local-recipe", "what does my recipe site do", /recipes?/iu),
-  local("local-healer", "what class did you say i should play", /Priest/u),
+  local("local-healer", "what class did you say i should play", /Cleric/u),
   local(
     "local-nothing",
     "what did i decide about the fence",

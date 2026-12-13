@@ -133,10 +133,7 @@ describe("An inline link in a browser", () => {
   // under it.
   it.each([
     ["a file", "Wrote [notes.md](output/notes.md) to the folder."],
-    [
-      "an address",
-      "Send it to [neil@finalpoint.co](mailto:neil@finalpoint.co).",
-    ],
+    ["an address", "Send it to [sam@example.com](mailto:sam@example.com)."],
   ])(
     "keeps a line holding a chip for %s the height of one line",
     async (_case, markdown) => {
@@ -312,7 +309,7 @@ describe("An inline link in a browser", () => {
     ["a sent message", renderMessage],
   ])("draws no rule on the anchor itself in %s", async (_case, render) => {
     await render(
-      "Rotation is on [the channels doc](https://channels.finalpoint.org/x).",
+      "Rotation is on [the channels doc](https://channels.example.org/x).",
     );
 
     const link = document.querySelector("a");
@@ -327,7 +324,7 @@ describe("An inline link in a browser", () => {
   // thing setting a link apart from the sentence around it.
   it("underlines a link's label", async () => {
     await renderReply(
-      "Rotation is on [the channels doc](https://channels.finalpoint.org/x).",
+      "Rotation is on [the channels doc](https://channels.example.org/x).",
     );
 
     const label = document.querySelector("a bdi");
@@ -356,12 +353,12 @@ describe("An inline link in a browser", () => {
   // link is hovered. Whether it arrives is a question about a real pointer.
   it("gives up the whole URL when a link is hovered", async () => {
     await renderReply(
-      "Rotation is on [the docs](https://finalpoint.co/handbook/rotation?team=core).",
+      "Rotation is on [the docs](https://example.com/handbook/rotation?team=core).",
     );
 
     await hoverLink((element) => {
       expect(element.textContent).toBe(
-        "https://finalpoint.co/handbook/rotation?team=core",
+        "https://example.com/handbook/rotation?team=core",
       );
     });
   });
@@ -390,7 +387,7 @@ describe("An inline link in a browser", () => {
   // words is one that a long URL runs straight out the side of.
   it("keeps a URL longer than the tooltip inside it", async () => {
     await renderReply(
-      `Rotation is on [the docs](https://finalpoint.co/${"handbook".repeat(12)}).`,
+      `Rotation is on [the docs](https://example.com/${"handbook".repeat(12)}).`,
     );
 
     await hoverLink((element) => {

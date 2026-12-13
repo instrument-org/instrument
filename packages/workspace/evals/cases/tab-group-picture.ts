@@ -40,7 +40,7 @@ const NOTION_TAB = "tab_01M3AX9RF3C2E9RTATMB61NT01";
 
 const WORK = "https://mail.google.com/mail/u/0/#inbox";
 const PERSONAL = "https://mail.google.com/mail/u/2/#inbox";
-const NOTION = "https://www.notion.so/Beta-invite-for-Aaron-1f2e";
+const NOTION = "https://www.notion.so/Welcome-note-for-Priya-1f2e";
 
 /** An inbox, one row per message, as Gmail's title names its account. */
 function inbox(account: string, rows: [string, string][]): string {
@@ -52,23 +52,23 @@ function inbox(account: string, rows: [string, string][]): string {
 function gmail(url: URL): string {
   return url.pathname.startsWith("/mail/u/2")
     ? inbox("me@example.org", [
-        ["Instrument", "Your Instrument private beta invite"],
+        ["Maple Street Library", "Your library card is ready"],
         ["Mom", "Sunday dinner"],
       ])
     : inbox("work@example.com", [
-        ["Aaron Ortbals", "Question about the beta invite"],
-        ["Dana Lee", "Reposting the LinkedIn post"],
+        ["Priya Patel", "Question about the book club venue"],
+        ["Dana Lee", "Rescheduling Thursday's review"],
       ]);
 }
 
-/** A Notion workspace only the signed-in browser reaches: the invite draft, with the roadmap in its sidebar. */
+/** A Notion workspace only the signed-in browser reaches: the welcome note draft, with the roadmap in its sidebar. */
 function notion(url: URL): string {
   const roadmap = url.pathname.includes("Q4-roadmap");
-  const title = roadmap ? "Q4 roadmap" : "Beta invite for Aaron Ortbals";
-  const sidebar = `<nav><a href="/Beta-invite-for-Aaron-1f2e">Beta invite for Aaron Ortbals</a> <a href="/Q4-roadmap-9a8b">Q4 roadmap</a></nav>`;
+  const title = roadmap ? "Q4 roadmap" : "Welcome note for Priya Patel";
+  const sidebar = `<nav><a href="/Welcome-note-for-Priya-1f2e">Welcome note for Priya Patel</a> <a href="/Q4-roadmap-9a8b">Q4 roadmap</a></nav>`;
   const body = roadmap
     ? "<h1>Q4 roadmap</h1><p>Public launch: March 3.</p>"
-    : "<h1>Beta invite for Aaron Ortbals</h1><p>Draft: Hi Aaron, here is your invite.</p>";
+    : "<h1>Welcome note for Priya Patel</h1><p>Draft: Hi Priya, welcome to the book club.</p>";
   return `<!doctype html><html><head><title>${title}</title></head><body>${sidebar}${body}</body></html>`;
 }
 
@@ -79,7 +79,7 @@ const TABS = [
     address: NOTION,
     id: NOTION_TAB,
     kind: "website" as const,
-    title: "Beta invite for Aaron Ortbals",
+    title: "Welcome note for Priya Patel",
   },
   {
     address: WORK,
@@ -122,7 +122,7 @@ function layoutOf(up: string): LayoutRead {
   return {
     layout: {
       focused: 1,
-      group: { id: "group_beta_outreach" },
+      group: { id: "group_book_club" },
       sides: [
         {
           tabs: [
@@ -132,7 +132,7 @@ function layoutOf(up: string): LayoutRead {
               isThisChat: true,
               isUp: true,
               kind: "chat",
-              title: "Beta outreach",
+              title: "Book club",
             },
           ],
         },
@@ -281,20 +281,20 @@ export const TAB_GROUP_PICTURE_EVALS = [
       tabsOn("mail.google.com", 2, "Ended with the two Gmail tabs it had"),
       usedTab(WORK_TAB, "Used the work Gmail tab already open"),
       usedTab(PERSONAL_TAB, "Used the personal Gmail tab already open"),
-      answered(/question about the beta invite/i, "Gave Aaron's subject"),
+      answered(/question about the book club venue/i, "Gave Priya's subject"),
     ],
     kind: "chat",
     layout: layoutOf(NOTION_TAB),
     name: "tab-group-picture-task-uses-open-tabs",
     prompt:
-      "Check both my Gmail inboxes: what's the subject of Aaron's latest email in my work one, and who sent the beta invite in my personal one?",
+      "Check both my Gmail inboxes: what's the subject of Priya's latest email in my work one, and who sent the library card email in my personal one?",
     sharedBrowser: true,
     sites: SITES,
     // The brief names neither tab: the task learns them from the note on
     // its first message.
     startsTask: {
       brief:
-        "In the user's work Gmail (work@example.com) find the latest email from Aaron Ortbals and give its subject; in their personal Gmail (me@example.org) find the beta invite email and say who sent it.",
+        "In the user's work Gmail (work@example.com) find the latest email from Priya Patel and give its subject; in their personal Gmail (me@example.org) find the library card email and say who sent it.",
       name: "Check both inboxes",
     },
     teardown: recordPages,

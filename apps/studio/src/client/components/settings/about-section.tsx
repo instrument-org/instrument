@@ -342,6 +342,8 @@ export function About({
     }
   };
 
+  const updateStatus = getUpdateStatus();
+
   return (
     <SettingsPageBody>
       {head}
@@ -378,6 +380,11 @@ export function About({
                 What’s new
               </Button>
             </div>
+            {updateStatus && (
+              <div className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">
+                {updateStatus}
+              </div>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {getActionButton()}
@@ -397,10 +404,7 @@ export function About({
             </div>
           )}
         </div>
-        <SettingsSwitchRow
-          description={getUpdateStatus()}
-          title="Download updates automatically"
-        >
+        <SettingsSwitchRow title="Download updates automatically">
           <Switch
             checked={preferences?.downloadUpdatesAutomatically !== false}
             disabled={setDownloadUpdatesAutomatically.isPending}

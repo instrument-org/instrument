@@ -1,6 +1,7 @@
 import { useSettingsAsk } from "@/client/components/settings/settings-ask";
 import { openLogin } from "@/client/atoms/login-modal";
 import { ClaudeSignInCode } from "@/client/components/claude-sign-in-code";
+import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { UsageMeter } from "@/client/components/settings/usage-meter";
@@ -208,20 +209,22 @@ function PlanUsage({ accountId }: { accountId: string }) {
         />
       ))}
       {runningLow && hasToken === false && (
-        <div className="mt-3 flex items-center justify-between gap-4 rounded-lg bg-foreground/4 px-3 py-2">
-          <p className="text-caption text-pretty text-muted-foreground">
-            Running low? {APP_NAME}’s own models keep you going until your
-            Claude usage resets.
-          </p>
-          <Button
-            onClick={() => {
-              openLogin({ instrumentOnly: true });
-            }}
-            size="sm"
-          >
-            Try {APP_NAME}
-          </Button>
-        </div>
+        <Alert className="mt-3" role="note" variant="note">
+          <div className="col-start-2 flex items-center justify-between gap-4">
+            <p className="text-pretty">
+              Running low? {APP_NAME}’s own models keep you going until your
+              Claude usage resets.
+            </p>
+            <Button
+              onClick={() => {
+                openLogin({ instrumentOnly: true });
+              }}
+              size="sm"
+            >
+              Try {APP_NAME}
+            </Button>
+          </div>
+        </Alert>
       )}
       {!usage.isPending && (
         <div className="flex items-center justify-between gap-4 pt-2 text-caption text-muted-foreground">

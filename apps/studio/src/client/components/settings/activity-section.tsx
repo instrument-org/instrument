@@ -11,6 +11,7 @@ import {
   SettingsRow,
   SettingsSwitchRow,
 } from "@/client/components/settings/settings-layout";
+import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import {
@@ -73,19 +74,27 @@ export function ActivitySection() {
       {/* The page's cards are one group, 16px apart, with no labels. */}
       <div className="flex flex-col gap-4">
         {isKeeping ? null : (
-          <div className="flex items-center gap-3 rounded-xl bg-foreground/4 px-4 py-3 text-caption text-muted-foreground">
-            <PauseCircleIcon className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1">{`${APP_NAME} isn’t keeping a history right now.`}</span>
-            <Button
-              disabled={setKeep.isPending}
-              onClick={() => {
-                setKeep.mutate({ enabled: true });
-              }}
-              size="sm"
-            >
-              Turn on
-            </Button>
-          </div>
+          // Centered across its button, where a note's icon stands on its
+          // first line.
+          <Alert
+            className="items-center [&>svg]:mt-0"
+            role="status"
+            variant="note"
+          >
+            <PauseCircleIcon />
+            <div className="flex items-center gap-3">
+              <span className="min-w-0 flex-1">{`${APP_NAME} isn’t keeping a history right now.`}</span>
+              <Button
+                disabled={setKeep.isPending}
+                onClick={() => {
+                  setKeep.mutate({ enabled: true });
+                }}
+                size="sm"
+              >
+                Turn on
+              </Button>
+            </div>
+          </Alert>
         )}
         <SettingsCard>
           <SettingsSwitchRow

@@ -18,6 +18,12 @@ const alertVariants = tv({
       default: "",
       destructive: "[&>svg]:text-destructive",
       warning: "[&>svg]:text-warning-700 dark:[&>svg]:text-warning-300",
+      // A note over a card or in one, filled rather than outlined, its icon
+      // 16px on the first line of its words: grey for something to know,
+      // `warning-note` amber for something broken.
+      note: "rounded-xl border-0 bg-foreground/4 py-3 leading-[18px] text-muted-foreground has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] [&>svg]:mt-px [&>svg]:size-4",
+      "warning-note":
+        "rounded-xl border-warning-300/60 bg-warning-50 py-3 leading-[18px] text-foreground has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] dark:border-warning-500/30 dark:bg-warning-500/10 [&>svg]:mt-px [&>svg]:size-4 [&>svg]:text-warning-700 dark:[&>svg]:text-warning-300",
     },
   },
 });

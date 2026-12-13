@@ -31,6 +31,7 @@ import {
   SettingsSwitchRow,
 } from "@/client/components/settings/settings-layout";
 import { ExternalLink } from "@/client/components/external-link";
+import { Alert } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { Switch } from "@/client/components/ui/switch";
 import {
@@ -78,7 +79,7 @@ import { MusicNotesIcon } from "@phosphor-icons/react/MusicNotes";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { ShieldWarningIcon } from "@phosphor-icons/react/ShieldWarning";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { PERMISSION_LEVEL_WORDS } from "@instrument-org/workspace/client";
 
 type View = RPCOutput["workspace"]["permissions"]["get"];
@@ -284,7 +285,8 @@ export function PermissionsSection() {
         {`${APP_NAME} asks in a chat the first time it needs a folder, an app or your location. You can change any answer here.`}
       </SettingsPageHead>
       {view.sandboxOff === "windows" ? (
-        <Note icon={<InfoIcon />}>
+        <Alert role="note" variant="note">
+          <InfoIcon />
           <p>
             {`On Windows, ${APP_NAME}’s built-in tools follow this list, but programs the agent runs, including its Python and Node scripts, can reach any file you can.`}{" "}
             <Button asChild variant="inline-link">
@@ -297,7 +299,7 @@ export function PermissionsSection() {
               </ExternalLink>
             </Button>
           </p>
-        </Note>
+        </Alert>
       ) : view.sandboxOff ? (
         <SandboxOffWarning off={view.sandboxOff} />
       ) : null}
@@ -352,29 +354,32 @@ export function PermissionsSection() {
         title="Folders"
       >
         {withoutAsking ? (
-          <Note icon={<ShieldWarningIcon />} role="status" tone="warning">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">
-                {`${APP_NAME} uses folders without asking`}
-              </p>
-              <p className="text-muted-foreground">
-                It reads and changes any folder that isn’t marked{" "}
-                {LEVEL_LABELS.never}. It still asks before using your passwords
-                and keys.
-              </p>
+          <Alert role="status" variant="warning-note">
+            <ShieldWarningIcon />
+            <div className="flex gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">
+                  {`${APP_NAME} uses folders without asking`}
+                </p>
+                <p className="text-muted-foreground">
+                  It reads and changes any folder that isn’t marked{" "}
+                  {LEVEL_LABELS.never}. It still asks before using your
+                  passwords and keys.
+                </p>
+              </div>
+              <Button
+                className="self-center"
+                onClick={() => {
+                  setDangerouslyAllowEveryFolder.mutate({
+                    dangerouslyAllowEveryFolder: false,
+                  });
+                }}
+                size="sm"
+              >
+                Turn off
+              </Button>
             </div>
-            <Button
-              className="self-center"
-              onClick={() => {
-                setDangerouslyAllowEveryFolder.mutate({
-                  dangerouslyAllowEveryFolder: false,
-                });
-              }}
-              size="sm"
-            >
-              Turn off
-            </Button>
-          </Note>
+          </Alert>
         ) : null}
         <SettingsCard className={cn(withoutAsking && "opacity-45")}>
           {places.map((place) => [
@@ -949,11 +954,8 @@ function SandboxOffWarning({
   const copy = SANDBOX_OFF_COPY[allowed ? "allowed" : "refused"];
   return (
     <div className="flex flex-col gap-3">
-      <Note
-        icon={<ShieldWarningIcon weight="fill" />}
-        role="alert"
-        tone="warning"
-      >
+      <Alert variant="warning-note">
+        <ShieldWarningIcon weight="fill" />
         <div className="min-w-0 flex-1">
           <p className="font-medium">{copy.title}</p>
           <div className="mt-1 space-y-1 text-muted-foreground">
@@ -984,7 +986,7 @@ function SandboxOffWarning({
             />
           </div>
         </div>
-      </Note>
+      </Alert>
       <SettingsCard>
         <SettingsSwitchRow
           description="They’ll be able to reach any file you can on this computer."
@@ -999,37 +1001,6 @@ function SandboxOffWarning({
           />
         </SettingsSwitchRow>
       </SettingsCard>
-    </div>
-  );
-}
-
-/**
- * A note over a card: plain grey for something to know, amber only for
- * something broken. Its icon stands on the first line of its words.
- */
-function Note({
-  children,
-  className,
-  icon,
-  tone = "plain",
-  ...props
-}: {
-  icon: ReactNode;
-  tone?: "plain" | "warning";
-} & ComponentProps<"div">) {
-  return (
-    <div
-      className={cn(
-        "flex items-start gap-3 rounded-xl px-4 py-3 text-caption [&>svg]:mt-px [&>svg]:size-4 [&>svg]:shrink-0",
-        tone === "warning"
-          ? "border border-warning-300/60 bg-warning-50 text-foreground dark:border-warning-500/30 dark:bg-warning-500/10 [&>svg]:text-warning-700 dark:[&>svg]:text-warning-300"
-          : "bg-foreground/4 text-muted-foreground",
-        className,
-      )}
-      {...props}
-    >
-      {icon}
-      {children}
     </div>
   );
 }

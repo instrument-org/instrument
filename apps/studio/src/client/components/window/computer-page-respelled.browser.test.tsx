@@ -72,7 +72,7 @@ it("follows a folder renamed only in letter case, with no row for its old spelli
   await renderAppWindow();
   getDefaultStore().set(computerFolderViewsAtom, {
     [folderViewKey(ROOT, "", window.api.homeDir)]: {
-      group: "none",
+      group: null,
       sort: { direction: "asc", key: "name" },
       view: "columns",
     },

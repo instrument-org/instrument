@@ -351,14 +351,15 @@ export function About({
   return (
     <SettingsPageBody>
       {head}
-      <SettingsCard>
-        {/* The status takes the second row, under the words and the
-          buttons alike, so a long one never wraps in the words' column. */}
+      <SettingsCard className="@container/version-card">
+        {/* The buttons stand beside the words where the card is wide
+          enough, and under them where it isn't. The status takes the row
+          under both, so a long one never wraps in the words' column. */}
         <div
-          className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 p-4"
+          className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 p-4 @[30rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]"
           {...settingAnchor("version")}
         >
-          <BrandMark className="size-12 shrink-0 drop-shadow-sm" />
+          <BrandMark className="row-start-1 size-12 shrink-0 drop-shadow-sm" />
           <div className="@container min-w-0">
             <div className="text-[15px] leading-5 font-medium">{APP_NAME}</div>
             {/* The version and What's new share a line, a dot between them,
@@ -404,11 +405,11 @@ export function About({
               </Button>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="col-start-2 mt-3 flex flex-wrap items-center gap-2 @[30rem]/version-card:col-start-3 @[30rem]/version-card:row-start-1 @[30rem]/version-card:mt-0 @[30rem]/version-card:shrink-0">
             {getActionButton()}
           </div>
           {(updateStatus || downloadPercent !== undefined) && (
-            <div className="col-span-2 col-start-2 mt-2.5 flex flex-col gap-2 text-caption text-muted-foreground">
+            <div className="col-start-2 mt-2.5 flex flex-col gap-2 text-caption text-muted-foreground @[30rem]/version-card:col-span-2">
               {downloadPercent !== undefined && (
                 <div
                   aria-label="Download progress"

@@ -7,6 +7,7 @@ import { LogOutButton } from "@/client/components/log-out-button";
 import { InstrumentSignInCheck } from "@/client/components/studio-modals/instrument-log-in";
 import { Card } from "@/client/components/ui/card";
 import { Skeleton } from "@/client/components/ui/skeleton";
+import { TermsFooter } from "@/client/components/terms-footer";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { useLiveUser } from "@/client/hooks/use-live-user";
 import { rpcClient } from "@/client/rpc/client";
@@ -30,9 +31,14 @@ export function AccountInfo() {
     input: { staleTime: 0 },
   });
 
-  // A Google sign-in that went through from the card, until its account is
-  // read: the card it started from is gone by then, so the check sits here.
+  // The card holds through its own Google sign-in, as the log-in dialog's
+  // page does: the token lands partway through it, and a card taken down
+  // then would end the sign-in before it says where it goes (the toast, a
+  // plan, a billing notice). `connecting` runs from the press to the answer,
+  // `signedIn` from a sign-in that went through until its account is read.
+  const [connecting, setConnecting] = useState(false);
   const [signedIn, setSignedIn] = useState<ConnectResult>();
+  const holding = connecting || signedIn !== undefined;
 
   return (
     <div className="space-y-3">
@@ -53,12 +59,12 @@ export function AccountInfo() {
           result={signedIn}
         />
       )}
-      {user?.id ? (
+      {user?.id && !holding ? (
         <UserInfoCard />
       ) : (
         <Card className="p-4">
           <div className="space-y-3" {...settingAnchor("account")}>
-            {hasToken ? (
+            {hasToken && !holding ? (
               <>
                 {isLoading && (
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -94,7 +100,10 @@ export function AccountInfo() {
                 )}
               </>
             ) : (
-              <div className="flex flex-col items-center px-4 py-10 text-center">
+              <div
+                className="flex flex-col items-center px-4 pt-10 pb-6 text-center"
+                inert={signedIn !== undefined}
+              >
                 <BrandMark className="size-16 drop-shadow-md" />
                 <p className="mt-6 font-serif text-2xl font-medium">
                   Log in to {APP_NAME}
@@ -107,14 +116,22 @@ export function AccountInfo() {
                   <ConnectButton
                     className="h-10 px-5 text-base text-foreground"
                     onResult={(result) => {
+                      // Set together, so the card never drops between them.
+                      setConnecting(false);
                       if (result.outcome.kind === "ready") {
                         setSignedIn(result);
+                      }
+                    }}
+                    onWaitingChange={(waiting) => {
+                      if (waiting) {
+                        setConnecting(true);
                       }
                     }}
                     provider="instrument"
                     variant="outline"
                   />
                 </div>
+                <TermsFooter className="mt-8" />
               </div>
             )}
           </div>

@@ -359,9 +359,19 @@ export function About({
           {...settingAnchor("version")}
         >
           <BrandMark className="size-12 shrink-0 drop-shadow-sm" />
-          <div className="min-w-0 flex-1">
+          <div className="@container min-w-0">
             <div className="text-[15px] leading-5 font-medium">{APP_NAME}</div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-caption text-muted-foreground">
+            {/* The version and What's new share a line, a dot between them,
+              where the column fits both (wider with an update's version);
+              narrower, they stack with no dot left at a line's end. */}
+            <div
+              className={cn(
+                "mt-0.5 flex flex-col items-start gap-x-1.5 text-caption text-muted-foreground",
+                updateVersion
+                  ? "@[15.5rem]:flex-row @[15.5rem]:items-center"
+                  : "@[11.5rem]:flex-row @[11.5rem]:items-center",
+              )}
+            >
               {updateVersion && appVersion?.version ? (
                 <span className="flex items-center gap-1.5 select-text">
                   Version {appVersion.version}
@@ -375,7 +385,15 @@ export function About({
                     : `Version ${appVersion?.version || "Unknown"}`}
                 </span>
               )}
-              <span aria-hidden>·</span>
+              <span
+                aria-hidden
+                className={cn(
+                  "hidden",
+                  updateVersion ? "@[15.5rem]:inline" : "@[11.5rem]:inline",
+                )}
+              >
+                ·
+              </span>
               <Button
                 onAuxClick={releaseNotes.onAuxClick}
                 onClick={releaseNotes.onClick}

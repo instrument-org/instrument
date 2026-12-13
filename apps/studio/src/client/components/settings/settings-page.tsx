@@ -57,6 +57,13 @@ const MATCH_CLASS = "rounded-xs bg-brand-500/35 font-semibold text-foreground";
 /** How long a jump waits for its row to be drawn before giving up on it. */
 const FLASH_WAIT_MS = 2000;
 
+/**
+ * The page the sidebar is on: a white card raised off the sidebar's grey, in
+ * dark a lighter fill with the same hairline.
+ */
+const NAV_ACTIVE_CLASS =
+  "bg-card font-medium text-foreground shadow-xs dark:bg-white/9";
+
 /** The sidebar's width and its rail's, in layout px: `w-60` and `w-12`. */
 const NAV_LIST_PX = 240;
 const NAV_RAIL_PX = 48;
@@ -95,7 +102,7 @@ export function SettingsPage({
   section: SettingsTab;
 }) {
   const navGroups = useNavGroups();
-  const navItems = navGroups.flat();
+  const navItems = navGroups.flatMap((group) => group.items);
   const [frame, setFrame] = useState<HTMLElement | null>(null);
   const isNarrow = useIsNarrower(frame, PAGE_FOLD_PX);
   const isReduced = useReducedMotion() === true;
@@ -181,7 +188,7 @@ export function SettingsPage({
         }
         aria-label="Search settings"
         size="sm"
-        className="w-full bg-background pr-8 pl-8 shadow-none focus-visible:-outline-offset-3 [&::-webkit-search-cancel-button]:hidden"
+        className="w-full pr-8 pl-8 shadow-xs focus-visible:-outline-offset-3 [&::-webkit-search-cancel-button]:hidden"
         onChange={(event) => {
           onSearch(event.target.value);
         }}
@@ -265,7 +272,7 @@ export function SettingsPage({
       {isNarrow !== undefined && (
         <motion.div
           animate={{ width: isNarrow ? NAV_RAIL_PX : NAV_LIST_PX }}
-          className="flex shrink-0 overflow-hidden border-r border-border/60"
+          className="flex shrink-0 overflow-hidden border-r border-foreground/7 bg-foreground/3.5 dark:bg-black/25"
           initial={false}
           transition={isReduced ? { duration: 0 } : SIDE_MOTION}
         >
@@ -280,13 +287,13 @@ export function SettingsPage({
                 label="Search"
                 onClick={openSearch}
               />
-              <div className="my-1 h-px w-6 shrink-0 bg-border" />
+              <div className="my-1 h-px w-5 shrink-0 bg-foreground/10" />
               {navGroups.map((group, index) => (
-                <Fragment key={group[0]?.tab}>
+                <Fragment key={group.items[0]?.tab}>
                   {index > 0 && (
-                    <div className="my-1 h-px w-6 shrink-0 bg-border" />
+                    <div className="my-1 h-px w-5 shrink-0 bg-foreground/10" />
                   )}
-                  {group.map((item) => (
+                  {group.items.map((item) => (
                     <SectionRailButton
                       isActive={item.tab === section}
                       item={item}
@@ -308,29 +315,38 @@ export function SettingsPage({
               {isSearching ? (
                 results
               ) : (
-                <ul className="flex flex-col gap-0.5">
-                  {navGroups.map((group, index) => (
-                    <Fragment key={group[0]?.tab}>
-                      {index > 0 && (
-                        <li
-                          className="mx-2 my-1.5 h-px bg-border"
-                          role="separator"
-                        />
-                      )}
-                      {group.map((item) => (
-                        <li key={item.tab}>
-                          <SectionButton
-                            item={item}
-                            isActive={item.tab === section}
-                            onClick={() => {
-                              onSection(item.tab);
-                            }}
-                          />
-                        </li>
-                      ))}
-                    </Fragment>
+                <div className="flex flex-col gap-4 pt-1">
+                  {navGroups.map((group) => (
+                    <div key={group.items[0]?.tab}>
+                      {group.label ? (
+                        <h2
+                          className="px-2 pb-1 text-xs font-medium text-muted-foreground"
+                          id={navGroupId(group.label)}
+                        >
+                          {group.label}
+                        </h2>
+                      ) : null}
+                      <ul
+                        aria-labelledby={
+                          group.label ? navGroupId(group.label) : undefined
+                        }
+                        className="flex flex-col gap-px"
+                      >
+                        {group.items.map((item) => (
+                          <li key={item.tab}>
+                            <SectionButton
+                              item={item}
+                              isActive={item.tab === section}
+                              onClick={() => {
+                                onSection(item.tab);
+                              }}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
             </nav>
           )}
@@ -368,10 +384,11 @@ export function SettingsPage({
         ref={contentRef}
         tabIndex={-1}
       >
+        {/* One 640px column, which every page's controls line up down. */}
         <div
           className={cn(
-            "mx-auto flex max-w-4xl flex-col gap-4",
-            isNarrow ? "p-4" : "p-6",
+            "mx-auto max-w-176 pb-16",
+            isNarrow ? "px-5 pt-7" : "px-8 pt-10",
           )}
         >
           <SettingsSectionBody tab={section} />
@@ -406,10 +423,10 @@ function SectionButton({
   return (
     <button
       className={cn(
-        "flex h-8 w-full items-center gap-2 overflow-hidden rounded-lg px-2 text-left text-sm focus-visible:-outline-offset-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "flex h-8 w-full items-center gap-2.5 overflow-hidden rounded-lg px-2 text-left text-sm focus-visible:-outline-offset-2 [&>svg]:size-4 [&>svg]:shrink-0",
         isActive
-          ? "bg-foreground/8 font-medium"
-          : "hover:bg-black/10 dark:hover:bg-white/10",
+          ? NAV_ACTIVE_CLASS
+          : "text-foreground/80 hover:bg-foreground/6 hover:text-foreground [&>svg]:text-muted-foreground",
         item.isDeveloperMode && "text-dev-700 dark:text-dev-300",
       )}
       data-active={isActive}
@@ -446,8 +463,8 @@ function RailButton({
           className={cn(
             "grid size-8 shrink-0 place-items-center rounded-lg focus-visible:-outline-offset-2",
             isActive
-              ? "bg-foreground/8 text-foreground"
-              : "text-muted-foreground hover:bg-black/10 hover:text-foreground dark:hover:bg-white/10",
+              ? NAV_ACTIVE_CLASS
+              : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground",
             isDeveloperMode && "text-dev-700 dark:text-dev-300",
           )}
           data-active={isActive}
@@ -535,8 +552,10 @@ function SearchResults({
             <button
               className={cn(
                 "flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm focus-visible:-outline-offset-2 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0",
-                entry.id === activeId && "bg-foreground/8 font-medium",
-                entry.id === highlightedId && "bg-black/10 dark:bg-white/10",
+                entry.id === activeId && NAV_ACTIVE_CLASS,
+                entry.id === highlightedId &&
+                  entry.id !== activeId &&
+                  "bg-foreground/6",
               )}
               id={resultElementId(entry.id)}
               onClick={() => {
@@ -671,14 +690,20 @@ function SettingsSectionBody({ tab }: { tab: SettingsTab }) {
   }
 }
 
-/** The sidebar's pages in its groups, which a rule sets apart. */
-function useNavGroups(): NavItem[][] {
-  return useSettingsTabGroups().map((group) =>
-    group.map((tab) => ({
+/** The sidebar's pages in its groups, each under its label where it has one. */
+function useNavGroups(): { items: NavItem[]; label?: string }[] {
+  return useSettingsTabGroups().map((group) => ({
+    items: group.tabs.map((tab) => ({
       icon: SETTINGS_TAB_ICONS[tab],
       isDeveloperMode: SETTINGS_PAGES[tab].developerOnly === true,
       tab,
       title: settingsTabTitle(tab),
     })),
-  );
+    ...(group.label === undefined ? {} : { label: group.label }),
+  }));
+}
+
+/** The DOM id of a sidebar group's label, which its list is named by. */
+function navGroupId(label: string) {
+  return `settings-nav-${label.toLowerCase().replaceAll(/[^a-z]+/g, "-")}`;
 }

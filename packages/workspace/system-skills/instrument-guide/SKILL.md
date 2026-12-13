@@ -73,10 +73,10 @@ Each computer keeps its own copy of the chats and settings and syncs it with the
 
 ## Coming from another AI
 
-Someone moving to Instrument from ChatGPT, Claude, Gemini or another AI brings what it knows about them, can keep the plan they pay for, and starts new chats here:
+Someone moving to Instrument from ChatGPT, Claude, Gemini or another AI brings what it knows about them, can keep the subscription they pay for, and starts new chats here:
 
 - **Memories**: [Import from another AI](instrument://settings/memory-import). The user copies a question into the other AI and pastes its answer back, or picks ChatGPT, Claude, Gemini or Grok and Instrument opens it in a tab and asks there once they are signed in. Claude Code, Codex, Gemini CLI and opencode on this computer show there too, and are read from their own folders. Each one opens a new chat with the request in its reply box; once the user sends it, the chat saves the facts as memories and says what it kept and left out. The Memory list groups them under that chat, to be forgotten together if the user wants.
-- **Their plan**: a ChatGPT, Claude or Grok plan they already pay for runs Instrument's chats once they sign in to it: [Providers](instrument://settings/providers).
+- **Their plan**: their own paid ChatGPT, Claude or Grok subscription runs Instrument's chats once they sign in to it: [Providers](instrument://settings/providers).
 - **Projects**: a project they kept there becomes a project here, its instructions in the project's `AGENTS.md` and its files in its folder.
 - **Skills**: skills that Claude Code, Codex and other coding agents keep in their own folders on this computer are in [Skills](instrument://settings/skills) already.
 - **Chats**: chats from another AI don't come over as chats here. An export of them is files like any other, which a chat can read to pick up where they left off.

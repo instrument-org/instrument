@@ -101,7 +101,7 @@ describe("connectPageCopy", () => {
           "title": "Grok is ready to use",
         },
         "sign-up-refused": {
-          "subtitle": "You can still use Instrument today with a plan you already pay for, or with your own API key.",
+          "subtitle": "You can still use Instrument today with your own paid AI subscription or API key.",
           "title": "Instrument isn’t open to new accounts yet",
         },
         "signed-out": {

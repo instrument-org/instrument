@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { AddProviderDialog } from "@/client/components/add-provider/dialog";
@@ -28,8 +29,8 @@ import { useAtomValue } from "jotai";
 import { useState } from "react";
 
 /**
- * Settings › AI providers: the model new chats start with, then the plans a
- * person already pays for, Instrument's own first, then the providers added
+ * Settings › AI providers: the model new chats start with, then the paid
+ * subscriptions a person brings, Instrument's own first, then the providers added
  * with a key, which is where one is added.
  */
 export function ProvidersSection() {
@@ -54,7 +55,7 @@ export function ProvidersSection() {
         />
       </SettingsCard>
       <SettingsSection
-        description="Use a plan you already pay for."
+        description={`Use ${APP_NAME}’s AI or bring your own paid AI subscription.`}
         title="Subscriptions"
       >
         <SettingsCard>

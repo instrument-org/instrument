@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { AddProviderForm } from "@/client/components/add-provider/form";
 import { BrandMark } from "@/client/components/brand-mark";
 import { BrowserHandoffButton } from "@/client/components/browser-handoff-button";
@@ -64,7 +65,7 @@ type View =
   | { kind: "model"; connection?: LastConnection };
 
 /**
- * The Add a provider sheet: the plans people already pay for (ChatGPT,
+ * The Add a provider sheet: the paid subscriptions people bring (ChatGPT,
  * Claude, Grok) and an API key, with the ones already connected marked.
  * Each plan connects right in its row, through the same flow as setup; an
  * answer other than ready takes the sheet over, in setup's words, with the
@@ -301,7 +302,7 @@ export function AddProviderSheet({
         Add an AI provider
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Use a plan you already pay for, or a key from an AI company.
+        Use {APP_NAME}’s AI, or bring your own paid AI subscription or API key.
       </p>
       {rowsReady && (
         <>

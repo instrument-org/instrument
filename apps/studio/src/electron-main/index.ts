@@ -66,6 +66,7 @@ import {
   showFromOutside,
   updateAppWindowBackgroundColor,
   waitingAppWindowAsks,
+  windowOnSpace,
 } from "@/electron-main/windows/app-window";
 import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
@@ -616,10 +617,12 @@ function activateApp() {
  *
  * With no window to come forward this opens one. Relaunching the app is how a
  * user asks for a window back, and the single-instance lock routes that launch
- * here instead of starting a process that could serve it.
+ * here instead of starting a process that could serve it. On macOS the
+ * window on the Space the person is looking at comes forward where the one
+ * in front is on another (`windowOnSpace`).
  */
 function focusForegroundWindow() {
-  const target = getForegroundWindow();
+  const target = windowOnSpace({ orNew: false }) ?? getForegroundWindow();
   if (target?.isVisible()) {
     if (target.isMinimized()) {
       target.restore();

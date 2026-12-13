@@ -647,7 +647,7 @@ export function showFromOutside(
   if (first === undefined) {
     return;
   }
-  const front = windowHolding(first) ?? windowOnSpace();
+  const front = windowHolding(first) ?? windowOnSpace({ orNew: true });
   if (front) {
     bringForward(front);
     askWindow(front, first);
@@ -703,14 +703,21 @@ function windowHolding(ask: AppWindowAsk) {
 }
 
 /**
- * On macOS, the window a hand-over opens something new in where the window
- * in front is on another Space: the one last in front on the Space the
- * person is looking at, or a new window there where none is
- * (`windowOnActiveSpace`), so macOS does not switch Spaces. Null where the
- * window in front is the one, or the windows cannot open yet, for the
- * window in front to take it as everywhere else.
+ * On macOS, the window to show something in for a person who asked for no
+ * window in particular, where the window in front is on another Space: the
+ * one last in front on the Space they are looking at (`windowOnActiveSpace`),
+ * so macOS does not switch Spaces. Where no app window is on it, `orNew`
+ * opens one there, for something new to open in; without it, none, and the
+ * window in front comes forward as macOS brings an app's window from
+ * another Space. Null where the window in front is the one, off macOS, and
+ * while windows cannot open or setup is up, for the caller's own way with
+ * the window in front.
  */
-function windowOnSpace(): BrowserWindow | null {
+export function windowOnSpace({
+  orNew,
+}: {
+  orNew: boolean;
+}): BrowserWindow | null {
   const among = getAppWindows();
   if (
     process.platform !== "darwin" ||
@@ -720,8 +727,11 @@ function windowOnSpace(): BrowserWindow | null {
   ) {
     return null;
   }
-  const picked = windowOnActiveSpace(among, (window) =>
-    macIsOnActiveSpace(Number(window.getMediaSourceId().split(":")[1])),
+  const picked = windowOnActiveSpace(
+    among,
+    (window) =>
+      macIsOnActiveSpace(Number(window.getMediaSourceId().split(":")[1])),
+    { orNew },
   );
   if (picked !== "new") {
     return picked === among[0] ? null : picked;
@@ -733,8 +743,20 @@ function windowOnSpace(): BrowserWindow | null {
   return opened;
 }
 
+/**
+ * Whether a window opened for something asked of it (`windowOnSpace`) waits
+ * for its page, coming up by itself once it has painted.
+ */
+export function isOpeningForAsks(window: BrowserWindow) {
+  return asksForOpening.has(window.webContents.id);
+}
+
 /** A window to the front, the person having asked for something it shows. */
 function bringForward(window: BrowserWindow) {
+  // Shown before it has painted, it would flash empty.
+  if (isOpeningForAsks(window)) {
+    return;
+  }
   // Held after a restart, the person who followed a link has to be shown it.
   if (isHeldOffScreen(window) && !keepsOffScreen()) {
     showHeldWindows();

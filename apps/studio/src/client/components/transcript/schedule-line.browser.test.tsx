@@ -18,14 +18,17 @@ import { ScheduleLine } from "./schedule-line";
 
 const CHAT = ChatIdSchema.parse("2026-12-07-panthers-games");
 
-/** One game, years ahead, named for itself. */
+/**
+ * One game, years ahead, named for itself, in this computer's zone so its
+ * words name none.
+ */
 const GAME: Schedule = {
   name: "Panthers home games",
   paused: false,
   rule: {
     recurrenceOverrides: { "2036-01-03T09:00:00": { title: "vs. Tampa Bay" } },
     start: "2036-01-03T09:00:00",
-    timeZone: "America/New_York",
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   },
   runsOn: DeviceIdSchema.parse("dev_7Q2M4K9X"),
 };
@@ -124,6 +127,20 @@ describe("the waiting bubble", () => {
     await expect.element(run.getByText("Skip")).not.toBeVisible();
     await userEvent.hover(run);
     await expect.element(run.getByText("Skip")).toBeVisible();
+  });
+
+  it("shows nothing once the schedule has no run left", async () => {
+    state.schedule = {
+      ...GAME,
+      rule: {
+        ...GAME.rule,
+        recurrenceOverrides: {},
+        start: "2020-01-03T09:00:00",
+      },
+    };
+    const { container, queryClient } = await showLine();
+    await expect.poll(() => queryClient.getQueryData(["chats"])).toBeDefined();
+    expect(container.textContent).toBe("");
   });
 
   it("says Paused over a paused schedule, with Resume beside it", async () => {

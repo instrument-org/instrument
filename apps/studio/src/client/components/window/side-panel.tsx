@@ -1275,7 +1275,7 @@ function shortRunTime(at: number, now: number): string {
 }
 
 /**
- * The chats that run on a schedule, soonest first, above Chats: each row
+ * The chats whose schedule has a run left, soonest first, above Chats: each row
  * with the clock and its next run in the date column, its schedule in a
  * tooltip, and Run Now, Pause and Stop Scheduling on a right-click. Cut off
  * after {@link SCHEDULED_SHOWN}; the heading, or the row after them, lists
@@ -1303,12 +1303,15 @@ function ScheduledSection({
         return [];
       }
       const runs = nextRunTimes(schedule.rule, now, 2);
-      return [{ chat, isLast: runs.length === 1, next: runs[0], schedule }];
+      const [next] = runs;
+      return next === undefined
+        ? []
+        : [{ chat, isLast: runs.length === 1, next, schedule }];
     })
     .sort(
       (a, b) =>
-        (a.schedule.paused || a.next === undefined ? Infinity : a.next) -
-        (b.schedule.paused || b.next === undefined ? Infinity : b.next),
+        (a.schedule.paused ? Infinity : a.next) -
+        (b.schedule.paused ? Infinity : b.next),
     );
   const devices = [
     ...new Set(scheduled.map(({ schedule }) => schedule.runsOn)),
@@ -1357,11 +1360,7 @@ function ScheduledSection({
                   />
                   <span className="min-w-0 flex-1 truncate">{chat.title}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {schedule.paused
-                      ? "Paused"
-                      : next === undefined
-                        ? "Done"
-                        : shortRunTime(next, now)}
+                    {schedule.paused ? "Paused" : shortRunTime(next, now)}
                   </span>
                 </button>
               </TooltipTrigger>

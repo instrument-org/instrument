@@ -4,6 +4,7 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
+import { hasRunLeft } from "@/client/lib/schedule-times";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { chatAddressOf } from "@instrument-org/shared";
@@ -145,6 +146,25 @@ export function ChatHeader({
  */
 function layoutWidthOf(element: HTMLElement | null) {
   return element?.offsetWidth;
+}
+
+/**
+ * The clock before the title while the chat's schedule has a run left,
+ * dimmed while it is paused. On its own so reading the clock leaves the
+ * head's render pure.
+ */
+function ScheduleClock({ schedule }: { schedule: Chat["schedule"] }) {
+  if (!hasRunLeft(schedule, Date.now())) {
+    return null;
+  }
+  return (
+    <ClockIcon
+      className={cn(
+        "mr-1 size-4 shrink-0 self-center",
+        schedule.paused ? "text-foreground/30" : "text-foreground/65",
+      )}
+    />
+  );
 }
 
 /**
@@ -290,17 +310,7 @@ function ChatHeading({
           </div>
         ) : (
           <div className={CHAT_TITLE_GROUP}>
-            {chat.schedule && (
-              // The chat runs on a schedule; dimmed while it is paused.
-              <ClockIcon
-                className={cn(
-                  "mr-1 size-4 shrink-0 self-center",
-                  chat.schedule.paused
-                    ? "text-foreground/30"
-                    : "text-foreground/65",
-                )}
-              />
-            )}
+            <ScheduleClock schedule={chat.schedule} />
             <ChatTitleButton
               {...titleDrag}
               arrival={titleArrival}

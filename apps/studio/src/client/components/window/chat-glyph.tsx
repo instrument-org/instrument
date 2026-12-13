@@ -1,3 +1,4 @@
+import { hasRunLeft } from "@/client/lib/schedule-times";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
@@ -7,10 +8,10 @@ import { useQuery } from "@tanstack/react-query";
 import { chatListOptions } from "./chat-list-query";
 
 /**
- * A chat's icon: the clock while it runs on a schedule, the branch the chat's
- * "Branched from" line wears when it is a branch of another, so a branch
- * beside the chat it came from tells itself apart, else the bubble. Read from
- * the list the window already holds, never fetching it.
+ * A chat's icon: the clock while its schedule has a run left, the branch the
+ * chat's "Branched from" line wears when it is a branch of another, so a
+ * branch beside the chat it came from tells itself apart, else the bubble.
+ * Read from the list the window already holds, never fetching it.
  */
 export function ChatGlyph({
   chat,
@@ -25,7 +26,9 @@ export function ChatGlyph({
       enabled: false,
       select: (chats) => {
         const listed = chats.find((each) => each.id === chat);
-        if (listed?.schedule) return "scheduled";
+        if (listed && hasRunLeft(listed.schedule, Date.now())) {
+          return "scheduled";
+        }
         return listed?.branched ? "branch" : "chat";
       },
     }).data ?? "chat";

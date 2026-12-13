@@ -128,7 +128,7 @@ describe("scheduleWords on a computer in another zone", () => {
     start: "2026-12-07T08:00:00",
     timeZone: "America/Chicago",
   };
-  const at = Date.parse("2026-12-07T14:00:00Z");
+  const readAt = Date.parse("2026-12-07T14:00:00Z");
   it.each<[string, ScheduleRule, string, string]>([
     ["the same zone", weekdays, "America/Chicago", "Weekdays at 8:00 AM"],
     [
@@ -173,7 +173,7 @@ describe("scheduleWords on a computer in another zone", () => {
       "Every 3 hours, Chicago time, until Jan 10",
     ],
   ])("says %s", (_case, rule, timeZone, said) => {
-    expect(scheduleWords(rule, { at, timeZone })).toBe(said);
+    expect(scheduleWords(rule, { at: readAt, timeZone })).toBe(said);
   });
 });
 

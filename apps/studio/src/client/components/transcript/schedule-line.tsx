@@ -61,7 +61,9 @@ function useOtherComputer(device: string | undefined): string | undefined {
 /**
  * The chat's next run once nothing runs, waiting at its end the way a
  * message set to send later does: its bubble dashed, named for that run,
- * with when it sends over it, or Paused with Resume beside it. Pressing it
+ * with when it sends over it, or Paused with Resume beside it. Nothing once
+ * the schedule has no run left, since its last run's bubble shows it ran.
+ * Pressing it
  * opens the schedule in words, the next run times with Skip, then Run Now
  * (only on the computer that runs it), Pause or Resume, Change Schedule…
  * and Stop Scheduling.
@@ -78,21 +80,19 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
   const runNow = useMutation(rpcClient.schedules.runNow.mutationOptions());
   const putInBox = useSetAtom(appendToPromptAtom);
   const computer = useOtherComputer(schedule?.runsOn);
-  if (!schedule) {
+  const runs = schedule ? nextRunTimes(schedule.rule, now, RUNS_LISTED) : [];
+  const next = runs[0];
+  if (!schedule || next === undefined) {
     return null;
   }
-  const runs = nextRunTimes(schedule.rule, now, RUNS_LISTED);
-  const next = runs[0];
   const caption = waitingCaption({
     ...(computer !== undefined && { computer }),
-    isLast: next !== undefined && runs.length === 1,
+    isLast: runs.length === 1,
     next,
     now,
     paused: schedule.paused,
   });
-  const name =
-    (next === undefined ? undefined : runTitle(schedule.rule, next)) ??
-    schedule.name;
+  const name = runTitle(schedule.rule, next) ?? schedule.name;
   return (
     <MessageScrollerItem
       className="flex flex-col items-end gap-1"
@@ -115,7 +115,7 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
           <DropdownMenuTrigger asChild>
             <ScheduleBubble
               className="max-w-120"
-              faded={schedule.paused || next === undefined}
+              faded={schedule.paused}
               look="waiting"
               name={name}
             />
@@ -127,14 +127,14 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
               </span>
               <span className="text-xs text-muted-foreground">
                 {scheduleWords(schedule.rule, {
-                  at: next ?? now,
+                  at: next,
                   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                 })}
                 {computer !== undefined && ` on ${computer}`}
               </span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {runs.length > 0 && !schedule.paused && (
+            {!schedule.paused && (
               <>
                 <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
                   Coming up

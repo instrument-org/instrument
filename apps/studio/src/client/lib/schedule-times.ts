@@ -1,4 +1,8 @@
-import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
+import {
+  nextRunTimes,
+  type Schedule,
+  type SessionMessageDataPart,
+} from "@instrument-org/workspace/client";
 
 import {
   clockTime,
@@ -12,6 +16,19 @@ const LATE_MS = 5 * 60 * 1000;
 
 /** How many skipped run times a run names before it counts them instead. */
 const SKIPPED_NAMED = 3;
+
+/**
+ * Whether a chat's schedule has a run still to come, paused or not. One with
+ * none shows as no schedule at all: no clock, no waiting bubble, no row.
+ */
+export function hasRunLeft(
+  schedule: Schedule | undefined,
+  now: number,
+): schedule is Schedule {
+  return (
+    schedule !== undefined && nextRunTimes(schedule.rule, now, 1).length > 0
+  );
+}
 
 /**
  * The line over the chat's waiting bubble: when the next run sends, "Last
@@ -28,15 +45,12 @@ export function waitingCaption({
   /** The other computer's name; nothing when it runs on this one. */
   computer?: string;
   isLast: boolean;
-  next: number | undefined;
+  next: number;
   now: number;
   paused: boolean;
 }): string {
   if (paused) {
     return "Paused";
-  }
-  if (next === undefined) {
-    return "No runs left";
   }
   const when = isLast
     ? `Last one ${runTimeWords(next, now, { inSentence: true })}`

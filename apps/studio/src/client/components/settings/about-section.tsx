@@ -1,3 +1,4 @@
+import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { displayLocale } from "@/client/lib/display-locale";
 import { BrandMark } from "@/client/components/brand-mark";
 import { settingAnchor } from "@/client/components/settings/settings-index";
@@ -160,7 +161,7 @@ export function About({
         ? 0
         : undefined;
 
-  /** Where updates stand, the line under Download updates automatically. */
+  /** Where updates stand, the line under the version and its buttons. */
   const getUpdateStatus = (): ReactNode => {
     if (showRestarting) {
       return restartingNote;
@@ -204,9 +205,15 @@ export function About({
       }
       case "error": {
         return (
-          <span className="text-destructive">
-            Update failed: {updateState.message.slice(0, 100)}
-            {updateState.message.length > 100 ? "…" : ""}
+          <span className="flex items-start gap-1.5 text-destructive">
+            <WarningCircleIcon
+              className="mt-0.5 size-3.5 shrink-0"
+              weight="fill"
+            />
+            <span>
+              Update failed: {updateState.message.slice(0, 100)}
+              {updateState.message.length > 100 ? "…" : ""}
+            </span>
           </span>
         );
       }
@@ -345,8 +352,10 @@ export function About({
     <SettingsPageBody>
       {head}
       <SettingsCard className="relative">
+        {/* The status takes the second row, under the words and the
+          buttons alike, so a long one never wraps in the words' column. */}
         <div
-          className="flex items-center gap-4 p-4"
+          className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 p-4"
           {...settingAnchor("version")}
         >
           <BrandMark className="size-12 shrink-0 drop-shadow-sm" />
@@ -376,15 +385,15 @@ export function About({
                 What’s new
               </Button>
             </div>
-            {updateStatus && (
-              <div className="mt-0.5 text-caption text-muted-foreground">
-                {updateStatus}
-              </div>
-            )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {getActionButton()}
           </div>
+          {updateStatus && (
+            <div className="col-span-2 col-start-2 mt-2 text-caption text-muted-foreground">
+              {updateStatus}
+            </div>
+          )}
           {/* Inside the row, so the card rules no line of its own above it. */}
           {downloadPercent !== undefined && (
             <div className="absolute inset-x-0 bottom-0 h-0.5 bg-muted">

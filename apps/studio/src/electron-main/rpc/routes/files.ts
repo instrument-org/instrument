@@ -42,6 +42,13 @@ import {
 } from "@/electron-main/lib/refused-files";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import {
+  cancelExtraction,
+  findExtractor,
+  onExtractionsChange,
+  runningExtractions,
+  startExtraction,
+} from "@/electron-main/lib/extract-archive";
+import {
   decodeFileText,
   encodeFileText,
   isSaveableEncoding,
@@ -1484,7 +1491,134 @@ function followAliases(hostPath: string): Promise<string> {
   return resolveThroughAliases(hostPath, resolveAlias);
 }
 
+/**
+ * Unpacks a zip beside itself with the computer's own extractor, as a
+ * double-click in the Finder does (`extract-archive.ts`): says where it
+ * expects to land as it starts, and what it made once that is whole. Asked
+ * again while it runs, it follows the same extraction. It ends as
+ * `canceled` when the person stops it, and as `encrypted` for a
+ * password-protected zip, which the extractors cannot ask a password for. A computer with no extractor opens
+ * the zip in its default app instead, and says so.
+ */
+const extract = base
+  .errors({
+    EXTRACT_FAILED: {
+      data: z.object({ detail: z.string() }),
+      message: "The archive couldn’t be read.",
+    },
+  })
+  .input(z.object({ path: HostPathSchema }))
+  .output(
+    eventIterator(
+      z.discriminatedUnion("state", [
+        z.object({
+          destination: z.string(),
+          isFolder: z.boolean(),
+          state: z.literal("started"),
+        }),
+        z.object({
+          isFolder: z.boolean(),
+          path: z.string(),
+          state: z.literal("done"),
+        }),
+        z.object({ state: z.literal("canceled") }),
+        z.object({ state: z.literal("encrypted") }),
+        z.object({ state: z.literal("opened") }),
+      ]),
+    ),
+  )
+  .handler(async function* ({ errors, input }) {
+    const extractor = await findExtractor();
+    if (!extractor) {
+      const failed = await openPathOnComputer(input.path);
+      if (failed) {
+        throw errors.EXTRACT_FAILED({ data: { detail: failed } });
+      }
+      yield { state: "opened" as const };
+      return;
+    }
+    try {
+      const job = await startExtraction(input.path, extractor);
+      yield {
+        destination: job.destination,
+        isFolder: job.isFolder,
+        state: "started" as const,
+      };
+      const made = await job.done;
+      yield {
+        isFolder: (await fs.lstat(made)).isDirectory(),
+        path: made,
+        state: "done" as const,
+      };
+    } catch (error) {
+      const code =
+        error instanceof Error && "code" in error ? error.code : undefined;
+      // A password-protected zip, which these extractors cannot ask a
+      // password for, and one the person stopped, are no failures.
+      if (code === "ENCRYPTED" || code === "CANCELED") {
+        yield {
+          state: code === "ENCRYPTED" ? "encrypted" : "canceled",
+        } as const;
+        return;
+      }
+      const said = error instanceof Error ? error.message : String(error);
+      throw errors.EXTRACT_FAILED({
+        data: { detail: said },
+        message: extractFailureSaid(said),
+      });
+    }
+  });
+
+/** An extractor's own complaint, in words for the person whose zip it is. */
+function extractFailureSaid(said: string) {
+  if (/no space left|ENOSPC|not enough space/i.test(said)) {
+    return "There isn’t enough space on the disk.";
+  }
+  if (
+    /permission denied|operation not permitted|EACCES|EPERM|access is denied/i.test(
+      said,
+    )
+  ) {
+    return "Instrument can’t write to this folder.";
+  }
+  return undefined;
+}
+
+/** Stops extracting a zip, deleting what it had unpacked so far. */
+const cancelExtract = base
+  .input(z.object({ path: HostPathSchema }))
+  .handler(({ input }) => {
+    cancelExtraction(input.path);
+  });
+
 const live = {
+  /** The zips being extracted now, each with where it is expected to land and how far it has got, again as each moves on. */
+  extractions: base.handler(async function* ({ signal }) {
+    let wake: (() => void) | undefined;
+    let changed = true;
+    const stop = onExtractionsChange(() => {
+      changed = true;
+      wake?.();
+    });
+    const onAbort = () => wake?.();
+    signal?.addEventListener("abort", onAbort);
+    try {
+      while (!signal?.aborted) {
+        if (changed) {
+          changed = false;
+          yield runningExtractions();
+          continue;
+        }
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+        wake = undefined;
+      }
+    } finally {
+      stop();
+      signal?.removeEventListener("abort", onAbort);
+    }
+  }),
   /** One file on this computer, watched while something is looking at it: when it was last written, or null while it is not there. */
   info: base
     .input(
@@ -1525,6 +1659,7 @@ const allowThroughProtection = base
 export const files = {
   addFile,
   allowThroughProtection,
+  cancelExtract,
   clashes,
   clipboardFiles,
   clipboardHasFiles,
@@ -1534,6 +1669,7 @@ export const files = {
   dragged,
   drawingPicture,
   duplicate,
+  extract,
   live,
   missing,
   moveInto,

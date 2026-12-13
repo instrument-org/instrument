@@ -528,7 +528,13 @@ function buildTurn(
       ? "interrupted"
       : "done";
   const endedAt = isLive ? undefined : lastEventAt(body);
-  const { rows, folded } = foldedTurnRows(plainRows, body, options, phase);
+  const correctedFrom = body
+    .find((_, index) => correctsReply(body, index))
+    ?.parts.find((part) => isStepPart(part) && !isThought(part))?.metadata.id;
+  const { rows, folded } = foldedTurnRows(plainRows, body, options, {
+    correctedFrom,
+    phase,
+  });
   const activities = rows.filter(
     (row): row is ActivityRow => row.kind === "activity",
   );
@@ -627,14 +633,23 @@ function foldedTurnRows(
   plainRows: TurnRow[],
   body: readonly TranscriptMessage[],
   options: BuildOptions,
-  phase: "done" | "interrupted" | "working",
+  {
+    correctedFrom,
+    phase,
+  }: {
+    correctedFrom: string | undefined;
+    phase: "done" | "interrupted" | "working";
+  },
 ): { rows: TurnRow[]; folded: ReturnType<typeof foldedRows> } {
   const { cutAcross } = options;
   const settle = (rows: TurnRow[]) => {
     if (phase === "done" && !cutAcross) {
       markDeadEnd(rows);
     }
-    return { rows, folded: foldedRows(rows, { cutAcross, phase }) };
+    return {
+      rows,
+      folded: correctedFoldedRows(rows, { correctedFrom, cutAcross, phase }),
+    };
   };
   const plain = settle(plainRows);
   if (plain.folded.ids.size === 0) {
@@ -700,6 +715,11 @@ function rowsOf(
         }
       }
       continue;
+    }
+    if (correctsReply(body, index)) {
+      // The reply it corrects stays words of its own, out of its run.
+      open = undefined;
+      saidAfter = undefined;
     }
     const next = body[index + 1];
     const isLastMessage = message.id === lastMessage?.id;
@@ -1189,6 +1209,73 @@ function foldedRows(
     return none;
   }
   return { ids: new Set(work.map((row) => row.id)), lineAt: work[0]?.id };
+}
+
+/**
+ * Whether the step at `index` follows one that ended the turn with words:
+ * the one step a reply whose links open nothing gets to correct them
+ * (`endOfTurnNote`), since no other step comes after a finished reply.
+ */
+function correctsReply(
+  body: readonly TranscriptMessage[],
+  index: number,
+): boolean {
+  const before = body[index - 1];
+  return (
+    body[index]?.role === "assistant" &&
+    before?.role === "assistant" &&
+    before.metadata.error === undefined &&
+    before.metadata.finishReason === "stop"
+  );
+}
+
+/**
+ * The fold of a turn whose reply was corrected (`correctedFrom`, the first
+ * step after the correction was asked for): the work up to the reply folds
+ * as if the turn ended there, and the correction's own steps fold too, so the
+ * reply and the follow-up under it both stay in view.
+ */
+function correctedFoldedRows(
+  all: readonly TurnRow[],
+  {
+    correctedFrom,
+    ...state
+  }: {
+    correctedFrom: string | undefined;
+    cutAcross: boolean;
+    phase: "done" | "interrupted" | "working";
+  },
+): { ids: ReadonlySet<string>; lineAt: string | undefined } {
+  const at =
+    correctedFrom === undefined
+      ? -1
+      : all.findIndex(
+          (row) =>
+            row.kind === "activity" &&
+            row.steps.some((step) => step.metadata.id === correctedFrom),
+        );
+  if (at === -1) {
+    return foldedRows(all, state);
+  }
+  const before = foldedRows(all.slice(0, at), state);
+  const after = all.slice(at);
+  const settled = after.every(
+    (row) =>
+      row.kind === "text" ||
+      (row.kind === "activity" &&
+        !isRunningRow(row) &&
+        !row.steps.some((step) => step.blocked)),
+  );
+  if (before.ids.size === 0 || !settled || after.at(-1)?.kind !== "text") {
+    return { ids: new Set(), lineAt: undefined };
+  }
+  return {
+    ids: new Set([
+      ...before.ids,
+      ...after.filter((row) => row.kind === "activity").map((row) => row.id),
+    ]),
+    lineAt: before.lineAt,
+  };
 }
 
 /**

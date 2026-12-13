@@ -279,6 +279,44 @@ describe("turnsOf", () => {
     ).toEqual(["activity"]);
   });
 
+  it("keeps a corrected reply in view above its follow-up, folding the correction's steps with the work", () => {
+    const [turn] = turnsOf(
+      [
+        typed("Plan a weekend"),
+        message(
+          "assistant",
+          (id) => [
+            call(id, "bash", { activity: "Making the page" }, { exitCode: 0 }),
+          ],
+          { finishReason: "tool-calls" },
+        ),
+        message("assistant", (id) => [said(id, "Chattanooga is the pick.")], {
+          finishReason: "stop",
+        }),
+        // The step the end-of-turn check asks for; its note is a developer's
+        // and never read back.
+        message("assistant", (id) => [
+          call(id, "bash", { activity: "Finding the page" }, { exitCode: 0 }),
+          said(id, "Here is the page."),
+        ]),
+      ],
+      { isRunning: false },
+    );
+    expect(turn && shape(turn)).toMatchInlineSnapshot(`
+      [
+        "activity: Making the page x1",
+        "text: Chattanooga is the pick.",
+        "activity: Finding the page x1",
+        "text: Here is the page.",
+      ]
+    `);
+    expect(
+      turn?.rows
+        .filter((row) => !turn.foldedRowIds.has(row.id))
+        .map((row) => (row.kind === "text" ? row.part.text : row.kind)),
+    ).toEqual(["Chattanooga is the pick.", "Here is the page."]);
+  });
+
   it("keeps the words between calls in view while the turn works, and moves them into the run once it folds", () => {
     const words = (isRunning: boolean, ...more: TranscriptMessage[]) => {
       const [turn] = turnsOf(

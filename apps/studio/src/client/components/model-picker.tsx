@@ -2,6 +2,7 @@ import { noResultsFor } from "@/client/lib/no-results";
 import { ExternalLink } from "@/client/components/external-link";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { Button } from "@/client/components/ui/button";
+import { selectTriggerStyles } from "@/client/components/ui/select";
 import {
   Command,
   CommandInput,
@@ -138,6 +139,7 @@ export function ModelPicker({
   hasShortcut = false,
   isError = false,
   isLoading = false,
+  look = "composer",
   models,
   modelURI,
   notice,
@@ -162,6 +164,8 @@ export function ModelPicker({
   hasShortcut?: boolean;
   isError?: boolean;
   isLoading?: boolean;
+  /** How the button looks: a quiet word in a chat's composer, or a select, as Settings' dropdowns are. */
+  look?: "composer" | "select";
   models?: AIGatewayModel.Type[];
   /** The current selection, which the models list may no longer resolve. */
   modelURI?: AIGatewayModelURI.Type;
@@ -218,6 +222,65 @@ export function ModelPicker({
         ? "Select a model"
         : "No models available";
 
+  // The words of the button, in the composer's small type or a select's.
+  const text = look === "select" ? undefined : "text-xs leading-4 font-medium";
+  const trigger = (
+    <>
+      {selectedName ? (
+        <span className={cn("flex min-w-0 items-center gap-2", text)}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="flex shrink-0">
+                {selectedModel && !isProblem ? (
+                  <AIProviderIcon
+                    className="size-4"
+                    type={selectedModel.params.provider}
+                  />
+                ) : (
+                  <WarningIcon className="size-4" />
+                )}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p className="flex items-center gap-2">
+                {isProblem ? notice.text : selectedModel?.providerName}
+                {hasShortcut && (
+                  <ShortcutKeys
+                    accelerator={WINDOW_SHORTCUTS.chooseModel.accelerator}
+                    aria-hidden
+                  />
+                )}
+              </p>
+            </TooltipContent>
+          </Tooltip>
+          {/* In a narrow composer the provider's mark stands for the
+              model, since a name cut to a letter or two says less. */}
+          <span className="min-w-0 flex-1 truncate @max-[16rem]/composer:hidden">
+            {selectedName}
+          </span>
+        </span>
+      ) : isEmpty ? (
+        <span className={cn("flex items-center gap-1.5", text)}>
+          <InfoIcon className="size-4 shrink-0" />
+          Add a provider
+        </span>
+      ) : (
+        <span className={cn(text, "opacity-50")}>{placeholderText}</span>
+      )}
+      {words && (
+        // Room for the words, which are a button of their own laid over it.
+        <span aria-hidden className={cn(WORDS, "invisible")}>
+          {words}
+        </span>
+      )}
+      {look === "select" ? (
+        <CaretDownIcon className="size-4 opacity-50" />
+      ) : (
+        <CaretDownIcon className="size-3 shrink-0 @max-[12rem]/composer:hidden" />
+      )}
+    </>
+  );
+
   return (
     <Popover
       onOpenChange={(next) => {
@@ -232,74 +295,42 @@ export function ModelPicker({
     >
       <span className={cn("relative flex max-w-full", className)}>
         <PopoverTrigger asChild>
-          <Button
-            aria-expanded={isOpen}
-            aria-label="Model"
-            className={cn(
-              "flex h-auto max-w-full min-w-0 items-center justify-between gap-2 rounded-lg px-1.5! py-1 text-left",
-              "text-gray-400 hover:text-gray-400 dark:text-gray-500 dark:hover:text-gray-500",
-              isProblem &&
-                "text-yellow-700 hover:text-yellow-700 dark:text-yellow-300 dark:hover:text-yellow-300",
-              // An invitation to connect something rather than a fault.
-              isEmpty &&
-                "text-brand-700 not-disabled:hover:text-brand-700 dark:text-brand-300 dark:not-disabled:hover:text-brand-300",
-            )}
-            disabled={disabled || isLoading}
-            role="combobox"
-            size="sm"
-            variant="ghost"
-          >
-            {selectedName ? (
-              <span className="flex min-w-0 items-center gap-2 text-xs leading-4 font-medium">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="flex shrink-0">
-                      {selectedModel && !isProblem ? (
-                        <AIProviderIcon
-                          className="size-4"
-                          type={selectedModel.params.provider}
-                        />
-                      ) : (
-                        <WarningIcon className="size-4" />
-                      )}
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p className="flex items-center gap-2">
-                      {isProblem ? notice.text : selectedModel?.providerName}
-                      {hasShortcut && (
-                        <ShortcutKeys
-                          accelerator={WINDOW_SHORTCUTS.chooseModel.accelerator}
-                          aria-hidden
-                        />
-                      )}
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-                {/* In a narrow composer the provider's mark stands for the
-                    model, since a name cut to a letter or two says less. */}
-                <span className="min-w-0 flex-1 truncate @max-[16rem]/composer:hidden">
-                  {selectedName}
-                </span>
-              </span>
-            ) : isEmpty ? (
-              <span className="flex items-center gap-1.5 text-xs leading-4 font-medium">
-                <InfoIcon className="size-4 shrink-0" />
-                Add a provider
-              </span>
-            ) : (
-              <span className="text-xs leading-4 font-medium opacity-50">
-                {placeholderText}
-              </span>
-            )}
-            {words && (
-              // Room for the words, which are a button of their own laid over it.
-              <span aria-hidden className={cn(WORDS, "invisible")}>
-                {words}
-              </span>
-            )}
-            <CaretDownIcon className="size-3 shrink-0 @max-[12rem]/composer:hidden" />
-          </Button>
+          {look === "select" ? (
+            <button
+              aria-expanded={isOpen}
+              aria-label="Model"
+              className={cn(
+                selectTriggerStyles,
+                "max-w-full min-w-0 text-left",
+              )}
+              data-size="sm"
+              disabled={disabled || isLoading}
+              role="combobox"
+              type="button"
+            >
+              {trigger}
+            </button>
+          ) : (
+            <Button
+              aria-expanded={isOpen}
+              aria-label="Model"
+              className={cn(
+                "flex h-auto max-w-full min-w-0 items-center justify-between gap-2 rounded-lg px-1.5! py-1 text-left",
+                "text-gray-400 hover:text-gray-400 dark:text-gray-500 dark:hover:text-gray-500",
+                isProblem &&
+                  "text-yellow-700 hover:text-yellow-700 dark:text-yellow-300 dark:hover:text-yellow-300",
+                // An invitation to connect something rather than a fault.
+                isEmpty &&
+                  "text-brand-700 not-disabled:hover:text-brand-700 dark:text-brand-300 dark:not-disabled:hover:text-brand-300",
+              )}
+              disabled={disabled || isLoading}
+              role="combobox"
+              size="sm"
+              variant="ghost"
+            >
+              {trigger}
+            </Button>
+          )}
         </PopoverTrigger>
         {words && selectedModel && onChoiceChange && (
           <ModelChoiceMenu
@@ -315,7 +346,8 @@ export function ModelPicker({
               // Past the caret, the gap before it and the button's padding.
               className={cn(
                 WORDS,
-                "absolute top-1/2 right-6.5 -translate-y-1/2 rounded-sm text-gray-400 outline-offset-2 hover:text-foreground data-[state=open]:text-foreground dark:text-gray-500 dark:hover:text-foreground",
+                "absolute top-1/2 -translate-y-1/2 rounded-sm text-gray-400 outline-offset-2 hover:text-foreground data-[state=open]:text-foreground dark:text-gray-500 dark:hover:text-foreground",
+                look === "select" ? "right-9" : "right-6.5",
               )}
               disabled={disabled}
               type="button"

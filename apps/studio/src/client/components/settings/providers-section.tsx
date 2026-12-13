@@ -138,15 +138,6 @@ export function ProvidersSection() {
   );
 }
 
-/**
- * Draws the model picker's button, a quiet word in a chat's composer, as the
- * small white select the other pages of Settings have. Set from here, on
- * what the picker's `className` reaches, because the picker is the
- * composer's too.
- */
-const AS_SELECT =
-  "max-w-72 [&>[role=combobox]]:h-8 [&>[role=combobox]]:bg-card [&>[role=combobox]]:pl-2.5! [&>[role=combobox]]:shadow-sm dark:[&>[role=combobox]]:border dark:[&>[role=combobox]]:border-input dark:[&>[role=combobox]]:bg-input/30 dark:[&>[role=combobox]]:shadow-none [&>[role=combobox]>span]:text-sm [&>[role=combobox]>span]:leading-5 [&>[role=combobox]>span]:font-normal [&>[role=combobox]>span]:text-foreground";
-
 /** The model new chats start with, chosen in the picker a chat's composer uses. */
 function DefaultModelRow({ onAddProvider }: { onAddProvider: () => void }) {
   const [modelURI, setModelURI, saveModelURI, choice, setChoice] =
@@ -184,10 +175,11 @@ function DefaultModelRow({ onAddProvider }: { onAddProvider: () => void }) {
       <ModelPicker
         align="end"
         choice={choice}
-        className={AS_SELECT}
+        className="max-w-72"
         errors={modelsData?.errors}
         isError={isError}
         isLoading={isLoading}
+        look="select"
         models={modelsData?.models}
         modelURI={reached.uri}
         onAddProvider={onAddProvider}

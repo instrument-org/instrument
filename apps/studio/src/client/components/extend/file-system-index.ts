@@ -12,21 +12,13 @@ import { compareEntryNames } from "./file-system-sort";
 export function shownName(entry: FileSystemEntry) {
   return entry.kind === "file" ? (entry.displayName ?? entry.name) : entry.name;
 }
+/**
+ * The items by path and by the folder each is in. A folder is indexed only
+ * from its own item, never inferred from the paths of what is under it.
+ */
 export function buildFileSystemIndex(items: FileSystemItem[]): FileSystemIndex {
   const folders = new Map<string, FolderEntry>();
   const files = new Map<string, FileEntry>();
-  const ensureFolderChain = (folderPath: string) => {
-    let path = normalizeFolderPath(folderPath);
-    while (path && !folders.has(path)) {
-      folders.set(path, {
-        kind: "folder",
-        name: pathName(path),
-        parentPath: pathParent(path),
-        path,
-      });
-      path = pathParent(path);
-    }
-  };
   for (const item of items) {
     if (item.kind === "folder") {
       const path = normalizeFolderPath(item.path);
@@ -37,7 +29,6 @@ export function buildFileSystemIndex(items: FileSystemItem[]): FileSystemIndex {
         parentPath: normalizeFolderPath(item.parentPath ?? pathParent(path)),
         path,
       });
-      ensureFolderChain(pathParent(path));
     } else {
       if (!item.path) continue;
       files.set(item.path, {
@@ -48,7 +39,6 @@ export function buildFileSystemIndex(items: FileSystemItem[]): FileSystemIndex {
           item.parentPath ?? pathParent(item.path),
         ),
       });
-      ensureFolderChain(pathParent(item.path));
     }
   }
   const children = new Map<string, FileSystemEntry[]>();

@@ -8,16 +8,22 @@ import { expandHomePath } from "@instrument-org/shared";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
 import { useQueries } from "@tanstack/react-query";
 import { unique } from "radashi";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { prefixesOf } from "./computer-folder-paths";
+import { folderStandings, respelledFolder } from "./named-folders";
 import { combineListings } from "./use-listed-items";
+import { type GoFiles } from "./use-files-step";
 
 /**
  * The listings of the folders the Computer page has open under its root,
- * each following its folder while the tab is up.
+ * each following its folder while the tab is up. A folder's listing is shown
+ * only once the folder above names it (`folderStandings`), so what the
+ * browser lists is what the disk lists, whatever spelling a folder was
+ * reached by.
  */
 export function useFolderListings({
+  go,
   homePath,
   hostPathOf,
   isFolderless,
@@ -26,6 +32,7 @@ export function useFolderListings({
   recents,
   root,
 }: {
+  go: GoFiles;
   homePath: string;
   hostPathOf: (prefix: string, base?: string) => string;
   isFolderless: boolean;
@@ -64,7 +71,7 @@ export function useFolderListings({
   // one up stay mounted, so their listings stop following the folder there,
   // and coming back up reads them again at once.
   const { enabled: whileShown } = refreshWhileShown(useIsActiveTab(), false);
-  const listings = useQueries({
+  const held = useQueries({
     combine: combineListings,
     queries: isFolderless
       ? []
@@ -83,17 +90,26 @@ export function useFolderListings({
       ? recents.isPending
         ? [""]
         : []
-      : prefixes.filter(
-          (_prefix, index) => listings[index]?.isPending === true,
-        ),
+      : prefixes.filter((_prefix, index) => held[index]?.isPending === true),
+  );
+  const standings = folderStandings(prefixes, held);
+  const listings = held.map((listing, index) =>
+    standings[index] === "named"
+      ? listing
+      : { ...listing, data: undefined, refusal: undefined },
   );
   // A folder that has gone (thrown away here, moved in the Finder) ends its
-  // listing with a failed read, and is let go of. Opening it again brings it
-  // back. A folder the system refused is an answer rather than a failure, and
-  // is kept: the main process reads a refused folder again every few seconds,
-  // which is what fills it the moment the refusal is undone.
+  // listing with a failed read, and is let go of. So is one the folder above
+  // no longer names, unless the tab stands in it: a folder just made is named
+  // once the folder above is read again. Opening it again brings it back. A folder the system refused is an answer rather than a failure,
+  // and is kept: the main process reads a refused folder again every few
+  // seconds, which is what fills it the moment the refusal is undone.
+  const onPath = prefixesOf(path);
   const goneFolder = prefixes.find(
-    (prefix, index) => prefix !== "" && listings[index]?.isError === true,
+    (prefix, index) =>
+      prefix !== "" &&
+      (held[index]?.isError === true ||
+        (standings[index] === "unnamed" && !onPath.includes(prefix))),
   );
   // The refusal the operating system gave for a folder, by its prefix.
   // Unknown until the folder has been read once, which the browser shows as
@@ -111,6 +127,25 @@ export function useFolderListings({
       ),
     }));
   }, [goneFolder]);
+  // The folder the tab stands in, or one above it, renamed only in letter
+  // case or Unicode form (here or in the Finder) still reads by its old
+  // spelling, and the tab follows it to the new one.
+  const respelled = respelledFolder(path, prefixes, held, standings);
+  const follow = useEffectEvent((from: string, to: string) => {
+    go({
+      from,
+      host: { from: hostPathOf(from), to: hostPathOf(to) },
+      to,
+      type: "rename",
+    });
+  });
+  const respelledFrom = respelled?.from;
+  const respelledTo = respelled?.to;
+  useEffect(() => {
+    if (respelledFrom !== undefined && respelledTo !== undefined) {
+      follow(respelledFrom, respelledTo);
+    }
+  }, [respelledFrom, respelledTo]);
   // A folder listed here is one the system lets the app read, so a search
   // from above it goes into it without asking.
   const listedFolders = prefixes

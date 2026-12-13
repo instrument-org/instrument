@@ -126,6 +126,11 @@ const EVENTS: [string, SettledStep, FilesIntent][] = [
     { from: "Documents/", to: "Papers/", type: "rename" },
   ],
   [
+    "a folder above the one the tab stands in renamed",
+    { ...DOCS, path: "Documents/Old/", select: "Documents/Old/a.pdf" },
+    { from: "Documents/", to: "documents/", type: "rename" },
+  ],
+  [
     "something renamed after a press selected another",
     DOCS,
     { from: "Documents/old.pdf", to: "Documents/new.pdf", type: "rename" },
@@ -212,6 +217,7 @@ describe("the step a change leads to", () => {
         "the folder the columns stand in deselected (trashed): replace path= query=report root=~ view=columns",
         "a file deselected in the columns: replace path=Documents/ query=report root=~ view=columns",
         "a folder renamed while selected in the columns: replace path=Papers/ query=report root=~ select=Papers/ view=columns",
+        "a folder above the one the tab stands in renamed: replace path=documents/Old/ query=report root=~ select=documents/Old/a.pdf view=icons",
         "something renamed after a press selected another: none path=Documents/ query=report root=~ select=Documents/report.pdf view=icons",
         "a link followed from a file opened from the columns: push file=/Users/sam/b/c/d.md path=b/c/ query=report root=~ select=b/c/d.md view=columns",
         "a page going to another file, opened from the columns: replace file=/Users/sam/b/y.md path=b/ query=report root=~ select=b/y.md view=columns",
@@ -225,7 +231,7 @@ describe("the step a change leads to", () => {
         "the same layout: none path=Documents/ query=report root=~ select=Documents/report.pdf view=icons",
         "a link to a file: push file=/Users/sam/Documents/notes.md path=Documents/ root=~ view=table",
         "the file the tab shows renamed: replace file=/Users/sam/Documents/final.pdf path=Documents/ root=~ select=Documents/final.pdf view=table",
-        "the folder of the file the tab shows renamed: replace file=/Users/sam/Papers/report.pdf path=Documents/ root=~ view=table",
+        "the folder of the file the tab shows renamed: replace file=/Users/sam/Papers/report.pdf path=Papers/ root=~ view=table",
       ]
     `);
   });

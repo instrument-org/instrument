@@ -249,6 +249,7 @@ export function ComputerPage({
     joinHostPath(base, prefix);
   const { listings, loaded, pendingFolders, prefixes, refusalOf, setLoaded } =
     useFolderListings({
+      go,
       homePath,
       hostPathOf,
       isFolderless,

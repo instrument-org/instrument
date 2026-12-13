@@ -269,8 +269,19 @@ function applied(
       ];
     }
     case "rename": {
+      // A folder renamed takes what is under it along: the folder the tab
+      // stands in, and what is selected in it.
+      const under = (prefix: string) =>
+        intent.from.endsWith("/") && prefix.startsWith(intent.from)
+          ? intent.to + prefix.slice(intent.from.length)
+          : prefix;
+      const carried = {
+        ...step,
+        path: under(step.path),
+        select: step.select === undefined ? undefined : under(step.select),
+      };
       const next =
-        step.select === intent.from ? selecting(step, intent.to) : step;
+        step.select === intent.from ? selecting(carried, intent.to) : carried;
       const { host } = intent;
       if (!host) {
         return [next, "replace"];

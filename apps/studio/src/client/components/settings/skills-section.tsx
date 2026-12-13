@@ -211,7 +211,6 @@ function SkippedSkillFolders() {
       <SettingsCard>
         {skipped.data.map(({ folder }) => (
           <FolderRow
-            className="min-h-14 px-4 py-3"
             end={
               <Button
                 disabled={load.isPending}
@@ -225,6 +224,7 @@ function SkippedSkillFolders() {
             }
             key={folder}
             path={folder}
+            variant="settings"
           />
         ))}
       </SettingsCard>
@@ -264,7 +264,7 @@ function BrokenSkills({ ask }: { ask: ((words: string) => void) | undefined }) {
         {broken.data.map((skill) => (
           <FolderRow
             // At the narrowest the words take the row and Fix in chat goes under them.
-            className="min-h-14 px-4 py-3 @max-sm/app-content:flex-wrap @max-sm/app-content:[&>button]:basis-full"
+            className="@max-sm/app-content:flex-wrap @max-sm/app-content:[&>button]:basis-full"
             end={
               ask ? (
                 <Button
@@ -288,6 +288,7 @@ function BrokenSkills({ ask }: { ask: ((words: string) => void) | undefined }) {
               void showInFolder(skill.folder, { kind: "folder" });
             }}
             path={skill.folder}
+            variant="settings"
           />
         ))}
       </SettingsCard>

@@ -30,7 +30,8 @@ import {
 import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import { ArrowElbowDownRightIcon } from "@phosphor-icons/react/ArrowElbowDownRight";
-import { type ReactNode } from "react";
+import { SETTINGS_ROW_CLASS } from "@/client/components/settings/settings-layout";
+import { type ComponentProps, type ReactNode } from "react";
 
 /** A row a list adds to a folder's menu, after the ones every folder has. */
 export type FolderMenuItem = {
@@ -58,6 +59,9 @@ export async function copyFolderPath(hostPath: string) {
  * dialog asking about it, where the folder may not be there yet. A place
  * that is more than one folder, or that names itself, passes its own `mark`
  * and `line`; `indent` sets a folder under the place it is in.
+ * `variant="settings"` makes it a row of a settings card, as `SettingsRow`
+ * draws one; `showInFilesButton={false}` leaves out the button a row
+ * without `onOpen` shows under the pointer, for a list with its own ⋯.
  */
 export function FolderRow({
   actions = true,
@@ -71,6 +75,9 @@ export function FolderRow({
   note,
   onOpen,
   path,
+  showInFilesButton = true,
+  variant = "plain",
+  ...props
 }: {
   actions?: boolean;
   className?: string;
@@ -85,7 +92,16 @@ export function FolderRow({
   note?: ReactNode;
   onOpen?: (event: { ctrlKey: boolean; metaKey: boolean }) => void;
   path: string;
-}) {
+  showInFilesButton?: boolean;
+  variant?: "plain" | "settings";
+} & Omit<ComponentProps<"div">, "children">) {
+  const settings = variant === "settings";
+  const rowClass = settings
+    ? cn(SETTINGS_ROW_CLASS, "min-w-0")
+    : "flex min-w-0 items-center gap-3 p-3";
+  const lineClass = settings
+    ? "text-caption text-muted-foreground"
+    : "text-xs text-muted-foreground";
   const iCloudName = useICloudFolderName(path);
   const label = name ?? iCloudName ?? folderLabel(path);
   const openInFiles = () => {
@@ -100,26 +116,35 @@ export function FolderRow({
         {mark ?? <FolderMark path={path} size="row" />}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-        <span className="truncate text-sm">{label}</span>
+        <span
+          className={cn(
+            "truncate text-sm",
+            settings && "leading-5 font-medium",
+          )}
+        >
+          {label}
+        </span>
         {line === undefined ? (
           <FolderTrail
-            className="text-xs text-muted-foreground"
+            className={lineClass}
             // The row's own menu is the last folder's.
             lastHasMenu={!actions}
             path={path}
           />
         ) : line === null ? null : (
-          <span className="truncate text-xs text-muted-foreground">{line}</span>
+          <span className={cn("truncate", lineClass)}>{line}</span>
         )}
         {note ? (
-          <span className="text-xs text-muted-foreground">{note}</span>
+          <span className={cn(lineClass, settings && "text-pretty")}>
+            {note}
+          </span>
         ) : null}
       </span>
     </>
   );
   if (!actions) {
     return (
-      <div className={cn("flex min-w-0 items-center gap-3 p-3", className)}>
+      <div className={cn(rowClass, className)} {...props}>
         {body}
         {end}
       </div>
@@ -128,15 +153,13 @@ export function FolderRow({
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div
-          className={cn(
-            "group/folder-row flex min-w-0 items-center gap-3 p-3",
-            className,
-          )}
-        >
+        <div className={cn("group/folder-row", rowClass, className)} {...props}>
           {onOpen ? (
             <button
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left"
+              className={cn(
+                "flex min-w-0 flex-1 items-center rounded-md text-left",
+                settings ? "gap-3.5" : "gap-3",
+              )}
               onClick={onOpen}
               type="button"
             >
@@ -145,20 +168,22 @@ export function FolderRow({
           ) : (
             <>
               {body}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    aria-label={`${showInFolderLabel()}: ${label}`}
-                    className="opacity-0 group-hover/folder-row:opacity-100 focus-visible:opacity-100"
-                    onClick={openInFiles}
-                    size="icon-sm"
-                    variant="ghost"
-                  >
-                    <ShowInFolderIcon className="size-4" kind="folder" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{showInFolderLabel()}</TooltipContent>
-              </Tooltip>
+              {showInFilesButton ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      aria-label={`${showInFolderLabel()}: ${label}`}
+                      className="opacity-0 group-hover/folder-row:opacity-100 focus-visible:opacity-100"
+                      onClick={openInFiles}
+                      size="icon-sm"
+                      variant={settings ? "ghost-muted" : "ghost"}
+                    >
+                      <ShowInFolderIcon className="size-4" kind="folder" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{showInFolderLabel()}</TooltipContent>
+                </Tooltip>
+              ) : null}
             </>
           )}
           {end}

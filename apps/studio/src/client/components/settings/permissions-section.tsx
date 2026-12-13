@@ -97,14 +97,6 @@ const LEVEL_DOTS = {
   never: "bg-destructive",
 } satisfies Record<Level, string>;
 
-/**
- * A `FolderRow` drawn as a row of a settings card: the row's own height and
- * padding, the folder's name at the weight of a row's title, and its path and
- * note at the size of a row's line.
- */
-const FOLDER_ROW_CLASS =
-  "min-h-14 gap-3.5 px-4 py-3 [&>span>.text-sm]:leading-5 [&>span>.text-sm]:font-medium [&>span>.text-xs]:text-[13px] [&>span>.text-xs]:leading-[18px]";
-
 /** The places the list always draws, in its order; the Instrument folder is with the folders every chat can use. */
 const PLACE_ORDER = [
   "desktop",
@@ -249,7 +241,7 @@ export function PermissionsSection() {
     };
     return (
       <FolderRow
-        className={FOLDER_ROW_CLASS}
+        variant="settings"
         end={
           <LevelSelect
             label={nameOf(folder.path)}
@@ -679,7 +671,7 @@ function EveryChatCanUse({
         <CollapsibleContent className="divide-y divide-foreground/6">
           {rows.map((row) => (
             <FolderRow
-              className={FOLDER_ROW_CLASS}
+              variant="settings"
               end={
                 <span className="shrink-0 text-[13px] text-muted-foreground">
                   {row.status}
@@ -862,7 +854,7 @@ function PlaceRow({
   const path = place.paths[0] ?? home;
   return (
     <FolderRow
-      className={FOLDER_ROW_CLASS}
+      variant="settings"
       end={
         <LevelSelect
           label={details.name}

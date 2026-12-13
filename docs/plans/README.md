@@ -47,6 +47,7 @@ Each entry is the plan's title and the opening of its status.
 - [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Three passes landed;
 - [Dependency work behind the PR queue](dependency-work-behind-the-pr-queue.md): Items 1 and 2 done, 3 to 5 partly.
 - [Drive Studio a sequence at a time, not a command at a time](driving-studio-in-batches.md): The session runner landed (`studio-drive.mjs run` over `.agents/skills/studio-chrome-devtools/scripts/studio-app.mjs`), with saved recipes beside it (`sweep-...
+- [Extracting zips in the app](extracting-zips-in-the-app.md): Accepted: extraction runs in the app with each system's own extractor, on all three platforms.
 - [Files searches everything under the folder you're in](files-folder-search.md): Built: flat results, Folder column, name and kind matching in the main process, a spinner and a count, folders left out named when nothing is found.
 - [Moving files in the Finder](finder-moving-files.md): Accepted, 2026-10-02: undo-backed drag-to-move.
 - [Move electron-chrome-extensions into the repo](fork-electron-chrome-extensions.md): Steps 1 to 5 are done: the app runs both libraries from `packages/`, and the npm releases and their patches are gone.

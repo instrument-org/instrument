@@ -1,13 +1,18 @@
-import { isLinux } from "@/client/lib/utils";
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import {
+  SettingsCard,
+  SettingsRow,
+  SettingsSection,
+} from "@/client/components/settings/settings-layout";
+import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { useQuery } from "@tanstack/react-query";
 
+/**
+ * Whether this computer can encrypt what the app saves, and with what. Linux
+ * only, where that depends on the password manager the desktop has.
+ */
 export function DebugSection() {
-  return <div className="space-y-4">{isLinux() && <SafeStorage />}</div>;
-}
-
-function SafeStorage() {
   const { data: safeStorageInfo } = useQuery(
     rpcClient.providerConfig.safeStorageInfo.queryOptions(),
   );
@@ -17,41 +22,38 @@ function SafeStorage() {
   }
 
   return (
-    <div className="space-y-3" {...settingAnchor("secure-storage")}>
-      <div>
-        <h3 className="text-base font-semibold">Secure storage</h3>
-      </div>
-      <div className="space-y-2 rounded-lg bg-muted/50 p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">
-            Encryption available
-          </span>
+    <SettingsSection title="Secure storage">
+      <SettingsCard>
+        <SettingsRow
+          title="Encryption available"
+          {...settingAnchor("secure-storage")}
+        >
           <span
-            className={`text-sm font-medium ${safeStorageInfo.isAvailable ? "text-success-700 dark:text-success-300" : "text-error-700 dark:text-error-300"}`}
+            className={cn(
+              "text-sm font-medium",
+              safeStorageInfo.isAvailable
+                ? "text-success-700 dark:text-success-300"
+                : "text-error-700 dark:text-error-300",
+            )}
           >
             {safeStorageInfo.isAvailable ? "Yes" : "No"}
           </span>
-        </div>
+        </SettingsRow>
         {safeStorageInfo.backend && (
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">
-              Storage backend
-            </span>
+          <SettingsRow
+            description={
+              safeStorageInfo.backend === "basic_text"
+                ? "No password manager was found, so API keys and sign-ins are not saved and last only until you quit. To keep them, set up a password manager like gnome-libsecret or kwallet on your system."
+                : undefined
+            }
+            title="Storage backend"
+          >
             <span className="font-mono text-sm font-medium">
               {safeStorageInfo.backend}
             </span>
-          </div>
+          </SettingsRow>
         )}
-        {safeStorageInfo.backend === "basic_text" && (
-          <div className="mt-3 border-t border-border pt-3">
-            <p className="text-xs text-muted-foreground">
-              No password manager was found, so API keys and sign-ins are not
-              saved and last only until you quit. To keep them, set up a
-              password manager like gnome-libsecret or kwallet on your system.
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+      </SettingsCard>
+    </SettingsSection>
   );
 }

@@ -22,7 +22,11 @@ import {
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
 import { Spinner } from "@/client/components/ui/spinner";
-import { SettingsSection } from "@/client/components/settings/settings-layout";
+import {
+  SettingsCard,
+  SettingsRow,
+  SettingsSection,
+} from "@/client/components/settings/settings-layout";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { WORKSPACE_COLOR_HEX } from "@/client/components/window/workspace-colors";
@@ -30,13 +34,13 @@ import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "@/client/lib/toast";
 
 /**
  * Storage's workspaces, in developer mode: switch between them, make a new
  * one, and clear out old ones. A tool for testing sign-in scenarios side by
- * side, so it is plain rows rather than anything designed.
+ * side.
  */
 
 type WorkspaceColor = RPCOutput["workspaces"]["current"]["color"];
@@ -98,142 +102,131 @@ export function StorageWorkspaces() {
     return null;
   }
 
+  const showInFileManager = (folderPath: string) => (
+    <Button
+      onClick={() => {
+        openFolder({ folderPath });
+      }}
+      size="sm"
+      variant="ghost-muted"
+    >
+      {osConventions().showInFileManager}
+    </Button>
+  );
+
   return (
-    <section {...settingAnchor("workspaces")}>
-      <SettingsSection developerOnly title="Workspaces">
-        <p className="text-sm text-muted-foreground">
-          Delete moves a workspace&apos;s .instrument folder to the{" "}
-          {osConventions().trash} and leaves the rest of its folder.
-          {data?.pinned === true &&
-            " This launch is pinned to this one, so switching is off."}
-        </p>
-        <div className="overflow-hidden rounded-lg border border-dashed border-dev-700/40 bg-dev-500/5 dark:border-dev-300/30">
-          <ul className="min-w-0 divide-y divide-dev-700/20 dark:divide-dev-300/15">
+    <div {...settingAnchor("workspaces")}>
+      <SettingsSection
+        actions={
+          <Button
+            onClick={() => {
+              setCreating(true);
+            }}
+            size="sm"
+          >
+            New workspace
+          </Button>
+        }
+        description={
+          <>
+            Delete moves a workspace’s .instrument folder to the{" "}
+            {osConventions().trash} and leaves the rest of its folder.
+            {data?.pinned === true &&
+              " This launch is pinned to this one, so switching is off."}
+          </>
+        }
+        developerOnly
+        title="Workspaces"
+      >
+        {(data || environment) && (
+          <SettingsCard>
             {data?.workspaces.map((row) => (
-              <li
-                className="flex min-w-0 items-center gap-3 px-3 py-2"
-                key={row.path}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-baseline gap-2 text-sm">
-                    <span className="truncate font-medium">
-                      {row.identity.name}
+              <SettingsRow
+                description={
+                  <>
+                    <span className="block truncate">
+                      {[row.id, formatSize(sizes?.[row.path]), lastOpened(row)]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
-                    {row.isResolved && (
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        open
-                      </span>
-                    )}
+                    <span
+                      className="block truncate font-mono text-xs"
+                      title={row.path}
+                    >
+                      {row.path}
+                    </span>
+                  </>
+                }
+                key={row.path}
+                title={
+                  <>
+                    <span className="truncate">{row.identity.name}</span>
+                    {row.isResolved && <WorkspaceNote>open</WorkspaceNote>}
                     {!row.isReachable && (
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        folder not found
-                      </span>
+                      <WorkspaceNote>folder not found</WorkspaceNote>
                     )}
                     {row.identity.createdBy.kind === "agent" && (
-                      <span className="truncate text-xs text-muted-foreground">
+                      <WorkspaceNote className="min-w-0 shrink truncate">
                         agent: {row.identity.createdBy.purpose}
-                      </span>
+                      </WorkspaceNote>
                     )}
-                  </div>
-                  <div className="truncate font-mono text-[10px] text-muted-foreground">
-                    {[row.id, formatSize(sizes?.[row.path]), lastOpened(row)]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </div>
-                  <div
-                    className="truncate font-mono text-[10px] text-muted-foreground/70"
-                    title={row.path}
-                  >
-                    {row.path}
-                  </div>
-                </div>
-                {row.isReachable && (
+                  </>
+                }
+              >
+                {row.isReachable && showInFileManager(row.path)}
+                {!row.isDefault && (
                   <Button
-                    className="shrink-0"
+                    disabled={row.deleteBlockedBy !== null}
                     onClick={() => {
-                      openFolder({ folderPath: row.path });
+                      remove({ path: row.path });
                     }}
-                    size="xs"
-                    variant="outline"
+                    size="sm"
+                    title={row.deleteBlockedBy ?? undefined}
+                    variant="ghost-destructive"
                   >
-                    {osConventions().showInFileManager}
+                    Delete
                   </Button>
                 )}
                 {row.isRegistered && !row.isResolved && (
                   <Button
-                    className="shrink-0"
                     disabled={data.pinned || !row.isReachable}
                     onClick={() => {
                       setSwitchTarget({ id: row.id, name: row.identity.name });
                     }}
-                    size="xs"
-                    variant="outline"
+                    size="sm"
                   >
                     Switch
                   </Button>
                 )}
                 {!row.isRegistered && (
                   <Button
-                    className="shrink-0"
                     onClick={() => {
                       register({ path: row.path });
                     }}
-                    size="xs"
-                    variant="outline"
+                    size="sm"
                   >
                     Add back
                   </Button>
                 )}
-                {!row.isDefault && (
-                  <Button
-                    className="shrink-0"
-                    disabled={row.deleteBlockedBy !== null}
-                    onClick={() => {
-                      remove({ path: row.path });
-                    }}
-                    size="xs"
-                    title={row.deleteBlockedBy ?? undefined}
-                    variant="destructive"
-                  >
-                    Delete
-                  </Button>
-                )}
-              </li>
+              </SettingsRow>
             ))}
             {environment && (
-              <li className="flex min-w-0 items-center gap-3 px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">User data</div>
-                  <div
-                    className="truncate font-mono text-[10px] text-muted-foreground/70"
+              <SettingsRow
+                description={
+                  <span
+                    className="block truncate font-mono text-xs"
                     title={environment.userDataPath}
                   >
                     {environment.userDataPath}
-                  </div>
-                </div>
-                <Button
-                  className="shrink-0"
-                  onClick={() => {
-                    openFolder({ folderPath: environment.userDataPath });
-                  }}
-                  size="xs"
-                  variant="outline"
-                >
-                  {osConventions().showInFileManager}
-                </Button>
-              </li>
+                  </span>
+                }
+                title="User data"
+              >
+                {showInFileManager(environment.userDataPath)}
+              </SettingsRow>
             )}
-          </ul>
-        </div>
-        <Button
-          onClick={() => {
-            setCreating(true);
-          }}
-          size="sm"
-          variant="outline"
-        >
-          New workspace
-        </Button>
+          </SettingsCard>
+        )}
       </SettingsSection>
       <NewWorkspaceDialog onOpenChange={setCreating} open={creating} />
       <SwitchWorkspaceDialog
@@ -244,7 +237,27 @@ export function StorageWorkspaces() {
         }}
         target={switchTarget}
       />
-    </section>
+    </div>
+  );
+}
+
+/** A word about a workspace, beside its name. */
+function WorkspaceNote({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "shrink-0 text-[13px] font-normal text-muted-foreground",
+        className,
+      )}
+    >
+      {children}
+    </span>
   );
 }
 

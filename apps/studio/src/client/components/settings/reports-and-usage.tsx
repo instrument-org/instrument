@@ -1,13 +1,19 @@
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
+  SettingsCard,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitchRow,
+} from "@/client/components/settings/settings-layout";
+import {
   BlockToolbarButton,
   blockToolbarButtonClassName,
   wrapLinesClassName,
 } from "@/client/components/code-block";
 import { CopyButton } from "@/client/components/copy-button";
 import { Button } from "@/client/components/ui/button";
+import { Label } from "@/client/components/ui/label";
 import { Switch } from "@/client/components/ui/switch";
-import { Card } from "@/client/components/ui/card";
 import {
   Collapsible,
   CollapsibleContent,
@@ -24,67 +30,27 @@ import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { ArrowElbowDownLeftIcon } from "@phosphor-icons/react/ArrowElbowDownLeft";
 import { ArrowsHorizontalIcon } from "@phosphor-icons/react/ArrowsHorizontal";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/DownloadSimple";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSettingsAsk } from "@/client/components/settings/settings-ask";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { toast } from "@/client/lib/toast";
 
 /**
- * Settings' About cards on what reaches the team: what is sent without
- * asking, the log a report includes, and whether this copy is counted among
- * those in use.
+ * Settings' About section on what reaches the team: what is sent without
+ * asking, whether this copy is counted among those in use, and the log a
+ * report includes.
  */
 export function ReportsAndUsage() {
   return (
-    <>
-      <Card className="gap-0 divide-y divide-border p-0">
+    <SettingsSection title="Reports">
+      <SettingsCard>
         <AutomaticErrorReports />
         <FeedbackOffers />
-        <DiagnosticLog />
-      </Card>
-      <Card className="gap-0 p-0">
         <ActiveUsersCount />
-      </Card>
-    </>
-  );
-}
-
-/** One row of a card: what it is on the left, its control on the right. */
-function Row({
-  anchor,
-  children,
-  end,
-  line,
-  title,
-  top = false,
-}: {
-  /** Where a search's jump lands, `settingAnchor`'s marks. */
-  anchor: ReturnType<typeof settingAnchor>;
-  /** Shown under the line, such as a disclosure. */
-  children?: ReactNode;
-  end: ReactNode;
-  line: string;
-  title: string;
-  /** Lines the control up with the title, for a row taller than its line. */
-  top?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex justify-between gap-4 p-4",
-        top ? "items-start" : "items-center",
-      )}
-      {...anchor}
-    >
-      <div className="min-w-0 space-y-1">
-        <div className="text-sm font-medium">{title}</div>
-        <p className="text-xs text-muted-foreground">{line}</p>
-        {children}
-      </div>
-      <div className="shrink-0">{end}</div>
-    </div>
+        <DiagnosticLog />
+      </SettingsCard>
+    </SettingsSection>
   );
 }
 
@@ -171,22 +137,20 @@ function DiagnosticLog() {
 
   return (
     <>
-      <Row
-        anchor={settingAnchor("diagnostic-log")}
-        end={
-          <Button
-            onClick={() => {
-              setViewerOpen(true);
-            }}
-            size="sm"
-            variant="outline"
-          >
-            View log
-          </Button>
-        }
-        line={`${APP_NAME} keeps a private log on this computer. Problem reports include its last lines, which can name your files, so you can read them before you send one.`}
+      <SettingsRow
+        description="A private log on this computer. Problem reports include its last lines."
         title="Diagnostic log"
-      />
+        {...settingAnchor("diagnostic-log")}
+      >
+        <Button
+          onClick={() => {
+            setViewerOpen(true);
+          }}
+          size="sm"
+        >
+          View log
+        </Button>
+      </SettingsRow>
 
       <Dialog onOpenChange={setViewerOpen} open={viewerOpen}>
         {/*
@@ -256,7 +220,7 @@ function DiagnosticLog() {
               >
                 {logQuery.isPending ? (
                   <p className="text-xs text-muted-foreground">
-                    Reading the log...
+                    Reading the log…
                   </p>
                 ) : logQuery.data ? (
                   // No whitespace class of its own: `pre` already does not wrap,
@@ -304,21 +268,20 @@ function AutomaticErrorReports() {
     }),
   );
   return (
-    <Row
-      anchor={settingAnchor("send-error-reports")}
-      end={
-        <Switch
-          aria-label="Send error reports automatically"
-          checked={preferences?.sendErrorReportsAutomatically === true}
-          disabled={setSendAutomatically.isPending}
-          onCheckedChange={(enabled) => {
-            setSendAutomatically.mutate({ enabled });
-          }}
-        />
-      }
-      line={`When ${APP_NAME} crashes or runs into an error, it sends a report without asking. Chats are never sent automatically.`}
+    <SettingsSwitchRow
+      description="Crashes and errors are reported without asking. Chats are never sent automatically."
       title="Send error reports automatically"
-    />
+      {...settingAnchor("send-error-reports")}
+    >
+      <Switch
+        aria-label="Send error reports automatically"
+        checked={preferences?.sendErrorReportsAutomatically === true}
+        disabled={setSendAutomatically.isPending}
+        onCheckedChange={(enabled) => {
+          setSendAutomatically.mutate({ enabled });
+        }}
+      />
+    </SettingsSwitchRow>
   );
 }
 
@@ -338,21 +301,20 @@ function FeedbackOffers() {
     }),
   );
   return (
-    <Row
-      anchor={settingAnchor("offer-feedback")}
-      end={
-        <Switch
-          aria-label="Ask for feedback"
-          checked={preferences?.offerFeedback !== false}
-          disabled={setOfferFeedback.isPending}
-          onCheckedChange={(enabled) => {
-            setOfferFeedback.mutate({ enabled });
-          }}
-        />
-      }
-      line={`Now and then, ${APP_NAME} asks how a chat went, and it can offer to send the ${APP_NAME} team what happened when something breaks. Nothing is sent unless you say so.`}
+    <SettingsSwitchRow
+      description={`${APP_NAME} asks now and then how a chat went. Nothing is sent unless you say so.`}
       title="Ask for feedback"
-    />
+      {...settingAnchor("offer-feedback")}
+    >
+      <Switch
+        aria-label="Ask for feedback"
+        checked={preferences?.offerFeedback !== false}
+        disabled={setOfferFeedback.isPending}
+        onCheckedChange={(enabled) => {
+          setOfferFeedback.mutate({ enabled });
+        }}
+      />
+    </SettingsSwitchRow>
   );
 }
 
@@ -362,7 +324,6 @@ function FeedbackOffers() {
  * the count includes and what it leaves out.
  */
 function ActiveUsersCount() {
-  const [howOpen, setHowOpen] = useState(false);
   const { data: preferences } = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
@@ -374,49 +335,51 @@ function ActiveUsersCount() {
     }),
   );
   return (
-    <Row
-      anchor={settingAnchor("count-active-users")}
-      end={
+    // A row with a link in its line is no label: the title alone is the
+    // switch's, so a press on How it works opens the list and nothing else.
+    <Collapsible {...settingAnchor("count-active-users")}>
+      <SettingsRow
+        description={
+          <>
+            A daily count shows the {APP_NAME} team how many people use the app.{" "}
+            <CollapsibleTrigger className="font-medium text-foreground underline decoration-foreground/25 underline-offset-2">
+              How it works
+            </CollapsibleTrigger>
+          </>
+        }
+        title={
+          <Label htmlFor="count-active-users">Help count active users</Label>
+        }
+      >
         <Switch
-          aria-label="Help count active users"
           checked={preferences?.countActiveUsers !== false}
           disabled={setCountActiveUsers.isPending}
+          id="count-active-users"
           onCheckedChange={(enabled) => {
             setCountActiveUsers.mutate({ enabled });
           }}
         />
-      }
-      line={`Lets the ${APP_NAME} team see how many people use ${APP_NAME}.`}
-      title="Help count active users"
-      top={howOpen}
-    >
-      <Collapsible onOpenChange={setHowOpen} open={howOpen}>
-        <CollapsibleTrigger className="group flex items-center gap-1 pt-1 text-xs font-medium text-muted-foreground">
-          <CaretRightIcon className="size-3 transition-transform group-data-[state=open]:rotate-90" />
-          How it works
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-1">
-          <ul className="list-disc space-y-1 pl-4 text-xs text-muted-foreground">
-            <li>
-              Once a day, {APP_NAME} adds one to a count of the copies in use.
-            </li>
-            <li>
-              It counts once a day, once a week and once a month, however much
-              you use {APP_NAME}.
-            </li>
-            <li>
-              It includes {APP_NAME}’s version, whether you’re on Mac, Windows
-              or Linux, the month you installed it, and whether you’re signed
-              in.
-            </li>
-            <li>
-              It doesn’t include your chats, files, anything you type, or
-              anything that identifies you. Your IP address isn’t kept with it.
-            </li>
-          </ul>
-        </CollapsibleContent>
-      </Collapsible>
-    </Row>
+      </SettingsRow>
+      <CollapsibleContent>
+        <ul className="list-disc space-y-1 pr-4 pb-3 pl-8 text-[13px] leading-[18px] text-muted-foreground">
+          <li>
+            Once a day, {APP_NAME} adds one to a count of the copies in use.
+          </li>
+          <li>
+            It counts once a day, once a week and once a month, however much you
+            use {APP_NAME}.
+          </li>
+          <li>
+            It includes {APP_NAME}’s version, whether you’re on Mac, Windows or
+            Linux, the month you installed it, and whether you’re signed in.
+          </li>
+          <li>
+            It doesn’t include your chats, files, anything you type, or anything
+            that identifies you. Your IP address isn’t kept with it.
+          </li>
+        </ul>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

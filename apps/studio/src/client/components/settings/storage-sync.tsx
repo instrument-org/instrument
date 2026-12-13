@@ -41,14 +41,14 @@ export function FolderSync({ service }: { service: CloudService }) {
   const name = service === "other" ? undefined : CLOUD_SERVICE_NAMES[service];
   return (
     <div
-      className="flex h-10 items-center gap-2 border-t bg-muted/30 pr-1.5 pl-3 text-sm"
+      className="flex h-11 items-center gap-2.5 bg-foreground/[0.025] pr-2 pl-4 text-[13px]"
       {...settingAnchor("sync")}
     >
       <SyncLine name={name} sync={sync} />
       <span className="flex-1" />
       <Popover>
         <PopoverTrigger asChild>
-          <Button size="sm" variant="ghost">
+          <Button size="sm" variant="ghost-muted">
             Details
           </Button>
         </PopoverTrigger>
@@ -108,11 +108,18 @@ function SyncLine({ name, sync }: { name?: string; sync: Sync }) {
   return (
     <Status
       icon={
-        <CheckCircleIcon className="size-4 text-success-700 dark:text-success-300" />
+        <CheckCircleIcon
+          className="size-4 text-success-700 dark:text-success-300"
+          weight="fill"
+        />
       }
       title="Up to date"
     >
-      {sync.syncedAt !== undefined && <LastSynced at={sync.syncedAt} />}
+      {sync.syncedAt === undefined ? (
+        name && `Synced with ${name}`
+      ) : (
+        <LastSynced at={sync.syncedAt} name={name} />
+      )}
     </Status>
   );
 }
@@ -143,8 +150,10 @@ function SyncingIcon() {
   return <ArrowsClockwiseIcon className="size-4 text-primary" />;
 }
 
-function LastSynced({ at }: { at: number }) {
-  return <>Last synced {useRelativeTime(new Date(at))}</>;
+/** When this computer last synced, and with which service where the folder is in one's. */
+function LastSynced({ at, name }: { at: number; name?: string }) {
+  const when = useRelativeTime(new Date(at));
+  return name ? `Synced with ${name} ${when}` : `Last synced ${when}`;
 }
 
 function SyncDetails({ name, sync }: { name?: string; sync: Sync }) {

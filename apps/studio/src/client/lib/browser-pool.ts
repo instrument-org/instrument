@@ -51,7 +51,7 @@ import {
 } from "@/shared/page-editor-channels";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
-import { sleep } from "radashi";
+import { omit, sleep } from "radashi";
 
 // Backoff before re-establishing a dropped desired-targets stream so a hard
 // transport failure doesn't spin.
@@ -349,12 +349,21 @@ const agentZooms = new Map<BrowserTargetId, number>();
 // in a slot that asks for it, or the width the agent asked for with a viewport
 // request, which zooms in too when narrower than the desktop width. A page
 // the person opened gets the desktop width when an agent starts working in it
-// (`untilHidden`), in any slot, until it has been out of sight a while
-// (`RESTORE_AFTER_HIDDEN_MS`). The person zooming the page takes it out.
+// (`untilHidden`), in any slot or parked, until it has been out of sight a
+// while (`RESTORE_AFTER_HIDDEN_MS`). One zoomed while parked (`unseen`) keeps
+// it until a slot has shown it, since nobody has seen it change. The person
+// zooming the page takes it out.
 const agentLayouts = new Map<
   BrowserTargetId,
-  { desktop: boolean; untilHidden?: true; width: number }
+  { desktop: boolean; unseen?: true; untilHidden?: true; width: number }
 >();
+
+// The narrowest a parked page an agent works in is laid out at, so the
+// desktop width fits it at the least zoom an agent's page gets. A pane
+// narrower than that would leave it under the desktop width at any zoom.
+const AGENT_PARKED_MIN_WIDTH = Math.ceil(
+  AGENT_PAGE_LAYOUT_WIDTH * AGENT_PAGE_MIN_ZOOM,
+);
 
 // How long a page zoomed for the agent until hidden stays out of sight before
 // it goes back to its site's zoom: past a tab switched away and back, a split
@@ -1039,20 +1048,27 @@ function setAgentZoom(pooled: PooledWebview, factor: number) {
   }
 }
 
-// Lay a page on screen out at the desktop width, for an agent starting to work
-// in it, until it has been out of sight a while. A page already at an agent's
-// width, or zoomed by the person, is left as it is.
+// Lay a page out at the desktop width, for an agent starting to work in it,
+// on screen or parked, until it has been out of sight a while after a slot
+// showed it. A page already at an agent's width, or zoomed by the person, is
+// left as it is.
 function zoomOutForAgent(targetId: BrowserTargetId) {
   const pooled = pool.get(targetId);
-  if (!pooled || agentLayouts.has(targetId) || !paintOwners.has(targetId)) {
+  if (!pooled || agentLayouts.has(targetId)) {
     return;
   }
+  const shown = paintOwners.has(targetId);
   agentLayouts.set(targetId, {
     desktop: true,
+    ...(shown ? {} : { unseen: true as const }),
     untilHidden: true,
     width: AGENT_PAGE_LAYOUT_WIDTH,
   });
-  placeGuest(targetId);
+  if (shown) {
+    placeGuest(targetId);
+  } else {
+    applyPaintHost(pooled);
+  }
 }
 
 // Puts a page zoomed for the agent until hidden back on its site's zoom once
@@ -1063,9 +1079,11 @@ function restoreOnceHidden(targetId: BrowserTargetId, hidden: boolean) {
     restoreTimers.delete(targetId);
     return;
   }
+  const layout = agentLayouts.get(targetId);
   if (
     restoreTimers.has(targetId) ||
-    agentLayouts.get(targetId)?.untilHidden !== true
+    layout?.untilHidden !== true ||
+    layout.unseen === true
   ) {
     return;
   }
@@ -1083,6 +1101,7 @@ function restoreOnceHidden(targetId: BrowserTargetId, hidden: boolean) {
       }
       agentLayouts.delete(targetId);
       agentZooms.delete(targetId);
+      applyPaintHost(pooled);
       void safe(rpcClient.browser.rejoinSiteZoom.call({ targetId })).then(
         () => {
           pooled.webview.dispatchEvent(new Event("zoom-set"));
@@ -1152,7 +1171,10 @@ export function agentZoomOf(targetId: BrowserTargetId): number | undefined {
 // page) so showing it doesn't jump, and clamped to what this window can
 // actually rasterize: a guest shown in a panel is bounded by the window anyway,
 // but the default is not, so in a window narrower than 985px or shorter than
-// 616px it would otherwise park over the cap.
+// 616px it would otherwise park over the cap. A page an agent works in until
+// hidden is zoomed to lay out at the desktop width at that size, as a slot
+// would zoom it, and parks no narrower than the desktop width fits at the
+// least zoom, which relays it out when a slot that narrow shows it.
 function applyPaintHost(pooled: PooledWebview) {
   const { container, desiredSurface, webview } = pooled;
   const budget = maxRasterSize();
@@ -1161,8 +1183,20 @@ function applyPaintHost(pooled: PooledWebview) {
     (pooled.shownAbovePane
       ? pooled.lastVisibleBounds
       : paneSizeOf(pooled.targetId));
-  const width = Math.min(requested?.width ?? VIEW_W, budget.width);
+  const zoomedUntilHidden =
+    desiredSurface === null &&
+    agentLayouts.get(pooled.targetId)?.untilHidden === true;
+  const width = Math.min(
+    Math.max(
+      requested?.width ?? VIEW_W,
+      zoomedUntilHidden ? AGENT_PARKED_MIN_WIDTH : 0,
+    ),
+    budget.width,
+  );
   const height = Math.min(requested?.height ?? VIEW_H, budget.height);
+  if (zoomedUntilHidden) {
+    fitAgentLayout(pooled, { height, width, x: 0, y: 0 }, undefined);
+  }
   reportEffectiveSurface(pooled, layoutOf(pooled, { height, width }));
 
   Object.assign(container.style, {
@@ -1764,11 +1798,19 @@ function placeGuest(targetId: BrowserTargetId) {
   if (layer === WINDOW_LAYERS.page) {
     notePaneSize(targetId, { height: bounds.height, width: bounds.width });
   }
+  // A page an agent opened, zoomed while parked before any slot showed it,
+  // keeps its desktop width as one first shown here does, rather than going
+  // back to its site's zoom once hidden.
   if (layoutWidth !== undefined && !shownOnce.has(targetId)) {
     shownOnce.add(targetId);
-    if (!agentLayouts.has(targetId)) {
+    const current = agentLayouts.get(targetId);
+    if (current === undefined || current.unseen === true) {
       agentLayouts.set(targetId, { desktop: true, width: layoutWidth });
     }
+  }
+  const seen = agentLayouts.get(targetId);
+  if (seen?.unseen === true) {
+    agentLayouts.set(targetId, omit(seen, ["unseen"]));
   }
   fitAgentLayout(pooled, bounds, layoutWidth);
   // After the commit that put it here, once the view it replaced is gone.

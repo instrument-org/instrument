@@ -86,9 +86,20 @@ describe("zoomOutNarrowPage", () => {
     expect(page.zoomedTo).toEqual([]);
   });
 
-  it("leaves a page out of sight alone", async () => {
+  it("zooms a page out of sight under the desktop width, even in a side too narrow to read it, and says so", async () => {
     const { page, zoomOut } = driven({ onScreen: false });
-    page.layout = { width: 760, zoom: 1 };
+    page.layout = { width: 480, zoom: 1 };
+
+    expect(await zoomOut()).toMatchInlineSnapshot(`
+      "Tab tab_1 was out of sight, laid out about 450 px wide, where most sites show a tablet layout that hides navigation and content behind menus, so the app zoomed it to 67% to show its 1024 px desktop layout before this command. If the user brings it up, they see that on the address field and can undo it.
+      "
+    `);
+    expect(page.zoomedTo).toEqual([0.67]);
+  });
+
+  it("leaves a page out of sight that the person zoomed alone", async () => {
+    const { page, zoomOut } = driven({ onScreen: false });
+    page.layout = { width: 540, zoom: 1.1, zoomedBy: "person" };
 
     expect(await zoomOut()).toBeUndefined();
     expect(page.zoomedTo).toEqual([]);

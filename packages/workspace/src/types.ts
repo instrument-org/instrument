@@ -145,11 +145,11 @@ export interface BrowserConfig {
    */
   pageLayout?: (targetId: BrowserTargetId) => Promise<PageLayout | undefined>;
   /**
-   * Zooms a page on screen out to lay out at the desktop width an agent's
-   * pages get (`AGENT_PAGE_LAYOUT_WIDTH`), as the address field's chip shows,
-   * until it has been out of sight a while, when it goes back to its site's
-   * zoom. Resolves with the zoom once the page has laid out at it, or
-   * undefined when it did not.
+   * Zooms a page out to lay out at the desktop width an agent's pages get
+   * (`AGENT_PAGE_LAYOUT_WIDTH`), as the address field's chip shows, on screen
+   * or out of sight, until it has been seen and then out of sight a while,
+   * when it goes back to its site's zoom. Resolves with the zoom once the page
+   * has laid out at it, or undefined when it did not.
    */
   zoomOutForAgent?: (targetId: BrowserTargetId) => Promise<number | undefined>;
   /**

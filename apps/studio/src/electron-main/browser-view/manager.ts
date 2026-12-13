@@ -2372,11 +2372,10 @@ function createBrowserViewManager(): BrowserViewManager {
         : undefined;
     },
     zoomOutForAgent: async (targetId) => {
-      const entry = entries.get(targetId);
-      if (!entry?.shown || !entry.webContents) {
+      const guest = entries.get(targetId)?.webContents;
+      if (!guest) {
         return undefined;
       }
-      const guest = entry.webContents;
       publisher.publish("browser.zoom-out-for-agent", { targetId });
       // Until the window has zoomed it and the page has laid out again.
       for (const deadline = Date.now() + ZOOM_OUT_WAIT_MS; ;) {

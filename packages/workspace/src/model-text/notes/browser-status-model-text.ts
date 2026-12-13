@@ -58,15 +58,20 @@ export function browserStatusModelNote(data: Status, reader?: string) {
  * out to its desktop layout before the command ran.
  */
 export function narrowPageZoomedModelNote({
+  onScreen,
   tab,
   width,
   zoom,
 }: {
+  onScreen: boolean;
   tab: string;
   width: number;
   zoom: number;
 }): string {
-  return `Tab ${tab} laid out about ${width} px wide, where most sites show a tablet layout that hides navigation and content behind menus, so the app zoomed it to ${Math.round(zoom * 100)}% to show its ${AGENT_PAGE_LAYOUT_WIDTH} px desktop layout before this command. The user sees that on the address field and can undo it, and the page goes back to their zoom once it is out of sight.\n`;
+  const zoomed = `where most sites show a tablet layout that hides navigation and content behind menus, so the app zoomed it to ${Math.round(zoom * 100)}% to show its ${AGENT_PAGE_LAYOUT_WIDTH} px desktop layout before this command.`;
+  return onScreen
+    ? `Tab ${tab} laid out about ${width} px wide, ${zoomed} The user sees that on the address field and can undo it, and the page goes back to their zoom once it is out of sight.\n`
+    : `Tab ${tab} was out of sight, laid out about ${width} px wide, ${zoomed} If the user brings it up, they see that on the address field and can undo it.\n`;
 }
 
 /**

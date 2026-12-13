@@ -951,7 +951,7 @@ export function keptLinkGroupNames() {
           {
             group: key.slice(prefix.length),
             name,
-            ...(own?.shownAt === undefined ? {} : { shownAt: own.shownAt }),
+            ...(own.shownAt === undefined ? {} : { shownAt: own.shownAt }),
           },
         ];
   });

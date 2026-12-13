@@ -633,35 +633,33 @@
           transform: rotate(0);
         }
       }
-      /* A short fall of paper when the bell rings. */
-      .confetti {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        overflow: hidden;
-        z-index: 20;
+      .prize {
+        margin: 6px auto 20px;
+        color: var(--fg);
       }
-      .confetti i {
-        position: absolute;
-        top: -12px;
-        width: 7px;
-        height: 11px;
-        border-radius: 1px;
-        opacity: 0.9;
-        animation: fall var(--d) cubic-bezier(0.3, 0.4, 0.6, 1) var(--w)
-          forwards;
+      .prize svg {
+        display: block;
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 6px;
       }
-      @keyframes fall {
-        to {
-          transform: translate(var(--x), 105vh) rotate(var(--r));
-          opacity: 0.6;
+      .prize figcaption {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .finish.rung .prize {
+        animation: found 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.25s both;
+      }
+      @keyframes found {
+        from {
+          opacity: 0;
+          transform: translateY(6px) scale(0.85);
         }
       }
       @media (prefers-reduced-motion: reduce) {
         .finish.rung .bell,
-        .confetti {
+        .finish.rung .prize {
           animation: none;
-          display: none;
         }
       }
 
@@ -984,6 +982,18 @@
         </svg>
         <h2 id="h-finish">All stations done</h2>
         <p id="finish-line"></p>
+        <figure class="prize" id="prize" hidden>
+          <svg
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          ></svg>
+          <figcaption></figcaption>
+        </figure>
         <button type="button" class="btn primary" id="ring">
           Ring the bell
         </button>
@@ -1704,35 +1714,55 @@
           celebrate();
         });
 
-        /* The bell swings and a little paper falls, once per ring. */
+        /* What was in the safe, drawn, for the bell to show. */
+        const PRIZE_ART = {
+          "a rubber duck wearing a tiny crown":
+            '<path d="M6 28c4 0 7 2 10 2h8c3-3 9-4 13-1 4 3 4 9 0 12-3 2-7 3-12 3H17c-7 0-11-6-11-16z"/><circle cx="30" cy="18" r="7"/><path d="M37 17.5l5.5 1.5-5.5 2"/><circle cx="32" cy="16" r="0.6" fill="currentColor"/><path d="M24.5 11.5l1-5 3 3 1.5-4 1.5 4 3-3 1 5"/><path d="M14 33c3 2 7 2 10 0"/>',
+          "a jar of exactly 1,000 buttons":
+            '<rect x="14" y="5" width="20" height="5" rx="1.5"/><path d="M15 10c-3 2-5 5-5 9v17c0 4 3 7 7 7h14c4 0 7-3 7-7V19c0-4-2-7-5-9"/><circle cx="19" cy="26" r="2.6"/><circle cx="27.5" cy="23.5" r="2.6"/><circle cx="23" cy="33" r="2.6"/><circle cx="31" cy="31.5" r="2.6"/><circle cx="17" cy="37" r="2.2"/><circle cx="30" cy="38.5" r="2.2"/>',
+          "a map to the best sandwich in town":
+            '<path d="M6 12l11-4 14 4 11-4v28l-11 4-14-4-11 4z"/><path d="M17 8v28M31 12v28"/><path d="M10 32c4-6 8-2 11-6s6-8 10-4 4 1 6-4" stroke-dasharray="2 3"/><path d="M35 12.5l5 5M40 12.5l-5 5"/>',
+          "a very small trophy":
+            '<path d="M16 8h16v10a8 8 0 0 1-16 0z"/><path d="M16 11h-4a4.5 4.5 0 0 0 4.5 8M32 11h4a4.5 4.5 0 0 1-4.5 8"/><path d="M24 26v7M19 33h10v6H19zM16 41h16"/>',
+        };
+
+        /* A small bell tone, made in the page. */
+        function chime() {
+          try {
+            const audio = new AudioContext();
+            const now = audio.currentTime;
+            for (const [freq, level] of [
+              [1568, 0.07],
+              [2352, 0.03],
+              [3920, 0.012],
+            ]) {
+              const tone = audio.createOscillator();
+              const gain = audio.createGain();
+              tone.frequency.value = freq;
+              gain.gain.setValueAtTime(level, now);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+              tone.connect(gain).connect(audio.destination);
+              tone.start(now);
+              tone.stop(now + 1.6);
+            }
+            setTimeout(() => void audio.close(), 1800);
+          } catch {
+            // No sound is fine.
+          }
+        }
+
+        /* The bell swings and chimes, and shows what was in the safe. */
         function celebrate() {
           const finish = $("#finish");
           finish.classList.remove("rung");
           void finish.offsetWidth;
           finish.classList.add("rung");
-          if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-          const colors = [
-            "#d9a441",
-            "#7fa38a",
-            "#c9796b",
-            "#8aa4c2",
-            "#b9a6cf",
-          ];
-          const fall = document.createElement("div");
-          fall.className = "confetti";
-          fall.setAttribute("aria-hidden", "true");
-          for (let i = 0; i < 36; i++) {
-            const bit = document.createElement("i");
-            bit.style.left = `${Math.random() * 100}%`;
-            bit.style.background = colors[i % colors.length];
-            bit.style.setProperty("--x", `${Math.random() * 120 - 60}px`);
-            bit.style.setProperty("--r", `${Math.random() * 720 - 360}deg`);
-            bit.style.setProperty("--d", `${1.6 + Math.random() * 1.2}s`);
-            bit.style.setProperty("--w", `${Math.random() * 0.4}s`);
-            fall.append(bit);
+          chime();
+          if (state.results[4] === "done" && PRIZE_ART[prize]) {
+            $("#prize svg").innerHTML = PRIZE_ART[prize];
+            $("#prize figcaption").textContent = `Found in the safe: ${prize}.`;
+            $("#prize").hidden = false;
           }
-          document.body.append(fall);
-          setTimeout(() => fall.remove(), 3400);
         }
 
         function escapeHtml(s) {

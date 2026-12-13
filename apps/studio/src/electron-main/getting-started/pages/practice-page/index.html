@@ -6,38 +6,34 @@
     <title>Practice page</title>
     <style>
       :root {
-        --bg: #fafaf9;
-        --card: #ffffff;
-        --fg: #171412;
-        --muted: #79716b;
-        --faint: #a9a29d;
-        --border: #e7e5e4;
+        --bg: #fbfaf8;
+        --fg: #1f1e1c;
+        --muted: #67635c;
+        --faint: #a19c93;
+        --line: #dedad2;
         --field: #ffffff;
-        --hover: #f5f5f4;
-        --primary: #171412;
-        --primary-fg: #ffffff;
-        --accent: #0e7869;
-        --accent-soft: #e2eae7;
-        --accent-fg: #ffffff;
-        --error: #b4324f;
+        --hover: #f1efea;
+        --soft: #f3f1ec;
+        --ink: #1f1e1c;
+        --ink-fg: #ffffff;
+        --good: #3d7a55;
+        --error: #b0413e;
         color-scheme: light;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #1c1917;
-          --card: #292524;
-          --fg: #ffffff;
-          --muted: rgb(255 255 255 / 60%);
-          --faint: rgb(255 255 255 / 35%);
-          --border: rgb(255 255 255 / 10%);
-          --field: rgb(255 255 255 / 4%);
+          --bg: #1c1b1a;
+          --fg: #ebe8e2;
+          --muted: rgb(235 232 226 / 62%);
+          --faint: rgb(235 232 226 / 36%);
+          --line: rgb(255 255 255 / 14%);
+          --field: #232220;
           --hover: rgb(255 255 255 / 6%);
-          --primary: #ffffff;
-          --primary-fg: #171412;
-          --accent: #338c81;
-          --accent-soft: rgb(51 140 129 / 22%);
-          --accent-fg: #ffffff;
-          --error: #ef6b82;
+          --soft: rgb(255 255 255 / 4%);
+          --ink: #ebe8e2;
+          --ink-fg: #1c1b1a;
+          --good: #7db893;
+          --error: #e48079;
           color-scheme: dark;
         }
       }
@@ -52,11 +48,10 @@
         background: var(--bg);
         color: var(--fg);
         font:
-          14px/1.5 "Inter",
-          ui-sans-serif,
-          system-ui,
-          -apple-system,
+          15px/1.55 -apple-system,
+          BlinkMacSystemFont,
           "Segoe UI",
+          system-ui,
           sans-serif;
         -webkit-font-smoothing: antialiased;
       }
@@ -70,7 +65,7 @@
         display: none !important;
       }
       main {
-        max-width: 640px;
+        max-width: 620px;
         margin: 0 auto;
         padding: 48px 20px 96px;
       }
@@ -88,50 +83,45 @@
       }
 
       header h1 {
-        font:
-          400 30px/1.25 "Roboto Serif",
-          ui-serif,
-          Georgia,
-          serif;
-        letter-spacing: -0.01em;
-        margin: 0 0 6px;
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: -0.015em;
+        margin: 0 0 12px;
       }
       header p {
-        margin: 0;
-        color: var(--muted);
+        margin: 0 0 10px;
       }
       .progress {
         display: flex;
         align-items: baseline;
-        gap: 12px;
-        margin-top: 20px;
-        padding-bottom: 16px;
-        border-bottom: 1px solid var(--border);
+        gap: 10px;
+        margin: 24px 0 8px;
       }
       .progress #counter {
-        font-weight: 500;
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
       #coach {
-        color: var(--muted);
         min-width: 0;
+        color: var(--muted);
       }
       #coach.bad {
         color: var(--error);
       }
 
       .station {
-        padding: 22px 0;
-        border-bottom: 1px solid var(--border);
+        border-top: 1px solid var(--line);
+        padding: 18px 0 22px;
       }
       .station h2 {
-        font-size: 15px;
-        font-weight: 600;
+        font-size: 18px;
+        font-weight: 650;
         margin: 0;
         display: flex;
         align-items: baseline;
-        gap: 8px;
+        gap: 10px;
       }
       .station h2 .state {
         font-size: 13px;
@@ -140,22 +130,51 @@
         margin-left: auto;
       }
       .station.done h2 .state {
-        color: var(--accent);
+        color: var(--good);
+      }
+      .station.upcoming,
+      .station.skipped,
+      .station.done {
+        padding: 12px 0;
       }
       .station.upcoming h2 {
         color: var(--faint);
+        font-size: 15px;
         font-weight: 500;
       }
-      .task {
-        margin: 4px 0 16px;
+      .station.done h2,
+      .station.skipped h2 {
+        font-size: 15px;
+      }
+      .st-live {
+        padding-top: 4px;
+      }
+      .site {
+        display: flex;
+        gap: 8px;
+        margin: 0 0 14px;
+        color: var(--faint);
+        font-size: 12px;
+      }
+      .site b {
+        font:
+          400 12px/1.5 ui-monospace,
+          "SF Mono",
+          Menlo,
+          Consolas,
+          monospace;
         color: var(--muted);
+      }
+      .task {
+        margin: 0 0 18px;
       }
       .summary {
-        margin: 4px 0 0;
+        margin: 2px 0 0;
         color: var(--muted);
+        font-size: 14px;
       }
       .foot {
-        margin-top: 14px;
+        margin-top: 16px;
       }
       .skip {
         background: none;
@@ -163,19 +182,20 @@
         padding: 0;
         color: var(--faint);
         font-size: 13px;
+        text-decoration: underline;
+        text-underline-offset: 2px;
         cursor: pointer;
       }
       .skip:hover {
         color: var(--muted);
-        text-decoration: underline;
       }
 
       .btn {
         height: 36px;
         padding: 0 16px;
-        border-radius: 8px;
-        border: 1px solid var(--border);
-        background: var(--card);
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--field);
         font-weight: 500;
         cursor: pointer;
         white-space: nowrap;
@@ -184,30 +204,29 @@
         background: var(--hover);
       }
       .btn.primary {
-        background: var(--primary);
-        color: var(--primary-fg);
-        border-color: var(--primary);
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--ink-fg);
       }
       .btn.primary:hover {
-        opacity: 0.88;
-        background: var(--primary);
+        opacity: 0.85;
       }
       .btn:disabled {
-        opacity: 0.5;
+        opacity: 0.45;
         cursor: default;
       }
       input[type="text"],
       select {
-        height: 36px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
+        height: 38px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
         background: var(--field);
         padding: 0 10px;
         width: 100%;
       }
       :focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 1px;
+        outline: 2px solid var(--fg);
+        outline-offset: 2px;
       }
       label.field {
         display: flex;
@@ -228,13 +247,13 @@
       }
       .row {
         display: flex;
-        gap: 12px;
+        gap: 10px;
         flex-wrap: wrap;
         align-items: center;
       }
       .stack {
         display: grid;
-        gap: 16px;
+        gap: 18px;
       }
       .grid2 {
         display: grid;
@@ -242,7 +261,7 @@
         gap: 12px;
       }
 
-      /* Choices: radios and toggles drawn as segments */
+      /* Choices: radios and toggles drawn as buttons */
       .choices {
         display: flex;
         flex-wrap: wrap;
@@ -264,20 +283,24 @@
         align-items: center;
         height: 32px;
         padding: 0 12px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
         background: var(--field);
         cursor: pointer;
       }
+      .choice span:hover,
+      .toggle:hover {
+        background: var(--hover);
+      }
       .choice input:checked + span,
       .toggle[aria-pressed="true"] {
-        border-color: var(--accent);
-        background: var(--accent-soft);
-        color: var(--fg);
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--ink-fg);
       }
       .choice input:focus-visible + span {
-        outline: 2px solid var(--accent);
-        outline-offset: 1px;
+        outline: 2px solid var(--fg);
+        outline-offset: 2px;
       }
       .check {
         display: inline-flex;
@@ -289,28 +312,30 @@
         width: 16px;
         height: 16px;
         margin: 0;
-        accent-color: var(--accent);
+        accent-color: var(--ink);
       }
 
-      /* 2: calendar */
+      /* 2: calendar, drawn as a month table */
       .cal {
-        max-width: 420px;
+        max-width: 440px;
       }
       .cal-grid {
         display: grid;
         grid-template-columns: repeat(7, 1fr);
-        gap: 4px;
+        gap: 1px;
+        background: var(--line);
+        border: 1px solid var(--line);
       }
       .dow {
         text-align: center;
         font-size: 12px;
-        color: var(--faint);
-        padding-bottom: 2px;
+        color: var(--muted);
+        padding: 4px 0;
+        background: var(--soft);
       }
       .day {
         height: 50px;
-        border: 1px solid var(--border);
-        border-radius: 8px;
+        border: 0;
         background: var(--field);
         display: flex;
         flex-direction: column;
@@ -324,7 +349,7 @@
         background: var(--hover);
       }
       .day b {
-        font-weight: 500;
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
       }
       .day small {
@@ -332,20 +357,17 @@
         color: var(--muted);
       }
       .day.picked {
-        border-color: var(--accent);
-        background: var(--accent-soft);
+        background: var(--ink);
+        color: var(--ink-fg);
+      }
+      .day.picked small {
+        color: inherit;
       }
       .day.nope {
-        border-color: var(--error);
+        box-shadow: inset 0 0 0 2px var(--error);
       }
 
       /* 3: pizza */
-      .cart {
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--card);
-        padding: 10px 12px;
-      }
       .cart ul {
         list-style: none;
         margin: 0;
@@ -355,7 +377,7 @@
         display: flex;
         justify-content: space-between;
         gap: 12px;
-        padding: 2px 0;
+        padding: 3px 0;
       }
       .cart .empty {
         color: var(--faint);
@@ -363,31 +385,34 @@
       .cart .total {
         display: flex;
         justify-content: space-between;
-        border-top: 1px solid var(--border);
-        margin-top: 6px;
+        border-top: 1px solid var(--line);
+        margin-top: 4px;
         padding-top: 6px;
-        font-weight: 500;
+        font-weight: 600;
       }
 
-      /* 4: mail */
+      /* 4: mail, drawn as an inbox list */
       .letters {
         display: grid;
-        gap: 6px;
-        margin-bottom: 12px;
+        margin-bottom: 14px;
+        border-top: 1px solid var(--line);
       }
       .letter {
         display: flex;
-        gap: 10px;
+        gap: 12px;
         align-items: baseline;
         text-align: left;
         width: 100%;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--card);
-        padding: 8px 12px;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        background: var(--bg);
+        padding: 9px 4px;
         cursor: grab;
         touch-action: none;
         user-select: none;
+      }
+      .letter:hover {
+        background: var(--hover);
       }
       .letter b {
         font-weight: 600;
@@ -397,7 +422,8 @@
         color: var(--muted);
       }
       .letter[aria-pressed="true"] {
-        border-color: var(--accent);
+        background: var(--soft);
+        box-shadow: inset 3px 0 0 var(--ink);
       }
       .letter.placeholder {
         visibility: hidden;
@@ -406,14 +432,19 @@
         position: fixed;
         z-index: 10;
         pointer-events: none;
-        box-shadow: 0 6px 20px rgb(0 0 0 / 14%);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--field);
+        box-shadow: 0 6px 18px rgb(0 0 0 / 15%);
         cursor: grabbing;
       }
       .letter:disabled {
         cursor: default;
-        padding: 4px 8px;
+        padding: 2px 0;
         font-size: 13px;
-        background: transparent;
+        background: none;
+        border: 0;
+        box-shadow: none;
       }
       .trays {
         display: grid;
@@ -421,13 +452,14 @@
         gap: 8px;
       }
       .tray {
-        border: 1px dashed var(--border);
-        border-radius: 8px;
-        padding: 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--soft);
+        padding: 8px 10px;
         min-height: 96px;
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 2px;
         cursor: pointer;
       }
       .tray-name {
@@ -435,20 +467,16 @@
       }
       .tray-name small {
         font-weight: 400;
-        color: var(--faint);
+        color: var(--muted);
         margin-left: 4px;
       }
-      .tray.ready,
+      .tray.ready:hover,
       .tray.over {
-        border-color: var(--accent);
-        border-style: solid;
-      }
-      .tray.over {
-        background: var(--accent-soft);
+        background: var(--hover);
+        border-color: var(--muted);
       }
       .tray.nope {
         border-color: var(--error);
-        border-style: solid;
       }
 
       /* 5: safe */
@@ -459,41 +487,73 @@
         align-items: start;
       }
       .note {
-        height: 200px;
+        height: 210px;
         overflow-y: auto;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--card);
-        padding: 10px 14px;
+        border: 1px solid #e4dcc0;
+        background:
+          linear-gradient(transparent 27px, #dde5ee 27px) 0 6px / 100% 28px,
+          #fffcef;
+        color: #2a2620;
+        padding: 6px 14px 10px;
+        font:
+          15px/28px "Bradley Hand",
+          "Segoe Print",
+          "Comic Sans MS",
+          cursive;
       }
       .note p {
-        margin: 0 0 10px;
+        margin: 0;
       }
       .note .ps {
-        margin-top: 16px;
-        font-weight: 500;
+        margin-top: 28px;
+        font-weight: 700;
       }
       .note .ps strong {
         font-variant-numeric: tabular-nums;
         letter-spacing: 0.12em;
       }
+      .safe {
+        background: #3a3f44;
+        border-radius: 10px;
+        padding: 12px;
+      }
       #screen {
         text-align: center;
         letter-spacing: 0.3em;
+        font:
+          600 20px/1 ui-monospace,
+          Menlo,
+          monospace;
         font-variant-numeric: tabular-nums;
-        font-weight: 500;
-        margin-bottom: 8px;
+        background: #24282c;
+        color: #e9e5dc;
+        border-color: #24282c;
+        margin-bottom: 10px;
+      }
+      #screen::placeholder {
+        color: rgb(233 229 220 / 35%);
       }
       #screen.wrong::placeholder {
-        color: var(--error);
+        color: #e48079;
       }
       .keys {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
-        gap: 4px;
+        gap: 6px;
       }
       .keys .btn {
         padding: 0;
+        background: #4a5056;
+        border-color: #4a5056;
+        color: #f1eee8;
+      }
+      .keys .btn:hover {
+        background: #555b61;
+      }
+      .keys .btn.primary {
+        background: #f1eee8;
+        border-color: #f1eee8;
+        color: #24282c;
       }
 
       /* 6: word */
@@ -505,20 +565,20 @@
       .slot {
         width: 40px;
         height: 44px;
-        border-bottom: 2px solid var(--border);
+        border-bottom: 2px solid var(--line);
         display: grid;
         place-items: center;
-        font-size: 20px;
+        font-size: 22px;
         font-weight: 600;
       }
       .slots.right .slot {
-        border-color: var(--accent);
+        border-color: var(--good);
       }
       .tile {
         width: 40px;
         height: 40px;
         padding: 0;
-        font-size: 16px;
+        font-size: 17px;
         font-weight: 600;
       }
       .tile:disabled {
@@ -526,21 +586,91 @@
       }
 
       .finish {
+        border-top: 1px solid var(--line);
         padding: 28px 0 0;
+        text-align: center;
       }
       .finish h2 {
-        font-size: 15px;
-        font-weight: 600;
+        font-size: 24px;
+        font-weight: 700;
         margin: 0 0 4px;
       }
       .finish p {
-        margin: 0 0 16px;
+        margin: 0 0 18px;
         color: var(--muted);
+      }
+      .bell {
+        display: block;
+        width: 44px;
+        height: 44px;
+        margin: 0 auto 10px;
+        color: var(--fg);
+        transform-origin: 50% 8%;
+      }
+      .finish.rung .bell {
+        animation: ring 1.1s ease-out;
+      }
+      @keyframes ring {
+        0% {
+          transform: rotate(0);
+        }
+        12% {
+          transform: rotate(18deg);
+        }
+        28% {
+          transform: rotate(-15deg);
+        }
+        44% {
+          transform: rotate(10deg);
+        }
+        60% {
+          transform: rotate(-6deg);
+        }
+        76% {
+          transform: rotate(3deg);
+        }
+        100% {
+          transform: rotate(0);
+        }
+      }
+      /* A short fall of paper when the bell rings. */
+      .confetti {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+        z-index: 20;
+      }
+      .confetti i {
+        position: absolute;
+        top: -12px;
+        width: 7px;
+        height: 11px;
+        border-radius: 1px;
+        opacity: 0.9;
+        animation: fall var(--d) cubic-bezier(0.3, 0.4, 0.6, 1) var(--w)
+          forwards;
+      }
+      @keyframes fall {
+        to {
+          transform: translate(var(--x), 105vh) rotate(var(--r));
+          opacity: 0.6;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .finish.rung .bell,
+        .confetti {
+          animation: none;
+          display: none;
+        }
       }
 
       @media (max-width: 560px) {
         main {
           padding-top: 32px;
+        }
+        header h1 {
+          font-size: 26px;
         }
         .grid2,
         .vault {
@@ -563,8 +693,13 @@
       <header>
         <h1>Practice page</h1>
         <p>
-          Six short exercises an agent can do in a browser: typing, choosing,
-          shopping, dragging, reading and a puzzle. Nothing here is real.
+          This is an example page for watching Instrument use a browser. Below
+          are six small example sites: a booking form, a weather calendar, a
+          pizza shop, an inbox, a safe and a word puzzle.
+        </p>
+        <p>
+          Instrument works through them one at a time while you watch. Nothing
+          here is real, so nothing gets booked, bought or sent.
         </p>
         <div class="progress">
           <span id="counter">0 of 6</span>
@@ -577,6 +712,9 @@
       <section class="station" id="station-1" aria-labelledby="h-1">
         <h2 id="h-1">Station 1: Book a table<span class="state"></span></h2>
         <div class="st-live">
+          <div class="site" aria-hidden="true">
+            <b>bistro.example/reservations</b><span>Example site</span>
+          </div>
           <p class="task">
             Book a table for 2 people at 7:30 pm with a window seat. Any name
             will do.
@@ -651,6 +789,9 @@
           Station 2: Pick a picnic day<span class="state"></span>
         </h2>
         <div class="st-live">
+          <div class="site" aria-hidden="true">
+            <b>weather.example/march</b><span>Example site</span>
+          </div>
           <p class="task">Pick the only sunny Saturday in March.</p>
           <div class="cal">
             <div
@@ -666,6 +807,9 @@
       <section class="station" id="station-3" aria-labelledby="h-3">
         <h2 id="h-3">Station 3: Order a pizza<span class="state"></span></h2>
         <div class="st-live">
+          <div class="site" aria-hidden="true">
+            <b>pizza.example/order</b><span>Example site</span>
+          </div>
           <p class="task">
             Add a large pizza with exactly three toppings to the cart, add a
             lemonade, then check out.
@@ -726,6 +870,9 @@
       <section class="station" id="station-4" aria-labelledby="h-4">
         <h2 id="h-4">Station 4: Sort the mail<span class="state"></span></h2>
         <div class="st-live">
+          <div class="site" aria-hidden="true">
+            <b>mail.example/inbox</b><span>Example site</span>
+          </div>
           <p class="task">
             Drag each email into a tray: questions in Reply, bills in Pay,
             everything else in Later.
@@ -738,6 +885,9 @@
       <section class="station" id="station-5" aria-labelledby="h-5">
         <h2 id="h-5">Station 5: Crack the safe<span class="state"></span></h2>
         <div class="st-live">
+          <div class="site" aria-hidden="true">
+            <b>safe.example</b><span>Example site</span>
+          </div>
           <p class="task">
             The code is at the bottom of the note. Enter it in the safe and
             press Open, then say what was inside.
@@ -788,6 +938,9 @@
       <section class="station" id="station-6" aria-labelledby="h-6">
         <h2 id="h-6">Station 6: Spell the word<span class="state"></span></h2>
         <div class="st-live">
+          <div class="site" aria-hidden="true">
+            <b>words.example/puzzle</b><span>Example site</span>
+          </div>
           <p class="task">
             Click the letters in order to answer the clue: something a mouse
             does, 5 letters.
@@ -815,6 +968,20 @@
       </section>
 
       <section class="finish" id="finish" aria-labelledby="h-finish" hidden>
+        <svg
+          class="bell"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 2.5v1.5" />
+          <path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z" />
+          <path d="M10 21.5a2.2 2.2 0 0 0 4 0" />
+        </svg>
         <h2 id="h-finish">All stations done</h2>
         <p id="finish-line"></p>
         <button type="button" class="btn primary" id="ring">
@@ -889,6 +1056,7 @@
               r === "todo" && i !== state.current,
             );
             el.classList.toggle("done", r === "done");
+            el.classList.toggle("skipped", r === "skipped");
             $(".st-live", el).hidden = !(r === "todo" && i === state.current);
             $(".state", el).textContent =
               r === "done"
@@ -1533,7 +1701,39 @@
           $("#ring").textContent = "Ring it again";
           document.title = "Practice page · complete";
           say("Ding. That’s every station.");
+          celebrate();
         });
+
+        /* The bell swings and a little paper falls, once per ring. */
+        function celebrate() {
+          const finish = $("#finish");
+          finish.classList.remove("rung");
+          void finish.offsetWidth;
+          finish.classList.add("rung");
+          if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          const colors = [
+            "#d9a441",
+            "#7fa38a",
+            "#c9796b",
+            "#8aa4c2",
+            "#b9a6cf",
+          ];
+          const fall = document.createElement("div");
+          fall.className = "confetti";
+          fall.setAttribute("aria-hidden", "true");
+          for (let i = 0; i < 36; i++) {
+            const bit = document.createElement("i");
+            bit.style.left = `${Math.random() * 100}%`;
+            bit.style.background = colors[i % colors.length];
+            bit.style.setProperty("--x", `${Math.random() * 120 - 60}px`);
+            bit.style.setProperty("--r", `${Math.random() * 720 - 360}deg`);
+            bit.style.setProperty("--d", `${1.6 + Math.random() * 1.2}s`);
+            bit.style.setProperty("--w", `${Math.random() * 0.4}s`);
+            fall.append(bit);
+          }
+          document.body.append(fall);
+          setTimeout(() => fall.remove(), 3400);
+        }
 
         function escapeHtml(s) {
           return s.replace(

@@ -12,6 +12,7 @@ import {
   applyTabGroupListCommand,
   isTabGroupListOp,
   type TabGroupListCommand,
+  tabGroupListCommand,
 } from "@/client/components/window/tab-group-list-ops";
 import { freshTabId } from "@/client/lib/tab-actions";
 import {
@@ -578,30 +579,83 @@ function closesWaiting(): ClosedEntry[] {
 
 /**
  * Changes the groups a window lists (`tab-group-list-ops.ts`) as they are
- * kept now, and keeps the result: main is the one writer of the list. The
- * groups an open window lists come off the windows closed to come back
- * (`takeOffClosedWindows`). A window that has kept no list keeps none for
- * a change that leaves it so. Answers what changed, nothing where nothing
- * did.
+ * kept now, and keeps the result: main is the one writer of the list. A
+ * window that has kept no list keeps none for a change that leaves it so.
+ * Answers what changed, nothing where nothing did.
  */
 export function changeTabGroupList(
   windowId: string,
   command: TabGroupListCommand,
 ): TabsChanged["changes"] {
-  const stored = getWindowKeptState(windowId, TAB_GROUPS_KEY);
   const after = applyTabGroupListCommand(
-    keptTabGroupsOf(stored) ?? null,
+    keptTabGroupsOf(getWindowKeptState(windowId, TAB_GROUPS_KEY)) ?? null,
     command,
   );
-  if (after === null || JSON.stringify(after) === JSON.stringify(stored)) {
+  return after === null ? [] : keepTabGroupList(windowId, after);
+}
+
+/**
+ * Keeps the groups a window lists, as every change to them is kept: the
+ * groups an open window lists come off the windows closed to come back
+ * (`takeOffClosedWindows`), and every window hears the groups open
+ * elsewhere changed. Null keeps no list, as a strip carried from a window
+ * that kept none takes. Answers what changed, nothing where nothing did.
+ */
+function keepTabGroupList(
+  windowId: string,
+  after: null | readonly string[],
+): TabsChanged["changes"] {
+  const stored = getWindowKeptState(windowId, TAB_GROUPS_KEY);
+  const value = after ?? undefined;
+  if (JSON.stringify(value) === JSON.stringify(stored)) {
     return [];
   }
-  setWindowKeptState(windowId, TAB_GROUPS_KEY, after);
-  if (openAppWindowIds().has(windowId)) {
+  setWindowKeptState(windowId, TAB_GROUPS_KEY, value);
+  if (after !== null && openAppWindowIds().has(windowId)) {
     takeOffClosedWindows(after);
   }
   publisher.publish("window.tab-groups-changed", null);
-  return [[WINDOW_KEPT_FILE, TAB_GROUPS_KEY, after]];
+  return [[WINDOW_KEPT_FILE, TAB_GROUPS_KEY, value]];
+}
+
+/**
+ * A change main makes to the groups a window lists, by name
+ * (`changeTabGroupList`), told to the window's page, which may be a spare's
+ * that no window id names yet.
+ */
+export function tellTabGroupListChange(
+  windowId: string,
+  contents: Electron.WebContents,
+  command: TabGroupListCommand,
+) {
+  tellTabsChanged(contents, changeTabGroupList(windowId, command));
+}
+
+/**
+ * The groups a window lists set whole by main, as a carried strip takes
+ * another window's, kept as every change to them is (`keepTabGroupList`)
+ * and told to the window's page.
+ */
+export function tellTabGroupList(
+  windowId: string,
+  contents: Electron.WebContents,
+  value: unknown,
+) {
+  tellTabsChanged(
+    contents,
+    keepTabGroupList(windowId, keptTabGroupsOf(value) ?? null),
+  );
+}
+
+function tellTabsChanged(
+  contents: Electron.WebContents,
+  changes: TabsChanged["changes"],
+) {
+  if (changes.length > 0 && !contents.isDestroyed()) {
+    contents.send(KEPT_STATE_CHANNEL.tabsChanged, {
+      changes,
+    } satisfies TabsChanged);
+  }
 }
 
 /**
@@ -959,11 +1013,11 @@ export function listCarriedGroup(
   if (whole === undefined) {
     return;
   }
-  const listed =
-    keptTabGroupsOf(getWindowKeptState(windowId, TAB_GROUPS_KEY)) ?? [];
-  if (!listed.includes(whole)) {
-    tellWindowKeptState(windowId, contents, TAB_GROUPS_KEY, [whole, ...listed]);
-  }
+  tellTabGroupListChange(
+    windowId,
+    contents,
+    tabGroupListCommand("listGroup", { group: whole }),
+  );
 }
 
 /**
@@ -1125,6 +1179,12 @@ export function serveKeptState() {
       if (!isKeptFile(file) || typeof key !== "string") {
         return;
       }
+      if (key.startsWith(`${WINDOW_TABS_KEY}/`)) {
+        // Main is the one writer of every tab group's tabs: a window asks
+        // each change by name (`serve-tab-asks.ts`).
+        logger.warn(`Not keeping a window's own write of ${key}`);
+        return;
+      }
       if (file === WINDOW_KEPT_FILE) {
         const windowId = appWindowIdOf(event.sender.id);
         if (key === APP_TABS_KEY || key === TAB_GROUPS_KEY) {
@@ -1145,10 +1205,6 @@ export function serveKeptState() {
         return;
       }
       getStore().set(file, key, value);
-      // A chat's tab opened, closed or moved changes what each window has open.
-      if (key.startsWith(`${WINDOW_TABS_KEY}/`)) {
-        publisher.publish("window.tab-groups-changed", null);
-      }
       tellWindowsKept(file, key, value, event.sender);
     },
   );

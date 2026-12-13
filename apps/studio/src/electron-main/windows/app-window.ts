@@ -38,9 +38,11 @@ import {
   PHONE_CHATS_KEY,
   setKeptState,
   setWindowKeptState,
+  tellTabGroupListChange,
   tellWindowKeptState,
   windowKeptKeys,
 } from "@/electron-main/stores/workspace/kept-state";
+import { tabGroupListCommand } from "@/client/components/window/tab-group-list-ops";
 import {
   APP_TABS_KEY,
   isHostedPageKey,
@@ -1185,14 +1187,12 @@ export function mergeAllWindows() {
   }
   const manager = getBrowserViewManager();
   const added: TabsModel["recentlyClosed"] = [];
-  const groups = new Set(keptTabGroupsOfWindow(to));
+  const groups: string[] = [];
   for (const other of others) {
     const from = appWindowIdOfWindow(other);
     if (from !== undefined) {
       added.push(...keptTabsOf(from).recentlyClosed);
-      for (const group of keptTabGroupsOfWindow(from)) {
-        groups.add(group);
-      }
+      groups.push(...keptTabGroupsOfWindow(from));
       manager.handOffGuestsOf(
         other.webContents.id,
         front.webContents.id,
@@ -1201,7 +1201,11 @@ export function mergeAllWindows() {
     }
   }
   changeClosedList(to, { added, forgotten: [] });
-  tellWindowKeptState(to, front.webContents, TAB_GROUPS_KEY, [...groups]);
+  tellTabGroupListChange(
+    to,
+    front.webContents,
+    tabGroupListCommand("listGroupsLast", { groups }),
+  );
   for (const other of others) {
     closeEmptiedWindow(other);
   }

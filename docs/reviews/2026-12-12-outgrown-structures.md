@@ -90,7 +90,8 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### N. Main's one-writer rule for tabs has side doors
 
-- Status: open
+- Status: fixed (partly)
+- Note: the `set` channel keeps no window write of a `tab-groups.v3/` member, and every main write of a window's group list (drag carry, Merge All Windows, a carried group, a spare dressed for adoption) goes through `keepTabGroupList` with `changeTabGroupList`'s rules and change event. Left: drag carry still writes a window's app tabs whole through `tellWindowKeptState`; a new window's first list and app tabs are still seeded before it loads; the unanswered-asks overlay is still built twice (`mainKeptAtom`, `window-tabs.ts`), since folding them moves the tab groups' kept members, openers and `onScreen` into `mainKeptAtom`, a change of its own.
 - Where: [kept-state.ts:1146](/apps/studio/src/electron-main/stores/workspace/kept-state.ts#L1146), `app-window.ts:1202`, `listCarriedGroup`, `tab-carry.ts`
 - What: drag carry, Merge All Windows and spare adoption still write a window's tabs and group list whole through `tellWindowKeptState`, skipping `changeTabGroupList`'s rules and the change event, so another window's list of groups open elsewhere lags. The IPC `set` channel still keeps a window's own `window-tabs/<group>` write. The unanswered-asks overlay is built twice (`mainKeptAtom`, `window-tabs.ts`'s `askedAtom`) and neither lets go of an ask main never answers.
 

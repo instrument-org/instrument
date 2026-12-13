@@ -13,6 +13,7 @@ import {
   APP_TABS_KEY,
   SIDEBAR_OPEN_KEY,
   TAB_GROUPS_KEY,
+  WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
 import { TabIdSchema, TabsModelSchema } from "@/shared/tabs";
 import { z } from "zod";
@@ -439,16 +440,21 @@ describe("a tab group's lifetime", () => {
   it("stays while carried whole to a window that has yet to take it, after the window it left is forgotten", async () => {
     const { forgetWindowKeptState, getKeptState, listCarriedGroup } =
       await launch();
+    // Read once first: the launch's sweep of groups no window lists tells
+    // the windows too.
+    getKeptState("groups", "tab-groups.v3/group:a");
+    const { publisher } = await import("@/electron-main/rpc/publisher");
+    const publish = vi.spyOn(publisher, "publish");
     const contents = { isDestroyed: () => false, send: vi.fn() };
     listCarriedGroup("slow", contents as unknown as Electron.WebContents, "t1");
+    // Every window hears the groups open elsewhere changed, as for any
+    // change to a window's list.
+    expect(publish).toHaveBeenCalledWith("window.tab-groups-changed", null);
     forgetWindowKeptState("open");
     expect(getKeptState("groups", "tab-groups.v3/group:a")).toBeDefined();
-    expect(contents.send).toHaveBeenCalledWith(
-      "kept-state:changed",
-      "window",
-      "tab-group-list.v2",
-      ["group:a"],
-    );
+    expect(contents.send).toHaveBeenCalledWith("kept-state:tabs-changed", {
+      changes: [["window", "tab-group-list.v2", ["group:a"]]],
+    });
   });
 
   it("finds a group's only tab by its strip key, which back or forward leaves apart from its id", async () => {
@@ -721,6 +727,24 @@ describe("an agent's close on the closed list", () => {
       appTabCommand("closedChanged", { added: [], forgotten: ["agent"] }),
     );
     expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([]);
+  });
+
+  it("keeps no write of a tab group's tabs from a window, which asks each change by name", async () => {
+    const { getKeptState, getWindowKeptState } = await launchServing();
+    for (const file of ["groups", "window"]) {
+      handlers.get("kept-state:set")?.(
+        { sender: page },
+        file,
+        `${WINDOW_TABS_KEY}/group:a`,
+        { sides: [] },
+      );
+    }
+    expect(
+      getKeptState("groups", `${WINDOW_TABS_KEY}/group:a`),
+    ).toBeUndefined();
+    expect(
+      getWindowKeptState("open", `${WINDOW_TABS_KEY}/group:a`),
+    ).toBeUndefined();
   });
 
   it("waits for the next window to open when no window lists its group, which can bring it back", async () => {

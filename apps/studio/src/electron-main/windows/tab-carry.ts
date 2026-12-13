@@ -3,6 +3,7 @@ import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   getWindowKeptState,
+  tellTabGroupList,
   tellWindowKeptState,
   windowKeptKeys,
 } from "@/electron-main/stores/workspace/kept-state";
@@ -25,7 +26,11 @@ import {
 } from "@/electron-main/windows/app-window";
 import { keepsOffScreen } from "@/electron-main/windows/on-screen";
 import { stripBand } from "@/shared/constants";
-import { APP_TABS_KEY, isHostedPageKey } from "@/shared/kept-state";
+import {
+  APP_TABS_KEY,
+  isHostedPageKey,
+  TAB_GROUPS_KEY,
+} from "@/shared/kept-state";
 import {
   type GroupTabLanding,
   groupOfWholeKey,
@@ -370,7 +375,9 @@ function dressSpare(current: Carry) {
   }
   for (const key of windowKeptKeys(fromId)) {
     // A page drawn inside a surface is that window's, and the spare draws its own.
-    if (key !== APP_TABS_KEY && !isHostedPageKey(key)) {
+    if (key === TAB_GROUPS_KEY) {
+      tellTabGroupList(spare.id, contents, getWindowKeptState(fromId, key));
+    } else if (key !== APP_TABS_KEY && !isHostedPageKey(key)) {
       tellWindowKeptState(
         spare.id,
         contents,
@@ -1249,7 +1256,13 @@ async function takeStrip(
     ...windowKeptKeys(targetId),
     ...windowKeptKeys(fromId),
   ])) {
-    if (key !== APP_TABS_KEY && !isHostedPageKey(key)) {
+    if (key === TAB_GROUPS_KEY) {
+      tellTabGroupList(
+        fromId,
+        from.webContents,
+        getWindowKeptState(targetId, key),
+      );
+    } else if (key !== APP_TABS_KEY && !isHostedPageKey(key)) {
       tellWindowKeptState(
         fromId,
         from.webContents,

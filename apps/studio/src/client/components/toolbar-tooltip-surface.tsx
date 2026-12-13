@@ -350,43 +350,57 @@ function SharedTooltipSurface({ shown }: { shown: Shown }) {
     if (!box || !content) {
       return;
     }
-    // The box is border-box, so its width has its border in it.
-    const width = content.offsetWidth + box.offsetWidth - box.clientWidth;
-    const onScreenWidth = width * zoom;
-    const onScreenHeight =
-      (content.offsetHeight + box.offsetHeight - box.clientHeight) * zoom;
-    const control = shown.trigger.getBoundingClientRect();
-    const fitX = (left: number) =>
-      Math.min(Math.max(left, EDGE), window.innerWidth - EDGE - onScreenWidth);
-    let x: number;
-    let y: number;
-    if (shown.look.side === "right") {
-      x = fitX(control.right + SIDE_OFFSET);
-      const wantedTop =
-        shown.look.align === "center"
-          ? control.top + control.height / 2 - onScreenHeight / 2
-          : control.top;
-      y = Math.max(
-        bandDepth,
-        Math.min(wantedTop, window.innerHeight - EDGE - onScreenHeight),
+    const placeBox = () => {
+      // The box is border-box, so its width has its border in it.
+      const width = content.offsetWidth + box.offsetWidth - box.clientWidth;
+      const onScreenWidth = width * zoom;
+      const onScreenHeight =
+        (content.offsetHeight + box.offsetHeight - box.clientHeight) * zoom;
+      const control = shown.trigger.getBoundingClientRect();
+      const fitX = (left: number) =>
+        Math.min(
+          Math.max(left, EDGE),
+          window.innerWidth - EDGE - onScreenWidth,
+        );
+      let x: number;
+      let y: number;
+      if (shown.look.side === "right") {
+        x = fitX(control.right + SIDE_OFFSET);
+        const wantedTop =
+          shown.look.align === "center"
+            ? control.top + control.height / 2 - onScreenHeight / 2
+            : control.top;
+        y = Math.max(
+          bandDepth,
+          Math.min(wantedTop, window.innerHeight - EDGE - onScreenHeight),
+        );
+      } else {
+        x = fitX(
+          shown.look.align === "center"
+            ? control.left + control.width / 2 - onScreenWidth / 2
+            : control.left,
+        );
+        const below = control.bottom + SIDE_OFFSET;
+        y =
+          below + onScreenHeight > window.innerHeight - EDGE
+            ? Math.max(bandDepth, control.top - SIDE_OFFSET - onScreenHeight)
+            : below;
+      }
+      setPlace((before) =>
+        before?.width === width && before.x === x && before.y === y
+          ? before
+          : { width, x, y },
       );
-    } else {
-      x = fitX(
-        shown.look.align === "center"
-          ? control.left + control.width / 2 - onScreenWidth / 2
-          : control.left,
-      );
-      const below = control.bottom + SIDE_OFFSET;
-      y =
-        below + onScreenHeight > window.innerHeight - EDGE
-          ? Math.max(bandDepth, control.top - SIDE_OFFSET - onScreenHeight)
-          : below;
-    }
-    setPlace((before) =>
-      before?.width === width && before.x === x && before.y === y
-        ? before
-        : { width, x, y },
-    );
+    };
+    placeBox();
+    // What it shows can change size after it is placed: a picture not yet
+    // loaded measures nothing tall, and placed by that it runs off the
+    // window's foot once the picture comes in.
+    const observer = new ResizeObserver(placeBox);
+    observer.observe(content);
+    return () => {
+      observer.disconnect();
+    };
   }, [shown, zoom, bandDepth]);
 
   const glides =

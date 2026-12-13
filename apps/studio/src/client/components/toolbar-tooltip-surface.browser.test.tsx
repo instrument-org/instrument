@@ -7,7 +7,7 @@ import {
   useSharedTooltipTrigger,
 } from "@/client/components/toolbar-tooltip-surface";
 import { Slot } from "@radix-ui/react-slot";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { renderInBrowser } from "@/tests/render-browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -203,6 +203,53 @@ describe("ToolbarTooltipProvider", () => {
       expect(tooltip.element().getBoundingClientRect().left).toBeGreaterThan(
         row.right,
       );
+    });
+
+    // A picture not yet loaded measures nothing tall when the card is placed.
+    it("stays inside the window when what it shows grows after it is placed", async () => {
+      function Grows() {
+        const [isTall, setIsTall] = useState(false);
+        useEffect(() => {
+          const timer = window.setTimeout(() => {
+            setIsTall(true);
+          }, 50);
+          return () => {
+            window.clearTimeout(timer);
+          };
+        }, []);
+        return <div className={isTall ? "h-60 w-40" : "h-2 w-40"} />;
+      }
+      function LowRow() {
+        const trigger = useSharedTooltipTrigger(useSharedTooltips(), useId(), {
+          content: <Grows />,
+          look: { ...ROW, delay: 0 },
+        });
+        return (
+          <Slot {...trigger}>
+            <div
+              aria-label="Low"
+              className="fixed bottom-4 left-0 h-8 w-40"
+              role="button"
+            />
+          </Slot>
+        );
+      }
+      await renderInBrowser(
+        <ToolbarTooltipProvider>
+          <LowRow />
+        </ToolbarTooltipProvider>,
+      );
+      const tooltip = page.getByRole("tooltip");
+
+      await userEvent.hover(page.getByRole("button", { name: "Low" }));
+      await expect.element(tooltip).toBeInTheDocument();
+
+      await expect
+        .poll(() => tooltip.element().getBoundingClientRect().height)
+        .toBeGreaterThan(200);
+      await expect
+        .poll(() => tooltip.element().getBoundingClientRect().bottom)
+        .toBeLessThanOrEqual(window.innerHeight);
     });
 
     it("keeps the next row quick while the pointer moves over ground with nothing to show", async () => {

@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-10T16:01:36.000Z",
-  "entriesHash": "824d08b54aab6d5a",
+  "revision": "2026-12-13T15:21:17.000Z",
+  "entriesHash": "c85f71fcd818c13c",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -18441,7 +18441,7 @@
       "slug": "quickbooks",
       "name": "QuickBooks",
       "tagline": "Invoices, expenses, and reports.",
-      "description": "Turn your business's raw financial data into clear financial insights. Analyze profitability, cash flow, and compare your performance against similar businesses in your industry and region. Its server refuses every request from outside the clients Intuit allows (an Akamai 403 for the endpoint, the host and every well-known address), so it is not a way in from here.",
+      "description": "Turn your business's raw financial data into clear financial insights. Analyze profitability, cash flow, and compare your performance against similar businesses in your industry and region.",
       "domain": "quickbooks.intuit.com",
       "authMethods": [
         {

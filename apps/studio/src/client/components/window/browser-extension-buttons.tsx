@@ -581,12 +581,12 @@ export function PinButton({
     <ToolbarTooltip label={pinned ? "Unpin" : "Pin"}>
       <Button
         aria-label={pinned ? "Unpin" : "Pin"}
-        className={cn("size-7", !pinned && "text-muted-foreground")}
+        className="size-7"
         onClick={() => {
           onPinnedChange(!pinned);
         }}
         size="icon-sm"
-        variant="ghost"
+        variant={pinned ? "ghost" : "ghost-muted"}
       >
         <PushPinIcon className="size-3.5" weight={pinned ? "fill" : "bold"} />
       </Button>

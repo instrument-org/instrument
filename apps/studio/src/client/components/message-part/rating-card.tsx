@@ -72,13 +72,13 @@ export function RatingCard({
       {!sent && (
         <Button
           aria-label="Close"
-          className="absolute top-1.5 right-1.5 text-muted-foreground"
+          className="absolute top-1.5 right-1.5"
           disabled={settle.isPending}
           onClick={() => {
             settleAs("dismissed");
           }}
           size="icon-sm"
-          variant="ghost"
+          variant="ghost-muted"
         >
           <XIcon />
         </Button>

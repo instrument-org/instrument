@@ -355,13 +355,12 @@ export function AppsStep({
               {found !== undefined && browsable.length > popular.length && (
                 <div className="mt-2 flex justify-center">
                   <Button
-                    className="text-muted-foreground"
                     onClick={() => {
                       setPopularShown((shown) => shown + MORE_SHOWN);
                     }}
                     ref={moreRef}
                     size="sm"
-                    variant="ghost"
+                    variant="ghost-muted"
                   >
                     More apps
                   </Button>

@@ -881,10 +881,10 @@ function HeadButton({
     <ToolbarTooltip label={label}>
       <Button
         aria-label={label}
-        className="size-7 text-muted-foreground hover:text-foreground"
+        className="size-7"
         onClick={onClick}
         size="icon-sm"
-        variant="ghost"
+        variant="ghost-muted"
       >
         {children}
       </Button>

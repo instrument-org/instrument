@@ -226,12 +226,11 @@ function WaitingAppStrip({
       />
       <div className="flex shrink-0 items-center gap-1.5">
         <Button
-          className="text-muted-foreground"
           onClick={() => {
             setHidden((current) => new Map(current).set(tabId, host));
           }}
           size="xs"
-          variant="ghost"
+          variant="ghost-muted"
         >
           Not now
         </Button>
@@ -479,11 +478,10 @@ function Banner({ hide, offer }: { hide: () => void; offer: Offer }) {
       />
       <div className="flex shrink-0 items-center gap-1.5">
         <Button
-          className="text-muted-foreground"
           disabled={isPressed}
           onClick={hide}
           size="xs"
-          variant="ghost"
+          variant="ghost-muted"
         >
           Not now
         </Button>

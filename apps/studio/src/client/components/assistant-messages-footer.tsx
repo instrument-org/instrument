@@ -260,9 +260,9 @@ export function AssistantMessagesFooter({
                       the mid-dots on either side sit as far from its text as
                       they do from the plain text beside them. */}
                       <Button
-                        className="-mx-2.5 font-normal text-muted-foreground hover:text-foreground"
+                        className="-mx-2.5 font-normal"
                         size="xs"
-                        variant="ghost"
+                        variant="ghost-muted"
                       >
                         Sources
                         {sourceIcons.length > 0 && (

@@ -237,10 +237,10 @@ export function AppRow({
             <ToolbarTooltip label="Remove from list">
               <Button
                 aria-label={`Remove ${name} from list`}
-                className="size-7 text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
+                className="size-7 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
                 onClick={onClose}
                 size="icon-sm"
-                variant="ghost"
+                variant="ghost-muted"
               >
                 <XIcon />
               </Button>

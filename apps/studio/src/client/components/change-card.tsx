@@ -103,11 +103,11 @@ export function ChangeCard({
         ) : (
           undo && (
             <Button
-              className="-mr-1.5 h-7 gap-1 px-2 text-xs text-muted-foreground"
+              className="-mr-1.5 h-7 gap-1 px-2 text-xs"
               disabled={undo.busy}
               onClick={undo.onUndo}
               size="sm"
-              variant="ghost"
+              variant="ghost-muted"
             >
               <ArrowCounterClockwiseIcon className="size-3" />
               Undo

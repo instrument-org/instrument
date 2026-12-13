@@ -104,7 +104,6 @@ export function AccountStopModal() {
           <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-t border-border px-6 [&>:only-child]:ml-auto">
             {outcome !== "payment-failed" && (
               <Button
-                className="text-muted-foreground"
                 onClick={() => {
                   openLogin({
                     onBack: () => {
@@ -112,7 +111,7 @@ export function AccountStopModal() {
                     },
                   });
                 }}
-                variant="ghost"
+                variant="ghost-muted"
               >
                 Add a provider
               </Button>

@@ -807,8 +807,7 @@ function ProjectForm({
             onClick={() => {
               onOpenChange(false);
             }}
-            className="text-muted-foreground"
-            variant="ghost"
+            variant="ghost-muted"
           >
             Cancel
           </Button>

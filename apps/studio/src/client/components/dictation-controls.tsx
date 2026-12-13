@@ -95,14 +95,10 @@ function DictationButton({
           aria-label={
             phase.kind === "starting" ? "Starting the microphone" : "Dictate"
           }
-          className={cn(
-            box,
-            "shrink-0 rounded-full p-0 text-muted-foreground",
-            className,
-          )}
+          className={cn(box, "shrink-0 rounded-full p-0", className)}
           disabled={disabled || phase.kind === "starting"}
           onClick={dictation.start}
-          variant="ghost"
+          variant="ghost-muted"
         >
           {phase.kind === "starting" ? (
             <Spinner className={icon} delay={0} />
@@ -150,13 +146,13 @@ function DictationCancel({
           aria-label="Cancel"
           className={cn(
             size === "sm" ? "size-7" : "size-8",
-            "shrink-0 rounded-full p-0 text-muted-foreground ring-1 ring-border",
+            "shrink-0 rounded-full p-0 ring-1 ring-border",
             spent && "invisible",
             className,
           )}
           disabled={spent}
           onClick={dictation.cancel}
-          variant="ghost"
+          variant="ghost-muted"
         >
           <XIcon className="size-4" />
         </Button>

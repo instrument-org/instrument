@@ -353,10 +353,10 @@ export function MessageError({
       </span>
     ) : (
       <Button
-        className={cn("text-muted-foreground", size === "xs" && "-my-1")}
+        className={cn(size === "xs" && "-my-1")}
         onClick={sendReport}
         size={size}
-        variant="ghost"
+        variant="ghost-muted"
       >
         Send a report
       </Button>
@@ -449,12 +449,11 @@ export function MessageError({
               {hasDetails ? (
                 <Button
                   aria-expanded={showDetails}
-                  className="text-muted-foreground"
                   onClick={() => {
                     setShowDetails(!showDetails);
                   }}
                   size="sm"
-                  variant="ghost"
+                  variant="ghost-muted"
                 >
                   <CaretRightIcon
                     className={cn(
@@ -536,12 +535,11 @@ export function MessageError({
               {canReadProviderText && (
                 <Button
                   aria-expanded={showDetails}
-                  className="text-muted-foreground"
                   onClick={() => {
                     setShowDetails(!showDetails);
                   }}
                   size="sm"
-                  variant="ghost"
+                  variant="ghost-muted"
                 >
                   <CaretRightIcon
                     className={cn(

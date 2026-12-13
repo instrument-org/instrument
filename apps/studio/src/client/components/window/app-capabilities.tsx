@@ -163,12 +163,12 @@ function Group({
               <ToolbarTooltip label="Run">
                 <Button
                   aria-label={`Run ${item.label}`}
-                  className="mr-1.5 size-7 text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
+                  className="mr-1.5 size-7 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
                   onClick={() => {
                     onRun(item);
                   }}
                   size="icon-sm"
-                  variant="ghost"
+                  variant="ghost-muted"
                 >
                   <PlayIcon />
                 </Button>

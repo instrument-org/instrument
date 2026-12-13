@@ -1197,12 +1197,12 @@ export function FileViewer({
     <ToolbarTooltip label={`Show ${richView}`}>
       <Button
         aria-label={`Leave the source and show the ${richView}`}
-        className="h-7 gap-1 px-1.5 text-xs text-muted-foreground"
+        className="h-7 gap-1 px-1.5 text-xs"
         onClick={() => {
           void handleSourceChange(false);
         }}
         size="sm"
-        variant="ghost"
+        variant="ghost-muted"
       >
         <CodeIcon className="size-3.5" />
         Source

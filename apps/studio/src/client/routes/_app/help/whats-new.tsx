@@ -443,13 +443,12 @@ function CheckForUpdates() {
     status === "downloading";
   return (
     <Button
-      className="text-muted-foreground"
       disabled={working}
       onClick={() => {
         check.mutate(undefined);
       }}
       size="sm"
-      variant="ghost"
+      variant="ghost-muted"
     >
       {status === "downloading" || status === "available"
         ? "Downloading…"

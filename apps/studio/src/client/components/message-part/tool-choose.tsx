@@ -325,13 +325,13 @@ export function QuestionCard({
               <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
                 <Button
                   aria-label="Previous question"
-                  className="size-6 text-muted-foreground"
+                  className="size-6"
                   disabled={step === 0}
                   onClick={() => {
                     setStep((at) => Math.max(0, at - 1));
                   }}
                   size="icon"
-                  variant="ghost"
+                  variant="ghost-muted"
                 >
                   <CaretLeftIcon className="size-3.5" />
                 </Button>
@@ -340,13 +340,13 @@ export function QuestionCard({
                 </span>
                 <Button
                   aria-label="Next question"
-                  className="size-6 text-muted-foreground"
+                  className="size-6"
                   disabled={step === questions.length - 1}
                   onClick={() => {
                     setStep((at) => Math.min(questions.length - 1, at + 1));
                   }}
                   size="icon"
-                  variant="ghost"
+                  variant="ghost-muted"
                 >
                   <CaretRightIcon className="size-3.5" />
                 </Button>
@@ -354,11 +354,11 @@ export function QuestionCard({
             ) : null}
             <Button
               aria-label="Close"
-              className="size-6 text-muted-foreground"
+              className="size-6"
               disabled={isHolding}
               onClick={close}
               size="icon"
-              variant="ghost"
+              variant="ghost-muted"
             >
               <XIcon className="size-3.5" />
             </Button>
@@ -414,11 +414,11 @@ export function QuestionCard({
           {/* Kept in the layout once answered, so the arrow stays put. */}
           <Button
             aria-hidden={isAnswered}
-            className={cn("text-muted-foreground", isAnswered && "invisible")}
+            className={cn(isAnswered && "invisible")}
             disabled={isHolding}
             onClick={skip}
             size="xs"
-            variant="ghost"
+            variant="ghost-muted"
           >
             {QUESTION_SKIP}
           </Button>
@@ -651,7 +651,7 @@ function DetailArea({
       {choice.detail ? (
         <Button
           aria-label="Open detail"
-          className="absolute top-2 right-2 size-7 bg-card text-muted-foreground ring-1 ring-border/70"
+          className="absolute top-2 right-2 size-7 bg-card ring-1 ring-border/70"
           onClick={() => {
             setLookAt({
               content: { id: lookId, title: choice.label },
@@ -659,7 +659,7 @@ function DetailArea({
             });
           }}
           size="icon"
-          variant="ghost"
+          variant="ghost-muted"
         >
           <ArrowsOutSimpleIcon className="size-3.5" />
         </Button>

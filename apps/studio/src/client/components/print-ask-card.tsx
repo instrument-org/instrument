@@ -420,13 +420,12 @@ export function PrintAskCard({
       <div className="mt-3 flex items-center gap-2">
         {printing ? (
           <Button
-            className="text-muted-foreground"
             disabled={printing.job === undefined || cancel.isPending}
             onClick={() => {
               cancel.mutate({ askId: ask.id, id: chatId });
             }}
             size="sm"
-            variant="ghost"
+            variant="ghost-muted"
           >
             Cancel Printing
           </Button>
@@ -452,7 +451,6 @@ export function PrintAskCard({
             </Button>
             {ask.here ? (
               <Button
-                className="text-muted-foreground"
                 disabled={busy}
                 onClick={() => {
                   answer.mutate({
@@ -462,19 +460,18 @@ export function PrintAskCard({
                   });
                 }}
                 size="sm"
-                variant="ghost"
+                variant="ghost-muted"
               >
                 Don’t print
               </Button>
             ) : (
               <Button
-                className="text-muted-foreground"
                 disabled={dismiss.isPending}
                 onClick={() => {
                   dismiss.mutate({ askId: ask.id, id: chatId });
                 }}
                 size="sm"
-                variant="ghost"
+                variant="ghost-muted"
               >
                 Dismiss
               </Button>

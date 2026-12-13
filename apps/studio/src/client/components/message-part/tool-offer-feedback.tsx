@@ -142,14 +142,13 @@ export function ToolOfferFeedback({
                   Not now
                 </Button>
                 <Button
-                  className="text-muted-foreground"
                   disabled={settle.isPending || turnOff.isPending}
                   onClick={() => {
                     turnOff.mutate({ enabled: false });
                     settleAs("dismissed");
                   }}
                   size="sm"
-                  variant="ghost"
+                  variant="ghost-muted"
                 >
                   Don’t offer again
                 </Button>

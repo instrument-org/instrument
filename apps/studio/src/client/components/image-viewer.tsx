@@ -406,11 +406,11 @@ function ZoomStepButton({
       <TooltipTrigger asChild>
         <Button
           aria-label={label}
-          className="size-7 text-muted-foreground"
+          className="size-7"
           disabled={disabled}
           onClick={onClick}
           size="icon-sm"
-          variant="ghost"
+          variant="ghost-muted"
         >
           {children}
         </Button>

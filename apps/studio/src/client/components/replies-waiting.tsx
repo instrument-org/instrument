@@ -58,11 +58,7 @@ export function RepliesWaiting({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild disabled={disabled}>
-        <Button
-          className="mb-1.5 text-muted-foreground"
-          size="xs"
-          variant="ghost"
-        >
+        <Button className="mb-1.5" size="xs" variant="ghost-muted">
           <CircleDashedIcon />
           {countOf(others.length, inTheBox)}
         </Button>

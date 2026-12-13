@@ -24,9 +24,9 @@ function inICloudDrive(path: string): boolean {
 function QuietLink({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Button
-      className="mx-auto mt-3 h-9 px-3 text-sm text-muted-foreground"
+      className="mx-auto mt-3 h-9 px-3 text-sm"
       onClick={onClick}
-      variant="ghost"
+      variant="ghost-muted"
     >
       {label}
     </Button>

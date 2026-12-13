@@ -381,11 +381,10 @@ function HelpCard({
         <div className="flex flex-wrap items-center gap-2 pl-12 @2xl/app-content:pl-4">
           {onDismiss && (
             <Button
-              className="text-muted-foreground"
               disabled={dismissing}
               onClick={onDismiss}
               size="sm"
-              variant="ghost"
+              variant="ghost-muted"
             >
               Dismiss
             </Button>

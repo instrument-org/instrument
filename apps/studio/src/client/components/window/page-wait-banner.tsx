@@ -50,9 +50,8 @@ export function PageWaitBanner({
         onClick={() => {
           reply("declined");
         }}
-        className="text-muted-foreground"
         size="xs"
-        variant="ghost"
+        variant="ghost-muted"
       >
         {WAIT_CARD_WORDS.skip}
       </Button>

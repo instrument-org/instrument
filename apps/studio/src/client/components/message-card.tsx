@@ -804,9 +804,8 @@ function MessageForm({
                       });
                       ccRef.current?.focus();
                     }}
-                    className="text-muted-foreground"
                     size="xs"
-                    variant="ghost"
+                    variant="ghost-muted"
                   >
                     Cc
                   </Button>
@@ -819,9 +818,8 @@ function MessageForm({
                       });
                       bccRef.current?.focus();
                     }}
-                    className="text-muted-foreground"
                     size="xs"
-                    variant="ghost"
+                    variant="ghost-muted"
                   >
                     Bcc
                   </Button>

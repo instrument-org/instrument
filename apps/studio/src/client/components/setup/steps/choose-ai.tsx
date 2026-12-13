@@ -395,10 +395,10 @@ function ChoicesPage({
         <p className="mt-3 text-center text-xs text-muted-foreground">{line}</p>
       )}
       <Button
-        className="mt-3 h-9 px-5 text-muted-foreground"
+        className="mt-3 h-9 px-5"
         disabled={google.waiting}
         onClick={onKey}
-        variant="ghost"
+        variant="ghost-muted"
       >
         Or add an API provider manually
       </Button>
@@ -793,11 +793,7 @@ function OutcomeLinks({
 }) {
   return (
     <div className="mt-4 flex items-center text-muted-foreground">
-      <Button
-        className="h-9 px-5 text-muted-foreground"
-        onClick={onKey}
-        variant="ghost"
-      >
+      <Button className="h-9 px-5" onClick={onKey} variant="ghost-muted">
         {keyLabel}
       </Button>
       {retry && (
@@ -806,10 +802,10 @@ function OutcomeLinks({
             ·
           </span>
           <Button
-            className="h-9 px-5 text-muted-foreground"
+            className="h-9 px-5"
             disabled={retry.busy}
             onClick={retry.onClick}
-            variant="ghost"
+            variant="ghost-muted"
           >
             {retry.busy ? <Spinner delay={0} /> : <ArrowClockwiseIcon />}
             {retry.label}

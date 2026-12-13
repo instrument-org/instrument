@@ -233,12 +233,7 @@ function SkillStrip({
             : `Skills from ${offer.from}`}
       </span>
       <div className="flex shrink-0 items-center gap-1.5">
-        <Button
-          className="text-muted-foreground"
-          onClick={onHide}
-          size="xs"
-          variant="ghost"
-        >
+        <Button onClick={onHide} size="xs" variant="ghost-muted">
           Not now
         </Button>
         {skills.length > 1 ? (

@@ -304,14 +304,14 @@ export function ConnectAppCard({
           hover never meets the reason's words; its words end where the
           rows' buttons do. */}
         <Button
-          className="-mt-1 -mr-1.5 shrink-0 text-muted-foreground"
+          className="-mt-1 -mr-1.5 shrink-0"
           // Only once each app's status is read, so nothing connected is skipped.
           disabled={apps.data === undefined || dismiss.isPending}
           onClick={() => {
             skip(left);
           }}
           size="sm"
-          variant="ghost"
+          variant="ghost-muted"
         >
           {left.length === rows.length ? "Not now" : "Skip the rest"}
         </Button>
@@ -656,10 +656,10 @@ function ConnectRow({
             />
           ) : (
             <Button
-              className="shrink-0 text-muted-foreground"
+              className="shrink-0"
               onClick={onOpen}
               size="sm"
-              variant="ghost"
+              variant="ghost-muted"
             >
               Open
               <CaretRightIcon className="size-3" />
@@ -668,12 +668,7 @@ function ConnectRow({
         ) : actionable && (action !== null || onSkip !== undefined) ? (
           <div className="flex shrink-0 items-center gap-1.5 @max-md/transcript:ml-auto">
             {onSkip === undefined ? null : (
-              <Button
-                className="text-muted-foreground"
-                onClick={onSkip}
-                size="sm"
-                variant="ghost"
-              >
+              <Button onClick={onSkip} size="sm" variant="ghost-muted">
                 Skip
               </Button>
             )}

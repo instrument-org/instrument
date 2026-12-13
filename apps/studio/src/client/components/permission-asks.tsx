@@ -611,11 +611,11 @@ function StackControls({
     <div className="-mt-1 -mr-1 flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
       {`1 of ${stack.length}`}
       <Button
-        className="-my-1.5 text-muted-foreground"
+        className="-my-1.5"
         disabled={busy}
         onClick={onDeclineAll}
         size="sm"
-        variant="ghost"
+        variant="ghost-muted"
       >
         {children}
       </Button>

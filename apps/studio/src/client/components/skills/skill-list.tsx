@@ -1,12 +1,27 @@
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import { RevealPath } from "@/client/components/reveal-path";
+import {
+  SettingsCard,
+  SettingsSearch,
+  SettingsSection,
+} from "@/client/components/settings/settings-layout";
 import { Button } from "@/client/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/client/components/ui/collapsible";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
 import { NoSearchResults } from "@/client/components/window/search-field";
-import { Input } from "@/client/components/ui/input";
 import { joinHostPath } from "@/client/components/window/host-path";
-import { FolderMark } from "@/client/components/window/folder-mark";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
+import { displayPath } from "@/client/lib/path-utils";
 import { matchSkills, type SkillMatch } from "@/client/lib/skill-search";
 import {
   isProvidedSource,
@@ -19,9 +34,9 @@ import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { SKILLS_FOLDER_NAME } from "@instrument-org/workspace/client";
-import { CubeIcon } from "@phosphor-icons/react/Cube";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
-import { XIcon } from "@phosphor-icons/react/X";
+import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useDeferredValue, useState } from "react";
 
@@ -29,20 +44,25 @@ type Skill = RPCOutput["workspace"]["skill"]["list"][number];
 
 /**
  * Every skill a task can load, searchable: the person's own first, under the
- * workspace's Skills folder, then each other agent's, then a line saying how
- * many the app ships, which are listed only when a search finds them. A row
- * of a skill the app doesn't ship opens its folder through `onOpen`, `menu`
- * sits at its end, and `onContextMenu` answers a right click on it. `empty` stands in for the person's own rows while
- * they have none, counting no other agent's and no built-in.
+ * workspace's Skills folder, then each other agent's with the folders it
+ * keeps them in, then the ones the app ships as one row that opens to list
+ * them (a search lists the ones it finds). A row of a skill the app doesn't
+ * ship opens its folder through `onOpen`, `menu` sits at its end, and
+ * `onContextMenu` answers a right click on it. `empty` stands in for the
+ * person's own rows while they have none, counting no other agent's and no
+ * built-in. `notices` are the page's sections about skills that can't be
+ * used yet, which go under the search and give way to its results.
  */
 export function SkillList({
   empty,
   menu,
+  notices,
   onContextMenu,
   onOpen,
 }: {
   empty: ReactNode;
   menu: (skill: Skill) => ReactNode;
+  notices?: ReactNode;
   onContextMenu?: (skill: Skill, event: React.MouseEvent) => void;
   onOpen: (skill: Skill) => void;
 }) {
@@ -58,25 +78,13 @@ export function SkillList({
   });
   const matchBySkill = new Map(matches.map((match) => [match.skill, match]));
   const groups = groupSkills(matches.map((match) => match.skill));
-  const ownCount = skills.filter(
-    (skill) => skill.source === "workspace",
-  ).length;
-  const builtInCount = skills.filter((skill) =>
-    isProvidedSource(skill.source),
-  ).length;
   const skillsFolder =
     workspaceFolder === undefined
       ? undefined
       : joinHostPath(workspaceFolder, SKILLS_FOLDER_NAME);
 
-  if (isLoading) {
-    return (
-      <p className="text-sm text-muted-foreground">Finding installed skills…</p>
-    );
-  }
-
   const rows = (group: SkillGroup) => (
-    <ul className="divide-y overflow-hidden rounded-xl border border-border bg-card">
+    <ul className="divide-y divide-foreground/6">
       {group.skills.map((skill) => (
         <li className="min-w-0" key={skill.id}>
           <SkillRow
@@ -91,102 +99,146 @@ export function SkillList({
     </ul>
   );
   const ownGroup = groups.find((group) => group.source === "workspace");
+  const builtIn = groups.find((group) => isProvidedSource(group.source));
   // Searching shows only the groups with a match, built-ins among them;
   // otherwise the person's own group stays, with `empty` while it has none,
-  // and the built-ins are the one line at the foot.
-  const shownGroups = isSearching
-    ? groups
-    : groups.filter((group) => !isProvidedSource(group.source));
+  // and the built-ins are the one row at the foot.
+  const otherGroups = groups.filter(
+    (group) =>
+      group.source !== "workspace" &&
+      (isSearching || !isProvidedSource(group.source)),
+  );
 
   return (
-    <>
-      <div className="relative mb-8 max-w-md">
-        <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          className="pr-9 pl-9 [&::-webkit-search-cancel-button]:hidden"
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-          placeholder="Search skills"
-          type="search"
-          value={query}
-        />
-        {query ? (
-          <button
-            aria-label="Clear search"
-            className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
-            onClick={() => {
-              setQuery("");
-            }}
-            type="button"
-          >
-            <XIcon className="size-4" />
-          </button>
-        ) : null}
-      </div>
-
-      {isSearching && groups.length === 0 ? (
+    // 24px from the search to the list, where its sections stand 36px apart.
+    <div className="-mt-1 flex flex-col gap-6">
+      <SettingsSearch
+        onChange={setQuery}
+        placeholder="Search skills"
+        value={query}
+      />
+      {isLoading ? (
+        <p className="text-sm text-muted-foreground">
+          Finding installed skills…
+        </p>
+      ) : isSearching && groups.length === 0 ? (
         <NoSearchResults
-          className="items-start text-left"
+          className="py-6"
           onClear={() => {
             setQuery("");
           }}
           words={deferredQuery}
         />
       ) : (
-        <div className="grid gap-8">
-          {isSearching ? null : (
-            <section className="min-w-0">
-              <div className="mb-1.5 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <h4 className="text-sm font-medium text-muted-foreground">
-                  Your skills
-                </h4>
-                {skillsFolder !== undefined && ownCount > 0 ? (
+        <div className="flex flex-col gap-9">
+          {isSearching ? null : notices}
+          {isSearching && !ownGroup ? null : (
+            <SettingsSection
+              actions={
+                skillsFolder !== undefined && ownGroup && !isSearching ? (
                   <Button
-                    className="text-foreground"
+                    className="-mr-2"
                     onClick={() => {
                       void showInFolder(skillsFolder, { kind: "folder" });
                     }}
                     size="xs"
-                    variant="outline"
+                    variant="ghost-muted"
                   >
                     <ShowInFolderIcon kind="folder" />
                     {showInFolderLabel()}
                   </Button>
-                ) : null}
-              </div>
-              {ownGroup ? rows(ownGroup) : empty}
-            </section>
+                ) : null
+              }
+              count={ownGroup?.skills.length}
+              title="Your skills"
+            >
+              {ownGroup ? <SettingsCard>{rows(ownGroup)}</SettingsCard> : empty}
+            </SettingsSection>
           )}
-          {shownGroups
-            .filter((group) => isSearching || group.source !== "workspace")
-            .map((group) => (
-              <section className="min-w-0" key={group.key}>
-                <div className="mb-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                  <h4 className="text-sm font-medium text-muted-foreground">
-                    {groupLabel(group.source)}
-                  </h4>
-                </div>
-                {group.source === "workspace" || isProvidedSource(group.source)
-                  ? null
-                  : group.dirs.map((dir) => (
-                      <RevealPath
-                        className="mb-2 max-w-full min-w-0"
-                        key={dir}
-                        path={dir}
-                      />
-                    ))}
-                {rows(group)}
-              </section>
-            ))}
-          {!isSearching && builtInCount > 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {`${APP_NAME} also has ${builtInCount} built-in ${builtInCount === 1 ? "skill" : "skills"}.`}
-            </p>
+          {otherGroups.map((group) => (
+            <SettingsSection
+              actions={
+                isProvidedSource(group.source) ? null : (
+                  <SkillFolders dirs={group.dirs} />
+                )
+              }
+              count={group.skills.length}
+              key={group.key}
+              title={groupLabel(group.source)}
+            >
+              <SettingsCard>{rows(group)}</SettingsCard>
+            </SettingsSection>
+          ))}
+          {!isSearching && builtIn ? (
+            <BuiltInSkills count={builtIn.skills.length}>
+              {rows(builtIn)}
+            </BuiltInSkills>
           ) : null}
         </div>
       )}
-    </>
+    </div>
+  );
+}
+
+/**
+ * Where another agent keeps its skills, across from its name: the folder
+ * itself when there is one, which a click shows, and a count that opens the
+ * list when there are several.
+ */
+function SkillFolders({ dirs }: { dirs: string[] }) {
+  const [only] = dirs;
+  if (only !== undefined && dirs.length === 1) {
+    return <RevealPath className="max-w-72 min-w-0 gap-1.5" path={only} />;
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button className="-mr-2" size="xs" variant="ghost-muted">
+          <FolderOpenIcon />
+          {`${dirs.length} folders`}
+          <CaretDownIcon className="size-2.5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {dirs.map((dir) => (
+          <DropdownMenuItem
+            key={dir}
+            onSelect={() => {
+              void showInFolder(dir, { kind: "folder" });
+            }}
+          >
+            {displayPath(dir)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * The skills the app ships, as one row that opens to list them: there are
+ * many, none can be changed, and a search finds them either way.
+ */
+function BuiltInSkills({
+  children,
+  count,
+}: {
+  children: ReactNode;
+  count: number;
+}) {
+  return (
+    <SettingsCard>
+      <Collapsible className="group/built-in">
+        <CollapsibleTrigger className="flex h-12 w-full items-center gap-1.5 px-4 text-left text-sm hover:bg-foreground/3">
+          <span className="font-medium">{`Built into ${APP_NAME}`}</span>
+          <span className="text-muted-foreground tabular-nums">{count}</span>
+          <CaretRightIcon className="ml-auto size-3.5 text-muted-foreground transition-transform group-data-[state=open]/built-in:rotate-90" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="border-t border-foreground/6">
+          {children}
+        </CollapsibleContent>
+      </Collapsible>
+    </SettingsCard>
   );
 }
 
@@ -251,12 +303,12 @@ function parentDir(path: string) {
 /**
  * One skill: its title, the `/slash` form it is invoked by beside it (which
  * is the title too when the two match), and what it is. The row opens the
- * skill's folder unless the app ships the skill, and `menu` sits at its end.
+ * skill's folder unless the app ships the skill, and `menu` shows at its end
+ * under the pointer.
  *
  * Two lines rather than columns, because the pane this stands in is narrow:
  * a name column wide enough for the longest name left the description no
- * room at all. At the narrowest the folder mark and the hover label give
- * their room to the words.
+ * room at all.
  */
 function SkillRow({
   menu,
@@ -275,8 +327,8 @@ function SkillRow({
   // nothing for a person to read or change, so its row opens nothing.
   const opens = !isProvidedSource(skill.source);
   const rowClassName = cn(
-    "flex min-w-0 flex-1 items-start gap-3 py-2.5 pl-3.5 text-left @max-sm/app-content:gap-2 @max-sm/app-content:pl-3",
-    menu ? "pr-2" : "pr-3.5",
+    "block min-w-0 flex-1 py-2.5 pl-4 text-left",
+    menu ? "pr-1" : "pr-4",
   );
   const name = (
     <FuzzyHighlight
@@ -287,55 +339,38 @@ function SkillRow({
   );
   const content = (
     <>
-      <span className="mt-0.5 flex w-6 shrink-0 justify-center @max-sm/app-content:hidden">
-        {opens ? (
-          <FolderMark path={skill.path} size="row" />
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        {skill.title === skill.name ? (
+          <span className="truncate text-sm leading-5 font-medium">
+            {skill.userInvocable ? "/" : null}
+            {name}
+          </span>
         ) : (
-          <CubeIcon className="size-5 text-muted-foreground" />
+          <>
+            <span className="truncate text-sm leading-5 font-medium @max-sm/app-content:whitespace-normal">
+              {skill.title}
+            </span>
+            {skill.userInvocable ? (
+              <span className="truncate text-xs text-muted-foreground">
+                /{name}
+              </span>
+            ) : null}
+          </>
         )}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-          {skill.title === skill.name ? (
-            <span className="truncate text-sm font-medium">
-              {skill.userInvocable ? "/" : null}
-              {name}
-            </span>
-          ) : (
-            <>
-              <span className="truncate text-sm font-medium @max-sm/app-content:whitespace-normal">
-                {skill.title}
-              </span>
-              {skill.userInvocable ? (
-                <span className="truncate text-xs text-muted-foreground">
-                  /{name}
-                </span>
-              ) : null}
-            </>
-          )}
-        </span>
-        <span className="mt-0.5 block truncate text-sm text-muted-foreground @max-sm/app-content:line-clamp-2 @max-sm/app-content:whitespace-normal">
-          <FuzzyHighlight
-            ranges={ranges?.descriptionRanges ?? null}
-            text={skill.description}
-          />
-        </span>
+      <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-muted-foreground @max-sm/app-content:line-clamp-2 @max-sm/app-content:whitespace-normal">
+        <FuzzyHighlight
+          ranges={ranges?.descriptionRanges ?? null}
+          text={skill.description}
+        />
       </span>
-      {opens ? (
-        <span
-          aria-hidden
-          className="shrink-0 self-center text-xs text-muted-foreground opacity-0 group-focus-within/skill-row:opacity-100 group-hover/skill-row:opacity-100 @max-sm/app-content:hidden"
-        >
-          {showInFolderLabel()}
-        </span>
-      ) : null}
     </>
   );
   return (
     <div
       className={cn(
         "group/skill-row flex items-center",
-        opens && "hover:bg-accent/40",
+        opens && "hover:bg-foreground/3",
       )}
       onContextMenu={
         onContextMenu &&
@@ -358,7 +393,12 @@ function SkillRow({
       ) : (
         <div className={rowClassName}>{content}</div>
       )}
-      {menu ? <span className="shrink-0 pr-2">{menu}</span> : null}
+      {/* Shown under the pointer and while the keyboard or its menu is in it. */}
+      {menu ? (
+        <span className="shrink-0 pr-2 opacity-0 group-focus-within/skill-row:opacity-100 group-hover/skill-row:opacity-100 has-data-[state=open]:opacity-100">
+          {menu}
+        </span>
+      ) : null}
     </div>
   );
 }

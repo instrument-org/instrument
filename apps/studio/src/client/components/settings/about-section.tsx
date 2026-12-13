@@ -152,7 +152,7 @@ export function About({
         ? updateState.updateInfo?.version
         : undefined;
 
-  // How far along a download is, drawn as a line along the card's foot.
+  // How far along a download is, a bar over the status line.
   const downloadPercent = showRestarting
     ? undefined
     : updateState?.type === "downloading"
@@ -351,7 +351,7 @@ export function About({
   return (
     <SettingsPageBody>
       {head}
-      <SettingsCard className="relative">
+      <SettingsCard>
         {/* The status takes the second row, under the words and the
           buttons alike, so a long one never wraps in the words' column. */}
         <div
@@ -407,23 +407,29 @@ export function About({
           <div className="flex shrink-0 items-center gap-2">
             {getActionButton()}
           </div>
-          {updateStatus && (
-            <div className="col-span-2 col-start-2 mt-2 text-caption text-muted-foreground">
-              {updateStatus}
-            </div>
-          )}
-          {/* Inside the row, so the card rules no line of its own above it. */}
-          {downloadPercent !== undefined && (
-            <div className="absolute inset-x-0 bottom-0 h-0.5 bg-muted">
-              <div
-                className={cn(
-                  "h-full bg-primary transition-[width]",
-                  updateState?.type === "downloading" &&
-                    updateState.waiting &&
-                    "bg-muted-foreground/40",
-                )}
-                style={{ width: `${downloadPercent}%` }}
-              />
+          {(updateStatus || downloadPercent !== undefined) && (
+            <div className="col-span-2 col-start-2 mt-2.5 flex flex-col gap-2 text-caption text-muted-foreground">
+              {downloadPercent !== undefined && (
+                <div
+                  aria-label="Download progress"
+                  aria-valuemax={100}
+                  aria-valuemin={0}
+                  aria-valuenow={Math.round(downloadPercent)}
+                  className="h-1.5 overflow-hidden rounded-full bg-foreground/8"
+                  role="progressbar"
+                >
+                  <div
+                    className={cn(
+                      "h-full rounded-full bg-brand-500 transition-[width]",
+                      updateState?.type === "downloading" &&
+                        updateState.waiting &&
+                        "bg-muted-foreground/40",
+                    )}
+                    style={{ width: `${downloadPercent}%` }}
+                  />
+                </div>
+              )}
+              {updateStatus && <div>{updateStatus}</div>}
             </div>
           )}
         </div>

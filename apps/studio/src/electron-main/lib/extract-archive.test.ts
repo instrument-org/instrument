@@ -8,6 +8,7 @@ import {
   extractArchive,
   type Extractor,
   findExtractor,
+  startExtraction,
 } from "./extract-archive";
 import { readZipDirectory, topOfMembers } from "./zip-directory";
 
@@ -152,6 +153,20 @@ describe.skipIf(extractor === null)("extractArchive", () => {
     expect(made).toBe(path.join(dir, "notes 2.txt"));
     expect(await fs.readFile(path.join(dir, "notes.txt"), "utf8")).toBe("old");
     expect(await fs.readFile(made, "utf8")).toBe("new");
+  });
+
+  it("joins a second ask for the same archive to the first", async () => {
+    const archive = await writeZip("Photos.zip", {
+      "a.txt": "a",
+      "b.txt": "b",
+    });
+    const [first, second] = await Promise.all([
+      startExtraction(archive, using),
+      startExtraction(archive, using),
+    ]);
+    expect(second.done).toBe(first.done);
+    await first.done;
+    expect(await beside()).toEqual(["Photos", "Photos.zip"]);
   });
 
   it("deletes the unfinished folder when canceled", async () => {

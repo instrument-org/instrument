@@ -296,6 +296,11 @@ type Job = Extraction & {
 };
 
 const jobs = new Map<string, Job>();
+/** Extractions asked for whose zip is still being read, so a second ask joins the first. */
+const starting = new Map<
+  string,
+  Promise<{ done: Promise<string>; destination: string; isFolder: boolean }>
+>();
 const changes = new EventEmitter();
 
 /** Every extraction running now. */
@@ -339,14 +344,22 @@ function tell({ now = false } = {}) {
  * running, and resolves to what it made. Refuses an encrypted archive, which
  * the system extractors cannot ask a password for.
  */
-export async function startExtraction(
+export function startExtraction(
   archive: string,
   extractor: Extractor,
 ): Promise<{ done: Promise<string>; destination: string; isFolder: boolean }> {
-  const running = jobs.get(archive);
+  const running = jobs.get(archive) ?? starting.get(archive);
   if (running) {
-    return running;
+    return Promise.resolve(running);
   }
+  const started = beginExtraction(archive, extractor).finally(() => {
+    starting.delete(archive);
+  });
+  starting.set(archive, started);
+  return started;
+}
+
+async function beginExtraction(archive: string, extractor: Extractor) {
   const { encrypted, names } = await readZipDirectory(archive).catch(
     (error: unknown) => {
       throw failure(

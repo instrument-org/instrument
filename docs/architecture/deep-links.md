@@ -46,6 +46,8 @@ One thing alone (a file, a folder, a chat, a task, an app or Settings) comes up 
 
 Several things in one hand-over always open as one new tab group in the window in front (`outsideOpensOf` in [`app-window-asks.ts`](../../apps/studio/src/electron-main/windows/app-window-asks.ts)), even where a tab already shows one of them: a tab for each file, folder and page, in the order given, all on one side, with the first up. A `files` link may put a tab on a side instead (below); where it names none, the tabs go on one side as they always have.
 
+On macOS, the window in front for something new from outside is the app window last in front on the Space the person is looking at (`windowOnSpace` in [`app-window.ts`](../../apps/studio/src/electron-main/windows/app-window.ts), asking the bridge's `isOnActiveSpace` for each window), and where no app window is on that Space, a new window opens there for the new group, so macOS does not switch to another Space. Bringing up a tab that already shows the thing and joining a group a link named go to the window that has them, on whatever Space it is. A bridge built before it had the call answers nothing, and the window last in front takes it, as on Windows and Linux.
+
 Something from outside never joins a group the person has, except by bringing up a tab already there or by naming a group a link made (below): a link taking over a group would be jarring, and making new groups is the model. A new group goes to the top of the window's list, so two hand-overs in a row leave the later one above the earlier.
 
 ## A group a link names

@@ -5,7 +5,8 @@
 // answers what the file browser asks of every folder it lists, and what Open
 // With asks of Launch Services, which come too often to start a process for.
 //
-// Every function but `isDataless`, a single stat answered at once, returns a
+// Every function but `isDataless`, a single stat answered at once, and
+// `isOnActiveSpace`, which AppKit answers at once, returns a
 // Promise of JSON text, built by `answer`. Adding one
 // is a block in `FUNCTIONS` that calls `done` with a dictionary (or an
 // `error` string); main parses it in mac-native.ts, which is where its type
@@ -764,6 +765,29 @@ static napi_value startWindowDrag(napi_env env, napi_callback_info info) {
   });
 }
 
+/// Whether one of the app's own windows, named by its window number, is on
+/// the Space the person is looking at; for a window not on screen, whether
+/// showing it would put it there. Answered at once, not as a Promise, as
+/// AppKit answers it from what it already has. Undefined for a number that
+/// names no window of the app.
+///
+/// On the JS thread, which is AppKit's main thread in Electron.
+static napi_value isOnActiveSpace(napi_env env, napi_callback_info info) {
+  napi_value argv[1];
+  size_t argc = 1;
+  napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+  int32_t number = 0;
+  BOOL hasNumber = argc > 0 && napi_get_value_int32(env, argv[0], &number) == napi_ok;
+  NSWindow *window = hasNumber ? [NSApp windowWithWindowNumber:number] : nil;
+  napi_value result;
+  if (window == nil) {
+    napi_get_undefined(env, &result);
+  } else {
+    napi_get_boolean(env, window.isOnActiveSpace, &result);
+  }
+  return result;
+}
+
 static const struct {
   const char *name;
   napi_callback fn;
@@ -779,6 +803,7 @@ static const struct {
     {"appForBundleId", appForBundleId},
     {"setFileIcon", setFileIcon},
     {"isDataless", isDataless},
+    {"isOnActiveSpace", isOnActiveSpace},
     {"finderEntries", finderEntries},
     {"pasteboardFiles", pasteboardFiles},
     {"dragFiles", dragFiles},

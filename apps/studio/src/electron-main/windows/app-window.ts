@@ -129,6 +129,8 @@ import {
   windowWithGroupNamed,
 } from "@/electron-main/windows/tab-showing";
 import { windowsMayOpen } from "@/electron-main/windows/launch";
+import { windowOnActiveSpace } from "@/electron-main/windows/window-on-space";
+import { macIsOnActiveSpace } from "@/electron-main/lib/mac-native";
 import { createWaitingSpare } from "@/electron-main/windows/waiting-spare";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import { trackWindowBounds } from "@/electron-main/windows/window-bounds";
@@ -196,6 +198,13 @@ let waitingForSetup: string[] = [];
 
 /** The windows whose page has asked for what waited for it, and so hear the command stream. */
 const listening = new Set<number>();
+
+/**
+ * What was asked of one window opened for it (`windowOnSpace`) while its
+ * page loads, by its web contents: it takes these when it is up, ahead of
+ * what waits for whichever window is in front.
+ */
+const asksForOpening = new Map<number, AppWindowAsk[]>();
 
 /**
  * Asks from outside, in order: several files handed over at once arrive one
@@ -623,7 +632,9 @@ function showInWindowHolding(ask: AppWindowAsk) {
  * them takes. Several files, folders and pages open as one new tab group in
  * the window in front (`outsideOpensOf`). One thing alone, a chat included,
  * comes up in the window with a tab in one of its groups already showing it,
- * and otherwise opens as a group of its own in the window in front.
+ * and otherwise opens as a group of its own in the window in front. On
+ * macOS that is the window last in front on the Space the person is looking
+ * at, or a new window there where none is (`windowOnSpace`).
  * Everything after the first goes where the first went, unless
  * it is a chat open in another window. That window alone comes forward,
  * once, by `comeForward` where no window has the first's tab.
@@ -636,7 +647,7 @@ export function showFromOutside(
   if (first === undefined) {
     return;
   }
-  const front = windowHolding(first);
+  const front = windowHolding(first) ?? windowOnSpace();
   if (front) {
     bringForward(front);
     askWindow(front, first);
@@ -689,6 +700,37 @@ function windowHolding(ask: AppWindowAsk) {
       homedir(),
     )
   );
+}
+
+/**
+ * On macOS, the window a hand-over opens something new in where the window
+ * in front is on another Space: the one last in front on the Space the
+ * person is looking at, or a new window there where none is
+ * (`windowOnActiveSpace`), so macOS does not switch Spaces. Null where the
+ * window in front is the one, or the windows cannot open yet, for the
+ * window in front to take it as everywhere else.
+ */
+function windowOnSpace(): BrowserWindow | null {
+  const among = getAppWindows();
+  if (
+    process.platform !== "darwin" ||
+    among.length === 0 ||
+    !windowsMayOpen() ||
+    isSetupUp()
+  ) {
+    return null;
+  }
+  const picked = windowOnActiveSpace(among, (window) =>
+    macIsOnActiveSpace(Number(window.getMediaSourceId().split(":")[1])),
+  );
+  if (picked !== "new") {
+    return picked === among[0] ? null : picked;
+  }
+  const opened = openNewAppWindow();
+  if (opened) {
+    asksForOpening.set(opened.webContents.id, []);
+  }
+  return opened;
 }
 
 /** A window to the front, the person having asked for something it shows. */
@@ -1499,6 +1541,11 @@ function createAppWindow(
     forgetAppWindowName(webContentsId);
     noteAppWindowClosed();
     stopListening(webContentsId);
+    // What was asked of it before its page was up goes to the window in front.
+    for (const ask of asksForOpening.get(webContentsId) ?? []) {
+      asks.ask(ask);
+    }
+    asksForOpening.delete(webContentsId);
     // What waited for this window, which may never have come up to take it,
     // goes to the window now in front when that one is listening.
     const front = comingToFront ?? getAppWindow();
@@ -1637,14 +1684,19 @@ export function takePendingAppWindowAsks(
   listening.add(webContentsId);
   phoneChatGroups.offer();
   offerGettingStarted();
+  const opening = asksForOpening.get(webContentsId) ?? [];
+  asksForOpening.delete(webContentsId);
   // What waited is for the window in front, which a launch restoring several
   // brings up last or first as their pages happen to load.
   const front = comingToFront ?? getAppWindow();
-  return front &&
+  return [
+    ...opening,
+    ...(front &&
     front.webContents.id !== webContentsId &&
     !listening.has(front.webContents.id)
-    ? []
-    : asks.take();
+      ? []
+      : asks.take()),
+  ];
 }
 
 /**
@@ -1720,10 +1772,19 @@ function askAppWindow(ask: AppWindowAsk) {
   }
 }
 
-/** Puts up what was asked in one window, or in the one in front while that one's page cannot hear it. */
+/**
+ * Puts up what was asked in one window, or in the one in front while that
+ * one's page cannot hear it, unless the window was opened for it and waits
+ * for its page (`asksForOpening`).
+ */
 export function askWindow(window: BrowserWindow, ask: AppWindowAsk) {
   if (listening.has(window.webContents.id) && !isSetupUp()) {
     commandWindow(window, ask);
+    return;
+  }
+  const opening = asksForOpening.get(window.webContents.id);
+  if (opening) {
+    opening.push(ask);
     return;
   }
   asks.ask(ask);

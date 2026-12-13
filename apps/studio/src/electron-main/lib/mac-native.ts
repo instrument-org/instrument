@@ -134,7 +134,11 @@ type MacAsyncCalls = {
   [Name in keyof MacCalls]: (...args: MacCalls[Name]) => Promise<string>;
 };
 
-type MacModule = MacAsyncCalls & { isDataless: (path: string) => boolean };
+type MacModule = MacAsyncCalls & {
+  isDataless: (path: string) => boolean;
+  /** Missing from a module built before it had the call. */
+  isOnActiveSpace?: (windowNumber: number) => boolean | undefined;
+};
 
 /** What a function of the module answers when it could not do what it was asked. */
 const FailedSchema = z.object({ error: z.string() });
@@ -335,6 +339,17 @@ export async function macStartWindowDrag(
     windowNumber,
   );
   return answer?.started ?? false;
+}
+
+/**
+ * Whether one of the app's windows, named by its window number (the middle
+ * part of `BrowserWindow.getMediaSourceId()`), is on the Space the person is
+ * looking at, or for one not on screen, would be once shown. Answered at
+ * once. Undefined off macOS, in a build without the module or one built
+ * before it had the call, and for a number naming no window of the app.
+ */
+export function macIsOnActiveSpace(windowNumber: number): boolean | undefined {
+  return loadModule()?.isOnActiveSpace?.(windowNumber);
 }
 
 let macModule: MacModule | null | undefined;

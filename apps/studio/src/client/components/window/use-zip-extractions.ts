@@ -5,23 +5,18 @@ import {
 } from "@/client/components/extend/file-system-types";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useLatest } from "@/client/hooks/use-latest";
-import { extractZip } from "@/client/lib/extract-zip";
-import { toast } from "@/client/lib/toast";
-import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import {
+  cancelZipExtraction,
+  extractZip,
+  type ZipExtraction,
+} from "@/client/lib/extract-zip";
+import { rpcClient } from "@/client/rpc/client";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { siblingPath } from "./computer-folder-paths";
 import { fileTabOf, hostPathOfItem } from "./finder-actions";
 import { nameOf } from "./host-path";
-
-/** One zip being extracted, as main tells every window of it. */
-type Extraction =
-  RPCOutput["files"]["live"]["extractions"] extends AsyncIterable<
-    (infer Each)[]
-  >
-    ? Each
-    : never;
 
 /** How long an extraction runs before its row shows a ring, so a small zip that is done at once shows none. */
 const RING_AFTER_MS = 300;
@@ -84,7 +79,7 @@ export function useZipExtractions({
     };
   }, [nextRingAt]);
 
-  const rowOf = (extraction: Extraction): FileSystemItem | undefined => {
+  const rowOf = (extraction: ZipExtraction): FileSystemItem | undefined => {
     const zip = items.find(
       (item) => hostPathOfItem(item) === extraction.archive,
     );
@@ -175,11 +170,7 @@ export function useZipExtractions({
       return;
     }
     event.preventDefault();
-    rpcClient.files.cancelExtract
-      .call({ path: selectedExtraction.archive })
-      .catch((error: unknown) => {
-        toast.error("Couldn’t stop extracting", { cause: error });
-      });
+    cancelZipExtraction(selectedExtraction.archive);
   });
   useEffect(() => {
     if (!isActiveTab || !selectedExtraction) {

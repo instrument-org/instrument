@@ -1,7 +1,15 @@
-import { rpcClient } from "@/client/rpc/client";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 
 import { spokenMessage, toast } from "./toast";
 import { isWindows } from "./utils";
+
+/** One zip being extracted, as main tells every window of it. */
+export type ZipExtraction =
+  RPCOutput["files"]["live"]["extractions"] extends AsyncIterable<
+    (infer Each)[]
+  >
+    ? Each
+    : never;
 
 /** Whether a file is a zip, the one archive the app lists and extracts. */
 export function isZipName(name: string) {
@@ -63,4 +71,13 @@ export async function extractZip(
     });
     return undefined;
   }
+}
+
+/** Stops extracting a zip, wherever it was started from; what it had unpacked is deleted. */
+export function cancelZipExtraction(hostPath: string) {
+  rpcClient.files.cancelExtract
+    .call({ path: hostPath })
+    .catch((error: unknown) => {
+      toast.error("Couldn’t stop extracting", { cause: error });
+    });
 }

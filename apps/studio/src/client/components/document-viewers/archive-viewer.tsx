@@ -3,7 +3,12 @@ import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
-import { extractZip } from "@/client/lib/extract-zip";
+import {
+  cancelZipExtraction,
+  extractZip,
+  type ZipExtraction,
+} from "@/client/lib/extract-zip";
+import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { showSelectedInFolder } from "@/client/lib/show-in-files";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -33,6 +38,7 @@ import {
 } from "./viewer-toolbar";
 
 const ROW_HEIGHT = 28;
+
 const INDENT = 16;
 
 /**
@@ -66,6 +72,12 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
   // The system extractors cannot ask for a password, so a zip with any
   // member locked by one is extracted by the computer's own archive tool.
   const isEncrypted = entries?.some((entry) => entry.encrypted) ?? false;
+  const { data: extractions = [] } = useQuery(
+    rpcClient.files.live.extractions.experimental_liveOptions(),
+  );
+  const running = extractions.find(
+    (extraction) => extraction.archive === file.hostPath,
+  );
   const root = useMemo(
     () => archiveTree(meaningfulEntries(entries ?? [])),
     [entries],
@@ -131,7 +143,22 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
   };
 
   return (
-    <>
+    // Escape anywhere in the viewer stops its extraction, as it does on the
+    // extracting row in Files, unless a field took the key for itself.
+    <div
+      className="contents"
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          running &&
+          !event.defaultPrevented &&
+          !isTypingTarget(event.target)
+        ) {
+          event.preventDefault();
+          cancelZipExtraction(file.hostPath);
+        }
+      }}
+    >
       <ViewerToolbar>
         <ViewerCount>
           {root.fileCount.toLocaleString(displayLocale)}{" "}
@@ -142,7 +169,7 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
           {` · ${formatByteSize(root.size)} uncompressed`}
         </ViewerCount>
         <ViewerToolbarSpacer />
-        <ExtractButton encrypted={isEncrypted} file={file} />
+        <ExtractButton encrypted={isEncrypted} file={file} running={running} />
         <ViewerFindControl
           activeMatch={activeIndex}
           matchCount={isFinding ? rows.length : 0}
@@ -261,27 +288,27 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
           })}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
 /**
  * Extracts the zip beside itself, in the app, and shows what it made
- * selected in Files. A password-protected zip goes to the computer's own
+ * selected in Files. While it runs it says how far it has got, beside a
+ * Cancel that stops it, wherever it was started from. A password-protected zip goes to the computer's own
  * archive tool instead, which can ask for the password, and the button names
  * that app.
  */
 function ExtractButton({
   encrypted,
   file,
+  running,
 }: {
   encrypted: boolean;
   file: ViewerFile;
+  running: ZipExtraction | undefined;
 }) {
   const control = useFileOpenControl(file, { loadCandidates: false });
-  const { data: extractions = [] } = useQuery(
-    rpcClient.files.live.extractions.experimental_liveOptions(),
-  );
   const [isAsked, setIsAsked] = useState(false);
   if (encrypted) {
     return control.showOpen ? (
@@ -294,18 +321,34 @@ function ExtractButton({
       </button>
     ) : null;
   }
-  const running = extractions.find(
-    (extraction) => extraction.archive === file.hostPath,
-  );
-  const isExtracting = isAsked || running !== undefined;
-  const percent =
-    running && running.total > 0
-      ? Math.floor((running.written / running.total) * 100)
-      : undefined;
+  if (isAsked || running) {
+    const percent =
+      running && running.total > 0
+        ? Math.floor((running.written / running.total) * 100)
+        : undefined;
+    return (
+      <>
+        <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+          {percent === undefined ? "Extracting…" : `Extracting… ${percent}%`}
+        </span>
+        <button
+          // Extract gives way to this, so the keyboard stays in the viewer
+          // and Escape there still reaches it.
+          autoFocus={isAsked}
+          className={cn(TOOLBAR_OUTLINED_BUTTON_CLASSNAME, "min-w-0")}
+          onClick={() => {
+            cancelZipExtraction(file.hostPath);
+          }}
+          type="button"
+        >
+          <span className="truncate">Cancel</span>
+        </button>
+      </>
+    );
+  }
   return (
     <button
       className={cn(TOOLBAR_OUTLINED_BUTTON_CLASSNAME, "min-w-0")}
-      disabled={isExtracting}
       onClick={async () => {
         setIsAsked(true);
         const made = await extractZip(file.hostPath);
@@ -316,13 +359,7 @@ function ExtractButton({
       }}
       type="button"
     >
-      <span className="truncate">
-        {isExtracting
-          ? percent === undefined
-            ? "Extracting…"
-            : `Extracting… ${percent}%`
-          : "Extract"}
-      </span>
+      <span className="truncate">Extract</span>
     </button>
   );
 }

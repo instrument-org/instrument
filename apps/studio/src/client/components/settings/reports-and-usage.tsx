@@ -138,7 +138,7 @@ function DiagnosticLog() {
   return (
     <>
       <SettingsRow
-        description="A private log on this computer. Problem reports include its last lines."
+        description="A private log on this computer. Problem reports include its last lines, which can name your files, so you can read them before you send one."
         title="Diagnostic log"
         {...settingAnchor("diagnostic-log")}
       >
@@ -302,7 +302,7 @@ function FeedbackOffers() {
   );
   return (
     <SettingsSwitchRow
-      description={`${APP_NAME} asks now and then how a chat went. Nothing is sent unless you say so.`}
+      description={`${APP_NAME} asks now and then how a chat went, and can offer to send the ${APP_NAME} team what happened when something breaks. Nothing is sent unless you say so.`}
       title="Ask for feedback"
       {...settingAnchor("offer-feedback")}
     >

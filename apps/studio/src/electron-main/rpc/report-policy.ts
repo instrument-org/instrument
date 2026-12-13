@@ -37,6 +37,9 @@ export const RPC_ERROR_CODES = {
   CANNOT_WRITE: "fault",
   CONFLICT: "expected",
   ERROR_OPENING_FILE: "expected",
+  // The system's extractor refusing a zip: damaged, a disk that is full, a
+  // folder it may not write to. The toast says which.
+  EXTRACT_FAILED: "expected",
   FETCH_ERROR: "fault",
   FETCH_FAILED: "fault",
   FILE_NOT_FOUND: "expected",

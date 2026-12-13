@@ -174,13 +174,7 @@ const FILE_TYPE_ICONS_BY_FILE_NAME = Object.fromEntries(
 // framework glyphs — ships as an SVG sprite, rendered once per browser so
 // every view falls back to the same file-type icon when a file has no
 // thumbnail.
-// The set draws its zip 14 wide at the left of its 16, a unit left of every
-// other glyph's middle, which shows beside a centered label. Its box is moved
-// to center it wherever it is drawn, the archives it stands for included.
-const FILE_ICON_SPRITE_SHEET = `${getBuiltInSpriteSheet("complete").replace(
-  '<symbol id="file-tree-builtin-zip" viewBox="0 0 16 16"',
-  '<symbol id="file-tree-builtin-zip" viewBox="-1 0 16 16"',
-)}<svg data-icon-sprite aria-hidden="true" width="0" height="0">${FILE_TYPE_ICON_SYMBOLS}</svg>`;
+const FILE_ICON_SPRITE_SHEET = `${getBuiltInSpriteSheet("complete")}<svg data-icon-sprite aria-hidden="true" width="0" height="0">${FILE_TYPE_ICON_SYMBOLS}</svg>`;
 const { resolveIcon: resolveFileIcon } = createFileTreeIconResolver({
   byFileExtension: FILE_TYPE_ICONS_BY_EXTENSION,
   byFileName: FILE_TYPE_ICONS_BY_FILE_NAME,
@@ -237,12 +231,30 @@ export function resolveFileTypeIcon(
     fileName,
     resolveFileIcon("file-tree-icon-file", fileName),
   );
-  if (icon.token !== "default" || !fallbackExtension) return icon;
+  if (icon.token !== "default" || !fallbackExtension) return centerZip(icon);
   const fallbackName = `file.${fallbackExtension}`;
-  return withMaterialIcon(
-    fallbackName,
-    resolveFileIcon("file-tree-icon-file", fallbackName),
+  return centerZip(
+    withMaterialIcon(
+      fallbackName,
+      resolveFileIcon("file-tree-icon-file", fallbackName),
+    ),
   );
+}
+/**
+ * The set draws its zip 14 wide at the left of its 16, a unit left of every
+ * other glyph's middle, which shows beside a centered label. Its view box
+ * starts a unit left to center it, for the archives that borrow it too.
+ */
+const ZIP_ICON_NAMES = new Set([
+  "file-tree-builtin-zip",
+  "file-system-icon-zip",
+]);
+function centerZip(
+  icon: ReturnType<typeof resolveFileIcon>,
+): ReturnType<typeof resolveFileIcon> {
+  return ZIP_ICON_NAMES.has(icon.name)
+    ? { ...icon, viewBox: "-1 0 16 16" }
+    : icon;
 }
 /**
  * Material's icon in place of the set's, for a file the set draws as a blank

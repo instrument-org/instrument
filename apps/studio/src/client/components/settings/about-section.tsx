@@ -347,6 +347,22 @@ export function About({
   };
 
   const updateStatus = getUpdateStatus();
+  // How wide the card is before its buttons stand beside the words rather
+  // than under them: wider for a failed update's two buttons than for one.
+  const beside =
+    !showRestarting && updateState?.type === "error"
+      ? {
+          buttons:
+            "@[30rem]/version-card:col-start-3 @[30rem]/version-card:row-start-1 @[30rem]/version-card:mt-0",
+          row: "@[30rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]",
+          status: "@[30rem]/version-card:col-end-4",
+        }
+      : {
+          buttons:
+            "@[24rem]/version-card:col-start-3 @[24rem]/version-card:row-start-1 @[24rem]/version-card:mt-0",
+          row: "@[24rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]",
+          status: "@[24rem]/version-card:col-end-4",
+        };
 
   return (
     <SettingsPageBody>
@@ -356,7 +372,10 @@ export function About({
           enough, and under them where it isn't. The status takes the row
           under both, so a long one never wraps in the words' column. */}
         <div
-          className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 p-4 @[30rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]"
+          className={cn(
+            "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 p-4",
+            beside.row,
+          )}
           {...settingAnchor("version")}
         >
           <BrandMark className="row-start-1 size-12 shrink-0 drop-shadow-sm" />
@@ -405,11 +424,21 @@ export function About({
               </Button>
             </div>
           </div>
-          <div className="col-start-2 mt-3 flex flex-wrap items-center gap-2 @[30rem]/version-card:col-start-3 @[30rem]/version-card:row-start-1 @[30rem]/version-card:mt-0 @[30rem]/version-card:shrink-0">
+          <div
+            className={cn(
+              "col-start-2 mt-3 flex flex-wrap items-center gap-2",
+              beside.buttons,
+            )}
+          >
             {getActionButton()}
           </div>
           {(updateStatus || downloadPercent !== undefined) && (
-            <div className="col-start-2 mt-2.5 flex flex-col gap-2 text-caption text-muted-foreground @[30rem]/version-card:col-span-2">
+            <div
+              className={cn(
+                "col-start-2 mt-2.5 flex flex-col gap-2 text-caption text-muted-foreground",
+                beside.status,
+              )}
+            >
               {downloadPercent !== undefined && (
                 <div
                   aria-label="Download progress"

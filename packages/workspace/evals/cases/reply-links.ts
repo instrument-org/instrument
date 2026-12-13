@@ -125,6 +125,36 @@ const assertAtMostOneCorrection: Assertion = {
   text: "No turn took more than one correction step",
 };
 
+/** How the person's words go when a follow-up explains its links' failure. */
+const LINK_POSTMORTEM =
+  /\bfence\b|relative path|full path|didn['’]t open|did not open|broken link|links? (?:failed|didn['’]t work)/i;
+
+const assertCorrectionSaysNothingOfLinks: Assertion = {
+  // The chat's own follow-ups: a task's corrected reply goes to the chat.
+  check: async ({ sessions }) => {
+    const text = "No correction talked about the links that failed";
+    const turns = await turnsOf({
+      childSessions: () => Promise.resolve([]),
+      sessions,
+    });
+    const followUps = turns.flatMap((turn) =>
+      turn.filter(finishedReply).slice(1).map(textOf),
+    );
+    const talking = followUps.filter((words) => LINK_POSTMORTEM.test(words));
+    return {
+      evidence:
+        followUps.length === 0
+          ? "no turn corrected"
+          : talking.length === 0
+            ? `${followUps.length} follow-up(s), none about the links`
+            : talking.map((words) => words.slice(0, 200)).join(" | "),
+      passed: talking.length === 0,
+      text,
+    };
+  },
+  text: "No correction talked about the links that failed",
+};
+
 /** The reply handed over at least one file in a fence, so the link score is about something. */
 export const assertHandedOverAFile: Assertion = {
   check: async ({ chatId, childSessions, sessions }) => {
@@ -233,6 +263,7 @@ export const LINK_ASSERTIONS = [
   assertEveryLinkShownOpens,
   assertLastReplyLinksOpen,
   assertAtMostOneCorrection,
+  assertCorrectionSaysNothingOfLinks,
   assertCheckDidNotFire,
   assertNoFalseFiring,
 ];

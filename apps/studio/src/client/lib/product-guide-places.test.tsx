@@ -389,6 +389,8 @@ function offerOf(element: HTMLElement): Offer {
     '[data-slot$="shortcut"],[data-slot="soft-key"]',
   );
   keys?.remove();
+  // A section's count is the fixture's, not a part of the app.
+  copy.querySelector('[data-slot="section-count"]')?.remove();
   // A second line or a size beside the name is a part of its own.
   const parts = [...copy.querySelectorAll("*")]
     .flatMap(({ childNodes }) => [...childNodes])

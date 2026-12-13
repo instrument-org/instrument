@@ -88,7 +88,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Settings
 
-- Skills, top to bottom: Skills, New skill, Search skills, Can’t load (1), <skill> (This folder has no SKILL.md), Fix in chat, Your skills (1), Show in Files, / (<skill>), More for <skill>
+- Skills, top to bottom: Skills, New skill, Search skills, Can’t load, <skill> (This folder has no SKILL.md), Fix in chat, Your skills, Show in Files, / (<skill>), More for <skill>
 - ⋯ on a skill of the user's own: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Copy Path, Show in Files, Move to Recycle Bin (Windows only); Move to Trash (Mac and Linux only)
 - Memory, a memory's ⋯ or a right-click on it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Copy Path, Show in Files, Move to Recycle Bin (Windows only); Move to Trash (Mac and Linux only)
 

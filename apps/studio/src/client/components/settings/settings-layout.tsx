@@ -116,7 +116,10 @@ export function SettingsSection({
               {count === undefined ? null : (
                 <>
                   {" "}
-                  <span className="ml-0.5 font-normal text-muted-foreground tabular-nums">
+                  <span
+                    className="ml-0.5 font-normal text-muted-foreground tabular-nums"
+                    data-slot="section-count"
+                  >
                     {count}
                   </span>
                 </>

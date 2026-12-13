@@ -5,13 +5,17 @@ import {
   setGroupTabRouter,
 } from "@/client/lib/group-tab-router-registry";
 import { type TabRouter } from "@/client/lib/tab-router";
+import {
+  pruneTabRouters,
+  setTabRouter,
+} from "@/client/lib/tab-router-registry";
 import { TabIdSchema } from "@/shared/tabs";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { act, renderHook } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import { type ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { seedAppTabsAtom } from "./app-tabs";
 import {
@@ -59,6 +63,32 @@ describe("the group on screen", () => {
     const { result, store } = at(pathname);
     expect(store.get(groupOnScreenAtom)).toBe(expected);
     expect(result.current.groupOnScreen).toBe(expected);
+  });
+});
+
+describe("the group on screen as the tab's router moves", () => {
+  it("is the group the router went to before its route resolves, for what opens there too", () => {
+    const history = createMemoryHistory({ initialEntries: [ON_GROUP] });
+    setTabRouter(TAB, { history } as unknown as TabRouter);
+    onTestFinished(() => {
+      pruneTabRouters(new Set());
+    });
+    const { result, store } = at(ON_GROUP);
+
+    // The router has moved; its route has not resolved, so the tab still
+    // stands where it was.
+    act(() => {
+      history.replace(`/chats?group=${encodeURIComponent(OTHER)}`);
+    });
+    let opened: string | undefined;
+    act(() => {
+      opened = result.current.openScreen(BROWSER_HREF);
+    });
+
+    expect(store.get(groupOnScreenAtom)).toBe(OTHER);
+    expect(store.get(windowTabsAtom).activeByGroup).toEqual({
+      [OTHER]: opened,
+    });
   });
 });
 

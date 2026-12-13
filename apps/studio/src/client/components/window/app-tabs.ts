@@ -141,23 +141,34 @@ function stripTabShowing(model: TabsModel, href: string): Tab | undefined {
 type Store = ReturnType<typeof getDefaultStore>;
 
 /**
- * Walks a tab to an address, a step on in its history: by its router, or,
- * for a tab restored and never shown, which has none yet, in what the tab
- * keeps, which its router starts from when it comes up.
+ * Walks a tab to an address, a step on in its history, or in place of where
+ * it stands with `replace`: by its router, or, for a tab restored and never
+ * shown, which has none yet, in what the tab keeps, which its router starts
+ * from when it comes up.
  */
-function walkTab(store: Store, tab: Tab, href: string) {
+function walkTab(
+  store: Store,
+  tab: Tab,
+  href: string,
+  { replace = false } = {},
+) {
   const router = getTabRouter(tab.id);
   if (router) {
-    router.history.push(href);
+    if (replace) {
+      router.history.replace(href);
+    } else {
+      router.history.push(href);
+    }
     return;
   }
   const { entries, index } = tab.history ?? {
     entries: [tab.pathname],
     index: 0,
   };
+  const at = replace ? index : index + 1;
   const history = {
-    entries: [...entries.slice(0, index + 1), href],
-    index: index + 1,
+    entries: [...entries.slice(0, at), href],
+    index: at,
   };
   store.set(
     appTabsAtom,
@@ -246,25 +257,21 @@ export function useAppTabs() {
    * address opens where it lives instead. A tab group's address takes the
    * place of where the tab stands rather than adding a step: the window's
    * one tab only says which group is up, and back and forward walk that
-   * group's tab up, so the window's tab keeps no trail of groups.
+   * group's tab up, so the window's tab keeps no trail of groups. A tab
+   * with no router yet walks in what it keeps (`walkTab`), staying the
+   * window's one tab.
    */
   const navigate = (to: string, { replace = false } = {}) => {
     const href = openLinkAddress(to);
-    if (href === undefined) {
+    const current = store.get(appTabsAtom);
+    const up = current.tabs.find((tab) => tab.id === current.selectedId);
+    if (href === undefined || up === undefined) {
       return;
     }
-    if (!activeRouter) {
-      open(href, { newTab: true });
+    if ((getTabRouter(up.id)?.history.location.href ?? up.pathname) === href) {
       return;
     }
-    if (activeRouter.history.location.href === href) {
-      return;
-    }
-    if (replace || isChatHref(href)) {
-      activeRouter.history.replace(href);
-    } else {
-      activeRouter.history.push(href);
-    }
+    walkTab(store, up, href, { replace: replace || isChatHref(href) });
   };
   /** Goes to an address in the tab up, or in a tab of its own when asked, which waits behind when asked to. */
   const goHere = (href: string, { behind = false, newTab = false } = {}) => {
@@ -274,8 +281,6 @@ export function useAppTabs() {
       navigate(href);
     }
   };
-  /** The tab up to an address, or a tab of its own when asked, as `goHere`. */
-  const go = goHere;
   const closeInModel = (id: TabId) => {
     setModel(
       appTabCommand("closeTab", {
@@ -307,20 +312,6 @@ export function useAppTabs() {
     closeOthers: (id: TabId) => {
       setModel(appTabCommand("closeOtherTabs", { closedAt: Date.now(), id }));
     },
-    closeToRight: (id: TabId) => {
-      setModel(appTabCommand("closeTabsToRight", { closedAt: Date.now(), id }));
-    },
-    /** A copy of the tab beside it, up; at `pathname` for a copy that needs a place of its own. */
-    duplicate: (id: TabId, pathname?: string) => {
-      setModel(
-        appTabCommand("duplicateTab", {
-          id,
-          newId: freshTabId(),
-          ...(pathname === undefined ? {} : { pathname }),
-        }),
-      );
-    },
-    go,
     /** The tab up to a place, Files at its first pinned folder unless asked for the place's root. */
     goToPlace: (
       place: AppPlace,
@@ -342,39 +333,8 @@ export function useAppTabs() {
     model,
     navigate,
     open,
-    // Whichever closed last, this window's tab or a whole window, the way a
-    // browser's one chord brings back either.
-    reopen: () => {
-      const tab = model.recentlyClosed[0];
-      void rpcClient.window.reopenClosed
-        .call(tab && { after: tab.closedAt ?? 0 })
-        .catch(() => false)
-        .then((windowCameBack) => {
-          if (tab && !windowCameBack) {
-            setModel(
-              appTabCommand("reopenClosed", {
-                entry: tab.id,
-                id: freshTabId(),
-              }),
-            );
-          }
-        });
-    },
     /** This window's tab already showing what an address shows, up and walked there (`showTabHere`); false where none does. */
     selectShowing: (href: string): boolean => showTabHere(href, { store }),
-    reorder: (ids: TabId[]) => {
-      setModel(appTabCommand("reorderTabs", { ids }));
-    },
-    select: (id: TabId) => {
-      setModel(appTabCommand("selectTab", { id }));
-    },
-    /** A tab by its place in the strip, counted from one; nine is the last. */
-    selectIndex: (index: number) => {
-      setModel(appTabCommand("selectByPlace", { place: index }));
-    },
-    selectRelative: (delta: -1 | 1) => {
-      setModel(appTabCommand("selectAdjacent", { delta }));
-    },
   };
 }
 

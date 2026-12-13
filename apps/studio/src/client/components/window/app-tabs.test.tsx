@@ -1,5 +1,8 @@
 import { type TabRouter } from "@/client/lib/tab-router";
-import { setTabRouter } from "@/client/lib/tab-router-registry";
+import {
+  pruneTabRouters,
+  setTabRouter,
+} from "@/client/lib/tab-router-registry";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { TabIdSchema } from "@/shared/tabs";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
@@ -145,9 +148,9 @@ describe("a window's tabs", () => {
       result.current.goToPlace("apps");
     });
 
-    // With no router mounted for the tab up, the place opens in a tab of its own.
-    expect(store.get(appTabsAtom).selectedId).not.toBe(SHOWING);
-    expect(store.get(appTabsAtom).tabs).toHaveLength(3);
+    const tabs = store.get(appTabsAtom);
+    expect(tabs.selectedId).toBe(UP);
+    expect(tabs.tabs.find((tab) => tab.id === UP)?.pathname).toBe("/apps");
   });
 });
 
@@ -161,7 +164,12 @@ describe("navigate", () => {
     const replace = vi.fn();
     // Only the history a step moves: the tab up has no route mounted here.
     setTabRouter(HOME, {
-      history: { location: { href: `/chats/${OTHER}` }, push, replace },
+      history: {
+        location: { href: `/chats/${OTHER}` },
+        push,
+        replace,
+        subscribe: () => () => {},
+      },
     } as unknown as TabRouter);
     const { result } = window(`/chats/${OTHER}`);
 
@@ -176,6 +184,32 @@ describe("navigate", () => {
   });
 });
 
+describe("navigate before the tab up has a router", () => {
+  beforeEach(() => {
+    pruneTabRouters(new Set());
+  });
+
+  it.each([
+    ["/debug/errors", ["/files", "/debug/errors"], 1],
+    [`/chats/${CHAT}`, [`/chats/${CHAT}`], 0],
+  ])(
+    "walks the window's one tab to %s in what it keeps",
+    (href, entries, index) => {
+      const { result, store } = window("/files");
+
+      act(() => {
+        result.current.navigate(href);
+      });
+
+      // The window's one tab stays its one, so closing it closes the window.
+      const tabs = store.get(appTabsAtom);
+      expect(tabs.tabs).toEqual([
+        { history: { entries, index }, id: HOME, pathname: href },
+      ]);
+    },
+  );
+});
+
 describe("a tab another window asks for, by an address that asks more of it", () => {
   const SINCE = "/release-notes?since=2.0.0";
 
@@ -185,7 +219,7 @@ describe("a tab another window asks for, by an address that asks more of it", ()
     const kept = TabIdSchema.parse("kept");
     // Only the history a walk pushes onto.
     setTabRouter(kept, {
-      history: { location: { href: showing }, push },
+      history: { location: { href: showing }, push, subscribe: () => () => {} },
     } as unknown as TabRouter);
     const store = createStore();
     const { result } = renderHook(() => useAppTabs(), {

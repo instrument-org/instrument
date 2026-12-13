@@ -5,6 +5,10 @@ import { isEqual } from "radashi";
 import { createContext, useCallback, useContext, useMemo } from "react";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import {
+  getTabRouter,
+  onTabRouterMoved,
+} from "@/client/lib/tab-router-registry";
+import {
   askTabs,
   keptMembersAtom,
   nextTabAskId,
@@ -195,15 +199,27 @@ export function heldTabsAtomOf(group: string): Atom<WindowTabs> {
   );
 }
 
+/** Counts the moves of the window's tab routers while something reads the group on screen. */
+const tabRouterMovesAtom = atom(0);
+tabRouterMovesAtom.onMount = (setMoves) =>
+  onTabRouterMoved(() => {
+    setMoves((moves) => moves + 1);
+  });
+
 /**
  * The group on screen: the group the window's tab up stands on, or none for
- * a screen that is its own route. Derived from where that tab is, never kept
- * beside it.
+ * a screen that is its own route. Read from where the tab's router is, which
+ * moves before the route resolves and the tab hears of it, and from the tab
+ * itself before it has a router. Every reader of the group on screen, every
+ * tab-group ask's `onScreen` included, reads this one value.
  */
 export const groupOnScreenAtom = atom((get) => {
+  get(tabRouterMovesAtom);
   const model = get(appTabsAtom);
   const tab = model.tabs.find((entry) => entry.id === model.selectedId);
-  return tab ? groupOfHref(tab.pathname) : undefined;
+  return tab
+    ? groupOfHref(getTabRouter(tab.id)?.history.location.href ?? tab.pathname)
+    : undefined;
 });
 
 /** Every tab id the window holds, past and future visits included, so nothing is opened twice. */

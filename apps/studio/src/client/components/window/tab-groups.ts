@@ -2,7 +2,6 @@ import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
 import { draftsAtom, draftsLoadedAtom } from "@/client/drafts/store";
 import { keptInOtherWindows } from "@/client/lib/kept-state";
 import { freshTabId } from "@/client/lib/tab-actions";
-import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { rpcClient } from "@/client/rpc/client";
 import { walkedToPlace } from "@/shared/computer-href";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
@@ -65,6 +64,7 @@ import {
 } from "./window-href";
 import {
   glintingNewChatTabsAtom,
+  groupOnScreenAtom,
   newScreenId,
   useTabsAtom,
   useWindowTabs,
@@ -415,18 +415,10 @@ export function useTabGroupActions() {
   const windowTabs = useWindowTabs();
 
   /**
-   * The group the window shows now, read at the call from the tab's own
-   * router, which has moved before the model hears of it: a second Cmd+W
-   * right after the first acts on the group that came up.
+   * The group the window shows now, read at the call (`groupOnScreenAtom`):
+   * a second Cmd+W right after the first acts on the group that came up.
    */
-  const groupUp = () => {
-    const model = store.get(appTabsAtom);
-    const up = model.tabs.find((tab) => tab.id === model.selectedId);
-    return (
-      up &&
-      groupOfHref(getTabRouter(up.id)?.history.location.href ?? up.pathname)
-    );
-  };
+  const groupUp = () => store.get(groupOnScreenAtom);
 
   /** Glints the composer of a tab, again when it already is (`glintingNewChatTabsAtom`). */
   const glint = (tab: string | undefined) => {

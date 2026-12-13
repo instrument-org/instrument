@@ -2,15 +2,10 @@ import {
   addTab,
   closeOtherTabs,
   closeTab,
-  closeTabsToRight,
-  duplicateTab,
   emptyTabsModel,
   insertTab,
   removeTab,
   reopenClosed,
-  reorderTabs,
-  selectAdjacent,
-  selectByIndex,
   selectTab,
   setTabPathname,
 } from "@/client/lib/tabs-model";
@@ -39,8 +34,6 @@ const APP_TAB_OPS = {
     withClosedChange(model, change),
   closeOtherTabs,
   closeTab,
-  closeTabsToRight,
-  duplicateTab,
   /** A tab arrived from another window, its keyboard and scrolling put back. */
   hasArrived: (model: TabsModel, { id }: { id: TabId }): TabsModel =>
     model.tabs.some((tab) => tab.id === id && tab.arrivingView !== undefined)
@@ -68,13 +61,6 @@ const APP_TAB_OPS = {
         : model.recentlyClosed.findIndex((each) => each.id === entry);
     return at === -1 ? model : reopenClosed(model, { entry: at, id });
   },
-  reorderTabs,
-  selectAdjacent,
-  /** A tab by its place in the strip, counted from one; nine is the last. */
-  selectByPlace: (model: TabsModel, { place }: { place: number }) =>
-    selectByIndex(model, {
-      index: place >= 9 ? model.tabs.length - 1 : place - 1,
-    }),
   selectTab,
   setTabPathname,
   /** One tab at `pathname` and nothing else, the closed list included: a window with no tab groups kept yet (`startTabGroupsFromZero`). */

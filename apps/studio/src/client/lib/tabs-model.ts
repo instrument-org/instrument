@@ -275,49 +275,6 @@ export function closeOtherTabs(
   );
 }
 
-/** Every tab right of this one closed, as `closeOtherTabs` closes them. */
-export function closeTabsToRight(
-  model: TabsModel,
-  { closedAt = Date.now(), id }: { closedAt?: number; id: TabId },
-): TabsModel {
-  return closeWhere(
-    model,
-    id,
-    (index, keptIndex) => index > keptIndex,
-    closedAt,
-  );
-}
-
-/**
- * A copy of a tab, right of it and up: at the same place with the same
- * history, or at `pathname` where the copy needs a place of its own (a site,
- * whose page a second tab cannot share).
- */
-export function duplicateTab(
-  model: TabsModel,
-  { id, newId, pathname }: { id: TabId; newId: TabId; pathname?: string },
-): TabsModel {
-  const at = model.tabs.findIndex((tab) => tab.id === id);
-  const source = model.tabs[at];
-  if (!source) {
-    return model;
-  }
-  const copy: Tab =
-    pathname === undefined
-      ? { ...source, id: newId }
-      : {
-          iconName: source.iconName,
-          id: newId,
-          pathname,
-          title: source.title,
-        };
-  return {
-    ...model,
-    selectedId: newId,
-    tabs: [...model.tabs.slice(0, at + 1), copy, ...model.tabs.slice(at + 1)],
-  };
-}
-
 export function emptyTabsModel(): TabsModel {
   return { recentlyClosed: [], selectedId: null, tabs: [] };
 }
@@ -351,43 +308,6 @@ export function reopenClosed(
     selectedId: id,
     tabs: [...model.tabs.slice(0, at), tab, ...model.tabs.slice(at)],
   };
-}
-
-export function reorderTabs(
-  model: TabsModel,
-  { ids }: { ids: TabId[] },
-): TabsModel {
-  const byId = new Map(model.tabs.map((tab) => [tab.id, tab]));
-  const reordered = ids
-    .map((id) => byId.get(id))
-    .filter((tab): tab is Tab => tab !== undefined);
-  // A tab opened since the order was read stays, past the ones it names.
-  const listed = new Set(ids);
-  return {
-    ...model,
-    tabs: [...reordered, ...model.tabs.filter((tab) => !listed.has(tab.id))],
-  };
-}
-
-export function selectAdjacent(
-  model: TabsModel,
-  { delta }: { delta: number },
-): TabsModel {
-  if (model.tabs.length <= 1) {
-    return model;
-  }
-  const current = model.tabs.findIndex((tab) => tab.id === model.selectedId);
-  const next = (current + delta + model.tabs.length) % model.tabs.length;
-  const tab = model.tabs[next];
-  return tab ? { ...model, selectedId: tab.id } : model;
-}
-
-export function selectByIndex(
-  model: TabsModel,
-  { index }: { index: number },
-): TabsModel {
-  const tab = model.tabs[index];
-  return tab ? { ...model, selectedId: tab.id } : model;
 }
 
 export function selectTab(model: TabsModel, { id }: { id: TabId }): TabsModel {

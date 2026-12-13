@@ -13,6 +13,30 @@ import { type TabId } from "@/shared/tabs";
  */
 const registry = new Map<TabId, TabRouter>();
 
+/** Each registered router's history subscription, let go with the router. */
+const unsubscribes = new Map<TabId, () => void>();
+
+/** Called as any tab's router moves, the moment its history does (`onTabRouterMoved`). */
+const movedListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` as any tab's router moves, before the route it moved to
+ * resolves, so what reads a router's place reads it again. Hands back how
+ * to stop.
+ */
+export function onTabRouterMoved(listener: () => void): () => void {
+  movedListeners.add(listener);
+  return () => {
+    movedListeners.delete(listener);
+  };
+}
+
+function routerMoved() {
+  for (const listener of movedListeners) {
+    listener();
+  }
+}
+
 export function getTabRouter(id: null | TabId) {
   return id ? registry.get(id) : undefined;
 }
@@ -28,10 +52,15 @@ export function pruneTabRouters(liveIds: ReadonlySet<TabId>) {
   for (const id of registry.keys()) {
     if (!liveIds.has(id)) {
       registry.delete(id);
+      unsubscribes.get(id)?.();
+      unsubscribes.delete(id);
     }
   }
 }
 
 export function setTabRouter(id: TabId, router: TabRouter) {
+  unsubscribes.get(id)?.();
   registry.set(id, router);
+  // A router starts where its tab stands, so registering it moves nothing.
+  unsubscribes.set(id, router.history.subscribe(routerMoved));
 }

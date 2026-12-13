@@ -70,7 +70,8 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### K. "The group on screen" has two sources
 
-- Status: open
+- Status: fixed (partly)
+- Note: `goToPlace` with `newTab` (a place asked for in a tab of its own) still adds a second app tab; main keeps reading its kept pathname for `isGroupOnScreen`.
 - Where: [window-tabs.ts:203](/apps/studio/src/client/components/window/window-tabs.ts#L203), [tab-groups.ts:418](/apps/studio/src/client/components/window/tab-groups.ts#L418)
 - What: the router moves first and the app-tab model hears on `onResolved`; every group ask carries the model's `onScreen` while `groupUp()` reads the router. A link opened from group B's chat before B's route resolves lands in group A (plausible; the gap's length is unmeasured). The app-tab value still models a strip a window no longer has: seven unused methods, and `navigate` can add a hidden second tab that makes `close` close a tab instead of the window.
 

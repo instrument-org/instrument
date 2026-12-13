@@ -6,15 +6,10 @@ import {
   addTab,
   closeOtherTabs,
   closeTab,
-  closeTabsToRight,
-  duplicateTab,
   emptyTabsModel,
   insertTab,
   removeTab,
   reopenClosed,
-  reorderTabs,
-  selectAdjacent,
-  selectByIndex,
   selectOrAddTab,
   selectTab,
   setTabPathname,
@@ -152,41 +147,6 @@ describe("selection", () => {
     const start = model([tab({ id: id("a") })], id("a"));
     expect(selectTab(start, { id: id("ghost") })).toBe(start);
   });
-
-  it("selectByIndex uses tab order", () => {
-    const start = model([tab({ id: id("a") }), tab({ id: id("b") })], id("a"));
-    expect(selectByIndex(start, { index: 1 }).selectedId).toBe("b");
-  });
-
-  it("selectAdjacent wraps and no-ops on a single tab", () => {
-    const two = model([tab({ id: id("a") }), tab({ id: id("b") })], id("b"));
-    expect(selectAdjacent(two, { delta: 1 }).selectedId).toBe("a");
-    expect(selectAdjacent(two, { delta: -1 }).selectedId).toBe("a");
-    const one = model([tab({ id: id("a") })], id("a"));
-    expect(selectAdjacent(one, { delta: 1 })).toBe(one);
-  });
-});
-
-describe("reorderTabs", () => {
-  it("applies the requested order", () => {
-    const start = model([
-      tab({ id: id("a") }),
-      tab({ id: id("b") }),
-      tab({ id: id("c") }),
-    ]);
-    const next = reorderTabs(start, { ids: [id("c"), id("a"), id("b")] });
-    expect(next.tabs.map((t) => t.id)).toEqual(["c", "a", "b"]);
-  });
-
-  it("keeps a tab the order does not name, past the ones it does", () => {
-    const start = model([
-      tab({ id: id("a") }),
-      tab({ id: id("opened-since") }),
-      tab({ id: id("b") }),
-    ]);
-    const next = reorderTabs(start, { ids: [id("b"), id("a")] });
-    expect(next.tabs.map((t) => t.id)).toEqual(["b", "a", "opened-since"]);
-  });
 });
 
 describe("reopenClosed", () => {
@@ -275,57 +235,11 @@ describe("closing several", () => {
     return next.tabs.map((t) => t.id);
   };
 
-  it.each([
-    { close: closeOtherTabs, kept: ["c"], reopened: ["r0", "r1", "c", "r2"] },
-    {
-      close: closeTabsToRight,
-      kept: ["a", "b", "c"],
-      reopened: ["a", "b", "c", "r0"],
-    },
-  ])(
-    "$close.name keeps $kept, and reopening restores the order",
-    ({ close, kept, reopened }) => {
-      const closed = close(strip(), { id: id("c") });
-      expect(closed.tabs.map((t) => t.id)).toEqual(kept);
-      expect(closed.selectedId).toBe("c");
-      expect(reopenAll(closed)).toEqual(reopened);
-    },
-  );
-
-  it("no-ops with nothing to close", () => {
-    const start = strip();
-    expect(closeTabsToRight(start, { id: id("d") })).toBe(start);
-  });
-});
-
-describe("duplicateTab", () => {
-  it("puts a copy with the same history right of the tab, up", () => {
-    const history = { entries: ["/files", "/files?path=a"], index: 1 };
-    const start = model(
-      [
-        tab({ history, id: id("a"), pathname: "/files?path=a" }),
-        tab({ id: id("b") }),
-      ],
-      id("b"),
-    );
-    const next = duplicateTab(start, { id: id("a"), newId: id("copy") });
-    expect(next.tabs.map((t) => t.id)).toEqual(["a", "copy", "b"]);
-    expect(next.tabs[1]).toMatchObject({ history, pathname: "/files?path=a" });
-    expect(next.selectedId).toBe("copy");
-  });
-
-  it("puts a copy at a place of its own where one is given", () => {
-    const start = model(
-      [tab({ id: id("a"), pathname: "/files?path=a" })],
-      id("a"),
-    );
-    const next = duplicateTab(start, {
-      id: id("a"),
-      newId: id("copy"),
-      pathname: "/files?path=b",
-    });
-    expect(next.tabs[1]?.pathname).toBe("/files?path=b");
-    expect(next.tabs[1]?.history).toBeUndefined();
+  it("closeOtherTabs keeps the one, and reopening restores the order", () => {
+    const closed = closeOtherTabs(strip(), { id: id("c") });
+    expect(closed.tabs.map((t) => t.id)).toEqual(["c"]);
+    expect(closed.selectedId).toBe("c");
+    expect(reopenAll(closed)).toEqual(["r0", "r1", "c", "r2"]);
   });
 });
 

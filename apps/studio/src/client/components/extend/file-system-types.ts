@@ -43,6 +43,11 @@ export type FileSystemFileItem = {
    * often a different answer.
    */
   openedAt?: string;
+  /**
+   * How far along the thing is while it is still being made, 0 to 1 (a zip
+   * extracting into it). Its glyph shows a ring that fills as it goes.
+   */
+  progress?: number;
   size?: number;
   /** The title the file gives itself (a page's `<title>`), which the List leads with. */
   title?: string;
@@ -432,6 +437,11 @@ type FileSystemFolderItem = {
   parentPath?: string;
   /** Folder prefix, e.g. `"invoices/2026/"`. A trailing slash is added when missing. */
   path: string;
+  /**
+   * How far along the thing is while it is still being made, 0 to 1 (a zip
+   * extracting into it). Its glyph shows a ring that fills as it goes.
+   */
+  progress?: number;
   updatedAt?: string;
 };
 export type FileSystemIndex = {

@@ -8,6 +8,7 @@ import type { FileSystemFileItem } from "./file-system-types";
 import { mimeTypeForFile } from "./file-system-kinds";
 import { FileSystemFolderGlyph, FileTypeIcon } from "./file-system-icons";
 import { filePreviewUrls } from "./file-system-file-visual";
+import { WithProgressRing } from "./file-system-progress-ring";
 
 // Row thumbnails that did not load, so a row drawn again goes straight to the
 // file's type icon rather than trying the picture once per mount.
@@ -22,16 +23,23 @@ const loadedRowThumbnails = new Set<string>();
  * this size; a text document's thumbnail would be a smudge, and its type
  * says more.
  */
-export function FileSystemRowGlyph({
-  entry,
-}: {
-  entry:
-    | { glyphSrc?: string; kind: "folder" }
-    | (Pick<
-        FileSystemFileItem,
-        "contentType" | "previewImageUrl" | "previewImageUrls" | "previewIsIcon"
-      > & { kind: "file"; name: string });
-}) {
+export function FileSystemRowGlyph({ entry }: { entry: RowGlyphEntry }) {
+  return (
+    <WithProgressRing progress={entry.progress}>
+      <RowGlyphPicture entry={entry} />
+    </WithProgressRing>
+  );
+}
+
+type RowGlyphEntry = (
+  | { glyphSrc?: string; kind: "folder" }
+  | (Pick<
+      FileSystemFileItem,
+      "contentType" | "previewImageUrl" | "previewImageUrls" | "previewIsIcon"
+    > & { kind: "file"; name: string })
+) & { progress?: number };
+
+function RowGlyphPicture({ entry }: { entry: RowGlyphEntry }) {
   const [, setFailed] = React.useState(false);
   const [loadedSrc, setLoadedSrc] = React.useState<string>();
   const coverUrl =

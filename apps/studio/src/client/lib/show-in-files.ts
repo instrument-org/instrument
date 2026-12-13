@@ -67,6 +67,27 @@ export async function showInFolder(
   await revealInFileManager(hostPath);
 }
 
+/**
+ * Shows something just made in the folder it is in, selected, as the Finder
+ * leaves a thing it made: a folder too, which `showInFolder` would open.
+ * Outside the app window, the system's file manager selects it.
+ */
+export async function showSelectedInFolder(
+  hostPath: string,
+  { isFolder }: { isFolder: boolean },
+) {
+  if (hasFilesView()) {
+    const name = segmentsOf(hostPath).at(-1) ?? hostPath;
+    openTabInWindow?.(
+      folderHref(folderOf(hostPath), {
+        select: isFolder ? `${name}/` : name,
+      }),
+    );
+    return;
+  }
+  await revealInFileManager(hostPath);
+}
+
 /** Files at a folder, or at the folder a file is in with the file selected. */
 function filesHrefOf(hostPath: string, kind: "file" | "folder") {
   return kind === "folder"

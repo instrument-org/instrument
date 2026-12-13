@@ -10,6 +10,7 @@ import { fileKindLabel } from "./file-system-kinds";
 import { shownName } from "./file-system-index";
 import { FileSystemFolderGlyph, FileTypeIcon } from "./file-system-icons";
 import { FittedFileVisual } from "./file-system-file-visual";
+import { WithProgressRing } from "./file-system-progress-ring";
 import {
   BookmarkedMark,
   type FileSystemViewProps,
@@ -232,28 +233,30 @@ export function FileSystemListView({
           className="flex h-10 w-8 shrink-0 items-center justify-center"
           data-file-system-glyph=""
         >
-          {entry.kind === "folder" ? (
-            <FileSystemFolderGlyph
-              className="h-7 w-auto drop-shadow-xs"
-              src={entry.glyphSrc}
-            />
-          ) : (
-            <FittedFileVisual
-              box={{ height: 2.375, width: 2 }}
-              className="rounded-xs shadow-xs"
-              file={entry}
-              // A blank page with its corner turned down, so it reads as a
-              // file with nothing to show rather than a picture still on
-              // the way; the line under the title already says what kind
-              // of file it is.
-              generic={
-                <div className="relative size-full bg-card [clip-path:polygon(0_0,calc(100%_-_0.5rem)_0,100%_0.5rem,100%_100%,0_100%)]">
-                  <div className="absolute top-0 right-0 size-2 bg-linear-to-bl from-transparent from-50% to-foreground/14 to-50%" />
-                </div>
-              }
-              pageClassName="w-7.5"
-            />
-          )}
+          <WithProgressRing progress={entry.progress}>
+            {entry.kind === "folder" ? (
+              <FileSystemFolderGlyph
+                className="h-7 w-auto drop-shadow-xs"
+                src={entry.glyphSrc}
+              />
+            ) : (
+              <FittedFileVisual
+                box={{ height: 2.375, width: 2 }}
+                className="rounded-xs shadow-xs"
+                file={entry}
+                // A blank page with its corner turned down, so it reads as a
+                // file with nothing to show rather than a picture still on
+                // the way; the line under the title already says what kind
+                // of file it is.
+                generic={
+                  <div className="relative size-full bg-card [clip-path:polygon(0_0,calc(100%_-_0.5rem)_0,100%_0.5rem,100%_100%,0_100%)]">
+                    <div className="absolute top-0 right-0 size-2 bg-linear-to-bl from-transparent from-50% to-foreground/14 to-50%" />
+                  </div>
+                }
+                pageClassName="w-7.5"
+              />
+            )}
+          </WithProgressRing>
         </span>
         {entry.kind === "folder" ? (
           // A folder has no title of its own and no kind worth a line, so

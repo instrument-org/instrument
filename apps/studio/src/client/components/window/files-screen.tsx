@@ -1,3 +1,4 @@
+import { isZipName, zipOpensInPlace } from "@/client/lib/extract-zip";
 import { hostGroupOf } from "@/shared/kept-state";
 import { type FileTab } from "@/client/atoms/window";
 import { FileViewer } from "@/client/components/file-viewer";
@@ -152,6 +153,12 @@ export function FilesScreen({
   // in a tab of its own: in a group, beside this tab as a click in a chat
   // opens what it names (`openBesideChat`).
   const openFile = (tab: FileTab) => {
+    // A zip opens like a folder, in this tab, where the system's file
+    // manager opens one that way (`zipOpensInPlace`).
+    if (isZipName(tab.name) && zipOpensInPlace()) {
+      showFile(tab.hostPath);
+      return;
+    }
     openScreen(
       fileHref(tab.hostPath),
       groupTab

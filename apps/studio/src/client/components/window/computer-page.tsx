@@ -1,3 +1,4 @@
+import { isZipName, zipOpensInPlace } from "@/client/lib/extract-zip";
 import {
   computerColumnWidthAtom,
   computerHiddenFilesAtom,
@@ -87,6 +88,7 @@ import { useFolderPaste } from "./use-folder-paste";
 import { useFolderPreview } from "./use-folder-preview";
 import { useFolderSearch } from "./use-folder-search";
 import { useOpenItems } from "./use-open-items";
+import { isExtractingItem, useZipExtractions } from "./use-zip-extractions";
 import { usePlacesSidebar } from "./use-places-sidebar";
 import { useRootNotFound } from "./use-root-not-found";
 import {
@@ -630,6 +632,14 @@ export function ComputerPage({
     openSeveral,
     opensOutside,
   } = useOpenItems({ onOpenFile, packagePaths });
+  const zipExtractions = useZipExtractions({
+    focusBrowser,
+    items,
+    onOpenFile,
+    reread,
+    selectedPath,
+    setSelectedPath,
+  });
   const {
     folderWidth,
     hasPreviewSpace,
@@ -958,7 +968,11 @@ export function ComputerPage({
                             isBookmarked: (item: FileSystemItem) =>
                               keptPaths.has(hostPathOfItem(item)),
                           })}
-                      items={titledItems}
+                      items={
+                        zipExtractions.extractingRows.length === 0
+                          ? titledItems
+                          : [...titledItems, ...zipExtractions.extractingRows]
+                      }
                       // A new root is a new browser; a step under the same root
                       // is handed to the one on screen.
                       key={root}
@@ -998,7 +1012,22 @@ export function ComputerPage({
                       // out of the panel the user is looking at.
                       moveFocusWithSelection={!quickLookOpen}
                       onColumnWidthChange={setColumnWidth}
-                      onFileOpen={openFile}
+                      onFileOpen={(file) => {
+                        if (isExtractingItem(file)) {
+                          return;
+                        }
+                        // A zip extracts beside itself, as the system's file
+                        // manager does it, where that is what a double-click
+                        // does there.
+                        if (
+                          isZipName(file.name ?? file.path) &&
+                          !zipOpensInPlace()
+                        ) {
+                          void zipExtractions.extract(file);
+                          return;
+                        }
+                        openFile(file);
+                      }}
                       onOpenSeveral={(several) => {
                         openSeveral(several);
                       }}

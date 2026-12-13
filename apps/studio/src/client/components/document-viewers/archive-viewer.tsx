@@ -3,7 +3,10 @@ import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
-import { cn, isMacOS } from "@/client/lib/utils";
+import { extractZip } from "@/client/lib/extract-zip";
+import { showSelectedInFolder } from "@/client/lib/show-in-files";
+import { cn } from "@/client/lib/utils";
+import { rpcClient } from "@/client/rpc/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -41,8 +44,8 @@ const INDENT = 16;
  * reached wherever it sits, with its folders dimmed beside its name.
  *
  * Nothing here is clickable past a folder's disclosure. Reading a member means
- * inflating it, which is the system's archive tool's job, and Extract hands the
- * file to it.
+ * inflating it, which the computer's own extractor does when Extract unpacks
+ * the archive beside itself.
  */
 export function ArchiveViewer({ file }: { file: ViewerFile }) {
   const [query, setQuery] = useState("");
@@ -60,6 +63,9 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
     retry: false,
   });
 
+  // The system extractors cannot ask for a password, so a zip with any
+  // member locked by one is extracted by the computer's own archive tool.
+  const isEncrypted = entries?.some((entry) => entry.encrypted) ?? false;
   const root = useMemo(
     () => archiveTree(meaningfulEntries(entries ?? [])),
     [entries],
@@ -133,10 +139,10 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
           {/* Sizes are what the archive says about itself, which is exactly
               what a compression bomb overstates, so the total is labeled as a
               claim rather than presented as a measurement. */}
-          {` · ${formatByteSize(root.size)} unpacked`}
+          {` · ${formatByteSize(root.size)} uncompressed`}
         </ViewerCount>
         <ViewerToolbarSpacer />
-        <ExtractButton file={file} />
+        <ExtractButton encrypted={isEncrypted} file={file} />
         <ViewerFindControl
           activeMatch={activeIndex}
           matchCount={isFinding ? rows.length : 0}
@@ -154,6 +160,11 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
         />
       </ViewerToolbar>
 
+      {isEncrypted ? (
+        <p className="border-b px-3 py-2 text-sm text-muted-foreground">
+          This archive is password-protected.
+        </p>
+      ) : null}
       <div
         className="min-h-0 flex-1 overflow-auto scroll-fade-y py-1"
         ref={scrollRef}
@@ -255,24 +266,63 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
 }
 
 /**
- * Unpacking belongs to the computer's own archive tool, which on a Mac is
- * Archive Utility: opened on a zip, it unpacks beside it without a window, so
- * the button says what that does. Elsewhere the default app is a browser of
- * the archive with its own Extract, and the button names it.
+ * Extracts the zip beside itself, in the app, and shows what it made
+ * selected in Files. A password-protected zip goes to the computer's own
+ * archive tool instead, which can ask for the password, and the button names
+ * that app.
  */
-function ExtractButton({ file }: { file: ViewerFile }) {
+function ExtractButton({
+  encrypted,
+  file,
+}: {
+  encrypted: boolean;
+  file: ViewerFile;
+}) {
   const control = useFileOpenControl(file, { loadCandidates: false });
-  if (!control.showOpen) {
-    return null;
+  const { data: extractions = [] } = useQuery(
+    rpcClient.files.live.extractions.experimental_liveOptions(),
+  );
+  const [isAsked, setIsAsked] = useState(false);
+  if (encrypted) {
+    return control.showOpen ? (
+      <button
+        className={cn(TOOLBAR_OUTLINED_BUTTON_CLASSNAME, "min-w-0")}
+        onClick={control.open}
+        type="button"
+      >
+        <span className="truncate">{control.openLabel}</span>
+      </button>
+    ) : null;
   }
-  const label = isMacOS() ? "Extract" : control.openLabel;
+  const running = extractions.find(
+    (extraction) => extraction.archive === file.hostPath,
+  );
+  const isExtracting = isAsked || running !== undefined;
+  const percent =
+    running && running.total > 0
+      ? Math.floor((running.written / running.total) * 100)
+      : undefined;
   return (
     <button
       className={cn(TOOLBAR_OUTLINED_BUTTON_CLASSNAME, "min-w-0")}
-      onClick={control.open}
+      disabled={isExtracting}
+      onClick={async () => {
+        setIsAsked(true);
+        const made = await extractZip(file.hostPath);
+        setIsAsked(false);
+        if (made && made !== "encrypted") {
+          await showSelectedInFolder(made.path, { isFolder: made.isFolder });
+        }
+      }}
       type="button"
     >
-      <span className="truncate">{label}</span>
+      <span className="truncate">
+        {isExtracting
+          ? percent === undefined
+            ? "Extracting…"
+            : `Extracting… ${percent}%`
+          : "Extract"}
+      </span>
     </button>
   );
 }

@@ -8,6 +8,7 @@ import type { FileSystemEntry } from "./file-system-types";
 import { shownName } from "./file-system-index";
 import { FileSystemFolderGlyph } from "./file-system-icons";
 import { FittedFileVisual } from "./file-system-file-visual";
+import { WithProgressRing } from "./file-system-progress-ring";
 import {
   BookmarkedMark,
   type FileSystemViewProps,
@@ -245,21 +246,23 @@ export function FileSystemIconsView({
           entry.path === menuTargetPath && "ring-2 ring-brand-500",
         )}
       >
-        {entry.kind === "folder" ? (
-          <FileSystemFolderGlyph
-            className="h-13 w-auto drop-shadow-sm"
-            src={entry.glyphSrc}
-          />
-        ) : (
-          <FittedFileVisual
-            // The glyph box: as tall as it is, and as wide as a
-            // landscape thumbnail is let fill it.
-            box={{ height: 4, width: 4.75 }}
-            className="rounded-sm shadow-xs"
-            file={entry}
-            pageClassName="w-12"
-          />
-        )}
+        <WithProgressRing progress={entry.progress}>
+          {entry.kind === "folder" ? (
+            <FileSystemFolderGlyph
+              className="h-13 w-auto drop-shadow-sm"
+              src={entry.glyphSrc}
+            />
+          ) : (
+            <FittedFileVisual
+              // The glyph box: as tall as it is, and as wide as a
+              // landscape thumbnail is let fill it.
+              box={{ height: 4, width: 4.75 }}
+              className="rounded-sm shadow-xs"
+              file={entry}
+              pageClassName="w-12"
+            />
+          )}
+        </WithProgressRing>
       </span>
     );
     if (entry.path === renamingPath) {

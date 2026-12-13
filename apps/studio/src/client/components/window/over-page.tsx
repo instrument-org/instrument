@@ -16,12 +16,15 @@ import { createPortal } from "react-dom";
 export function OverPage({
   children,
   target,
+  waitsForPage = false,
 }: {
   children: ReactNode;
   target: BrowserTargetId;
+  /** Draws nothing until the guest is ready, for a page drawn inside a screen, where `children` in place would cover the whole screen. */
+  waitsForPage?: boolean;
 }) {
   const host = useSyncExternalStore(subscribeAttachedTargets, () =>
     overPageOf(target),
   );
-  return host ? createPortal(children, host) : children;
+  return host ? createPortal(children, host) : waitsForPage ? null : children;
 }

@@ -23,6 +23,7 @@ import { createContext, use, useState } from "react";
 
 import { useChatTasks } from "../window/child-tasks-query";
 import { useGroupTab } from "../window/group-tab";
+import { tabIdOfPage } from "../window/hosted-page";
 import { tasksOfHref } from "../window/tab-location";
 import { useWindowTabs } from "../window/window-tabs";
 import { type CommandFacts, type TaskCardFacts } from "./surface";
@@ -283,7 +284,8 @@ export function useIsCardAway(
     .find((step) => step.shows?.kind === "page");
   return isPageCardAway({
     beside: windowTabs.besideOf(groupTab.id)?.id,
-    driven: tab && { at, id: tab.id },
+    // A file tab's page is up beside it as the file tab.
+    driven: tab && { at, id: tabIdOfPage(tab) },
     since: Math.max(latest.at, first?.metadata.createdAt.getTime() ?? 0),
   });
 }
@@ -309,6 +311,7 @@ export function useDrivenPage(sessionId: StoreId.Session | undefined):
   | {
       favicon?: string;
       loadStage?: LoadStage;
+      /** The tab it is drawn in, which showing it brings up. */
       tabId: string;
       title?: string;
       url?: string;
@@ -321,7 +324,7 @@ export function useDrivenPage(sessionId: StoreId.Session | undefined):
     tab && {
       ...(tab.favicon && { favicon: tab.favicon }),
       ...(nav.url !== null && { loadStage: nav.loadStage }),
-      tabId: tab.id,
+      tabId: tabIdOfPage(tab),
       ...(tab.title && { title: tab.title }),
       ...(url && { url }),
     }

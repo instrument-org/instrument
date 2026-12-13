@@ -23,9 +23,11 @@ import { atom, useAtom, useSetAtom } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { type WindowTab } from "@/client/atoms/window";
 
+import { pageIdOfTab } from "./hosted-page";
 import { OverPage } from "./over-page";
 import { usePageWait } from "./page-wait";
 import { agentIdOf } from "./tab-history";
+import { useWindowTabs } from "./window-tabs";
 
 /**
  * The overlay's box: the page's, in `OverPage`, with the page's corners, which
@@ -93,17 +95,25 @@ export function PageAgentOverlay({
   askingChat: ChatId | undefined;
   /** Whether the page's side has the keyboard: the person is in the page, where the waiting glow steps aside. */
   hasKeyboard: boolean;
-  /** The page's tab: its own id is the page's, and agents name it by its agent id. */
+  /** The tab up: a page tab, or a file tab whose viewer draws its page (`pageIdOfTab`). Agents name it by its agent id. */
   tab: WindowTab;
 }) {
-  const target = browserTargetOf(tab.id);
+  const { allTabs } = useWindowTabs();
+  const pageId = pageIdOfTab(allTabs, tab);
+  const target = pageId === undefined ? undefined : browserTargetOf(pageId);
   // The chat whose running turn used the page, which Take over stops.
-  const usingChat = useTargetsAgentActivity([target]).get(target);
+  const activity = useTargetsAgentActivity(target ? [target] : []);
+  const usingChat = target === undefined ? undefined : activity.get(target);
   const tabId = agentIdOf(tab);
   const isWaiting = usePageWait(askingChat ?? usingChat, tabId) !== undefined;
+  // A file tab's page is drawn inside its screen.
+  const waitsForPage = tab.kind !== "page";
+  if (target === undefined) {
+    return null;
+  }
   if (isWaiting) {
     return (
-      <OverPage target={target}>
+      <OverPage target={target} waitsForPage={waitsForPage}>
         {/* The fade is the box's, since the glow's own opacity breathes. */}
         <div
           className={cn(
@@ -119,7 +129,7 @@ export function PageAgentOverlay({
     );
   }
   return usingChat === undefined ? null : (
-    <OverPage target={target}>
+    <OverPage target={target} waitsForPage={waitsForPage}>
       <UsingOverlay target={target} usingChat={usingChat} />
     </OverPage>
   );

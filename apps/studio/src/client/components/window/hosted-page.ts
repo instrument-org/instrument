@@ -638,6 +638,27 @@ export function agentPageOfTab(
 }
 
 /**
+ * The page a tab draws, by its id: a page tab's own, or the page a file
+ * tab's viewer draws ({@link agentPageOfTab}). Nothing for any other screen,
+ * or a file tab whose page is not open yet.
+ */
+export function pageIdOfTab(
+  tabs: readonly WindowTab[],
+  tab: WindowTab,
+): string | undefined {
+  const page = agentPageOfTab(tabs, tab);
+  return page !== undefined && "id" in page ? page.id : undefined;
+}
+
+/**
+ * The id of the tab a page is drawn in, which the person sees it as: the
+ * file tab whose viewer draws it, else the page's own.
+ */
+export function tabIdOfPage(page: Pick<WindowTab, "group" | "id">): string {
+  return ownerOfHostGroup(page.group) ?? page.id;
+}
+
+/**
  * Where a file tab's page going to `url` takes the tab when no viewer of the
  * tab is drawn to take the step itself (`useHostedPageNavigation`): a tab
  * behind another, whose page an agent drives. Only a move to another file or

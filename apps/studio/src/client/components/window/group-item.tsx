@@ -60,7 +60,11 @@ import {
 } from "./file-versions";
 import { type GroupTab, GroupTabContext } from "./group-tab";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
-import { liveFileAddress, liveHostedFileAddress } from "./hosted-page";
+import {
+  liveFileAddress,
+  liveHostedFileAddress,
+  pageIdOfTab,
+} from "./hosted-page";
 import { KeptScrolls } from "./kept-scrolls";
 import { LinkSurface } from "./link-surface";
 import { isKeptScreen, keptScreensAtom, withScreenUp } from "./kept-screens";
@@ -163,6 +167,10 @@ export function GroupItem({
   // The chat that may wait on the person in the page: the one whose agent
   // opened it, else the chat up in its group.
   const chatId = up.openedBy ?? windowTabs.chatUpIn(group);
+  // A file tab whose viewer draws a page, which says what the agent does there
+  // as a page tab does.
+  const drawsPage =
+    up.kind === "screen" && pageIdOfTab(windowTabs.allTabs, up) !== undefined;
   const page = targetId ? getGuest(targetId) : null;
   const screenKind =
     up.kind === "screen" ? matchScreen(up.href).kind : undefined;
@@ -645,10 +653,19 @@ export function GroupItem({
               </>,
             )}
             {sidePanel}
+            {drawsPage &&
+              ofThisTab(<PageWaitBanner askingChat={chatId} tab={up} />)}
           </>
         )
       }
     >
+      {drawsPage && (
+        <PageAgentOverlay
+          askingChat={chatId}
+          hasKeyboard={hasKeyboard}
+          tab={up}
+        />
+      )}
       <GroupTabContext key={up.id} value={groupTab}>
         {/* A plain link no part of the screen answers is followed as the
             window's surface follows one, asked from this tab. */}

@@ -34,6 +34,7 @@ import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
 import { useDeleteChat } from "./delete-chat";
 import { useTabPictures } from "./hover-pictures";
 import { useFileTabTitles } from "./file-tab-titles";
+import { pageIdOfTab } from "./hosted-page";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
 import {
   MediaMarkIcon,
@@ -54,7 +55,7 @@ import { useTabActionsFor } from "./tab-actions";
 import { chatOfTab, draftOfTab } from "./tab-model";
 import { TabMenuAtPoint, TabMenuItems } from "./tab-menu-items";
 import { type StripTab, TabStrip } from "./tab-strip";
-import { useChatsUpIn } from "./window-tabs";
+import { useChatsUpIn, useWindowTabs } from "./window-tabs";
 import { isOnEmptySpace, WindowSpaceMenu } from "./window-space-menu";
 
 /** A tab as the strip orders it. */
@@ -144,11 +145,14 @@ export function PaneTabs({
   const media = usePageMedia();
   const pictures = useTabPictures(tabs);
   const { data: chats } = useQuery(chatListOptions());
+  // The page each tab draws, a file tab's included (`pageIdOfTab`).
+  const { allTabs } = useWindowTabs();
+  const pageIds = tabs.map((tab) => pageIdOfTab(allTabs, tab));
   const driven = useTargetsAgentActivity(
     // A bookmark held over the strip stands in as a page with no browser
     // view of its own, under an id that is no tab's.
-    tabs.flatMap((tab) => {
-      const target = tab.kind === "page" ? parseBrowserTargetId(tab.id) : null;
+    pageIds.flatMap((id) => {
+      const target = id === undefined ? null : parseBrowserTargetId(id);
       return target ? [target] : [];
     }),
   );
@@ -165,8 +169,8 @@ export function PaneTabs({
   // The pages a chat waits on the person in, asked of the chat the page's
   // banner asks: the one whose agent opened it, else the chat up in its group.
   const waiting = usePageWaits(
-    tabs.flatMap((tab) => {
-      if (tab.kind !== "page") {
+    tabs.flatMap((tab, index) => {
+      if (pageIds[index] === undefined) {
         return [];
       }
       const chat =
@@ -352,8 +356,7 @@ export function PaneTabs({
       icon,
       // A page waiting on the person is not at work: its bubble glints instead.
       isWorking:
-        !isWaiting &&
-        (isScreenWorking || (tab.kind === "page" && drivenIds.has(tab.id))),
+        !isWaiting && (isScreenWorking || drivenIds.has(pageIds[index] ?? "")),
       key: named.key,
       title: short.get(named.key) ?? named.title,
       ...(tooltip || picture !== undefined

@@ -9,6 +9,7 @@ import {
   keepsHostedPage,
   pageFileOfTab,
   strandedHostedPages,
+  tabIdOfPage,
   undrawnHostedStep,
   useHostedPage,
 } from "./hosted-page";
@@ -203,6 +204,16 @@ describe("agentPageOfTab", () => {
     ],
   ])("names %s", (_case, tabs, tab, page) => {
     expect(agentPageOfTab([...tabs, tab], tab)).toEqual(page);
+  });
+});
+
+describe("tabIdOfPage", () => {
+  // What a chat's card and the tab strip compare with the tabs on screen.
+  it.each([
+    ["a file tab's page as the file tab", pageOfFiles, "files"],
+    ["a page tab as itself", { ...pageOfFiles, group: GROUP }, PAGE_ID],
+  ])("names %s", (_case, page, tab) => {
+    expect(tabIdOfPage(page)).toBe(tab);
   });
 });
 

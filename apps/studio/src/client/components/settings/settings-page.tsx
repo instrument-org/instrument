@@ -257,7 +257,7 @@ export function SettingsPage({
 
   return (
     <div
-      className="relative flex h-full min-h-0 bg-background"
+      className="relative flex h-full min-h-0 border-t border-foreground/7 bg-background"
       data-find-surface
       ref={(element) => {
         frameRef.current = element;

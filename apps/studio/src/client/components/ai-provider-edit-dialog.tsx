@@ -193,7 +193,7 @@ export function AIProviderEditDialog({
             )}
             {errorMessage && (
               <Alert variant="destructive">
-                <WarningCircleIcon />
+                <WarningCircleIcon weight="fill" />
                 <AlertDescription>{errorMessage}</AlertDescription>
               </Alert>
             )}

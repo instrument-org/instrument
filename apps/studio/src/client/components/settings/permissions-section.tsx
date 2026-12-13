@@ -924,7 +924,7 @@ function SandboxOffWarning({
   const copy = SANDBOX_OFF_COPY[allowed ? "allowed" : "refused"];
   return (
     <Alert variant="warning">
-      <ShieldWarningIcon />
+      <ShieldWarningIcon weight="fill" />
       <AlertTitle className="line-clamp-none">{copy.title}</AlertTitle>
       <AlertDescription>
         <p>{SANDBOX_OFF_REASONS[off]}</p>

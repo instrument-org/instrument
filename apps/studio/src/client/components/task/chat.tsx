@@ -116,7 +116,8 @@ import {
   TRANSCRIPT_PREVIOUS_TURN_PEEK,
   TranscriptScrollContext,
 } from "../transcript-scroll-context";
-import { Alert, AlertDescription } from "../ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
+import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { Button } from "../ui/button";
 import {
   MessageScroller,
@@ -1648,10 +1649,9 @@ export function ChatConversation({
                     </div>
                   ) : messageError ? (
                     <Alert className="mt-4" variant="warning">
+                      <WarningIcon weight="fill" />
+                      <AlertTitle>Couldn’t load the messages</AlertTitle>
                       <AlertDescription className="flex flex-col gap-4">
-                        <div className="font-semibold">
-                          Couldn’t load the messages
-                        </div>
                         <DeveloperCause cause={messageError} />
                         <div className="flex gap-2">
                           <Button onClick={() => refetch()}>Try again</Button>

@@ -243,9 +243,9 @@ export function Transcript({
         {pausedAtMaxSteps && onContinue && (
           <MessageScrollerItem key="continue">
             <Alert className="mt-4" variant="warning">
-              <WarningIcon />
+              <WarningIcon weight="fill" />
               <AlertDescription className="flex flex-col gap-3">
-                <div className="text-xs">
+                <div>
                   Instrument paused after working on its own for a while.
                 </div>
                 <Button onClick={onContinue} size="sm" variant="secondary">

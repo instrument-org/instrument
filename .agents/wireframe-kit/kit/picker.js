@@ -95,6 +95,6 @@ const pickerNoProvider = () => `
   <div class="flex flex-col items-center gap-3 px-8 py-8 text-center">
     <div class="flex items-center gap-1.5">${brand("instrumentglyph", "size-7")}${brand("openai", "size-7")}${brand("claude", "size-7")}</div>
     <p class="text-base font-medium">No AI provider yet</p>
-    <p class="text-sm text-muted-foreground">Log in to Instrument for a free trial, or use the ChatGPT, Claude or Grok plan you already pay for.</p>
+    <p class="text-sm text-muted-foreground">Log in to Instrument for a free trial, or bring your own paid ChatGPT, Claude or Grok subscription.</p>
     ${button("Add a provider", { tone: "brand", icon: "plus" })}
   </div>`;

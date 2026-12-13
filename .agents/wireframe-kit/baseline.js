@@ -420,7 +420,7 @@ const states = [
   },
   {
     title: "Settings providers",
-    note: "AI providers leads with Instrument, then the AI subscriptions someone may already pay for. Drawn from providers-section.tsx; no snapshot state reaches it.",
+    note: "AI providers leads with Instrument, then the paid AI subscriptions someone brings. Drawn from providers-section.tsx; no snapshot state reaches it.",
     body: appWindow({ sidebar: sidebar({ groups: [{ title: "Settings", line: "AI providers", tab: { title: "Settings", icon: `<i class="ph ph-gear text-[15px]"></i>` } }, GROUPS[0]], up: 0 }), body: settingsSide({ on: "AI providers", body: settingsProviders() }) }),
   },
   {
@@ -535,7 +535,7 @@ const states = [
   },
   {
     title: "Setup sign-in",
-    note: "Which AI: Google for an Instrument plan with the server's trial, a subscription someone already pays for, or a key.",
+    note: "Which AI: Google for an Instrument plan with the server's trial, bring your own paid AI subscription, or a key.",
     ...SETUP,
     body: setupChooseAI(),
   },

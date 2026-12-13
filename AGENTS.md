@@ -49,6 +49,8 @@ In this order:
 - **Name a concept as familiar software does**: tab, window, tab group, chat, folder, page, with that convention's shortcut (⌘T a tab, ⌘N a window). Never coin a noun people haven't met in software.
 - **Put warmth in a word**: "Thanks!", "Please check your edits", "enjoy".
 
+A ChatGPT, Claude or Grok subscription someone uses in Instrument is their own paid AI subscription, which they bring: “Bring your own paid AI subscription”, “your own paid ChatGPT, Claude or Grok subscription”. Never “a plan you already pay for”, in app copy, agent text, wireframes or comments.
+
 App copy writes curly apostrophes and quotes: Couldn’t, “Notes”. The `studio/curly-apostrophes` lint rule fixes a straight apostrophe in `src/client`.
 
 An email from a person on the team is the other voice: "Hi Sam", "we", contractions, whole sentences the way you'd talk.

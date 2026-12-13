@@ -94,7 +94,7 @@ const setupWelcomeBack = () =>
       cls: "pt-26.5",
       hero: `<div class="mb-4">${brandMark("size-24")}</div>`,
       title: "Welcome to the new Instrument",
-      sub: "Thanks for testing it. Your chats and files are right where you left them. Instrument now has its own plans, and it still works with the ChatGPT, Claude or Grok plan you pay for.",
+      sub: "Thanks for testing it. Your chats and files are right where you left them. Instrument now has its own plans, and it still works with your own paid ChatGPT, Claude or Grok subscription.",
       body: `<div class="mt-8">${setupButton("Get started", { tone: "brand", w: "" })}</div>`,
     }),
   });

@@ -527,7 +527,6 @@ export function ComputerPage({
     current,
     homePath,
     isRecents,
-    onScreen,
     root,
     settled,
     view,

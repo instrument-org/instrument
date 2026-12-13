@@ -43,7 +43,6 @@ export function useFolderLook({
   current,
   homePath,
   isRecents,
-  onScreen,
   root,
   settled,
   view,
@@ -51,7 +50,6 @@ export function useFolderLook({
   current: string;
   homePath: string;
   isRecents: boolean;
-  onScreen: string;
   root: string;
   settled: boolean;
   view: FileSystemView;
@@ -66,10 +64,11 @@ export function useFolderLook({
   // and one never set is by name, except Downloads, newest first; the recents
   // are a list of their own and open newest first.
   const folderKeyOf = (prefix: string) => folderViewKey(root, prefix, homePath);
-  // The folder whose look is shown and kept. In the columns that is the last
-  // column's folder, which is where leaving the columns goes, so switching
-  // the layout keeps the same folder's order and grouping.
-  const lookKey = folderKeyOf(view === "columns" ? onScreen : current);
+  // The folder whose look is shown and kept. The columns draw every column in
+  // one order and grouping, as the Finder's do, so theirs is the first
+  // column's folder, which stays put while a folder deeper in them is
+  // selected; leaving the columns shows the last column's folder in its own.
+  const lookKey = folderKeyOf(current);
   const downloadsKey = homePath ? joinHostPath(homePath, "Downloads") : null;
   const sortOf = (key: string) =>
     folderViews[key]?.sort ??

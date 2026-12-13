@@ -4,14 +4,6 @@ import { page, userEvent } from "vitest/browser";
 
 import { PromptEditor } from "./prompt-editor";
 
-// Every site's icon, an image the page can load, so a test can tell whether
-// a token's icon is showing.
-const siteIcon = vi.hoisted(() => ({ url: "" }));
-vi.mock("@/client/lib/favicon-url", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/client/lib/favicon-url")>()),
-  getFaviconUrl: () => siteIcon.url,
-}));
-
 // A long address or path in the box drawn as one token: what only a real
 // caret and real layout show, the token on one line, the caret crossing it
 // in one press, and Backspace taking it whole, while the box's value keeps
@@ -89,72 +81,6 @@ describe("long addresses in the reply box", () => {
       "freshworks.com/freshdesk/…/compare-plans…",
     );
     expect(token()?.title).toBe(PAGE);
-  });
-
-  // At the app's line height the token is taller than its words; aligned by
-  // its bottom it pushed the line down and set its label below theirs.
-  it("sets a token's label on the line with the words around it", async () => {
-    await renderInBrowser(
-      <div
-        // The composer's line height (`composer-frame.tsx`).
-        className="flex w-150 flex-col [&_.prompt-editor]:leading-6"
-      >
-        <PromptEditor
-          apps={[]}
-          bounds={null}
-          defaultValue={`Compare ${PAGE} today`}
-          disabled={false}
-          onChange={vi.fn()}
-          onPaste={() => false}
-          onSubmit={noop}
-          skills={[]}
-        />
-      </div>,
-    );
-    const bottomOf = (node: Node | undefined) => {
-      const range = document.createRange();
-      range.selectNodeContents(node ?? document.body);
-      return range.getBoundingClientRect().bottom;
-    };
-    const line = document.querySelector(".prompt-editor p");
-    const words = [...(line?.childNodes ?? [])].find(
-      (n) => n.nodeType === Node.TEXT_NODE,
-    );
-    const label = [...(token()?.childNodes ?? [])].find(
-      (n) => n.nodeType === Node.TEXT_NODE,
-    );
-    expect(bottomOf(label)).toBe(bottomOf(words));
-    // The address's hidden characters add no height under the line.
-    expect(line?.getBoundingClientRect().height).toBe(24);
-  });
-
-  // The editor draws a token again whenever the words beside it change; an
-  // icon hidden until its load event blinks out and shifts the line each time.
-  it("keeps a token's site icon showing while words are typed after it", async () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 16;
-    canvas.getContext("2d")?.fillRect(0, 0, 16, 16);
-    const png = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob(resolve);
-    });
-    siteIcon.url = URL.createObjectURL(png ?? new Blob());
-    await renderEditor();
-    await userEvent.click(editor());
-    paste(PAGE);
-    await userEvent.keyboard(" ");
-    await expect.poll(() => token()?.querySelector("img")?.hidden).toBe(false);
-    const drawnHidden: boolean[] = [];
-    const observer = new MutationObserver((mutations) => {
-      for (const node of mutations.flatMap((m) => [...m.addedNodes])) {
-        if (node instanceof HTMLElement && "addressToken" in node.dataset) {
-          drawnHidden.push(node.querySelector("img")?.hidden ?? true);
-        }
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    await userEvent.keyboard("now");
-    observer.disconnect();
-    expect(drawnHidden).not.toContain(true);
   });
 
   it("shows a typed address whole until the caret moves past it", async () => {

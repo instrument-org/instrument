@@ -104,7 +104,6 @@ export function ComposerFrame({
         // A card of its own, its corners matching the panes it sits beside,
         // and selectable in hosts that are not.
         "rounded-[18px] bg-card shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_-4px_rgb(0_0_0/0.08)] ring-1 ring-black/6 select-text dark:ring-white/8",
-        "[&_.prompt-editor]:min-h-12 [&_.prompt-editor]:text-[14px] [&_.prompt-editor]:leading-6",
       )}
       data-slot="composer-frame"
       ref={ref}

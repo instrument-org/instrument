@@ -31,11 +31,12 @@ const PATH_ICON_CLASS_NAME =
   "inline-block size-3 align-[-1px] text-muted-foreground";
 
 /**
- * A quote beside a path, there to edit and to send but taking no room. Text
- * of no size rather than no text, so the caret still has a place on each side
- * of it and what is typed there lands where it reads.
+ * A quote beside a path, there to edit and to send but taking no room, the
+ * line's height included. Text of no size rather than no text, so the caret
+ * still has a place on each side of it and what is typed there lands where it
+ * reads.
  */
-const PATH_QUOTE_CLASS_NAME = "text-[0px]";
+const PATH_QUOTE_CLASS_NAME = "text-[0px] leading-0";
 
 // What a token stands as in a paragraph's text, one position wide like the
 // token itself, so an offset in the text is an offset in the paragraph.

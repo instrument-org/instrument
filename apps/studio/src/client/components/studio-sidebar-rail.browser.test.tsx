@@ -2,9 +2,10 @@ import { StudioSidebarRail } from "@/client/components/studio-sidebar-rail";
 import { heldThroughSlides } from "@/client/lib/page-width-hold";
 import { renderInBrowser } from "@/tests/render-browser";
 import { atom } from "jotai";
+import { MotionGlobalConfig } from "motion/react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 
 const WIDTH = 176;
 const BOUNDS = { initial: WIDTH, max: 360, min: 140 };
@@ -449,10 +450,22 @@ it("moves a page held inside another to where both slides leave it", async () =>
   if (!(inner instanceof HTMLElement)) {
     throw new TypeError("no page");
   }
-  await screen.getByRole("button", { name: "Close places" }).click();
-  await nextFrame();
+  const places = screen.getByRole("button", { name: "Close places" }).element();
+  const sidebar = screen
+    .getByRole("button", { name: "Close sidebar" })
+    .element();
+  onTestFinished(() => {
+    MotionGlobalConfig.useManualTiming = false;
+  });
+  MotionGlobalConfig.useManualTiming = true;
+  flushSync(() => {
+    places.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
   expect(inner.style.width).toBe(`${600 - WIDTH}px`);
-  await screen.getByRole("button", { name: "Close sidebar" }).click();
-  await nextFrame();
+  flushSync(() => {
+    sidebar.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
   expect(inner.style.width).toBe("600px");
+  MotionGlobalConfig.useManualTiming = false;
+  await expect.poll(() => inner.style.width).toBe("");
 });

@@ -4,7 +4,8 @@ import { renderAppWindow } from "@/tests/app-window";
 import { StoreId } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 import { MotionGlobalConfig } from "motion/react";
-import { afterEach, expect, it } from "vitest";
+import { flushSync } from "react-dom";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 
 import { runWindowCommand } from "./use-window-commands";
 import { WINDOW_CARD_GAP } from "./window-frame";
@@ -116,11 +117,20 @@ it("fills the row with the side that stays once the other has closed through a s
   });
 
   // The slide takes the two sides through first, then one starts to close.
-  runWindowCommand("toggleSidebar");
-  await nextFrame();
+  onTestFinished(() => {
+    observer.disconnect();
+    MotionGlobalConfig.useManualTiming = false;
+  });
+  MotionGlobalConfig.useManualTiming = true;
+  flushSync(() => {
+    runWindowCommand("toggleSidebar");
+  });
   expect(page.style.width).not.toBe("");
   observer.observe(page, { attributeFilter: ["style"], attributes: true });
-  runWindowCommand("closeSplit");
+  flushSync(() => {
+    runWindowCommand("closeSplit");
+  });
+  MotionGlobalConfig.useManualTiming = false;
   await landed(page, 1);
   observer.disconnect();
   expect(shortOfRow).toBe(0);

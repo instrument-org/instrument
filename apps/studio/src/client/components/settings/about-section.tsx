@@ -377,7 +377,7 @@ export function About({
               </Button>
             </div>
             {updateStatus && (
-              <div className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">
+              <div className="mt-0.5 text-caption text-muted-foreground">
                 {updateStatus}
               </div>
             )}

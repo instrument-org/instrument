@@ -17,8 +17,17 @@ export const GETTING_STARTED_KEY = "getting-started";
 
 /** What the record says: the project made, and its drafts, which Make again takes back where they were never sent. */
 const MadeSchema = z.looseObject({
+  /**
+   * The computers using the workspace when it was made, by device id: each
+   * puts the project in its own sidebar once (`isOwedHere`), and a computer
+   * that joins the workspace later never does. None from a build before
+   * this field.
+   */
+  computers: z.array(z.string()).optional(),
   /** The drafts made for its groups, by id. */
   drafts: z.array(z.string()),
+  /** Each draft's tab group, by name, for another computer to list. None from a build before this field. */
+  groups: z.array(z.object({ draft: z.string(), name: z.string() })).optional(),
   /** The project, by id. */
   project: z.string(),
 });
@@ -37,10 +46,48 @@ export function gettingStartedMade(
   return MadeSchema.safeParse(store.get(GETTING_STARTED_KEY)).data;
 }
 
-/** Records what was made, answered once it is on disk. */
+/**
+ * Records what was made, and that the computer making it showed it, answered
+ * once it is on disk.
+ */
 export function recordGettingStartedMade(
   store: Pick<SyncedStore, "apply">,
   made: GettingStartedMade,
+  device: string,
 ): Promise<void> {
-  return store.apply([{ key: GETTING_STARTED_KEY, t: "set", value: made }]);
+  return store.apply([
+    { key: GETTING_STARTED_KEY, t: "set", value: made },
+    { key: shownKey(device), t: "set", value: true },
+  ]);
+}
+
+/**
+ * The key saying a computer put Getting started in its sidebar, written by
+ * that computer, so a project it unpinned stays unpinned.
+ */
+function shownKey(device: string) {
+  return `shown:${device}`;
+}
+
+/**
+ * Whether this computer still owes the person Getting started in its
+ * sidebar: it was using the workspace when another computer made it, and
+ * has not shown it since.
+ */
+export function isOwedHere(
+  store: Pick<SyncedStore, "get">,
+  device: string,
+): boolean {
+  return (
+    gettingStartedMade(store)?.computers?.includes(device) === true &&
+    store.get(shownKey(device)) === undefined
+  );
+}
+
+/** Records that this computer showed Getting started, answered once it is on disk. */
+export function recordShownHere(
+  store: Pick<SyncedStore, "apply">,
+  device: string,
+): Promise<void> {
+  return store.apply([{ key: shownKey(device), t: "set", value: true }]);
 }

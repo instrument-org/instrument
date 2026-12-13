@@ -12,7 +12,9 @@ import {
   GETTING_STARTED_KEY,
   gettingStartedMade,
   isGettingStartedMade,
+  isOwedHere,
   recordGettingStartedMade,
+  recordShownHere,
 } from "./made-once";
 
 let dir = "";
@@ -42,12 +44,14 @@ async function storeOf(device = newDeviceId()) {
 
 describe("the record that Getting started was made", () => {
   it("is read by another computer on the workspace", async () => {
-    const here = await storeOf();
+    const device = newDeviceId();
+    const here = await storeOf(device);
     expect(isGettingStartedMade(here)).toBe(false);
-    await recordGettingStartedMade(here, {
-      drafts: ["draft-1"],
-      project: "prj_GETTING",
-    });
+    await recordGettingStartedMade(
+      here,
+      { drafts: ["draft-1"], project: "prj_GETTING" },
+      device,
+    );
 
     const there = await storeOf();
     expect(isGettingStartedMade(there)).toBe(true);
@@ -55,6 +59,29 @@ describe("the record that Getting started was made", () => {
       drafts: ["draft-1"],
       project: "prj_GETTING",
     });
+  });
+
+  it("is owed once on each computer using the workspace when it was made, and on no later one", async () => {
+    const maker = newDeviceId();
+    const other = newDeviceId();
+    const later = newDeviceId();
+    await recordGettingStartedMade(
+      await storeOf(maker),
+      {
+        computers: [maker, other],
+        drafts: ["draft-1"],
+        project: "prj_GETTING",
+      },
+      maker,
+    );
+
+    const otherStore = await storeOf(other);
+    expect(isOwedHere(otherStore, maker)).toBe(false);
+    expect(isOwedHere(otherStore, later)).toBe(false);
+    expect(isOwedHere(otherStore, other)).toBe(true);
+    await recordShownHere(otherStore, other);
+    expect(isOwedHere(otherStore, other)).toBe(false);
+    expect(isOwedHere(await storeOf(), other)).toBe(false);
   });
 
   it("still says made where a newer build wrote a value this one cannot read", async () => {

@@ -15,15 +15,19 @@ import { projectWellCommand } from "@/shared/project-wells";
 import {
   createProject,
   type DeviceId,
+  DeviceIdSchema,
   listProjects,
   listServicesToSetUp,
   openSyncedStore,
   projectDetails,
+  readDeviceFile,
+  runningDevicesFolder,
   storeFolders,
   type SyncedStore,
   updateProject,
 } from "@instrument-org/workspace/electron";
 import { app } from "electron";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { ulid } from "ulid";
 
@@ -34,7 +38,9 @@ import {
   type GettingStartedMade,
   gettingStartedMade,
   isGettingStartedMade,
+  isOwedHere,
   recordGettingStartedMade,
+  recordShownHere,
 } from "./made-once";
 
 /**
@@ -47,7 +53,9 @@ import {
  * group up left up; and for someone new as setup finishes, with the window
  * coming up on the first group. Never twice in a workspace: the `onboarding`
  * store says it was made (`made-once.ts`), whatever became of the project,
- * its groups or its drafts since, and on whichever computer.
+ * its groups or its drafts since, and on whichever computer. Each other
+ * computer using the workspace when it was made puts it in its own sidebar
+ * once (`showHere`), since pins and tab groups are each computer's own.
  */
 
 let place: undefined | { device: DeviceId; rootDir: string };
@@ -119,6 +127,7 @@ function makeWhenDue() {
   void inTurn(async (synced) => {
     await synced.caughtUp();
     if (isGettingStartedMade(synced)) {
+      await showHere(synced);
       return;
     }
     await make(synced, { previous: undefined, refresh: false, show: isNew });
@@ -169,6 +178,10 @@ async function make(
     show: boolean;
   },
 ): Promise<void> {
+  if (place === undefined) {
+    throw new Error("The workspace is not open yet");
+  }
+  const { device } = place;
   const groups = groupsForPicks({ toSetUp: await listServicesToSetUp() });
   const project = await projectFor(previous?.project, groups, refresh);
   changeProjectWells(projectWellCommand("pin", { id: project }));
@@ -191,10 +204,16 @@ async function make(
       }),
     ),
   );
-  await recordGettingStartedMade(synced, {
-    drafts: made.map(({ draft }) => draft),
-    project,
-  });
+  await recordGettingStartedMade(
+    synced,
+    {
+      computers: await computersUsingWorkspace(),
+      drafts: made.map(({ draft }) => draft),
+      groups: made.map(({ draft, group }) => ({ draft, name: group.name })),
+      project,
+    },
+    device,
+  );
   listGettingStarted({
     groups: made.map(({ draft, group }) => ({ draft, name: group.name })),
     id: ulid(),
@@ -203,6 +222,69 @@ async function make(
     show,
   });
   logger.info(`Getting started: made ${made.length} group(s)`);
+}
+
+/**
+ * Puts Getting started in this computer's sidebar where another computer
+ * made it while this one was using the workspace: pins its project, if it
+ * is still there, and lists the groups of its drafts never sent, quietly.
+ * Once per computer, so a project unpinned here stays unpinned.
+ */
+async function showHere(synced: SyncedStore): Promise<void> {
+  const made = gettingStartedMade(synced);
+  if (place === undefined || made === undefined) {
+    return;
+  }
+  const { device } = place;
+  if (!isOwedHere(synced, device)) {
+    return;
+  }
+  const project = (await listProjects()).find(
+    (each) =>
+      each.id === made.project &&
+      each.aliasOf === undefined &&
+      each.retired !== true,
+  );
+  if (project !== undefined) {
+    changeProjectWells(projectWellCommand("pin", { id: project.id }));
+    const unsent = new Set(
+      (await loadedDrafts())
+        .filter((draft) => draft.send === undefined)
+        .map((draft) => draft.id),
+    );
+    const groups = (made.groups ?? []).filter(({ draft }) => unsent.has(draft));
+    if (groups.length > 0) {
+      listGettingStarted({
+        groups,
+        id: ulid(),
+        project: project.id,
+        replacing: [],
+        show: false,
+      });
+    }
+    logger.info(`Getting started: shown here with ${groups.length} group(s)`);
+  }
+  await recordShownHere(synced, device);
+}
+
+/**
+ * The computers using the workspace now, by device id: every device folder
+ * whose `device.json` names a computer, this one included, and no phone.
+ */
+async function computersUsingWorkspace(): Promise<string[]> {
+  const { devicesDir } = runningDevicesFolder();
+  const folders = await fs.readdir(devicesDir).catch(() => []);
+  const computers = await Promise.all(
+    folders.map(async (folder) => {
+      const device = DeviceIdSchema.safeParse(folder).data;
+      if (device === undefined) {
+        return [];
+      }
+      const file = await readDeviceFile({ device, devicesDir });
+      return file !== undefined && file.platform !== "ios" ? [device] : [];
+    }),
+  );
+  return computers.flat();
 }
 
 /** How long after a window closed the groups Make again replaced that their drafts go: a box still on one writes its words into a new draft as its draft goes. */

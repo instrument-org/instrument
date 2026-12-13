@@ -117,7 +117,6 @@ import {
   TranscriptScrollContext,
 } from "../transcript-scroll-context";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
-import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { Button } from "../ui/button";
 import {
   MessageScroller,
@@ -1649,7 +1648,6 @@ export function ChatConversation({
                     </div>
                   ) : messageError ? (
                     <Alert className="mt-4" variant="warning">
-                      <WarningIcon weight="fill" />
                       <AlertTitle>Couldn’t load the messages</AlertTitle>
                       <AlertDescription className="flex flex-col gap-4">
                         <DeveloperCause cause={messageError} />

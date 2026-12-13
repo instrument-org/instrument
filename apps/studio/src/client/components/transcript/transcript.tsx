@@ -23,7 +23,6 @@ import {
   type TurnsCache,
 } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { WarningIcon } from "@phosphor-icons/react/Warning";
 import {
   lazy,
   Suspense,
@@ -243,7 +242,6 @@ export function Transcript({
         {pausedAtMaxSteps && onContinue && (
           <MessageScrollerItem key="continue">
             <Alert className="mt-4" variant="warning">
-              <WarningIcon weight="fill" />
               <AlertDescription className="flex flex-col gap-3">
                 <div>
                   Instrument paused after working on its own for a while.

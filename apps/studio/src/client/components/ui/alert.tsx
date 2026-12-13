@@ -1,10 +1,13 @@
+import { WarningIcon } from "@phosphor-icons/react/Warning";
+import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { cn } from "@/client/lib/utils";
 import * as React from "react";
 import { tv, type VariantProps } from "tailwind-variants";
 
 // Drawn as a toast is (`ui/sonner.tsx`): the icon, filled, is all that takes
 // the variant's color, beside a title in the text color and a gray line
-// under it.
+// under it. A destructive or warning alert draws its own icon; `icon` puts
+// another in its place, or gives a default alert one.
 const alertVariants = tv({
   base: "relative grid w-full grid-cols-[0_1fr] items-start rounded-[10px] border bg-card px-4 py-3.5 text-[13px] leading-5 text-card-foreground has-[>svg]:grid-cols-[calc(var(--spacing)*5)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-5 [&>svg]:text-muted-foreground",
   defaultVariants: {
@@ -19,18 +22,30 @@ const alertVariants = tv({
   },
 });
 
+const VARIANT_ICONS = {
+  default: undefined,
+  destructive: <WarningCircleIcon weight="fill" />,
+  warning: <WarningIcon weight="fill" />,
+};
+
 function Alert({
+  children,
   className,
+  icon,
   variant,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+}: React.ComponentProps<"div"> &
+  VariantProps<typeof alertVariants> & { icon?: React.ReactNode }) {
   return (
     <div
       className={cn(alertVariants({ variant }), className)}
       data-slot="alert"
       role="alert"
       {...props}
-    />
+    >
+      {icon ?? VARIANT_ICONS[variant ?? "default"]}
+      {children}
+    </div>
   );
 }
 

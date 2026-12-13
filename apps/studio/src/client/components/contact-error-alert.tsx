@@ -1,6 +1,5 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
-import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Button } from "./ui/button";
@@ -18,7 +17,6 @@ export function ContactErrorAlert({
 }) {
   return (
     <Alert className={className} variant="destructive">
-      <WarningCircleIcon weight="fill" />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>{children}</AlertDescription>
       {/* Its buttons are a toast's action and cancel, under the words. */}

@@ -11,7 +11,6 @@ import {
 } from "@instrument-org/shared";
 import { isDefinedError } from "@orpc/client";
 import { LockIcon } from "@phosphor-icons/react/Lock";
-import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useMutation } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { type ReactNode, useReducer, useRef, useState } from "react";
@@ -462,7 +461,6 @@ export function AddProviderForm({
 
         {state.errorMessage && (
           <Alert variant="destructive">
-            <WarningCircleIcon weight="fill" />
             <AlertDescription className="flex flex-col gap-2">
               <div>{state.errorMessage}</div>
               {state.validationFailed && state.allowBypass && (

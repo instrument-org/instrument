@@ -7,7 +7,6 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@/client/components/ui/alert";
-import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
@@ -160,7 +159,6 @@ function ChatScreenOfRecord({
     return (
       <div className="flex h-full items-center justify-center p-6">
         <Alert className="max-w-md" variant="warning">
-          <WarningIcon weight="fill" />
           <AlertTitle>This chat couldn’t open</AlertTitle>
           <AlertDescription className="flex flex-col gap-4">
             <DeveloperCause cause={loadError} />

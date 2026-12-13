@@ -27,8 +27,8 @@ export function useGuestPageDialog(
 }
 
 /**
- * A page's own dialog over its tab, the way a browser shows one. The page
- * is parked while it waits, since a guest is drawn above the panel.
+ * A page's own dialog over its tab, the way a browser shows one, with the
+ * page in view under it (`PageDialogOver` places it).
  */
 function PageDialogSheet({
   dialog,

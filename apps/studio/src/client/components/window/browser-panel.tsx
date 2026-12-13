@@ -314,11 +314,14 @@ export function BrowserPanel({
     // A guest is drawn on the body above the window (`browser-pool.ts`), so
     // nothing this panel puts over its slot shows while it is up, whatever
     // its z-index: it stays parked while a sheet or the hang card is over
-    // it, and, raised above its floating host, until a blank page loads.
+    // it, and, raised above its floating host, until a blank page loads. A
+    // page dialog portals onto the body a layer above the page, so the page
+    // stays in view under it, except in a floating host, which draws the
+    // dialog in place.
     hasLoadError:
       Boolean(loadError) ||
       asking ||
-      pageDialog !== null ||
+      (pageDialog !== null && layer !== undefined) ||
       pageHang ||
       (layer !== undefined && blankPage),
     isVisible,

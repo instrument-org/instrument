@@ -192,7 +192,6 @@ describe("createLocalFileGate", () => {
   it.each([
     { expected: false, url: "https://example.com/" },
     { expected: false, url: own },
-    { expected: false, url: `${own}?instrument-edit=n1` },
     { expected: true, url: outside },
     {
       expected: true,

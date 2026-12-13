@@ -144,7 +144,6 @@ import {
   serveResolvedTheme,
   watchThemePreferenceAndApply,
 } from "./lib/theme-utils";
-import { servePageEditorBoot } from "./page-editor/sessions";
 import { startNetworkStatus } from "./lib/network-status";
 import { platformApiQueryClient } from "./platform-api/client";
 import { initializeRPC } from "./rpc/initialize";
@@ -373,7 +372,6 @@ async function bootstrapPrimaryInstance() {
   serveBookmarks();
   serveRendererExceptions();
   serveWindowActions();
-  servePageEditorBoot();
 
   // Early, so the first requests to a local API server that is not running
   // already find it known as down. Back online, the queries that failed run

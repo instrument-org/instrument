@@ -26,7 +26,6 @@ import { history } from "./history";
 import { mac } from "./mac";
 import { network } from "./network";
 import { notices } from "./notices";
-import { pageEditor } from "./page-editor";
 import { planSignIn } from "./plan-sign-in";
 import { signInLink } from "./sign-in-link";
 import { preferences } from "./preferences";
@@ -69,7 +68,6 @@ export const router = {
   mac,
   network,
   notices,
-  pageEditor,
   planSignIn,
   preferences,
   problems,

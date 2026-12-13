@@ -1,7 +1,7 @@
 import {
   PAGE_SIZE_ASK_CHANNEL,
   PAGE_SIZE_CHANNEL,
-} from "@/shared/page-editor-channels";
+} from "@/shared/browser-guest-channels";
 import { describe, expect, it, vi } from "vitest";
 
 const { heard } = vi.hoisted(() => ({

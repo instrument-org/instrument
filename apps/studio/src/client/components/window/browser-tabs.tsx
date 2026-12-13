@@ -29,10 +29,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
 import { hostGroupOf, ownerOfHostGroup } from "@/shared/kept-state";
 import { hasTextDirective } from "@/shared/text-fragment";
-import {
-  AGENT_PAGE_LAYOUT_WIDTH,
-  isPageEditAddress,
-} from "@instrument-org/shared";
+import { AGENT_PAGE_LAYOUT_WIDTH } from "@instrument-org/shared";
 import {
   type BrowserTargetId,
   type ChatId,
@@ -41,7 +38,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { noop } from "radashi";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue } from "jotai";
 import {
   memo,
   type ReactNode,
@@ -62,10 +59,8 @@ import { AskTray } from "./ask-tray";
 import { WindowContext } from "./context";
 import { askedFromTab } from "./open-ask";
 import { type BesideAsk } from "./beside-chat";
-import { PageEditMenuItem, PageEditSession } from "./page-edit";
 import { pageHostsAtom, type PageHost } from "./page-hosts";
 import { pagePlacementAtom } from "./page-placement";
-import { pageEditTabsAtom } from "./page-edit-state";
 import {
   pageComingBack,
   pageFileOfTab,
@@ -408,11 +403,6 @@ export function BrowserTabs({
         if (url === "") {
           return;
         }
-        // A page's file in Edit is loaded at the file's address with the
-        // Edit parameter added; the tab is still at the file.
-        if (isPageEditAddress(url)) {
-          return;
-        }
         // Listening again reads where the page is, and a step still on its
         // way is for the navigation it makes to take.
         const isHistoryStep = hasLanded
@@ -540,7 +530,6 @@ export function BrowserTabs({
         if (
           url === "" ||
           url === "about:blank" ||
-          isPageEditAddress(url) ||
           latest.current.tabs.find((tab) => tab.id === id)?.title
         ) {
           return;
@@ -848,26 +837,6 @@ export function BrowserTabs({
   // A file shown as a page has its text a step away, which the page's menu
   // offers; a site's page has nothing here to show that way.
   const activeFilePath = hostPathOfFileUrl(active?.url);
-  // A page's file can be edited in place, from its tab.
-  const editTabs = useAtomValue(pageEditTabsAtom);
-  const setEditTabs = useSetAtom(pageEditTabsAtom);
-  const editableId = active && isEditablePage(active) ? active.id : undefined;
-  // Edit lasts while its tab is open on an HTML file: a tab that closes, or
-  // goes on to a picture, a PDF or a site, is out of it.
-  const editableKey = tabs
-    .filter((tab) => isEditablePage(tab))
-    .map((tab) => tab.id)
-    .join(",");
-  useEffect(() => {
-    const keep = new Set(editableKey.split(","));
-    setEditTabs((current) =>
-      Object.keys(current).every((id) => keep.has(id))
-        ? current
-        : Object.fromEntries(
-            Object.entries(current).filter(([id]) => keep.has(id)),
-          ),
-    );
-  }, [editableKey, setEditTabs]);
 
   return (
     <div className="relative h-full min-h-0">
@@ -876,24 +845,14 @@ export function BrowserTabs({
         return filePath === undefined
           ? []
           : [
-              editTabs[tab.id] && isEditablePage(tab) ? (
-                <PageEditSession
-                  isShown={tab.id === active?.id}
-                  key={tab.id}
-                  path={filePath}
-                  tabId={tab.id}
-                  target={targetOf(tab)}
-                />
-              ) : (
-                <FilePageReload
-                  isShown={tab.id === active?.id}
-                  // A page drawn in Files goes on to the next file in the
-                  // same tab; the version it is showing is that file's.
-                  key={`${tab.id}\n${filePath}`}
-                  path={filePath}
-                  target={targetOf(tab)}
-                />
-              ),
+              <FilePageReload
+                isShown={tab.id === active?.id}
+                // A page drawn in Files goes on to the next file in the
+                // same tab; the version it is showing is that file's.
+                key={`${tab.id}\n${filePath}`}
+                path={filePath}
+                target={targetOf(tab)}
+              />,
             ];
       })}
       {active ? (
@@ -910,17 +869,12 @@ export function BrowserTabs({
             className="h-full rounded-none shadow-none"
             key={active.id}
             {...withAgentLayoutWidth(active)}
-            {...(editableId === undefined
-              ? {}
-              : {
-                  editPage: <PageEditMenuItem tabId={editableId} />,
-                })}
             {...(activeFilePath === undefined
               ? {}
               : {
                   // The tab itself turns to the file's text, the way it turns
-                  // back to the page from there, once the page's editor has
-                  // written what it holds.
+                  // back to the page from there, once any editor open on the
+                  // file has written what it holds.
                   onEditSource: () => {
                     void flushFileWrites(activeFilePath).then(() => {
                       navigateScreen(
@@ -934,9 +888,8 @@ export function BrowserTabs({
           />
         </AskedFromTab>
       ) : null}
-      {/* A page's file keeps its asks at its foot while viewed; in Edit the
-          page's own dock holds them. */}
-      {activeFilePath !== undefined && !(active && editTabs[active.id]) && (
+      {/* A page's file keeps its asks at its foot while viewed. */}
+      {activeFilePath !== undefined && (
         <AskTray path={activeFilePath} tabId={active?.id} />
       )}
       {ownPages.map((own) => {
@@ -1210,12 +1163,4 @@ async function reloadKeepingScroll(guest: GuestHandle) {
       )
       .catch(noop);
   });
-}
-
-/** A page tab of the window's own on an HTML file, which Edit can change in place. */
-function isEditablePage(tab: BrowserTab) {
-  const filePath = hostPathOfFileUrl(tab.url);
-  return (
-    filePath !== undefined && getFileType({ filename: filePath }) === "html"
-  );
 }

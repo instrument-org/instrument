@@ -279,7 +279,6 @@ describe("the items acting on the tab up", () => {
     const info = process.platform === "darwin" ? "Info" : "Properties";
     expect(grayed().toSorted()).toEqual(
       [
-        "Edit Page",
         info,
         "Print…",
         "Save Page As…",
@@ -298,7 +297,7 @@ describe("the items acting on the tab up", () => {
       "zoom",
     ]);
     expect(grayed().toSorted()).toEqual(
-      ["Choose Model", "Dictate", "Edit Page", info].toSorted(),
+      ["Choose Model", "Dictate", info].toSorted(),
     );
     // A new tab: nothing but the app's zoom.
     noteCommandsAnswered(9, ["zoom"]);
@@ -307,7 +306,6 @@ describe("the items acting on the tab up", () => {
         "Bookmark This Tab…",
         "Choose Model",
         "Dictate",
-        "Edit Page",
         "Find",
         "Find Next",
         "Find Previous",

@@ -26,31 +26,6 @@ export interface FrameId {
   routingId: number;
 }
 
-/**
- * A page's file shown ready to edit in its guest; `page-editor/sessions.ts`
- * owns its lifetime.
- */
-interface PageEdit {
-  /** Which load this is: a stop names the one it ends, so a late stop never ends a later Edit. */
-  generation: number;
-  /** The file on this computer the guest shows. */
-  path: string;
-  /** The text the stamped copy was made from. */
-  src: string;
-  /** The copy the guest is handed: `src` with an id on every element. */
-  stamped: string;
-  /** What the editor handed over when it asked to be reloaded: its undo stack, selection, scroll. */
-  state: unknown;
-  /**
-   * The exact address the stamped copy was loaded at, its nonce included.
-   * Only a document at this address is this edit. A `file` protocol request
-   * names no contents, so the nonce in the address is the one way the
-   * session's handler can tell which guest's copy is asked for.
-   */
-  url: string;
-  version: string;
-}
-
 export interface GuestRecord {
   /** The contents itself, for the hooks that act on it. */
   readonly contents: WebContents;
@@ -66,8 +41,6 @@ export interface GuestRecord {
    * click elsewhere in the window.
    */
   documentStartedAt: number;
-  /** The page being edited in place, when the guest shows one. */
-  edit: null | PageEdit;
   /** The tab's entry a `webview` is bound to, from `did-attach-webview` on: its target, task and download authorization. */
   entry: BrowserEntry | null;
   /**
@@ -204,7 +177,6 @@ export function createGuestRegistry() {
       committed: false,
       contents,
       documentStartedAt: 0,
-      edit: null,
       edited: false,
       entry: null,
       frames: new Map(),

@@ -1781,9 +1781,7 @@ function createBrowserViewManager(): BrowserViewManager {
       // Every guest's preload, in every frame of the page, frames from other
       // sites included: what it reports of a page (capture, a floating video,
       // entries) happens in an embedded player or call as often as in the
-      // page itself. Each of its jobs says which frames it runs in. On a file
-      // being edited in place it hands the editor to the guest's isolated
-      // world; see page-editor/sessions.ts.
+      // page itself. Each of its jobs says which frames it runs in.
       webPreferences.preload = path.join(
         import.meta.dirname,
         "../browser-guest/preload.cjs",

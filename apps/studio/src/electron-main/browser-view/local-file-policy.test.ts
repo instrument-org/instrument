@@ -271,32 +271,6 @@ describe("isAllowedLocalRequest", () => {
       ),
     ).toBe(false);
   });
-
-  // A page in Edit is its own file with the Edit parameter added, so it
-  // reads its folder by the same rule as in View, and nothing beyond it.
-  describe("a page being edited", () => {
-    const editing = () => {
-      const g = guest();
-      const main = g.frame();
-      g.load(main, `${PAGE}?instrument-edit=nonce-1`);
-      return { ...g, main, read: (url: string) => g.read(main, url, "image") };
-    };
-
-    it("reads the file's folder", () => {
-      expect(editing().read(`${FOLDER}/chart.png`)).toBe(true);
-    });
-
-    it("reads nothing beyond the file's folder", () => {
-      expect(editing().read("file:///Users/casey/.ssh/id_rsa")).toBe(false);
-    });
-
-    it("keeps to the file's folder after the copy rewrites its address", () => {
-      const { main, pushState, read } = editing();
-      pushState(main, "file:///etc/z.html");
-      expect(read("file:///etc/hosts")).toBe(false);
-      expect(read(`${FOLDER}/chart.png`)).toBe(true);
-    });
-  });
 });
 
 describe("isAllowedGuestRequest", () => {

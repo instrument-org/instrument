@@ -24,7 +24,6 @@ const OUT_DIR = path.resolve(import.meta.dirname, "..", "out");
 export const BUNDLES = {
   main: "main",
   "browser-guest-preload": "browser-guest",
-  "page-editor-guest": "page-editor",
   preload: "preload",
   renderer: "renderer",
 } as const;

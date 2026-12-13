@@ -20,7 +20,7 @@ const KINDS = {
   bookmarks: { find: "filter", row: true, reload: true },
   chat: { find: "find", row: false, chatHead: true, reload: true },
   files: { find: "filter", info: true, row: true },
-  html: { edit: true, find: "find", info: true, page: true, row: true },
+  html: { find: "find", info: true, page: true, row: true },
   markdown: { find: "find", info: true, row: true },
   newTab: {},
   pdf: { find: "filter", info: true, row: true, zoom: true },
@@ -31,7 +31,6 @@ const KINDS = {
   string,
   {
     chatHead?: boolean;
-    edit?: boolean;
     find?: "filter" | "find";
     info?: boolean;
     page?: boolean;
@@ -59,7 +58,6 @@ afterEach(() => {
 function putUp(side: HTMLElement, kind: Kind) {
   const traits: {
     chatHead?: boolean;
-    edit?: boolean;
     find?: "filter" | "find";
     info?: boolean;
     page?: boolean;
@@ -87,7 +85,6 @@ function putUp(side: HTMLElement, kind: Kind) {
     add(
       screen,
       {
-        ...(traits.edit ? { editPage: note("editPage") } : {}),
         printPage: note("printPage"),
         reloadPage: note("reloadPage"),
         zoom: note("zoom"),
@@ -155,7 +152,6 @@ const EXPECTED: Record<Kind, Partial<Record<SurfaceCommand, true>>> = {
   files: { bookmarkTab: true, fileInfo: true, findInPage: true },
   html: {
     bookmarkTab: true,
-    editPage: true,
     fileInfo: true,
     findAgain: true,
     findInPage: true,
@@ -256,10 +252,10 @@ describe("commandTarget", () => {
     expect(press("printPage")).toBe("nothing");
   });
 
-  it("puts Edit Page on the marked side's HTML file, whichever side mounted last", () => {
+  it("puts Print on the marked side's HTML file, whichever side mounted last", () => {
     split("html", "html", "left");
-    expect(press("editPage")).toBe("editPage: html left");
+    expect(press("printPage")).toBe("printPage: html left");
     split("html", "html", "right");
-    expect(press("editPage")).toBe("editPage: html right");
+    expect(press("printPage")).toBe("printPage: html right");
   });
 });

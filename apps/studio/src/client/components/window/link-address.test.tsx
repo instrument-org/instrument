@@ -68,7 +68,6 @@ describe("hostedPageStep", () => {
   it.each([
     ["file:///Users/me/site/a.html", undefined],
     ["file:///Users/me/site/a.html#bottom", undefined],
-    ["file:///Users/me/site/a.html?instrument-edit=1", undefined],
     ["about:blank", undefined],
     [
       "file:///Users/me/site/b.html",

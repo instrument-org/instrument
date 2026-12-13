@@ -1,4 +1,3 @@
-import { withoutPageEditParam } from "@instrument-org/shared";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { reachOf } from "./permissions/rules";
@@ -64,8 +63,7 @@ const OUTSIDE_FILE_ADDRESS = "file://<a file outside your folders>";
  * Text the agent's browser printed, with every `file://` address in a folder it reaches
  * spelled in the agent's own paths, which the agent can hand straight back to
  * `agent-browser open`; they differ from the host's on Windows
- * (`file:///C:/Users/sam/report.html` becomes `file:///c/Users/sam/report.html`). A page in Edit carries a parameter the person's own
- * view of it never shows, and the agent does not see it either. An address
+ * (`file:///C:/Users/sam/report.html` becomes `file:///c/Users/sam/report.html`). An address
  * outside every folder is a place on this computer the agent has no path for,
  * and is named only as that.
  */
@@ -76,7 +74,7 @@ export function agentSpellingOfFileUrls(
   const folders = [layout.chat, ...otherFolders(layout)].toSorted(
     (a, b) => b.hostRoot.length - a.hostRoot.length,
   );
-  let result = withoutPageEditParam(text);
+  let result = text;
   for (const folder of folders) {
     const hostUrl = fileUrlOfHostPath(folder.hostRoot);
     const agentUrl = `file://${folder.shellRoot}`;

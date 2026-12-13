@@ -4,7 +4,6 @@ import { foregroundBrowser } from "@/client/lib/foreground-browser-registry";
 import { keepListening } from "@/client/lib/keep-listening";
 import {
   answerCommands,
-  type CommandAnswers,
   keyboardSide,
   pageOfSide,
 } from "@/client/lib/keyboard-place";
@@ -147,17 +146,15 @@ async function pageRpc() {
 
 /**
  * Makes a page drawn into `element` answer print, reload, save, share, view
- * source and zoom for its side (`commandTarget`), and Edit Page where `editPage` is
- * given, until the returned function is called.
+ * source and zoom for its side (`commandTarget`), until the returned function
+ * is called.
  */
 export function answerForPage(
   element: () => Element | null,
   target: BrowserTargetId,
-  { editPage }: Pick<CommandAnswers, "editPage"> = {},
 ): () => void {
   return answerCommands({
     answers: {
-      ...(editPage ? { editPage } : {}),
       printPage: () => {
         runPageChordOn(target, "printPage");
       },

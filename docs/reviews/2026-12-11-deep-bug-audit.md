@@ -114,10 +114,10 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### P. `page-editor` `rangeFromDisk` buffers entire files into main-process RAM on `Range: bytes=0-` across all tabs while any tab is in Edit mode
 
-- Status: open
+- Status: fixed by removing the page editor
 - Impact: high (main-process OOM crash on local `<video>`/`<audio>` playback while any edit session is open, plus destroyed-`WebContents` crash on edit boot)
 - Fix size: small
-- Where: [sessions.ts:82-125](/apps/studio/src/electron-main/page-editor/sessions.ts#L82-L125), [sessions.ts:246-301](/apps/studio/src/electron-main/page-editor/sessions.ts#L246-L301), [sessions.ts:386-398](/apps/studio/src/electron-main/page-editor/sessions.ts#L386-L398)
+- Where: `sessions.ts:82-125`, `sessions.ts:246-301`, `sessions.ts:386-398`
 - What: entering Page Edit registers `guestSession.protocol.handle("file", ...)` for the entire browser session, routing all `file://` requests in all tabs through `fromDisk`. For Chromium's standard open-ended `Range: bytes=0-` on media elements, `rangeFromDisk` allocates `new Uint8Array(end - start + 1)` and reads the whole file into main-process RAM in one shot (and calls `fileURLToPath` outside `try/catch`). Separately, `loadEditablePage` and `followPageEdits` access `guest.contents` after async awaits without re-checking `isDestroyed()`.
 - Fix: stream range responses with `fs.createReadStream(hostPath, { start, end })` via `Readable.toWeb`, guard `fileURLToPath` and `stat.isFile()`, and re-check `!guest.contents.isDestroyed()` after every `await`.
 - Verification: traced statically.

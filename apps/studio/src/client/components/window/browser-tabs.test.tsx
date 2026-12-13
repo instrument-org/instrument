@@ -67,10 +67,6 @@ vi.mock("@/client/hooks/use-browser-targets", async () => {
 vi.mock("@/client/components/window/browser-panel", () => ({
   BrowserPanel: () => null,
 }));
-vi.mock("./page-edit", () => ({
-  PageEditMenuItem: () => null,
-  PageEditSession: () => null,
-}));
 vi.mock("./ask-tray", () => ({ AskTray: () => null }));
 
 vi.mock("@/client/rpc/client", () => {

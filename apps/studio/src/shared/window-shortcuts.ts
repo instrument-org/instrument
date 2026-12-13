@@ -114,7 +114,6 @@ export const WINDOW_SHORTCUTS = {
     inPage: "app-passes-on",
     label: "Command Menu",
   },
-  editPage: { accelerator: "CmdOrCtrl+E", inPage: "page", label: "Edit Page" },
   // The search of the surface the keyboard is in: a chat, a file, a page.
   findInPage: { accelerator: "CmdOrCtrl+F", inPage: "page", label: "Find" },
   findNext: { accelerator: "CmdOrCtrl+G", inPage: "page", label: "Find Next" },

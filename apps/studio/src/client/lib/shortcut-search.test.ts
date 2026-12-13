@@ -88,7 +88,6 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
         "Pages: Back  ⌘[",
         "Pages: Bookmark All Tabs…  ⇧⌘D",
         "Pages: Bookmark This Tab…  ⌘D",
-        "Pages: Edit Page  ⌘E",
         "Pages: Forward  ⌘]",
         "Pages: Print…  ⌘P",
         "Pages: Reload Page  ⌘R",

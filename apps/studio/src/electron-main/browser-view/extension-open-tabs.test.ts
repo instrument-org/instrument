@@ -64,7 +64,6 @@ function tab(
       },
       reload,
     },
-    edit: null,
     entry: { lastAgentCommandAt: agentCommandAt, targetId },
     htmlFullScreen: false,
     role: "webview",

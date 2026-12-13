@@ -9,7 +9,6 @@ import { useGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { offerScreenField } from "@/client/lib/screen-fields";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { answerForPage } from "@/client/lib/page-chords";
-import { getFileType } from "@/client/lib/get-file-type";
 import { PageFrameContext } from "@/client/lib/page-height-hold";
 import { refetchTranscripts } from "@/client/components/transcript/use-transcript-feed";
 import { browserTargetOf } from "@instrument-org/workspace/client";
@@ -22,7 +21,6 @@ import {
   useIsActiveTab,
 } from "@/client/hooks/use-active-tab";
 import { useSetAtom } from "jotai";
-import { pageEditTabsAtom, withPageEditToggled } from "./page-edit-state";
 import {
   type ReactNode,
   type Ref,
@@ -287,28 +285,13 @@ export function GroupItem({
       element: () => anchorRef.current,
     });
   }, [isReloaded, isShown]);
-  // A page answers print, reload and zoom for its side, and Edit Page too
-  // when it shows an HTML file.
-  const setEditTabs = useSetAtom(pageEditTabsAtom);
-  const isEditablePage =
-    pageFilePath !== undefined &&
-    getFileType({ filename: pageFilePath }) === "html";
+  // A page answers print, reload and zoom for its side.
   useEffect(() => {
     if (targetId === undefined || !isShown) {
       return;
     }
-    return answerForPage(
-      () => anchorRef.current,
-      targetId,
-      isEditablePage
-        ? {
-            editPage: () => {
-              setEditTabs((current) => withPageEditToggled(current, up.id));
-            },
-          }
-        : {},
-    );
-  }, [isEditablePage, isShown, setEditTabs, targetId, up.id]);
+    return answerForPage(() => anchorRef.current, targetId);
+  }, [isShown, targetId]);
 
   // A chat and a task have no row over them and a new tab's row has no
   // field, and Open Location brings a field up over the head of each until

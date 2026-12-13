@@ -107,7 +107,6 @@ import {
 } from "@/shared/browser";
 import { WINDOW_MENU_SHORTCUTS } from "@/shared/window-shortcuts";
 import { steppedZoom } from "@/shared/zoom";
-import { withoutPageEditParam } from "@instrument-org/shared";
 import {
   type BrowserTargetId,
   browserTargetOf,
@@ -121,14 +120,7 @@ import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import {
-  type ReactNode,
-  useContext,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from "react";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { PageSoundButton } from "./page-media-mark";
 import { PageCaptureMark } from "@/client/components/window/page-capture-mark";
 import {
@@ -161,7 +153,6 @@ export function BrowserPanel({
   insideOverlay = false,
   layer,
   layoutWidth,
-  editPage,
   onEditSource,
   relayoutKey,
   restoreUrl,
@@ -204,8 +195,6 @@ export function BrowserPanel({
   layoutWidth?: number;
   /** Opens the page's text for editing, when the page is a file; the menu offers it. */
   onEditSource?: () => void;
-  /** The menu's Edit row, beside Edit source, for a page that can be changed in place. */
-  editPage?: ReactNode;
   /** Changes whenever the panel moves without resizing, so the guest is placed again; see useBrowserSlot. */
   relayoutKey?: string;
   /**
@@ -271,8 +260,7 @@ export function BrowserPanel({
   // Mirror the guest's URL + nav availability into the controls (it navigates
   // from agent CDP commands too, not just user input).
   const nav = useGuestNavigation(active ? targetId : null, {
-    onNavigate: (rawUrl) => {
-      const url = withoutPageEditParam(rawUrl);
+    onNavigate: (url) => {
       if (!editingUrlRef.current) {
         setDraftUrl(url === "about:blank" ? "" : url);
       }
@@ -668,14 +656,13 @@ export function BrowserPanel({
 
   const currentUrl = () => {
     const url = guestNow()?.url();
-    return url && url !== "about:blank" ? withoutPageEditParam(url) : undefined;
+    return url && url !== "about:blank" ? url : undefined;
   };
 
   // A real page is loaded (not about:blank). Zoom, copy, and open-external all
   // act on the current page, so they're only meaningful once one exists; zoom in
   // particular is per-page and doesn't carry to the next navigation.
-  const pageUrl =
-    active && nav.url && !blankPage ? withoutPageEditParam(nav.url) : undefined;
+  const pageUrl = active && nav.url && !blankPage ? nav.url : undefined;
   const openInTarget = openInAppTargetOfUrl(pageUrl);
 
   // Bookmarks are the window's, shown on its browser's starting view; a
@@ -716,7 +703,6 @@ export function BrowserPanel({
                   bookmark: { canBookmark: Boolean(pageUrl) },
                 }
               : {})}
-            editPage={editPage}
             editSource={onEditSource}
             onOpenChange={(open) => {
               // Not ready yet: the last known zoom stands.

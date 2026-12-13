@@ -265,17 +265,6 @@ export function useWindowCommands(
         event.preventDefault();
         openOrCloseCommandMenu();
       }
-      // Edit on the page on screen, for a key the main process did not take
-      // first.
-      if (
-        commandKeyHeld(event) &&
-        !event.altKey &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === "e"
-      ) {
-        event.preventDefault();
-        commandTarget("editPage")?.editPage?.();
-      }
     };
     // Backspace at the rows goes back a folder where the file manager's does,
     // after the rows have had it: one that was taking back a typed name is theirs.
@@ -357,12 +346,6 @@ export function useWindowCommands(
         case "dictate": {
           // Dictation in the composer on the side with the keyboard.
           commandTarget("dictate")?.dictate?.();
-          break;
-        }
-        case "editPage": {
-          // The HTML file up on the side with the keyboard; nothing
-          // elsewhere.
-          commandTarget("editPage")?.editPage?.();
           break;
         }
         case "fileInfo": {

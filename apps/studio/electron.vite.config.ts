@@ -103,12 +103,9 @@ const previewDefine = {
 let stagingCounter = 0;
 
 /**
- * The browser guest's two files, built beside main: the preload every
- * browser guest gets (sandboxed, so one CommonJS file with nothing but
- * `electron` left to require), read from `out/browser-guest`, and the page
- * editor's bundle it evaluates in the guest's isolated world when a page's
- * file is being edited (one IIFE, since it arrives as text over IPC), read
- * from `out/page-editor`. Registered on the main build, which every dev and
+ * The preload every browser guest gets, built beside main: sandboxed, so one
+ * CommonJS file with nothing but `electron` left to require, read from
+ * `out/browser-guest`. Registered on the main build, which every dev and
  * build invocation runs.
  */
 function buildBrowserGuest({
@@ -147,21 +144,6 @@ function buildBrowserGuest({
           rollupOptions: { external: ["electron"] },
         },
         plugins: record ? [recordBundledPackages("browser-guest-preload")] : [],
-      });
-      await viteBuild({
-        ...common,
-        build: {
-          emptyOutDir: false,
-          lib: {
-            entry: path.join(guestDir, "editor/index.ts"),
-            fileName: () => "guest.js",
-            formats: ["iife"],
-            name: "instrumentPageEditor",
-          },
-          minify,
-          outDir: path.join(root, "out/page-editor"),
-        },
-        plugins: record ? [recordBundledPackages("page-editor-guest")] : [],
       });
     },
     name: "browser-guest",

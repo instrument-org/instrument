@@ -1,7 +1,7 @@
 import {
   PAGE_SIZE_ASK_CHANNEL,
   PAGE_SIZE_CHANNEL,
-} from "@/shared/page-editor-channels";
+} from "@/shared/browser-guest-channels";
 import { contextBridge, ipcRenderer } from "electron";
 
 /** About what Chrome's tab strip and toolbar add to a page's height. */

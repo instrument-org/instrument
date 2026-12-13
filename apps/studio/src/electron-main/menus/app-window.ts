@@ -77,7 +77,6 @@ const CHORD_SYMBOLS: Record<WindowShortcutId, string> = {
   chooseModel: "cpu",
   dictate: "mic",
   commandMenu: "command",
-  editPage: "pencil",
   fileInfo: "info.circle",
   findInPage: "doc.text.magnifyingglass",
   findNext: "chevron.down",
@@ -219,7 +218,6 @@ const SHORTCUT_GUIDE_CHORD = chord("openShortcutGuide", (window) => {
 const VIEW_CHORDS: WindowChord[] = [
   chord("toggleSidebar"),
   chord("toggleSidePanel"),
-  chord("editPage"),
   // The page in front of the user, never the window: reloading the window
   // takes every browser guest down with its document. The window decides
   // which page that is (page-chords.ts).

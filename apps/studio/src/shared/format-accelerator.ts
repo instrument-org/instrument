@@ -1,7 +1,6 @@
 /**
  * Electron accelerators written the way a given system writes keys, for any
- * process: the windows read theirs through `client/lib/format-accelerator.ts`,
- * and the page editor's guest page through the system its boot names.
+ * process: the windows read theirs through `client/lib/format-accelerator.ts`.
  */
 import { type Os, OS_CONVENTIONS } from "@/shared/os-conventions";
 import {

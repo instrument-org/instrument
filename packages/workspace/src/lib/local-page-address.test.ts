@@ -67,15 +67,6 @@ describe("agentSpellingOfFileUrls", () => {
     );
   });
 
-  it("leaves out the parameter a page in Edit is loaded with", () => {
-    expect(
-      agentSpellingOfFileUrls(
-        hostUrl(task, "/work/page.html?instrument-edit=abc#top"),
-        layout,
-      ),
-    ).toBe(agentUrl(task, "/work/page.html#top"));
-  });
-
   it("names a file outside every mount without its place on the computer", () => {
     expect(
       agentSpellingOfFileUrls(

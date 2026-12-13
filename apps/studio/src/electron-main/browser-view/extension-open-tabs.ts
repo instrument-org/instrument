@@ -96,8 +96,6 @@ interface OpenTabState {
   capturing: boolean;
   /** Whether an agent with a turn running drives it. */
   driven: boolean;
-  /** Whether a page edit is open in it. */
-  editing: boolean;
   /** Whether its page is in HTML full screen. */
   fullScreen: boolean;
   /** Whether its page is playing sound. */
@@ -110,7 +108,7 @@ interface OpenTabState {
  * Why a reload would take something from an open tab an extension's content
  * scripts would run in, or null when the tab can reload for it: the page is
  * one the extension reaches, no agent is at work in it, it is not playing,
- * using the microphone or camera, in full screen or being edited. Unsaved input in its fields is checked in
+ * using the microphone or camera or in full screen. Unsaved input in its fields is checked in
  * the page itself (`hasUnsavedInput`), and a page that asks before it is left
  * (`beforeunload`) keeps itself, since nothing here answers its ask.
  */
@@ -133,9 +131,6 @@ function keepsOpenTab(
   }
   if (tab.fullScreen) {
     return "it is in full screen";
-  }
-  if (tab.editing) {
-    return "it is being edited";
   }
   return null;
 }
@@ -224,7 +219,6 @@ export async function reloadOpenTabsFor(extension: {
           driven: await isDrivenByWorkingAgent(entry.targetId).catch(
             () => true,
           ),
-          editing: record.edit !== null,
           fullScreen: record.htmlFullScreen,
           playing: contents.isCurrentlyAudible(),
           url: contents.getURL(),

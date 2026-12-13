@@ -31,9 +31,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
-import { useAtom } from "jotai";
 import { useEffect, useEffectEvent, useState } from "react";
-import { omit } from "radashi";
 import { answerForPage } from "@/client/lib/page-chords";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { toast } from "@/client/lib/toast";
@@ -57,9 +55,7 @@ import {
   useKeepsHostedPage,
 } from "./hosted-page";
 import { LinkSurface } from "./link-surface";
-import { PageEditMenuItem } from "./page-edit";
 import { PageMenuItems } from "./page-menu-items";
-import { pageEditTabsAtom, withPageEditToggled } from "./page-edit-state";
 import { useFileInfo } from "./file-info";
 import { useQuickLook } from "./quick-look";
 import { useTabSurface } from "./tab-surface";
@@ -390,19 +386,13 @@ export function FilesScreen({
       });
     },
   );
-  const [editTabs, setEditTabs] = useAtom(pageEditTabsAtom);
-  // The page answers print, reload, zoom and Edit Page for its side, as a
-  // page tab does.
+  // The page answers print, reload and zoom for its side, as a page tab does.
   useEffect(() => {
     if (!pageSlot || hostedTabId === undefined) {
       return;
     }
-    return answerForPage(() => pageSlot, browserTargetOf(hostedTabId), {
-      editPage: () => {
-        setEditTabs((current) => withPageEditToggled(current, hostedTabId));
-      },
-    });
-  }, [pageSlot, hostedTabId, setEditTabs]);
+    return answerForPage(() => pageSlot, browserTargetOf(hostedTabId));
+  }, [pageSlot, hostedTabId]);
   // A PDF or picture answers Print for its side, printed from the file on
   // disk rather than from what the viewer drew.
   const printablePath =
@@ -422,20 +412,6 @@ export function FilesScreen({
       element: () => layout,
     });
   }, [layout, printablePath]);
-  // Edit belongs to the file it was switched on for: following a link to
-  // another file, or leaving, shows the next one as its page.
-  useEffect(() => {
-    if (hostedTabId === undefined) {
-      return;
-    }
-    return () => {
-      // Left as it was when the file was never in Edit, so the window's other
-      // screens, which read which pages are, have nothing to draw again.
-      setEditTabs((current) =>
-        hostedTabId in current ? omit(current, [hostedTabId]) : current,
-      );
-    };
-  }, [hostedTabId, hostedFile, setEditTabs]);
   // How the agent reaches the file, when a granted folder covers it: the one
   // thing the conversation is told about the file that the person is not.
   const activeMount = activeFile
@@ -686,7 +662,6 @@ export function FilesScreen({
           ...(hostedTabId === undefined
             ? {}
             : {
-                pageEdit: <PageEditMenuItem tabId={hostedTabId} />,
                 pageMenu: (
                   <PageMenuItems targetId={browserTargetOf(hostedTabId)} />
                 ),
@@ -783,11 +758,9 @@ export function FilesScreen({
             view={view}
           />
         )}
-        {/* A page in Edit keeps its asks in its own dock instead. */}
-        {activeFile &&
-          !(hostedTabId !== undefined && editTabs[hostedTabId]) && (
-            <AskTray path={activeFile.hostPath} tabId={groupTab?.id} />
-          )}
+        {activeFile && (
+          <AskTray path={activeFile.hostPath} tabId={groupTab?.id} />
+        )}
         {fileInfo.card}
       </div>
       {quickLook.dialog}

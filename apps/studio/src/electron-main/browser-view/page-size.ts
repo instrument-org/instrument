@@ -1,7 +1,7 @@
 import {
   PAGE_SIZE_ASK_CHANNEL,
   PAGE_SIZE_CHANNEL,
-} from "@/shared/page-editor-channels";
+} from "@/shared/browser-guest-channels";
 import { ipcMain, type WebContents } from "electron";
 
 /** The last size each guest's page told, as width and height. */

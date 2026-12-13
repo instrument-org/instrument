@@ -1,4 +1,4 @@
-import { PAGE_PICTURE_IN_PICTURE_CHANNEL } from "@/shared/page-editor-channels";
+import { PAGE_PICTURE_IN_PICTURE_CHANNEL } from "@/shared/browser-guest-channels";
 import { ipcMain } from "electron";
 
 import { type GuestRecord, guests } from "./guest-registry";

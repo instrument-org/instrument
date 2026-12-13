@@ -48,7 +48,7 @@ import {
   PAGE_LAYER_CHANNEL,
   PAGE_REMOTE_CHANNEL,
   type PageRemoteMessage,
-} from "@/shared/page-editor-channels";
+} from "@/shared/browser-guest-channels";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
 import { omit, sleep } from "radashi";
@@ -406,13 +406,6 @@ const targetListeners = new Set<() => void>();
 
 export function getAttachedTargetsSnapshot(): ReadonlySet<BrowserTargetId> {
   return attachedTargets;
-}
-
-/** Which mounting of a target's guest the pool holds; a recreated guest has a new one. */
-export function getGuestGeneration(
-  targetId: BrowserTargetId,
-): number | undefined {
-  return pool.get(targetId)?.generation;
 }
 
 /**

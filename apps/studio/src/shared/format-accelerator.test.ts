@@ -121,7 +121,6 @@ describe("formatAcceleratorFor", () => {
         "chooseModel: ⇧ ⌘ M  /  Ctrl Shift M  /  Ctrl Shift M",
         "dictate: ⌃ ⇧ D  /  Ctrl Shift Space  /  Ctrl Shift Space",
         "commandMenu: ⌘ K  /  Ctrl K  /  Ctrl K",
-        "editPage: ⌘ E  /  Ctrl E  /  Ctrl E",
         "findInPage: ⌘ F  /  Ctrl F  /  Ctrl F",
         "findNext: ⌘ G  /  Ctrl G  /  Ctrl G",
         "findPrevious: ⇧ ⌘ G  /  Ctrl Shift G  /  Ctrl Shift G",

@@ -4,11 +4,7 @@ import { useGuest } from "@/client/hooks/use-browser-targets";
 import { getGuest, goGuest, onPageThumb } from "@/client/lib/browser-pool";
 import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
 import { rpcClient } from "@/client/rpc/client";
-import {
-  expandHomePath,
-  isPageEditAddress,
-  withoutPageEditParam,
-} from "@instrument-org/shared";
+import { expandHomePath } from "@instrument-org/shared";
 import {
   browserTargetOf,
   type BrowserTargetId,
@@ -41,7 +37,7 @@ import { useWindowTabs, windowTabsAtom } from "./window-tabs";
  * - `site`: a link took the page off the computer, and the tab becomes the
  *   page at that address.
  *
- * Anything else (the file itself, reloaded or loaded in Edit) is the tab
+ * Anything else (the file itself, reloaded) is the tab
  * staying where it is.
  */
 export type HostedPageStep =
@@ -55,7 +51,7 @@ export function hostedPageStep(
   url: string,
   { fileUrl }: { fileUrl: string },
 ): HostedPageStep {
-  if (url === "" || isPageEditAddress(url) || sameDocument(url, fileUrl)) {
+  if (url === "" || sameDocument(url, fileUrl)) {
     return undefined;
   }
   if (url === "about:blank") {
@@ -67,8 +63,8 @@ export function hostedPageStep(
 
 /**
  * Where a page on a file stands now, as a browser would show it: the file's
- * address with the query and fragment the page has gone to in itself, and
- * without Edit's. Nothing when the guest is gone or on another file (a page
+ * address with the query and fragment the page has gone to in itself.
+ * Nothing when the guest is gone or on another file (a page
  * kept blank, or still loading the file it was sent to), whose address would
  * not be this file's.
  */
@@ -76,7 +72,7 @@ export function liveFileAddress(target: BrowserTargetId, path: string) {
   const url = getGuest(target)?.url();
   return url &&
     hostPathOfFileUrl(url) === expandHomePath(path, window.api.homeDir)
-    ? withoutPageEditParam(url)
+    ? url
     : undefined;
 }
 

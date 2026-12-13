@@ -52,11 +52,6 @@ it.each([
     },
   },
   { entries: ["https://a/", "view-source:https://a/"], index: 1, want: null },
-  {
-    entries: ["https://a/", "file:///x.html?instrument-edit=1"],
-    index: 1,
-    want: null,
-  },
   { entries: [], index: 0, want: null },
 ])(
   "keeps the pages that can come back, from $entries at $index",

@@ -232,7 +232,6 @@ function recordOf(
     committed,
     contents,
     documentStartedAt: 0,
-    edit: null,
     edited: false,
     entry,
     frames: new Map(),

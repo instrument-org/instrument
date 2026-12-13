@@ -2,7 +2,7 @@ import { type PageDialog, type PageDialogAnswer } from "@/shared/browser";
 import {
   PAGE_DIALOG_CHANNEL,
   PAGE_LEAVING_CHANNEL,
-} from "@/shared/page-editor-channels";
+} from "@/shared/browser-guest-channels";
 import { isDrivenByWorkingAgent } from "@instrument-org/workspace/electron";
 import { ipcMain, type NavigationEntry, type WebContents } from "electron";
 import { z } from "zod";

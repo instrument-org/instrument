@@ -13,7 +13,7 @@ import {
   PAGE_CAPTURE_DEVICES_CHANNEL,
   PAGE_CAPTURE_PAUSE_CHANNEL,
   PAGE_CAPTURE_STOP_CHANNEL,
-} from "@/shared/page-editor-channels";
+} from "@/shared/browser-guest-channels";
 import { type BrowserTargetId } from "@instrument-org/workspace/electron";
 import {
   app,

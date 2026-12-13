@@ -55,7 +55,7 @@ const {
   PAGE_CAPTURE_CHANNEL,
   PAGE_CAPTURE_DEVICES_CHANNEL,
   PAGE_CAPTURE_STOP_CHANNEL,
-} = await import("@/shared/page-editor-channels");
+} = await import("@/shared/browser-guest-channels");
 
 const PAGE = "https://page.example.com";
 const WIDGET = "https://meet.example.com";

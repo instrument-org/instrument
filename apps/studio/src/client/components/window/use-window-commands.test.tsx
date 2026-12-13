@@ -358,9 +358,9 @@ describe("useWindowCommands", () => {
     expect(handlers.search).toHaveBeenCalledTimes(1);
   });
 
-  // The tests run as a Mac, where Ctrl+K, Ctrl+L and Ctrl+E are the text
-  // system's own: delete to the end of the line, center, end of the line.
-  it.each(["k", "l", "e"])("leaves ⌃%s to the text field on a Mac", (key) => {
+  // The tests run as a Mac, where Ctrl+K and Ctrl+L are the text system's
+  // own: delete to the end of the line, center.
+  it.each(["k", "l"])("leaves ⌃%s to the text field on a Mac", (key) => {
     renderWithDefaultStore(<Window />);
     const press = (held: { ctrlKey?: boolean; metaKey?: boolean }) => {
       const event = new KeyboardEvent("keydown", {

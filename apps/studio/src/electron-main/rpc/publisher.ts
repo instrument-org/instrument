@@ -254,7 +254,6 @@ export type WindowCommand =
   | "chooseModel"
   | "commandMenu"
   | "dictate"
-  | "editPage"
   | "findInPage"
   | "findNext"
   | "fileInfo"

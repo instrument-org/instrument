@@ -913,7 +913,6 @@ export function FileViewer({
   onOpen,
   onLeaveSource,
   page,
-  pageEdit,
   pageMenu,
   silent = false,
 }: {
@@ -975,8 +974,6 @@ export function FileViewer({
    * HTML file alone.
    */
   page?: ReactNode;
-  /** The page's Edit row for the menu, beside Edit Source, while `page` is drawn. */
-  pageEdit?: ReactNode;
   /** The page's own items for the menu, while `page` is drawn: its zoom, Print and the rest a browser offers. */
   pageMenu?: ReactNode;
   /** Set where video and audio must never play sound, such as a thumbnail. */
@@ -1310,7 +1307,6 @@ export function FileViewer({
               (richView !== undefined || showsFileText) && (
                 <DropdownMenuSeparator />
               )}
-            {page !== undefined && !showsSource && pageEdit}
             {richView !== undefined && (
               <DropdownMenuItem
                 onClick={() => void handleSourceChange(!showsSource)}

@@ -371,7 +371,6 @@
         "src/electron-main/lib/update-velopack.ts",
         "src/electron-main/lib/update.ts",
         "src/electron-main/lib/updater-cache.ts",
-        "src/electron-main/page-editor/sessions.ts",
         "src/electron-main/stores/workspace/kept-state.ts",
         "src/electron-main/stores/workspace/session.ts",
         // Synchronous on purpose: readWorkspaceIdentity has about fifteen

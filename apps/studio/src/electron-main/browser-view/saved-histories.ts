@@ -1,4 +1,3 @@
-import { isPageEditAddress } from "@instrument-org/shared";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
@@ -55,13 +54,10 @@ export interface SavedHistory {
   url: string;
 }
 
-/** Whether a page can be brought back on another launch: a web page or a file, never one being edited in place. */
+/** Whether a page can be brought back on another launch: a web page or a file. */
 function isSavable(url: string) {
   const protocol = URL.parse(url)?.protocol;
-  return (
-    (protocol === "https:" || protocol === "http:" || protocol === "file:") &&
-    !isPageEditAddress(url)
-  );
+  return protocol === "https:" || protocol === "http:" || protocol === "file:";
 }
 
 /**

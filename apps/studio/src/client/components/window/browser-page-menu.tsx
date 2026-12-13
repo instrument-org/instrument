@@ -69,7 +69,6 @@ export type MenuPage = {
  */
 export function BrowserPageMenu({
   bookmark,
-  editPage,
   editSource,
   onOpenChange,
   onOpenHistory,
@@ -80,8 +79,6 @@ export function BrowserPageMenu({
 }: {
   /** The Bookmarks submenu, and whether the tab has an address to keep; absent where nothing keeps bookmarks. */
   bookmark?: { canBookmark: boolean };
-  /** The page's Edit row, drawn beside Edit Source. */
-  editPage?: ReactNode;
   editSource?: (() => void) | undefined;
   onOpenChange?: (open: boolean) => void;
   /** A page picked from History. */
@@ -212,7 +209,6 @@ export function BrowserPageMenu({
           <ArrowClockwiseIcon className="size-4" />
           Hard Reload
         </DropdownMenuItem>
-        {editPage}
         {editSource && (
           <DropdownMenuItem onSelect={editSource}>
             <CodeIcon className="size-4" />

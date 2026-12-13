@@ -5,7 +5,6 @@ import path from "node:path";
 
 import { applySpellCheckerLanguages } from "../lib/spellcheck-languages";
 import { applyStandardUserAgent } from "../lib/user-agent";
-import { followPageEdits } from "../page-editor/sessions";
 import {
   blockedRequestResponse,
   cspResponse,
@@ -64,8 +63,7 @@ let configured: null | {
  * the permission policy, the user agent, the local-file rule and ad blocking
  * (one request listener between them), ad blocking's CSP filters, the
  * passkey refusal and the note of a human check a response asks for (one
- * headers listener between them), downloads, and the
- * page editor.
+ * headers listener between them), and downloads.
  *
  * A process opens one workspace, so it has one browser profile; a second
  * folder asked for would be a second profile, which nothing here expects.
@@ -133,8 +131,6 @@ export function configureGuestSession(profileDir: string): Session {
             },
           });
         });
-      } else {
-        followPageEdits(record.contents);
       }
     },
   );

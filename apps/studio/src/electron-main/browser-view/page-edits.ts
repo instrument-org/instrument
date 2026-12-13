@@ -1,4 +1,4 @@
-import { PAGE_EDIT_CHANNEL } from "@/shared/page-editor-channels";
+import { PAGE_EDIT_CHANNEL } from "@/shared/browser-guest-channels";
 import { lastBrowserAgentActivity } from "@instrument-org/workspace/electron";
 import { type Input, ipcMain, type WebContents } from "electron";
 

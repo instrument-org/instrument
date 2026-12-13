@@ -5,107 +5,31 @@ import {
   PAGE_CAPTURE_STOP_CHANNEL,
   PAGE_DIALOG_CHANNEL,
   PAGE_EDIT_CHANNEL,
-  PAGE_EDITOR_BOOT_CHANNEL,
   PAGE_EDGE_CHANNEL,
-  PAGE_EDITOR_CHANNEL,
   PAGE_LAYER_CHANNEL,
   PAGE_LEAVING_CHANNEL,
   PAGE_PICTURE_IN_PICTURE_CHANNEL,
   PAGE_REMOTE_CHANNEL,
   type PageRemoteMessage,
-} from "@/shared/page-editor-channels";
-import { type PageEditorGuestMessage } from "@/shared/page-editor-messages";
+} from "@/shared/browser-guest-channels";
 /**
  * The preload of every browser guest, run in each frame of its page, frames
  * from other sites included. What it reports of a page (capture, a floating
  * video, entries, a `prompt`) it reports from every frame, since an embedded
  * player, call or editor does the same as the page; what belongs to the page
- * as a whole (where it is going, Escape, the editor, a guide's
+ * as a whole (where it is going, Escape, a guide's
  * `window.instrument.guide`, see `guide.ts`) runs in the main frame alone
  * (`isMainFrame`). On a local page it hands the window the keys the
  * page had no use for, and takes the keys the window drives it with.
- * Otherwise it does nothing unless the guest is showing a page's file being
- * edited in place, and on a site it does not even ask:
- * the question is one synchronous message to the main process, made before
- * the page's first script so the editor can watch the page build itself (see
- * `editor/observer.ts`).
- *
- * The editor runs here, in the preload's isolated world: it reads and
- * changes the page's DOM, and the page's scripts cannot see it, call it, or
- * reach the channel it talks to the window on.
  */
-import { contextBridge, ipcRenderer, webFrame } from "electron";
+import { contextBridge, ipcRenderer } from "electron";
 
-import { type PageEditorBoot, type PageEditorBridge } from "./editor/bridge";
-import { installObserver } from "./editor/observer";
 import { watchEntries } from "./entries";
 import { offerGuide } from "./guide";
 import { sizeWindowAsPage } from "./outer-size";
 
 /** Whether this frame is the page's own, not one embedded in it. */
 const isMainFrame = window === window.top;
-
-/** The world this preload runs in, which Electron's context isolation keeps apart from the page's. */
-const ISOLATED_WORLD = 999;
-
-type Boot = PageEditorBoot | { error: string };
-
-function boot() {
-  if (/^(?:https?|about|chrome|devtools):$/.test(location.protocol)) {
-    return;
-  }
-  let answer: Boot | null = null;
-  try {
-    // oxlint-disable-next-line no-restricted-properties -- asked before the page's first script, so the editor watches the page build itself
-    answer = ipcRenderer.sendSync(PAGE_EDITOR_BOOT_CHANNEL) as Boot | null;
-  } catch {
-    return;
-  }
-  if (!answer) {
-    return;
-  }
-  if ("error" in answer) {
-    send({ kind: "error", message: answer.error, type: "status" });
-    return;
-  }
-  const bridge: PageEditorBridge = {
-    boot: answer,
-    listen: (handler) => {
-      // The window is the only sender on this channel: a guest's embedder.
-      ipcRenderer.on(
-        PAGE_EDITOR_CHANNEL,
-        (_event, message: Parameters<typeof handler>[0]) => {
-          handler(message);
-        },
-      );
-    },
-    send,
-  };
-  window.__instrumentPageEditor = bridge;
-  // Now, before the page's first script, so every node the page's scripts
-  // add or change is seen being added or changed.
-  installObserver();
-  // The bundle is an IIFE that reads the bridge above. It runs in this world,
-  // never the page's, once there is a document for its libraries to look at,
-  // and as a script the app injects rather than text turned into code, so a
-  // page's own Content-Security-Policy has no say in it.
-  const { bundle } = answer;
-  document.addEventListener(
-    "DOMContentLoaded",
-    () => {
-      webFrame
-        .executeJavaScriptInIsolatedWorld(ISOLATED_WORLD, [{ code: bundle }])
-        .catch((error: unknown) => {
-          send({
-            kind: "error",
-            message: `The editor could not start: ${error instanceof Error ? error.message : String(error)}`,
-            type: "status",
-          });
-        });
-    },
-    { once: true },
-  );
-}
 
 /**
  * On a local page, hands the window the keys the page had no use for, and
@@ -334,11 +258,6 @@ function hasRoom(
   direction: "down" | "up",
 ) {
   return direction === "up" ? top > 0.5 : top + height < scrollHeight - 0.5;
-}
-
-/** A message to the window, on the channel the page's scripts cannot reach. */
-function send(message: PageEditorGuestMessage) {
-  ipcRenderer.sendToHost(PAGE_EDITOR_CHANNEL, message);
 }
 
 /** The DOM events between the page's world and this one: what the page captures, and the window's Stop, Pause and picked devices. */
@@ -719,6 +638,5 @@ reportPictureInPicture();
 handDialogsToWindow();
 if (isMainFrame) {
   handKeysToWindow();
-  boot();
   offerGuide();
 }

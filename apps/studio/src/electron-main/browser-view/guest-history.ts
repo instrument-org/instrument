@@ -1,5 +1,3 @@
-import { isPageEditAddress } from "@instrument-org/shared";
-
 /**
  * A guest's whole history as another guest comes back on it, with what
  * Chromium keeps of each page, without the blank page every guest starts on.
@@ -35,14 +33,12 @@ export function historyStandingOn<Entry extends { url: string }>(
   const at = entries
     .slice(0, index + 1)
     .findLastIndex((entry) => documentOf(entry.url) === documentOf(url));
-  if (at === -1 || isPageEditAddress(entries[at]?.url ?? "")) {
+  if (at === -1) {
     return null;
   }
   const kept = entries
     .slice(0, at + 1)
-    .filter(
-      (entry) => entry.url !== "about:blank" && !isPageEditAddress(entry.url),
-    );
+    .filter((entry) => entry.url !== "about:blank");
   return kept.length === 0 ? null : { entries: kept, index: kept.length - 1 };
 }
 

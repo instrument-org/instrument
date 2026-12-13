@@ -1,4 +1,4 @@
-import { PAGE_PICTURE_IN_PICTURE_CHANNEL } from "@/shared/page-editor-channels";
+import { PAGE_PICTURE_IN_PICTURE_CHANNEL } from "@/shared/browser-guest-channels";
 import { type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";

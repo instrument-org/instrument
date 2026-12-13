@@ -4,8 +4,14 @@ import {
 } from "@/client/components/activity/activity-keys";
 import { ClearActivityDialog } from "@/client/components/activity/clear-activity-dialog";
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import {
+  SettingsCard,
+  SettingsPageBody,
+  SettingsPageHead,
+  SettingsRow,
+  SettingsSwitchRow,
+} from "@/client/components/settings/settings-layout";
 import { Button } from "@/client/components/ui/button";
-import { Card } from "@/client/components/ui/card";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import {
   Dialog,
@@ -20,10 +26,9 @@ import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
-import { LockSimpleIcon } from "@phosphor-icons/react/LockSimple";
 import { PauseCircleIcon } from "@phosphor-icons/react/PauseCircle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 
 /**
  * Settings › Activity: whether the app keeps a history of what the person
@@ -61,36 +66,33 @@ export function ActivitySection() {
   };
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h3 className="text-base font-semibold">History</h3>
-        <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
-          <LockSimpleIcon className="size-3.25 shrink-0" />
-          {`${APP_NAME} keeps a history of what you do in it on this computer.`}
-        </p>
-      </div>
-      {isKeeping ? null : (
-        <div className="flex items-center gap-3 rounded-xl bg-foreground/5 px-4 py-2.5 text-sm">
-          <PauseCircleIcon className="size-4.5 shrink-0 text-foreground/70" />
-          <span className="flex-1">
-            {`${APP_NAME} isn’t keeping a history right now.`}
-          </span>
-          <Button
-            disabled={setKeep.isPending}
-            onClick={() => {
-              setKeep.mutate({ enabled: true });
-            }}
-            size="sm"
-            variant="outline"
+    <SettingsPageBody>
+      <SettingsPageHead title="History">
+        {`History is the pages, files and chats you open in ${APP_NAME}. It’s stored only on this computer.`}
+      </SettingsPageHead>
+      {/* The page's cards are one group, 16px apart, with no labels. */}
+      <div className="flex flex-col gap-4">
+        {isKeeping ? null : (
+          <div className="flex items-center gap-3 rounded-xl bg-foreground/4 px-4 py-3 text-[13px] leading-[18px] text-muted-foreground">
+            <PauseCircleIcon className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1">{`${APP_NAME} isn’t keeping a history right now.`}</span>
+            <Button
+              disabled={setKeep.isPending}
+              onClick={() => {
+                setKeep.mutate({ enabled: true });
+              }}
+              size="sm"
+            >
+              Turn on
+            </Button>
+          </div>
+        )}
+        <SettingsCard>
+          <SettingsSwitchRow
+            description="History lets you find things again and helps a chat tell which file you mean."
+            title="Keep a history"
+            {...settingAnchor("keep-history")}
           >
-            Turn on
-          </Button>
-        </div>
-      )}
-      <Card className="gap-0 divide-y divide-border p-0">
-        <Row
-          anchor={settingAnchor("keep-history")}
-          end={
             <Switch
               aria-label="Keep a history"
               checked={isKeeping}
@@ -103,60 +105,53 @@ export function ActivitySection() {
                 }
               }}
             />
-          }
-          line={`${APP_NAME} keeps the pages, files and chats you open, so you can find them again and a chat can tell which file you mean.`}
-          title="Keep a history"
-        />
-        <Row
-          anchor={settingAnchor("share-activity")}
-          end={
+          </SettingsSwitchRow>
+          <SettingsSwitchRow
+            description="Each message you send includes a short list of what you just did here, without names."
+            title="Share recent activity with chats"
+            {...settingAnchor("share-activity")}
+          >
             <Switch
-              aria-label="Chats can see this"
+              aria-label="Share recent activity with chats"
               checked={preferences?.shareActionsWithChats !== false}
               disabled={setShare.isPending}
               onCheckedChange={(enabled) => {
                 setShare.mutate({ enabled });
               }}
             />
-          }
-          line="Each message you send includes a short list of what you just did, without names."
-          title="Chats can see this"
-        />
-      </Card>
-      <Card className="gap-0 divide-y divide-border p-0">
-        <Row
-          anchor={settingAnchor("activity-history")}
-          end={
+          </SettingsSwitchRow>
+        </SettingsCard>
+        <SettingsCard>
+          <SettingsRow
+            description="Search what you did and which AI your chats used."
+            title="Your history"
+            {...settingAnchor("activity-history")}
+          >
             <Button
               onAuxClick={history.onAuxClick}
               onClick={history.onClick}
               onContextMenu={history.onContextMenu}
               size="sm"
-              variant="outline"
             >
               Show history
             </Button>
-          }
-          line="Search what you did and the AI your chats used."
-          title="Your history"
-        />
-        <Row
-          anchor={settingAnchor("clear-activity")}
-          end={
+          </SettingsRow>
+          <SettingsRow
+            description="Clear the files and chats you opened, the changes you made, or your AI usage."
+            title="Clear history"
+            {...settingAnchor("clear-activity")}
+          >
             <Button
               onClick={() => {
                 setClearing(true);
               }}
               size="sm"
-              variant="outline"
             >
               Clear…
             </Button>
-          }
-          line="Clear the files and chats you opened, the changes you made, or your AI usage."
-          title={`Clear ${APP_NAME} history`}
-        />
-      </Card>
+          </SettingsRow>
+        </SettingsCard>
+      </div>
       <StopKeepingDialog
         onOpenChange={setStopping}
         onStop={async (clear) => {
@@ -180,30 +175,7 @@ export function ActivitySection() {
         onOpenChange={setClearing}
         open={clearing}
       />
-    </div>
-  );
-}
-
-function Row({
-  anchor,
-  end,
-  line,
-  title,
-}: {
-  /** Where a search's jump lands, `settingAnchor`'s marks. */
-  anchor: ReturnType<typeof settingAnchor>;
-  end: ReactNode;
-  line: string;
-  title: string;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4 p-4" {...anchor}>
-      <div className="min-w-0 space-y-1">
-        <div className="text-sm font-medium">{title}</div>
-        <p className="text-xs text-muted-foreground">{line}</p>
-      </div>
-      <div className="shrink-0">{end}</div>
-    </div>
+    </SettingsPageBody>
   );
 }
 

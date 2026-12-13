@@ -1,12 +1,11 @@
-import { SANDBOX_OFF_URL, WINDOWS_SANDBOX_URL } from "@instrument-org/shared";
+import {
+  APP_NAME,
+  SANDBOX_OFF_URL,
+  WINDOWS_SANDBOX_URL,
+} from "@instrument-org/shared";
 import { SendReportButton } from "@/client/components/report-error-button";
 import { conditionReport } from "@/client/lib/problem-reports";
 import { FolderRow } from "@/client/components/folder-row";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/client/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +18,16 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { LocationPlace } from "@/client/components/settings/location-place";
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import {
+  SettingsCard,
+  SettingsPageBody,
+  SettingsPageHead,
+  SettingsRow,
+  SettingsRowIcon,
+  SettingsRowLogo,
+  SettingsSection,
+  SettingsSwitchRow,
+} from "@/client/components/settings/settings-layout";
 import { ExternalLink } from "@/client/components/external-link";
 import { Button } from "@/client/components/ui/button";
 import { Switch } from "@/client/components/ui/switch";
@@ -42,7 +51,6 @@ import {
   SelectValue,
 } from "@/client/components/ui/select";
 import { useComputerVolumes } from "@/client/components/window/computer-volumes";
-import { FoldersMark } from "@/client/components/window/folder-mark";
 import { isInside, nameOf } from "@/client/components/window/host-path";
 import { displayPath } from "@/client/lib/path-utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
@@ -53,10 +61,10 @@ import { SANDBOX_OFF_COPY, SANDBOX_OFF_REASONS } from "@/shared/sandbox-off";
 import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { type Icon } from "@phosphor-icons/react";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CloudIcon } from "@phosphor-icons/react/Cloud";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
+import { FoldersIcon } from "@phosphor-icons/react/Folders";
 import { HardDriveIcon } from "@phosphor-icons/react/HardDrive";
 import { HouseIcon } from "@phosphor-icons/react/House";
 import { ImagesIcon } from "@phosphor-icons/react/Images";
@@ -68,7 +76,7 @@ import { MusicNotesIcon } from "@phosphor-icons/react/MusicNotes";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { ShieldWarningIcon } from "@phosphor-icons/react/ShieldWarning";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { PERMISSION_LEVEL_WORDS } from "@instrument-org/workspace/client";
 
 type View = RPCOutput["workspace"]["permissions"]["get"];
@@ -79,6 +87,21 @@ type Folder = View["folders"][number];
 const LEVEL_LABELS = PERMISSION_LEVEL_WORDS satisfies Record<Level, string>;
 
 const LEVELS = ["allow", "ask", "never"] satisfies Level[];
+
+/** The dot before an answer's word, so the ones that differ from Ask first show at a glance. */
+const LEVEL_DOTS = {
+  allow: "bg-brand-500",
+  ask: "bg-foreground/25",
+  never: "bg-destructive",
+} satisfies Record<Level, string>;
+
+/**
+ * A `FolderRow` drawn as a row of a settings card: the row's own height and
+ * padding, the folder's name at the weight of a row's title, and its path and
+ * note at the size of a row's line.
+ */
+const FOLDER_ROW_CLASS =
+  "min-h-14 gap-3.5 px-4 py-3 [&>span>.text-sm]:leading-5 [&>span>.text-sm]:font-medium [&>span>.text-xs]:text-[13px] [&>span>.text-xs]:leading-[18px]";
 
 /** The places the list always draws, in its order; the Instrument folder is with the folders every chat can use. */
 const PLACE_ORDER = [
@@ -224,6 +247,7 @@ export function PermissionsSection() {
     };
     return (
       <FolderRow
+        className={FOLDER_ROW_CLASS}
         end={
           <LevelSelect
             label={nameOf(folder.path)}
@@ -248,7 +272,11 @@ export function PermissionsSection() {
         ]}
         {...(isHome
           ? {
-              mark: <PlaceTile icon={HouseIcon} />,
+              mark: (
+                <SettingsRowIcon>
+                  <HouseIcon />
+                </SettingsRowIcon>
+              ),
             }
           : {})}
         path={folder.path}
@@ -257,54 +285,36 @@ export function PermissionsSection() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-1.5">
-        <h3 className="text-base font-semibold">Permissions</h3>
-        <p className="text-sm text-muted-foreground">
-          Instrument asks you in a chat the first time it needs a folder, an app
-          or your location. You can change your answer here anytime.
-        </p>
-      </div>
+    <SettingsPageBody>
+      <SettingsPageHead title="Permissions">
+        {`${APP_NAME} asks in a chat the first time it needs a folder, an app or your location. You can change any answer here.`}
+      </SettingsPageHead>
       {view.sandboxOff === "windows" ? (
-        <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-          <InfoIcon className="mt-0.5 size-4 shrink-0" />
+        <Note icon={<InfoIcon />}>
           <p>
-            On Windows, Instrument’s built-in tools follow this list, but
-            programs the agent runs, including its Python and Node scripts, can
-            reach any file you can.{" "}
+            {`On Windows, ${APP_NAME}’s built-in tools follow this list, but programs the agent runs, including its Python and Node scripts, can reach any file you can.`}{" "}
             <ExternalLink
               addReferral={false}
-              className="underline underline-offset-2 hover:text-foreground"
+              className="font-medium text-foreground underline decoration-foreground/25 underline-offset-2"
               href={WINDOWS_SANDBOX_URL}
               target="_blank"
             >
               Learn more
             </ExternalLink>
           </p>
-        </div>
+        </Note>
       ) : view.sandboxOff ? (
         <SandboxOffWarning off={view.sandboxOff} />
       ) : null}
-      <section className="space-y-2">
-        <div
-          className="flex items-center justify-between gap-2"
-          {...settingAnchor("use-folders-without-asking")}
-        >
-          <h4 className="text-sm font-medium text-muted-foreground">Folders</h4>
-          <div className="flex shrink-0 gap-2">
-            <Button
-              onClick={() => {
-                void addFolder();
-              }}
-              size="sm"
-              variant="outline"
-            >
-              <PlusIcon className="size-4" />
-              Add folder…
-            </Button>
+      <SettingsSection
+        actions={
+          <div
+            className="flex items-center gap-1.5"
+            {...settingAnchor("use-folders-without-asking")}
+          >
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button aria-label="More" size="icon-sm" variant="outline">
+                <Button aria-label="More" size="icon-sm">
                   <DotsThreeIcon className="size-4" weight="bold" />
                 </Button>
               </DropdownMenuTrigger>
@@ -318,7 +328,7 @@ export function PermissionsSection() {
                     }}
                   >
                     <ShieldWarningIcon className="size-4" />
-                    <span>Ask before using folders</span>
+                    <span>Ask Before Using Folders</span>
                   </DropdownMenuItem>
                 ) : (
                   <DropdownMenuItem
@@ -328,48 +338,50 @@ export function PermissionsSection() {
                     variant="destructive"
                   >
                     <ShieldWarningIcon className="size-4" />
-                    <span>Use folders without asking…</span>
+                    <span>Use Folders Without Asking…</span>
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+            <Button
+              onClick={() => {
+                void addFolder();
+              }}
+              size="sm"
+            >
+              <PlusIcon />
+              Add folder…
+            </Button>
           </div>
-        </div>
+        }
+        title="Folders"
+      >
         {withoutAsking ? (
-          <div
-            className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/8 p-3"
-            role="status"
-          >
-            <ShieldWarningIcon className="mt-0.5 size-4.5 shrink-0 text-destructive" />
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <p className="text-sm font-medium text-destructive">
-                Instrument uses folders without asking
+          <Note icon={<ShieldWarningIcon />} role="status" tone="warning">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">
+                {`${APP_NAME} uses folders without asking`}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-muted-foreground">
                 It reads and changes any folder that isn’t marked{" "}
                 {LEVEL_LABELS.never}. It still asks before using your passwords
                 and keys.
               </p>
             </div>
             <Button
+              className="self-center"
               onClick={() => {
                 setDangerouslyAllowEveryFolder.mutate({
                   dangerouslyAllowEveryFolder: false,
                 });
               }}
               size="sm"
-              variant="outline"
             >
               Turn off
             </Button>
-          </div>
+          </Note>
         ) : null}
-        <div
-          className={cn(
-            "divide-y overflow-hidden rounded-lg border",
-            withoutAsking && "opacity-45",
-          )}
-        >
+        <SettingsCard className={cn(withoutAsking && "opacity-45")}>
           {places.map((place) => [
             <PlaceRow
               blocked={
@@ -389,27 +401,33 @@ export function PermissionsSection() {
             ),
           ])}
           {elsewhere.map((folder) => folderRow(folder, { indent: false }))}
-        </div>
-      </section>
-      <section className={cn("space-y-2", withoutAsking && "opacity-45")}>
-        <h4 className="text-sm font-medium text-muted-foreground">Apps</h4>
-        {view.apps.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Instrument hasn’t asked to control any apps yet.
-          </p>
-        ) : (
-          <div className="divide-y overflow-hidden rounded-lg border">
-            {view.apps.map((app) => (
-              <div className="flex items-center gap-3 p-3" key={app.name}>
-                <span className="flex w-7 shrink-0 justify-center">
-                  <MacAppIcon app={app.name} />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm">{app.name}</span>
-                  {app.level === "allow" && macos?.apps.includes(app.name) ? (
+        </SettingsCard>
+      </SettingsSection>
+      <SettingsSection
+        className={cn(withoutAsking && "opacity-45")}
+        title="Apps"
+      >
+        <SettingsCard>
+          {view.apps.length === 0 ? (
+            <p className="p-4 text-[13px] leading-[18px] text-muted-foreground">
+              {`${APP_NAME} hasn’t asked to control any apps yet.`}
+            </p>
+          ) : (
+            view.apps.map((app) => (
+              <SettingsRow
+                description={
+                  app.level === "allow" && macos?.apps.includes(app.name) ? (
                     <BlockedByMacos pane={privacyPaneForApp(app.name)} />
-                  ) : null}
-                </span>
+                  ) : undefined
+                }
+                key={app.name}
+                lead={
+                  <SettingsRowLogo>
+                    <MacAppIcon app={app.name} />
+                  </SettingsRowLogo>
+                }
+                title={app.name}
+              >
                 <LevelSelect
                   label={app.name}
                   level={app.level}
@@ -420,23 +438,27 @@ export function PermissionsSection() {
                     setApp.mutate({ level, name: app.name });
                   }}
                 />
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-      <section className="space-y-2">
-        <h4 className="text-sm font-medium text-muted-foreground">Location</h4>
-        <div className="overflow-hidden rounded-lg border">
-          <div className="flex items-center gap-3 p-3">
-            <PlaceTile icon={MapPinIcon} />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm">Approximate location</span>
-              <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
-                <span>From your internet address</span>
+              </SettingsRow>
+            ))
+          )}
+        </SettingsCard>
+      </SettingsSection>
+      <SettingsSection title="Location">
+        <SettingsCard>
+          <SettingsRow
+            description={
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0">From your internet address</span>
                 <LocationPlace />
               </span>
-            </span>
+            }
+            lead={
+              <SettingsRowIcon>
+                <MapPinIcon />
+              </SettingsRowIcon>
+            }
+            title="Approximate location"
+          >
             <LevelSelect
               label="Approximate location"
               level={view.location}
@@ -444,35 +466,39 @@ export function PermissionsSection() {
                 setLocation.mutate({ level });
               }}
             />
-          </div>
-        </div>
-      </section>
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
       <AlwaysOpenAppLinks />
-      <EveryChatCanUse
-        appFiles={placeById.get("appFiles")?.level}
-        output={placeById.get("output")?.paths[0]}
-        places={view.alwaysOpen}
-      />
-      {view.untouched ? null : (
-        <button
-          className="w-full rounded-lg border bg-card p-4 text-left text-sm text-destructive hover:bg-muted/50"
-          onClick={() => {
-            setConfirmingReset(true);
-          }}
-          type="button"
-          {...settingAnchor("reset-permissions")}
-        >
-          Reset permissions
-        </button>
-      )}
+      {/* The page's foot: what no answer above changes, then starting over,
+          20px under it. */}
+      <div className="flex flex-col gap-5">
+        <EveryChatCanUse
+          appFiles={placeById.get("appFiles")?.level}
+          output={placeById.get("output")?.paths[0]}
+          places={view.alwaysOpen}
+        />
+        {view.untouched ? null : (
+          <Button
+            // Its words, not its box, line up with the column's left edge.
+            className="-ml-3 self-start"
+            onClick={() => {
+              setConfirmingReset(true);
+            }}
+            size="sm"
+            variant="ghost-destructive"
+            {...settingAnchor("reset-permissions")}
+          >
+            Reset permissions…
+          </Button>
+        )}
+      </div>
       <AlertDialog onOpenChange={setConfirmingReset} open={confirmingReset}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Reset permissions?</AlertDialogTitle>
             <AlertDialogDescription>
-              Every folder and app goes back to how it was when you installed
-              Instrument, and chats will ask again before using anything you
-              allowed in them.
+              {`Every folder and app goes back to how it was when you installed ${APP_NAME}, and chats will ask again before using anything you allowed in them.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -496,9 +522,7 @@ export function PermissionsSection() {
           <AlertDialogHeader>
             <AlertDialogTitle>Use folders without asking?</AlertDialogTitle>
             <AlertDialogDescription>
-              Instrument will read and change any folder that isn’t marked Not
-              allowed, without checking with you first. It still asks before
-              using your passwords and keys.
+              {`${APP_NAME} will read and change any folder that isn’t marked ${LEVEL_LABELS.never}, without checking with you first. It still asks before using your passwords and keys.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -516,7 +540,7 @@ export function PermissionsSection() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </SettingsPageBody>
   );
 }
 
@@ -534,16 +558,13 @@ function AlwaysOpenAppLinks() {
     return null;
   }
   return (
-    <section className="space-y-2">
-      <h4 className="text-sm font-medium text-muted-foreground">
-        Open links without asking
-      </h4>
-      <div className="divide-y overflow-hidden rounded-lg border">
+    <SettingsSection title="Open links without asking">
+      <SettingsCard>
         {schemes.map((scheme) => (
           <AlwaysOpenAppLinkRow key={scheme} scheme={scheme} />
         ))}
-      </div>
-    </section>
+      </SettingsCard>
+    </SettingsSection>
   );
 }
 
@@ -562,27 +583,27 @@ function AlwaysOpenAppLinkRow({ scheme }: { scheme: string }) {
     }),
   );
   return (
-    <div className="flex items-center gap-3 p-3">
-      <span className="flex w-7 shrink-0 justify-center">
-        {target?.iconUrl ? (
-          <img alt="" className="size-5 rounded-xs" src={target.iconUrl} />
-        ) : (
-          <GenericAppIcon className="size-5" />
-        )}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-sm">
-        {target?.name ?? scheme}
-      </span>
+    <SettingsRow
+      lead={
+        <SettingsRowLogo>
+          {target?.iconUrl ? (
+            <img alt="" className="size-5 rounded-xs" src={target.iconUrl} />
+          ) : (
+            <GenericAppIcon className="size-5" />
+          )}
+        </SettingsRowLogo>
+      }
+      title={target?.name ?? scheme}
+    >
       <Button
         onClick={() => {
           forget.mutate({ scheme });
         }}
         size="sm"
-        variant="outline"
       >
         Remove
       </Button>
-    </div>
+    </SettingsRow>
   );
 }
 
@@ -620,7 +641,11 @@ function EveryChatCanUse({
       ? [
           {
             line: places.caches.map((each) => displayPath(each)).join(", "),
-            mark: <FoldersMark />,
+            mark: (
+              <SettingsRowIcon>
+                <FoldersIcon />
+              </SettingsRowIcon>
+            ),
             name: "Caches",
             path: places.caches[0] ?? "",
             status:
@@ -636,22 +661,28 @@ function EveryChatCanUse({
   ];
   const listed = appFiles === "ask" && !isLinux();
   return (
-    <Collapsible className="space-y-2" {...settingAnchor("always-open")}>
-      <CollapsibleTrigger className="group flex items-center gap-1 text-sm font-medium text-muted-foreground">
-        <CaretRightIcon className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-        Folders every chat can use
-      </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-2">
-        <p className="text-xs text-muted-foreground">
-          Every chat can use these, since Instrument needs them to work. A chat
-          can read your past chats but can’t change them, and your browsers’
-          caches stay closed.
-        </p>
-        <div className="divide-y overflow-hidden rounded-lg border">
+    <SettingsCard>
+      <Collapsible className="divide-y divide-foreground/6">
+        <CollapsibleTrigger
+          className="group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left hover:bg-foreground/3"
+          {...settingAnchor("always-open")}
+        >
+          <span className="block min-w-0 flex-1">
+            <span className="block text-sm leading-5 font-medium">
+              Folders every chat can use
+            </span>
+            <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">
+              {`${APP_NAME} needs these to work.`}
+            </span>
+          </span>
+          <CaretRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="divide-y divide-foreground/6">
           {rows.map((row) => (
             <FolderRow
+              className={FOLDER_ROW_CLASS}
               end={
-                <span className="shrink-0 px-3 text-sm text-muted-foreground">
+                <span className="shrink-0 text-[13px] text-muted-foreground">
                   {row.status}
                 </span>
               }
@@ -662,23 +693,27 @@ function EveryChatCanUse({
               path={row.path}
             />
           ))}
-        </div>
-        <div className="space-y-1 text-xs text-muted-foreground">
-          {isWindows() ? (
+          <div className="space-y-1 px-4 py-3 text-[13px] leading-[18px] text-pretty text-muted-foreground">
             <p>
-              {listed
-                ? "Programs run by the agent can see file names in Other apps' files, and in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission."
-                : "Programs run by the agent can see file names in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission."}
+              A chat can read your past chats but can’t change them, and your
+              browsers’ caches stay closed.
             </p>
-          ) : listed ? (
-            <p>
-              Programs run by the agent can see file names, sizes and dates in
-              Other apps' files. Opening a file requires your permission.
-            </p>
-          ) : null}
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
+            {isWindows() ? (
+              <p>
+                {listed
+                  ? "Programs run by the agent can see file names in Other apps’ files, and in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission."
+                  : "Programs run by the agent can see file names in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission."}
+              </p>
+            ) : listed ? (
+              <p>
+                Programs run by the agent can see file names, sizes and dates in
+                Other apps’ files. Opening a file requires your permission.
+              </p>
+            ) : null}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </SettingsCard>
   );
 }
 
@@ -699,7 +734,7 @@ function BlockedByMacos({
     rpcClient.features.openPrivacySettings.mutationOptions(),
   );
   return (
-    <span className="mt-0.5 flex items-center gap-1.5 text-xs text-warning-700 dark:text-warning-300">
+    <span className="flex items-center gap-1.5 text-[13px] leading-[18px] text-warning-700 dark:text-warning-300">
       <ShieldWarningIcon className="size-3.5 shrink-0" />
       <span>Turned off in Privacy &amp; Security.</span>
       <button
@@ -712,15 +747,6 @@ function BlockedByMacos({
         {/* oxlint-disable-next-line studio/no-os-words -- shown only on a Mac */}
         Open System Settings
       </button>
-    </span>
-  );
-}
-
-/** A line icon on a faint rounded tile, sized to sit beside a folder's mark. */
-function PlaceTile({ icon: Mark }: { icon: Icon }) {
-  return (
-    <span className="flex size-7 items-center justify-center rounded-md bg-muted text-muted-foreground">
-      <Mark className="size-4" />
     </span>
   );
 }
@@ -739,6 +765,7 @@ function PlaceRow({
 }) {
   const volumes = useComputerVolumes();
   const paths = place.paths.map((each) => displayPath(each)).join(", ");
+  const tile = (icon: ReactNode) => <SettingsRowIcon>{icon}</SettingsRowIcon>;
   const details = ((): {
     line?: null | string;
     mark?: ReactNode;
@@ -762,7 +789,7 @@ function PlaceRow({
       case "icloud": {
         return {
           line: null,
-          mark: <PlaceTile icon={CloudIcon} />,
+          mark: tile(<CloudIcon />),
           name: "iCloud Drive",
         };
       }
@@ -779,33 +806,33 @@ function PlaceRow({
                       root.replace(/\\$/, ""),
                   )
                   .join(", ") || null,
-              mark: <PlaceTile icon={HardDriveIcon} />,
+              mark: tile(<HardDriveIcon />),
               name: "Other drives",
             }
           : {
               line: paths || null,
-              mark: <PlaceTile icon={HardDriveIcon} />,
+              mark: tile(<HardDriveIcon />),
               name: "Drives you plug in",
             };
       }
       case "appFiles": {
         return {
           line: paths || null,
-          mark: <FoldersMark />,
+          mark: tile(<FoldersIcon />),
           name: "Other apps’ files",
         };
       }
       case "photos": {
         return {
           line: paths || null,
-          mark: <PlaceTile icon={ImagesIcon} />,
+          mark: tile(<ImagesIcon />),
           name: "Photos library",
         };
       }
       case "mediaLibraries": {
         return {
           line: paths || null,
-          mark: <PlaceTile icon={MusicNotesIcon} />,
+          mark: tile(<MusicNotesIcon />),
           name: "Music and TV libraries",
         };
       }
@@ -821,7 +848,7 @@ function PlaceRow({
                 ? `Folders like .ssh ask first. Your browsers and ${passwordStore} stay closed.`
                 : "Folders like .ssh ask first. Your browsers stay closed."
               : "Keys, sign-ins and browser cookies",
-          mark: <PlaceTile icon={KeyIcon} />,
+          mark: tile(<KeyIcon />),
           name: "Passwords and keys",
         };
       }
@@ -836,6 +863,7 @@ function PlaceRow({
   const path = place.paths[0] ?? home;
   return (
     <FolderRow
+      className={FOLDER_ROW_CLASS}
       end={
         <LevelSelect
           label={details.name}
@@ -879,10 +907,16 @@ function LevelSelect({
     >
       <SelectTrigger
         aria-label={`Access for ${label}`}
-        className="bg-card bg-none dark:bg-gray-700"
+        className="w-37"
         size="sm"
       >
-        <SelectValue />
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span
+            aria-hidden
+            className={cn("size-1.5 shrink-0 rounded-full", LEVEL_DOTS[level])}
+          />
+          <SelectValue />
+        </span>
       </SelectTrigger>
       <SelectContent align="end" position="popper">
         {LEVELS.map((each) => (
@@ -923,24 +957,48 @@ function SandboxOffWarning({
   const allowed = preferences?.runProgramsWithoutSandbox === true;
   const copy = SANDBOX_OFF_COPY[allowed ? "allowed" : "refused"];
   return (
-    <Alert variant="warning">
-      <ShieldWarningIcon weight="fill" />
-      <AlertTitle className="line-clamp-none">{copy.title}</AlertTitle>
-      <AlertDescription>
-        <p>{SANDBOX_OFF_REASONS[off]}</p>
-        <p>
-          {copy.settings} Once you’ve changed something, quit and reopen
-          Instrument so it checks again.
-        </p>
-        <label className="mt-1 flex w-full items-center justify-between gap-4 rounded-lg border border-border bg-card p-3">
-          <span className="space-y-0.5">
-            <span className="block text-sm font-medium text-foreground">
-              Run programs without a sandbox
-            </span>
-            <span className="block text-xs">
-              They’ll be able to reach any file you can on this computer.
-            </span>
-          </span>
+    <div className="flex flex-col gap-3">
+      <Note
+        icon={<ShieldWarningIcon weight="fill" />}
+        role="alert"
+        tone="warning"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{copy.title}</p>
+          <div className="mt-1 space-y-1 text-muted-foreground">
+            <p>{SANDBOX_OFF_REASONS[off]}</p>
+            <p>
+              {`${copy.settings} Once you’ve changed something, quit and reopen ${APP_NAME} so it checks again.`}
+            </p>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button asChild size="sm">
+              <ExternalLink
+                addReferral={false}
+                href={SANDBOX_OFF_URL}
+                target="_blank"
+              >
+                Learn more
+              </ExternalLink>
+            </Button>
+            <SendReportButton
+              request={(onSent) =>
+                conditionReport({
+                  condition: "sandbox-off",
+                  onSent,
+                  title: copy.title,
+                })
+              }
+              size="sm"
+            />
+          </div>
+        </div>
+      </Note>
+      <SettingsCard>
+        <SettingsSwitchRow
+          description="They’ll be able to reach any file you can on this computer."
+          title="Run programs without a sandbox"
+        >
           <Switch
             checked={allowed}
             disabled={preferences === undefined || setRunAnyway.isPending}
@@ -948,29 +1006,39 @@ function SandboxOffWarning({
               setRunAnyway.mutate({ enabled });
             }}
           />
-        </label>
-        <div className="mt-1 flex flex-wrap gap-2">
-          <Button asChild size="sm" variant="outline">
-            <ExternalLink
-              addReferral={false}
-              href={SANDBOX_OFF_URL}
-              target="_blank"
-            >
-              Learn more
-            </ExternalLink>
-          </Button>
-          <SendReportButton
-            request={(onSent) =>
-              conditionReport({
-                condition: "sandbox-off",
-                onSent,
-                title: copy.title,
-              })
-            }
-            size="sm"
-          />
-        </div>
-      </AlertDescription>
-    </Alert>
+        </SettingsSwitchRow>
+      </SettingsCard>
+    </div>
+  );
+}
+
+/**
+ * A note over a card: plain grey for something to know, amber only for
+ * something broken. Its icon stands on the first line of its words.
+ */
+function Note({
+  children,
+  className,
+  icon,
+  tone = "plain",
+  ...props
+}: {
+  icon: ReactNode;
+  tone?: "plain" | "warning";
+} & ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-3 rounded-xl px-4 py-3 text-[13px] leading-[18px] [&>svg]:mt-px [&>svg]:size-4 [&>svg]:shrink-0",
+        tone === "warning"
+          ? "border border-warning-300/60 bg-warning-50 text-foreground dark:border-warning-500/30 dark:bg-warning-500/10 [&>svg]:text-warning-700 dark:[&>svg]:text-warning-300"
+          : "bg-foreground/4 text-muted-foreground",
+        className,
+      )}
+      {...props}
+    >
+      {icon}
+      {children}
+    </div>
   );
 }

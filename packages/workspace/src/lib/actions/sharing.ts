@@ -11,4 +11,4 @@ export function mayShareActions(): boolean {
 
 /** Why `instrument activity`, `window history` and `window sites` refuse while the person keeps what they do to themselves. */
 export const ACTIONS_NOT_SHARED =
-  'the user turned off "Chats can see this" in Settings › History, so what they do in the app is not shared. They can turn it back on there.';
+  'the user turned off "Share recent activity with chats" in Settings › History, so what they do in the app is not shared. They can turn it back on there.';

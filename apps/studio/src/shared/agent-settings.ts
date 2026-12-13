@@ -105,7 +105,7 @@ export const AGENT_SETTINGS = {
   "share-activity": {
     changeable: false,
     detail: `Chats see what the user just did in ${APP_NAME}.`,
-    title: "Chats can see this",
+    title: "Share recent activity with chats",
   },
   "send-error-reports": {
     changeable: false,

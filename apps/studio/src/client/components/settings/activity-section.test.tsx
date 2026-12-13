@@ -60,7 +60,7 @@ describe("ActivitySection", () => {
     calls.set("preferences.setShareActionsWithChats", setShare);
     renderWithProviders(<ActivitySection />);
     const toggle = await screen.findByRole("switch", {
-      name: "Chats can see this",
+      name: "Share recent activity with chats",
     });
     await waitFor(() => {
       expect(toggle.getAttribute("aria-checked")).toBe("true");

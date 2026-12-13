@@ -159,7 +159,12 @@ describe("what the reply box draws in a line", () => {
       KINDS.map(({ text }) => `see ${text} then`).join(" "),
     );
     for (const { selector } of KINDS) {
-      expect(box.querySelector(selector), selector).not.toBeNull();
+      expect({ found: box.querySelector(selector) !== null, selector }).toEqual(
+        {
+          found: true,
+          selector,
+        },
+      );
     }
     const { bottoms, height, lineHeight } = lines(box);
     expect(bottoms.length).toBeGreaterThan(1);

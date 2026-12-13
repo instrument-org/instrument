@@ -1379,7 +1379,9 @@ const SECTIONS: {
           const seen = new Set<string>();
           return [
             [
-              ...document.querySelectorAll<HTMLElement>("h3,h4,button,input"),
+              ...document.querySelectorAll<HTMLElement>(
+                "h1,h2,h3,h4,button,input",
+              ),
             ].flatMap((element) => {
               const offer = offerOf(element);
               if (offer.label === "" || seen.has(offer.label)) {

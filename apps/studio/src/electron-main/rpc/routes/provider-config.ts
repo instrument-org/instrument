@@ -4,6 +4,7 @@ import {
 } from "@instrument-org/workspace/electron";
 import { startAuthCallbackServer } from "@/electron-main/auth/server";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
+import { canSaveKeys, KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
 import {
   cancelOpenRouterConnect,
   connectOpenRouter,
@@ -167,6 +168,10 @@ const create = base
     }),
   )
   .handler(async ({ errors, input: { config: newConfig, skipValidation } }) => {
+    // Without a keyring the key would last only until quit.
+    if (!canSaveKeys()) {
+      throw errors.BAD_REQUEST({ message: KEYS_NOT_SAVABLE });
+    }
     const providersStore = getProviderConfigsStore();
     const existingConfigs = providersStore.get("providers");
 
@@ -236,8 +241,11 @@ const connectOpenRouterProvider = base
       OpenRouterConnectResult | { error: string; outcome: "failed" }
     > => {
       try {
-        // Checked before the browser opens, so a name that can't be saved
-        // never costs a key on OpenRouter.
+        // Checked before the browser opens, so a name or a key that can't be
+        // saved never costs a key on OpenRouter.
+        if (!canSaveKeys()) {
+          return { error: KEYS_NOT_SAVABLE, outcome: "failed" };
+        }
         const duplicateName = duplicateNameMessage({
           displayName: input.displayName,
           type: "openrouter",

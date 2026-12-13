@@ -3,10 +3,15 @@ import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { call, os } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { startAuthCallbackServer } from "@/electron-main/auth/server";
+import { KEYS_NOT_SAVABLE } from "@/electron-main/lib/key-file";
+
+import { getProviderConfigsStore } from "../../stores/workspace/provider-configs";
 import { type InitialRPCContext } from "../context";
 import { providerConfig } from "./provider-config";
 
 const mocks = vi.hoisted(() => ({
+  canSaveKeys: true,
   configs: [] as AIGatewayProviderConfig.Type[],
   grokPlanSwitchedOnHere: vi.fn(() => Promise.resolve()),
   setProviderConfigEnabled: vi.fn(),
@@ -24,6 +29,10 @@ vi.mock("@/electron-main/lib/set-default-model", () => ({
 }));
 vi.mock("@/electron-main/lib/capture-server-exception", () => ({
   captureServerException: vi.fn(),
+}));
+vi.mock("@/electron-main/lib/key-file", () => ({
+  canSaveKeys: () => mocks.canSaveKeys,
+  KEYS_NOT_SAVABLE: "The keyring isn’t available.",
 }));
 vi.mock("@/electron-main/rpc/base", () => ({
   base: os.errors({ FETCH_FAILED: {}, NOT_FOUND: {}, VALIDATION_ERROR: {} }),
@@ -57,6 +66,7 @@ const config = (id: string, type: "grok-account" | "openai") => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.canSaveKeys = true;
   mocks.configs = [config("g1", "grok-account"), config("k1", "openai")];
 });
 
@@ -85,5 +95,37 @@ describe("providerConfig.setEnabled", () => {
     );
 
     expect(mocks.grokPlanSwitchedOnHere).not.toHaveBeenCalled();
+  });
+});
+
+describe("providerConfig.create", () => {
+  it("refuses a key there is no keyring to save, saying so, and stores nothing", async () => {
+    const set = vi.fn();
+    vi.mocked(getProviderConfigsStore).mockReturnValue({
+      get: () => [],
+      set,
+    } as unknown as ReturnType<typeof getProviderConfigsStore>);
+    mocks.canSaveKeys = false;
+
+    await expect(
+      call(
+        providerConfig.create,
+        {
+          config: { apiKey: "sk-test", type: "openai" },
+          skipValidation: true,
+        },
+        options,
+      ),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: KEYS_NOT_SAVABLE });
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("refuses OpenRouter before the browser opens", async () => {
+    mocks.canSaveKeys = false;
+
+    await expect(
+      call(providerConfig.connectOpenRouter, {}, options),
+    ).resolves.toEqual({ error: KEYS_NOT_SAVABLE, outcome: "failed" });
+    expect(startAuthCallbackServer).not.toHaveBeenCalled();
   });
 });

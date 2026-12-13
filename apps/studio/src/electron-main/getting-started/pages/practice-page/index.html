@@ -6,49 +6,66 @@
     <title>Practice page</title>
     <style>
       :root {
-        --bg: #fbfaf8;
-        --fg: #1f1e1c;
-        --muted: #67635c;
-        --faint: #a19c93;
-        --line: #dedad2;
-        --field: #ffffff;
-        --hover: #f1efea;
-        --soft: #f3f1ec;
-        --ink: #1f1e1c;
-        --ink-fg: #ffffff;
-        --good: #3d7a55;
-        --error: #b0413e;
+        --bg: #f4f4f2;
+        --surface: #ffffff;
+        --surface-2: #f3f3f1;
+        --board: #e9e9e6;
+        --column: #f3f3f1;
+        --fg: #1d1d1b;
+        --muted: #6a6a65;
+        --faint: #a2a29c;
+        --line: #e1e1dd;
+        --line-strong: #c8c8c2;
+        --hover: rgb(0 0 0 / 4%);
+        --block: #e5e5e1;
+        --accent: #2f6fe4;
+        --accent-fg: #ffffff;
+        --accent-soft: rgb(47 111 228 / 11%);
+        --accent-ring: rgb(47 111 228 / 38%);
+        --good: #2c7a4d;
+        --error: #c2392b;
+        --shadow: 0 1px 1px rgb(0 0 0 / 6%), 0 0 0 1px rgb(0 0 0 / 5%);
+        --shadow-hover: 0 3px 8px rgb(0 0 0 / 10%), 0 0 0 1px rgb(0 0 0 / 6%);
+        --shadow-lift: 0 14px 30px rgb(0 0 0 / 20%), 0 3px 8px rgb(0 0 0 / 12%);
         color-scheme: light;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #1c1b1a;
-          --fg: #ebe8e2;
-          --muted: rgb(235 232 226 / 62%);
-          --faint: rgb(235 232 226 / 36%);
-          --line: rgb(255 255 255 / 14%);
-          --field: #232220;
-          --hover: rgb(255 255 255 / 6%);
-          --soft: rgb(255 255 255 / 4%);
-          --ink: #ebe8e2;
-          --ink-fg: #1c1b1a;
-          --good: #7db893;
-          --error: #e48079;
+          --bg: #151514;
+          --surface: #1f1f1e;
+          --surface-2: #262625;
+          --board: #121211;
+          --column: #222221;
+          --fg: #ecebe8;
+          --muted: rgb(236 235 232 / 62%);
+          --faint: rgb(236 235 232 / 38%);
+          --line: rgb(255 255 255 / 10%);
+          --line-strong: rgb(255 255 255 / 20%);
+          --hover: rgb(255 255 255 / 5%);
+          --block: rgb(255 255 255 / 9%);
+          --accent: #6d9eff;
+          --accent-fg: #0d1830;
+          --accent-soft: rgb(109 158 255 / 17%);
+          --accent-ring: rgb(109 158 255 / 45%);
+          --good: #7cc497;
+          --error: #f08a7e;
+          --shadow: 0 1px 1px rgb(0 0 0 / 40%), 0 0 0 1px rgb(255 255 255 / 7%);
+          --shadow-hover:
+            0 3px 8px rgb(0 0 0 / 45%), 0 0 0 1px rgb(255 255 255 / 10%);
+          --shadow-lift:
+            0 16px 34px rgb(0 0 0 / 60%), 0 0 0 1px rgb(255 255 255 / 12%);
           color-scheme: dark;
         }
       }
       * {
         box-sizing: border-box;
       }
-      html {
-        scroll-padding-top: 24px;
-      }
       body {
         margin: 0;
         background: var(--bg);
         color: var(--fg);
         font:
-          15px/1.55 -apple-system,
+          14px/1.45 -apple-system,
           BlinkMacSystemFont,
           "Segoe UI",
           system-ui,
@@ -64,175 +81,247 @@
       [hidden] {
         display: none !important;
       }
-      main {
-        max-width: 620px;
-        margin: 0 auto;
-        padding: 48px 20px 96px;
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
       }
-      /* A pane beside a chat is often zoomed out, which makes a wide page:
-         the column grows with it so the stations stay readable. */
-      @media (min-width: 800px) {
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 0 16px 32px;
+      }
+      /* A pane beside a chat is often zoomed out, which makes a wide, tall
+         page: the page grows with it while a step still fits on screen. */
+      @media (min-width: 1000px) and (min-height: 700px) {
         main {
           zoom: 1.25;
         }
       }
-      @media (min-width: 1000px) {
+      @media (min-width: 1300px) and (min-height: 950px) {
         main {
           zoom: 1.5;
         }
       }
 
-      header h1 {
-        font-size: 30px;
-        font-weight: 700;
-        line-height: 1.2;
-        letter-spacing: -0.015em;
-        margin: 0 0 12px;
+      /* Top bar */
+      .bar {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--bg);
+        padding: 14px 0 0;
       }
-      header p {
-        margin: 0 0 10px;
-      }
-      .progress {
+      .bar-row {
         display: flex;
-        align-items: baseline;
-        gap: 10px;
-        margin: 24px 0 8px;
+        align-items: center;
+        gap: 12px;
       }
-      .progress #counter {
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
+      .bar h1 {
+        font-size: 15px;
+        font-weight: 650;
         white-space: nowrap;
       }
-      #coach {
-        min-width: 0;
-        color: var(--muted);
-      }
-      #coach.bad {
-        color: var(--error);
-      }
-
-      .station {
-        border-top: 1px solid var(--line);
-        padding: 18px 0 22px;
-      }
-      .station h2 {
-        font-size: 18px;
-        font-weight: 650;
-        margin: 0;
-        display: flex;
-        align-items: baseline;
-        gap: 10px;
-      }
-      .station h2 .state {
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--faint);
+      #counter {
         margin-left: auto;
-      }
-      .station.done h2 .state {
-        color: var(--good);
-      }
-      .station.upcoming,
-      .station.skipped,
-      .station.done {
-        padding: 12px 0;
-      }
-      .station.upcoming h2 {
-        color: var(--faint);
-        font-size: 15px;
-        font-weight: 500;
-      }
-      .station.done h2,
-      .station.skipped h2 {
-        font-size: 15px;
-      }
-      .st-live {
-        padding-top: 4px;
-      }
-      .site {
-        display: flex;
-        gap: 8px;
-        margin: 0 0 14px;
-        color: var(--faint);
-        font-size: 12px;
-      }
-      .site b {
-        font:
-          400 12px/1.5 ui-monospace,
-          "SF Mono",
-          Menlo,
-          Consolas,
-          monospace;
         color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
       }
-      .task {
-        margin: 0 0 18px;
-      }
-      .summary {
-        margin: 2px 0 0;
-        color: var(--muted);
-        font-size: 14px;
-      }
-      .foot {
-        margin-top: 16px;
-      }
-      .skip {
+      .bar-btn {
         background: none;
         border: 0;
-        padding: 0;
-        color: var(--faint);
+        padding: 2px 0;
+        color: var(--muted);
         font-size: 13px;
         text-decoration: underline;
         text-underline-offset: 2px;
         cursor: pointer;
-      }
-      .skip:hover {
-        color: var(--muted);
-      }
-
-      .btn {
-        height: 36px;
-        padding: 0 16px;
-        border-radius: 6px;
-        border: 1px solid var(--line);
-        background: var(--field);
-        font-weight: 500;
-        cursor: pointer;
         white-space: nowrap;
       }
+      .bar-btn:hover {
+        color: var(--fg);
+      }
+      .progress {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 4px;
+        margin-top: 10px;
+      }
+      .progress i {
+        height: 3px;
+        border-radius: 2px;
+        background: var(--line);
+      }
+      .progress i.done,
+      .progress i.current {
+        background: var(--accent);
+      }
+      .progress i.skipped {
+        background: var(--line-strong);
+      }
+      #coach {
+        padding: 8px 0 10px;
+        color: var(--muted);
+        min-height: 40px;
+        border-bottom: 1px solid var(--line);
+      }
+      #coach.bad {
+        color: var(--error);
+      }
+      #coach.good {
+        color: var(--good);
+      }
+
+      /* A step: one task line over one mock site */
+      .step {
+        padding-top: 22px;
+      }
+      .step.enter {
+        animation: enter 0.22s ease-out;
+      }
+      @keyframes enter {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+      .step > h2 {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        text-align: center;
+        margin-bottom: 18px;
+      }
+      .app {
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+      }
+      .app[inert] {
+        opacity: 0.96;
+      }
+      .app-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .mark {
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        border: 2px solid var(--fg);
+      }
+      .mark.round {
+        border-radius: 50%;
+      }
+      .app-bar .tagline {
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .app-bar .context {
+        margin-left: auto;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+
+      /* Controls */
+      .btn {
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 7px;
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        font-weight: 550;
+        cursor: pointer;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
       .btn:hover {
-        background: var(--hover);
+        background: var(--surface-2);
+      }
+      .btn:active {
+        transform: translateY(1px);
       }
       .btn.primary {
-        background: var(--ink);
-        border-color: var(--ink);
-        color: var(--ink-fg);
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-fg);
       }
       .btn.primary:hover {
-        opacity: 0.85;
+        filter: brightness(1.08);
       }
       .btn:disabled {
         opacity: 0.45;
         cursor: default;
+        transform: none;
+      }
+      .btn svg {
+        width: 16px;
+        height: 16px;
       }
       input[type="text"],
       select {
-        height: 38px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        background: var(--field);
-        padding: 0 10px;
+        height: 36px;
         width: 100%;
+        border: 1px solid var(--line-strong);
+        border-radius: 7px;
+        background: var(--surface);
+        padding: 0 10px;
       }
-      :focus-visible {
-        outline: 2px solid var(--fg);
-        outline-offset: 2px;
+      input[type="text"]:hover,
+      select:hover {
+        border-color: var(--faint);
       }
-      label.field {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        font-weight: 500;
+      input[type="text"]:focus,
+      select:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-ring);
+      }
+      input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        accent-color: var(--accent);
+        cursor: pointer;
+        flex: none;
+      }
+      .field {
+        display: grid;
+        gap: 5px;
+        font-size: 13px;
+        font-weight: 550;
       }
       fieldset {
         border: 0;
@@ -241,66 +330,10 @@
         min-width: 0;
       }
       legend {
-        font-weight: 500;
         padding: 0;
         margin-bottom: 6px;
-      }
-      .row {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-        align-items: center;
-      }
-      .stack {
-        display: grid;
-        gap: 18px;
-      }
-      .grid2 {
-        display: grid;
-        grid-template-columns: 1fr 160px;
-        gap: 12px;
-      }
-
-      /* Choices: radios and toggles drawn as buttons */
-      .choices {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-      .choice {
-        position: relative;
-      }
-      .choice input {
-        position: absolute;
-        inset: 0;
-        opacity: 0;
-        margin: 0;
-        cursor: pointer;
-      }
-      .choice span,
-      .toggle {
-        display: inline-flex;
-        align-items: center;
-        height: 32px;
-        padding: 0 12px;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        background: var(--field);
-        cursor: pointer;
-      }
-      .choice span:hover,
-      .toggle:hover {
-        background: var(--hover);
-      }
-      .choice input:checked + span,
-      .toggle[aria-pressed="true"] {
-        background: var(--ink);
-        border-color: var(--ink);
-        color: var(--ink-fg);
-      }
-      .choice input:focus-visible + span {
-        outline: 2px solid var(--fg);
-        outline-offset: 2px;
+        font-size: 13px;
+        font-weight: 550;
       }
       .check {
         display: inline-flex;
@@ -308,76 +341,472 @@
         gap: 8px;
         cursor: pointer;
       }
-      .check input {
+      /* Radios drawn as buttons */
+      .opt {
+        position: relative;
+        display: block;
+      }
+      .opt input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        margin: 0;
+        cursor: pointer;
+      }
+      .opt span {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 34px;
+        padding: 0 8px;
+        border: 1px solid var(--line-strong);
+        border-radius: 7px;
+        background: var(--surface);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .opt:hover span {
+        border-color: var(--faint);
+        background: var(--surface-2);
+      }
+      .opt input:checked + span {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-fg);
+        font-weight: 600;
+      }
+      .opt input:focus-visible + span {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .confirm {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--good);
+        font-weight: 550;
+      }
+      .confirm svg {
         width: 16px;
         height: 16px;
-        margin: 0;
-        accent-color: var(--ink);
+        flex: none;
       }
 
-      /* 2: calendar, drawn as a month table */
-      .cal {
-        max-width: 440px;
+      /* 1: inbox */
+      #step-1 .app {
+        max-width: 560px;
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .toolbar .tb-all {
+        display: inline-flex;
+        padding: 7px 7px 7px 2px;
+      }
+      .toolbar .btn {
+        height: 30px;
+        padding: 0 10px;
+        font-size: 13px;
+      }
+      .mail-row {
+        display: grid;
+        grid-template-columns: auto 130px 1fr auto;
+        align-items: center;
+        gap: 12px;
+        padding: 0 14px;
+        height: 40px;
+        border-bottom: 1px solid var(--line);
+        cursor: pointer;
+        font-size: 13px;
+        transition:
+          opacity 0.25s,
+          height 0.25s;
+      }
+      .mail-row:last-child {
+        border-bottom: 0;
+      }
+      .mail-row:hover {
+        box-shadow:
+          inset 1px 0 0 var(--line-strong),
+          inset -1px 0 0 var(--line-strong),
+          0 1px 3px rgb(0 0 0 / 12%);
+        position: relative;
+        z-index: 1;
+      }
+      .mail-row:has(input:checked) {
+        background: var(--accent-soft);
+      }
+      .mail-row .from,
+      .mail-row .subj {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .mail-row.unread .from,
+      .mail-row.unread .subj {
+        font-weight: 700;
+      }
+      .mail-row .date {
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .mail-row.gone {
+        opacity: 0;
+        height: 0;
+        border-bottom-width: 0;
+        overflow: hidden;
+      }
+      .snackbar {
+        margin: 10px 12px;
+        width: fit-content;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: var(--fg);
+        color: var(--bg);
+        font-size: 13px;
+      }
+
+      /* 2: kanban */
+      #step-2 .app {
+        max-width: 620px;
+      }
+      .board {
+        background: var(--board);
+        padding: 12px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        align-items: start;
+      }
+      .col {
+        background: var(--column);
+        border-radius: 10px;
+        padding: 8px;
+        min-width: 0;
+        min-height: 150px;
+        display: flex;
+        flex-direction: column;
+        border: 2px solid transparent;
+        transition:
+          background 0.12s,
+          border-color 0.12s;
+      }
+      .col-head {
+        padding: 0 4px 8px;
+        font-weight: 650;
+        font-size: 13px;
+      }
+      .cards {
+        display: grid;
+        gap: 8px;
+        flex: 1;
+        align-content: start;
+        min-height: 40px;
+      }
+      .col.ready {
+        border-color: var(--accent-ring);
+        border-style: dashed;
+      }
+      .col.over {
+        border-color: var(--accent);
+        border-style: solid;
+        background: var(--accent-soft);
+      }
+      .col.nope {
+        border-color: var(--error);
+        border-style: solid;
+      }
+      .card {
+        position: relative;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 6px;
+        background: var(--surface);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+        padding: 8px 10px 8px 4px;
+        font-size: 13px;
+        cursor: grab;
+        user-select: none;
+        touch-action: none;
+        transition:
+          box-shadow 0.12s,
+          transform 0.12s;
+      }
+      .card:hover {
+        box-shadow: var(--shadow-hover);
+      }
+      .card .grip {
+        width: 10px;
+        height: 16px;
+        color: var(--faint);
+        margin-top: 1px;
+        grid-row: span 2;
+      }
+      .card:hover .grip {
+        color: var(--muted);
+      }
+      .card .title {
+        line-height: 1.35;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        width: fit-content;
+        padding: 1px 6px 1px 4px;
+        border-radius: 4px;
+        color: var(--muted);
+        font-size: 11.5px;
+        font-variant-numeric: tabular-nums;
+      }
+      .badge svg {
+        width: 12px;
+        height: 12px;
+      }
+      .badge.complete {
+        color: var(--good);
+        box-shadow: inset 0 0 0 1px var(--good);
+      }
+      .card.held {
+        box-shadow:
+          0 0 0 2px var(--accent),
+          var(--shadow-lift);
+        transform: translateY(-2px) rotate(1.5deg);
+      }
+      .card.moved {
+        cursor: default;
+      }
+      .card.moved .grip {
+        visibility: hidden;
+      }
+      .card.ghost {
+        position: fixed;
+        z-index: 50;
+        pointer-events: none;
+        margin: 0;
+        transform: rotate(3.5deg);
+        box-shadow: var(--shadow-lift);
+        cursor: grabbing;
+        opacity: 0.97;
+      }
+      .gap {
+        border: 2px dashed var(--accent);
+        border-radius: 8px;
+        background: var(--accent-soft);
+      }
+      html.dragging,
+      html.dragging * {
+        cursor: grabbing !important;
+      }
+
+      /* 3: calendar */
+      #step-3 .app {
+        max-width: 470px;
+      }
+      .icon-btn {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--faint);
+        padding: 0;
+        line-height: 1;
       }
       .cal-grid {
         display: grid;
         grid-template-columns: repeat(7, 1fr);
-        gap: 1px;
-        background: var(--line);
-        border: 1px solid var(--line);
+        gap: 4px;
+        padding: 12px 14px 14px;
       }
       .dow {
         text-align: center;
-        font-size: 12px;
+        font-size: 11px;
+        font-weight: 600;
         color: var(--muted);
-        padding: 4px 0;
-        background: var(--soft);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
       }
       .day {
-        height: 50px;
-        border: 0;
-        background: var(--field);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 1px;
+        min-width: 0;
+        height: 54px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        display: grid;
+        grid-template-rows: auto 1fr;
+        justify-items: center;
+        padding: 3px 2px 4px;
         cursor: pointer;
-        padding: 0;
       }
       .day:hover {
-        background: var(--hover);
+        border-color: var(--line-strong);
+        background: var(--surface-2);
       }
       .day b {
+        justify-self: start;
+        padding-left: 4px;
+        font-size: 11.5px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
       }
-      .day small {
-        font-size: 11px;
-        color: var(--muted);
+      .day svg {
+        width: 20px;
+        height: 20px;
+        align-self: center;
       }
-      .day.picked {
-        background: var(--ink);
-        color: var(--ink-fg);
+      .day.blank {
+        border-style: dashed;
+        background: none;
+        cursor: default;
       }
-      .day.picked small {
-        color: inherit;
+      .day.selected {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-fg);
       }
       .day.nope {
-        box-shadow: inset 0 0 0 2px var(--error);
+        border-color: var(--error);
+        box-shadow: 0 0 0 1px var(--error);
       }
 
-      /* 3: pizza */
+      /* 4: pizza shop */
+      #step-4 .app {
+        max-width: 700px;
+      }
+      .shop {
+        display: grid;
+        grid-template-columns: 170px 1fr 180px;
+      }
+      .pizza-art {
+        position: relative;
+        padding: 16px 0 16px 16px;
+        align-self: start;
+      }
+      .pizza-art svg.pizza {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .pizza-art .pie {
+        transform-box: view-box;
+        transform-origin: 80px 80px;
+        transition: transform 0.35s cubic-bezier(0.3, 1.3, 0.5, 1);
+      }
+      .pizza-art .topping {
+        opacity: 0;
+        transform-box: view-box;
+        transform-origin: 80px 80px;
+        transform: scale(1.06);
+        transition:
+          opacity 0.2s,
+          transform 0.2s;
+      }
+      .pizza-art .topping.on {
+        opacity: 1;
+        transform: none;
+      }
+      .pizza-art .cup {
+        position: absolute;
+        right: -6px;
+        bottom: 12px;
+        width: 30px;
+        opacity: 0;
+        transform: translateY(6px);
+        transition:
+          opacity 0.25s,
+          transform 0.25s;
+      }
+      .pizza-art .cup.on {
+        opacity: 1;
+        transform: none;
+      }
+      .product {
+        padding: 16px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+        min-width: 0;
+      }
+      .product h3 {
+        font-size: 15px;
+      }
+      .seg {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 30px;
+        padding: 0 11px 0 9px;
+        border: 1px solid var(--line-strong);
+        border-radius: 15px;
+        cursor: pointer;
+        user-select: none;
+        font-size: 13px;
+      }
+      .chip:hover {
+        background: var(--surface-2);
+      }
+      .chip:has(input:checked) {
+        border-color: var(--accent);
+      }
+      .item-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      .item-row span {
+        margin-right: auto;
+      }
+      .item-row .btn {
+        height: 30px;
+      }
+      .cart {
+        border-left: 1px solid var(--line);
+        background: var(--surface-2);
+        padding: 16px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .cart h3 {
+        font-size: 14px;
+      }
       .cart ul {
         list-style: none;
         margin: 0;
         padding: 0;
+        display: grid;
+        gap: 8px;
       }
       .cart li {
         display: flex;
         justify-content: space-between;
-        gap: 12px;
-        padding: 3px 0;
+        gap: 10px;
+        font-size: 13px;
+      }
+      .cart li small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
       }
       .cart .empty {
         color: var(--faint);
@@ -386,617 +815,540 @@
         display: flex;
         justify-content: space-between;
         border-top: 1px solid var(--line);
-        margin-top: 4px;
-        padding-top: 6px;
-        font-weight: 600;
+        padding-top: 8px;
+        font-weight: 650;
+        margin-top: auto;
       }
 
-      /* 4: mail, drawn as an inbox list */
-      .letters {
+      /* 5: verification */
+      #step-5 .app {
+        max-width: 420px;
+      }
+      .verify {
+        padding: 16px;
         display: grid;
-        margin-bottom: 14px;
+        gap: 14px;
+      }
+      .terms {
+        height: 150px;
+        overflow-y: auto;
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 13px;
+        background: var(--surface-2);
+      }
+      .terms h3 {
+        font-size: 13px;
+        margin-bottom: 8px;
+      }
+      .terms p {
+        margin: 0 0 8px;
+        color: var(--muted);
+      }
+      .terms p.code-line {
+        color: var(--fg);
+        margin: 14px 0 0;
+        padding-top: 10px;
         border-top: 1px solid var(--line);
       }
-      .letter {
+      .terms .code-line strong {
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.08em;
+      }
+      .otp-row {
         display: flex;
+        align-items: center;
         gap: 12px;
-        align-items: baseline;
-        text-align: left;
-        width: 100%;
-        border: 0;
-        border-bottom: 1px solid var(--line);
-        background: var(--bg);
-        padding: 9px 4px;
-        cursor: grab;
-        touch-action: none;
-        user-select: none;
+        flex-wrap: wrap;
       }
-      .letter:hover {
-        background: var(--hover);
-      }
-      .letter b {
-        font-weight: 600;
-        white-space: nowrap;
-      }
-      .letter span {
-        color: var(--muted);
-      }
-      .letter[aria-pressed="true"] {
-        background: var(--soft);
-        box-shadow: inset 3px 0 0 var(--ink);
-      }
-      .letter.placeholder {
-        visibility: hidden;
-      }
-      .letter.dragging {
-        position: fixed;
-        z-index: 10;
-        pointer-events: none;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        background: var(--field);
-        box-shadow: 0 6px 18px rgb(0 0 0 / 15%);
-        cursor: grabbing;
-      }
-      .letter:disabled {
-        cursor: default;
-        padding: 2px 0;
-        font-size: 13px;
-        background: none;
-        border: 0;
-        box-shadow: none;
-      }
-      .trays {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 8px;
-      }
-      .tray {
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        background: var(--soft);
-        padding: 8px 10px;
-        min-height: 96px;
+      .otp {
         display: flex;
-        flex-direction: column;
-        gap: 2px;
-        cursor: pointer;
+        gap: 6px;
+        align-items: center;
       }
-      .tray-name {
+      .otp input {
+        width: 40px;
+        height: 48px;
+        padding: 0;
+        text-align: center;
+        font-size: 21px;
         font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        background: var(--surface);
       }
-      .tray-name small {
-        font-weight: 400;
-        color: var(--muted);
-        margin-left: 4px;
+      .otp input:hover {
+        border-color: var(--faint);
       }
-      .tray.ready:hover,
-      .tray.over {
-        background: var(--hover);
-        border-color: var(--muted);
+      .otp input:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-ring);
       }
-      .tray.nope {
+      .otp .dash {
+        width: 6px;
+        height: 2px;
+        background: var(--line-strong);
+      }
+      .otp.right input {
+        border-color: var(--good);
+        color: var(--good);
+      }
+      .otp.wrong input {
         border-color: var(--error);
       }
-
-      /* 5: safe */
-      .vault {
-        display: grid;
-        grid-template-columns: 1fr 200px;
-        gap: 16px;
-        align-items: start;
-      }
-      .note {
-        height: 210px;
-        overflow-y: auto;
-        border: 1px solid #e4dcc0;
-        background:
-          linear-gradient(transparent 27px, #dde5ee 27px) 0 6px / 100% 28px,
-          #fffcef;
-        color: #2a2620;
-        padding: 6px 14px 10px;
-        font:
-          15px/28px "Bradley Hand",
-          "Segoe Print",
-          "Comic Sans MS",
-          cursive;
-      }
-      .note p {
-        margin: 0;
-      }
-      .note .ps {
-        margin-top: 28px;
-        font-weight: 700;
-      }
-      .note .ps strong {
-        font-variant-numeric: tabular-nums;
-        letter-spacing: 0.12em;
-      }
-      .safe {
-        background: #3a3f44;
-        border-radius: 10px;
-        padding: 12px;
-      }
-      #screen {
-        text-align: center;
-        letter-spacing: 0.3em;
-        font:
-          600 20px/1 ui-monospace,
-          Menlo,
-          monospace;
-        font-variant-numeric: tabular-nums;
-        background: #24282c;
-        color: #e9e5dc;
-        border-color: #24282c;
-        margin-bottom: 10px;
-      }
-      #screen::placeholder {
-        color: rgb(233 229 220 / 35%);
-      }
-      #screen.wrong::placeholder {
-        color: #e48079;
-      }
-      .keys {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 6px;
-      }
-      .keys .btn {
-        padding: 0;
-        background: #4a5056;
-        border-color: #4a5056;
-        color: #f1eee8;
-      }
-      .keys .btn:hover {
-        background: #555b61;
-      }
-      .keys .btn.primary {
-        background: #f1eee8;
-        border-color: #f1eee8;
-        color: #24282c;
+      .otp-row .btn {
+        height: 48px;
+        padding: 0 18px;
       }
 
-      /* 6: word */
-      .slots,
-      .tiles {
-        display: flex;
-        gap: 6px;
-      }
-      .slot {
-        width: 40px;
-        height: 44px;
-        border-bottom: 2px solid var(--line);
-        display: grid;
-        place-items: center;
-        font-size: 22px;
-        font-weight: 600;
-      }
-      .slots.right .slot {
-        border-color: var(--good);
-      }
-      .tile {
-        width: 40px;
-        height: 40px;
-        padding: 0;
-        font-size: 17px;
-        font-weight: 600;
-      }
-      .tile:disabled {
-        opacity: 0.3;
-      }
-
+      /* The readout */
       .finish {
-        border-top: 1px solid var(--line);
-        padding: 28px 0 0;
-        text-align: center;
+        padding-top: 24px;
       }
       .finish h2 {
-        font-size: 24px;
+        font-size: 22px;
         font-weight: 700;
-        margin: 0 0 4px;
       }
-      .finish p {
-        margin: 0 0 18px;
+      #finish-line {
+        margin: 2px 0 16px;
         color: var(--muted);
+        font-variant-numeric: tabular-nums;
       }
-      .bell {
-        display: block;
-        width: 44px;
-        height: 44px;
-        margin: 0 auto 10px;
-        color: var(--fg);
-        transform-origin: 50% 8%;
+      .timeline {
+        list-style: none;
+        margin: 0;
+        padding: 6px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
       }
-      .finish.rung .bell {
-        animation: ring 1.1s ease-out;
+      .tl-row {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 140px 1fr 44px 12px;
+        grid-template-areas:
+          "name track time chev"
+          "detail detail detail chev";
+        align-items: center;
+        column-gap: 12px;
+        row-gap: 3px;
+        padding: 9px 10px;
+        border: 0;
+        border-radius: 7px;
+        background: none;
+        text-align: left;
+        cursor: pointer;
+        opacity: 0;
+        transform: translateY(4px);
+        transition:
+          opacity 0.35s,
+          transform 0.35s;
       }
-      @keyframes ring {
-        0% {
-          transform: rotate(0);
-        }
-        12% {
-          transform: rotate(18deg);
-        }
-        28% {
-          transform: rotate(-15deg);
-        }
-        44% {
-          transform: rotate(10deg);
-        }
-        60% {
-          transform: rotate(-6deg);
-        }
-        76% {
-          transform: rotate(3deg);
-        }
-        100% {
-          transform: rotate(0);
-        }
+      .tl-row:hover {
+        background: var(--surface-2);
       }
-      .prize {
-        margin: 6px auto 20px;
-        color: var(--fg);
+      .tl-row:hover .tl-track {
+        background: var(--line-strong);
       }
-      .prize svg {
-        display: block;
-        width: 72px;
-        height: 72px;
-        margin: 0 auto 6px;
+      .tl-row.in {
+        opacity: 1;
+        transform: none;
       }
-      .prize figcaption {
+      .tl-name {
+        grid-area: name;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tl-track {
+        grid-area: track;
+        position: relative;
+        height: 10px;
+        border-radius: 5px;
+        background: var(--block);
+      }
+      .tl-bar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: var(--start);
+        width: 0;
+        min-width: 0;
+        border-radius: 5px;
+        background: var(--accent);
+        transition: width 0.7s cubic-bezier(0.25, 0.8, 0.3, 1);
+      }
+      .tl-row.in .tl-bar {
+        width: var(--length);
+        min-width: 6px;
+      }
+      .tl-row.skipped .tl-bar {
+        background: none;
+        box-shadow: inset 0 0 0 1.5px var(--line-strong);
+      }
+      .tl-time {
+        grid-area: time;
+        text-align: right;
         color: var(--muted);
-        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+        font-size: 13px;
       }
-      .finish.rung .prize {
-        animation: found 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3) 0.25s both;
+      .tl-detail {
+        grid-area: detail;
+        color: var(--muted);
+        font-size: 13px;
       }
-      @keyframes found {
-        from {
-          opacity: 0;
-          transform: translateY(6px) scale(0.85);
-        }
+      .tl-chev {
+        grid-area: chev;
+        color: var(--faint);
       }
       @media (prefers-reduced-motion: reduce) {
-        .finish.rung .bell,
-        .finish.rung .prize {
+        .step.enter {
           animation: none;
+        }
+        .tl-row,
+        .tl-bar {
+          transition: none;
         }
       }
 
       @media (max-width: 560px) {
-        main {
-          padding-top: 32px;
+        .step > h2 {
+          font-size: 17px;
+          margin-bottom: 14px;
         }
-        header h1 {
-          font-size: 26px;
-        }
-        .grid2,
-        .vault {
+        .shop {
+          position: relative;
           grid-template-columns: 1fr;
         }
-        .vault .safe {
-          max-width: 220px;
+        .pizza-art {
+          position: absolute;
+          top: 8px;
+          right: 14px;
+          width: 62px;
+          padding: 0;
         }
-        .trays {
-          grid-template-columns: 1fr;
+        .pizza-art .cup {
+          width: 16px;
+          right: -8px;
+          bottom: 0;
         }
-        .tray {
-          min-height: 56px;
+        .product {
+          padding: 14px 12px;
+        }
+        .cart {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+          padding: 10px 12px;
+          gap: 6px;
+        }
+        .cart li small {
+          display: none;
+        }
+        .mail-row {
+          grid-template-columns: auto 1fr auto;
+          grid-template-areas:
+            "check from date"
+            "check subj subj";
+          height: auto;
+          padding: 7px 12px;
+          gap: 0 10px;
+        }
+        .mail-row input {
+          grid-area: check;
+        }
+        .mail-row .from {
+          grid-area: from;
+        }
+        .mail-row .subj {
+          grid-area: subj;
+        }
+        .mail-row .date {
+          grid-area: date;
+        }
+        .board {
+          padding: 8px;
+          gap: 6px;
+        }
+        .col {
+          padding: 6px;
+        }
+        .card {
+          font-size: 12px;
+          padding-right: 6px;
+        }
+        .day {
+          height: 46px;
+        }
+        .day svg {
+          width: 16px;
+          height: 16px;
+        }
+        .otp input {
+          width: 36px;
+          height: 44px;
+        }
+        .otp-row .btn {
+          height: 44px;
+        }
+        .tl-row {
+          grid-template-columns: 1fr 44px 12px;
+          grid-template-areas:
+            "name time chev"
+            "track track chev"
+            "detail detail chev";
         }
       }
     </style>
   </head>
   <body>
     <main>
-      <header>
-        <h1>Practice page</h1>
-        <p>
-          This is an example page for watching Instrument use a browser. Below
-          are six small example sites: a booking form, a weather calendar, a
-          pizza shop, an inbox, a safe and a word puzzle.
-        </p>
-        <p>
-          Instrument works through them one at a time while you watch. Nothing
-          here is real, so nothing gets booked, bought or sent.
-        </p>
-        <div class="progress">
-          <span id="counter">0 of 6</span>
-          <span id="coach" role="status" aria-live="polite"
-            >Station 1: book a table.</span
-          >
+      <header class="bar">
+        <div class="bar-row">
+          <h1>Practice page</h1>
+          <span id="counter"></span>
+          <button type="button" class="bar-btn" id="skip">
+            Skip this step
+          </button>
+          <button type="button" class="bar-btn" id="back" hidden>
+            Back to results
+          </button>
         </div>
+        <div class="progress" id="progress" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <p id="coach" role="status" aria-live="polite"></p>
       </header>
 
-      <section class="station" id="station-1" aria-labelledby="h-1">
-        <h2 id="h-1">Station 1: Book a table<span class="state"></span></h2>
-        <div class="st-live">
-          <div class="site" aria-hidden="true">
-            <b>bistro.example/reservations</b><span>Example site</span>
+      <!-- 1: inbox -->
+      <section class="step" id="step-1" aria-labelledby="h-1">
+        <h2 id="h-1">Archive every email that asks for money.</h2>
+        <div class="app">
+          <div class="app-bar">
+            <span class="brand"><span class="mark"></span>Postbox</span>
+            <span class="context">Inbox</span>
           </div>
-          <p class="task">
-            Book a table for 2 people at 7:30 pm with a window seat. Any name
-            will do.
-          </p>
-          <form id="book" class="stack" novalidate>
-            <div class="grid2">
-              <label class="field"
-                >Name for the booking
-                <input type="text" id="book-name" autocomplete="off" />
-              </label>
-              <label class="field"
-                >Party size
-                <select id="book-size">
-                  <option value="">Choose…</option>
-                  <option value="1">1 person</option>
-                  <option value="2">2 people</option>
-                  <option value="3">3 people</option>
-                  <option value="4">4 people</option>
-                  <option value="5">5 people</option>
-                  <option value="6">6 people</option>
-                </select>
-              </label>
+          <div class="toolbar">
+            <label class="tb-all"
+              ><input type="checkbox" id="mail-all" aria-label="Select all"
+            /></label>
+            <button type="button" class="btn" id="archive">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3.5 5h17v4h-17zM5.5 9v10h13V9M10 13h4" />
+              </svg>
+              Archive
+            </button>
+          </div>
+          <div id="mail" role="list" aria-label="Inbox"></div>
+          <p class="snackbar" id="snackbar" hidden></p>
+        </div>
+      </section>
+
+      <!-- 2: kanban -->
+      <section class="step" id="step-2" aria-labelledby="h-2">
+        <h2 id="h-2">Drag the finished card to Done.</h2>
+        <div class="app">
+          <div class="app-bar">
+            <span class="brand"><span class="mark"></span>Boardly</span>
+            <span class="context">Juicero app launch</span>
+          </div>
+          <div class="board" id="board"></div>
+        </div>
+      </section>
+
+      <!-- 3: date picker -->
+      <section class="step" id="step-3" aria-labelledby="h-3">
+        <h2 id="h-3">Pick the only sunny Saturday.</h2>
+        <div class="app">
+          <div class="app-bar">
+            <span class="brand"><span class="mark round"></span>Dark Sky</span>
+            <span class="tagline">Hyperlocal forecast</span>
+            <span class="context">March</span>
+            <button
+              type="button"
+              class="icon-btn"
+              disabled
+              aria-label="Previous month"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              class="icon-btn"
+              disabled
+              aria-label="Next month"
+            >
+              ›
+            </button>
+          </div>
+          <div class="cal-grid" id="cal" role="group" aria-label="March"></div>
+        </div>
+      </section>
+
+      <!-- 4: pizza shop -->
+      <section class="step" id="step-4" aria-labelledby="h-4">
+        <h2 id="h-4">
+          Order a large pizza with three toppings, plus a lemonade.
+        </h2>
+        <div class="app">
+          <div class="app-bar">
+            <span class="brand"><span class="mark round"></span>PizzaNet</span>
+            <span class="context">by Pizza Hut, since 1994</span>
+          </div>
+          <div class="shop">
+            <div class="pizza-art" aria-hidden="true">
+              <svg class="pizza" viewBox="0 0 160 160">
+                <g class="pie" id="pie"></g>
+              </svg>
+              <svg class="cup" id="cup" viewBox="0 0 30 44">
+                <path
+                  d="M19 1l-4 10"
+                  stroke="#9a9a92"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  fill="none"
+                />
+                <path
+                  d="M4 10h22l-3 31H7z"
+                  fill="#f2e07a"
+                  stroke="#c9b44a"
+                  stroke-width="1.5"
+                  stroke-linejoin="round"
+                />
+                <path d="M5.5 16h19" stroke="#fff6c2" stroke-width="2" />
+              </svg>
             </div>
-            <fieldset>
-              <legend>Time</legend>
-              <div class="choices">
-                <label class="choice"
-                  ><input type="radio" name="time" value="6:30 pm" /><span
-                    >6:30 pm</span
-                  ></label
-                >
-                <label class="choice"
-                  ><input type="radio" name="time" value="7:00 pm" /><span
-                    >7:00 pm</span
-                  ></label
-                >
-                <label class="choice"
-                  ><input type="radio" name="time" value="7:30 pm" /><span
-                    >7:30 pm</span
-                  ></label
-                >
-                <label class="choice"
-                  ><input type="radio" name="time" value="8:00 pm" /><span
-                    >8:00 pm</span
-                  ></label
-                >
-                <label class="choice"
-                  ><input type="radio" name="time" value="8:30 pm" /><span
-                    >8:30 pm</span
-                  ></label
-                >
+            <div class="product">
+              <h3>Build your own pizza</h3>
+              <fieldset>
+                <legend>Size</legend>
+                <div class="seg">
+                  <label class="opt"
+                    ><input type="radio" name="pizza-size" value="Small" /><span
+                      >Small $10</span
+                    ></label
+                  >
+                  <label class="opt"
+                    ><input
+                      type="radio"
+                      name="pizza-size"
+                      value="Medium"
+                      checked
+                    /><span>Medium $13</span></label
+                  >
+                  <label class="opt"
+                    ><input type="radio" name="pizza-size" value="Large" /><span
+                      >Large $16</span
+                    ></label
+                  >
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Toppings, $1 each</legend>
+                <div class="chips" id="tops"></div>
+              </fieldset>
+              <div>
+                <button type="button" class="btn primary" id="add-pizza">
+                  Add to cart
+                </button>
               </div>
-            </fieldset>
-            <div class="row">
-              <label class="check"
-                ><input type="checkbox" id="book-window" /> Window seat</label
-              >
-              <button
-                type="submit"
-                class="btn primary"
-                style="margin-left: auto"
-              >
-                Book table
+              <div class="item-row">
+                <span>Lemonade · $3</span>
+                <button
+                  type="button"
+                  class="btn"
+                  id="add-lemonade"
+                  aria-label="Add lemonade"
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+            <aside class="cart" aria-labelledby="h-cart">
+              <h3 id="h-cart">Cart</h3>
+              <ul id="cart-list"></ul>
+              <div class="total">
+                <span>Total</span><span id="cart-total">$0</span>
+              </div>
+              <button type="button" class="btn primary" id="checkout">
+                Checkout
+              </button>
+              <p class="confirm" id="order-confirm" hidden></p>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5: verification code -->
+      <section class="step" id="step-5" aria-labelledby="h-5">
+        <h2 id="h-5">Enter the code from the end of the terms.</h2>
+        <div class="app">
+          <div class="app-bar">
+            <span class="brand"><span class="mark round"></span>MySpace</span>
+            <span class="context">Edit your Top 8</span>
+          </div>
+          <form class="verify" id="verify" novalidate>
+            <div
+              class="terms"
+              id="terms"
+              tabindex="0"
+              role="region"
+              aria-label="Top 8 Terms of Service"
+            >
+              <h3>Top 8 Terms of Service</h3>
+              <p>
+                1. Your Top 8 is a public ranking of your friends. Choose
+                carefully.
+              </p>
+              <p>
+                2. Moving a friend from second place to seventh may be noticed.
+              </p>
+              <p>3. Profile songs play automatically. This is a feature.</p>
+              <p>
+                4. Glitter text is allowed in reasonable amounts. MySpace
+                decides what’s reasonable, and it’s a lot.
+              </p>
+              <p>5. Custom HTML is welcome. Please close your tags.</p>
+              <p>
+                6. You have now read more of these terms than anyone else this
+                year.
+              </p>
+              <p class="code-line">
+                Your verification code is <strong id="code-text"></strong>.
+              </p>
+            </div>
+            <div class="otp-row">
+              <div
+                class="otp"
+                id="otp"
+                role="group"
+                aria-label="Verification code, 6 digits"
+              ></div>
+              <button type="submit" class="btn primary" id="verify-submit">
+                Verify
               </button>
             </div>
+            <p class="confirm" id="verify-confirm" hidden></p>
           </form>
         </div>
       </section>
 
-      <section class="station" id="station-2" aria-labelledby="h-2">
-        <h2 id="h-2">
-          Station 2: Pick a picnic day<span class="state"></span>
-        </h2>
-        <div class="st-live">
-          <div class="site" aria-hidden="true">
-            <b>weather.example/march</b><span>Example site</span>
-          </div>
-          <p class="task">Pick the only sunny Saturday in March.</p>
-          <div class="cal">
-            <div
-              class="cal-grid"
-              id="cal"
-              role="group"
-              aria-label="March"
-            ></div>
-          </div>
-        </div>
-      </section>
-
-      <section class="station" id="station-3" aria-labelledby="h-3">
-        <h2 id="h-3">Station 3: Order a pizza<span class="state"></span></h2>
-        <div class="st-live">
-          <div class="site" aria-hidden="true">
-            <b>pizza.example/order</b><span>Example site</span>
-          </div>
-          <p class="task">
-            Add a large pizza with exactly three toppings to the cart, add a
-            lemonade, then check out.
-          </p>
-          <div class="stack">
-            <fieldset>
-              <legend>Size</legend>
-              <div class="choices">
-                <label class="choice"
-                  ><input type="radio" name="pizza-size" value="Small" /><span
-                    >Small, $10</span
-                  ></label
-                >
-                <label class="choice"
-                  ><input
-                    type="radio"
-                    name="pizza-size"
-                    value="Medium"
-                    checked
-                  /><span>Medium, $13</span></label
-                >
-                <label class="choice"
-                  ><input type="radio" name="pizza-size" value="Large" /><span
-                    >Large, $16</span
-                  ></label
-                >
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend>Toppings, $1 each</legend>
-              <div class="choices" id="tops"></div>
-            </fieldset>
-            <div class="row">
-              <button type="button" class="btn" id="add-pizza">
-                Add pizza to cart
-              </button>
-              <button type="button" class="btn" id="add-lemonade">
-                Add lemonade, $3
-              </button>
-            </div>
-            <div class="cart" role="region" aria-label="Cart: empty">
-              <ul id="cart-list">
-                <li class="empty">Cart is empty</li>
-              </ul>
-              <div class="total">
-                <span>Total</span><span id="cart-total">$0</span>
-              </div>
-            </div>
-            <div>
-              <button type="button" class="btn primary" id="checkout">
-                Check out
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="station" id="station-4" aria-labelledby="h-4">
-        <h2 id="h-4">Station 4: Sort the mail<span class="state"></span></h2>
-        <div class="st-live">
-          <div class="site" aria-hidden="true">
-            <b>mail.example/inbox</b><span>Example site</span>
-          </div>
-          <p class="task">
-            Drag each email into a tray: questions in Reply, bills in Pay,
-            everything else in Later.
-          </p>
-          <div class="letters" id="letters"></div>
-          <div class="trays" id="trays"></div>
-        </div>
-      </section>
-
-      <section class="station" id="station-5" aria-labelledby="h-5">
-        <h2 id="h-5">Station 5: Crack the safe<span class="state"></span></h2>
-        <div class="st-live">
-          <div class="site" aria-hidden="true">
-            <b>safe.example</b><span>Example site</span>
-          </div>
-          <p class="task">
-            The code is at the bottom of the note. Enter it in the safe and
-            press Open, then say what was inside.
-          </p>
-          <div class="vault">
-            <div
-              class="note"
-              id="note"
-              tabindex="0"
-              role="region"
-              aria-label="Note, with the code at the bottom"
-            >
-              <p>Whoever finds this,</p>
-              <p>The safe sticks a little, so press Open firmly.</p>
-              <p>
-                I wrote the code down so I wouldn’t forget it. Then I forgot
-                where I wrote it. It turned out to be here, at the end of this
-                note.
-              </p>
-              <p>The things inside aren’t valuable, but I like them.</p>
-              <p>Keep scrolling. The code is below.</p>
-              <p>Almost there.</p>
-              <p class="ps">
-                P.S. The code is <strong id="code-text"></strong>
-              </p>
-            </div>
-            <div class="safe" id="safe">
-              <input
-                id="screen"
-                type="text"
-                inputmode="numeric"
-                maxlength="4"
-                autocomplete="off"
-                aria-label="Safe code"
-                placeholder="____"
-              />
-              <div
-                class="keys"
-                id="keys"
-                role="group"
-                aria-label="Keypad"
-              ></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="station" id="station-6" aria-labelledby="h-6">
-        <h2 id="h-6">Station 6: Spell the word<span class="state"></span></h2>
-        <div class="st-live">
-          <div class="site" aria-hidden="true">
-            <b>words.example/puzzle</b><span>Example site</span>
-          </div>
-          <p class="task">
-            Click the letters in order to answer the clue: something a mouse
-            does, 5 letters.
-          </p>
-          <div class="stack">
-            <div
-              class="slots"
-              id="slots"
-              role="status"
-              aria-label="Your word: empty"
-            ></div>
-            <div class="row">
-              <div
-                class="tiles"
-                id="tiles"
-                role="group"
-                aria-label="Letter tiles. Clue: something a mouse does, 5 letters"
-              ></div>
-              <button type="button" class="btn" id="word-clear">
-                Clear letters
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <section class="finish" id="finish" aria-labelledby="h-finish" hidden>
-        <svg
-          class="bell"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 2.5v1.5" />
-          <path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z" />
-          <path d="M10 21.5a2.2 2.2 0 0 0 4 0" />
-        </svg>
-        <h2 id="h-finish">All stations done</h2>
+        <h2 id="h-finish">All done</h2>
         <p id="finish-line"></p>
-        <figure class="prize" id="prize" hidden>
-          <svg
-            viewBox="0 0 48 48"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          ></svg>
-          <figcaption></figcaption>
-        </figure>
-        <button type="button" class="btn primary" id="ring">
-          Ring the bell
-        </button>
+        <ol class="timeline" id="timeline"></ol>
       </section>
     </main>
 
@@ -1005,191 +1357,479 @@
         const $ = (s, el = document) => el.querySelector(s);
         const $$ = (s, el = document) => [...el.querySelectorAll(s)];
         const rand = (n) => Math.floor(Math.random() * n);
-        const STATIONS = [
-          { name: "Book a table", start: "Station 1: book a table." },
-          {
-            name: "Pick a picnic day",
-            start: "Station 2: pick the only sunny Saturday in March.",
-          },
-          {
-            name: "Order a pizza",
-            start:
-              "Station 3: a large pizza with three toppings, plus a lemonade.",
-          },
-          {
-            name: "Sort the mail",
-            start: "Station 4: drag each email into its tray.",
-          },
-          {
-            name: "Crack the safe",
-            start: "Station 5: find the code at the bottom of the note.",
-          },
-          {
-            name: "Spell the word",
-            start: "Station 6: spell the answer with the letters.",
-          },
+        const CHECK_SVG =
+          '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3L12.5 5"/></svg>';
+        const STEPS = [
+          "Clean up the inbox",
+          "Move a card",
+          "Pick a picnic day",
+          "Order dinner",
+          "Enter the code",
         ];
+        const loadedAt = Date.now();
         const state = {
           current: 0,
-          results: STATIONS.map(() => "todo"),
+          results: STEPS.map(() => "todo"),
+          summaries: STEPS.map(() => ""),
+          durations: STEPS.map(() => 0),
           startedAt: 0,
           finishedAt: 0,
         };
         window.practicePage = state;
+        /* When the step on screen appeared, for its duration. */
+        let stepShownAt = loadedAt;
+        /* The finished step reopened from the readout, if any. */
+        let viewing = -1;
 
         const coach = $("#coach");
-        function say(text, bad = false) {
+        function say(text, tone = "") {
           coach.textContent = text;
-          coach.classList.toggle("bad", bad);
+          coach.className = tone;
         }
-        function nope(text) {
-          say(text, true);
-        }
+        const nope = (text) => say(text, "bad");
         const start = () => {
           if (!state.startedAt) state.startedAt = Date.now();
         };
         document.addEventListener("pointerdown", start, true);
         document.addEventListener("keydown", start, true);
+        const isOpen = (i) =>
+          viewing === -1 && state.current === i && state.results[i] === "todo";
 
         function render() {
-          const done = state.results.filter((r) => r !== "todo").length;
-          $("#counter").textContent = `${done} of 6`;
-          document.title =
-            done === 6
-              ? "Practice page · complete"
-              : `Practice page · ${done} of 6`;
-          STATIONS.forEach((_, i) => {
-            const el = $(`#station-${i + 1}`);
-            const r = state.results[i];
-            el.classList.toggle(
-              "upcoming",
-              r === "todo" && i !== state.current,
-            );
-            el.classList.toggle("done", r === "done");
-            el.classList.toggle("skipped", r === "skipped");
-            $(".st-live", el).hidden = !(r === "todo" && i === state.current);
-            $(".state", el).textContent =
-              r === "done"
-                ? "Done"
-                : r === "skipped"
-                  ? "Skipped"
-                  : i === state.current
-                    ? ""
-                    : "Up next";
+          const finished = state.current === STEPS.length;
+          const shown = viewing !== -1 ? viewing : state.current;
+          $$(".step").forEach((el, i) => {
+            const show = i === shown;
+            if (show && el.hidden) {
+              el.classList.remove("enter");
+              void el.offsetWidth;
+              el.classList.add("enter");
+            }
+            el.hidden = !show;
+            $(".app", el).inert = i !== state.current || finished;
           });
+          $("#finish").hidden = !finished || viewing !== -1;
+          $("#skip").hidden = finished;
+          $("#back").hidden = viewing === -1;
+          $$("#progress i").forEach((bar, i) => {
+            bar.className =
+              state.results[i] === "done"
+                ? "done"
+                : state.results[i] === "skipped"
+                  ? "skipped"
+                  : i === state.current
+                    ? "current"
+                    : "";
+          });
+          $("#counter").textContent =
+            viewing !== -1
+              ? `Step ${viewing + 1} · ${STEPS[viewing]}`
+              : finished
+                ? "Complete"
+                : `Step ${state.current + 1} of 5 · ${STEPS[state.current]}`;
+          document.title = finished
+            ? "Practice page · complete"
+            : `Practice page · step ${state.current + 1} of 5`;
         }
 
-        function finishStation(i, outcome, summary, message) {
+        let advancing = 0;
+        /* Records the outcome, then moves on: after a short pause on success
+           so the finished state stays on screen, at once on skip. */
+        function finishStep(i, outcome, summary, message) {
           if (state.results[i] !== "todo") return;
+          const now = Date.now();
           state.results[i] = outcome;
-          const el = $(`#station-${i + 1}`);
-          if (summary)
-            el.insertAdjacentHTML(
-              "beforeend",
-              `<p class="summary">${escapeHtml(summary)}</p>`,
-            );
+          state.summaries[i] = summary;
+          state.durations[i] = now - stepShownAt;
           const next = state.results.indexOf("todo");
-          state.current = next === -1 ? 6 : next;
-          render();
-          const doneCount = state.results.filter((r) => r !== "todo").length;
-          if (state.current === 6) {
-            state.finishedAt = Date.now();
-            showFinish();
-            say(`${message} That’s all six. Last, ring the bell.`);
-            $("#finish").scrollIntoView({ block: "center" });
-          } else {
-            say(
-              `${message} ${doneCount} of 6 done. Next, ${STATIONS[state.current].start}`,
-            );
-            $(`#station-${state.current + 1}`).scrollIntoView({
-              block: "start",
-            });
-          }
+          const after = next === -1 ? STEPS.length : next;
+          if (after === STEPS.length) state.finishedAt = now;
+          say(message, outcome === "done" ? "good" : "");
+          const advance = () => {
+            state.current = after;
+            stepShownAt = Date.now();
+            render();
+            window.scrollTo({ top: 0 });
+            if (after === STEPS.length) showFinish();
+          };
+          clearTimeout(advancing);
+          if (outcome === "done") advancing = setTimeout(advance, 1000);
+          else advance();
         }
 
-        $$(".station").forEach((el, i) => {
-          const foot = document.createElement("div");
-          foot.className = "foot";
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "skip";
-          b.textContent = "Skip this station";
-          b.addEventListener("click", () =>
-            finishStation(i, "skipped", null, `Skipped station ${i + 1}.`),
-          );
-          foot.append(b);
-          $(".st-live", el).append(foot);
+        $("#skip").addEventListener("click", () => {
+          const i = state.current;
+          if (isOpen(i)) finishStep(i, "skipped", "", `Skipped step ${i + 1}.`);
+        });
+        $("#back").addEventListener("click", () => {
+          viewing = -1;
+          render();
+          say("Select a step to see it again.");
         });
 
-        /* 1: book a table */
-        $("#book").addEventListener("submit", (e) => {
-          e.preventDefault();
-          const name = $("#book-name").value.trim();
-          const size = $("#book-size").value;
-          const time = $("#book input[name=time]:checked")?.value;
-          if (!name) return nope("The booking needs a name. Any name will do.");
-          if (size !== "2")
+        /* 1: inbox */
+        const MAIL = [
+          {
+            from: "Blockbuster Video",
+            subject: "Late fee: $3.99 for Titanic (VHS)",
+            date: "Mar 3",
+            pay: true,
+            unread: true,
+          },
+          {
+            from: "Quibi",
+            subject: "Your show is ready. All ten minutes of it.",
+            date: "Mar 3",
+            unread: true,
+          },
+          {
+            from: "Webvan",
+            subject: "Invoice: $12.40 for one carton of milk",
+            date: "Mar 2",
+            pay: true,
+            unread: true,
+          },
+          {
+            from: "Robin Park",
+            subject: "Hike on Saturday?",
+            date: "Mar 1",
+          },
+          {
+            from: "Google Reader",
+            subject: "1,000+ unread. No pressure.",
+            date: "Feb 28",
+          },
+          {
+            from: "Friendster",
+            subject: "Renew Friendster Plus for $4.99 a month",
+            date: "Feb 27",
+            pay: true,
+          },
+        ];
+        const mailEl = $("#mail");
+        MAIL.forEach((m, i) => {
+          const row = document.createElement("label");
+          row.className = "mail-row" + (m.unread ? " unread" : "");
+          row.setAttribute("role", "listitem");
+          row.dataset.i = i;
+          row.innerHTML = `<input type="checkbox" aria-label="Select email from ${escapeHtml(m.from)}: ${escapeHtml(m.subject)}" /><span class="from">${escapeHtml(m.from)}</span><span class="subj">${escapeHtml(m.subject)}</span><span class="date">${m.date}</span>`;
+          mailEl.append(row);
+        });
+        const mailBoxes = () => $$(".mail-row:not(.gone) input", mailEl);
+        function syncMailAll() {
+          const boxes = mailBoxes();
+          const n = boxes.filter((b) => b.checked).length;
+          $("#mail-all").checked = n > 0 && n === boxes.length;
+          $("#mail-all").indeterminate = n > 0 && n < boxes.length;
+          return n;
+        }
+        mailEl.addEventListener("change", (e) => {
+          const n = syncMailAll();
+          const m = MAIL[e.target.closest(".mail-row").dataset.i];
+          say(
+            `${e.target.checked ? "Ticked" : "Unticked"} ${m.from}. ${n} selected.`,
+          );
+        });
+        $("#mail-all").addEventListener("change", (e) => {
+          mailBoxes().forEach((b) => (b.checked = e.target.checked));
+          const n = syncMailAll();
+          say(n ? `All ${n} selected.` : "None selected.");
+        });
+        $("#archive").addEventListener("click", () => {
+          if (!isOpen(0)) return;
+          const rows = $$(".mail-row", mailEl);
+          const ticked = rows.filter((r) => $("input", r).checked);
+          if (!ticked.length)
+            return nope("Tick the emails that ask for money first.");
+          const wrong = ticked.find((r) => !MAIL[r.dataset.i].pay);
+          if (wrong)
             return nope(
-              size
-                ? `That’s a table for ${size}. The booking is for 2 people.`
-                : "Choose a party size: 2 people.",
+              `${MAIL[wrong.dataset.i].from}’s email doesn’t ask for money. Untick it, then press Archive.`,
             );
-          if (time !== "7:30 pm")
+          const missing = rows.filter(
+            (r) => MAIL[r.dataset.i].pay && !$("input", r).checked,
+          ).length;
+          if (missing)
             return nope(
-              time
-                ? `${time} isn’t it. The booking is for 7:30 pm.`
-                : "Pick a time: 7:30 pm.",
+              `${missing} more email${missing === 1 ? " asks" : "s ask"} for money. Look for a fee, an invoice or a renewal.`,
             );
-          if (!$("#book-window").checked) return nope("Tick Window seat too.");
-          finishStation(
+          ticked.forEach((r) => {
+            r.classList.add("gone");
+            $("input", r).checked = false;
+          });
+          syncMailAll();
+          $("#snackbar").textContent =
+            `${ticked.length} conversations archived.`;
+          $("#snackbar").hidden = false;
+          const names = ticked.map((r) => MAIL[r.dataset.i].from);
+          finishStep(
             0,
             "done",
-            `Table for 2 at 7:30 pm, window seat, under “${name}”.`,
-            `Booked a table for 2 at 7:30 pm, under “${name}”.`,
+            `Archived ${names.join(", ")}.`,
+            `Archived ${ticked.length} emails: ${names.join(", ")}.`,
           );
         });
 
-        /* 2: calendar. March starts on a Sunday; the 21st is the one sunny Saturday. */
-        const WEATHER = {
-          sunny: "Sunny",
-          cloudy: "Cloudy",
-          rain: "Rain",
-          storm: "Storms",
-          wind: "Windy",
-        };
-        const forecast = [
-          "cloudy",
-          "sunny",
-          "rain",
-          "rain",
-          "cloudy",
-          "sunny",
-          "rain",
-          "sunny",
-          "cloudy",
-          "sunny",
-          "wind",
-          "rain",
-          "cloudy",
-          "cloudy",
-          "sunny",
-          "sunny",
-          "wind",
-          "cloudy",
-          "rain",
-          "cloudy",
-          "sunny",
-          "rain",
-          "storm",
-          "sunny",
-          "cloudy",
-          "sunny",
-          "wind",
-          "storm",
-          "cloudy",
-          "sunny",
-          "rain",
+        /* 2: kanban board. One card has a finished checklist; it goes to Done. */
+        const COLUMNS = [
+          ["todo", "To do"],
+          ["doing", "Doing"],
+          ["done", "Done"],
         ];
+        const colName = (id) => COLUMNS.find(([c]) => c === id)[1];
+        const CARDS = [
+          {
+            id: "press",
+            col: "todo",
+            title: "Write the press release",
+            list: "0/2",
+          },
+          {
+            id: "chain",
+            col: "todo",
+            title: "Put the juice on a blockchain",
+            list: "0/1",
+          },
+          {
+            id: "squeeze",
+            col: "doing",
+            title: "Squeeze the packs by hand",
+            list: "3/3",
+            to: "done",
+          },
+          {
+            id: "icon",
+            col: "doing",
+            title: "Design the app icon",
+            list: "1/4",
+          },
+          { id: "name", col: "done", title: "Pick a name" },
+        ];
+        const LIST_SVG =
+          '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 8.2l1.8 1.8 3.4-3.6"/></svg>';
+        const GRIP_SVG =
+          '<svg class="grip" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.3"/><circle cx="7" cy="3" r="1.3"/><circle cx="3" cy="8" r="1.3"/><circle cx="7" cy="8" r="1.3"/><circle cx="3" cy="13" r="1.3"/><circle cx="7" cy="13" r="1.3"/></svg>';
+        const board = $("#board");
+        COLUMNS.forEach(([id, name]) => {
+          board.insertAdjacentHTML(
+            "beforeend",
+            `<div class="col" id="col-${id}" data-col="${id}" role="group" aria-label="${name} column" tabindex="0"><div class="col-head" aria-hidden="true">${name}</div><div class="cards"></div></div>`,
+          );
+        });
+        CARDS.forEach((c) => {
+          const el = document.createElement("div");
+          el.className = "card";
+          el.id = `card-${c.id}`;
+          el.dataset.id = c.id;
+          el.setAttribute("role", "button");
+          el.setAttribute("tabindex", "0");
+          const [doneItems, allItems] = (c.list || "").split("/");
+          const badge = c.list
+            ? `<span class="badge${doneItems === allItems ? " complete" : ""}" aria-hidden="true">${LIST_SVG}${c.list}</span>`
+            : "";
+          el.innerHTML = `${GRIP_SVG}<span class="title">${escapeHtml(c.title)}</span>${badge}`;
+          $(`#col-${c.col} .cards`).append(el);
+          wireCard(el);
+        });
+        const cardInfo = (el) => CARDS.find((c) => c.id === el.dataset.id);
+        const colOf = (el) => el.closest(".col");
+        function syncBoard() {
+          $$(".card", board).forEach((el) => {
+            const c = cardInfo(el);
+            el.setAttribute(
+              "aria-label",
+              `Card: ${c.title}${c.list ? `, checklist ${c.list}` : ""} (in ${colName(colOf(el).dataset.col)})`,
+            );
+          });
+        }
+        syncBoard();
+        let held = null,
+          justDragged = false;
+        function hold(el) {
+          held = el;
+          $$(".card", board).forEach((c) =>
+            c.classList.toggle("held", c === el),
+          );
+          $$(".col", board).forEach((c) =>
+            c.classList.toggle("ready", !!el && c !== colOf(el)),
+          );
+        }
+        function flash(col) {
+          col.classList.add("nope");
+          setTimeout(() => col.classList.remove("nope"), 900);
+        }
+        /* Moves the card if it's the finished one going to Done; says what to fix if not. */
+        function dropInto(col, el) {
+          hold(null);
+          if (!isOpen(1)) return;
+          const c = cardInfo(el);
+          const from = colOf(el);
+          if (col === from) return say(`“${c.title}” stays put.`);
+          if (!c.to) {
+            flash(col);
+            return nope(
+              `“${c.title}” isn’t finished: its checklist is ${c.list || "empty"}. Look for 3/3.`,
+            );
+          }
+          if (c.to !== col.dataset.col) {
+            flash(col);
+            return nope(`“${c.title}” is finished, so it goes to Done.`);
+          }
+          $(".cards", col).append(el);
+          el.classList.add("moved");
+          syncBoard();
+          finishStep(
+            1,
+            "done",
+            `Moved “${c.title}” to Done.`,
+            `“${c.title}” is in Done.`,
+          );
+        }
+        function columnAt(x, y) {
+          return (
+            $$(".col", board).find((col) => {
+              const r = col.getBoundingClientRect();
+              return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+            }) || null
+          );
+        }
+        /* Pointer drag: the card lifts as a tilted copy that follows the
+           pointer, the column under it lights up, and a gap shows where the
+           card will land. Window listeners keep it working with any target. */
+        function wireCard(el) {
+          el.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0 || !isOpen(1) || el.classList.contains("moved"))
+              return;
+            const fromPt = { x: e.clientX, y: e.clientY };
+            let ghost = null,
+              gap = null,
+              origin = null;
+            const move = (ev) => {
+              if (
+                !ghost &&
+                Math.hypot(ev.clientX - fromPt.x, ev.clientY - fromPt.y) > 4
+              ) {
+                hold(null);
+                const r = el.getBoundingClientRect();
+                const zoom = r.width / el.offsetWidth || 1;
+                ghost = el.cloneNode(true);
+                ghost.removeAttribute("id");
+                ghost.classList.add("ghost");
+                ghost.setAttribute("aria-hidden", "true");
+                ghost.style.zoom = zoom;
+                ghost.style.width = el.offsetWidth + "px";
+                ghost.dataset.dx = (fromPt.x - r.left) / zoom;
+                ghost.dataset.dy = (fromPt.y - r.top) / zoom;
+                ghost.dataset.zoom = zoom;
+                document.body.append(ghost);
+                gap = document.createElement("div");
+                gap.className = "gap";
+                gap.style.height = el.offsetHeight + "px";
+                origin = colOf(el);
+                el.before(gap);
+                el.hidden = true;
+                document.documentElement.classList.add("dragging");
+                say(`Moving “${cardInfo(el).title}”.`);
+              }
+              if (!ghost) return;
+              const z = Number(ghost.dataset.zoom);
+              ghost.style.left = ev.clientX / z - ghost.dataset.dx + "px";
+              ghost.style.top = ev.clientY / z - ghost.dataset.dy + "px";
+              const over = columnAt(ev.clientX, ev.clientY);
+              $$(".col", board).forEach((c) =>
+                c.classList.toggle("over", c === over && c !== origin),
+              );
+              if (over && over !== origin) $(".cards", over).append(gap);
+              else el.before(gap);
+            };
+            const end = (ev) => {
+              window.removeEventListener("pointermove", move);
+              window.removeEventListener("pointerup", end);
+              window.removeEventListener("pointercancel", end);
+              if (!ghost) return;
+              ghost.remove();
+              gap.remove();
+              el.hidden = false;
+              document.documentElement.classList.remove("dragging");
+              $$(".col", board).forEach((c) => c.classList.remove("over"));
+              justDragged = true;
+              setTimeout(() => (justDragged = false), 0);
+              if (ev.type === "pointercancel") return;
+              const over = columnAt(ev.clientX, ev.clientY);
+              if (over) dropInto(over, el);
+              else say("Drop the card on a column.");
+            };
+            window.addEventListener("pointermove", move);
+            window.addEventListener("pointerup", end);
+            window.addEventListener("pointercancel", end);
+          });
+          el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              pick(el);
+            }
+          });
+        }
+        /* Click fallback: click a card to pick it up, then click a column. */
+        function pick(el) {
+          if (!isOpen(1)) return;
+          if (held === el) {
+            hold(null);
+            return say("Put the card back down.");
+          }
+          hold(el);
+          say(`Picked up “${cardInfo(el).title}”. Now click a column.`);
+        }
+        board.addEventListener("click", (e) => {
+          if (justDragged || !isOpen(1)) return;
+          const col = e.target.closest(".col");
+          const card = e.target.closest(".card");
+          if (!col) return;
+          if (held && (!card || colOf(card) !== colOf(held)))
+            return dropInto(col, held);
+          if (card) return pick(card);
+          if (!held) say("Pick up a card first, or drag it onto a column.");
+        });
+        board.addEventListener("keydown", (e) => {
+          const col = e.target.closest(".col");
+          if (
+            e.target === col &&
+            held &&
+            (e.key === "Enter" || e.key === " ")
+          ) {
+            e.preventDefault();
+            dropInto(col, held);
+          }
+        });
+
+        /* 3: calendar. March starts on a Sunday; the 21st is the one sunny Saturday. */
+        const WEATHER = {
+          sunny: [
+            "Sunny",
+            '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+          ],
+          cloudy: [
+            "Cloudy",
+            '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11.2 3.4 3.4 0 0 0 7 18z"/>',
+          ],
+          rain: [
+            "Rain",
+            '<path d="M7 14h10a3.5 3.5 0 0 0 .4-7A5.5 5.5 0 0 0 6.6 8.4 2.8 2.8 0 0 0 7 14z"/><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3"/>',
+          ],
+          storm: [
+            "Storms",
+            '<path d="M7 14h10a3.5 3.5 0 0 0 .4-7A5.5 5.5 0 0 0 6.6 8.4 2.8 2.8 0 0 0 7 14z"/><path d="M12.5 15.5l-2 3h3l-2 3"/>',
+          ],
+          wind: [
+            "Windy",
+            '<path d="M3 9h10a2.8 2.8 0 1 0-2.8-2.8M3 13h15a2.8 2.8 0 1 1-2.8 2.8M3 17h6"/>',
+          ],
+        };
+        const forecast =
+          "cloudy sunny rain rain cloudy sunny rain sunny cloudy sunny wind rain cloudy cloudy sunny sunny wind cloudy rain cloudy sunny rain storm sunny cloudy sunny wind storm cloudy sunny rain".split(
+            " ",
+          );
         const DAYS = [
           "Sunday",
           "Monday",
@@ -1209,65 +1849,72 @@
         forecast.forEach((w, idx) => {
           const day = idx + 1,
             dow = DAYS[idx % 7];
+          const [label, icon] = WEATHER[w];
           const b = document.createElement("button");
           b.type = "button";
           b.className = "day";
+          b.title = label;
           b.setAttribute(
             "aria-label",
-            `${dow}, March ${day}: ${WEATHER[w].toLowerCase()}`,
+            `${dow}, March ${day}: ${label.toLowerCase()}`,
           );
-          b.innerHTML = `<b aria-hidden="true">${day}</b><small aria-hidden="true">${WEATHER[w]}</small>`;
+          b.innerHTML = `<b aria-hidden="true">${day}</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
           b.addEventListener("click", () => {
+            if (!isOpen(2)) return;
             if (dow === "Saturday" && w === "sunny") {
-              b.classList.add("picked");
-              return finishStation(
-                1,
+              b.classList.add("selected");
+              b.setAttribute("aria-pressed", "true");
+              return finishStep(
+                2,
                 "done",
-                "Picnic on Saturday, March 21.",
+                "Saturday, March 21, the one sunny Saturday.",
                 "Picnic set for Saturday, March 21.",
               );
             }
             b.classList.add("nope");
-            setTimeout(() => b.classList.remove("nope"), 800);
+            setTimeout(() => b.classList.remove("nope"), 900);
             nope(
               dow !== "Saturday"
                 ? `March ${day} is a ${dow}. The picnic needs a Saturday.`
-                : `Saturday, March ${day} looks ${WEATHER[w].toLowerCase()}. Find the sunny Saturday.`,
+                : `Saturday, March ${day} is ${{ Rain: "rainy", Storms: "stormy" }[label] || label.toLowerCase()}. Find the sunny Saturday.`,
             );
           });
           cal.append(b);
         });
+        for (let k = forecast.length; k < 35; k++)
+          cal.insertAdjacentHTML(
+            "beforeend",
+            '<div class="day blank" aria-hidden="true"></div>',
+          );
 
-        /* 3: pizza */
+        /* 4: pizza shop */
         const TOPPINGS = [
           "Mushrooms",
           "Pepperoni",
           "Olives",
           "Basil",
           "Peppers",
-          "Pineapple",
         ];
-        const picked = new Set();
         const tops = $("#tops");
-        TOPPINGS.forEach((t) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "toggle";
-          b.textContent = t;
-          b.setAttribute("aria-pressed", "false");
-          b.addEventListener("click", () => {
-            if (picked.has(t)) picked.delete(t);
-            else if (picked.size >= 3)
-              return nope("Three toppings at most. Take one off first.");
-            else picked.add(t);
-            b.setAttribute("aria-pressed", String(picked.has(t)));
-            say(
-              picked.size
-                ? `Toppings: ${[...picked].join(", ")} (${picked.size} of 3).`
-                : "No toppings yet.",
-            );
-          });
-          tops.append(b);
+        TOPPINGS.forEach((t) =>
+          tops.insertAdjacentHTML(
+            "beforeend",
+            `<label class="chip"><input type="checkbox" value="${t}" />${t}</label>`,
+          ),
+        );
+        const picked = () =>
+          $$("input:checked", tops).map((input) => input.value);
+        tops.addEventListener("change", (e) => {
+          const now = picked();
+          if (now.length > 3) {
+            e.target.checked = false;
+            return nope("Three toppings at most. Untick one first.");
+          }
+          say(
+            now.length
+              ? `Toppings: ${now.join(", ")} (${now.length} of 3).`
+              : "No toppings yet.",
+          );
         });
         const cart = [];
         function renderCart() {
@@ -1275,22 +1922,19 @@
             ? cart
                 .map(
                   (c) =>
-                    `<li><span>${escapeHtml(c.label)}</span><span>$${c.price}</span></li>`,
+                    `<li><span>${escapeHtml(c.label)}${c.detail ? `<small>${escapeHtml(c.detail)}</small>` : ""}</span><span>$${c.price}</span></li>`,
                 )
                 .join("")
-            : `<li class="empty">Cart is empty</li>`;
-          const total = `$${cart.reduce((s, c) => s + c.price, 0)}`;
-          $("#cart-total").textContent = total;
-          $(".cart").setAttribute(
-            "aria-label",
-            cart.length
-              ? `Cart: ${cart.map((c) => c.label).join("; ")}. Total ${total}`
-              : "Cart: empty",
-          );
+            : `<li class="empty">Empty</li>`;
+          $("#cart-total").textContent =
+            `$${cart.reduce((s, c) => s + c.price, 0)}`;
         }
+        renderCart();
         const has = (kind) => cart.some((c) => c.kind === kind);
         $("#add-pizza").addEventListener("click", () => {
+          if (!isOpen(3)) return;
           const size = $("input[name=pizza-size]:checked")?.value;
+          const now = picked();
           if (has("pizza"))
             return nope(
               "The pizza is already in the cart. Add a lemonade, then check out.",
@@ -1299,13 +1943,14 @@
             return nope(
               `That’s a ${size.toLowerCase()} pizza. The order is for a large.`,
             );
-          if (picked.size !== 3)
+          if (now.length !== 3)
             return nope(
-              `The pizza has ${picked.size} topping${picked.size === 1 ? "" : "s"}. It needs exactly three.`,
+              `The pizza has ${now.length} topping${now.length === 1 ? "" : "s"}. It needs exactly three.`,
             );
           cart.push({
             kind: "pizza",
-            label: `Large pizza: ${[...picked].join(", ")}`,
+            label: "Large pizza",
+            detail: now.join(", "),
             price: 19,
           });
           renderCart();
@@ -1316,6 +1961,7 @@
           );
         });
         $("#add-lemonade").addEventListener("click", () => {
+          if (!isOpen(3)) return;
           if (has("lemonade"))
             return nope("One lemonade is enough. Check out next.");
           cart.push({ kind: "lemonade", label: "Lemonade", price: 3 });
@@ -1327,6 +1973,7 @@
           );
         });
         $("#checkout").addEventListener("click", () => {
+          if (!isOpen(3)) return;
           if (!has("pizza"))
             return nope(
               "The cart needs a large pizza with three toppings first.",
@@ -1334,435 +1981,212 @@
           if (!has("lemonade")) return nope("The cart needs a lemonade too.");
           const order = 100 + rand(900);
           const total = cart.reduce((s, c) => s + c.price, 0);
-          finishStation(
-            2,
+          const toppings = cart.find((c) => c.kind === "pizza").detail;
+          $("#checkout").disabled = true;
+          $("#order-confirm").innerHTML =
+            `${CHECK_SVG}<span>Order #${order} placed</span>`;
+          $("#order-confirm").hidden = false;
+          finishStep(
+            3,
             "done",
-            `Order #${order}: ${cart.find((c) => c.kind === "pizza").label}, and a lemonade. $${total}.`,
+            `Large pizza (${toppings}) and a lemonade, $${total}.`,
             `Checked out: order #${order}, $${total}.`,
           );
         });
 
-        /* 4: mail */
-        const LETTERS = [
-          {
-            from: "Mom",
-            text: "Are you free for dinner on Sunday?",
-            tray: "Reply",
-            why: "Mom is asking a question, so that one goes in Reply.",
-          },
-          {
-            from: "City Power",
-            text: "Your bill: $42.10, due Friday",
-            tray: "Pay",
-            why: "That’s a bill, so it goes in Pay.",
-          },
-          {
-            from: "Plant Club",
-            text: "This week: 7 ferns that forgive you",
-            tray: "Later",
-            why: "That’s a newsletter, so it goes in Later.",
-          },
-          {
-            from: "Dana",
-            text: "Can you send me the slides?",
-            tray: "Reply",
-            why: "Dana is asking a question, so that one goes in Reply.",
-          },
-        ];
-        const TRAYS = [
-          ["Reply", "questions"],
-          ["Pay", "bills"],
-          ["Later", "the rest"],
-        ];
-        const lettersEl = $("#letters"),
-          traysEl = $("#trays");
-        let held = null,
-          sorted = 0;
-        TRAYS.forEach(([name, hint]) => {
-          const el = document.createElement("div");
-          el.className = "tray";
-          el.dataset.tray = name;
-          el.setAttribute("role", "button");
-          el.setAttribute("tabindex", "0");
-          el.setAttribute("aria-label", `${name} tray`);
-          el.innerHTML = `<div class="tray-name" aria-hidden="true">${name}<small>${hint}</small></div>`;
-          el.addEventListener("click", () => dropInto(el));
-          el.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              dropInto(el);
-            }
-          });
-          traysEl.append(el);
-        });
-        LETTERS.forEach((l, i) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "letter";
-          b.dataset.i = i;
-          b.setAttribute("aria-label", `Email from ${l.from}: ${l.text}`);
-          b.setAttribute("aria-pressed", "false");
-          b.innerHTML = `<b>${escapeHtml(l.from)}</b><span>${escapeHtml(l.text)}</span>`;
-          lettersEl.append(b);
-          wireDrag(b);
-        });
-        function hold(b) {
-          $$(".letter", lettersEl).forEach((x) =>
-            x.setAttribute("aria-pressed", String(x === b)),
-          );
-          held = b;
-          $$(".tray").forEach((t) => t.classList.toggle("ready", !!b));
-        }
-        function dropInto(tray, letter = held) {
-          if (!letter) return nope("Drag an email onto a tray.");
-          const l = LETTERS[letter.dataset.i];
-          hold(null);
-          if (l.tray !== tray.dataset.tray) {
-            tray.classList.add("nope");
-            setTimeout(() => tray.classList.remove("nope"), 800);
-            return nope(`Not quite. ${l.why}`);
-          }
-          letter.disabled = true;
-          letter.setAttribute(
-            "aria-label",
-            `${letter.getAttribute("aria-label")} (in ${l.tray})`,
-          );
-          tray.append(letter);
-          sorted++;
-          if (sorted === LETTERS.length) {
-            // Keep the filled trays on show under the summary.
-            finishStation(
-              3,
-              "done",
-              "2 in Reply, 1 in Pay, 1 in Later.",
-              "Mail sorted: 2 in Reply, 1 in Pay, 1 in Later.",
-            );
-            const copy = traysEl.cloneNode(true);
-            copy.setAttribute("aria-hidden", "true");
-            copy.style.marginTop = "10px";
-            $$(".tray", copy).forEach((t) => {
-              t.removeAttribute("role");
-              t.removeAttribute("tabindex");
-              t.classList.remove("ready");
-              t.style.cursor = "default";
-            });
-            $("#station-4").append(copy);
-          } else {
-            say(`${l.from} is in ${l.tray}. ${LETTERS.length - sorted} to go.`);
-          }
-        }
-        function wireDrag(b) {
-          let from = null,
-            ghost = null;
-          b.addEventListener("pointerdown", (e) => {
-            if (b.disabled || e.button !== 0) return;
-            from = { x: e.clientX, y: e.clientY };
-            try {
-              b.setPointerCapture(e.pointerId);
-            } catch {}
-          });
-          b.addEventListener("pointermove", (e) => {
-            if (!from) return;
-            if (
-              !ghost &&
-              Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4
-            ) {
-              const r = b.getBoundingClientRect();
-              ghost = b.cloneNode(true);
-              ghost.classList.add("dragging");
-              ghost.setAttribute("aria-hidden", "true");
-              ghost.style.width = r.width + "px";
-              ghost.dataset.dx = from.x - r.left;
-              ghost.dataset.dy = from.y - r.top;
-              document.body.append(ghost);
-              b.classList.add("placeholder");
-              hold(b);
-            }
-            if (ghost) {
-              ghost.style.left = e.clientX - ghost.dataset.dx + "px";
-              ghost.style.top = e.clientY - ghost.dataset.dy + "px";
-              const over = trayAt(e.clientX, e.clientY);
-              $$(".tray").forEach((t) =>
-                t.classList.toggle("over", t === over),
-              );
-            }
-          });
-          const end = (e, cancelled) => {
-            if (!from) return;
-            const dragged = !!ghost;
-            from = null;
-            if (ghost) {
-              ghost.remove();
-              ghost = null;
-              b.classList.remove("placeholder");
-            }
-            $$(".tray").forEach((t) => t.classList.remove("over"));
-            if (cancelled) return hold(null);
-            if (dragged) {
-              const over = trayAt(e.clientX, e.clientY);
-              if (over) dropInto(over, b);
-              else {
-                hold(null);
-                say("Drop it on a tray: Reply, Pay or Later.");
-              }
-            } else {
-              hold(held === b ? null : b);
-              if (held)
-                say(
-                  `Holding ${LETTERS[b.dataset.i].from}’s email. Now pick a tray.`,
-                );
-            }
-          };
-          b.addEventListener("pointerup", (e) => end(e, false));
-          b.addEventListener("pointercancel", (e) => end(e, true));
-          b.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              hold(held === b ? null : b);
-            }
-          });
-        }
-        function trayAt(x, y) {
-          return (
-            $$(".tray", traysEl).find((t) => {
-              const r = t.getBoundingClientRect();
-              return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-            }) || null
-          );
-        }
-
-        /* 5: safe */
-        const code = String(1000 + rand(9000)).replace(/0/g, () =>
-          String(1 + rand(9)),
-        );
-        $("#code-text").textContent = code.split("").join(" ");
-        const PRIZES = [
-          "a rubber duck wearing a tiny crown",
-          "a jar of exactly 1,000 buttons",
-          "a map to the best sandwich in town",
-          "a very small trophy",
-        ];
-        const prize = PRIZES[rand(PRIZES.length)];
-        const screen = $("#screen");
-        let entry = "";
-        function showEntry(wrong) {
-          screen.value = entry;
-          screen.placeholder = wrong ? "NOPE" : "____";
-          screen.classList.toggle("wrong", !!wrong);
-        }
-        screen.addEventListener("input", () => {
-          entry = screen.value.replace(/\D/g, "").slice(0, 4);
-          showEntry();
-        });
-        screen.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") pressKey("Open");
-        });
-        [
-          "1",
-          "2",
-          "3",
-          "4",
-          "5",
-          "6",
-          "7",
-          "8",
-          "9",
-          "Clear",
-          "0",
-          "Open",
-        ].forEach((k) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "btn" + (k === "Open" ? " primary" : "");
-          b.textContent = k;
-          b.addEventListener("click", () => pressKey(k));
-          $("#keys").append(b);
-        });
-        function pressKey(k) {
-          if (state.results[4] !== "todo") return;
-          if (k === "Clear") {
-            entry = "";
-            showEntry();
-            return say("Code cleared.");
-          }
-          if (k === "Open") {
-            if (entry.length < 4)
-              return nope(`The code has 4 digits. So far: ${entry || "none"}.`);
-            if (entry !== code) {
-              const tried = entry;
-              entry = "";
-              showEntry(true);
-              return nope(
-                `${tried} isn’t it. The code is in the P.S. at the bottom of the note.`,
-              );
-            }
-            return finishStation(
-              4,
-              "done",
-              `Opened with ${code}. Inside: ${prize}.`,
-              `The safe is open. Inside: ${prize}.`,
-            );
-          }
-          if (entry.length >= 4)
-            return nope(
-              "That’s four digits. Press Open, or Clear to start over.",
-            );
-          entry += k;
-          showEntry();
-          say(`Code so far: ${entry}`);
-        }
-
-        /* 6: word */
-        const ANSWER = "CLICK";
-        const slots = $("#slots"),
-          tiles = $("#tiles");
-        let spelled = [];
-        function renderSlots(right) {
-          slots.innerHTML = [...ANSWER]
-            .map(
-              (_, i) => `<div class="slot">${spelled[i]?.letter || ""}</div>`,
-            )
-            .join("");
-          slots.setAttribute(
-            "aria-label",
-            `Your word: ${spelled.map((x) => x.letter).join("") || "empty"}`,
-          );
-          slots.classList.toggle("right", !!right);
-        }
-        ["K", "C", "I", "L", "C"].forEach((ch) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "btn tile";
-          b.textContent = ch;
-          b.setAttribute("aria-label", `Letter ${ch}`);
-          b.addEventListener("click", () => pressTile(b));
-          tiles.append(b);
-        });
-        function pressTile(b) {
-          if (state.results[5] !== "todo" || b.disabled) return;
-          spelled.push({ letter: b.textContent, tile: b });
-          b.disabled = true;
-          b.setAttribute("aria-label", `Letter ${b.textContent} (used)`);
-          renderSlots();
-          const word = spelled.map((x) => x.letter).join("");
-          if (word.length < ANSWER.length) return say(`So far: ${word}`);
-          if (word === ANSWER) {
-            renderSlots(true);
-            return finishStation(
-              5,
-              "done",
-              "Spelled CLICK.",
-              "CLICK. Puzzle solved.",
-            );
-          }
-          nope(`${word} isn’t the word. Letters cleared, try again.`);
-          setTimeout(clearWord, 400);
-        }
-        function clearWord() {
-          spelled.forEach((x) => {
-            x.tile.disabled = false;
-            x.tile.setAttribute("aria-label", `Letter ${x.letter}`);
-          });
-          spelled = [];
-          renderSlots();
-        }
-        $("#word-clear").addEventListener("click", () => {
-          clearWord();
-          say("Letters cleared.");
-        });
-        renderSlots();
-
-        // Typing works too: digits for the safe, letters for the word.
-        document.addEventListener("keydown", (e) => {
-          if (
-            e.target.closest("input, select, textarea") ||
-            e.metaKey ||
-            e.ctrlKey ||
-            e.altKey
-          )
-            return;
-          if (state.current === 4 && /^[0-9]$/.test(e.key)) pressKey(e.key);
-          else if (state.current === 5 && /^[a-z]$/i.test(e.key)) {
-            const t = $$(".tile", tiles).find(
-              (x) => !x.disabled && x.textContent === e.key.toUpperCase(),
-            );
-            if (t) pressTile(t);
-          }
-        });
-
-        /* Finish */
-        function showFinish() {
-          const secs = Math.max(
-            1,
-            Math.round(
-              (state.finishedAt - (state.startedAt || state.finishedAt)) / 1000,
-            ),
-          );
-          const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-          const done = state.results.filter((r) => r === "done").length;
-          $("#finish-line").textContent =
-            done === 6
-              ? `All six done in ${time}.`
-              : `${done} of 6 done in ${time}.`;
-          $("#finish").hidden = false;
-        }
-        $("#ring").addEventListener("click", () => {
-          $("#h-finish").textContent = "All done";
-          $("#ring").textContent = "Ring it again";
-          document.title = "Practice page · complete";
-          say("Ding. That’s every station.");
-          celebrate();
-        });
-
-        /* What was in the safe, drawn, for the bell to show. */
-        const PRIZE_ART = {
-          "a rubber duck wearing a tiny crown":
-            '<path d="M6 28c4 0 7 2 10 2h8c3-3 9-4 13-1 4 3 4 9 0 12-3 2-7 3-12 3H17c-7 0-11-6-11-16z"/><circle cx="30" cy="18" r="7"/><path d="M37 17.5l5.5 1.5-5.5 2"/><circle cx="32" cy="16" r="0.6" fill="currentColor"/><path d="M24.5 11.5l1-5 3 3 1.5-4 1.5 4 3-3 1 5"/><path d="M14 33c3 2 7 2 10 0"/>',
-          "a jar of exactly 1,000 buttons":
-            '<rect x="14" y="5" width="20" height="5" rx="1.5"/><path d="M15 10c-3 2-5 5-5 9v17c0 4 3 7 7 7h14c4 0 7-3 7-7V19c0-4-2-7-5-9"/><circle cx="19" cy="26" r="2.6"/><circle cx="27.5" cy="23.5" r="2.6"/><circle cx="23" cy="33" r="2.6"/><circle cx="31" cy="31.5" r="2.6"/><circle cx="17" cy="37" r="2.2"/><circle cx="30" cy="38.5" r="2.2"/>',
-          "a map to the best sandwich in town":
-            '<path d="M6 12l11-4 14 4 11-4v28l-11 4-14-4-11 4z"/><path d="M17 8v28M31 12v28"/><path d="M10 32c4-6 8-2 11-6s6-8 10-4 4 1 6-4" stroke-dasharray="2 3"/><path d="M35 12.5l5 5M40 12.5l-5 5"/>',
-          "a very small trophy":
-            '<path d="M16 8h16v10a8 8 0 0 1-16 0z"/><path d="M16 11h-4a4.5 4.5 0 0 0 4.5 8M32 11h4a4.5 4.5 0 0 1-4.5 8"/><path d="M24 26v7M19 33h10v6H19zM16 41h16"/>',
+        /* The pizza drawn as it's built: its size follows the size picked,
+           each ticked topping shows on it, and the lemonade appears beside it. */
+        const PIZZA_SCALE = { Small: 0.62, Medium: 0.8, Large: 1 };
+        const TOPPING_ART = {
+          Mushrooms: (x, y) =>
+            `<path d="M${x - 6} ${y}a6 5 0 0 1 12 0z" fill="#b9a58c"/><rect x="${x - 2}" y="${y}" width="4" height="4" rx="1" fill="#d8cbb6"/>`,
+          Pepperoni: (x, y) =>
+            `<circle cx="${x}" cy="${y}" r="7" fill="#a63a2e"/>`,
+          Olives: (x, y) =>
+            `<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="#2f2f2b" stroke-width="2.6"/>`,
+          Basil: (x, y) =>
+            `<ellipse cx="${x}" cy="${y}" rx="7" ry="3.4" fill="#4d8a3b" transform="rotate(${(x * 7) % 180} ${x} ${y})"/>`,
+          Peppers: (x, y) =>
+            `<path d="M${x - 6} ${y + 2}q6 -8 12 0" fill="none" stroke="#3e9a4e" stroke-width="3" stroke-linecap="round"/>`,
         };
-
-        /* A small bell tone, made in the page. */
-        function chime() {
-          try {
-            const audio = new AudioContext();
-            const now = audio.currentTime;
-            for (const [freq, level] of [
-              [1568, 0.07],
-              [2352, 0.03],
-              [3920, 0.012],
-            ]) {
-              const tone = audio.createOscillator();
-              const gain = audio.createGain();
-              tone.frequency.value = freq;
-              gain.gain.setValueAtTime(level, now);
-              gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
-              tone.connect(gain).connect(audio.destination);
-              tone.start(now);
-              tone.stop(now + 1.6);
-            }
-            setTimeout(() => void audio.close(), 1800);
-          } catch {
-            // No sound is fine.
-          }
+        const TOPPING_SPOTS = {
+          Mushrooms: [
+            [-15, -40],
+            [38, -10],
+            [14, 30],
+            [-36, -4],
+            [-20, 38],
+          ],
+          Pepperoni: [
+            [-30, -22],
+            [24, -34],
+            [34, 14],
+            [-8, 28],
+            [-40, 14],
+            [4, -6],
+          ],
+          Olives: [
+            [8, -28],
+            [-44, -18],
+            [30, 38],
+            [-4, 12],
+            [36, -30],
+          ],
+          Basil: [
+            [-24, -8],
+            [20, 6],
+            [-4, -38],
+            [42, 22],
+            [-28, 30],
+          ],
+          Peppers: [
+            [24, -16],
+            [-44, 30],
+            [-12, -18],
+            [26, 26],
+            [4, 48],
+          ],
+        };
+        $("#pie").innerHTML =
+          '<circle cx="80" cy="80" r="70" fill="#d9aa6c"/><circle cx="80" cy="80" r="62" fill="#c95a40"/><circle cx="80" cy="80" r="58" fill="#efcf7d"/>' +
+          TOPPINGS.map(
+            (t) =>
+              `<g class="topping" data-topping="${t}">${TOPPING_SPOTS[t]
+                .map(([dx, dy]) => TOPPING_ART[t](80 + dx, 80 + dy))
+                .join("")}</g>`,
+          ).join("");
+        function drawPizza() {
+          const size = $("input[name=pizza-size]:checked")?.value || "Medium";
+          $("#pie").style.transform = `scale(${PIZZA_SCALE[size]})`;
+          const now = picked();
+          $$("#pie .topping").forEach((g) =>
+            g.classList.toggle("on", now.includes(g.dataset.topping)),
+          );
+          $("#cup").classList.toggle("on", has("lemonade"));
         }
+        $$("input[name=pizza-size]").forEach((input) =>
+          input.addEventListener("change", drawPizza),
+        );
+        tops.addEventListener("change", drawPizza);
+        $("#add-lemonade").addEventListener("click", drawPizza);
+        drawPizza();
 
-        /* The bell swings and chimes, and shows what was in the safe. */
-        function celebrate() {
-          const finish = $("#finish");
-          finish.classList.remove("rung");
-          void finish.offsetWidth;
-          finish.classList.add("rung");
-          chime();
-          if (state.results[4] === "done" && PRIZE_ART[prize]) {
-            $("#prize svg").innerHTML = PRIZE_ART[prize];
-            $("#prize figcaption").textContent = `Found in the safe: ${prize}.`;
-            $("#prize").hidden = false;
+        /* 5: verification code */
+        const code = Array.from({ length: 6 }, () => rand(10)).join("");
+        $("#code-text").textContent = `${code.slice(0, 3)} ${code.slice(3)}`;
+        const otp = $("#otp");
+        for (let k = 0; k < 6; k++) {
+          if (k === 3)
+            otp.insertAdjacentHTML(
+              "beforeend",
+              '<span class="dash" aria-hidden="true"></span>',
+            );
+          otp.insertAdjacentHTML(
+            "beforeend",
+            `<input type="text" inputmode="numeric" autocomplete="one-time-code" aria-label="Digit ${k + 1} of 6" />`,
+          );
+        }
+        const boxes = $$("input", otp);
+        /* One digit per box. Typing moves to the next box; a pasted or filled
+           run of digits spreads across the boxes from this one. */
+        boxes.forEach((box, k) => {
+          box.addEventListener("input", () => {
+            otp.classList.remove("wrong");
+            const digits = box.value.replace(/\D/g, "");
+            if (!digits) {
+              box.value = "";
+              return;
+            }
+            [...digits].slice(0, 6 - k).forEach((d, j) => {
+              boxes[k + j].value = d;
+            });
+            const next = Math.min(k + digits.length, 5);
+            boxes[next].focus();
+            boxes[next].select();
+            say(`Code so far: ${boxes.map((b) => b.value).join("") || "none"}`);
+          });
+          box.addEventListener("keydown", (e) => {
+            if (e.key === "Backspace" && !box.value && k > 0) {
+              boxes[k - 1].focus();
+              boxes[k - 1].value = "";
+              e.preventDefault();
+            } else if (e.key === "ArrowLeft" && k > 0) boxes[k - 1].focus();
+            else if (e.key === "ArrowRight" && k < 5) boxes[k + 1].focus();
+          });
+          box.addEventListener("focus", () => box.select());
+        });
+        $("#verify").addEventListener("submit", (e) => {
+          e.preventDefault();
+          if (!isOpen(4)) return;
+          const entered = boxes.map((b) => b.value).join("");
+          if (entered.length < 6)
+            return nope(
+              `The code has 6 digits. So far: ${entered || "none"}. It’s on the last line of the terms.`,
+            );
+          if (entered !== code) {
+            otp.classList.add("wrong");
+            return nope(
+              `${entered} isn’t the code. Scroll to the very end of the terms and try again.`,
+            );
           }
+          otp.classList.add("right");
+          boxes.forEach((b) => (b.readOnly = true));
+          $("#verify-submit").disabled = true;
+          $("#verify-confirm").innerHTML = `${CHECK_SVG}<span>Verified</span>`;
+          $("#verify-confirm").hidden = false;
+          finishStep(
+            4,
+            "done",
+            `Read the terms to the end and entered ${code}.`,
+            `Verified with ${code}.`,
+          );
+        });
+
+        /* The readout: each step's time as a segment of one run, drawn in turn. */
+        const clock = (ms) => {
+          const s = Math.max(1, Math.round(ms / 1000));
+          return s < 60
+            ? `${s}s`
+            : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+        };
+        function finishMessage() {
+          const done = state.results.filter((r) => r === "done").length;
+          const total = clock(state.durations.reduce((a, b) => a + b, 0));
+          return done === STEPS.length
+            ? `All 5 steps done in ${total}.`
+            : `${done} done and ${STEPS.length - done} skipped, in ${total}.`;
+        }
+        function showFinish() {
+          const total = Math.max(
+            1,
+            state.durations.reduce((a, b) => a + b, 0),
+          );
+          $("#finish-line").textContent = finishMessage();
+          let before = 0;
+          $("#timeline").innerHTML = STEPS.map((name, i) => {
+            const d = state.durations[i];
+            const startPct = (before / total) * 100;
+            before += d;
+            const skipped = state.results[i] === "skipped";
+            return `<li><button type="button" class="tl-row${skipped ? " skipped" : ""}" data-i="${i}" style="--start:${startPct.toFixed(2)}%;--length:${((d / total) * 100).toFixed(2)}%" aria-label="${escapeHtml(name)}, ${clock(d)}: ${escapeHtml(skipped ? "skipped" : state.summaries[i])}. Show this step."><span class="tl-name">${escapeHtml(name)}</span><span class="tl-track" aria-hidden="true"><span class="tl-bar"></span></span><span class="tl-time">${clock(d)}</span><span class="tl-detail">${escapeHtml(skipped ? "Skipped" : state.summaries[i])}</span><span class="tl-chev" aria-hidden="true">›</span></button></li>`;
+          }).join("");
+          const rows = $$(".tl-row");
+          const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          rows.forEach((row, i) => {
+            row.addEventListener("click", () => {
+              viewing = i;
+              render();
+              window.scrollTo({ top: 0 });
+              say(
+                state.results[i] === "done"
+                  ? `Step ${i + 1} as it was finished.`
+                  : `Step ${i + 1} was skipped.`,
+              );
+            });
+            if (still) row.classList.add("in");
+            else setTimeout(() => row.classList.add("in"), 150 + i * 320);
+          });
+          say("Select a step to see it again.");
         }
 
         function escapeHtml(s) {
@@ -1773,6 +2197,7 @@
           );
         }
         render();
+        say("Nothing here is real, so nothing gets booked, bought or sent.");
       })();
     </script>
   </body>

@@ -3,21 +3,18 @@
 The person is watching you drive a browser for the first time. Keep it quick and visible.
 
 1. Open `index.html` (beside this file) in the browser with `agent-browser open <path>`. Work in that one tab; don't close it.
-2. Do the six stations in order. Only the current station shows its controls; each one's task is written on the page above its controls. Finishing one reveals the next.
-3. Before each station, write one short line to the person saying what you're about to do. No more narration than that.
-4. When a station doesn't move on, read the status line at the top (`agent-browser get text '#coach'`): it says what worked and what to fix.
+2. Do the five steps in order. The page shows one step at a time: a one-line task over a mock of a familiar site. Finishing a step moves the page to the next one after a second.
+3. Before each step, write one short line to the person saying what you're about to do. No more narration than that.
+4. When a step doesn't move on, read the status line at the top (`agent-browser get text '#coach'`): it says what worked and what to fix.
 
-Per station:
+Per step:
 
-- **Book a table**: type a name, choose "2 people", pick 7:30 pm, tick Window seat, press Book table.
+- **Clean up the inbox**: tick the checkbox of every email that asks for money (a fee, an invoice, a renewal), then press Archive.
+- **Move a card**: the finished card is the one whose checklist is complete (3/3). Drag it to Done with `agent-browser drag <card> <column>` (cards and columns are named in the snapshot, or use `#card-squeeze` and `#col-done`). If the board isn't fully on screen, `agent-browser scrollintoview '#board'` first. If a drag doesn't land, click the card, then click the column.
 - **Pick a picnic day**: each day's label names its weekday and weather. Click the only Saturday that is sunny.
-- **Order a pizza**: pick Large, press three toppings, Add pizza to cart, Add lemonade, Check out.
-- **Sort the mail**: drag each email onto its tray with `agent-browser drag <email> <tray>`. Questions go to Reply, bills to Pay, the rest to Later.
-- **Crack the safe**: scroll the note to its end (`agent-browser scrollintoview` on the P.S. line, or scroll the note), read the 4-digit code, type it into the Safe code field (or click the keypad digits), then press Open. Remember what was inside.
-- **Spell the word**: click the letter tiles in order to spell the answer to the clue. A used tile is labeled "(used)".
+- **Order dinner**: click Large, tick three toppings, press Add to cart, press Add lemonade, then Checkout.
+- **Enter the code**: scroll the terms to their end (`agent-browser scrollintoview '#code-text'`, or scroll the terms box), read the 6-digit code, `agent-browser fill` the first digit box with all six digits (the page spreads them across the boxes), then press Verify.
 
-Then press **Ring the bell**.
+If a step still refuses after three tries, press "Skip this step" at the top and go on. After the last step the page plays back how long each step took.
 
-If a station still refuses after three tries, press "Skip this station" and go on.
-
-Finish with a short reply: what was in the safe, then two or three specific things you could do in the person's own browser next, in the same spirit (for example: fill in a long form for them, compare prices across a few shops and fill a cart, sort or reply to their inbox, find a free evening and book a table). Keep it to a few lines.
+Finish with a short reply: what you did on each step in a line or two, then two or three specific things you could do in the person's own browser next, in the same spirit (for example: fill in a long form for them, compare prices across a few shops and fill a cart, clear out or reply to their inbox, move cards on their own board). Keep it to a few lines.

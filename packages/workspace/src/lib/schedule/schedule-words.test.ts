@@ -1,7 +1,7 @@
 import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 
-import { type ScheduleRule } from "../../schemas/schedule";
+import { type ScheduleRule, type Weekday } from "../../schemas/schedule";
 import { nextRunTimes } from "./run-times";
 import { runTitle, scheduleWords } from "./schedule-words";
 
@@ -112,6 +112,68 @@ describe("scheduleWords", () => {
     ],
   ])("says %s", (_case, rule, said) => {
     expect(scheduleWords({ ...at, ...rule })).toBe(said);
+  });
+});
+
+describe("scheduleWords on a computer in another zone", () => {
+  const weekdays: ScheduleRule = {
+    recurrenceRules: [
+      {
+        byDay: ["mo", "tu", "we", "th", "fr"].map((day) => ({
+          day: day as Weekday,
+        })),
+        frequency: "weekly",
+      },
+    ],
+    start: "2026-12-07T08:00:00",
+    timeZone: "America/Chicago",
+  };
+  const at = Date.parse("2026-12-07T14:00:00Z");
+  it.each<[string, ScheduleRule, string, string]>([
+    ["the same zone", weekdays, "America/Chicago", "Weekdays at 8:00 AM"],
+    [
+      "another zone with the same clock",
+      weekdays,
+      "America/Mexico_City",
+      "Weekdays at 8:00 AM",
+    ],
+    [
+      "another clock",
+      weekdays,
+      "America/Los_Angeles",
+      "Weekdays at 8:00 AM Chicago time",
+    ],
+    [
+      "a city of two words",
+      { ...weekdays, timeZone: "America/New_York" },
+      "America/Los_Angeles",
+      "Weekdays at 8:00 AM New York time",
+    ],
+    [
+      "a zone with no city",
+      { ...weekdays, timeZone: "UTC" },
+      "America/Los_Angeles",
+      "Weekdays at 8:00 AM UTC",
+    ],
+    [
+      "an Etc zone",
+      { ...weekdays, timeZone: "Etc/GMT+5" },
+      "America/Los_Angeles",
+      "Weekdays at 8:00 AM GMT-5",
+    ],
+    [
+      "a rule that ends",
+      {
+        ...weekdays,
+        recurrenceRules: [
+          { frequency: "hourly", interval: 3, until: "2027-01-10T00:00:00" },
+        ],
+      },
+      "America/Los_Angeles",
+      "Every 3 hours, Chicago time, until Jan 10",
+    ],
+  ])("says %s", (_case, rule, timeZone, said) => {
+    expect(scheduleWords(rule, { at, timeZone })).toBe(said);
   });
 });
 

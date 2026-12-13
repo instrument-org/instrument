@@ -204,12 +204,65 @@ function endWords(each: RecurrenceRule): string {
 }
 
 /**
+ * A zone as people name it: by the city of its IANA id, "Chicago time" for
+ * `America/Chicago`, or for an id with none (`UTC`, `Etc/GMT+5`) by its
+ * short name at `at`, "UTC" or "GMT-5".
+ */
+function zoneName(timeZone: string, at: number): string {
+  const city = timeZone.split("/").at(-1);
+  if (timeZone.includes("/") && !timeZone.startsWith("Etc/") && city) {
+    return `${city.replaceAll("_", " ")} time`;
+  }
+  return (
+    new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" })
+      .formatToParts(at)
+      .find((part) => part.type === "timeZoneName")?.value ?? timeZone
+  );
+}
+
+/**
+ * The rule's zone, "Chicago time", when its clock at `here.at` differs
+ * from the reading computer's; nothing when they agree.
+ */
+function zoneWords(
+  rule: ScheduleRule,
+  here: { at: number; timeZone: string } | undefined,
+): string {
+  if (here === undefined) {
+    return "";
+  }
+  const instant = temporal().Instant.fromEpochMilliseconds(here.at);
+  const offsetOf = (timeZone: string) =>
+    instant.toZonedDateTimeISO(timeZone).offsetNanoseconds;
+  return offsetOf(rule.timeZone) === offsetOf(here.timeZone)
+    ? ""
+    : zoneName(rule.timeZone, here.at);
+}
+
+/** Words and the zone after them: " Chicago time" after a time of day, ", Chicago time" after anything else. */
+function withZone(words: string, zone: string): string {
+  if (zone === "") {
+    return words;
+  }
+  return /(?:AM|PM|times a day)$/.test(words)
+    ? `${words} ${zone}`
+    : `${words}, ${zone}`;
+}
+
+/**
  * A schedule's rule as a person would say it, read from the stored rule:
  * "Weekdays at 8:00 AM", "Every Monday at 9:00 AM, until Jan 10",
  * "Once, Dec 13 at 9:00 AM", or, for a list of dates, "On 6 days at 9:00 AM".
  * A rule too unusual for a short phrase reads "On a custom schedule".
+ * Given `here`, the computer reading it (its zone, and the run it reads
+ * about), the rule's zone follows the time where its clock differs from
+ * that computer's: "Weekdays at 8:00 AM Chicago time".
  */
-export function scheduleWords(rule: ScheduleRule): string {
+export function scheduleWords(
+  rule: ScheduleRule,
+  here?: { at: number; timeZone: string },
+): string {
+  const zone = zoneWords(rule, here);
   const T = temporal();
   const first = T.PlainDateTime.from(rule.start);
   const start = {
@@ -227,11 +280,11 @@ export function scheduleWords(rule: ScheduleRule): string {
     const [only] = rules;
     const words = only && ruleWords(only, start);
     return words === undefined || only === undefined
-      ? "On a custom schedule"
-      : `${words}${endWords(only)}`;
+      ? withZone("On a custom schedule", zone)
+      : `${withZone(words, zone)}${endWords(only)}`;
   }
   if (rules.length > 0) {
-    return "On a custom schedule";
+    return withZone("On a custom schedule", zone);
   }
   // The start and the dates added to it: one time, or a list of dates.
   // An override on the start only names it, so each time counts once, and
@@ -254,9 +307,12 @@ export function scheduleWords(rule: ScheduleRule): string {
   const time = at.size === 1 ? ` at ${[...at][0] ?? ""}` : "";
   const [only] = times;
   if (times.length === 1 && only) {
-    return `Once, ${MONTHS[only.month - 1] ?? ""} ${only.day.toString()}${time}`;
+    return withZone(
+      `Once, ${MONTHS[only.month - 1] ?? ""} ${only.day.toString()}${time}`,
+      zone,
+    );
   }
-  return `On ${times.length.toString()} days${time}`;
+  return withZone(`On ${times.length.toString()} days${time}`, zone);
 }
 
 /**

@@ -4,7 +4,7 @@ import { systemNote } from "./system-note";
 /** How many nudges a run that stopped gets before the app gives up on it. */
 export const SCHEDULED_RUN_NUDGES = 4;
 
-/** A run time as the note says it, in the schedule's zone: "Tue, Dec 8, 8:00 AM". */
+/** A run time as the note says it, in the schedule's zone and naming it: "Tue, Dec 8, 8:00 AM CST". */
 function when(ms: number, timeZone: string): string {
   return new Intl.DateTimeFormat("en-US", {
     day: "numeric",
@@ -12,6 +12,7 @@ function when(ms: number, timeZone: string): string {
     minute: "2-digit",
     month: "short",
     timeZone,
+    timeZoneName: "short",
     weekday: "short",
   }).format(new Date(ms));
 }

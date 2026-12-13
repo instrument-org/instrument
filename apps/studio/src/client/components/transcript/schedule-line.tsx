@@ -126,7 +126,10 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
                 {schedule.name}
               </span>
               <span className="text-xs text-muted-foreground">
-                {scheduleWords(schedule.rule)}
+                {scheduleWords(schedule.rule, {
+                  at: next ?? now,
+                  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                })}
                 {computer !== undefined && ` on ${computer}`}
               </span>
             </DropdownMenuLabel>

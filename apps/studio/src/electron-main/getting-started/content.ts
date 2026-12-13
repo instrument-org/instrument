@@ -52,7 +52,7 @@ export const GETTING_STARTED = {
     },
   ],
   /** A Phosphor icon from the projects' set (`project-marks.ts`). */
-  icon: "plant",
+  icon: "leaf",
   /**
    * Written as the project's `AGENTS.md`, from the groups made: each one's
    * name, and for a demo the path of its steps under `$INSTRUMENT_PROJECT`,

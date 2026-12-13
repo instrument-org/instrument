@@ -231,7 +231,8 @@ export function takeBackReplacedDrafts(replacing: readonly string[]): void {
 
 /**
  * The project's id: the one made last time where it is still there, back in
- * use if it was deleted, its instructions written again; else a new one with
+ * use if it was deleted, its instructions written again (and on Make again
+ * its icon and color); else a new one with
  * its instructions. Either way its folder gets the demos' files. A project of
  * the person's own already called that is used as it is, its folder and
  * `AGENTS.md` left alone, and so is one they deleted, which comes back.
@@ -247,6 +248,11 @@ async function projectFor(
   );
   if (kept !== undefined) {
     await updateProject(kept.id, {
+      // Make again takes up a changed mark, as it does changed groups.
+      ...(refresh && {
+        color: GETTING_STARTED.color,
+        icon: GETTING_STARTED.icon,
+      }),
       instructions: await placeAndInstruct(kept.folder, groups, refresh),
       retired: false,
     });

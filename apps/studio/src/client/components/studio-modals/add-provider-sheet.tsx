@@ -90,10 +90,10 @@ export function AddProviderSheet({
   onInstrumentSignedIn: (result: ConnectResult) => void;
 }) {
   const flows = {
-    chatgpt: useChatGPTConnect(),
-    claude: useClaudeConnect(),
-    grok: useGrokConnect(),
-    instrument: useInstrumentConnect(),
+    chatgpt: useChatGPTConnect({ takesSignedIn: true }),
+    claude: useClaudeConnect({ takesSignedIn: true }),
+    grok: useGrokConnect({ takesSignedIn: true }),
+    instrument: useInstrumentConnect({ takesSignedIn: true }),
   };
   const connected = useConnectedPlans();
   const connections = useConnections();

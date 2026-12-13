@@ -36,7 +36,6 @@ vi.mock("@/client/components/studio-modals/instrument-log-in", () => ({
     <p>after: {next.kind}</p>
   ),
   InstrumentLogInPage: () => null,
-  InstrumentSignInCheck: () => null,
   useHasOwnAI: () => false,
 }));
 

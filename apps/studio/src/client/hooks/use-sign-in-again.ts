@@ -23,9 +23,9 @@ const PROVIDER_BY_TYPE = {
  */
 export function useSignInAgain() {
   const flows = {
-    chatgpt: useChatGPTConnect(),
-    claude: useClaudeConnect(),
-    grok: useGrokConnect(),
+    chatgpt: useChatGPTConnect({ takesSignedIn: true }),
+    claude: useClaudeConnect({ takesSignedIn: true }),
+    grok: useGrokConnect({ takesSignedIn: true }),
   };
   const signIn = (type: SignInAccountType, accountId?: string) => {
     const provider = PROVIDER_BY_TYPE[type];

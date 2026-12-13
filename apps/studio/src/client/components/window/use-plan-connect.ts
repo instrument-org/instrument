@@ -21,9 +21,9 @@ export function usePlanConnect() {
   const appWindow = useContext(WindowContext);
   const signIns = useOptionalPlanSignIns();
   const flows = {
-    chatgpt: useChatGPTConnect(),
-    claude: useClaudeConnect(),
-    grok: useGrokConnect(),
+    chatgpt: useChatGPTConnect({ takesSignedIn: true }),
+    claude: useClaudeConnect({ takesSignedIn: true }),
+    grok: useGrokConnect({ takesSignedIn: true }),
   };
   const canSignInHere = signIns !== null && Boolean(appWindow?.browser);
   // Where each sign-in started outside the app window went, while it waits.

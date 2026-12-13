@@ -25,7 +25,11 @@ type Props = {
   /** Under the button while nothing is under way. */
   caption?: ReactNode;
   className?: string;
-  /** Told how each attempt ended, once it is still this button's own. */
+  /**
+   * Told how each attempt ended, once it is still this button's own. With
+   * it, a ready answer is the caller's to finish; without it, the window
+   * says it (`ConnectAnswers`).
+   */
   onResult?: (result: ConnectResult) => void;
   /** Told when the button starts and stops holding. */
   onWaitingChange?: (waiting: boolean) => void;
@@ -58,7 +62,9 @@ export function ConnectButton({
 }
 
 function InstrumentConnectButton(props: Props) {
-  const flow = useInstrumentConnect();
+  const flow = useInstrumentConnect({
+    takesSignedIn: props.onResult !== undefined,
+  });
   return (
     <ConnectButtonView
       {...props}
@@ -76,7 +82,9 @@ function InstrumentConnectButton(props: Props) {
 }
 
 function ChatGPTConnectButton(props: Props) {
-  const flow = useChatGPTConnect();
+  const flow = useChatGPTConnect({
+    takesSignedIn: props.onResult !== undefined,
+  });
   return (
     <ConnectButtonView
       {...props}
@@ -88,7 +96,9 @@ function ChatGPTConnectButton(props: Props) {
 }
 
 function ClaudeConnectButton(props: Props) {
-  const flow = useClaudeConnect();
+  const flow = useClaudeConnect({
+    takesSignedIn: props.onResult !== undefined,
+  });
   const { status } = flow;
   return (
     <ConnectButtonView
@@ -111,7 +121,9 @@ function ClaudeConnectButton(props: Props) {
 }
 
 function GrokConnectButton(props: Props) {
-  const flow = useGrokConnect();
+  const flow = useGrokConnect({
+    takesSignedIn: props.onResult !== undefined,
+  });
   return (
     <ConnectButtonView
       {...props}

@@ -1,5 +1,6 @@
 import { AccountStopModal } from "@/client/components/studio-modals/account-stop-modal";
 import { AddBookmarkModal } from "@/client/components/studio-modals/add-bookmark-modal";
+import { ConnectAnswers } from "@/client/components/studio-modals/connect-answers";
 import { ClearBrowsingDataModal } from "@/client/components/studio-modals/clear-browsing-data-modal";
 import { DeleteChatModal } from "@/client/components/studio-modals/delete-chat-modal";
 import { DeleteProjectModal } from "@/client/components/studio-modals/delete-project-modal";
@@ -15,8 +16,9 @@ import { BuiltInPageOpener } from "@/client/components/window/built-in-pages";
  * floats over everything. Each reads its own atom (a view over the shared
  * `studioModalAtom` slot) and renders nothing until opened; at most one is
  * open at a time — opening another replaces it rather than stacking (e.g.
- * sign-in triggered from inside settings). Beside them, the opener of the
- * built-in pages (Settings, Memory, Skills, History), which open as tabs.
+ * sign-in triggered from inside settings). Beside them, the connect answers
+ * no surface on screen took (`ConnectAnswers`), and the opener of the built-in pages
+ * (Settings, Memory, Skills, History), which open as tabs.
  */
 export function StudioModals() {
   return (
@@ -28,6 +30,7 @@ export function StudioModals() {
       <DeleteProjectModal />
       <ExtensionInstallModal />
       <LoginModal />
+      <ConnectAnswers />
       <ReportDialog />
       <BuiltInPageOpener />
       <ShortcutGuideModal />

@@ -114,9 +114,21 @@ function PlanSignInsProvider({ children }: { children: ReactNode }) {
   const shown = useRef(new Map<PlanProvider, number>());
   const isShown = (provider: PlanProvider) =>
     (shown.current.get(provider) ?? 0) > 0;
-  const chatgpt = usePlanSignIn("chatgpt", useChatGPTConnect(), isShown);
-  const claude = usePlanSignIn("claude", useClaudeConnect(), isShown);
-  const grok = usePlanSignIn("grok", useGrokConnect(), isShown);
+  const chatgpt = usePlanSignIn(
+    "chatgpt",
+    useChatGPTConnect({ takesSignedIn: true }),
+    isShown,
+  );
+  const claude = usePlanSignIn(
+    "claude",
+    useClaudeConnect({ takesSignedIn: true }),
+    isShown,
+  );
+  const grok = usePlanSignIn(
+    "grok",
+    useGrokConnect({ takesSignedIn: true }),
+    isShown,
+  );
 
   const takePage = useEffectEvent((provider: PlanProvider, url: string) => {
     ({ chatgpt, claude, grok })[provider].takePage(url);

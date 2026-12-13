@@ -1,5 +1,5 @@
 import { type ConnectOutcome } from "@/shared/connect-outcome";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /**
  * Where a connect stands: idle, waiting on the browser, checking the plan,
@@ -17,69 +17,79 @@ export interface ConnectResult {
 interface Attempt {
   /** Moves the attempt on, while it is still the current one. */
   onPhase: (phase: ConnectPhase) => void;
-  /** Ends when the attempt is canceled, replaced, or its surface unmounts. */
+  /** Ends when the attempt is canceled or replaced; never when a surface leaves. */
   signal: AbortSignal;
 }
 
-export interface ConnectFlow<Input> {
-  cancel: () => void;
-  /** The last attempt's answer, until the next one starts or `reset`. */
-  outcome: ConnectOutcome | undefined;
-  modelName: string | undefined;
-  phase: ConnectPhase;
-  /** Forgets the last answer, for a surface going back to its start. */
-  reset: () => void;
+/** The surface that pressed, as long as it is on screen to hear the answer. */
+export interface ConnectStarter {
+  isMounted: () => boolean;
   /**
-   * Starts an attempt, replacing any under way. Resolves with how it ended,
-   * `canceled` once `cancel` ends it, and undefined when a newer attempt or
-   * an unmount dropped it, so a caller acts only on an answer that is still
-   * its own.
+   * Finishes a ready answer itself while it is on screen (the sheet's model
+   * page, setup's next step, a toast of its own); without it, a ready
+   * answer goes to the window even while the surface is up.
    */
-  start: (input: Input) => Promise<ConnectResult | undefined>;
-  waiting: boolean;
+  takesSignedIn: boolean;
 }
 
+/** A starter that is never on screen: its answer always goes to the window. */
+export const WINDOW_STARTER: ConnectStarter = {
+  isMounted: () => false,
+  takesSignedIn: false,
+};
+
 /**
- * One way in's connect, from the press to the answer, guarded so only the
- * newest attempt lands: a result that arrives after a newer press, a cancel,
- * or the surface going away is dropped. Every attempt the hook settles puts
- * the phase back to idle, so a retry that lands on the same page never stays
- * waiting, and each hook keeps its own answer, so nothing leaks from one way
- * in to another.
+ * One provider's connect, kept by the window rather than by the surface that
+ * pressed: a surface leaving mid-sign-in never ends it, so the sign-in, the
+ * plan check and the default model all run to the end, and the answer goes
+ * to the window (`onUntaken`) when no surface is there to take it.
  */
-export function useConnectFlow<Input>({
+export interface ConnectRun<Input> {
+  cancel: () => void;
+  /** Where the attempt under way stands, the same for every way in. */
+  phase: () => ConnectPhase;
+  /** Calls `onChange` when the phase moves; answers the way to stop. */
+  subscribe: (onChange: () => void) => () => void;
+  /**
+   * Starts an attempt, replacing any under way. Resolves with how it ended
+   * while `starter` is on screen, `canceled` once `cancel` ends it, and
+   * undefined when a newer attempt replaced it or the starter left.
+   */
+  start: (
+    input: Input,
+    starter: ConnectStarter,
+  ) => Promise<ConnectResult | undefined>;
+}
+
+export function connectRun<Input>({
   onCancel,
+  onUntaken,
   run,
 }: {
   /** Ends the provider's own side of an attempt in `phase`. */
   onCancel: (phase: ConnectPhase) => void;
+  /** An answer no surface on screen takes, for the window to say. */
+  onUntaken: (result: ConnectResult, input: Input) => void;
   run: (input: Input, attempt: Attempt) => Promise<ConnectResult>;
-}): ConnectFlow<Input> {
-  const [phase, setPhase] = useState<ConnectPhase>("idle");
-  const [result, setResult] = useState<ConnectResult>();
-  const current = useRef<AbortController>(undefined);
-  const phaseRef = useRef<ConnectPhase>("idle");
-
+}): ConnectRun<Input> {
+  let current: AbortController | undefined;
+  let phase: ConnectPhase = "idle";
+  const listeners = new Set<() => void>();
   const moveTo = (next: ConnectPhase) => {
-    phaseRef.current = next;
-    setPhase(next);
+    phase = next;
+    for (const listener of listeners) {
+      listener();
+    }
   };
 
-  useEffect(
-    () => () => {
-      // Gone from the screen: whatever is still out lands nowhere.
-      current.current?.abort();
-      current.current = undefined;
-    },
-    [],
-  );
-
-  const start = async (input: Input): Promise<ConnectResult | undefined> => {
-    current.current?.abort();
+  const start = async (
+    input: Input,
+    starter: ConnectStarter,
+  ): Promise<ConnectResult | undefined> => {
+    current?.abort();
     const controller = new AbortController();
-    current.current = controller;
-    const isCurrent = () => current.current === controller;
-    setResult(undefined);
+    current = controller;
+    const isCurrent = () => current === controller;
     moveTo("signing-in");
     const settled = await run(input, {
       onPhase: (next) => {
@@ -97,30 +107,101 @@ export function useConnectFlow<Input>({
       }),
     );
     if (!isCurrent()) {
-      return controller.signal.reason === CANCELED
+      return controller.signal.reason === CANCELED && starter.isMounted()
         ? { outcome: { kind: "canceled" } }
         : undefined;
     }
-    current.current = undefined;
+    current = undefined;
     moveTo("idle");
-    setResult(settled);
-    return settled;
+    const isOnScreen = starter.isMounted();
+    const taken =
+      isOnScreen && (starter.takesSignedIn || settled.outcome.kind !== "ready");
+    if (!taken && settled.outcome.kind !== "canceled") {
+      onUntaken(settled, input);
+    }
+    return isOnScreen ? settled : undefined;
   };
 
   const cancel = () => {
-    const controller = current.current;
+    const controller = current;
     if (!controller) {
       return;
     }
-    current.current = undefined;
-    onCancel(phaseRef.current);
+    current = undefined;
+    onCancel(phase);
     controller.abort(CANCELED);
     moveTo("idle");
-    setResult(undefined);
   };
 
   return {
     cancel,
+    phase: () => phase,
+    start,
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+      return () => {
+        listeners.delete(onChange);
+      };
+    },
+  };
+}
+
+export interface ConnectFlow<Input> {
+  cancel: () => void;
+  /** The last attempt's answer, until the next one starts or `reset`. */
+  outcome: ConnectOutcome | undefined;
+  modelName: string | undefined;
+  phase: ConnectPhase;
+  /** Forgets the last answer, for a surface going back to its start. */
+  reset: () => void;
+  /**
+   * Starts an attempt, replacing any under way. Resolves with how it ended,
+   * `canceled` once `cancel` ends it, and undefined when a newer attempt or
+   * the surface leaving dropped it, so a caller acts only on an answer that
+   * is still its own.
+   */
+  start: (input: Input) => Promise<ConnectResult | undefined>;
+  waiting: boolean;
+}
+
+/**
+ * A surface's view of one provider's window-held connect (`connectRun`):
+ * the phase is the window's, shared by every way in, and the answer is this
+ * hook's own, for the attempts it started, so nothing leaks from one way in
+ * to another. Leaving the screen ends nothing; it only hands the answer to
+ * the window. With `takesSignedIn`, see `ConnectStarter`.
+ */
+export function useConnectFlow<Input>(
+  connect: ConnectRun<Input>,
+  { takesSignedIn = false }: { takesSignedIn?: boolean } = {},
+): ConnectFlow<Input> {
+  const phase = useSyncExternalStore(connect.subscribe, connect.phase);
+  const [result, setResult] = useState<ConnectResult>();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  const start = async (input: Input) => {
+    setResult(undefined);
+    const settled = await connect.start(input, {
+      isMounted: () => mounted.current,
+      takesSignedIn,
+    });
+    if (settled) {
+      setResult(settled);
+    }
+    return settled;
+  };
+
+  return {
+    cancel: () => {
+      connect.cancel();
+      setResult(undefined);
+    },
     modelName: result?.modelName,
     outcome: result?.outcome,
     phase,

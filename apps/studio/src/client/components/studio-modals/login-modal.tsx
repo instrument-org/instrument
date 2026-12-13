@@ -8,7 +8,6 @@ import { AddProviderSheet } from "@/client/components/studio-modals/add-provider
 import {
   AfterInstrumentSignIn,
   InstrumentLogInPage,
-  InstrumentSignInCheck,
   useHasOwnAI,
 } from "@/client/components/studio-modals/instrument-log-in";
 import { Button } from "@/client/components/ui/button";
@@ -21,16 +20,22 @@ import {
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { useDeferredModalState } from "@/client/hooks/use-deferred-modal-state";
+import {
+  type AfterSignInPage,
+  checkInstrumentSignIn,
+  type SignInTaker,
+} from "@/client/lib/connect-answers";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useAtom } from "jotai";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * App-wide login / add-provider modal, mounted once at the window root: the
  * Add a provider sheet, or, for callers that mean Instrument itself, the
  * plain log-in page. A Google sign-in from either goes on to what the
- * account needs next (`AfterInstrumentSignIn`), and a sign-in that went
- * through in Settings › Account opens the dialog on that page (`after`).
+ * account needs next (`AfterInstrumentSignIn`), in place while the dialog
+ * is open; the window's check (`ConnectAnswers`) decides, and opens
+ * the dialog on that page (`after`) for a sign-in no open dialog shows.
  * Reads `loginModalAtom` (opened via `openLogin`); traps tab navigation while
  * open. Finishing the flow fires the caller's `onCompleted`, and so does
  * closing it once a sign-in has gone through; dismissing before that does not.
@@ -73,6 +78,7 @@ export function LoginModal() {
     >
       {content !== null && (
         <LoginModalContent
+          isOpen={isOpen}
           key={openKey}
           onComplete={complete}
           onDismiss={() => {
@@ -90,12 +96,14 @@ export function LoginModal() {
 }
 
 function LoginModalContent({
+  isOpen,
   onComplete,
   onDismiss,
   onExitComplete,
   onSignedIn,
   props,
 }: {
+  isOpen: boolean;
   onComplete: () => void;
   onDismiss: () => void;
   onExitComplete: () => void;
@@ -114,6 +122,10 @@ function LoginModalContent({
   // Where the sign-in goes once the account is read, when it isn't done.
   const [next, setNext] = useState(props?.after?.next);
   const isSheet = !instrumentOnly && next === undefined;
+  const taker = useSignInTaker(isOpen, {
+    onFinish: onComplete,
+    onNext: setNext,
+  });
 
   return (
     <DialogContent
@@ -139,13 +151,6 @@ function LoginModalContent({
           </Button>
         </DialogClose>
       </div>
-      {signedIn && next === undefined && (
-        <InstrumentSignInCheck
-          onFinish={onComplete}
-          onNext={setNext}
-          result={signedIn.result}
-        />
-      )}
       {signedIn && next ? (
         <AfterInstrumentSignIn
           next={next}
@@ -173,12 +178,46 @@ function LoginModalContent({
             onSignedIn={(from, result) => {
               onSignedIn();
               setSignedIn({ from, result });
+              checkInstrumentSignIn(result, taker);
             }}
           />
         </div>
       )}
     </DialogContent>
   );
+}
+
+/**
+ * The dialog as the place a sign-in's next page shows, while it is open: a
+ * dialog closed or replaced before the account is read leaves the window to
+ * say where the sign-in goes.
+ */
+function useSignInTaker(
+  isOpen: boolean,
+  handlers: {
+    onFinish: () => void;
+    onNext: (next: AfterSignInPage) => void;
+  },
+): SignInTaker {
+  const active = useRef(false);
+  const latest = useRef(handlers);
+  useEffect(() => {
+    latest.current = handlers;
+    active.current = isOpen;
+    return () => {
+      active.current = false;
+    };
+  });
+  const [taker] = useState<SignInTaker>(() => ({
+    isActive: () => active.current,
+    onFinish: () => {
+      latest.current.onFinish();
+    },
+    onNext: (next) => {
+      latest.current.onNext(next);
+    },
+  }));
+  return taker;
 }
 
 /** The page a dialog opens on, where a Google sign-in starts. */

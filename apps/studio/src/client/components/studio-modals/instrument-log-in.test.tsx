@@ -1,3 +1,4 @@
+import { type AfterSignInPage } from "@/client/lib/connect-answers";
 import { type RPCOutput } from "@/client/rpc/client";
 import { renderWithProviders } from "@/tests/render";
 import { screen, waitFor } from "@testing-library/react";
@@ -6,7 +7,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   AfterInstrumentSignIn,
-  type AfterSignInPage,
   InstrumentLogInPage,
   InstrumentSignInCheck,
   nextAfterInstrumentSignIn,

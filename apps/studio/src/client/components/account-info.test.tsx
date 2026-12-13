@@ -1,80 +1,28 @@
 // Settings › Account while logged out: Continue with Google signs in from the
-// card. The token lands partway through the sign-in, so these check that the
-// card holds until the sign-in says where it goes.
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+// card. The sign-in is the window's, so these render the card beside the
+// window's outcome (`ConnectAnswers`) and check that it says where
+// the sign-in goes whether or not the card is still up when it ends.
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loginModalAtom } from "@/client/atoms/login-modal";
+import { ConnectAnswers } from "@/client/components/studio-modals/connect-answers";
+import {
+  calls,
+  landAccount,
+  settleSignIn,
+  signedOut,
+} from "@/tests/instrument-sign-in-rpc";
 import { renderWithDefaultStore } from "@/tests/render";
 
 import { AccountInfo } from "./account-info";
 
-const { answers, calls, signIn, toastSuccess } = vi.hoisted(() => {
-  /** The answer `auth.signInSocial` is waiting to give, set per test. */
-  const pending: { settle?: (outcome: string) => void } = {};
-  return {
-    /** What each query answers, by its path under `rpcClient`. */
-    answers: new Map<string, unknown>(),
-    /** Each call made, by its path. */
-    calls: [] as string[],
-    signIn: pending,
-    toastSuccess: vi.fn(),
-  };
-});
+const toastSuccess = vi.hoisted(() => vi.fn());
 
-const SIGNED_OUT_PLANS = { accounts: [] };
-
-function signedOut() {
-  answers.clear();
-  answers.set("auth.live.hasToken", false);
-  answers.set("user.live.me", null);
-  answers.set("providerConfig.live.list", []);
-  answers.set("chatgptAccount.live.status", SIGNED_OUT_PLANS);
-  answers.set("claudeAccount.live.status", {
-    accounts: [],
-    kind: "signed-out",
-  });
-  answers.set("grokAccount.live.status", SIGNED_OUT_PLANS);
-}
-
-/** Any `rpcClient` path: queries answer from `answers`, calls are recorded. */
-function rpcPath(path: string[]): unknown {
-  const key = path.join(".");
-  const options = () => ({
-    queryFn: () => answers.get(key) ?? null,
-    queryKey: path,
-  });
-  const end: Record<string, unknown> = {
-    call: () => {
-      calls.push(key);
-      if (key === "auth.signInSocial") {
-        return new Promise((resolve) => {
-          signIn.settle = resolve;
-        });
-      }
-      if (key === "auth.takeInvite") {
-        return Promise.resolve(null);
-      }
-      if (key === "auth.cancelSignIn") {
-        signIn.settle?.("canceled");
-      }
-      return new Promise(() => {});
-    },
-    experimental_liveOptions: options,
-    key: () => path,
-    mutationOptions: () => ({ mutationFn: () => Promise.resolve() }),
-    queryOptions: options,
-  };
-  return new Proxy(end, {
-    get: (target, name) =>
-      typeof name === "string" && name in target
-        ? target[name]
-        : rpcPath([...path, String(name)]),
-  });
-}
-
-vi.mock("@/client/rpc/client", () => ({ rpcClient: rpcPath([]) }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/instrument-sign-in-rpc")).rpcClient,
+}));
 
 vi.mock("@/client/lib/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -82,42 +30,43 @@ vi.mock("@/client/lib/toast", async (importOriginal) => ({
 }));
 
 afterEach(() => {
-  calls.length = 0;
-  signIn.settle = undefined;
   toastSuccess.mockClear();
   getDefaultStore().set(loginModalAtom, null);
 });
 
-/**
- * Presses Continue with Google, then, while the browser has it, lands the
- * account's token and its status as main does, before the sign-in answers.
- */
-async function signInWith(status: unknown, outcome = "signed-in") {
+const PAID = { account: { state: "active", tier: "paid" } };
+const NO_PLAN = { account: { state: "none", tier: "free" } };
+
+/** The card and the window's outcome, with Continue with Google pressed. */
+async function pressContinue() {
   signedOut();
-  const { queryClient } = renderWithDefaultStore(<AccountInfo />);
+  const rendered = renderWithDefaultStore(
+    <>
+      <AccountInfo />
+      <ConnectAnswers />
+    </>,
+  );
   fireEvent.click(
     await screen.findByRole("button", { name: "Continue with Google" }),
   );
   await waitFor(() => {
     expect(calls).toContain("auth.signInSocial");
   });
-  answers.set("auth.live.hasToken", true);
-  answers.set("user.live.me", {
-    email: "sam@example.com",
-    id: "user-1",
-    name: "Sam Rivera",
-  });
-  answers.set("billing.status", status);
-  await act(() => queryClient.invalidateQueries());
-  act(() => {
-    signIn.settle?.(outcome);
-  });
-  return queryClient;
+  return rendered;
 }
 
+/** Presses Continue with Google and finishes the sign-in with `status`. */
+async function signInWith(status: unknown) {
+  const { queryClient } = await pressContinue();
+  await landAccount(queryClient, status);
+  settleSignIn("signed-in");
+}
+
+const afterPage = () => getDefaultStore().get(loginModalAtom)?.props?.after;
+
 describe("AccountInfo while logged out", () => {
-  it("shows the signed-in toast for an account with a plan once its sign-in finishes", async () => {
-    await signInWith({ account: { state: "active", tier: "paid" } });
+  it("shows the signed-in toast once for an account with a plan", async () => {
+    await signInWith(PAID);
 
     await waitFor(() => {
       expect(toastSuccess).toHaveBeenCalledTimes(1);
@@ -127,12 +76,10 @@ describe("AccountInfo while logged out", () => {
   });
 
   it("opens the log-in dialog on the plans for an account with no plan", async () => {
-    await signInWith({ account: { state: "none", tier: "free" } });
+    await signInWith(NO_PLAN);
 
     await waitFor(() => {
-      expect(
-        getDefaultStore().get(loginModalAtom)?.props?.after?.next.kind,
-      ).toBe("plans");
+      expect(afterPage()?.next.kind).toBe("plans");
     });
     expect(toastSuccess).not.toHaveBeenCalled();
   });
@@ -147,30 +94,55 @@ describe("AccountInfo while logged out", () => {
     });
 
     await waitFor(() => {
-      expect(
-        getDefaultStore().get(loginModalAtom)?.props?.after?.next.kind,
-      ).toBe("notice");
+      expect(afterPage()?.next.kind).toBe("notice");
+    });
+  });
+
+  /** Presses Continue with Google, leaves Account, then finishes the sign-in. */
+  async function signInAfterLeaving(status: unknown) {
+    const { queryClient, rerender } = await pressContinue();
+    rerender(<ConnectAnswers />);
+    await landAccount(queryClient, status);
+    settleSignIn("signed-in");
+  }
+
+  it("still shows the signed-in toast for a sign-in finished after leaving Account", async () => {
+    await signInAfterLeaving(PAID);
+
+    await waitFor(() => {
+      expect(toastSuccess).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("still opens the plans for a sign-in finished after leaving Account", async () => {
+    await signInAfterLeaving(NO_PLAN);
+
+    await waitFor(() => {
+      expect(afterPage()?.next.kind).toBe("plans");
     });
   });
 
   it("says so under the button when the sign-in wasn’t finished, and goes nowhere", async () => {
-    signedOut();
-    renderWithDefaultStore(<AccountInfo />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Continue with Google" }),
-    );
-    await waitFor(() => {
-      expect(calls).toContain("auth.signInSocial");
-    });
-    act(() => {
-      signIn.settle?.("declined");
-    });
+    await pressContinue();
+    settleSignIn("declined");
 
     expect(
       await screen.findByText("You didn’t finish signing in."),
     ).toBeDefined();
     expect(
       screen.getByRole("button", { name: "Continue with Google" }),
+    ).toBeDefined();
+    expect(getDefaultStore().get(loginModalAtom)).toBeNull();
+    expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it("ends the sign-in in main on Cancel, and goes nowhere", async () => {
+    await pressContinue();
+    fireEvent.click(await screen.findByRole("button", { name: /Cancel/ }));
+
+    expect(calls).toContain("auth.cancelSignIn");
+    expect(
+      await screen.findByRole("button", { name: "Continue with Google" }),
     ).toBeDefined();
     expect(getDefaultStore().get(loginModalAtom)).toBeNull();
     expect(toastSuccess).not.toHaveBeenCalled();

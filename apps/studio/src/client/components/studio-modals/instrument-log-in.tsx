@@ -19,6 +19,10 @@ import {
 } from "@/client/lib/billing";
 import { openAccount } from "@/client/lib/billing-website";
 import { showConnectToast } from "@/client/lib/connect-toast";
+import {
+  type AfterSignInPage,
+  type InstrumentSignInNext,
+} from "@/client/lib/connect-answers";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
@@ -26,13 +30,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 type Status = RPCOutput["billing"]["status"];
-
-/** Where a dialog goes once someone has signed in to Instrument with Google. */
-type InstrumentSignInNext =
-  | { kind: "finish" }
-  /** An account a plan can't help: a failed payment or revoked access. */
-  | { kind: "notice"; notice: BillingNotice }
-  | { kind: "plans" };
 
 export function nextAfterInstrumentSignIn({
   hasOwnAI,
@@ -103,20 +100,14 @@ export function InstrumentLogInPage({
   );
 }
 
-/** A page a sign-in goes on to when it isn't done, with the account read for it. */
-export type AfterSignInPage = Exclude<
-  InstrumentSignInNext,
-  { kind: "finish" }
-> & { status: Status | undefined };
-
 /**
- * Reads the account after a Google sign-in in a dialog and says once where
- * it goes: done for an account with a plan, a running trial, or AI of its
- * own, which shows the signed-in toast and calls `onFinish`; otherwise
- * `onNext` with billing's next step or the way to the website's plans. It
- * draws nothing,
+ * Reads the account after a Google sign-in and says once where it goes:
+ * done for an account with a plan, a running trial, or AI of its own, which
+ * shows the signed-in toast and calls `onFinish`; otherwise `onNext` with
+ * billing's next step or the way to the website's plans. It draws nothing,
  * so the page the person signed in from stays up, at its size, while the
- * account is read. Mount one per sign-in.
+ * account is read. The window mounts one per sign-in
+ * (`ConnectAnswers`).
  */
 export function InstrumentSignInCheck({
   onFinish,

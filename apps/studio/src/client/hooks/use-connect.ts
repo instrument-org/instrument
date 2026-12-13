@@ -1,27 +1,41 @@
 import { type SignInDestinationOrLink } from "@/client/components/window/use-sign-in-landing";
+import { handToWindow } from "@/client/lib/connect-answers";
 import { rpcClient } from "@/client/rpc/client";
-import { type ConnectOutcome } from "@/shared/connect-outcome";
+import {
+  type ConnectOutcome,
+  type ConnectProvider,
+} from "@/shared/connect-outcome";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
-import { useRef } from "react";
 
 import {
   type ConnectFlow,
   type ConnectResult,
+  type ConnectRun,
+  connectRun,
   useConnectFlow,
+  WINDOW_STARTER,
 } from "./use-connect-flow";
 
 /**
- * One connect flow per way in, each starting its own sign-in, then checking
- * the plan and choosing the default model in main (`accountCheck.connect`),
- * and answering with a `ConnectOutcome`. Setup, the Add a provider sheet,
- * Settings and the notes above the reply box all connect through these and
- * differ only in how they draw the answer (`lib/connect-copy.ts`).
+ * One connect per provider, kept by the window (`connectRun`): each starts
+ * its sign-in, then for a plan checks it and chooses the default model in
+ * main (`accountCheck.connect`), and answers with a `ConnectOutcome`. Setup,
+ * the Add a provider sheet, Settings, the app pages and the notes above the
+ * reply box all start and show these through the hooks below, and differ
+ * only in how they draw the answer (`lib/connect-copy.ts`). A surface that
+ * leaves mid-sign-in ends nothing: the answer goes to the window
+ * (`lib/connect-answers.ts`).
  */
 
 /** Where a plan's sign-in page opens; the person's own browser unless said. */
 interface SignInPlace {
   opensIn?: SignInDestinationOrLink;
+}
+
+/** The surface's say over a ready answer; see `ConnectStarter`. */
+interface FlowOptions {
+  takesSignedIn?: boolean;
 }
 
 const failed = (error: unknown): ConnectResult => ({
@@ -30,6 +44,22 @@ const failed = (error: unknown): ConnectResult => ({
     message: error instanceof Error ? error.message : String(error),
   },
 });
+
+/** Hands `provider`'s untaken answer to the window, with a way to try again. */
+function toWindow<Input>(
+  provider: ConnectProvider,
+  connect: () => ConnectRun<Input>,
+) {
+  return (result: ConnectResult, input: Input) => {
+    handToWindow({
+      provider,
+      result,
+      retry: () => {
+        void connect().start(input, WINDOW_STARTER);
+      },
+    });
+  };
+}
 
 /**
  * While the website has the account (`on-web`), waits for it to come back:
@@ -54,207 +84,243 @@ async function finishOnWeb(signal: AbortSignal): Promise<ConnectResult> {
   };
 }
 
+type InstrumentInput = { plans?: boolean } | void;
+
 /**
  * Signing in to Instrument with Google. Its plan comes from billing. With
  * `plans`, an account already signed in goes to the website's plans instead,
- * and the flow waits there as it does after a sign-in the website took over.
+ * and the run waits there as it does after a sign-in the website took over.
+ * A ready sign-in no surface takes goes to the window's account check; one
+ * back from the plans alone has nothing more to say.
  */
-export function useInstrumentConnect(): ConnectFlow<{
-  plans?: boolean;
-} | void> {
-  return useConnectFlow<{ plans?: boolean } | void>({
-    onCancel: () => {
-      void rpcClient.auth.cancelSignIn.call();
-    },
-    run: async (input, { onPhase, signal }) => {
-      if (input?.plans) {
-        const opened = await rpcClient.billing.openWebsite
-          .call({ page: "plans", wait: true })
-          .then(() => undefined, failed);
-        if (opened) {
-          return opened;
-        }
-        onPhase("on-web");
-        return finishOnWeb(signal);
+const instrumentConnect: ConnectRun<InstrumentInput> = connectRun({
+  onCancel: () => {
+    rpcClient.auth.cancelSignIn.call().catch(() => {
+      // Ended here either way: whatever main's sign-in answers later finds
+      // no attempt to hand it to.
+    });
+  },
+  onUntaken: (result, input) => {
+    if (result.outcome.kind === "ready" && input?.plans) {
+      return;
+    }
+    toWindow("instrument", () => instrumentConnect)(result, input);
+  },
+  run: async (input, { onPhase, signal }) => {
+    if (input?.plans) {
+      const opened = await rpcClient.billing.openWebsite
+        .call({ page: "plans", wait: true })
+        .then(() => undefined, failed);
+      if (opened) {
+        return opened;
       }
-      const outcome = await rpcClient.auth.signInSocial.call().catch(failed);
-      if (typeof outcome !== "string") {
-        return outcome;
-      }
-      if (outcome === "on-web") {
-        onPhase("on-web");
-        return finishOnWeb(signal);
-      }
-      if (outcome === "signed-in") {
-        const invite = await rpcClient.auth.takeInvite.call().catch(() => {
-          // The sign-in worked; without the invite, setup only skips its
-          // welcome, so nothing is worth telling the person.
-          return null;
-        });
-        return { outcome: { kind: "ready", ...(invite && { invite }) } };
-      }
-      return { outcome: { kind: outcome } satisfies ConnectOutcome };
-    },
-  });
-}
+      onPhase("on-web");
+      return finishOnWeb(signal);
+    }
+    const outcome = await rpcClient.auth.signInSocial.call().catch(failed);
+    if (typeof outcome !== "string") {
+      return outcome;
+    }
+    if (outcome === "on-web") {
+      onPhase("on-web");
+      return finishOnWeb(signal);
+    }
+    if (outcome === "signed-in") {
+      const invite = await rpcClient.auth.takeInvite.call().catch(() => {
+        // The sign-in worked; without the invite, setup only skips its
+        // welcome, so nothing is worth telling the person.
+        return null;
+      });
+      return { outcome: { kind: "ready", ...(invite && { invite }) } };
+    }
+    return { outcome: { kind: outcome } satisfies ConnectOutcome };
+  },
+});
 
 /**
- * Signing in with ChatGPT. `accountId` signs in to that account again; left
- * out, the next attempt after plan access was left unchecked asks the same
- * account again, with the consent screen.
+ * Signing in to Instrument with Google. With `takesSignedIn`, a ready
+ * sign-in this hook starts is its caller's to finish while it is on screen
+ * (setup, the log-in dialog); otherwise the window's account check finishes
+ * it.
  */
-export function useChatGPTConnect(): ConnectFlow<
-  (SignInPlace & { accountId?: string }) | void
-> {
-  const declinedAccount = useRef<string>(undefined);
-  return useConnectFlow<(SignInPlace & { accountId?: string }) | void>({
-    onCancel: (phase) => {
-      void (phase === "checking"
-        ? rpcClient.accountCheck.cancel.call({ provider: "chatgpt" })
-        : rpcClient.chatgptAccount.cancelSignIn.call());
-    },
-    run: async (input, { onPhase, signal }) => {
-      const accountId = input?.accountId ?? declinedAccount.current;
-      const result = await rpcClient.chatgptAccount.signIn
-        .call({ accountId, opensIn: input?.opensIn }, { signal })
-        .catch((error: unknown) => ({
-          error: error instanceof Error ? error.message : String(error),
-          outcome: "failed" as const,
-        }));
-      declinedAccount.current = undefined;
-      switch (result.outcome) {
-        case "failed": {
-          return { outcome: { kind: "failed", message: result.error } };
-        }
-        case "canceled":
-        case "declined": {
-          return { outcome: { kind: result.outcome } };
-        }
-        case "plan-off": {
-          // Plan access left unchecked on OpenAI's page.
-          declinedAccount.current = result.account?.id;
-          return { outcome: { kind: "declined" } };
-        }
-        case "signed-in": {
-          onPhase("checking");
-          return rpcClient.accountCheck.connect.call(
-            { accountId: result.account?.id, provider: "chatgpt" },
-            { signal },
-          );
-        }
-      }
-    },
-  });
+export function useInstrumentConnect(
+  options?: FlowOptions,
+): ConnectFlow<InstrumentInput> {
+  return useConnectFlow(instrumentConnect, options);
 }
+
+type ChatGPTInput = (SignInPlace & { accountId?: string }) | void;
+
+/**
+ * The account whose plan access was left unchecked on OpenAI's page, which
+ * the next attempt that names none asks again, with the consent screen.
+ */
+let chatgptDeclinedAccount: string | undefined;
+
+/** Signing in with ChatGPT. `accountId` signs in to that account again. */
+const chatgptConnect: ConnectRun<ChatGPTInput> = connectRun({
+  onCancel: (phase) => {
+    void (phase === "checking"
+      ? rpcClient.accountCheck.cancel.call({ provider: "chatgpt" })
+      : rpcClient.chatgptAccount.cancelSignIn.call());
+  },
+  onUntaken: toWindow("chatgpt", () => chatgptConnect),
+  run: async (input, { onPhase, signal }) => {
+    const accountId = input?.accountId ?? chatgptDeclinedAccount;
+    const result = await rpcClient.chatgptAccount.signIn
+      .call({ accountId, opensIn: input?.opensIn }, { signal })
+      .catch((error: unknown) => ({
+        error: error instanceof Error ? error.message : String(error),
+        outcome: "failed" as const,
+      }));
+    chatgptDeclinedAccount = undefined;
+    switch (result.outcome) {
+      case "failed": {
+        return { outcome: { kind: "failed", message: result.error } };
+      }
+      case "canceled":
+      case "declined": {
+        return { outcome: { kind: result.outcome } };
+      }
+      case "plan-off": {
+        // Plan access left unchecked on OpenAI's page.
+        chatgptDeclinedAccount = result.account?.id;
+        return { outcome: { kind: "declined" } };
+      }
+      case "signed-in": {
+        onPhase("checking");
+        return rpcClient.accountCheck.connect.call(
+          { accountId: result.account?.id, provider: "chatgpt" },
+          { signal },
+        );
+      }
+    }
+  },
+});
+
+export function useChatGPTConnect(
+  options?: FlowOptions,
+): ConnectFlow<ChatGPTInput> {
+  return useConnectFlow(chatgptConnect, options);
+}
+
+type ClaudeInput =
+  | (SignInPlace & { accountId?: string; another?: boolean })
+  | void;
 
 /**
  * Connecting a Claude account: Instrument's copy of Claude Code installs when
  * it needs to, the sign-in finishes on Anthropic's page (or with a code pasted
  * from another device), and an account signed in already connects at once.
  * `accountId` signs in to that account again and `another` adds one.
- * `status` is Claude Code's, for the install's progress and the sign-in link.
  */
-export function useClaudeConnect() {
+const claudeConnect: ConnectRun<ClaudeInput> = connectRun({
+  onCancel: (phase) => {
+    void (phase === "checking"
+      ? rpcClient.accountCheck.cancel.call({ provider: "claude" })
+      : rpcClient.claudeAccount.cancelSignIn.call({}));
+  },
+  onUntaken: toWindow("claude", () => claudeConnect),
+  run: async (input, { onPhase, signal }) => {
+    const signedIn = await rpcClient.claudeAccount.signIn
+      .call(
+        {
+          accountId: input?.accountId,
+          another: input?.another,
+          opensIn: input?.opensIn,
+        },
+        { signal },
+      )
+      .catch((error: unknown) => ({
+        account: undefined,
+        error: error instanceof Error ? error.message : String(error),
+      }));
+    if (signedIn.error !== undefined) {
+      return { outcome: { kind: "failed", message: signedIn.error } };
+    }
+    if (signedIn.account?.kind === "not-a-plan") {
+      // Signed in to an API key or a cloud provider rather than a plan.
+      return { outcome: { kind: "no-plan" } };
+    }
+    if (signedIn.account?.kind !== "signed-in") {
+      return {
+        outcome: {
+          kind: "failed",
+          message: "The Claude sign-in ended without finishing",
+        },
+      };
+    }
+    onPhase("checking");
+    return rpcClient.accountCheck.connect.call(
+      { accountId: signedIn.account.id, provider: "claude" },
+      { signal },
+    );
+  },
+});
+
+/** `status` is Claude Code's, for the install's progress and the sign-in link. */
+export function useClaudeConnect(options?: FlowOptions) {
   const { data: status } = useQuery(
     rpcClient.claudeAccount.live.status.experimental_liveOptions(),
   );
-  const flow = useConnectFlow<
-    (SignInPlace & { accountId?: string; another?: boolean }) | void
-  >({
-    onCancel: (phase) => {
-      void (phase === "checking"
-        ? rpcClient.accountCheck.cancel.call({ provider: "claude" })
-        : rpcClient.claudeAccount.cancelSignIn.call({}));
-    },
-    run: async (input, { onPhase, signal }) => {
-      const signedIn = await rpcClient.claudeAccount.signIn
-        .call(
-          {
-            accountId: input?.accountId,
-            another: input?.another,
-            opensIn: input?.opensIn,
-          },
-          { signal },
-        )
-        .catch((error: unknown) => ({
-          account: undefined,
-          error: error instanceof Error ? error.message : String(error),
-        }));
-      if (signedIn.error !== undefined) {
-        return { outcome: { kind: "failed", message: signedIn.error } };
-      }
-      if (signedIn.account?.kind === "not-a-plan") {
-        // Signed in to an API key or a cloud provider rather than a plan.
-        return { outcome: { kind: "no-plan" } };
-      }
-      if (signedIn.account?.kind !== "signed-in") {
-        return {
-          outcome: {
-            kind: "failed",
-            message: "The Claude sign-in ended without finishing",
-          },
-        };
-      }
-      onPhase("checking");
-      return rpcClient.accountCheck.connect.call(
-        { accountId: signedIn.account.id, provider: "claude" },
-        { signal },
-      );
-    },
-  });
+  const flow = useConnectFlow(claudeConnect, options);
   return { ...flow, status };
 }
 
+type GrokInput = (SignInPlace & { chatId?: ChatId; forApp?: string }) | void;
+
 /**
- * Signing in with Grok through xAI's device code: `userCode` is the code the
- * browser page asks for, while it waits. xAI names the plan at sign-in, so an
- * account without an eligible paid plan answers at once. `forApp` is the app
- * whose card row asked for the plan, which a sign-in turned down on xAI's
- * page turns down too, and `chatId` the chat whose card it is on.
+ * Signing in with Grok through xAI's device code. xAI names the plan at
+ * sign-in, so an account without an eligible paid plan answers at once.
+ * `forApp` is the app whose card row asked for the plan, which a sign-in
+ * turned down on xAI's page turns down too, and `chatId` the chat whose card
+ * it is on.
  */
-export function useGrokConnect() {
-  const flow = useConnectFlow<
-    (SignInPlace & { chatId?: ChatId; forApp?: string }) | void
-  >({
-    onCancel: (phase) => {
-      void (phase === "checking"
-        ? rpcClient.accountCheck.cancel.call({ provider: "grok" })
-        : rpcClient.grokAccount.cancelSignIn.call());
-    },
-    run: async (input, { onPhase, signal }) => {
-      const result = await rpcClient.grokAccount.signIn
-        .call(
-          {
-            chatId: input?.chatId,
-            forApp: input?.forApp,
-            opensIn: input?.opensIn,
-          },
-          { signal },
-        )
-        .catch((error: unknown) => ({
-          error: error instanceof Error ? error.message : String(error),
-          outcome: "failed" as const,
-        }));
-      if (result.outcome === "failed") {
-        return { outcome: { kind: "failed", message: result.error } };
-      }
-      if (result.outcome !== "signed-in") {
-        return { outcome: { kind: result.outcome } };
-      }
-      const { account } = result;
-      if (!account) {
-        return failed(new Error("Grok signed in without an account"));
-      }
-      if (account.state === "no-subscription") {
-        return { outcome: { kind: "no-plan" } };
-      }
-      onPhase("checking");
-      return rpcClient.accountCheck.connect.call(
-        { accountId: account.id, provider: "grok" },
+const grokConnect: ConnectRun<GrokInput> = connectRun({
+  onCancel: (phase) => {
+    void (phase === "checking"
+      ? rpcClient.accountCheck.cancel.call({ provider: "grok" })
+      : rpcClient.grokAccount.cancelSignIn.call());
+  },
+  onUntaken: toWindow("grok", () => grokConnect),
+  run: async (input, { onPhase, signal }) => {
+    const result = await rpcClient.grokAccount.signIn
+      .call(
+        {
+          chatId: input?.chatId,
+          forApp: input?.forApp,
+          opensIn: input?.opensIn,
+        },
         { signal },
-      );
-    },
-  });
+      )
+      .catch((error: unknown) => ({
+        error: error instanceof Error ? error.message : String(error),
+        outcome: "failed" as const,
+      }));
+    if (result.outcome === "failed") {
+      return { outcome: { kind: "failed", message: result.error } };
+    }
+    if (result.outcome !== "signed-in") {
+      return { outcome: { kind: result.outcome } };
+    }
+    const { account } = result;
+    if (!account) {
+      return failed(new Error("Grok signed in without an account"));
+    }
+    if (account.state === "no-subscription") {
+      return { outcome: { kind: "no-plan" } };
+    }
+    onPhase("checking");
+    return rpcClient.accountCheck.connect.call(
+      { accountId: account.id, provider: "grok" },
+      { signal },
+    );
+  },
+});
+
+/** `userCode` is the code the browser page asks for, while it waits. */
+export function useGrokConnect(options?: FlowOptions) {
+  const flow = useConnectFlow(grokConnect, options);
   const { data: status } = useQuery({
     ...rpcClient.grokAccount.live.status.experimental_liveOptions(),
     enabled: flow.phase === "signing-in",

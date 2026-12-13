@@ -1,4 +1,4 @@
-import type { AfterSignInPage } from "@/client/components/studio-modals/instrument-log-in";
+import type { AfterSignInPage } from "@/client/lib/connect-answers";
 import type { ConnectResult } from "@/client/hooks/use-connect-flow";
 
 import { studioModalAtom } from "@/client/atoms/studio-modal";

@@ -2,43 +2,40 @@ import { type ConnectOutcome } from "@/shared/connect-outcome";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { type ConnectResult, useConnectFlow } from "./use-connect-flow";
+import {
+  type ConnectPhase,
+  type ConnectResult,
+  connectRun,
+  useConnectFlow,
+} from "./use-connect-flow";
 
-/** A run whose answers the test hands out by hand, one per attempt. */
-function controlledRun() {
+/** A connect whose answers the test hands out by hand, one per attempt. */
+function setup({ takesSignedIn = true }: { takesSignedIn?: boolean } = {}) {
   const pending: {
+    onPhase: (phase: ConnectPhase) => void;
     resolve: (result: ConnectResult) => void;
     signal: AbortSignal;
-    onPhase: (phase: "checking" | "idle" | "signing-in") => void;
   }[] = [];
-  const run = vi.fn(
-    (
-      _input: undefined,
-      attempt: {
-        onPhase: (phase: "checking" | "idle" | "signing-in") => void;
-        signal: AbortSignal;
-      },
-    ) =>
+  const onCancel = vi.fn();
+  const onUntaken = vi.fn();
+  const connect = connectRun<undefined>({
+    onCancel,
+    onUntaken,
+    run: (_input, attempt) =>
       new Promise<ConnectResult>((resolve) => {
         pending.push({ ...attempt, resolve });
       }),
-  );
+  });
   const answer = (index: number, outcome: ConnectOutcome) => {
     pending[index]?.resolve({ outcome });
   };
-  return { answer, pending, run };
-}
-
-function setup() {
-  const { answer, pending, run } = controlledRun();
-  const onCancel = vi.fn();
-  const hook = renderHook(() => useConnectFlow({ onCancel, run }));
-  return { answer, hook, onCancel, pending };
+  const hook = renderHook(() => useConnectFlow(connect, { takesSignedIn }));
+  return { answer, connect, hook, onCancel, onUntaken, pending };
 }
 
 describe("useConnectFlow", () => {
   it("waits, moves to checking, and lands the answer", async () => {
-    const { answer, hook, pending } = setup();
+    const { answer, hook, onUntaken, pending } = setup();
     let started!: Promise<ConnectResult | undefined>;
     act(() => {
       started = hook.result.current.start(undefined);
@@ -60,10 +57,11 @@ describe("useConnectFlow", () => {
       phase: "idle",
       waiting: false,
     });
+    expect(onUntaken).not.toHaveBeenCalled();
   });
 
   it("drops an answer that lands after a newer attempt started", async () => {
-    const { answer, hook, pending } = setup();
+    const { answer, hook, onUntaken, pending } = setup();
     let first!: Promise<ConnectResult | undefined>;
     let second!: Promise<ConnectResult | undefined>;
     act(() => {
@@ -87,10 +85,11 @@ describe("useConnectFlow", () => {
       await second;
     });
     expect(hook.result.current.outcome).toEqual({ kind: "out-of-usage" });
+    expect(onUntaken).not.toHaveBeenCalled();
   });
 
   it("drops an answer that lands after a cancel, and tells the provider", async () => {
-    const { answer, hook, onCancel, pending } = setup();
+    const { answer, hook, onCancel, onUntaken, pending } = setup();
     let started!: Promise<ConnectResult | undefined>;
     act(() => {
       started = hook.result.current.start(undefined);
@@ -108,19 +107,50 @@ describe("useConnectFlow", () => {
         outcome: { kind: "canceled" },
       });
     });
-    expect(hook.result.current.outcome).toBeUndefined();
+    expect(onUntaken).not.toHaveBeenCalled();
   });
 
-  it("drops an answer that lands after its surface unmounted", async () => {
-    const { answer, hook, pending } = setup();
+  it("keeps going after its surface unmounts, and hands the answer to the window", async () => {
+    const { answer, hook, onUntaken, pending } = setup();
     let started!: Promise<ConnectResult | undefined>;
     act(() => {
       started = hook.result.current.start(undefined);
     });
     hook.unmount();
-    expect(pending[0]?.signal.aborted).toBe(true);
+    expect(pending[0]?.signal.aborted).toBe(false);
     answer(0, { kind: "ready" });
     await expect(started).resolves.toBeUndefined();
+    expect(onUntaken).toHaveBeenCalledWith(
+      { outcome: { kind: "ready" } },
+      undefined,
+    );
+  });
+
+  it("hands a ready answer to the window from a surface that doesn't take it", async () => {
+    const { answer, hook, onUntaken } = setup({ takesSignedIn: false });
+    let started!: Promise<ConnectResult | undefined>;
+    act(() => {
+      started = hook.result.current.start(undefined);
+    });
+    await act(async () => {
+      answer(0, { kind: "ready" });
+      await started;
+    });
+    expect(onUntaken).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps any other answer on a surface that doesn't take a ready one", async () => {
+    const { answer, hook, onUntaken } = setup({ takesSignedIn: false });
+    let started!: Promise<ConnectResult | undefined>;
+    act(() => {
+      started = hook.result.current.start(undefined);
+    });
+    await act(async () => {
+      answer(0, { kind: "declined" });
+      await started;
+    });
+    expect(hook.result.current.outcome).toEqual({ kind: "declined" });
+    expect(onUntaken).not.toHaveBeenCalled();
   });
 
   it("stops waiting when a retry on the same page lands the same answer", async () => {
@@ -144,35 +174,37 @@ describe("useConnectFlow", () => {
     }
   });
 
-  it("keeps each way in's answer to itself", async () => {
-    const chatgpt = setup();
-    const claude = setup();
+  it("shares the phase between ways in, and keeps each one's answer to itself", async () => {
+    const first = setup();
+    const second = renderHook(() =>
+      useConnectFlow(first.connect, { takesSignedIn: true }),
+    );
     let started!: Promise<ConnectResult | undefined>;
     act(() => {
-      started = chatgpt.hook.result.current.start(undefined);
+      started = first.hook.result.current.start(undefined);
     });
+    expect(second.result.current.waiting).toBe(true);
     await act(async () => {
-      chatgpt.answer(0, { kind: "out-of-usage" });
+      first.answer(0, { kind: "out-of-usage" });
       await started;
     });
-    expect(chatgpt.hook.result.current.outcome).toEqual({
+    expect(first.hook.result.current.outcome).toEqual({
       kind: "out-of-usage",
     });
-    expect(claude.hook.result.current.outcome).toBeUndefined();
+    expect(second.result.current.outcome).toBeUndefined();
     act(() => {
-      chatgpt.hook.result.current.reset();
+      first.hook.result.current.reset();
     });
-    expect(chatgpt.hook.result.current.outcome).toBeUndefined();
+    expect(first.hook.result.current.outcome).toBeUndefined();
   });
 
   it("reads a run that throws as failed", async () => {
-    const onCancel = vi.fn();
-    const hook = renderHook(() =>
-      useConnectFlow({
-        onCancel,
-        run: () => Promise.reject(new Error("no callback server")),
-      }),
-    );
+    const connect = connectRun<undefined>({
+      onCancel: vi.fn(),
+      onUntaken: vi.fn(),
+      run: () => Promise.reject(new Error("no callback server")),
+    });
+    const hook = renderHook(() => useConnectFlow(connect));
     await act(async () => {
       await hook.result.current.start(undefined);
     });

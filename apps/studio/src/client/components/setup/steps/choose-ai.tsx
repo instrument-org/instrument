@@ -93,10 +93,10 @@ export function ChooseAI({
   onDone: () => void;
 }) {
   const flows = {
-    chatgpt: useChatGPTConnect(),
-    claude: useClaudeConnect(),
-    grok: useGrokConnect(),
-    instrument: useInstrumentConnect(),
+    chatgpt: useChatGPTConnect({ takesSignedIn: true }),
+    claude: useClaudeConnect({ takesSignedIn: true }),
+    grok: useGrokConnect({ takesSignedIn: true }),
+    instrument: useInstrumentConnect({ takesSignedIn: true }),
   };
   const [page, setPage] = useState<ChooseAIPage>(initial);
   // Signed in to Instrument already: Google and its trial are no longer

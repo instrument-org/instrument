@@ -207,6 +207,7 @@ export { attachChats } from "./lib/chat/attach";
 export {
   createProject,
   listProjects,
+  projectDetails,
   updateProject,
 } from "./lib/chat/projects";
 export { interruptTasksForQuit } from "./lib/chat/wake";

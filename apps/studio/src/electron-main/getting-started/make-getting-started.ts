@@ -18,6 +18,7 @@ import {
   listProjects,
   listServicesToSetUp,
   openSyncedStore,
+  projectDetails,
   storeFolders,
   type SyncedStore,
   updateProject,
@@ -268,12 +269,17 @@ async function projectFor(
     name: GETTING_STARTED.name,
   });
   if (!isNamed) {
-    const { folder } =
-      (await listProjects()).find((project) => project.id === created.id) ??
-      created;
-    await updateProject(created.id, {
-      instructions: await placeAndInstruct(folder, groups, refresh),
-    });
+    const details = await projectDetails(created.id);
+    const instructions = await placeAndInstruct(
+      details?.folder ?? created.folder,
+      groups,
+      refresh,
+    );
+    // A folder that was already there keeps any instructions file in it,
+    // which may be the person's.
+    if (details?.instructionsPath === undefined) {
+      await updateProject(created.id, { instructions });
+    }
   }
   return created.id;
 }

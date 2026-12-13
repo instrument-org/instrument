@@ -91,6 +91,43 @@ describe("long addresses in the reply box", () => {
     expect(token()?.title).toBe(PAGE);
   });
 
+  // At the app's line height the token is taller than its words; aligned by
+  // its bottom it pushed the line down and set its label below theirs.
+  it("sets a token's label on the line with the words around it", async () => {
+    await renderInBrowser(
+      <div
+        // The composer's line height (`composer-frame.tsx`).
+        className="flex w-150 flex-col [&_.prompt-editor]:leading-6"
+      >
+        <PromptEditor
+          apps={[]}
+          bounds={null}
+          defaultValue={`Compare ${PAGE} today`}
+          disabled={false}
+          onChange={vi.fn()}
+          onPaste={() => false}
+          onSubmit={noop}
+          skills={[]}
+        />
+      </div>,
+    );
+    const bottomOf = (node: Node | undefined) => {
+      const range = document.createRange();
+      range.selectNodeContents(node ?? document.body);
+      return range.getBoundingClientRect().bottom;
+    };
+    const line = document.querySelector(".prompt-editor p");
+    const words = [...(line?.childNodes ?? [])].find(
+      (n) => n.nodeType === Node.TEXT_NODE,
+    );
+    const label = [...(token()?.childNodes ?? [])].find(
+      (n) => n.nodeType === Node.TEXT_NODE,
+    );
+    expect(bottomOf(label)).toBe(bottomOf(words));
+    // The address's hidden characters add no height under the line.
+    expect(line?.getBoundingClientRect().height).toBe(24);
+  });
+
   // The editor draws a token again whenever the words beside it change; an
   // icon hidden until its load event blinks out and shifts the line each time.
   it("keeps a token's site icon showing while words are typed after it", async () => {

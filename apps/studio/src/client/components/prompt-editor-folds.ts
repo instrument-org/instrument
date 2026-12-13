@@ -35,11 +35,17 @@ interface AddressFold {
   to: number;
 }
 
-/** The address's own characters, still there for the caret and a copy but taking no room. */
-const HIDDEN_CLASS_NAME = "text-[0px]";
+/**
+ * The address's own characters, still there for the caret and a copy but
+ * taking no room, the line's height included.
+ */
+const HIDDEN_CLASS_NAME = "text-[0px] leading-0";
 
+// On the line's baseline with the words around it. Clipped rather than
+// hidden: an inline-block that hides its overflow takes its baseline from
+// its bottom edge, which would set its label above the line.
 const TOKEN_CLASS_NAME =
-  "prompt-address-token inline-block max-w-full truncate rounded-md bg-muted px-1 align-bottom select-none";
+  "prompt-address-token inline-block max-w-full overflow-clip text-ellipsis whitespace-nowrap rounded-md bg-muted px-1 align-baseline select-none";
 
 const foldsCache = new WeakMap<EditorState, AddressFold[]>();
 

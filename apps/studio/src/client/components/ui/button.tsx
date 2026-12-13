@@ -34,6 +34,10 @@ export const buttonVariants = tv({
         // A share of the ink rather than `muted`, which is two levels off the
         // window's main card in light mode, so it shows on any surface.
         "not-disabled:hover:bg-foreground/6 not-disabled:hover:text-accent-foreground not-disabled:active:bg-foreground/9 dark:not-disabled:hover:bg-foreground/7 dark:not-disabled:active:bg-foreground/5",
+      // `ghost` for the lesser of two buttons, in gray words where `ghost`
+      // takes the ink of what it sits in.
+      "ghost-muted":
+        "text-muted-foreground not-disabled:hover:bg-foreground/6 not-disabled:hover:text-foreground not-disabled:active:bg-foreground/9 dark:not-disabled:hover:bg-foreground/7 dark:not-disabled:active:bg-foreground/5",
       "ghost-destructive":
         "text-destructive not-disabled:hover:bg-destructive/10 dark:not-disabled:hover:bg-destructive/20",
       // For the toolbar surface, where `accent` is the same gray as the
@@ -48,8 +52,10 @@ export const buttonVariants = tv({
       // and an opaque hover, so content passing beneath can't show through it.
       "outline-opaque":
         "border border-black/5 bg-background button-veil text-muted-foreground button-press not-disabled:hover:text-foreground dark:border-white/10",
+      // In dark mode its ring is its one edge, inside its box as an outline
+      // button's border is, so the two stand the same height side by side.
       secondary:
-        "bg-secondary button-sheen text-secondary-foreground shadow-xs button-press dark:bg-white/9 dark:text-foreground/75 dark:inset-ring dark:inset-ring-white/8 dark:not-disabled:hover:text-foreground",
+        "bg-secondary button-sheen text-secondary-foreground shadow-xs button-press dark:bg-white/9 dark:text-foreground/75 dark:shadow-none dark:inset-ring dark:inset-ring-white/8 dark:not-disabled:hover:text-foreground",
     },
   },
 });

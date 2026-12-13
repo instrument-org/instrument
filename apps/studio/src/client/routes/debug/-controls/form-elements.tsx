@@ -44,6 +44,7 @@ const buttonVariants = [
   "outline",
   "outline-opaque",
   "ghost",
+  "ghost-muted",
   "ghost-toolbar",
   "destructive",
   "ghost-destructive",

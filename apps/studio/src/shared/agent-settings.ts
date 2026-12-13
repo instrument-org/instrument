@@ -69,13 +69,13 @@ export const AGENT_SETTINGS = {
   "search-engine": {
     changeable: true,
     detail:
-      "Where words typed into the address field are searched, and where they are sent for suggestions when those are on.",
+      "Where words typed into the address bar are searched, and where they are sent for suggestions when those are on.",
     title: "Search engine",
   },
   "suggest-searches": {
     changeable: false,
     detail:
-      "What the user types into the address field goes to their search engine as they type, so it can suggest searches.",
+      "What the user types into the address bar goes to their search engine as they type, so it can suggest searches.",
     title: "Suggest searches",
   },
   "block-ads": {

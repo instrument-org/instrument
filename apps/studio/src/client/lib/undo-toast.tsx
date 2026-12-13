@@ -116,8 +116,7 @@ function followKeyboard(onChange: () => void) {
 function UndoLabel() {
   const isKeyFree = useSyncExternalStore(followKeyboard, isUndoKeyFree);
   return (
-    // The keys stand on the word's baseline, smaller and gray: centered,
-    // the smaller text sits low beside it.
+    // The keys stand gray on the word's baseline.
     <span className="inline-flex items-baseline gap-1.5">
       Undo
       {isKeyFree && (

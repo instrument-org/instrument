@@ -493,9 +493,8 @@ function FromChat({ chatId, title }: { chatId: ChatId; title: string }) {
  * Instrument can import from on its own.
  *
  * Each row says where it reads from, a website or a folder on this
- * computer, so the two kinds sit in one list without headings. What is on
- * the computer is read off the disk; what is on the web needs a browser and
- * a sign-in that is the person's to give.
+ * computer. What is on the computer is read off the disk; what is on the
+ * web needs a browser and a sign-in that is the person's to give.
  */
 function ImportPage({ onBack }: { onBack: () => void }) {
   const appWindow = useContext(WindowContext);
@@ -510,7 +509,8 @@ function ImportPage({ onBack }: { onBack: () => void }) {
       back={{ label: "Memory", onClick: onBack }}
       title="Import memories"
     >
-      Import memories from other providers into {APP_NAME}.
+      Importing adds to what {APP_NAME} remembers, so you can bring in memories
+      from every AI you use.
     </SettingsPageHead>
   );
   if (!appWindow) {
@@ -606,8 +606,8 @@ async function putMemoriesBack(
  * The page: its head, and the list with what can be done to it.
  *
  * Selection lives here rather than in the rows, because forgetting a dozen is
- * one decision made once: the rows report what was picked and the head
- * carries the verb in place of its own buttons, the way a mailbox does. A
+ * one decision made once: the rows report what was picked and a bar at the
+ * foot of the list carries the verb, the way a mailbox does. A
  * picked set is dropped whenever the list underneath changes, since a name
  * that is gone is not a thing anyone still means to act on.
  *

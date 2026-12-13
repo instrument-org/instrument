@@ -174,19 +174,6 @@ export function StorageWorkspaces() {
                 }
               >
                 {row.isReachable && showInFileManager(row.path)}
-                {!row.isDefault && (
-                  <Button
-                    disabled={row.deleteBlockedBy !== null}
-                    onClick={() => {
-                      remove({ path: row.path });
-                    }}
-                    size="sm"
-                    title={row.deleteBlockedBy ?? undefined}
-                    variant="ghost-destructive"
-                  >
-                    Delete
-                  </Button>
-                )}
                 {row.isRegistered && !row.isResolved && (
                   <Button
                     disabled={data.pinned || !row.isReachable}
@@ -206,6 +193,19 @@ export function StorageWorkspaces() {
                     size="sm"
                   >
                     Add back
+                  </Button>
+                )}
+                {!row.isDefault && (
+                  <Button
+                    disabled={row.deleteBlockedBy !== null}
+                    onClick={() => {
+                      remove({ path: row.path });
+                    }}
+                    size="sm"
+                    title={row.deleteBlockedBy ?? undefined}
+                    variant="ghost-destructive"
+                  >
+                    Delete
                   </Button>
                 )}
               </SettingsRow>

@@ -114,16 +114,18 @@ export function withGroupClosed(
   kept: WindowTab[],
   place: EntryPlace & {
     name?: string | undefined;
+    namedByLink?: true | undefined;
     pinned?: boolean;
     project?: string | undefined;
   },
 ): TabsModel {
-  const { name, project, ...rest } = place;
+  const { name, namedByLink, project, ...rest } = place;
   return kept.length === 0
     ? closed
     : closeTabGroup(closed, {
         ...rest,
         ...(name === undefined ? {} : { name }),
+        ...(namedByLink === undefined ? {} : { namedByLink }),
         ...(project === undefined ? {} : { project }),
         tabs: kept,
         ups: upsAmong(layout, kept),

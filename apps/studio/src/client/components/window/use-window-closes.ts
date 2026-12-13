@@ -85,6 +85,7 @@ export function useWindowCloses({
       withGroupClosed(current, groupLayoutOf(state, group), kept, {
         id,
         name: own?.name,
+        namedByLink: own?.namedByLink,
         pathname: groupHref(group),
         ...(own?.pinned === true ? { pinned: true } : {}),
         project: groupList.open.find((entry) => entry.group === group)?.project,

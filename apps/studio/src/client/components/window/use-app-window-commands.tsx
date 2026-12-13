@@ -1,10 +1,6 @@
 import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
 import { keyboardSide } from "@/client/lib/keyboard-place";
-import {
-  isSameGroupName,
-  isWebAddress,
-  OUTSIDE_FILES_MAX,
-} from "@instrument-org/shared";
+import { isWebAddress, OUTSIDE_FILES_MAX } from "@instrument-org/shared";
 import { type WindowTab } from "@/client/atoms/window";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { SCREENS } from "@/shared/instrument-screens";
@@ -27,6 +23,7 @@ import { editField } from "./omnibar-field";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import {
   isChatTab,
+  linkJoins,
   newTabHrefIn,
   projectsGroupIn,
   selectedTabIn,
@@ -407,8 +404,8 @@ export function useAppWindowCommands({
       // Several at once are always one new group, a tab each in the order
       // handed over, on one side, with the first up, even where a tab already
       // shows one of them; what a link put on a side goes there, each side's
-      // first up. A link that names a group joins this window's group with
-      // that name, the one up last of several: each tab not in it yet goes
+      // first up. A link that names a group joins this window's group a
+      // link gave that name (`linkJoins`), the one up last of several: each tab not in it yet goes
       // on its side, or at the end of the right side, or of its one side,
       // and the first of them comes up and lights, the group keeping its
       // place. A web page never joins a group with a chat in it, where the
@@ -435,10 +432,9 @@ export function useAppWindowCommands({
           groupName === undefined
             ? undefined
             : (store.get(windowTabGroupsAtom) ?? [])
-                .filter((group) => {
-                  const name = windowTabs.groupOwn[group]?.name;
-                  return name !== undefined && isSameGroupName(name, groupName);
-                })
+                .filter((group) =>
+                  linkJoins(windowTabs.groupOwn[group], groupName),
+                )
                 .filter(
                   (group) =>
                     !hasPage ||
@@ -512,7 +508,9 @@ export function useAppWindowCommands({
           fill: (group) => {
             if (groupName !== undefined || project !== undefined) {
               windowTabs.setGroupOwn(group, {
-                ...(groupName === undefined ? {} : { name: groupName }),
+                ...(groupName === undefined
+                  ? {}
+                  : { name: groupName, namedByLink: true }),
                 ...(project === undefined ? {} : { project }),
               });
             }

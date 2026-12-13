@@ -34,6 +34,7 @@ import {
   APP_TABS_KEY,
   type ClosedChange,
   isHostedPageKey,
+  isNamedByLink,
   isKeptFile,
   KEPT_STATE_CHANNEL,
   type KeptFile,
@@ -921,17 +922,22 @@ export const KeptTabGroupSchema = z.object({
 });
 
 /**
- * What main reads of a kept tab group's own: its name and when it last came
- * up. A build that only took names from links kept the name as `linkGroup`.
+ * What main reads of a kept tab group's own: its name, whether a link gave
+ * it, and when it last came up. A build that only took names from links kept
+ * the name as `linkGroup`.
  */
 const KeptGroupOwnSchema = z.object({
   linkGroup: z.string().optional(),
   name: z.string().optional(),
+  namedByLink: z.literal(true).optional().catch(undefined),
   shownAt: z.number().optional(),
 });
 
-/** Every kept tab group that has a name, with the name and when it last came up. */
-export function keptGroupNames() {
+/**
+ * Every kept tab group a link named (`isNamedByLink`), with the name and when
+ * it last came up: the groups a later link with the name joins.
+ */
+export function keptLinkGroupNames() {
   const prefix = `${WINDOW_TABS_KEY}/`;
   const groups = getStore().snapshot().groups ?? {};
   return Object.entries(groups).flatMap(([key, value]) => {
@@ -939,7 +945,7 @@ export function keptGroupNames() {
       ? KeptGroupOwnSchema.safeParse(value).data
       : undefined;
     const name = own?.name ?? own?.linkGroup;
-    return name === undefined
+    return own === undefined || name === undefined || !isNamedByLink(own)
       ? []
       : [
           {

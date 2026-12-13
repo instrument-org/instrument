@@ -198,6 +198,7 @@ export const TabGroupMemberSchema = z.object({
   /** A group's name as a build that took names only from links kept it. */
   linkGroup: z.string().optional(),
   name: z.string().optional(),
+  namedByLink: z.literal(true).optional().catch(undefined),
   namedForDraft: z.string().optional().catch(undefined),
   pinned: z.boolean().optional(),
   project: z.string().optional(),
@@ -218,6 +219,20 @@ export const TabGroupMemberSchema = z.object({
     )
     .min(1),
 });
+
+/**
+ * Whether a kept group's name is one a link gave it: marked so, or kept as
+ * `linkGroup` by a build that took names only from links.
+ */
+export function isNamedByLink(own: {
+  linkGroup?: string | undefined;
+  name?: string | undefined;
+  namedByLink?: true | undefined;
+}) {
+  return own.name === undefined
+    ? own.linkGroup !== undefined
+    : own.namedByLink === true || own.name === own.linkGroup;
+}
 
 /**
  * The tab group members no window file lists, or with no tabs left, which go

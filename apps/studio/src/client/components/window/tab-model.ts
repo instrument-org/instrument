@@ -6,6 +6,7 @@ import {
 } from "@/client/atoms/window";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { type ChatId } from "@instrument-org/workspace/client";
+import { isSameGroupName } from "@instrument-org/shared";
 import { omit } from "radashi";
 import { ownerOfHostGroup } from "@/shared/kept-state";
 
@@ -74,10 +75,14 @@ export interface GroupOwn {
   lead?: string;
   /**
    * The name it was given, by a link that named its group (`group` in a
-   * `files` link), the person or an agent; later links with the same name
-   * join it, and its row shows it under its title.
+   * `files` link), the person or an agent; its row shows it under its title.
    */
   name?: string;
+  /**
+   * Whether a link gave it its name, which later links with the same name
+   * join (`linkJoins`). Naming the group any other way takes it off.
+   */
+  namedByLink?: true;
   /**
    * The draft its name stands for, as Getting started names its groups:
    * once its chat starts from the draft, the name goes and the row goes by
@@ -111,15 +116,22 @@ export function withGroupOwn(
   const merged: GroupOwn = {
     ...state.groups?.[group],
     ...change,
-    // A name given any other way is the group's own, and stays.
+    // A name given any other way is the group's own, and stays, and no
+    // link joins it.
     ...("name" in change && !("namedForDraft" in change)
       ? { namedForDraft: undefined }
+      : {}),
+    ...("name" in change && !("namedByLink" in change)
+      ? { namedByLink: undefined }
       : {}),
   };
   const own: GroupOwn = {
     ...(merged.chatSide === undefined ? {} : { chatSide: merged.chatSide }),
     ...(merged.lead === undefined ? {} : { lead: merged.lead }),
     ...(merged.name === undefined ? {} : { name: merged.name }),
+    ...(merged.namedByLink === true && merged.name !== undefined
+      ? { namedByLink: true }
+      : {}),
     ...(merged.namedForDraft === undefined
       ? {}
       : { namedForDraft: merged.namedForDraft }),
@@ -137,6 +149,19 @@ export function withGroupOwn(
     groups:
       Object.keys(own).length === 0 ? others : { ...others, [group]: own },
   };
+}
+
+/**
+ * Whether a link naming a group `name` joins this one: a group a link gave
+ * that name, whatever its case (`isSameGroupName`). A group the person or an
+ * agent named is theirs, and a link with its name makes a group of its own.
+ */
+export function linkJoins(own: GroupOwn | undefined, name: string) {
+  return (
+    own?.namedByLink === true &&
+    own.name !== undefined &&
+    isSameGroupName(own.name, name)
+  );
 }
 
 /** One side of a group: its tabs in strip order, and the one up. */

@@ -61,6 +61,8 @@ import {
   type WindowTabs,
   markSignIn,
   projectsGroupUpkeep,
+  linkJoins,
+  withGroupOwn,
 } from "./tab-model";
 import { closedGroupTabOf } from "./closed-entry";
 import { stepOf, stepStackOf } from "./tab-steps";
@@ -1608,5 +1610,39 @@ describe("projectsGroupUpkeep", () => {
       lets: [],
       strays: [],
     });
+  });
+});
+
+describe("which group a link naming one joins", () => {
+  const tabs: WindowTabs = { activeByGroup: {}, tabs: [] };
+  const linked = withGroupOwn(tabs, "g", {
+    name: "New tab row",
+    namedByLink: true,
+  });
+
+  it("joins a group a link named, whatever the name's case", () => {
+    expect(linkJoins(linked.groups?.g, "new tab row")).toBe(true);
+  });
+
+  it.each([
+    [
+      "the person or an agent named",
+      withGroupOwn(tabs, "g", { name: "New tab row" }),
+    ],
+    [
+      "a link named and the person renamed",
+      withGroupOwn(linked, "g", { name: "New tab row" }),
+    ],
+    [
+      "Getting started named for a draft",
+      withGroupOwn(tabs, "g", { name: "New tab row", namedForDraft: "d" }),
+    ],
+  ])("passes over a group %s", (_label, state) => {
+    expect(linkJoins(state.groups?.g, "New tab row")).toBe(false);
+  });
+
+  it("keeps a link's name through a change to something else", () => {
+    const pinned = withGroupOwn(linked, "g", { pinned: true });
+    expect(linkJoins(pinned.groups?.g, "New tab row")).toBe(true);
   });
 });

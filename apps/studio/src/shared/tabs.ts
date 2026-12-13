@@ -52,7 +52,7 @@ export type Tab = z.output<typeof TabSchema>;
  * places among them of the tab it had up on the side with the keyboard and
  * of the one up on the other side (`ups`), and the project it was in
  * (`project`), none for the root, whether it was `pinned`, and the `name`
- * it was given; one side of a group closed holds
+ * it was given, with whether a link gave it (`namedByLink`); one side of a group closed holds
  * that side's tabs the same way, with which side it was (`side`), as
  * `index` the place among them of the tab it had up, and whether it had the
  * keyboard (`focused`). Each of the three holds the groups listed just above
@@ -66,6 +66,7 @@ const ClosedTabSchema = TabSchema.extend({
   groupTabs: z.unknown().optional(),
   index: z.number().optional(),
   name: z.string().optional(),
+  namedByLink: z.literal(true).optional().catch(undefined),
   pinned: z.boolean().optional(),
   project: z.string().optional(),
   // Any side past the first reopens on the right, so a later layout's

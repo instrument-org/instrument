@@ -81,8 +81,9 @@ export function windowListingGroup<W>(
 
 /**
  * Of the windows in the order given, the one listing the tab group named as
- * a link's `group` names it (`isSameGroupName`): of several such groups, the one that
- * came up last (`shownAt`). Null where no window lists one.
+ * a link's `group` names it (`isSameGroupName`), among `named`, the groups a
+ * link named: of several such groups, the one that came up last (`shownAt`).
+ * Null where no window lists one.
  */
 export function windowWithGroupNamed<W>(
   name: string,

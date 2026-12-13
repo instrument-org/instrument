@@ -142,7 +142,10 @@ export function useReopenClosed({
           reopening.ups,
         );
         if (reopening.name !== undefined) {
-          windowTabs.setGroupOwn(group, { name: reopening.name });
+          windowTabs.setGroupOwn(group, {
+            name: reopening.name,
+            ...(entry.namedByLink === true ? { namedByLink: true } : {}),
+          });
         }
       },
       ...(byAgent ? { isShownHere: false } : {}),

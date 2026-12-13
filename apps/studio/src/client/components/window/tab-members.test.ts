@@ -23,12 +23,26 @@ describe("a tab group's name as it is kept", () => {
     });
   });
 
-  it("reads a name an earlier build kept from a link, and writes it as a name", () => {
+  it("reads a name an earlier build kept from a link, and writes it as a link's name", () => {
     const joined = joinTabGroups(member({ linkGroup: "Side panel" }));
-    expect(joined.groups).toEqual({ group_a: { name: "Side panel" } });
+    expect(joined.groups).toEqual({
+      group_a: { name: "Side panel", namedByLink: true },
+    });
     expect(splitTabGroups(joined).get("group_a")).not.toHaveProperty(
       "linkGroup",
     );
+  });
+
+  it("keeps whether a link gave the name", () => {
+    const joined = joinTabGroups(
+      member({ name: "Side panel", namedByLink: true }),
+    );
+    expect(joined.groups).toEqual({
+      group_a: { name: "Side panel", namedByLink: true },
+    });
+    expect(splitTabGroups(joined).get("group_a")).toMatchObject({
+      namedByLink: true,
+    });
   });
 });
 

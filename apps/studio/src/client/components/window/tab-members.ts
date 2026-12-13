@@ -1,5 +1,9 @@
 import { type WindowTab } from "@/client/atoms/window";
-import { NO_GROUP_MEMBER, TabGroupMemberSchema } from "@/shared/kept-state";
+import {
+  isNamedByLink,
+  NO_GROUP_MEMBER,
+  TabGroupMemberSchema,
+} from "@/shared/kept-state";
 
 import { type GroupOwn, groupLayoutOf, type WindowTabs } from "./tab-model";
 
@@ -110,6 +114,7 @@ export function joinTabGroups(members: Map<string, unknown>): WindowTabs {
       ...((member.name ?? member.linkGroup) === undefined
         ? {}
         : { name: member.name ?? member.linkGroup }),
+      ...(isNamedByLink(member) ? { namedByLink: true } : {}),
       ...(member.namedForDraft === undefined
         ? {}
         : { namedForDraft: member.namedForDraft }),

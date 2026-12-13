@@ -32,7 +32,7 @@ import {
   getKeptState,
   getWindowKeptState,
   keptGroupedTabs,
-  keptGroupNames,
+  keptLinkGroupNames,
   KeptTabGroupSchema,
   listCarriedGroup,
   PHONE_CHATS_KEY,
@@ -657,8 +657,8 @@ export function showFromOutside(
 /**
  * The window with a tab already showing what an ask puts up (`tabHrefOfAsk`):
  * in its strip, or in a tab group it lists (`windowWithGroupTabShowing`).
- * For a group a link names, the window listing the group with that name
- * (`windowWithGroupNamed`).
+ * For a group a link names, the window listing the group a link gave that
+ * name (`windowWithGroupNamed`).
  *
  * With no window up, none holds anything, and the kept state is left
  * unread: on a launch from outside, this runs before the workspace's
@@ -673,7 +673,7 @@ function windowHolding(ask: AppWindowAsk) {
     return windowWithGroupNamed(
       ask.group,
       groupListsOf(among),
-      keptGroupNames(),
+      keptLinkGroupNames(),
     );
   }
   const href = tabHrefOfAsk(ask);

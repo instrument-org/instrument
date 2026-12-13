@@ -28,11 +28,17 @@ const alertVariants = tv({
   },
 });
 
+// Notes take the icon their words call for, as a child.
 const VARIANT_ICONS = {
   default: undefined,
   destructive: <WarningCircleIcon weight="fill" />,
+  note: undefined,
   warning: <WarningIcon weight="fill" />,
-};
+  "warning-note": undefined,
+} satisfies Record<
+  keyof typeof alertVariants.variants.variant,
+  React.ReactNode
+>;
 
 function Alert({
   children,

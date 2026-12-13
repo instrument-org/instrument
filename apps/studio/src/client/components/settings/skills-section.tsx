@@ -1,5 +1,13 @@
 import { FolderRow } from "@/client/components/folder-row";
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import {
+  SettingsCard,
+  SettingsEmpty,
+  SettingsPageBody,
+  SettingsPageHead,
+  SettingsRowIcon,
+  SettingsSection,
+} from "@/client/components/settings/settings-layout";
 import { SkillList } from "@/client/components/skills/skill-list";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -30,8 +38,9 @@ import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { SKILLS_FOLDER_NAME } from "@instrument-org/workspace/client";
 import { folderHref } from "@/shared/computer-href";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
+import { PlusIcon } from "@phosphor-icons/react/Plus";
+import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext } from "react";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
@@ -65,31 +74,25 @@ export function SkillsSection() {
       }
     : undefined;
   return (
-    <div className="space-y-8">
-      {/* New skill drops under the words when both don't fit. */}
-      <div
-        className="flex flex-wrap items-start gap-x-4 gap-y-3"
-        {...settingAnchor("new-skill")}
+    <SettingsPageBody>
+      <SettingsPageHead
+        actions={
+          newSkill ? (
+            <Button
+              onClick={newSkill}
+              size="sm"
+              {...settingAnchor("new-skill")}
+            >
+              <PlusIcon />
+              New skill
+            </Button>
+          ) : null
+        }
+        title="Skills"
       >
-        <div className="min-w-0 flex-1 basis-56">
-          <h3 className="text-base font-semibold">Skills</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {`A skill teaches ${APP_NAME} how to do one kind of work, such as a weekly report.`}
-          </p>
-        </div>
-        {newSkill ? (
-          <Button
-            className="text-foreground"
-            onClick={newSkill}
-            size="sm"
-            variant="outline"
-          >
-            New skill
-          </Button>
-        ) : null}
-      </div>
-      <SkippedSkillFolders />
-      <BrokenSkills ask={ask} />
+        Skills are instructions for work you do often. Type / in a chat to use
+        one.
+      </SettingsPageHead>
       <SkillList
         empty={
           <NoSkills
@@ -105,6 +108,12 @@ export function SkillsSection() {
           isProvidedSource(skill.source) ? null : (
             <SkillMenu rows={rowsOf(skill)} skill={skill} />
           )
+        }
+        notices={
+          <>
+            <BrokenSkills ask={ask} />
+            <SkippedSkillFolders />
+          </>
         }
         onContextMenu={(skill, event) => {
           if (isProvidedSource(skill.source)) {
@@ -123,7 +132,7 @@ export function SkillsSection() {
           }
         }}
       />
-    </div>
+    </SettingsPageBody>
   );
 }
 
@@ -136,37 +145,28 @@ function NoSkills({
   skillsFolder: string | undefined;
 }) {
   return (
-    <div className="rounded-xl border border-dashed px-6 py-7 text-center @max-sm/app-content:px-4">
-      <p className="text-sm font-medium">No skills yet</p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Skills you make, or add to your Skills folder, show here.
-      </p>
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
-        {onNewSkill ? (
-          <Button
-            className="text-foreground"
-            onClick={onNewSkill}
-            size="sm"
-            variant="outline"
-          >
-            New skill
-          </Button>
-        ) : null}
-        {skillsFolder === undefined ? null : (
-          <Button
-            className="text-foreground"
-            onClick={() => {
-              void showInFolder(skillsFolder, { kind: "folder" });
-            }}
-            size="sm"
-            variant="outline"
-          >
-            <ShowInFolderIcon kind="folder" />
-            {showInFolderLabel()}
-          </Button>
-        )}
-      </div>
-    </div>
+    <SettingsEmpty
+      description="Skills you make, or add to your Skills folder, show here."
+      title="No skills yet"
+    >
+      {onNewSkill ? (
+        <Button onClick={onNewSkill} size="sm">
+          <PlusIcon />
+          New skill
+        </Button>
+      ) : null}
+      {skillsFolder === undefined ? null : (
+        <Button
+          onClick={() => {
+            void showInFolder(skillsFolder, { kind: "folder" });
+          }}
+          size="sm"
+        >
+          <ShowInFolderIcon kind="folder" />
+          {showInFolderLabel()}
+        </Button>
+      )}
+    </SettingsEmpty>
   );
 }
 
@@ -203,17 +203,15 @@ function SkippedSkillFolders() {
     }
   };
   return (
-    <section className="space-y-2">
-      <h4 className="text-sm font-medium text-muted-foreground">
-        Waiting to load
-      </h4>
-      <p className="text-sm text-muted-foreground">
-        Your Mac requires permission before these skills can load.
-      </p>
-      <div className="divide-y overflow-hidden rounded-lg border">
+    <SettingsSection
+      count={skipped.data.length}
+      description="Your Mac requires permission before these skills can load."
+      title="Waiting to load"
+    >
+      <SettingsCard>
         {skipped.data.map(({ folder }) => (
           <FolderRow
-            className="p-3"
+            className="min-h-14 px-4 py-3"
             end={
               <Button
                 disabled={load.isPending}
@@ -221,7 +219,6 @@ function SkippedSkillFolders() {
                   void loadFolder(folder);
                 }}
                 size="sm"
-                variant="outline"
               >
                 Load
               </Button>
@@ -230,8 +227,8 @@ function SkippedSkillFolders() {
             path={folder}
           />
         ))}
-      </div>
-    </section>
+      </SettingsCard>
+    </SettingsSection>
   );
 }
 // oxlint-enable studio/no-os-words
@@ -258,16 +255,16 @@ function BrokenSkills({ ask }: { ask: ((words: string) => void) | undefined }) {
     return null;
   }
   return (
-    <section className="space-y-2">
-      <h4 className="text-sm font-medium text-muted-foreground">Can’t load</h4>
-      <p className="text-sm text-muted-foreground">
-        Chats can’t use these skills until they’re fixed.
-      </p>
-      <div className="divide-y overflow-hidden rounded-lg border">
+    <SettingsSection
+      count={broken.data.length}
+      description="Chats can’t use these skills until they’re fixed."
+      title="Can’t load"
+    >
+      <SettingsCard>
         {broken.data.map((skill) => (
           <FolderRow
             // At the narrowest the words take the row and Fix in chat goes under them.
-            className="p-3 @max-sm/app-content:flex-wrap @max-sm/app-content:[&>button]:basis-full"
+            className="min-h-14 px-4 py-3 @max-sm/app-content:flex-wrap @max-sm/app-content:[&>button]:basis-full"
             end={
               ask ? (
                 <Button
@@ -275,7 +272,6 @@ function BrokenSkills({ ask }: { ask: ((words: string) => void) | undefined }) {
                     ask(fixSkillAsk(skill));
                   }}
                   size="sm"
-                  variant="outline"
                 >
                   Fix in chat
                 </Button>
@@ -283,14 +279,19 @@ function BrokenSkills({ ask }: { ask: ((words: string) => void) | undefined }) {
             }
             key={skill.folder}
             line={BROKEN_SKILL_PROBLEMS[skill.problem]}
+            mark={
+              <SettingsRowIcon className="bg-warning-500/12 text-warning-700 dark:text-warning-300">
+                <WarningIcon />
+              </SettingsRowIcon>
+            }
             onOpen={() => {
               void showInFolder(skill.folder, { kind: "folder" });
             }}
             path={skill.folder}
           />
         ))}
-      </div>
-    </section>
+      </SettingsCard>
+    </SettingsSection>
   );
 }
 
@@ -395,7 +396,7 @@ function SkillMenu({ rows, skill }: { rows: OpenDestination[]; skill: Skill }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="icon-sm" variant="ghost">
+        <Button size="icon-sm" variant="ghost-muted">
           <DotsThreeIcon className="size-4" weight="bold" />
           <span className="sr-only">{`More for ${skill.title}`}</span>
         </Button>

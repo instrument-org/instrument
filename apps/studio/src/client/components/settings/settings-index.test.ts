@@ -84,17 +84,17 @@ describe("matchSettings", () => {
     }).toMatchInlineSnapshot(`
       {
         "chats": [
-          "Chats can see this",
           "Chats that can’t be opened",
+          "Share recent activity with chats",
         ],
         "clear": [
-          "Clear Instrument history",
+          "Clear history",
         ],
         "history": [
           "Your history",
+          "Clear history",
           "Keep a history",
-          "Clear Instrument history",
-          "Chats can see this",
+          "Share recent activity with chats",
         ],
       }
     `);

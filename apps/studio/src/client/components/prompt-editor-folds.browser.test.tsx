@@ -13,11 +13,21 @@ const noop = () => {
   // These tests read the box's value, not what it sends.
 };
 
-async function renderEditor(defaultValue = "", width = 480) {
+/** The reply box's own line height, which its words inherit (`ComposerFrame`). */
+const COMPOSER_TYPE =
+  "[&_.prompt-editor]:text-[14px] [&_.prompt-editor]:leading-6";
+
+async function renderEditor(defaultValue = "", className?: string) {
   const onChange = vi.fn();
   await renderInBrowser(
     <div
-      style={{ display: "flex", flexDirection: "column", height: 200, width }}
+      className={className}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: 200,
+        width: 480,
+      }}
     >
       <PromptEditor
         apps={[]}
@@ -81,6 +91,22 @@ describe("long addresses in the reply box", () => {
       "freshworks.com/freshdesk/…/compare-plans…",
     );
     expect(token()?.title).toBe(PAGE);
+  });
+
+  it("sets a token's words on the line beside it", async () => {
+    await renderEditor(`Or any legitimacy ${PAGE}`, COMPOSER_TYPE);
+    const label = token()?.lastChild;
+    const words = document.querySelector(".prompt-editor p")?.firstChild;
+    if (!label || !words) {
+      throw new Error("expected the token and the words before it");
+    }
+    const middleOf = (node: Node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const { bottom, top } = range.getBoundingClientRect();
+      return (top + bottom) / 2;
+    };
+    expect(Math.abs(middleOf(label) - middleOf(words))).toBeLessThan(1);
   });
 
   it("shows a typed address whole until the caret moves past it", async () => {

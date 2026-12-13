@@ -462,7 +462,7 @@ export function AddProviderForm({
 
         {state.errorMessage && (
           <Alert variant="destructive">
-            <WarningCircleIcon />
+            <WarningCircleIcon weight="fill" />
             <AlertDescription className="flex flex-col gap-2">
               <div>{state.errorMessage}</div>
               {state.validationFailed && state.allowBypass && (

@@ -20,6 +20,7 @@ electron-builder bundles `dependencies` into the asar. Renderer-only packages go
 Renderer: React 19, TanStack Router file routes, shadcn UI, oRPC to main process. Main process calls the remote API (accounts, plans, Stripe); UI never hits it directly, only via main-process RPC.
 
 - No `cursor: pointer` for links (desktop app).
+- The app icon inside the app is `<BrandMark>` (`components/brand-mark.tsx`). Its image has the icon's own outline, the soft corner of an App Store icon, rounder than any `rounded-*` gives: never round or clip it, never draw a rounded square in its place, and shadow it with `drop-shadow-*`, which follows the outline, not `shadow-*`.
 - Use shadcn Tailwind colors (`bg-background`), not raw colors.
 - `rpcClient` `.call()` throws unless wrapped with `safe` from `@orpc/client`; use only for imperative calls outside React.
 - Queries: `useQuery` + `rpcClient.method.name.queryOptions({ input })`. Skip conditionally with `skipToken`.

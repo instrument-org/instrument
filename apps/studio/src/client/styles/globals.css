@@ -2949,46 +2949,6 @@ code[data-stream-frame=""] {
   }
 }
 
-/* Sonner lays a toast out as one row -- icon, text, button, close -- and the
-   text column is the part that gives when the button takes its width. A card
-   carrying a description then has roughly half its width to say it in, so a
-   filename or an error message breaks mid-word into a ragged stack beside a
-   button sitting in its own whitespace. Give those two rows: the text spans
-   the card with the close button at its end, and the buttons drop beneath
-   the text, the action first. Every child is placed explicitly so the layout
-   holds for a toast with no icon. */
-.toaster [data-sonner-toast]:has([data-description]):has([data-button]) {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  align-items: start;
-  row-gap: 4px;
-
-  [data-icon] {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  [data-content] {
-    grid-column: 2 / 4;
-    grid-row: 1;
-  }
-
-  [data-close-button] {
-    grid-column: 4;
-    grid-row: 1;
-  }
-
-  [data-button] {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: start;
-  }
-
-  &:has([data-action]) [data-cancel] {
-    grid-column: 3;
-  }
-}
-
 /* Sonner's dark theme paints its close button on any toast, styled or not.
    Ours is a bare glyph in both themes. [data-sonner-toaster] lifts this past
    Sonner's own rule, which is injected at runtime after this stylesheet. */

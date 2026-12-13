@@ -1,11 +1,17 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { AccountInfo } from "@/client/components/account-info";
-import { SettingsSection } from "@/client/components/settings/general-section";
+import {
+  SettingsCard,
+  SettingsPageBody,
+  SettingsPageHead,
+  SettingsRow,
+  SettingsRowIcon,
+  SettingsSection,
+} from "@/client/components/settings/settings-layout";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { StateArrival } from "@/client/components/state-arrival";
 import { UsageMeter } from "@/client/components/settings/usage-meter";
 import { Button } from "@/client/components/ui/button";
-import { Card } from "@/client/components/ui/card";
 import { Skeleton } from "@/client/components/ui/skeleton";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { displayLocale } from "@/client/lib/display-locale";
@@ -24,9 +30,9 @@ import { openAccount, openPlans } from "@/client/lib/billing-website";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
+import { InfoIcon } from "@phosphor-icons/react/Info";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode } from "react";
 
 type Status = RPCOutput["billing"]["status"];
 
@@ -42,13 +48,11 @@ type Status = RPCOutput["billing"]["status"];
 export function AccountSection() {
   const { isSignedIn } = useBillingStatus();
   return (
-    <div className="space-y-4">
-      <h3 className="text-base font-semibold">Account</h3>
-      <SettingsSection title="Account">
-        <AccountInfo />
-      </SettingsSection>
+    <SettingsPageBody>
+      <SettingsPageHead title="Account" />
+      <AccountInfo />
       {isSignedIn && <PlanAndLimits />}
-    </div>
+    </SettingsPageBody>
   );
 }
 
@@ -58,10 +62,12 @@ function PlanAndLimits() {
   if (isLoading) {
     return (
       <SettingsSection title="Plan">
-        <Card className="gap-3 p-4">
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="h-4 w-64" />
-        </Card>
+        <SettingsCard>
+          <SettingsRow
+            description={<Skeleton className="mt-1 h-3.5 w-64" />}
+            title={<Skeleton className="h-4 w-48" />}
+          />
+        </SettingsCard>
       </SettingsSection>
     );
   }
@@ -69,10 +75,10 @@ function PlanAndLimits() {
   if (!status) {
     return (
       <SettingsSection title="Plan">
-        <Card className="gap-0 p-0">
-          <Row
+        <SettingsCard>
+          <SettingsRow
             {...settingAnchor("plan")}
-            detail={error?.message ?? "Try again in a moment."}
+            description={error?.message ?? "Try again in a moment."}
             title="Couldn’t load your plan"
           >
             <Button
@@ -83,8 +89,8 @@ function PlanAndLimits() {
             >
               Try again
             </Button>
-          </Row>
-        </Card>
+          </SettingsRow>
+        </SettingsCard>
       </SettingsSection>
     );
   }
@@ -112,11 +118,11 @@ function PlanGroup({ status }: { status: Status }) {
     return (
       <SettingsSection title="Plan">
         <StateArrival state={arrival}>
-          <Card className="gap-0 overflow-hidden p-0">
-            <Row
+          <SettingsCard>
+            <SettingsRow
               {...settingAnchor("plan")}
               data-billing-row="access-revoked"
-              detail={`Get in touch with the ${APP_NAME} team.`}
+              description={`Get in touch with the ${APP_NAME} team.`}
               title={`${APP_NAME} isn’t available on this account`}
             >
               <Button
@@ -129,17 +135,17 @@ function PlanGroup({ status }: { status: Status }) {
               >
                 Contact support
               </Button>
-            </Row>
-            <Row
+            </SettingsRow>
+            <SettingsRow
               data-billing-row="billing"
-              detail="Your card and invoices, in Stripe"
+              description="Your card and invoices, in Stripe"
               title="Payment method and invoices"
             >
               <Button onClick={openAccount} size="sm">
                 Manage billing
               </Button>
-            </Row>
-          </Card>
+            </SettingsRow>
+          </SettingsCard>
         </StateArrival>
       </SettingsSection>
     );
@@ -155,27 +161,31 @@ function PlanGroup({ status }: { status: Status }) {
     return (
       <SettingsSection title="Plan">
         <StateArrival state={arrival}>
-          <Card className="gap-0 overflow-hidden p-0">
+          <SettingsCard>
             {paymentDue && (
-              <div
-                className="flex items-center gap-3 border-b border-border px-4 py-3"
+              <SettingsRow
                 data-billing-row="payment-failed"
+                description={
+                  paymentFailed
+                    ? `${APP_NAME}’s AI is paused until it does.`
+                    : "Update your card to keep your plan."
+                }
+                lead={
+                  <SettingsRowIcon className="bg-warning-500/10 text-warning-700 dark:text-warning-300">
+                    <WarningIcon />
+                  </SettingsRowIcon>
+                }
+                title="Your payment didn’t go through"
               >
-                <WarningIcon className="size-4 shrink-0 text-warning-700 dark:text-warning-300" />
-                <p className="min-w-0 flex-1 text-sm">
-                  {paymentFailed
-                    ? `Your payment didn’t go through. ${APP_NAME}’s AI is paused until it does.`
-                    : "Your payment didn’t go through. Update your card to keep your plan."}
-                </p>
                 <Button onClick={openAccount} size="sm">
                   Update card
                 </Button>
-              </div>
+              </SettingsRow>
             )}
-            <Row
+            <SettingsRow
               {...settingAnchor("plan")}
               data-billing-row="plan"
-              detail={
+              description={
                 paymentFailed
                   ? "Payment overdue"
                   : endsAt
@@ -192,9 +202,9 @@ function PlanGroup({ status }: { status: Status }) {
                   {endsAt || change ? "Keep my plan" : "Manage plan"}
                 </Button>
               )}
-            </Row>
+            </SettingsRow>
             <UsageMeters status={status} />
-          </Card>
+          </SettingsCard>
         </StateArrival>
       </SettingsSection>
     );
@@ -209,7 +219,6 @@ function PlanGroup({ status }: { status: Status }) {
   const freePause = freeAllowancePause(status, now);
   const actions = (
     <Button
-      className="shrink-0"
       onClick={() => {
         openPlans();
       }}
@@ -221,27 +230,29 @@ function PlanGroup({ status }: { status: Status }) {
   return (
     <SettingsSection title="Plan">
       <StateArrival state={arrival}>
-        <Card className="gap-0 p-0">
+        <SettingsCard>
           {freePause && (
-            <div
-              className="flex items-center gap-3 border-b border-border px-4 py-3"
+            // Something to know, not something broken, so it is plain.
+            <SettingsRow
               data-billing-row="free-paused"
+              lead={
+                <SettingsRowIcon>
+                  <InfoIcon />
+                </SettingsRowIcon>
+              }
+              title={`You’ve used your free ${listFeatures(freePause.features)} ${
+                freePause.resetsAt
+                  ? `until ${describeDate(freePause.resetsAt, now)}`
+                  : "for now"
+              }.`}
             >
-              <WarningIcon className="size-4 shrink-0 text-warning-700 dark:text-warning-300" />
-              <p className="min-w-0 flex-1 text-sm">
-                {`You’ve used your free ${listFeatures(freePause.features)} ${
-                  freePause.resetsAt
-                    ? `until ${describeDate(freePause.resetsAt, now)}`
-                    : "for now"
-                }.`}
-              </p>
               {actions}
-            </div>
+            </SettingsRow>
           )}
-          <Row
+          <SettingsRow
             {...settingAnchor("plan")}
             data-billing-row="plan"
-            detail={
+            description={
               isTrial
                 ? trialEndsAt
                   ? `Ends ${describeDay(trialEndsAt)}`
@@ -271,12 +282,12 @@ function PlanGroup({ status }: { status: Status }) {
             ) : (
               !freePause && actions
             )}
-          </Row>
+          </SettingsRow>
           <UsageMeters
             endShown={Boolean(isTrial && trialEndsAt)}
             status={status}
           />
-        </Card>
+        </SettingsCard>
       </StateArrival>
     </SettingsSection>
   );
@@ -320,7 +331,7 @@ function UsageMeters({
       : undefined;
     return (
       <UsageMeter
-        className={METER_ROW}
+        className="px-4"
         detail={
           endShown
             ? "Ends sooner if it’s used up"
@@ -339,7 +350,7 @@ function UsageMeters({
   }
   return status.windows.map((window) => (
     <UsageMeter
-      className={METER_ROW}
+      className="px-4"
       detail={
         window.resetsAt
           ? `Resets ${describeWhen(new Date(window.resetsAt), now)}`
@@ -350,35 +361,4 @@ function UsageMeters({
       percent={window.percentUsed}
     />
   ));
-}
-
-/** A meter as a row of the plan's card, ruled like `Row`. */
-const METER_ROW = "border-b border-border px-4 last:border-b-0";
-
-function Row({
-  children,
-  detail,
-  title,
-  ...props
-}: {
-  children?: ReactNode;
-  "data-billing-row"?: string;
-  "data-setting"?: string;
-  detail?: string;
-  title: string;
-}) {
-  return (
-    <div
-      className="flex items-center gap-3 border-b border-border px-4 py-3 last:border-b-0"
-      {...props}
-    >
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium">{title}</div>
-        {detail && (
-          <div className="mt-0.5 text-xs text-muted-foreground">{detail}</div>
-        )}
-      </div>
-      {children}
-    </div>
-  );
 }

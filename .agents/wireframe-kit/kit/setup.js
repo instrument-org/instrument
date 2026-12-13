@@ -11,9 +11,14 @@
 // the folder, Which AI, (a subscription's free account), the main model, notifications
 // and the theme; Welcome back stands first for someone coming from the beta.
 
-/** The app mark: the app icon from BRAND_URI, clipped to the macOS rounded square. */
+/**
+ * The app mark, as BrandMark draws it: the app icon from BRAND_URI, which has the icon's own
+ * outline (the soft, App Store kind of corner, rounder than `rounded-[22%]`). Never round or
+ * clip it, and give it a shadow with `drop-shadow-*`, which follows that outline, where the
+ * app does.
+ */
 const brandMark = (cls = "size-20") =>
-  `<img src="${BRAND_URI.instrument}" class="block ${cls} shrink-0 rounded-[22%] shadow-md" alt="">`;
+  `<img src="${BRAND_URI.instrument}" class="block ${cls} shrink-0" alt="">`;
 
 const SETUP = { w: 1240, h: 840 };
 

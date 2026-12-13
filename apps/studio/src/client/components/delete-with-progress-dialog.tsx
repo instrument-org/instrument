@@ -157,7 +157,7 @@ function DeleteWithProgressDialogBody<T>({
         </AlertDialogHeader>
         {showWarning && (
           <Alert variant="default">
-            <TimerIcon />
+            <TimerIcon weight="fill" />
             <AlertDescription>
               {PROGRESS_MESSAGES[messageIndex]}
             </AlertDescription>

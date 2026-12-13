@@ -36,7 +36,7 @@ describe("PermissionsSection", () => {
       showView({ ...NO_PLACES, untouched });
       await screen.findByText("Folders");
       expect(
-        screen.queryByRole("button", { name: "Reset permissions" }) !== null,
+        screen.queryByRole("button", { name: "Reset permissions…" }) !== null,
       ).toBe(shown);
     },
   );

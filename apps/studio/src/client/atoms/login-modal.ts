@@ -1,7 +1,14 @@
+import type { AfterSignInPage } from "@/client/components/studio-modals/instrument-log-in";
+import type { ConnectResult } from "@/client/hooks/use-connect-flow";
+
 import { studioModalAtom } from "@/client/atoms/studio-modal";
 import { getDefaultStore } from "jotai";
 
 export interface LoginModalProps {
+  // A Google sign-in that already went through where the person started it
+  // (Settings › Account), and the page its account needs next: the dialog
+  // opens on that page.
+  after?: { next: AfterSignInPage; result: ConnectResult };
   // The plain Instrument log-in page, for callers that mean signing in to
   // Instrument itself. Otherwise the Add a provider sheet opens, with
   // Instrument's free trial in it while signed out.

@@ -39,7 +39,6 @@ const SHOWN_PAGES: ReadonlySet<string> = new Set([
   "instrument://screen/shortcuts",
   "instrument://settings/about",
   "instrument://settings/apps",
-  "instrument://settings/dictation",
   "instrument://settings/general",
   "instrument://settings/memory",
   "instrument://settings/skills",

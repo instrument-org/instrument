@@ -7,7 +7,6 @@ export type SettingsTab =
   | "Activity"
   | "Apps"
   | "Developer"
-  | "Dictation"
   | "General"
   | "Memory"
   | "Permissions"

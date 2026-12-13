@@ -1,0 +1,315 @@
+import { DeveloperModeBadge } from "@/client/components/tool-part/developer-mode-badge";
+import { SearchField } from "@/client/components/window/search-field";
+import { cn } from "@/client/lib/utils";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
+import { type ComponentProps, type ReactNode } from "react";
+
+/**
+ * What every page of Settings is built from, so they all read as one: a page
+ * head, sections under a label, a card whose rows are ruled apart, and a row
+ * with its words on the left and its control on the right. A page is a
+ * {@link SettingsPageBody} of these and nothing else.
+ */
+
+/** A page of Settings: its head, then its sections, 36px apart. */
+export function SettingsPageBody({
+  className,
+  ...props
+}: ComponentProps<"div">) {
+  return <div className={cn("flex flex-col gap-9", className)} {...props} />;
+}
+
+/**
+ * A page's head: its title in the app's serif, the page's own actions across
+ * from it, and at most one line under both, which runs the column's width.
+ */
+export function SettingsPageHead({
+  actions,
+  back,
+  children,
+  developerOnly,
+  title,
+}: {
+  /** The page's own buttons, the main one last, at the column's edge. */
+  actions?: ReactNode;
+  /** The page this one is inside, named over the title as the way back to it. */
+  back?: { label: string; onClick: () => void };
+  /** One line saying what the page is for, where its title does not. */
+  children?: ReactNode;
+  developerOnly?: boolean;
+  title: ReactNode;
+}) {
+  return (
+    // 28px to the first section, where sections stand 36px apart.
+    <header className="-mb-2">
+      {back ? (
+        <button
+          className="mb-3 -ml-0.5 flex items-center gap-1 rounded-sm text-[13px] text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          onClick={back.onClick}
+          type="button"
+        >
+          <CaretLeftIcon className="size-3" />
+          {back.label}
+        </button>
+      ) : null}
+      <div className="flex min-h-8 items-center gap-4">
+        <h1
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-2.5 font-serif text-[26px] leading-8 font-medium tracking-[-0.01em]",
+            developerOnly && "text-dev-700 dark:text-dev-300",
+          )}
+        >
+          {title}
+          {developerOnly && (
+            <span className="flex font-sans text-sm leading-none tracking-normal">
+              <DeveloperModeBadge />
+            </span>
+          )}
+        </h1>
+        {actions ? (
+          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        ) : null}
+      </div>
+      {children ? (
+        <p className="mt-2 text-sm leading-5 text-pretty text-muted-foreground">
+          {children}
+        </p>
+      ) : null}
+    </header>
+  );
+}
+
+/**
+ * A section of a page: its label, a count of what it lists, one line under
+ * the label, and the section's own actions across from it, then its card.
+ */
+export function SettingsSection({
+  actions,
+  children,
+  className,
+  count,
+  description,
+  developerOnly,
+  title,
+}: {
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  /** How many things the section lists, said after its label. */
+  count?: number;
+  description?: ReactNode;
+  developerOnly?: boolean;
+  title: ReactNode;
+}) {
+  return (
+    <section className={className}>
+      <div className="mb-2.5 flex min-h-6 items-end justify-between gap-3 px-0.5">
+        <div className="min-w-0">
+          <h2
+            className={cn(
+              "flex items-center gap-2 text-[15px] leading-5 font-medium",
+              developerOnly && "text-dev-700 dark:text-dev-300",
+            )}
+          >
+            <span>
+              {title}
+              {count === undefined ? null : (
+                <>
+                  {" "}
+                  <span className="ml-0.5 font-normal text-muted-foreground tabular-nums">
+                    {count}
+                  </span>
+                </>
+              )}
+            </span>
+            {developerOnly && <DeveloperModeBadge />}
+          </h2>
+          {description ? (
+            <p className="mt-1 text-[13px] leading-[18px] text-pretty text-muted-foreground">
+              {description}
+            </p>
+          ) : null}
+        </div>
+        {actions ? (
+          <div className="flex shrink-0 items-center gap-1.5">{actions}</div>
+        ) : null}
+      </div>
+      {/* What a section has besides its card (a note, a link under it) sits
+          12px from it. */}
+      <div className="flex flex-col gap-3">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * A card: the hairline and the faint shadow of `shadow-xs` on white, 12px
+ * corners, and a rule between each of its rows.
+ */
+export function SettingsCard({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "divide-y divide-foreground/6 overflow-hidden rounded-xl bg-card text-card-foreground shadow-xs",
+        className,
+      )}
+      data-slot="settings-card"
+      {...props}
+    />
+  );
+}
+
+const ROW_CLASS = "flex min-h-14 items-center gap-3.5 px-4 py-3";
+
+type RowProps = {
+  /** The row's control, at its right edge: a switch, a select, a button. */
+  children?: ReactNode;
+  className?: string;
+  /** One line under the title, a full sentence. */
+  description?: ReactNode;
+  /** What stands before the words: an icon on its tile, a logo. */
+  lead?: ReactNode;
+  title: ReactNode;
+};
+
+/**
+ * A row of a card: its title over one grey line, and its control centered
+ * across from them. Spread `settingAnchor(id)` on it for the search to find.
+ */
+export function SettingsRow({
+  children,
+  className,
+  description,
+  lead,
+  title,
+  ...props
+}: RowProps & Omit<ComponentProps<"div">, keyof RowProps>) {
+  return (
+    <div className={cn(ROW_CLASS, className)} {...props}>
+      <SettingsRowWords description={description} lead={lead} title={title} />
+      {children ? (
+        <div className="flex shrink-0 items-center gap-2">{children}</div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * A row that is a label for the one control in it, a switch, so a press
+ * anywhere on the row flips it.
+ */
+export function SettingsSwitchRow({
+  children,
+  className,
+  description,
+  lead,
+  title,
+  ...props
+}: RowProps & Omit<ComponentProps<"label">, keyof RowProps>) {
+  return (
+    <label className={cn(ROW_CLASS, className)} {...props}>
+      <SettingsRowWords description={description} lead={lead} title={title} />
+      <span className="flex shrink-0 items-center gap-2">{children}</span>
+    </label>
+  );
+}
+
+function SettingsRowWords({
+  description,
+  lead,
+  title,
+}: Pick<RowProps, "description" | "lead" | "title">) {
+  return (
+    <>
+      {lead}
+      <span className="block min-w-0 flex-1">
+        {/* A `Label` here keeps the row's line, not its own tight one. */}
+        <span className="flex items-center gap-2 text-sm leading-5 font-medium *:data-[slot=label]:leading-5">
+          {title}
+        </span>
+        {description ? (
+          <span className="mt-0.5 block text-[13px] leading-[18px] text-pretty text-muted-foreground">
+            {description}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+}
+
+/** A row's icon on a small grey tile, 28px, where the row has no logo of its own. */
+export function SettingsRowIcon({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "grid size-7 shrink-0 place-items-center rounded-md bg-foreground/5 text-muted-foreground [&>svg]:size-4",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A row's logo, in the same 28px box an icon's tile takes. */
+export function SettingsRowLogo({ children }: { children: ReactNode }) {
+  return (
+    <span className="grid size-7 shrink-0 place-items-center">{children}</span>
+  );
+}
+
+/** A list with nothing in it: one line, what to do about it, and its buttons, in the list's own card. */
+export function SettingsEmpty({
+  children,
+  description,
+  title,
+}: {
+  /** The buttons under the words. */
+  children?: ReactNode;
+  description?: ReactNode;
+  title: ReactNode;
+}) {
+  return (
+    <SettingsCard>
+      <div className="flex flex-col items-center px-6 py-10 text-center">
+        <p className="text-sm font-medium">{title}</p>
+        {description ? (
+          <p className="mt-1 text-[13px] leading-[18px] text-muted-foreground">
+            {description}
+          </p>
+        ) : null}
+        {children ? <div className="mt-4 flex gap-2">{children}</div> : null}
+      </div>
+    </SettingsCard>
+  );
+}
+
+/**
+ * The search box over a page's list, as wide as the column and white like
+ * the cards under it: what is typed narrows the list, and the x or Escape
+ * empties it.
+ */
+export function SettingsSearch({
+  onChange,
+  placeholder,
+  value,
+}: {
+  onChange: (value: string) => void;
+  /** The act in a few words, which also names the box: “Search skills”. */
+  placeholder: string;
+  value: string;
+}) {
+  return (
+    <SearchField
+      className="flex-none bg-card shadow-xs focus-within:bg-card hover:bg-card dark:bg-input/30 dark:hover:bg-input/30"
+      onChange={onChange}
+      placeholder={placeholder}
+      value={value}
+    />
+  );
+}

@@ -1,7 +1,24 @@
 import { CopyIcon } from "@phosphor-icons/react/Copy";
-import { copyFolderPath, FolderRow } from "@/client/components/folder-row";
-import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
+import {
+  copyFolderPath,
+  type FolderMenuItem,
+  FolderRow,
+} from "@/client/components/folder-row";
+import { FolderTrail } from "@/client/components/folder-trail";
+import {
+  RevealInFolderIcon,
+  ShowInFolderIcon,
+} from "@/client/components/icons/reveal-in-folder";
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import {
+  SettingsCard,
+  SettingsPageBody,
+  SettingsPageHead,
+  SettingsRow,
+  SettingsRowIcon,
+  SettingsRowLogo,
+  SettingsSection,
+} from "@/client/components/settings/settings-layout";
 import { FolderSync } from "@/client/components/settings/storage-sync";
 import { StorageWorkspaces } from "@/client/components/settings/storage-workspaces";
 import {
@@ -17,25 +34,45 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/client/components/ui/context-menu";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/client/components/ui/tooltip";
+import { useICloudFolderName } from "@/client/components/window/computer-volumes";
+import { FolderMark } from "@/client/components/window/folder-mark";
 import { folderOf } from "@/client/components/window/host-path";
 import { folderLabel } from "@/client/lib/path-utils";
-import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
-import { osConventions } from "@/client/lib/utils";
+import {
+  hasFilesView,
+  openFolderLabel,
+  revealInFileManager,
+  showInFolder,
+  showInFolderLabel,
+} from "@/client/lib/show-in-files";
+import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
-import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOutlineVertical";
-import { FolderIcon } from "@phosphor-icons/react/Folder";
+import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
+import { PackageIcon } from "@phosphor-icons/react/Package";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { toast } from "@/client/lib/toast";
 import { folderRefusalSentence } from "@/shared/workspace-folder-refusal";
 import {
@@ -53,14 +90,108 @@ type InvalidFolder =
   RPCOutput["workspace"]["storage"]["invalidFolders"]["list"][number];
 
 export function StorageSection() {
+  const { data: folder } = useQuery(rpcClient.workspaces.folder.queryOptions());
   return (
-    <div className="space-y-8">
-      <h3 className="text-base font-semibold">Storage</h3>
+    <SettingsPageBody>
+      <SettingsPageHead title="Storage">
+        {folder?.inAppData
+          ? `Your chats, projects and memories are stored in your ${APP_NAME} folder, along with ${APP_NAME}’s data. You can move the folder location.`
+          : `Your chats, projects and memories are stored in your ${APP_NAME} folder.`}
+      </SettingsPageHead>
       <InstrumentFolder />
       <StorageWorkspaces />
       <OfficeDownload />
       <UnrecognizedFolders />
-    </div>
+    </SettingsPageBody>
+  );
+}
+
+/**
+ * A folder as a row of a card, with the menu a folder has wherever a list
+ * names one (`FolderRow`): open it in Files, show it in the file manager and
+ * copy its path, then what the list adds. Its mark is the folder's own
+ * unless the row gives a `lead`.
+ */
+function StorageFolderRow({
+  className,
+  lead,
+  menu = [],
+  path,
+  ...row
+}: ComponentProps<typeof SettingsRow> & {
+  menu?: FolderMenuItem[];
+  path: string;
+}) {
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <SettingsRow
+          className={cn("group/folder-row", className)}
+          lead={
+            lead ?? (
+              <SettingsRowLogo>
+                <FolderMark path={path} size="row" />
+              </SettingsRowLogo>
+            )
+          }
+          {...row}
+        />
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem
+          onClick={() => {
+            void showInFolder(path, { kind: "folder" });
+          }}
+        >
+          <ShowInFolderIcon className="size-4" kind="folder" />
+          <span>{openFolderLabel()}</span>
+        </ContextMenuItem>
+        {hasFilesView() ? (
+          <ContextMenuItem onClick={() => void revealInFileManager(path)}>
+            <RevealInFolderIcon className="size-4" />
+            <span>{osConventions().showInFileManager}</span>
+          </ContextMenuItem>
+        ) : null}
+        <ContextMenuSeparator />
+        <ContextMenuItem onClick={() => void copyFolderPath(path)}>
+          <CopyIcon className="size-4" />
+          <span>Copy Path</span>
+        </ContextMenuItem>
+        {menu.length > 0 ? <ContextMenuSeparator /> : null}
+        {menu.map((item) => (
+          <ContextMenuItem
+            key={item.label}
+            onClick={item.onSelect}
+            variant={item.destructive ? "destructive" : "default"}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+          </ContextMenuItem>
+        ))}
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/** Opens a row's folder in Files, shown while the pointer is on the row. */
+function ShowInFilesButton({ name, path }: { name: string; path: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          aria-label={`${showInFolderLabel()}: ${name}`}
+          className="opacity-0 group-hover/folder-row:opacity-100 focus-visible:opacity-100"
+          onClick={() => {
+            void showInFolder(path, { kind: "folder" });
+          }}
+          size="icon-sm"
+          variant="ghost-muted"
+        >
+          <ShowInFolderIcon className="size-4" kind="folder" />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{showInFolderLabel()}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -99,34 +230,34 @@ function OfficeDownload() {
     }
   };
 
+  const name = `LibreOffice ${office.version}`;
   return (
-    <section className="space-y-2" {...settingAnchor("libreoffice")}>
-      <h4 className="text-sm font-medium text-muted-foreground">LibreOffice</h4>
-      <p className="text-sm text-muted-foreground">
-        {APP_NAME} downloaded LibreOffice to check, convert and recalculate
-        Word, PowerPoint and Excel files. If you remove it, {APP_NAME} downloads
-        it again the next time it’s needed.
-      </p>
-      <div className="overflow-hidden rounded-lg border">
-        <FolderRow
-          end={
-            <Button
-              disabled={removal.isPending}
-              onClick={() => {
-                void remove();
-              }}
-              size="sm"
-              variant="outline"
-            >
-              Remove
-            </Button>
+    <SettingsSection title="Downloaded tools">
+      <SettingsCard>
+        <StorageFolderRow
+          description={`${formatByteSize(office.bytes)} · Checks and converts Word, PowerPoint and Excel files. Downloads again when it’s needed.`}
+          lead={
+            <SettingsRowIcon>
+              <PackageIcon />
+            </SettingsRowIcon>
           }
-          name={`LibreOffice ${office.version}`}
-          note={formatByteSize(office.bytes)}
           path={office.path}
-        />
-      </div>
-    </section>
+          title={name}
+          {...settingAnchor("libreoffice")}
+        >
+          <ShowInFilesButton name={name} path={office.path} />
+          <Button
+            disabled={removal.isPending}
+            onClick={() => {
+              void remove();
+            }}
+            size="sm"
+          >
+            Remove
+          </Button>
+        </StorageFolderRow>
+      </SettingsCard>
+    </SettingsSection>
   );
 }
 
@@ -140,53 +271,10 @@ function FolderGroup({
   onTrash: (folder: InvalidFolder) => void;
 }) {
   return (
-    <div className="divide-y overflow-hidden rounded-lg border">
+    <SettingsCard>
       {folders.map((folder) => (
-        <FolderRow
-          end={
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="icon-sm" variant="ghost">
-                  <DotsThreeOutlineVerticalIcon
-                    className="size-4"
-                    weight="fill"
-                  />
-                  <span className="sr-only">{`Actions for ${folder.name}`}</span>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onSelect={() => {
-                    onReveal(folder);
-                  }}
-                >
-                  <ShowInFolderIcon
-                    className="size-4 text-muted-foreground"
-                    kind="folder"
-                  />
-                  <span>{showInFolderLabel()}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => {
-                    void copyFolderPath(folder.path);
-                  }}
-                >
-                  <CopyIcon className="size-4 text-muted-foreground" />
-                  <span>Copy Path</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => {
-                    onTrash(folder);
-                  }}
-                  variant="destructive"
-                >
-                  <TrashIcon className="size-4" />
-                  <span>Move to {osConventions().trash}</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          }
+        <StorageFolderRow
+          description={folder.reason}
           key={folder.path}
           menu={[
             {
@@ -198,12 +286,51 @@ function FolderGroup({
               },
             },
           ]}
-          name={folder.name}
-          note={folder.reason}
           path={folder.path}
-        />
+          title={folder.name}
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon-sm" variant="ghost-muted">
+                <DotsThreeIcon className="size-4" weight="bold" />
+                <span className="sr-only">{`Actions for ${folder.name}`}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => {
+                  onReveal(folder);
+                }}
+              >
+                <ShowInFolderIcon
+                  className="size-4 text-muted-foreground"
+                  kind="folder"
+                />
+                <span>{showInFolderLabel()}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  void copyFolderPath(folder.path);
+                }}
+              >
+                <CopyIcon className="size-4 text-muted-foreground" />
+                <span>Copy Path</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => {
+                  onTrash(folder);
+                }}
+                variant="destructive"
+              >
+                <TrashIcon className="size-4" />
+                <span>Move to {osConventions().trash}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </StorageFolderRow>
       ))}
-    </div>
+    </SettingsCard>
   );
 }
 
@@ -246,25 +373,20 @@ function UnrecognizedFolders() {
   }
 
   return (
-    <section className="space-y-4" {...settingAnchor("broken-folders")}>
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <FolderIcon className="size-4" />
-          <h4 className="text-sm font-medium">Chats that can’t be opened</h4>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {APP_NAME} can’t open these chats because something in their folders
-          is missing or damaged. You can find them on your computer or move them
-          to the {osConventions().trash}.
-        </p>
-      </div>
-      <FolderGroup
-        folders={folders}
-        onReveal={(folder) => {
-          void showInFolder(folder.path, { kind: "folder" });
-        }}
-        onTrash={setFolderToTrash}
-      />
+    <div {...settingAnchor("broken-folders")}>
+      <SettingsSection
+        count={folders.length}
+        description={`Something in their folders is missing or damaged. You can find them on your computer or move them to the ${osConventions().trash}.`}
+        title="Chats that can’t be opened"
+      >
+        <FolderGroup
+          folders={folders}
+          onReveal={(folder) => {
+            void showInFolder(folder.path, { kind: "folder" });
+          }}
+          onTrash={setFolderToTrash}
+        />
+      </SettingsSection>
       <AlertDialog
         onOpenChange={(open) => {
           if (!open) {
@@ -298,7 +420,7 @@ function UnrecognizedFolders() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </div>
   );
 }
 
@@ -313,6 +435,7 @@ function UnrecognizedFolders() {
  */
 function InstrumentFolder() {
   const { data: folder } = useQuery(rpcClient.workspaces.folder.queryOptions());
+  const iCloudName = useICloudFolderName(folder?.path ?? "");
   const [to, setTo] = useState<Destination | null>(null);
   const [opening, setOpening] = useState<null | string>(null);
   // Held from the confirmation until the app quits: the restart begins only
@@ -422,52 +545,53 @@ function InstrumentFolder() {
   const choose = () => {
     void pick.choose(to ? folderOf(to.path) : folder.suggested);
   };
+  const name = iCloudName ?? folderLabel(folder.path);
   return (
-    <section className="space-y-2" {...settingAnchor("instrument-folder")}>
-      <h4 className="text-sm font-medium text-muted-foreground">
-        Instrument folder
-      </h4>
-      <p className="text-sm text-muted-foreground">
-        {folder.inAppData
-          ? `Your chats, projects, and memories are stored in your Instrument folder, along with ${APP_NAME}’s data. You can move the folder location.`
-          : `Your chats, projects, and memories are stored in your Instrument folder.`}
-      </p>
-      <div className="overflow-hidden rounded-lg border">
-        <FolderRow
-          end={
-            folder.pinned ? null : (
-              <Button onClick={choose} size="sm" variant="outline">
+    <>
+      <SettingsSection title={`${APP_NAME} folder`}>
+        <SettingsCard>
+          <StorageFolderRow
+            description={
+              // The row's own menu is the last folder's.
+              <FolderTrail lastHasMenu={false} path={folder.path} />
+            }
+            menu={
+              folder.pinned
+                ? []
+                : [
+                    {
+                      icon: <ArrowRightIcon className="size-4" />,
+                      label: "Move…",
+                      onSelect: choose,
+                    },
+                  ]
+            }
+            path={folder.path}
+            title={name}
+            {...settingAnchor("instrument-folder")}
+          >
+            <ShowInFilesButton name={name} path={folder.path} />
+            {folder.pinned ? null : (
+              <Button onClick={choose} size="sm">
                 Move…
               </Button>
-            )
-          }
-          menu={
-            folder.pinned
-              ? []
-              : [
-                  {
-                    icon: <ArrowRightIcon className="size-4" />,
-                    label: "Move…",
-                    onSelect: choose,
-                  },
-                ]
-          }
-          path={folder.path}
-        />
-        {folder.cloudService && <FolderSync service={folder.cloudService} />}
-      </div>
-      {!folder.pinned && (
-        <Button
-          className="h-auto px-0 text-muted-foreground"
-          onClick={() => {
-            void chooseAnother();
-          }}
-          size="sm"
-          variant="link"
-        >
-          Open another folder…
-        </Button>
-      )}
+            )}
+          </StorageFolderRow>
+          {folder.cloudService && <FolderSync service={folder.cloudService} />}
+        </SettingsCard>
+        {!folder.pinned && (
+          <Button
+            className="-ml-3 self-start"
+            onClick={() => {
+              void chooseAnother();
+            }}
+            size="sm"
+            variant="ghost-muted"
+          >
+            Open another folder…
+          </Button>
+        )}
+      </SettingsSection>
       {pick.dialog}
       <AlertDialog
         onOpenChange={(open) => {
@@ -577,6 +701,6 @@ function InstrumentFolder() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </>
   );
 }

@@ -1,19 +1,22 @@
 import { type SettingsTab } from "@/client/atoms/settings-modal";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 
+/** A group of the Settings sidebar: its pages, under a small label where it has one. */
+export type SettingsTabGroup = { label?: string; tabs: SettingsTab[] };
+
 /**
- * The tabs Settings lists, in the groups its sidebar rules apart: the app
- * itself, what its chats work with, what it may reach and keeps on this
- * computer, then the build. In developer mode Developer too.
+ * The tabs Settings lists, in its sidebar's groups: the app itself and who
+ * is logged in to it, what its chats work with, what it may reach and keeps
+ * on this computer, then the build. In developer mode Developer too.
  */
-export function useSettingsTabGroups(): SettingsTab[][] {
+export function useSettingsTabGroups(): SettingsTabGroup[] {
   const isDeveloperMode = useDeveloperMode();
 
   return [
-    ["General", "Dictation"],
-    ["Account", "Providers", "Apps", "Memory", "Skills"],
-    ["Permissions", "Activity", "Storage"],
-    ["About", ...(isDeveloperMode ? (["Developer"] as const) : [])],
+    { tabs: ["General", "Account"] },
+    { label: "AI", tabs: ["Providers", "Apps", "Memory", "Skills"] },
+    { label: "Data & privacy", tabs: ["Permissions", "Activity", "Storage"] },
+    { tabs: ["About", ...(isDeveloperMode ? (["Developer"] as const) : [])] },
   ];
 }
 
@@ -22,5 +25,5 @@ export function useSettingsTabGroups(): SettingsTab[][] {
  * command menu finds by name.
  */
 export function useSettingsTabs(): SettingsTab[] {
-  return useSettingsTabGroups().flat();
+  return useSettingsTabGroups().flatMap((group) => group.tabs);
 }

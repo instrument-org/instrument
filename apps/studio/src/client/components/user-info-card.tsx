@@ -1,14 +1,18 @@
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
+  SettingsCard,
+  SettingsRow,
+} from "@/client/components/settings/settings-layout";
+import {
   Avatar,
   AvatarFallback,
   AvatarImage,
 } from "@/client/components/ui/avatar";
 import { LogOutButton } from "@/client/components/log-out-button";
-import { Card } from "@/client/components/ui/card";
 import { useLiveUser } from "@/client/hooks/use-live-user";
 import { getInitials } from "@/client/lib/get-initials";
 
+/** Who is logged in, as the one row of Account's first card, with Log out. */
 export function UserInfoCard() {
   const { data: user } = useLiveUser();
 
@@ -17,27 +21,22 @@ export function UserInfoCard() {
   }
 
   return (
-    <Card className="p-4">
-      <div
-        className="flex flex-wrap items-center justify-between gap-3"
-        {...settingAnchor("account")}
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <Avatar className="size-10 shrink-0">
+    <SettingsCard>
+      <SettingsRow
+        description={<span className="block truncate">{user.email}</span>}
+        lead={
+          <Avatar className="size-10 rounded-full">
             <AvatarImage alt={user.name} src={user.image || undefined} />
-            <AvatarFallback className="text-sm font-medium">
+            <AvatarFallback className="rounded-full bg-brand-500/10 text-sm font-medium text-brand-700 dark:bg-brand-500/25 dark:text-brand-100">
               {getInitials(user.name)}
             </AvatarFallback>
           </Avatar>
-          <div className="min-w-0">
-            <h4 className="truncate text-sm font-semibold">{user.name}</h4>
-            <p className="truncate text-xs text-muted-foreground">
-              {user.email}
-            </p>
-          </div>
-        </div>
-        <LogOutButton className="shrink-0" />
-      </div>
-    </Card>
+        }
+        title={<span className="min-w-0 truncate">{user.name}</span>}
+        {...settingAnchor("account")}
+      >
+        <LogOutButton size="sm" />
+      </SettingsRow>
+    </SettingsCard>
   );
 }

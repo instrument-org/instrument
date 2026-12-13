@@ -18,33 +18,27 @@ export function ContactErrorAlert({
 }) {
   return (
     <Alert className={className} variant="destructive">
-      <WarningCircleIcon className="size-4" />
-      <div className="col-start-2 flex items-center justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <AlertTitle>{title}</AlertTitle>
-          <AlertDescription className="flex flex-col gap-2">
-            <div>{children}</div>
-            <div className="text-xs text-muted-foreground">
-              Need help?{" "}
-              <button
-                className="inline underline hover:no-underline"
-                onClick={() => {
-                  openReportDialog(
-                    feedbackReport({ surface: "error-alert", tag: "bug" }),
-                  );
-                }}
-                type="button"
-              >
-                Contact support
-              </button>
-            </div>
-          </AlertDescription>
-        </div>
+      <WarningCircleIcon weight="fill" />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{children}</AlertDescription>
+      {/* Its buttons are a toast's action and cancel, under the words. */}
+      <div className="col-start-2 mt-2.5 flex items-center gap-1.5">
         {onRetry && (
-          <Button onClick={onRetry} size="sm" variant="outline">
+          <Button onClick={onRetry} size="xs" variant="secondary">
             Try again
           </Button>
         )}
+        <Button
+          onClick={() => {
+            openReportDialog(
+              feedbackReport({ surface: "error-alert", tag: "bug" }),
+            );
+          }}
+          size="xs"
+          variant="ghost-muted"
+        >
+          Contact support
+        </Button>
       </div>
     </Alert>
   );

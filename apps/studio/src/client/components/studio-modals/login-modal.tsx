@@ -7,7 +7,6 @@ import { FreeAccountPage } from "@/client/components/setup/steps/free-account";
 import { AddProviderSheet } from "@/client/components/studio-modals/add-provider-sheet";
 import {
   AfterInstrumentSignIn,
-  type AfterSignInPage,
   InstrumentLogInPage,
   InstrumentSignInCheck,
   useHasOwnAI,
@@ -30,7 +29,8 @@ import { useRef, useState } from "react";
  * App-wide login / add-provider modal, mounted once at the window root: the
  * Add a provider sheet, or, for callers that mean Instrument itself, the
  * plain log-in page. A Google sign-in from either goes on to what the
- * account needs next (`AfterInstrumentSignIn`).
+ * account needs next (`AfterInstrumentSignIn`), and a sign-in that went
+ * through in Settings › Account opens the dialog on that page (`after`).
  * Reads `loginModalAtom` (opened via `openLogin`); traps tab navigation while
  * open. Finishing the flow fires the caller's `onCompleted`, and so does
  * closing it once a sign-in has gone through; dismissing before that does not.
@@ -108,12 +108,11 @@ function LoginModalContent({
   const hasOwnAI = useHasOwnAI();
   const freeAccount = props?.reason === "dictation" && hasOwnAI === true;
   // Signed in to Instrument with Google here, and from which page.
-  const [signedIn, setSignedIn] = useState<{
-    from: "log-in" | "sheet";
-    result: ConnectResult;
-  }>();
+  const [signedIn, setSignedIn] = useState<
+    { from: "log-in" | "sheet"; result: ConnectResult } | undefined
+  >(props?.after && { from: "log-in", result: props.after.result });
   // Where the sign-in goes once the account is read, when it isn't done.
-  const [next, setNext] = useState<AfterSignInPage>();
+  const [next, setNext] = useState(props?.after?.next);
   const isSheet = !instrumentOnly && next === undefined;
 
   return (

@@ -82,6 +82,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The Linux keyring check always says yes](linux-keyring-check-always-says-yes.md): open, found 2026-11-27 reading the code and `dbus-send`'s source;
 - [Local transcription: engine choice](local-transcription-engine.md): the engine comparison is deliberately left unresolved, because the measurement that would settle it has not been run.
 - [The loopback block stops curl, not native interpreters](loopback-block-is-curl-only.md): resolved by lifting the block rather than enforcing it: `curl` and `web_fetch` reach the whole local network and refuse only Instrument's own workspace serve...
+- [The Mac app refusal test fails on a Mac with no `~/.ssh/id_ed25519`](mac-app-refusal-test-fails-without-a-key-file.md): open, seen 2026-12-13.
 - [Loading a Python skill popped the macOS Command Line Tools installer](macos-command-line-tools-dialog.md): resolved by the native sandbox closing the installer service, with `DEVELOPER_DIR` kept only for local MCP servers;
 - [The macOS folder ask holds a listing and a read, not a write](macos-folder-ask-holds-listings-not-writes.md): observed on macOS 27 with installed signed builds, first with a beta and since with a preview probed as the app itself (its binary run as Node from a launchd...
 - [A folder opened from the panel is not a Files & Folders grant](macos-folder-grants-open-panel-vs-prompt.md): open, working as macOS designs it.

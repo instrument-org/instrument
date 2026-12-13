@@ -1,9 +1,15 @@
 import { featuresAtom } from "@/client/atoms/features";
 import { DebugSection } from "@/client/components/settings/debug-section";
-import { SettingsSection } from "@/client/components/settings/general-section";
+import {
+  SettingsCard,
+  SettingsPageBody,
+  SettingsPageHead,
+  SettingsRow,
+  SettingsSection,
+  SettingsSwitchRow,
+} from "@/client/components/settings/settings-layout";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { Button } from "@/client/components/ui/button";
-import { Card } from "@/client/components/ui/card";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
 import {
@@ -31,17 +37,13 @@ import { useState } from "react";
 /** The settings only a developer reaches for, in the one tab developer mode adds. */
 export function DeveloperSection() {
   return (
-    <div className="space-y-6">
-      <h3 className="text-base font-semibold">Developer</h3>
+    <SettingsPageBody>
+      <SettingsPageHead developerOnly title="Developer" />
       <PlatformApiServerSetting />
       <ReleaseChannel />
       <FeatureFlags />
-      {isLinux() && (
-        <SettingsSection title="Secure storage">
-          <DebugSection />
-        </SettingsSection>
-      )}
-    </div>
+      {isLinux() && <DebugSection />}
+    </SettingsPageBody>
   );
 }
 
@@ -73,18 +75,12 @@ function ReleaseChannel() {
 
   return (
     <SettingsSection title="Release channel">
-      <Card className="p-4">
-        <div
-          className="flex items-start justify-between gap-4"
+      <SettingsCard>
+        <SettingsRow
+          description="Beta gets each new version as soon as it’s out. Switching back to Stable keeps this version until a newer stable one ships."
+          title={<Label htmlFor="release-channel">Channel</Label>}
           {...settingAnchor("release-channel")}
         >
-          <div className="space-y-1">
-            <Label htmlFor="release-channel">Channel</Label>
-            <p className="text-xs text-muted-foreground">
-              Beta gets each new version as soon as it’s out. Switching back to
-              Stable keeps this version until a newer stable one ships.
-            </p>
-          </div>
           <Select
             disabled={setReleaseChannelMutation.isPending}
             onValueChange={(value) => {
@@ -97,10 +93,7 @@ function ReleaseChannel() {
             }}
             value={channel}
           >
-            <SelectTrigger
-              className="bg-card bg-none dark:bg-gray-700"
-              id="release-channel"
-            >
+            <SelectTrigger id="release-channel" size="sm">
               {triggerLabel}
             </SelectTrigger>
             <SelectContent align="end" position="popper">
@@ -111,8 +104,8 @@ function ReleaseChannel() {
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </Card>
+        </SettingsRow>
+      </SettingsCard>
     </SettingsSection>
   );
 }
@@ -190,100 +183,93 @@ function PlatformApiServerSetting() {
 
   return (
     <SettingsSection title="API server">
-      <Card className="p-4">
-        <div className="space-y-3" {...settingAnchor("api-server")}>
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0 space-y-1">
-              <Label htmlFor="api-server">Server</Label>
-              <p className="text-xs text-muted-foreground">
-                Sign-in, plans, and {APP_NAME} models all use this server.
-              </p>
-              <p className="truncate font-mono text-[11px] text-muted-foreground">
+      <SettingsCard>
+        <SettingsRow
+          description={
+            <>
+              Sign-in, plans, and {APP_NAME} models all use this server.
+              <span className="block truncate font-mono text-xs">
                 {current.baseUrl}
+              </span>
+            </>
+          }
+          title={<Label htmlFor="api-server">Server</Label>}
+          {...settingAnchor("api-server")}
+        >
+          <Select
+            disabled={setServerMutation.isPending}
+            onValueChange={(value) => {
+              const option = SERVER_OPTIONS.find((o) => o.value === value);
+              if (!option) {
+                return;
+              }
+              if (option.value === currentOption && option.value !== "custom") {
+                setPicked(null);
+                return;
+              }
+              if (option.value === "custom" && currentOption === "custom") {
+                setCustomUrl(current.baseUrl);
+              }
+              setPicked(option.value);
+            }}
+            value={shown}
+          >
+            <SelectTrigger id="api-server" size="sm">
+              {triggerLabel}
+            </SelectTrigger>
+            <SelectContent align="end" position="popper">
+              {SERVER_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+        {picked !== null && (
+          <div className="flex flex-col gap-2.5 px-4 py-3">
+            {picked === "custom" && (
+              <Input
+                aria-invalid={customUrl.trim() !== "" && !custom.success}
+                aria-label="Server address"
+                autoFocus
+                className="font-mono text-xs"
+                onChange={(event) => setCustomUrl(event.target.value)}
+                placeholder="http://localhost:49100"
+                size="sm"
+                value={customUrl}
+              />
+            )}
+            <div className="flex items-center gap-3.5">
+              <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-pretty text-muted-foreground">
+                {APP_NAME} will restart to use {pickedLabel}. You stay signed in
+                on each server you’ve used.
               </p>
-            </div>
-            <Select
-              disabled={setServerMutation.isPending}
-              onValueChange={(value) => {
-                const option = SERVER_OPTIONS.find((o) => o.value === value);
-                if (!option) {
-                  return;
-                }
-                if (
-                  option.value === currentOption &&
-                  option.value !== "custom"
-                ) {
-                  setPicked(null);
-                  return;
-                }
-                if (option.value === "custom" && currentOption === "custom") {
-                  setCustomUrl(current.baseUrl);
-                }
-                setPicked(option.value);
-              }}
-              value={shown}
-            >
-              <SelectTrigger
-                className="bg-card bg-none dark:bg-gray-700"
-                id="api-server"
-              >
-                {triggerLabel}
-              </SelectTrigger>
-              <SelectContent align="end" position="popper">
-                {SERVER_OPTIONS.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {picked !== null && (
-            <div className="space-y-2 border-t pt-3">
-              {picked === "custom" && (
-                <Input
-                  aria-invalid={customUrl.trim() !== "" && !custom.success}
-                  aria-label="Server address"
-                  autoFocus
-                  className="font-mono text-xs"
-                  onChange={(event) => setCustomUrl(event.target.value)}
-                  placeholder="http://localhost:49100"
-                  value={customUrl}
-                />
-              )}
-              <div className="flex items-center justify-between gap-4">
-                <p className="text-xs text-muted-foreground">
-                  {APP_NAME} will restart to use {pickedLabel}. You stay signed
-                  in on each server you’ve used.
-                </p>
-                <div className="flex shrink-0 gap-2">
-                  <Button
-                    disabled={setServerMutation.isPending}
-                    onClick={() => setPicked(null)}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    disabled={
-                      server === undefined || setServerMutation.isPending
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  disabled={setServerMutation.isPending}
+                  onClick={() => setPicked(null)}
+                  size="sm"
+                  variant="ghost-muted"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  disabled={server === undefined || setServerMutation.isPending}
+                  onClick={() => {
+                    if (server !== undefined) {
+                      setServerMutation.mutate({ server });
                     }
-                    onClick={() => {
-                      if (server !== undefined) {
-                        setServerMutation.mutate({ server });
-                      }
-                    }}
-                    size="sm"
-                  >
-                    Restart
-                  </Button>
-                </div>
+                  }}
+                  size="sm"
+                >
+                  Restart
+                </Button>
               </div>
             </div>
-          )}
-        </div>
-      </Card>
+          </div>
+        )}
+      </SettingsCard>
     </SettingsSection>
   );
 }
@@ -313,29 +299,19 @@ function FeatureFlags() {
 
   return (
     <SettingsSection title="Feature flags">
-      <Card className="gap-0 divide-y p-0">
+      <SettingsCard>
         {(
           Object.entries(FEATURE_METADATA) as [
             FeatureName,
             (typeof FEATURE_METADATA)[FeatureName],
           ][]
         ).map(([feature, { description, title }]) => (
-          <div
-            className="flex items-center justify-between gap-4 px-4 py-2.5"
+          <SettingsSwitchRow
+            description={description}
             key={feature}
+            title={title}
             {...settingAnchor(`feature:${feature}`)}
           >
-            <div className="min-w-0 flex-1">
-              <Label className="text-sm font-medium" htmlFor={feature}>
-                {title}
-              </Label>
-              <p
-                className="truncate text-xs text-muted-foreground"
-                title={description}
-              >
-                {description}
-              </p>
-            </div>
             <Switch
               checked={optimisticFeatures[feature]}
               id={feature}
@@ -343,9 +319,9 @@ function FeatureFlags() {
                 void handleToggle(feature, checked);
               }}
             />
-          </div>
+          </SettingsSwitchRow>
         ))}
-      </Card>
+      </SettingsCard>
     </SettingsSection>
   );
 }

@@ -31,7 +31,7 @@ export function LocationPlace() {
       <>
         <span aria-hidden>·</span>
         <button
-          className="font-medium text-foreground/80 underline decoration-border underline-offset-2 hover:decoration-foreground/50 disabled:opacity-50"
+          className="font-medium text-foreground underline decoration-foreground/25 underline-offset-2 hover:decoration-foreground/50 disabled:opacity-50"
           disabled={check.isPending}
           onClick={() => {
             check.mutate();

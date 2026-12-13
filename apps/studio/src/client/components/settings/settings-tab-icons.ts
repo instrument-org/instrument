@@ -6,7 +6,6 @@ import { FadersHorizontalIcon } from "@phosphor-icons/react/FadersHorizontal";
 import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
 import { HardDrivesIcon } from "@phosphor-icons/react/HardDrives";
 import { InfoIcon } from "@phosphor-icons/react/Info";
-import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { ShapesIcon } from "@phosphor-icons/react/Shapes";
 import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
 import { UserCircleIcon } from "@phosphor-icons/react/UserCircle";
@@ -23,7 +22,6 @@ export const SETTINGS_TAB_ICONS: Record<
 > = {
   About: InfoIcon,
   Apps: ShapesIcon,
-  Dictation: MicrophoneIcon,
   Developer: WrenchIcon,
   General: FadersHorizontalIcon,
   Memory: FingerprintIcon,

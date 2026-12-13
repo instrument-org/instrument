@@ -1,8 +1,15 @@
 import { displayLocale } from "@/client/lib/display-locale";
+import { BrandMark } from "@/client/components/brand-mark";
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import {
+  SettingsCard,
+  SettingsPageBody,
+  SettingsPageHead,
+  SettingsSection,
+  SettingsSwitchRow,
+} from "@/client/components/settings/settings-layout";
 import { ExternalLink } from "@/client/components/external-link";
 import { Button } from "@/client/components/ui/button";
-import { Card } from "@/client/components/ui/card";
 import { Spinner } from "@/client/components/ui/spinner";
 import { Switch } from "@/client/components/ui/switch";
 import {
@@ -22,7 +29,8 @@ import {
   MANUAL_DOWNLOAD_URL,
 } from "@instrument-org/shared";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
+import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
+import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "@/client/lib/toast";
 import { type ReactNode } from "react";
@@ -35,20 +43,28 @@ import { ReportsAndUsage } from "./reports-and-usage";
  */
 export function AboutSection() {
   return (
-    <div className="space-y-4">
-      <h3 className="text-base font-semibold">About</h3>
-      <About>
-        <ReportsAndUsage />
-      </About>
-    </div>
+    <About head={<SettingsPageHead title="About" />}>
+      <ReportsAndUsage />
+    </About>
   );
 }
 
+/** A row of a card that is one link: its words, and at its end the mark of where it goes. */
+const LINK_ROW_CLASS =
+  "flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium outline-none not-disabled:hover:bg-foreground/3 focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-ring/50 focus-visible:[outline-style:solid] disabled:opacity-50";
+
 /**
- * About's cards under whichever heading shows them: Settings' About, or the
- * page inside Help. `children` are cards shown under the version's.
+ * About's cards under whichever heading shows them: Settings' About, which
+ * passes its own as `head`, or the page inside Help. `children` are sections
+ * shown under the version's card.
  */
-export function About({ children }: { children?: ReactNode }) {
+export function About({
+  children,
+  head,
+}: {
+  children?: ReactNode;
+  head?: ReactNode;
+}) {
   const { data: appVersion, isLoading: isLoadingVersion } = useQuery(
     rpcClient.preferences.getAppVersion.queryOptions(),
   );
@@ -118,32 +134,13 @@ export function About({ children }: { children?: ReactNode }) {
     checkForUpdatesMutation.mutate();
   };
 
-  const formatLastChecked = (date: Date) => {
-    return (
-      date.toLocaleDateString(displayLocale, {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }) +
-      " at " +
-      date.toLocaleTimeString(displayLocale, {
-        hour: "numeric",
-        hour12: true,
-        minute: "2-digit",
-      })
-    );
-  };
-
   const lastChecked = preferences?.lastUpdateCheck
-    ? new Date(preferences.lastUpdateCheck)
+    ? `Last checked ${whenChecked(new Date(preferences.lastUpdateCheck))}.`
     : null;
 
-  const restartingNote = (
-    <div className="text-xs text-muted-foreground">
-      {(updateState?.type === "installing" && updateState.notice) ||
-        `${APP_NAME} is restarting to finish the update.`}
-    </div>
-  );
+  const restartingNote =
+    (updateState?.type === "installing" && updateState.notice) ||
+    `${APP_NAME} is restarting to finish the update.`;
 
   // The version an update brings, from the check that found it until it is
   // installed.
@@ -166,37 +163,28 @@ export function About({ children }: { children?: ReactNode }) {
         ? 0
         : undefined;
 
-  const getUpdateStatusContent = () => {
+  /** Where updates stand, the line under Download updates automatically. */
+  const getUpdateStatus = (): ReactNode => {
     if (showRestarting) {
       return restartingNote;
     }
     switch (updateState?.type) {
       case "available": {
-        return (
-          <div className="text-xs text-muted-foreground">Downloading…</div>
-        );
+        return "Downloading…";
       }
       case "canceled": {
-        return (
-          <div className="text-xs text-muted-foreground">Download canceled</div>
-        );
+        return "Download canceled";
       }
       case "found": {
         const size = updateSize(updateState.updateInfo);
         return size ? (
-          <div className="text-xs text-muted-foreground tabular-nums">
-            {size}
-          </div>
-        ) : null;
+          <span className="tabular-nums">An update is available ({size}).</span>
+        ) : (
+          "An update is available."
+        );
       }
       case "checking": {
-        return (
-          <div className="space-y-2">
-            <div className="text-xs text-muted-foreground">
-              Checking for updates...
-            </div>
-          </div>
-        );
+        return "Checking for updates…";
       }
       case "downloaded": {
         // Restart to update says the rest.
@@ -204,52 +192,40 @@ export function About({ children }: { children?: ReactNode }) {
           return null;
         }
         return (
-          <div className="text-xs text-muted-foreground">
+          <>
             {isLinux() && "Installing takes a few minutes."}
             {isLinux() && asksForPassword && " "}
             {asksForPassword &&
               "Your computer will ask for your password first."}
-          </div>
+          </>
         );
       }
       case "downloading": {
         return (
-          <div className="text-xs text-muted-foreground tabular-nums">
-            {downloadLine(updateState)}
-          </div>
+          <span className="tabular-nums">{downloadLine(updateState)}</span>
         );
       }
       case "error": {
         return (
-          <div className="text-xs text-destructive">
+          <span className="text-destructive">
             Update failed: {updateState.message.slice(0, 100)}
-            {updateState.message.length > 100 ? "..." : ""}
-          </div>
+            {updateState.message.length > 100 ? "…" : ""}
+          </span>
         );
       }
       case "inactive": {
-        return (
-          <div className="text-xs text-muted-foreground">
-            The app is running in development mode. Updates are not available.
-          </div>
-        );
+        return "The app is running in development mode. Updates are not available.";
       }
       case "installing": {
         return restartingNote;
       }
       case "not-available": {
-        return (
-          <div className="text-xs text-muted-foreground">
-            You&rsquo;re up to date.
-          </div>
-        );
+        return lastChecked
+          ? `You’re up to date. ${lastChecked}`
+          : "You’re up to date.";
       }
       default: {
-        return lastChecked ? (
-          <div className="text-xs text-muted-foreground">
-            Last checked for updates on {formatLastChecked(lastChecked)}.
-          </div>
-        ) : null;
+        return lastChecked;
       }
     }
   };
@@ -258,13 +234,14 @@ export function About({ children }: { children?: ReactNode }) {
     <Button
       disabled={checkForUpdatesMutation.isPending}
       onClick={handleCheckForUpdates}
+      size="sm"
     >
-      {checkForUpdatesMutation.isPending ? "Checking..." : "Check for updates"}
+      {checkForUpdatesMutation.isPending ? "Checking…" : "Check for updates"}
     </Button>
   );
 
   const restartingButton = (
-    <Button disabled>
+    <Button disabled size="sm">
       <Spinner className="size-3.5" delay={0} />
       Restarting…
     </Button>
@@ -282,13 +259,18 @@ export function About({ children }: { children?: ReactNode }) {
             onClick={() => {
               cancelDownloadMutation.mutate(undefined);
             }}
+            size="sm"
           >
             Cancel
           </Button>
         ) : null;
       }
       case "checking": {
-        return <Button disabled>Checking...</Button>;
+        return (
+          <Button disabled size="sm">
+            Checking…
+          </Button>
+        );
       }
       case "canceled":
       case "found": {
@@ -298,6 +280,7 @@ export function About({ children }: { children?: ReactNode }) {
             onClick={() => {
               downloadUpdateMutation.mutate(undefined);
             }}
+            size="sm"
           >
             Download
           </Button>
@@ -309,6 +292,8 @@ export function About({ children }: { children?: ReactNode }) {
             onClick={() => {
               void install();
             }}
+            size="sm"
+            variant="brand"
           >
             Restart to update
           </Button>
@@ -316,9 +301,8 @@ export function About({ children }: { children?: ReactNode }) {
       }
       case "error": {
         return (
-          <div className="flex gap-2">
-            <Button onClick={handleCheckForUpdates}>Try again</Button>
-            <Button asChild>
+          <>
+            <Button asChild size="sm">
               <ExternalLink
                 href={`${MANUAL_DOWNLOAD_URL}?ref=studio-settings-error`}
                 target="_blank"
@@ -326,7 +310,10 @@ export function About({ children }: { children?: ReactNode }) {
                 Download manually
               </ExternalLink>
             </Button>
-          </div>
+            <Button onClick={handleCheckForUpdates} size="sm">
+              Try again
+            </Button>
+          </>
         );
       }
       case "inactive": {
@@ -338,6 +325,7 @@ export function About({ children }: { children?: ReactNode }) {
               onClick={() => {
                 testDownloadNotification.mutate(undefined);
               }}
+              size="sm"
             >
               Test download
             </Button>
@@ -355,47 +343,64 @@ export function About({ children }: { children?: ReactNode }) {
   };
 
   return (
-    <div className="space-y-3">
-      <Card className="relative gap-0 overflow-hidden p-4">
+    <SettingsPageBody>
+      {head}
+      <SettingsCard className="relative">
         <div
-          className="flex items-start justify-between gap-4"
+          className="flex items-center gap-4 p-4"
           {...settingAnchor("version")}
         >
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-            {updateVersion && appVersion?.version ? (
-              <div className="flex items-center gap-1.5 text-sm font-medium select-text">
-                <span className="text-muted-foreground">
-                  {appVersion.version}
+          <BrandMark className="size-12 shrink-0 drop-shadow-sm" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[15px] leading-5 font-medium">{APP_NAME}</div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-[18px] text-muted-foreground">
+              {updateVersion && appVersion?.version ? (
+                <span className="flex items-center gap-1.5 select-text">
+                  Version {appVersion.version}
+                  <ArrowRightIcon aria-label="to" className="size-3" />
+                  <span className="text-foreground">{updateVersion}</span>
                 </span>
-                <ArrowRightIcon
-                  aria-label="to"
-                  className="size-3 text-muted-foreground"
-                />
-                <span>{updateVersion}</span>
-              </div>
-            ) : (
-              <div className="text-sm font-medium select-text">
-                Version{" "}
-                {isLoadingVersion
-                  ? "Loading..."
-                  : appVersion?.version || "Unknown"}
-              </div>
-            )}
-            {getUpdateStatusContent()}
-            <Button
-              className="h-auto p-0 text-xs font-normal text-foreground"
-              onAuxClick={releaseNotes.onAuxClick}
-              onClick={releaseNotes.onClick}
-              onContextMenu={releaseNotes.onContextMenu}
-              variant="link"
-            >
-              What’s new
-            </Button>
+              ) : (
+                <span className="select-text">
+                  {isLoadingVersion
+                    ? "Loading…"
+                    : `Version ${appVersion?.version || "Unknown"}`}
+                </span>
+              )}
+              <span aria-hidden>·</span>
+              <Button
+                className="h-auto p-0 text-[13px] font-medium text-foreground underline decoration-foreground/25 underline-offset-2"
+                onAuxClick={releaseNotes.onAuxClick}
+                onClick={releaseNotes.onClick}
+                onContextMenu={releaseNotes.onContextMenu}
+                variant="link"
+              >
+                What’s new
+              </Button>
+            </div>
           </div>
-          <div className="shrink-0">{getActionButton()}</div>
+          <div className="flex shrink-0 items-center gap-2">
+            {getActionButton()}
+          </div>
+          {/* Inside the row, so the card rules no line of its own above it. */}
+          {downloadPercent !== undefined && (
+            <div className="absolute inset-x-0 bottom-0 h-0.5 bg-muted">
+              <div
+                className={cn(
+                  "h-full bg-primary transition-[width]",
+                  updateState?.type === "downloading" &&
+                    updateState.waiting &&
+                    "bg-muted-foreground/40",
+                )}
+                style={{ width: `${downloadPercent}%` }}
+              />
+            </div>
+          )}
         </div>
-        <label className="mt-3 flex items-center justify-between gap-4 border-t border-border pt-3">
-          <span className="text-sm">Download updates automatically</span>
+        <SettingsSwitchRow
+          description={getUpdateStatus()}
+          title="Download updates automatically"
+        >
           <Switch
             checked={preferences?.downloadUpdatesAutomatically !== false}
             disabled={setDownloadUpdatesAutomatically.isPending}
@@ -403,54 +408,64 @@ export function About({ children }: { children?: ReactNode }) {
               setDownloadUpdatesAutomatically.mutate({ on });
             }}
           />
-        </label>
-        {downloadPercent !== undefined && (
-          <div className="absolute inset-x-0 bottom-0 h-0.5 bg-muted">
-            <div
-              className={cn(
-                "h-full bg-primary transition-[width]",
-                updateState?.type === "downloading" &&
-                  updateState.waiting &&
-                  "bg-muted-foreground/40",
-              )}
-              style={{ width: `${downloadPercent}%` }}
-            />
-          </div>
-        )}
-      </Card>
+        </SettingsSwitchRow>
+      </SettingsCard>
       {children}
-      <Card className="bg-muted/30 p-4">
-        <div className="space-y-3" {...settingAnchor("open-source")}>
-          <div className="space-y-1">
-            <div className="text-sm font-medium">Open source</div>
-            <p className="text-xs text-muted-foreground">
-              {APP_NAME} is open source and free to use. It also comes with
-              programs from other projects, and you can read their licenses
-              here.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild size="sm" variant="outline">
-              <ExternalLink href={APP_REPO_URL} target="_blank">
-                View source on GitHub
-                <ArrowSquareOutIcon className="size-3.5" />
-              </ExternalLink>
-            </Button>
-            <Button
+      <div {...settingAnchor("open-source")}>
+        <SettingsSection
+          description={`${APP_NAME} is open source and free to use.`}
+          title="Open source"
+        >
+          <SettingsCard>
+            <ExternalLink
+              className={LINK_ROW_CLASS}
+              href={APP_REPO_URL}
+              target="_blank"
+            >
+              <span className="flex-1">View source on GitHub</span>
+              <ArrowUpRightIcon className="size-3.5 text-muted-foreground" />
+            </ExternalLink>
+            <button
+              className={LINK_ROW_CLASS}
               disabled={openLicensesMutation.isPending}
               onClick={() => {
                 openLicensesMutation.mutate(undefined);
               }}
-              size="sm"
-              variant="outline"
+              type="button"
             >
-              Third-party licenses
-            </Button>
-          </div>
-        </div>
-      </Card>
-    </div>
+              <span className="flex-1">Third-party licenses</span>
+              <CaretRightIcon className="size-3.5 text-muted-foreground" />
+            </button>
+          </SettingsCard>
+        </SettingsSection>
+      </div>
+    </SettingsPageBody>
   );
+}
+
+/** When the app last checked for updates, as a person says it: today at 9:41 PM, or on the day's date at the time. */
+function whenChecked(date: Date, now = new Date()) {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const time = date.toLocaleTimeString(displayLocale, {
+    hour: "numeric",
+    hour12: true,
+    minute: "2-digit",
+  });
+  if (date.getTime() >= today.getTime()) {
+    return `today at ${time}`;
+  }
+  if (date.getTime() >= yesterday.getTime()) {
+    return `yesterday at ${time}`;
+  }
+  const day = date.toLocaleDateString(displayLocale, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  return `on ${day} at ${time}`;
 }
 
 /** The download's size, from the feed's files, where it names one. */

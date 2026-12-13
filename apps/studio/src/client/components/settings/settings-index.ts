@@ -64,13 +64,14 @@ export const SETTINGS_INDEX = [
     title: "Zoom",
   },
   {
-    detail: "Where words you type in the address field are searched.",
+    detail: "Used when you search from the address bar.",
     id: "search-engine",
     tab: "General",
     title: "Search engine",
   },
   {
-    detail: "What you type in the address field is sent as you type.",
+    detail:
+      "What you type in the address bar is sent to your search engine as you type.",
     id: "suggest-searches",
     tab: "General",
     title: "Suggest searches",
@@ -96,25 +97,25 @@ export const SETTINGS_INDEX = [
   {
     detail: "Pick the microphone you dictate into.",
     id: "dictation-microphone",
-    tab: "Dictation",
+    tab: "General",
     title: "Dictation microphone",
   },
   {
     detail: "Pick the language you speak, or let dictation detect it.",
     id: "dictation-language",
-    tab: "Dictation",
+    tab: "General",
     title: "Dictation language",
   },
   {
     detail: "A sound when dictation starts and stops.",
     id: "dictation-sounds",
-    tab: "Dictation",
+    tab: "General",
     title: "Dictation sounds",
   },
   {
     detail: `Whether your computer lets ${APP_NAME} use the microphone.`,
     id: "microphone-access",
-    tab: "Dictation",
+    tab: "General",
     title: "Microphone access",
   },
   {
@@ -324,7 +325,7 @@ export const SETTINGS_INDEX = [
     detail: `Whether chats see what you just did in ${APP_NAME}, like a folder you opened or files you moved, so they can tell what you mean.`,
     id: "share-activity",
     tab: "Activity",
-    title: "Chats can see this",
+    title: "Share recent activity with chats",
   },
   {
     detail: `The history of what you did in ${APP_NAME} and when, with the AI your chats used, which you can search, export, or clear.`,
@@ -336,7 +337,7 @@ export const SETTINGS_INDEX = [
     detail: `Delete the files and chats you opened, the changes you made, or your AI usage in ${APP_NAME}, from a time range.`,
     id: "clear-activity",
     tab: "Activity",
-    title: `Clear ${APP_NAME} history`,
+    title: "Clear history",
   },
   {
     id: "release-notes",
@@ -407,11 +408,7 @@ export const SETTINGS_PAGES: Record<
   { detail: string; developerOnly?: true; shownWhen?: string }
 > = {
   General: {
-    detail: `How ${APP_NAME} looks, notifications, and suggested messages.`,
-  },
-  Dictation: {
-    detail:
-      "The microphone you dictate into, the language you speak, and dictation’s sounds.",
+    detail: `How ${APP_NAME} looks, notifications, suggested messages, and dictation: its microphone, language and sounds.`,
   },
   Account: {
     detail: `Who you’re logged in to ${APP_NAME} as, your plan and its usage limits, and billing.`,
@@ -470,6 +467,7 @@ export function settingsTabOfSection(section: SettingsSection): SettingsTab {
  * (`/settings/support`).
  */
 const FORMER_PAGES: Partial<Record<string, SettingsTab>> = {
+  dictation: "General",
   support: "About",
 };
 

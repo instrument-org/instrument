@@ -8,25 +8,20 @@ Link a page or a row as `[Label](instrument://settings/<name>)`, with the name i
 
 ### General (`general`)
 
-How Instrument looks, notifications, and suggested messages.
+How Instrument looks, notifications, suggested messages, and dictation: its microphone, language and sounds.
 
 - **Theme** (`theme`): Choose your preferred color scheme. You can change it.
 - **Zoom** (`zoom`): Make everything in the app larger or smaller. You can change it.
-- **Search engine** (`search-engine`): Where words you type in the address field are searched. You can change it.
-- **Suggest searches** (`suggest-searches`): What you type in the address field is sent as you type.
+- **Search engine** (`search-engine`): Used when you search from the address bar. You can change it.
+- **Suggest searches** (`suggest-searches`): What you type in the address bar is sent to your search engine as you type.
 - **Notify when tasks finish** (`notifications`): Show a desktop notification when a task finishes. You can change it. On it: Send a test notification (`test-notification`).
 - **Alert when a chat needs you** (`app-icon-alert`): Bounce or flash the app icon when a chat asks you something. You can change it.
 - **Badge the app icon** (`app-icon-badge`): Show how many chats are waiting for your answer on the app icon. You can change it.
-- **Suggest a next message** (`suggest-next-message`): After a reply, show a few things you might say next. You can change it.
-
-### Dictation (`dictation`)
-
-The microphone you dictate into, the language you speak, and dictation’s sounds.
-
 - **Dictation microphone** (`dictation-microphone`): Pick the microphone you dictate into. You can change it.
 - **Dictation language** (`dictation-language`): Pick the language you speak, or let dictation detect it. You can change it.
 - **Dictation sounds** (`dictation-sounds`): A sound when dictation starts and stops. You can change it.
 - **Microphone access** (`microphone-access`): Whether your computer lets Instrument use the microphone.
+- **Suggest a next message** (`suggest-next-message`): After a reply, show a few things you might say next. You can change it.
 
 ### Account (`account`)
 
@@ -80,9 +75,9 @@ Which folders and places on this computer Instrument may use.
 Whether Instrument keeps a history of what you do in it, whether chats can use it, and clearing it.
 
 - **Keep a history** (`keep-history`): Whether Instrument keeps the pages, files and chats you open, so you can find them again and a chat can tell which file you mean.
-- **Chats can see this** (`share-activity`): Whether chats see what you just did in Instrument, like a folder you opened or files you moved, so they can tell what you mean.
+- **Share recent activity with chats** (`share-activity`): Whether chats see what you just did in Instrument, like a folder you opened or files you moved, so they can tell what you mean.
 - **Your history** (`activity-history`): The history of what you did in Instrument and when, with the AI your chats used, which you can search, export, or clear.
-- **Clear Instrument history** (`clear-activity`): Delete the files and chats you opened, the changes you made, or your AI usage in Instrument, from a time range.
+- **Clear history** (`clear-activity`): Delete the files and chats you opened, the changes you made, or your AI usage in Instrument, from a time range.
 
 ### Storage (`storage`)
 

@@ -2342,7 +2342,7 @@ export const windowSites = defineCapability({
   output: SitesSchema,
   async run({ all }) {
     // Each site's visits and when it was last used are the person's history,
-    // which "Chats can see this" keeps from every chat.
+    // which "Share recent activity with chats" keeps from every chat.
     if (!mayShareActions()) {
       throw new Error(ACTIONS_NOT_SHARED);
     }

@@ -1,6 +1,6 @@
 # Extracting zips in the app
 
-Status: open. Accepted: extraction runs in the app with each system's own extractor, on all three platforms. Built (`extract-archive.ts`, `use-zip-extractions.ts`, the archive viewer's Extract) and checked on macOS; the Windows in-place open and the Linux extractors have not run on those systems.
+Status: open. Accepted: extraction runs in the app with each system's own extractor, on all three platforms. Built (`extract-archive.ts`, `use-zip-extractions.ts`, the archive viewer's Extract), checked on macOS and on a Linux test host with `unzip`. Windows opens a zip in place and its Extract hands the zip to File Explorer, since `tar.exe` fails on names outside the code page. Accepted next: bundle 7-Zip as the one extractor on every platform, and give the agent a `7z` command.
 
 ## Problem
 
@@ -33,7 +33,7 @@ The viewer's size line says what the members come to uncompressed, not "unpacked
 Each platform's own, run from main with no window:
 
 - **macOS:** `ditto -x -k --sequesterRsrc`, the engine under Archive Utility. It folds `__MACOSX` back into the files' resource forks as the Finder does.
-- **Windows:** `%SystemRoot%\System32\tar.exe` by full path, bsdtar shipped with Windows 10 since 1803. The `tar` on PATH is often Git's GNU tar, which cannot read a zip.
+- **Windows:** none of its own that works. `tar.exe` (bsdtar) cannot write a name outside the system code page, so Chinese, Japanese or Greek names fail on a US-English system, and a zip from a Mac, whose UTF-8 names carry no flag, comes out garbled. Extract hands the zip to File Explorer until 7-Zip is bundled.
 - **Linux:** `bsdtar`, else `unzip`. With neither, Extract falls back to the default app.
 
 The renderer never inflates: zip.js there is slow on a large archive (`b1c65b391`). A process also cancels cleanly by being killed.

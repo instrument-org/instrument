@@ -28,7 +28,7 @@ const DITTO: Extractor = {
   wroteFile: (line) => line.startsWith("copying file "),
 };
 
-/** bsdtar, which reads zips: Windows' own `tar.exe` and a Linux's `bsdtar`. */
+/** A Linux's bsdtar, which reads zips. */
 function bsdtar(command: string): Extractor {
   return {
     args: (archive, into) => ["-x", "-v", "-f", archive, "-C", into],
@@ -64,9 +64,9 @@ async function onPath(name: string, searchPath = process.env.PATH ?? "") {
 }
 
 /**
- * The extractor this computer has. On Windows `tar.exe` is named by its full
- * path: the `tar` first on PATH is often Git's GNU tar, which cannot read a
- * zip. Null on a Linux with neither bsdtar nor unzip.
+ * The extractor this computer has. Null on Windows, whose `tar.exe` cannot
+ * write a name outside the system code page and reads a zip's unflagged
+ * UTF-8 names in it, and on a Linux with neither bsdtar nor unzip.
  */
 export async function findExtractor(
   platform: NodeJS.Platform = process.platform,
@@ -75,9 +75,7 @@ export async function findExtractor(
     return DITTO;
   }
   if (platform === "win32") {
-    return bsdtar(
-      path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe"),
-    );
+    return null;
   }
   const bsdtarAt = await onPath("bsdtar");
   if (bsdtarAt) {

@@ -226,7 +226,7 @@ describe("askStates", () => {
     expect(later?.away).toBeUndefined();
   });
 
-  it("lets what the person wrote since move past an open question, never a permission", () => {
+  it("lets what the person wrote since move past an open question", () => {
     const asked = StoreId.newMessageId();
     const question: AskRecord = {
       askedAt: at(0),
@@ -254,10 +254,12 @@ describe("askStates", () => {
     `);
   });
 
-  it("lets a message written after a page was handed over move it past", () => {
-    const page: AskRecord = {
+  it("lets a message written after a permission the chat asked move it past, not one a task or a command waits on", () => {
+    const card = (
+      askers: Extract<AskRecord, { kind: "permission" }>["askers"],
+    ): AskRecord => ({
       askedAt: at(2),
-      askers: [{ at: at(2), partId: StoreId.newPartId(), sessionId: own }],
+      askers,
       device: owner,
       id: "page",
       kind: "permission",
@@ -265,17 +267,31 @@ describe("askStates", () => {
       page: { title: "Recipes", url: "https://example.com/login" },
       stage: { is: "open" },
       target: "tab_1",
-    };
-    const live = (movedPast: Parameters<typeof askStates>[0]["movedPast"]) =>
-      askStates({ answers: [], asks: [page], movedPast, now: NOW })[0]?.live;
+    });
+    const chats = [{ at: at(2), sessionId: own }];
+    const live = (
+      movedPast: Parameters<typeof askStates>[0]["movedPast"],
+      ask = card(chats),
+    ) =>
+      askStates({
+        answers: [],
+        asks: [ask],
+        movedPast: { session: own, ...movedPast },
+        now: NOW,
+      })[0]?.live;
     const typed = StoreId.newMessageId();
+    const after = { typed, typedAt: at(3) };
     expect({
+      commandWaits: live(after, card([{ ...chats[0]!, waits: true }])),
       stoppedAfter: live({ stoppedAt: at(3) }),
-      typedAfter: live({ typed, typedAt: at(3) }),
+      taskAsked: live(after, card([{ at: at(2), sessionId: task }])),
+      typedAfter: live(after),
       typedBefore: live({ typed, typedAt: at(1) }),
     }).toMatchInlineSnapshot(`
       {
+        "commandWaits": true,
         "stoppedAfter": false,
+        "taskAsked": true,
         "typedAfter": false,
         "typedBefore": true,
       }

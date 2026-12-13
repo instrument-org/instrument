@@ -34,9 +34,9 @@ export interface AskState {
   away?: Taken;
   /**
    * Whether it still waits on the person: not closed, with someone left on
-   * it, and (a question or a sign-in) not moved past by what the person
-   * wrote or a Stop of theirs since it was asked, and (a question) not
-   * asked again past by a later turn.
+   * it, and (a question, a sign-in or a permission the chat asked) not
+   * moved past by what the person wrote or a Stop of theirs since it was
+   * asked, and (a question) not asked again past by a later turn.
    */
   live: boolean;
   /**
@@ -59,6 +59,8 @@ export interface AskState {
  * (messages are ordered by id), and when they last stopped the chat.
  */
 export interface MovedPast {
+  /** The chat's own session, whose messages these are. */
+  session?: StoreId.Session;
   stoppedAt?: Date;
   typed?: StoreId.Message;
   /** When the person wrote `typed`. */
@@ -73,7 +75,9 @@ export function movedPastOf(
   const typed = messages.findLast(
     (message) => message.role === "user" && isTypedByUser(message),
   );
+  const session = messages[0]?.metadata.sessionId;
   return {
+    ...(session && { session }),
     ...(stopped?.by === "person" && { stoppedAt: stopped.at }),
     ...(typed && { typed: typed.id, typedAt: typed.metadata.createdAt }),
   };
@@ -104,25 +108,24 @@ function isRepliedPast(ask: AskRecord, moved: MovedPast | undefined): boolean {
 
 /**
  * Whether the person moved past an open question, sign-in or pick card, or
- * a page handed over to them: wrote after its call (after it was asked, for
- * a page), or stopped since. Any other permission card, and a print card,
- * stays until it is answered.
+ * a permission card the chat itself asked: wrote after its call (after it
+ * was asked, for a permission), or stopped since. A permission card a task
+ * asked, or one a running command waits on, and a print card stay until
+ * they are answered.
  */
 function isMovedPast(ask: AskRecord, moved: MovedPast | undefined): boolean {
-  if (
-    (ask.kind === "permission" && ask.on !== "page") ||
-    ask.kind === "print" ||
-    ask.stage.is !== "open" ||
-    !moved
-  ) {
+  if (ask.kind === "print" || ask.stage.is !== "open" || !moved) {
     return false;
   }
   if (ask.kind === "permission") {
     return (
-      (moved.typedAt !== undefined &&
+      ask.askers.every(
+        (asker) => asker.sessionId === moved.session && !asker.waits,
+      ) &&
+      ((moved.typedAt !== undefined &&
         moved.typedAt.getTime() > ask.askedAt.getTime()) ||
-      (moved.stoppedAt !== undefined &&
-        moved.stoppedAt.getTime() >= ask.askedAt.getTime())
+        (moved.stoppedAt !== undefined &&
+          moved.stoppedAt.getTime() >= ask.askedAt.getTime()))
     );
   }
   return (

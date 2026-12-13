@@ -117,65 +117,73 @@ export function SkillList({
         placeholder="Search skills"
         value={query}
       />
-      {isLoading ? (
-        <p className="text-sm text-muted-foreground">
-          Finding installed skills…
-        </p>
-      ) : isSearching && groups.length === 0 ? (
-        <NoSearchResults
-          className="py-6"
-          onClear={() => {
-            setQuery("");
-          }}
-          words={deferredQuery}
-        />
-      ) : (
-        <div className="flex flex-col gap-9">
-          {isSearching ? null : notices}
-          {isSearching && !ownGroup ? null : (
-            <SettingsSection
-              actions={
-                skillsFolder !== undefined && ownGroup && !isSearching ? (
-                  <Button
-                    className="-mr-2"
-                    onClick={() => {
-                      void showInFolder(skillsFolder, { kind: "folder" });
-                    }}
-                    size="xs"
-                    variant="ghost-muted"
-                  >
-                    <ShowInFolderIcon kind="folder" />
-                    {showInFolderLabel()}
-                  </Button>
-                ) : null
-              }
-              count={ownGroup?.skills.length}
-              title="Your skills"
-            >
-              {ownGroup ? <SettingsCard>{rows(ownGroup)}</SettingsCard> : empty}
-            </SettingsSection>
-          )}
-          {otherGroups.map((group) => (
-            <SettingsSection
-              actions={
-                isProvidedSource(group.source) ? null : (
-                  <SkillFolders dirs={group.dirs} />
-                )
-              }
-              count={group.skills.length}
-              key={group.key}
-              title={groupLabel(group.source)}
-            >
-              <SettingsCard>{rows(group)}</SettingsCard>
-            </SettingsSection>
-          ))}
-          {!isSearching && builtIn ? (
-            <BuiltInSkills count={builtIn.skills.length}>
-              {rows(builtIn)}
-            </BuiltInSkills>
-          ) : null}
-        </div>
-      )}
+      {/* Skills that can't load aren't in the list, so a search for one
+        still shows why it isn't there. */}
+      <div className="flex flex-col gap-9">
+        {notices}
+        {isLoading ? (
+          <p className="text-sm text-muted-foreground">
+            Finding installed skills…
+          </p>
+        ) : isSearching && groups.length === 0 ? (
+          <NoSearchResults
+            className="py-6"
+            onClear={() => {
+              setQuery("");
+            }}
+            words={deferredQuery}
+          />
+        ) : (
+          <>
+            {isSearching && !ownGroup ? null : (
+              <SettingsSection
+                actions={
+                  skillsFolder !== undefined && ownGroup && !isSearching ? (
+                    <Button
+                      className="-mr-2"
+                      onClick={() => {
+                        void showInFolder(skillsFolder, { kind: "folder" });
+                      }}
+                      size="xs"
+                      variant="ghost-muted"
+                    >
+                      <ShowInFolderIcon kind="folder" />
+                      {showInFolderLabel()}
+                    </Button>
+                  ) : null
+                }
+                count={ownGroup?.skills.length}
+                title="Your skills"
+              >
+                {ownGroup ? (
+                  <SettingsCard>{rows(ownGroup)}</SettingsCard>
+                ) : (
+                  empty
+                )}
+              </SettingsSection>
+            )}
+            {otherGroups.map((group) => (
+              <SettingsSection
+                actions={
+                  isProvidedSource(group.source) ? null : (
+                    <SkillFolders dirs={group.dirs} />
+                  )
+                }
+                count={group.skills.length}
+                key={group.key}
+                title={groupLabel(group.source)}
+              >
+                <SettingsCard>{rows(group)}</SettingsCard>
+              </SettingsSection>
+            ))}
+            {!isSearching && builtIn ? (
+              <BuiltInSkills count={builtIn.skills.length}>
+                {rows(builtIn)}
+              </BuiltInSkills>
+            ) : null}
+          </>
+        )}
+      </div>
     </div>
   );
 }

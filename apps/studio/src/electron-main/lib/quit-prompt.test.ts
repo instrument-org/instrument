@@ -15,12 +15,12 @@ describe("quitPrompt", () => {
       [
         {
           "confirm": "Stop and Quit",
-          "detail": "Quitting stops what it's working on.",
+          "detail": "Quitting stops what it’s working on.",
           "message": "Stop 1 chat and quit?",
         },
         {
           "confirm": "Stop and Quit",
-          "detail": "Quitting stops what they're working on.",
+          "detail": "Quitting stops what they’re working on.",
           "message": "Stop 2 chats and quit?",
         },
       ]
@@ -47,7 +47,7 @@ describe("quitPrompt", () => {
         ],
       })?.detail,
     ).toMatchInlineSnapshot(`
-      "Quitting stops what it's working on.
+      "Quitting stops what it’s working on.
 
       Quitting also stops these commands, which are still running:
       Serving the comparison page
@@ -80,14 +80,14 @@ describe("quitPrompt", () => {
       [
         {
           "confirm": "Quit",
-          "detail": "3 scheduled chats won't run until you open Instrument again.",
+          "detail": "3 scheduled chats won’t run until you open Instrument again.",
           "message": "Quit Instrument?",
         },
         {
           "confirm": "Stop and Quit",
-          "detail": "Quitting stops what it's working on.
+          "detail": "Quitting stops what it’s working on.
 
-      1 scheduled chat won't run until you open Instrument again.",
+      1 scheduled chat won’t run until you open Instrument again.",
           "message": "Stop 1 chat and quit?",
         },
       ]

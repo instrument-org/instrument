@@ -3,6 +3,9 @@ import { fromPromise } from "xstate";
 
 import { quitMachine } from "./quit-machine";
 
+const appQuit = vi.hoisted(() => vi.fn());
+vi.mock("electron", () => ({ app: { quit: appQuit } }));
+
 const runningWork = () =>
   Promise.resolve({ agents: 0, dictating: false, jobs: 0 });
 
@@ -62,6 +65,48 @@ describe("requestQuitApproval", () => {
     ).resolves.toEqual([true, true]);
     await expect(quit.requestQuitApproval()).resolves.toBe(true);
     expect(approve).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a quit a person starts", () => {
+  let quit: Awaited<ReturnType<typeof loadQuit>>;
+
+  beforeEach(async () => {
+    quit = await loadQuit();
+    appQuit.mockClear();
+  });
+
+  // Only a person's quit counts the scheduled chats it stops; a restart or
+  // an update asks through the same prompt and brings them straight back.
+  it("is a person's quit while its prompt asks, and a quit the app starts is not", async () => {
+    const asked: boolean[] = [];
+    quit.startQuit(
+      quitMachine.provide({
+        actors: {
+          approve: fromPromise(() => {
+            asked.push(quit.isQuitByPerson());
+            return Promise.resolve(false);
+          }),
+        },
+      }),
+      { runningWork },
+    );
+    await quit.requestQuitByPerson();
+    await quit.requestQuitApproval();
+    expect(asked).toEqual([true, false]);
+    expect(quit.isQuitByPerson()).toBe(false);
+    expect(appQuit).not.toHaveBeenCalled();
+  });
+
+  it("quits once the prompt approves", async () => {
+    quit.startQuit(
+      quitMachine.provide({
+        actors: { approve: fromPromise(() => Promise.resolve(true)) },
+      }),
+      { runningWork },
+    );
+    await quit.requestQuitByPerson();
+    expect(appQuit).toHaveBeenCalledOnce();
   });
 });
 

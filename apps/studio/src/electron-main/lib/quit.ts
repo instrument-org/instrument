@@ -1,4 +1,5 @@
 import { isTrayUp } from "@/electron-main/tray/tray-up";
+import { app } from "electron";
 import { type Actor, createActor, waitFor } from "xstate";
 
 import { quitMachine } from "./quit-machine";
@@ -6,6 +7,7 @@ import { quitMachine } from "./quit-machine";
 let quit: Actor<typeof quitMachine> | null = null;
 let forcedInDev = false;
 let countRunningWork: (() => Promise<RunningWork>) | undefined;
+let byPerson = false;
 
 /** What quitting now would stop. */
 export type RunningWork = {
@@ -66,6 +68,38 @@ export async function requestQuitApproval(): Promise<boolean> {
   quit.send({ type: "approvalRequested" });
   const settled = await waitFor(quit, (state) => !state.matches("approving"));
   return settled.hasTag("approved");
+}
+
+/**
+ * Whether the quit being asked about is one a person started from a menu,
+ * its shortcut or the icon (`requestQuitByPerson`). Only that quit counts
+ * the scheduled chats it stops: one the app starts itself (a restart, an
+ * update, a workspace switch) brings them straight back, and an unattended
+ * one asks nothing.
+ */
+export function isQuitByPerson() {
+  return byPerson;
+}
+
+/**
+ * Quits as a person asked from a menu, its shortcut or the icon: asks
+ * first, counting the scheduled chats the quit stops, then quits once
+ * approved. A prompt already open is shared and stays the quit it was.
+ */
+export async function requestQuitByPerson() {
+  const asks = quit?.getSnapshot().matches("idle") === true;
+  if (asks) {
+    byPerson = true;
+  }
+  try {
+    if (await requestQuitApproval()) {
+      app.quit();
+    }
+  } finally {
+    if (asks) {
+      byPerson = false;
+    }
+  }
 }
 
 /**

@@ -1,6 +1,7 @@
 import { isSetupUp } from "@/electron-main/lib/setup-state";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
 import { runShortcutAheadOfPage } from "@/electron-main/menus/shortcuts";
+import { quitFromAppMenu } from "@/electron-main/tray/tray-up";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import {
   isDeveloperMode,
@@ -22,7 +23,6 @@ import {
   type WindowShortcutId,
 } from "@/shared/window-shortcuts";
 import {
-  app,
   BrowserWindow,
   type Input,
   type MenuItemConstructorOptions,
@@ -451,9 +451,7 @@ const GUEST_CHORDS: WindowChord[] = [
     : [
         {
           ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.quit),
-          run: () => {
-            app.quit();
-          },
+          run: quitFromAppMenu,
         },
       ]),
 ];

@@ -1,5 +1,5 @@
 import { logger } from "@/electron-main/lib/electron-logger";
-import { isQuitApproved, requestQuitApproval } from "@/electron-main/lib/quit";
+import { isQuitApproved, requestQuitByPerson } from "@/electron-main/lib/quit";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { countScheduledHere } from "@/electron-main/schedules/scheduled-here";
 import { getMachineState } from "@/electron-main/stores/machine/state";
@@ -58,7 +58,6 @@ import { trayHostPresent, watchTrayHost } from "./tray-host";
 import {
   isTrayUp,
   setAppMenuQuit,
-  setIconQuitStops,
   setTrayHostCheck,
   setTrayHostShowing,
   setTrayUp,
@@ -242,18 +241,9 @@ function buildMenu(summary: string, sections: TraySection[]): Menu {
     {
       click: () => {
         // A question the quit asks comes up in front, as it would from the
-        // app menu, and counts the scheduled chats it stops.
+        // app menu.
         comeForward();
-        setIconQuitStops(scheduledHere);
-        void requestQuitApproval()
-          .then((approved) => {
-            if (approved) {
-              app.quit();
-            }
-          })
-          .finally(() => {
-            setIconQuitStops(undefined);
-          });
+        void requestQuitByPerson();
       },
       label: `Quit ${APP_NAME}`,
     },
@@ -582,7 +572,7 @@ function openInstrument() {
  */
 function quitOrKeepRunning() {
   if (!isTrayUp()) {
-    app.quit();
+    void requestQuitByPerson();
     return;
   }
   // The one in front last, so it comes back on top.
@@ -631,9 +621,13 @@ export function startTray({
 }) {
   here = deviceId;
   reveal = revealChat;
-  if (IS_MAC) {
-    setAppMenuQuit(quitOrKeepRunning);
-  }
+  setAppMenuQuit(
+    IS_MAC
+      ? quitOrKeepRunning
+      : () => {
+          void requestQuitByPerson();
+        },
+  );
   const apply = () => {
     if (getMachinePreferences().get("keepRunning")) {
       showTray();

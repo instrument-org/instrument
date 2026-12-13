@@ -44,8 +44,8 @@ export function quitPrompt({
   if (chatCount > 0) {
     parts.push(
       chatCount === 1
-        ? "Quitting stops what it's working on."
-        : "Quitting stops what they're working on.",
+        ? "Quitting stops what it’s working on."
+        : "Quitting stops what they’re working on.",
     );
   }
   if (jobNames.length > 0) {
@@ -62,7 +62,7 @@ export function quitPrompt({
   }
   if (scheduledCount > 0) {
     parts.push(
-      `${scheduledCount.toString()} ${scheduledCount === 1 ? "scheduled chat" : "scheduled chats"} won't run until you open ${APP_NAME} again.`,
+      `${scheduledCount.toString()} ${scheduledCount === 1 ? "scheduled chat" : "scheduled chats"} won’t run until you open ${APP_NAME} again.`,
     );
   }
   return chatCount > 0

@@ -90,12 +90,15 @@ function appRows() {
           { isMac: IS_MAC },
         ),
       }),
-      // On a Mac it leaves the app running behind its menu bar icon while
-      // that is up (`quitFromAppMenu`). Electron names it Exit on Windows
-      // and Quit on Linux.
-      ...(IS_MAC
-        ? { click: quitFromAppMenu, label: `Quit ${app.getName()}` }
-        : { role: "quit" as const }),
+      // Asks first, and on a Mac leaves the app running behind its menu bar
+      // icon while that is up (`quitFromAppMenu`). Named as Electron's quit
+      // role names it: Exit on Windows, Quit on Linux.
+      click: quitFromAppMenu,
+      label: IS_MAC
+        ? `Quit ${app.getName()}`
+        : process.platform === "win32"
+          ? "Exit"
+          : "Quit",
     },
     settings: { ...shortcutMenuItem("settings"), ...menuSymbol("gear") },
     update: updateMenuItem(updateReady),

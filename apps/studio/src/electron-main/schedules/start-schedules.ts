@@ -20,11 +20,30 @@ import { createScopedLogger } from "../lib/electron-logger";
 import { getWorkspaceFeatures } from "../stores/workspace/preferences";
 import { listChatFromPhone } from "../windows/app-window";
 import { answerRunsUnderWay } from "./runs-under-way";
+import { countScheduledHere } from "./scheduled-here";
 import { createScheduler, type Scheduler } from "./scheduler";
 
 const log = createScopedLogger("schedules");
 
 let scheduler: Scheduler | undefined;
+let here: DeviceId | undefined;
+
+/**
+ * How many scheduled chats a quit stops: this computer's with a run still
+ * to come, while scheduled chats are switched on. None before they start,
+ * and none when the chats can't be read, so a count never holds up a quit.
+ */
+export async function scheduledChatsQuitStops(): Promise<number> {
+  if (here === undefined || !getWorkspaceFeatures().scheduled_chats) {
+    return 0;
+  }
+  try {
+    return countScheduledHere(await listChats(), here, Date.now());
+  } catch (error) {
+    log.warn("Could not count the scheduled chats a quit stops", error);
+    return 0;
+  }
+}
 
 /**
  * Starts running this computer's scheduled chats for as long as the app
@@ -41,6 +60,7 @@ export function startSchedules({
   revealChat: (id: ChatId) => void;
   workspaceRef: WorkspaceActorRef;
 }): void {
+  here = deviceId;
   const readSchedule = async (chatId: ChatId) => {
     const read = await chatSchedule(chatId);
     return (

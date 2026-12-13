@@ -4,6 +4,7 @@ import {
   pickedToSetUp,
   readyShownFirst,
   readyToSetUp,
+  setUpLineWords,
 } from "./ready-to-set-up";
 
 const entry = (slug: string) => ({ slug });
@@ -84,5 +85,45 @@ describe("pickedToSetUp", () => {
         toSetUp: ["notion", "slack", "gone", "gmail"],
       }).map(({ slug }) => slug),
     ).toEqual(["notion", "gmail"]);
+  });
+});
+
+describe("setUpLineWords", () => {
+  const service = (name: string, from: "browser" | "computer" | "setup") => ({
+    entry: { name },
+    from,
+  });
+  it.each([
+    {
+      ready: [service("Gmail", "setup"), service("Notion", "setup")],
+      words: "Finish setting up Gmail and Notion",
+    },
+    {
+      ready: [
+        service("Gmail", "setup"),
+        service("Slack", "computer"),
+        service("Linear", "browser"),
+      ],
+      words: "Finish setting up Gmail and 2 more",
+    },
+    {
+      ready: [
+        service("Slack", "computer"),
+        service("Figma", "computer"),
+        service("Linear", "browser"),
+      ],
+      words: "Set up Slack, Figma and 1 more app you use",
+    },
+    {
+      ready: [
+        service("Slack", "computer"),
+        service("Figma", "computer"),
+        service("Linear", "browser"),
+        service("Asana", "browser"),
+      ],
+      words: "Set up Slack, Figma and 2 more apps you use",
+    },
+  ])("$words", ({ ready, words }) => {
+    expect(setUpLineWords(ready)).toBe(words);
   });
 });

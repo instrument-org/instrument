@@ -98,3 +98,25 @@ export function pickedToSetUp<T extends { slug: string }>({
     return entry === undefined || isOwn ? [] : [entry];
   });
 }
+
+/**
+ * The words of the line under a new tab's box: the services picked in setup
+ * named first, up to two, and the rest counted; with none picked, the
+ * services found here named the same way, as apps the person uses.
+ */
+export function setUpLineWords(
+  ready: readonly ReadyService<{ name: string }>[],
+): string {
+  const picked = ready.filter((service) => service.from === "setup");
+  const named = (picked.length > 0 ? picked : ready)
+    .slice(0, 2)
+    .map((service) => service.entry.name);
+  const verb = picked.length > 0 ? "Finish setting up" : "Set up";
+  const more = ready.length - named.length;
+  if (more === 0) {
+    return `${verb} ${named.join(" and ")}`;
+  }
+  const found =
+    picked.length > 0 ? "" : more === 1 ? " app you use" : " apps you use";
+  return `${verb} ${named.join(", ")} and ${more} more${found}`;
+}

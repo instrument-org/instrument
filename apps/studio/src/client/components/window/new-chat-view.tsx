@@ -91,6 +91,7 @@ import {
   siteToComplete,
 } from "./new-tab-box";
 import { NewTabPageList } from "./new-tab-page-list";
+import { SetUpAppsLine } from "./set-up-apps-line";
 import { WindowContext } from "./context";
 import { useOpenPageTab } from "./open-page-tab";
 import { type PageRow } from "./page-rows";
@@ -1131,6 +1132,16 @@ export function NewChatView({
             onSwitch={switchTo}
             pages={offered}
             rows={rows}
+          />
+        )}
+        {/* With nothing typed, a quiet line about the apps left to set up,
+            where the list comes. */}
+        {isCentered && !pageOf && !isListed && words === "" && (
+          <SetUpAppsLine
+            className="absolute inset-x-3 top-full mt-2"
+            onOpen={() => {
+              windowTabs.visitHref(tabId, `${APPS_HREF}?show=ready`);
+            }}
           />
         )}
       </div>

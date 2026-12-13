@@ -5,8 +5,8 @@ import { AppIcon } from "@/client/components/window/app-icon";
 import {
   MEANING_MIN_LENGTH,
   useDirectory,
-  useOnThisMac,
 } from "@/client/components/window/apps-home";
+import { useOnThisMac } from "@/client/components/window/use-ready-to-set-up";
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import { useDecisionModelAvailable } from "@/client/hooks/use-decision";
 import { noResultsFor } from "@/client/lib/no-results";

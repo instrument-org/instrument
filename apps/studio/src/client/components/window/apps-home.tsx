@@ -33,12 +33,11 @@ import {
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import {
-  pickedToSetUp,
   type ReadyFrom,
   type ReadyService,
   readyShownFirst,
-  readyToSetUp,
 } from "@/client/components/window/ready-to-set-up";
+import { useReadyToSetUp } from "@/client/components/window/use-ready-to-set-up";
 import { useConnectOnPage } from "@/client/components/window/use-connect-from-directory";
 import { AppContextMenu } from "@/client/components/window/app-menu";
 import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
@@ -75,7 +74,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import {
   type ReactNode,
@@ -880,121 +879,6 @@ export function useDirectory() {
 
 /** No directory entries, one array while the directory is on its way. */
 const NO_ENTRIES: CatalogEntry[] = [];
-
-/**
- * The directory's services the person uses in the in-app browser and has not
- * set up, most recently used first; undefined until the browser has answered.
- */
-function useFromBrowser(
-  listed: CatalogEntry[],
-  mineOf: (entry: CatalogEntry) => App[],
-): CatalogEntry[] | undefined {
-  const used = useQuery(rpcClient.apps.fromBrowser.queryOptions());
-  if (used.isError) {
-    return [];
-  }
-  return used.data?.flatMap(({ slug }) => {
-    const entry = listed.find((candidate) => candidate.slug === slug);
-    return entry === undefined || mineOf(entry).length > 0 ? [] : [entry];
-  });
-}
-
-/**
- * The directory's services whose app for macOS is installed here and that
- * are not set up, most used first, each with that app's icon where it has
- * one; undefined until Launch Services has answered, empty off macOS.
- */
-export function useOnThisMac(
-  listed: CatalogEntry[],
-  mineOf: (entry: CatalogEntry) => App[],
-): { entry: CatalogEntry; icon: string | undefined }[] | undefined {
-  const installed = useQuery(
-    rpcClient.apps.onThisMac.queryOptions({
-      staleTime: Number.POSITIVE_INFINITY,
-    }),
-  );
-  if (installed.isError) {
-    return [];
-  }
-  return installed.data?.flatMap(({ icon, slug }) => {
-    const entry = listed.find((candidate) => candidate.slug === slug);
-    return entry === undefined || mineOf(entry).length > 0
-      ? []
-      : [{ entry, icon }];
-  });
-}
-
-/**
- * The services ready to set up (`readyToSetUp`): picked in setup, installed
- * on this computer or used in this browser, less the ones whose row the
- * person closed here. Closing one found here takes it off at once and tells
- * main, which keeps it away for good on this computer; closing one picked
- * in setup only takes it off the To set up list.
- */
-function useReadyToSetUp({
-  apps,
-  isRead,
-  listed,
-  mineOf,
-  toSetUp,
-}: {
-  apps: App[] | undefined;
-  /** The workspace's apps and the directory are both read. */
-  isRead: boolean;
-  listed: CatalogEntry[];
-  mineOf: (entry: CatalogEntry) => App[];
-  /** The To set up list, the services picked in setup. */
-  toSetUp: string[] | undefined;
-}) {
-  // Both are asked as the page opens, and the slower one (Launch Services
-  // and each app's icon) sets when the list shows.
-  const fromBrowser = useFromBrowser(listed, mineOf);
-  const onThisComputer = useOnThisMac(listed, mineOf);
-  const queryClient = useQueryClient();
-  const closedOptions = rpcClient.apps.readyToSetUpClosed.queryOptions();
-  const closed = useQuery(closedOptions).data;
-  const closeRow = useMutation(
-    rpcClient.apps.closeReadyToSetUp.mutationOptions(),
-  );
-  const dropPick = useMutation(rpcClient.apps.dropToSetUp.mutationOptions());
-  // An AI whose plan is connected is the person's already, as the side
-  // panel lists it (`useOwnApps`), so it is not offered here.
-  const plans = useConnectedPlans();
-  const isOwnPlan = ({ entry }: ReadyService<CatalogEntry>) => {
-    const plan = planOfApp(entry);
-    return plan !== undefined && plans?.[plan] === true;
-  };
-  const picked = pickedToSetUp({
-    apps: apps ?? [],
-    listed,
-    toSetUp: toSetUp ?? [],
-  });
-  return {
-    close: (service: string) => {
-      if (picked.some((entry) => entry.slug === service)) {
-        dropPick.mutate({ service });
-        return;
-      }
-      queryClient.setQueryData(closedOptions.queryKey, (was) => [
-        ...(was ?? []),
-        service,
-      ]);
-      closeRow.mutate({ service });
-    },
-    // Undefined until every place has answered, so the list shows once,
-    // whole, in its final order: no service already here or closed shows
-    // on its way out, and no row arrives after the rest.
-    ready:
-      !isRead ||
-      closed === undefined ||
-      fromBrowser === undefined ||
-      onThisComputer === undefined
-        ? undefined
-        : readyToSetUp({ closed, fromBrowser, onThisComputer, picked }).filter(
-            (service) => !isOwnPlan(service),
-          ),
-  };
-}
 
 /**
  * The band over the first page while no AI plan is connected: the AIs whose

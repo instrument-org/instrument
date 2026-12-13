@@ -308,7 +308,7 @@
       },
       {
         "file": "apps/studio/src/client/components/studio-modals/delete-project-modal.tsx",
-        "text": "Also delete its ${chats.length.toString()} chats"
+        "text": "Also delete its ${chats.length.toLocaleString(displayLocale)} chats"
       }
     ]
   },
@@ -804,30 +804,38 @@
   {
     "id": 51,
     "question": "How do I know if this Mac has caught up with my chats from my other computer?",
-    "answer": "Settings › Storage, the Sync section under Instrument folder. Its line says whether chats and settings on this computer are up to date with the workspace folder, or that it's downloading chats, syncing, or paused because the workspace folder isn't responding; under it are how many files are downloading or waiting to sync, the chats Not downloaded yet, and any that Couldn't sync, each with its error.",
+    "answer": "In Settings › Storage, the Instrument folder card shows Up to date, Syncing chats, or another status for a cloud-synced folder. Details shows chat progress, files downloading, changes waiting to send, and any chats that failed to sync with their errors.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
-        "text": "Chats and settings on this computer are up to date with the workspace folder."
+        "text": "title=\"Up to date\""
       },
       {
         "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
-        "text": "heading=\"Couldn’t sync\""
+        "text": "<SyncDetails name={name} sync={sync} />"
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
+        "text": "sync.failed.map"
       },
       {
         "file": "apps/studio/src/client/components/settings/storage-section.tsx",
-        "text": "<StorageSync />"
+        "text": "folder.cloudService && <FolderSync"
       }
     ]
   },
   {
     "id": 52,
     "question": "I set up Instrument on my new laptop and some of my older chats aren't showing. Where can I see which ones are still coming?",
-    "answer": "Settings › Storage › Sync lists them under Not downloaded yet (the first 20, then how many more), and each shows in the chat list once it's downloaded. While chats download, a toast in the corner says Downloading N chats… with Details, which opens Settings › Storage, then Chats downloaded when they're all here.",
+    "answer": "Settings › Storage shows the chat sync count on the cloud-synced Instrument folder card. Details shows how many have synced and lists any failures. While chats arrive, a toast can show Syncing chats with a Details button, then how many chats synced. Incoming chats appear in Chats once they arrive.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
-        "text": "heading=\"Not downloaded yet\""
+        "text": "title={`Syncing chats · ${done} of ${total}`}"
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/storage-sync.tsx",
+        "text": "sync.failed.map"
       },
       {
         "file": "apps/studio/src/client/components/window/chats-downloading-toast.tsx",
@@ -835,7 +843,11 @@
       },
       {
         "file": "apps/studio/src/client/components/window/chats-downloading-toast.tsx",
-        "text": "toast.success(\"Chats downloaded\""
+        "text": "openSettings({ tab: \"Storage\" })"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/chats-downloading-toast.tsx",
+        "text": "${lastTotal.current} chat"
       }
     ]
   }

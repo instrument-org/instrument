@@ -77,7 +77,8 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### L. "Is this page covered by a notice" is decided three ways
 
-- Status: open
+- Status: fixed (partly)
+- Note: `pageCoverOf` is the one rule, called by the panel and by a tab's press, and counts a page dialog and a hung page. Its load-error fact still comes from two trackers: the panel's own `failure` (a 4xx/5xx with an empty document) and the pool's `coveredLoads` (any status >= 400), which only sends more presses down the render path.
 - Where: `browser-panel.tsx` (`hasLoadError`), `pagesToSwap` with `isPageAsking`, `browser-pool.ts` (`coveredLoads`, `canShowInPlaceOf`)
 - What: neither tab-press decider knows a page dialog or a hung page, so pressing the tab of a page with an `alert()` waiting shows it bare until `settlePress`, taking presses meant for the card (plausible; frame count unconfirmed).
 

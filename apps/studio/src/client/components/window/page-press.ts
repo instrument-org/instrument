@@ -1,13 +1,19 @@
 import { type WindowTab } from "@/client/atoms/window";
-import { canShowInPlaceOf, showInPlaceOf } from "@/client/lib/browser-pool";
+import {
+  canShowInPlaceOf,
+  hasFailedLoad,
+  showInPlaceOf,
+} from "@/client/lib/browser-pool";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type BrowserTargetId,
   browserTargetOf,
 } from "@instrument-org/workspace/client";
-import { type QueryClient } from "@tanstack/react-query";
+import { type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { startTransition } from "react";
+
+import { type PageCover, pageCoverOf } from "./page-cover";
 
 /**
  * A press on a page tab puts the page up in the next frame, from the press
@@ -25,8 +31,8 @@ type PageTab = Extract<WindowTab, { kind: "page" }>;
 export type PressFacts = {
   /** The tab pressed. */
   arriving: undefined | WindowTab;
-  /** Whether the arriving page has a sheet over it (a sign-in, a certificate, a screen to share); undefined when that is not known. */
-  isAsking: boolean | undefined;
+  /** What covers the arriving page (`pageCoverOf`), "none" for nothing; undefined when that is not known. */
+  cover: "none" | PageCover | undefined;
   /** Whether the window is waiting beneath a tab being carried off, which shows no page. */
   isBeneath: boolean;
   /** Whether the arriving page is viewed as a device, at a size of its own. */
@@ -41,13 +47,13 @@ export type PressFacts = {
  * The two pages a press swaps ahead of the render, when it is a press from
  * one page tab to another on the side the window's page stage is in, and the
  * render would show the arriving page bare over its panel's slot: not a file's page
- * (which brings its own tray or editor), not one under a sheet, not one
- * viewed as a device. What the pool alone knows (asleep, gone, covered by a
- * load error, shown elsewhere) `canShowInPlaceOf` says.
+ * (which brings its own tray or editor), not one a notice covers, not one
+ * viewed as a device. What the pool alone knows (asleep, gone, shown
+ * elsewhere) `canShowInPlaceOf` says.
  */
 export function pagesToSwap({
   arriving,
-  isAsking,
+  cover,
   isBeneath,
   isEmulated,
   isSideUp,
@@ -57,7 +63,7 @@ export function pagesToSwap({
     !isSideUp ||
     isBeneath ||
     isEmulated ||
-    isAsking !== false ||
+    cover !== "none" ||
     arriving?.kind !== "page" ||
     leaving?.kind !== "page" ||
     arriving.id === leaving.id ||
@@ -70,29 +76,51 @@ export function pagesToSwap({
 }
 
 /**
- * Whether a page has a sheet over it, from the lists the page's panel reads,
- * as they stand in the cache; undefined while one has never been read.
+ * What covers a page (`pageCoverOf`), from the lists the page's panel reads
+ * as they stand in the cache and the pool's word on its last load; undefined
+ * while a list has never been read.
  */
-export function isPageAsking(
+export function pageCoverNow(
   queries: QueryClient,
   targetId: BrowserTargetId,
-): boolean | undefined {
-  const lists = [
-    queries.getQueryData<{ targetId: BrowserTargetId }[]>(
-      rpcClient.browser.live.signIns.experimental_liveOptions().queryKey,
-    ),
-    queries.getQueryData<{ targetId: BrowserTargetId }[]>(
-      rpcClient.browser.live.certificateRequests.experimental_liveOptions()
-        .queryKey,
-    ),
-    queries.getQueryData<{ targetId: BrowserTargetId }[]>(
-      rpcClient.browser.live.screenShares.experimental_liveOptions().queryKey,
-    ),
-  ];
-  if (lists.some((list) => list === undefined)) {
+): "none" | PageCover | undefined {
+  const named = (queryKey: QueryKey) =>
+    queries
+      .getQueryData<{ targetId: BrowserTargetId }[]>(queryKey)
+      ?.some((each) => each.targetId === targetId);
+  const signIns = named(
+    rpcClient.browser.live.signIns.experimental_liveOptions().queryKey,
+  );
+  const certificates = named(
+    rpcClient.browser.live.certificateRequests.experimental_liveOptions()
+      .queryKey,
+  );
+  const shares = named(
+    rpcClient.browser.live.screenShares.experimental_liveOptions().queryKey,
+  );
+  const dialog = named(
+    rpcClient.browser.live.pageDialogs.experimental_liveOptions().queryKey,
+  );
+  const hangs = queries.getQueryData<BrowserTargetId[]>(
+    rpcClient.browser.live.pageHangs.experimental_liveOptions().queryKey,
+  );
+  if (
+    signIns === undefined ||
+    certificates === undefined ||
+    shares === undefined ||
+    dialog === undefined ||
+    hangs === undefined
+  ) {
     return undefined;
   }
-  return lists.some((list) => list?.some((each) => each.targetId === targetId));
+  return (
+    pageCoverOf({
+      dialog,
+      hang: hangs.includes(targetId),
+      isAsking: signIns || certificates || shares,
+      loadError: hasFailedLoad(targetId),
+    }) ?? "none"
+  );
 }
 
 /** A tab drawn chosen in its strip ahead of the render, with the tab its side drew up when it was pressed. */

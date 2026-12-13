@@ -1956,6 +1956,12 @@ function reportRasterBudget() {
  */
 const coveredLoads = new WeakSet<EventTarget>();
 
+/** Whether a guest's last main-frame load failed or arrived as an HTTP error (`coveredLoads`), for `pageCoverOf`. */
+export function hasFailedLoad(targetId: BrowserTargetId): boolean {
+  const pooled = pool.get(targetId);
+  return pooled !== undefined && coveredLoads.has(pooled.webview);
+}
+
 function followLoadFailures(signal: AbortSignal) {
   const options = { capture: true, signal };
   document.addEventListener(
@@ -2072,7 +2078,7 @@ let pressed:
  * Whether `arriving` can stand over the slot `leaving` is shown in, exactly
  * as that slot shows a page, before the render that will put it there: it
  * is awake and painted with a page of its own, no slot already asks for it,
- * no notice covers it, and `leaving` stands in the window's own layer, cut
+ * and `leaving` stands in the window's own layer, cut
  * by nothing around its slot and unscaled. Anything else waits for the render.
  */
 export function canShowInPlaceOf(
@@ -2093,7 +2099,6 @@ export function canShowInPlaceOf(
     !coming?.handle ||
     coming.asleep ||
     coming.blankStart ||
-    coveredLoads.has(coming.webview) ||
     slotClaims.has(arriving)
   ) {
     return false;

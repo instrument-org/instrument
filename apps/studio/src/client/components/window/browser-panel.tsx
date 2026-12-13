@@ -87,6 +87,10 @@ import {
 } from "@/client/lib/failed-load-copy";
 import { segmentsOf } from "@/client/components/window/host-path";
 import { useTabsAtom } from "@/client/components/window/window-tabs";
+import {
+  type PageCover,
+  pageCoverOf,
+} from "@/client/components/window/page-cover";
 import { type TypedPath } from "@/client/lib/typed-path";
 import { fileHref } from "@/shared/computer-href";
 import { APP_NAME, displayHostPath } from "@instrument-org/shared";
@@ -318,12 +322,15 @@ export function BrowserPanel({
     // page dialog portals onto the body a layer above the page, so the page
     // stays in view under it, except in a floating host, which draws the
     // dialog in place.
-    hasLoadError:
-      Boolean(loadError) ||
-      asking ||
-      (pageDialog !== null && layer !== undefined) ||
-      pageHang ||
-      (layer !== undefined && blankPage),
+    hasLoadError: isParkedUnder(
+      pageCoverOf({
+        dialog: pageDialog !== null,
+        hang: pageHang,
+        isAsking: asking,
+        loadError: loadError !== null,
+      }),
+      { blankPage, isFloating: layer !== undefined },
+    ),
     isVisible,
     layer,
     layoutWidth,
@@ -1325,4 +1332,19 @@ function LoadErrorNotice({
       </div>
     </div>
   );
+}
+
+/**
+ * Whether the panel parks its page under what covers it (`pageCoverOf`):
+ * every cover but a page dialog outside a floating host, and a blank page
+ * in one (see the panel's `useBrowserSlot`).
+ */
+function isParkedUnder(
+  cover: PageCover | undefined,
+  { blankPage, isFloating }: { blankPage: boolean; isFloating: boolean },
+): boolean {
+  if (cover === "dialog") {
+    return isFloating;
+  }
+  return cover !== undefined || (isFloating && blankPage);
 }

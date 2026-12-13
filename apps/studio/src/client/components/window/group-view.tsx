@@ -53,7 +53,7 @@ import {
 import { type PageChromeSlots, withAgentLayoutWidth } from "./browser-tabs";
 import {
   type ChosenAhead,
-  isPageAsking,
+  pageCoverNow,
   pagesToSwap,
   pressedAhead,
   selectPressedTab,
@@ -1423,7 +1423,7 @@ const SideCard = memo(function SideCard({
         },
         swap: pagesToSwap({
           arriving,
-          isAsking: isPageAsking(queries, target),
+          cover: pageCoverNow(queries, target),
           isBeneath: store.get(tabCarryViewAtom).kind === "beneath",
           isEmulated: store.get(emulatedDevicesAtom)[target] !== undefined,
           isSideUp: isOnScreen && placement.holdsStage(placedAs),

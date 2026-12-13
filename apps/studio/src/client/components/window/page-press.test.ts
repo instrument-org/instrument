@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  isPageAsking,
+  pageCoverNow,
   pagesToSwap,
   pressedAhead,
   type PressFacts,
@@ -13,11 +13,13 @@ import {
 
 const pool = vi.hoisted(() => ({
   canShow: true,
+  hasFailedLoad: false,
   isShown: true,
   onSettled: undefined as ((isSwitched: boolean) => void) | undefined,
 }));
 vi.mock("@/client/lib/browser-pool", () => ({
   canShowInPlaceOf: () => pool.canShow,
+  hasFailedLoad: () => pool.hasFailedLoad,
   showInPlaceOf: (
     _arriving: string,
     _leaving: string,
@@ -37,6 +39,8 @@ vi.mock("@/client/rpc/client", () => {
       browser: {
         live: {
           certificateRequests: live("certificateRequests"),
+          pageDialogs: live("pageDialogs"),
+          pageHangs: live("pageHangs"),
           screenShares: live("screenShares"),
           signIns: live("signIns"),
         },
@@ -56,7 +60,7 @@ const arriving = page("https://example.com/");
 const leaving = page("https://example.org/");
 const swapping: PressFacts = {
   arriving,
-  isAsking: false,
+  cover: "none",
   isBeneath: false,
   isEmulated: false,
   isSideUp: true,
@@ -78,8 +82,11 @@ describe("pagesToSwap", () => {
       case: "the pressed page is viewed as a device",
       facts: { isEmulated: true },
     },
-    { case: "a sheet is over the pressed page", facts: { isAsking: true } },
-    { case: "the sheets are not known yet", facts: { isAsking: undefined } },
+    { case: "a notice covers the pressed page", facts: { cover: "dialog" } },
+    {
+      case: "what covers the pressed page is not known yet",
+      facts: { cover: undefined },
+    },
     {
       case: "the pressed tab is no page",
       facts: {
@@ -106,9 +113,16 @@ describe("pagesToSwap", () => {
   });
 });
 
-describe("isPageAsking", () => {
+describe("pageCoverNow", () => {
   const target = browserTargetOf(arriving.id);
   const other = browserTargetOf(leaving.id);
+  const none = {
+    certificateRequests: [],
+    pageDialogs: [],
+    pageHangs: [],
+    screenShares: [],
+    signIns: [],
+  };
   const cached = (lists: Readonly<Record<string, readonly unknown[]>>) => {
     const queries = new QueryClient();
     for (const [name, list] of Object.entries(lists)) {
@@ -117,27 +131,44 @@ describe("isPageAsking", () => {
     return queries;
   };
 
+  beforeEach(() => {
+    pool.hasFailedLoad = false;
+  });
+
   it.each<{
     case: string;
-    expected: boolean | undefined;
-    lists: Record<string, { targetId: string }[]>;
+    expected: ReturnType<typeof pageCoverNow>;
+    hasFailedLoad?: boolean;
+    lists: Record<string, unknown[]>;
   }>([
     {
       case: "a sign-in waits on it",
-      expected: true,
-      lists: {
-        certificateRequests: [],
-        screenShares: [],
-        signIns: [{ targetId: target }],
-      },
+      expected: "asking",
+      lists: { ...none, signIns: [{ targetId: target }] },
+    },
+    {
+      case: "its own alert waits on it",
+      expected: "dialog",
+      lists: { ...none, pageDialogs: [{ targetId: target }] },
+    },
+    {
+      case: "it stopped answering",
+      expected: "hang",
+      lists: { ...none, pageHangs: [target] },
+    },
+    {
+      case: "its load failed",
+      expected: "loadError",
+      hasFailedLoad: true,
+      lists: none,
     },
     {
       case: "only another page asks",
-      expected: false,
+      expected: "none",
       lists: {
+        ...none,
         certificateRequests: [{ targetId: other }],
-        screenShares: [],
-        signIns: [],
+        pageHangs: [other],
       },
     },
     {
@@ -145,8 +176,9 @@ describe("isPageAsking", () => {
       expected: undefined,
       lists: { certificateRequests: [], signIns: [] },
     },
-  ])("says $expected when $case", ({ expected, lists }) => {
-    expect(isPageAsking(cached(lists), target)).toBe(expected);
+  ])("says $expected when $case", ({ expected, hasFailedLoad, lists }) => {
+    pool.hasFailedLoad = hasFailedLoad ?? false;
+    expect(pageCoverNow(cached(lists), target)).toBe(expected);
   });
 });
 
@@ -173,7 +205,12 @@ describe("selectPressedTab", () => {
   beforeEach(() => {
     selected = false;
     marks.length = 0;
-    Object.assign(pool, { canShow: true, isShown: true, onSettled: undefined });
+    Object.assign(pool, {
+      canShow: true,
+      hasFailedLoad: false,
+      isShown: true,
+      onSettled: undefined,
+    });
   });
 
   it("draws the pressed tab chosen with its page up, and leaves a switch that held to the strip", () => {

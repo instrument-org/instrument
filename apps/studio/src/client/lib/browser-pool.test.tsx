@@ -13,6 +13,7 @@ import {
 
 import {
   canShowInPlaceOf,
+  hasFailedLoad,
   getAttachedTargetsSnapshot,
   getGuest,
   initBrowserPool,
@@ -1066,20 +1067,6 @@ describe("a page put up on a tab's press", () => {
         setPaintHost(target, popOut);
       },
     },
-    {
-      case: "the pressed page's load failed",
-      setUp: () => {
-        element()?.dispatchEvent(
-          Object.assign(new Event("did-fail-load"), {
-            errorCode: -105,
-            isMainFrame: true,
-          }),
-        );
-      },
-      tearDown: () => {
-        element()?.dispatchEvent(new Event("did-start-loading"));
-      },
-    },
   ])("leaves it to the render when $case", ({ setUp, tearDown }) => {
     setUp();
     expect(press()).toBe(false);
@@ -1087,5 +1074,18 @@ describe("a page put up on a tab's press", () => {
     tearDown?.();
     showOverSlot(behind, inlineBounds, leavingSlot);
     expect(canShowInPlaceOf(target, behind)).toBe(true);
+  });
+
+  it("says a page's load failed until it loads again", () => {
+    expect(hasFailedLoad(target)).toBe(false);
+    element()?.dispatchEvent(
+      Object.assign(new Event("did-fail-load"), {
+        errorCode: -105,
+        isMainFrame: true,
+      }),
+    );
+    expect(hasFailedLoad(target)).toBe(true);
+    element()?.dispatchEvent(new Event("did-start-loading"));
+    expect(hasFailedLoad(target)).toBe(false);
   });
 });

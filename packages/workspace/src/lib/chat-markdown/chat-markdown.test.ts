@@ -649,3 +649,37 @@ it("writes the notes the chat shows for what a turn changed", () => {
     ]
   `);
 });
+
+it("says a command the app closed on while it waited to run as an administrator may have run", () => {
+  const answered = foldChat([
+    log(DEVICE_A, [
+      header(0, { device: DEVICE_A, id: chatSession }),
+      messageRecord(1, userMessage(chatSession, messageId(1), at(0))),
+      partRecord(
+        2,
+        textPart(chatSession, messageId(1), partId(0), "Set the clock.", at(0)),
+      ),
+      partRecord(
+        3,
+        SessionMessagePart.coerce({
+          data: {
+            answer: "allowed",
+            kind: "admin",
+            run: { is: "unknown" },
+            target: "systemsetup -settimezone UTC",
+          },
+          metadata: {
+            createdAt: at(100),
+            id: partId(1),
+            messageId: messageId(1),
+            sessionId: chatSession,
+          },
+          type: "data-permissionAnswer",
+        }),
+      ),
+    ]),
+  ]);
+  expect(render(answered)).toContain(
+    "Interrupted while running as administrator: systemsetup -settimezone UTC",
+  );
+});

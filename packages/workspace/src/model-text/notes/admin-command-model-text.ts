@@ -1,5 +1,6 @@
 import { APP_NAME } from "@instrument-org/shared";
 
+import { adminOutcome } from "../../lib/admin-outcome";
 import { ABOVE_REPLY_BOX } from "../../lib/screen-words";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { systemNote } from "./system-note";
@@ -52,24 +53,24 @@ export const ADMIN_RAN_BY_HAND = `The user says they ran this command themselves
 export function adminAnswerText(
   data: SessionMessageDataPart.PermissionAnswerDataPart,
 ): string {
-  const { run } = data;
-  if (data.answer === "without-admin") {
-    return ADMIN_WITHOUT;
-  }
-  if (data.answer === "ran-by-hand") {
-    return ADMIN_RAN_BY_HAND;
-  }
-  if (data.answer === "declined" || run?.is === "canceled") {
-    return ADMIN_NOT_ALLOWED;
-  }
-  switch (run?.is) {
+  const outcome = adminOutcome(data);
+  switch (outcome.is) {
+    case "without-admin": {
+      return ADMIN_WITHOUT;
+    }
+    case "by-hand": {
+      return ADMIN_RAN_BY_HAND;
+    }
+    case "not-allowed": {
+      return ADMIN_NOT_ALLOWED;
+    }
     case "ran": {
-      return `Ran as administrator. Exit code ${run.exitCode}.${run.output === "" ? "" : `\n${run.output}`}`;
+      return `Ran as administrator. Exit code ${outcome.exitCode}.${outcome.output === "" ? "" : `\n${outcome.output}`}`;
     }
     case "failed": {
-      return `The user allowed this command, but the system couldn't run it as an administrator: ${run.message}`;
+      return `The user allowed this command, but the system couldn't run it as an administrator: ${outcome.message}`;
     }
-    default: {
+    case "unknown": {
       return "The app closed while this command waited to run as an administrator, so whether it ran is unknown. Check before asking to run it again.";
     }
   }

@@ -22,6 +22,7 @@ export {
   SKILLS_FOLDER_NAME,
   TOOL_EXPLANATION_PARAM_NAME,
 } from "./constants";
+export { adminOutcome, type AdminOutcome } from "./lib/admin-outcome";
 export { appEventModelNote } from "./model-text/notes/app-event-model-text";
 export {
   askedOnCard,

@@ -1,3 +1,4 @@
+import { adminOutcome } from "../admin-outcome";
 import { bookmarkChangeLines } from "../bookmark-change-lines";
 import { APP_NAME, chatAddressOf } from "@instrument-org/shared";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
@@ -398,16 +399,27 @@ const DATA_BLOCKS: {
         ? `You skipped what Instrument waited for on ${site}.`
         : `You finished on ${site}.`;
     }
-    if (
-      kind === "admin" &&
-      answer !== "ran-by-hand" &&
-      answer !== "without-admin"
-    ) {
-      return answer === "declined" || part.data.run?.is === "canceled"
-        ? `Not allowed: ${target}`
-        : part.data.run?.is === "ran"
-          ? `Ran as administrator: ${target}`
-          : `Couldn't run as administrator: ${target}`;
+    if (kind === "admin") {
+      switch (adminOutcome(part.data).is) {
+        case "by-hand": {
+          return `You ran: ${target}`;
+        }
+        case "without-admin": {
+          return `Not run as administrator: ${target}`;
+        }
+        case "not-allowed": {
+          return `Not allowed: ${target}`;
+        }
+        case "ran": {
+          return `Ran as administrator: ${target}`;
+        }
+        case "failed": {
+          return `Couldn't run as administrator: ${target}`;
+        }
+        case "unknown": {
+          return `Interrupted while running as administrator: ${target}`;
+        }
+      }
     }
     switch (answer) {
       case "allowed": {
@@ -419,12 +431,10 @@ const DATA_BLOCKS: {
       case "declined": {
         return `You said no to ${target}.`;
       }
-      // A command to run as an administrator's own answers.
-      case "ran-by-hand": {
-        return `You ran: ${target}`;
-      }
+      // Only a command to run as an administrator is answered these ways.
+      case "ran-by-hand":
       case "without-admin": {
-        return `Not run as administrator: ${target}`;
+        return undefined;
       }
     }
   },

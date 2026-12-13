@@ -124,7 +124,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### T. `permissionAnswer`'s optional fields each belong to one kind, decoded three times
 
-- Status: open
+- Status: fixed
 - Where: [message-data-part.ts:1641](/packages/workspace/src/schemas/session/message-data-part.ts#L1641), `permission-answer-model-text.ts`, `permission-asks.tsx:1401`, `chat-markdown.ts:320`
 - What: an allowed admin command interrupted by quit (`run.is: "unknown"`) reads "Interrupted while running as administrator" in the app, "unknown whether it ran" to the agent, and "Couldn't run as administrator" in the export. A reader-side discriminated union over the same bytes must still accept every shape older builds wrote (`old-part-shapes.json`).
 

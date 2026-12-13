@@ -8,6 +8,8 @@ import { isInside, segmentsOf } from "@/client/components/window/host-path";
 import { agentNamedTab } from "@/client/components/window/hosted-page";
 import { toast } from "@/client/lib/toast";
 import {
+  adminOutcome,
+  type AdminOutcome,
   askTargetName,
   type ChatId,
   placeLine,
@@ -30,6 +32,7 @@ import { WindowContext } from "@/client/components/window/context";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
 import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { cn, currentOs, osConventions } from "@/client/lib/utils";
+import { type Icon } from "@phosphor-icons/react";
 import { ArrowBendUpRightIcon } from "@phosphor-icons/react/ArrowBendUpRight";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
@@ -1468,6 +1471,19 @@ export function PermissionAnswerNote({
   );
 }
 
+/** The row's words and mark for each way a command run as an administrator ended. */
+const ADMIN_OUTCOME_ROWS = {
+  "by-hand": { Icon: TerminalWindowIcon, lead: "You ran" },
+  failed: { Icon: ShieldWarningIcon, lead: "Couldn’t run as administrator" },
+  "not-allowed": { Icon: ShieldSlashIcon, lead: "Not allowed" },
+  ran: { Icon: ShieldCheckIcon, lead: "Ran as administrator" },
+  unknown: {
+    Icon: ShieldWarningIcon,
+    lead: "Interrupted while running as administrator",
+  },
+  "without-admin": { Icon: ShieldSlashIcon, lead: "Not run as administrator" },
+} satisfies Record<AdminOutcome["is"], { Icon: Icon; lead: string }>;
+
 /**
  * How a command run as an administrator went, as the row the chat woke on:
  * what happened and the command, opening to the command and what it
@@ -1479,28 +1495,8 @@ function AdminAnswerNote({
   data: SessionMessageDataPart.PermissionAnswerDataPart;
 }) {
   const [open, setOpen] = useState(false);
-  const { run } = data;
-  const notAllowed = data.answer === "declined" || run?.is === "canceled";
-  const lead =
-    data.answer === "ran-by-hand"
-      ? "You ran"
-      : data.answer === "without-admin"
-        ? "Not run as administrator"
-        : notAllowed
-          ? "Not allowed"
-          : run?.is === "ran"
-            ? "Ran as administrator"
-            : run?.is === "failed"
-              ? "Couldn’t run as administrator"
-              : "Interrupted while running as administrator";
-  const Icon =
-    data.answer === "ran-by-hand"
-      ? TerminalWindowIcon
-      : notAllowed || data.answer === "without-admin"
-        ? ShieldSlashIcon
-        : run?.is === "ran"
-          ? ShieldCheckIcon
-          : ShieldWarningIcon;
+  const outcome = adminOutcome(data);
+  const { Icon, lead } = ADMIN_OUTCOME_ROWS[outcome.is];
   return (
     <div className="min-w-0">
       <button
@@ -1529,19 +1525,19 @@ function AdminAnswerNote({
       {open ? (
         <div className="mt-1 mb-2 ml-7 rounded-xl bg-muted/50 px-3 py-2">
           <BashCommandPreview command={data.target} />
-          {run?.is === "ran" && run.output !== "" ? (
+          {outcome.is === "ran" && outcome.output !== "" ? (
             <pre className="mt-2 max-h-60 overflow-auto scroll-fade-y font-mono text-[12.5px] leading-5 break-all whitespace-pre-wrap text-foreground/80">
-              {run.output}
+              {outcome.output}
             </pre>
           ) : null}
-          {run?.is === "ran" && run.exitCode !== 0 ? (
+          {outcome.is === "ran" && outcome.exitCode !== 0 ? (
             <p className="mt-2 text-[13px] text-muted-foreground">
-              {`Exit code ${run.exitCode}`}
+              {`Exit code ${outcome.exitCode}`}
             </p>
           ) : null}
-          {run?.is === "failed" ? (
+          {outcome.is === "failed" ? (
             <p className="mt-2 text-[13px] text-muted-foreground">
-              {run.message}
+              {outcome.message}
             </p>
           ) : null}
         </div>

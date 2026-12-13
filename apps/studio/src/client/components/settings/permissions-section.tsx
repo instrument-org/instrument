@@ -282,7 +282,7 @@ export function PermissionsSection() {
   return (
     <SettingsPageBody>
       <SettingsPageHead title="Permissions">
-        {`${APP_NAME} asks in a chat the first time it needs a folder, an app or your location. You can change any answer here.`}
+        {`${APP_NAME} asks before using a folder or app for the first time. You can change what’s allowed here.`}
       </SettingsPageHead>
       {view.sandboxOff === "windows" ? (
         <Alert role="note" variant="note">

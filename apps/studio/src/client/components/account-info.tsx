@@ -1,15 +1,18 @@
 import { openLogin } from "@/client/atoms/login-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
-import { AIProviderIcon } from "@/client/components/ai-provider-icon";
+import { BrandMark } from "@/client/components/brand-mark";
+import { ConnectButton } from "@/client/components/connect-button";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { LogOutButton } from "@/client/components/log-out-button";
-import { Button } from "@/client/components/ui/button";
+import { InstrumentSignInCheck } from "@/client/components/studio-modals/instrument-log-in";
 import { Card } from "@/client/components/ui/card";
 import { Skeleton } from "@/client/components/ui/skeleton";
+import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { useLiveUser } from "@/client/hooks/use-live-user";
 import { rpcClient } from "@/client/rpc/client";
-import { APP_NAME, OUR_MODELS } from "@instrument-org/shared";
+import { APP_NAME } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { ContactErrorAlert } from "./contact-error-alert";
 import { UserInfoCard } from "./user-info-card";
@@ -27,8 +30,29 @@ export function AccountInfo() {
     input: { staleTime: 0 },
   });
 
+  // A Google sign-in that went through from the card, until its account is
+  // read: the card it started from is gone by then, so the check sits here.
+  const [signedIn, setSignedIn] = useState<ConnectResult>();
+
   return (
     <div className="space-y-3">
+      {signedIn && (
+        <InstrumentSignInCheck
+          onFinish={() => {
+            setSignedIn(undefined);
+          }}
+          onNext={(next) => {
+            setSignedIn(undefined);
+            openLogin(
+              { after: { next, result: signedIn }, instrumentOnly: true },
+              () => {
+                openSettings({ tab: "Account" });
+              },
+            );
+          }}
+          result={signedIn}
+        />
+      )}
       {user?.id ? (
         <UserInfoCard />
       ) : (
@@ -70,26 +94,27 @@ export function AccountInfo() {
                 )}
               </>
             ) : (
-              <div className="flex flex-col items-center gap-3 px-2 py-6 text-center">
-                <AIProviderIcon
-                  className="size-9"
-                  colored
-                  type={OUR_MODELS.providerType}
-                />
-                <p className="text-base font-medium">Log in to {APP_NAME}</p>
-                <p className="max-w-96 text-sm text-pretty text-muted-foreground">
-                  Your plan, usage and billing show up here once you log in.
+              <div className="flex flex-col items-center px-4 py-10 text-center">
+                <BrandMark className="size-16 drop-shadow-md" />
+                <p className="mt-6 font-serif text-2xl font-medium">
+                  Log in to {APP_NAME}
                 </p>
-                <Button
-                  onClick={() => {
-                    openLogin({ instrumentOnly: true }, () => {
-                      openSettings({ tab: "Account" });
-                    });
-                  }}
-                  variant="brand"
-                >
-                  Log in
-                </Button>
+                <p className="mt-1.5 max-w-88 text-sm text-pretty text-muted-foreground">
+                  A free account adds web search, dictation and image generation
+                  to any AI you use.
+                </p>
+                <div className="mt-7">
+                  <ConnectButton
+                    className="h-10 px-5 text-base text-foreground"
+                    onResult={(result) => {
+                      if (result.outcome.kind === "ready") {
+                        setSignedIn(result);
+                      }
+                    }}
+                    provider="instrument"
+                    variant="outline"
+                  />
+                </div>
               </div>
             )}
           </div>

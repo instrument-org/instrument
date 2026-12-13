@@ -537,7 +537,9 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     expect(await screen.findByText("Log in to Instrument")).toBeDefined();
-    expect(screen.getByRole("button", { name: "Log in" })).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    ).toBeDefined();
     expect(screen.queryByText("Plan")).toBeNull();
   });
 

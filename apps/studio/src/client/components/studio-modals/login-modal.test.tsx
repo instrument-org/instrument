@@ -32,7 +32,9 @@ vi.mock("@/client/components/studio-modals/add-provider-sheet", () => ({
 }));
 
 vi.mock("@/client/components/studio-modals/instrument-log-in", () => ({
-  AfterInstrumentSignIn: () => null,
+  AfterInstrumentSignIn: ({ next }: { next: { kind: string } }) => (
+    <p>after: {next.kind}</p>
+  ),
   InstrumentLogInPage: () => null,
   InstrumentSignInCheck: () => null,
   useHasOwnAI: () => false,
@@ -69,5 +71,21 @@ describe("LoginModal", () => {
 
     expect(first).not.toHaveBeenCalled();
     expect(second).not.toHaveBeenCalled();
+  });
+
+  it("opens on the page a sign-in made outside the dialog goes on to", () => {
+    renderWithDefaultStore(<LoginModal />);
+
+    act(() => {
+      openLogin({
+        after: {
+          next: { kind: "plans", status: undefined },
+          result: { outcome: { kind: "ready" } },
+        },
+        instrumentOnly: true,
+      });
+    });
+
+    expect(screen.getByText("after: plans")).toBeDefined();
   });
 });

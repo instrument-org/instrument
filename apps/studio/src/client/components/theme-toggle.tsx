@@ -1,81 +1,44 @@
 import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { useTheme } from "@/client/components/theme-provider";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/client/components/ui/select";
 import { MoonIcon } from "@phosphor-icons/react/Moon";
 import { SunIcon } from "@phosphor-icons/react/Sun";
+import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
 
-export function ThemeToggle() {
+const THEMES = [
+  { icon: SunIcon, name: "Light", value: "light" },
+  { icon: MoonIcon, name: "Dark", value: "dark" },
+  { icon: SystemThemeIcon, name: "System", value: "system" },
+] as const;
+
+/**
+ * The theme as three choices side by side, the one in use raised: there are
+ * only three, so none is behind a menu. The arrow keys move between them.
+ */
+export function ThemeSegments() {
   const { setTheme, theme } = useTheme();
-
-  const getThemeIcon = () => {
-    switch (theme) {
-      case "dark": {
-        return <MoonIcon className="size-4" />;
-      }
-      case "light": {
-        return <SunIcon className="size-4" />;
-      }
-      case "system": {
-        return <SystemThemeIcon className="size-4" />;
-      }
-      default: {
-        return <SunIcon className="size-4" />;
-      }
-    }
-  };
-
-  const getThemeName = () => {
-    switch (theme) {
-      case "dark": {
-        return "Dark";
-      }
-      case "light": {
-        return "Light";
-      }
-      case "system": {
-        return "System";
-      }
-      default: {
-        return "Light";
-      }
-    }
-  };
-
   return (
-    <Select
+    <RadioGroupPrimitive.Root
+      aria-label="Theme"
+      className="inline-flex h-8 shrink-0 items-center rounded-lg bg-foreground/6 p-0.5 text-sm"
       onValueChange={(value) => {
-        if (value === "light" || value === "dark" || value === "system") {
-          setTheme(value);
+        const picked = THEMES.find((option) => option.value === value);
+        if (picked) {
+          setTheme(picked.value);
         }
       }}
+      orientation="horizontal"
       value={theme}
     >
-      <SelectTrigger
-        aria-label="Theme"
-        className="bg-card bg-none dark:bg-gray-700"
-      >
-        {getThemeIcon()}
-        {getThemeName()}
-      </SelectTrigger>
-      <SelectContent align="end" position="popper">
-        <SelectItem value="light">
-          <SunIcon className="size-4" />
-          Light
-        </SelectItem>
-        <SelectItem value="dark">
-          <MoonIcon className="size-4" />
-          Dark
-        </SelectItem>
-        <SelectItem value="system">
-          <SystemThemeIcon className="size-4" />
-          System
-        </SelectItem>
-      </SelectContent>
-    </Select>
+      {THEMES.map(({ icon: Icon, name, value }) => (
+        <RadioGroupPrimitive.Item
+          className="flex h-7 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground outline-none hover:text-foreground focus-visible:outline-[3px] focus-visible:outline-ring/50 focus-visible:[outline-style:solid] data-[state=checked]:bg-card data-[state=checked]:font-medium data-[state=checked]:text-foreground data-[state=checked]:shadow-xs dark:data-[state=checked]:bg-white/12"
+          key={value}
+          value={value}
+        >
+          <Icon className="size-3.5" />
+          {name}
+        </RadioGroupPrimitive.Item>
+      ))}
+    </RadioGroupPrimitive.Root>
   );
 }

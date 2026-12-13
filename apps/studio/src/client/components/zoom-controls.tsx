@@ -237,8 +237,11 @@ function NestedZoomLevelMenu({
  * directly, for a settings row or, at `size="menu"`, a menu's Zoom row.
  */
 export function ZoomStepper({
+  className,
   size = "default",
 }: {
+  /** The stepper's own box, where a page sets its height by the controls beside it. */
+  className?: string;
   size?: "default" | "menu";
 }) {
   const [zoom, setZoom] = useAtom(zoomAtom);
@@ -247,6 +250,7 @@ export function ZoomStepper({
     <ZoomStepperControl
       canZoomIn={zoom < ZOOM_MAX}
       canZoomOut={zoom > ZOOM_MIN}
+      className={className}
       onZoomIn={() => {
         setZoom((z) =>
           steppedZoom({

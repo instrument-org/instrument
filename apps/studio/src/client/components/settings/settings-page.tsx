@@ -6,7 +6,6 @@ import { ActivitySection } from "@/client/components/settings/activity-section";
 import { AppsSection } from "@/client/components/settings/apps-section";
 import { DeveloperSection } from "@/client/components/settings/developer-section";
 import { AboutSection } from "@/client/components/settings/about-section";
-import { DictationSection } from "@/client/components/settings/dictation-section";
 import { GeneralSection } from "@/client/components/settings/general-section";
 import { MemorySection } from "@/client/components/settings/memory-section";
 import { PermissionsSection } from "@/client/components/settings/permissions-section";
@@ -652,9 +651,6 @@ function SettingsSectionBody({ tab }: { tab: SettingsTab }) {
     }
     case "Account": {
       return <AccountSection />;
-    }
-    case "Dictation": {
-      return <DictationSection />;
     }
     case "Activity": {
       return <ActivitySection />;

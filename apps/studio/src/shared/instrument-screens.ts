@@ -111,7 +111,6 @@ export function helpPageOf(pathname: string): HelpPage | undefined {
  */
 export const SETTINGS_SECTIONS = {
   general: "General",
-  dictation: "Dictation",
   account: "Account",
   providers: "AI providers",
   apps: "Apps",

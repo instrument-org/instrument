@@ -13,7 +13,7 @@ export function useSettingsTabGroups(): SettingsTabGroup[] {
   const isDeveloperMode = useDeveloperMode();
 
   return [
-    { tabs: ["General", "Dictation", "Account"] },
+    { tabs: ["General", "Account"] },
     { label: "AI", tabs: ["Providers", "Apps", "Memory", "Skills"] },
     { label: "Data & privacy", tabs: ["Permissions", "Activity", "Storage"] },
     { tabs: ["About", ...(isDeveloperMode ? (["Developer"] as const) : [])] },

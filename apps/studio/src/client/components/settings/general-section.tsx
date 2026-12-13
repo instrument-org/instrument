@@ -1,9 +1,17 @@
+import { DictationSettings } from "@/client/components/settings/dictation-settings";
 import { settingAnchor } from "@/client/components/settings/settings-index";
-import { ThemeToggle } from "@/client/components/theme-toggle";
+import {
+  SettingsCard,
+  SettingsPageBody,
+  SettingsPageHead,
+  SettingsRow,
+  SettingsRowIcon,
+  SettingsSection,
+  SettingsSwitchRow,
+} from "@/client/components/settings/settings-layout";
+import { ThemeSegments } from "@/client/components/theme-toggle";
 import { Button } from "@/client/components/ui/button";
 import { Switch } from "@/client/components/ui/switch";
-import { DeveloperModeBadge } from "@/client/components/tool-part/developer-mode-badge";
-import { Card } from "@/client/components/ui/card";
 import { Label } from "@/client/components/ui/label";
 import {
   Select,
@@ -13,7 +21,7 @@ import {
 } from "@/client/components/ui/select";
 import { StateArrival } from "@/client/components/state-arrival";
 import { ZoomStepper } from "@/client/components/zoom-controls";
-import { cn, osConventions } from "@/client/lib/utils";
+import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { BellSimpleIcon } from "@phosphor-icons/react/BellSimple";
@@ -23,80 +31,38 @@ import {
   SearchEngineIdSchema,
 } from "@/shared/search-engines";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect } from "react";
+import { useEffect } from "react";
 import { toast } from "@/client/lib/toast";
-
-export function SettingsSection({
-  children,
-  developerOnly,
-  title,
-}: {
-  children: ReactNode;
-  developerOnly?: boolean;
-  title: string;
-}) {
-  return (
-    <div className="space-y-3">
-      <h3
-        className={cn(
-          "flex items-center gap-2 text-sm font-medium text-muted-foreground",
-          developerOnly && "text-dev-700 dark:text-dev-300",
-        )}
-      >
-        {title}
-        {developerOnly && <DeveloperModeBadge />}
-      </h3>
-      {children}
-    </div>
-  );
-}
 
 export function GeneralSection() {
   return (
-    <div className="space-y-4">
-      <h3 className="text-base font-semibold">General</h3>
-      <InterfaceAndTheme />
+    <SettingsPageBody>
+      <SettingsPageHead title="General" />
+      <SettingsSection title="Appearance">
+        <SettingsCard>
+          <SettingsRow title="Theme" {...settingAnchor("theme")}>
+            <ThemeSegments />
+          </SettingsRow>
+          <SettingsRow
+            description="Scales the app. Websites keep their own zoom."
+            title="Zoom"
+            {...settingAnchor("zoom")}
+          >
+            <ZoomStepper className="h-8 shadow-xs" />
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
       <BrowserSearch />
       <Notifications />
       <SettingsSection title="Chats">
-        <NextMessageSuggestions />
+        <SettingsCard>
+          <NextMessageSuggestions />
+        </SettingsCard>
       </SettingsSection>
-    </div>
-  );
-}
-
-function InterfaceAndTheme() {
-  return (
-    <SettingsSection title="Interface">
-      <Card className="p-4">
-        <div className="space-y-5">
-          <div
-            className="flex items-center justify-between"
-            {...settingAnchor("theme")}
-          >
-            <div className="space-y-0.5">
-              <Label htmlFor="theme-toggle">Theme</Label>
-              <p className="text-xs text-muted-foreground">
-                Choose your preferred color scheme.
-              </p>
-            </div>
-            <ThemeToggle />
-          </div>
-          <div
-            className="flex items-center justify-between"
-            {...settingAnchor("zoom")}
-          >
-            <div className="space-y-0.5">
-              <Label>Zoom</Label>
-              <p className="text-xs text-muted-foreground">
-                Scale the app. Websites have their own zoom.
-              </p>
-            </div>
-            <ZoomStepper />
-          </div>
-        </div>
-      </Card>
-    </SettingsSection>
+      <SettingsSection title="Dictation">
+        <DictationSettings />
+      </SettingsSection>
+    </SettingsPageBody>
   );
 }
 
@@ -125,66 +91,48 @@ function BrowserSearch() {
   const engine = preferences?.searchEngine ?? DEFAULT_SEARCH_ENGINE;
   return (
     <SettingsSection title="Browser">
-      <Card className="p-4">
-        <div className="space-y-5">
-          <div
-            className="flex items-center justify-between gap-4"
-            {...settingAnchor("search-engine")}
+      <SettingsCard>
+        <SettingsRow
+          description="Used when you search from the address bar."
+          title={<Label htmlFor="search-engine">Search engine</Label>}
+          {...settingAnchor("search-engine")}
+        >
+          <Select
+            disabled={setSearchEngine.isPending}
+            onValueChange={(value) => {
+              const picked = SearchEngineIdSchema.safeParse(value);
+              if (picked.success) {
+                setSearchEngine.mutate({ engine: picked.data });
+              }
+            }}
+            value={engine}
           >
-            <div className="space-y-0.5">
-              <Label htmlFor="search-engine">Search engine</Label>
-              <p className="text-xs text-muted-foreground">
-                Words you type in the address field are searched here.
-              </p>
-            </div>
-            <Select
-              disabled={setSearchEngine.isPending}
-              onValueChange={(value) => {
-                const picked = SearchEngineIdSchema.safeParse(value);
-                if (picked.success) {
-                  setSearchEngine.mutate({ engine: picked.data });
-                }
-              }}
-              value={engine}
-            >
-              <SelectTrigger
-                className="bg-card bg-none dark:bg-gray-700"
-                id="search-engine"
-              >
-                {SEARCH_ENGINES[engine].name}
-              </SelectTrigger>
-              <SelectContent align="end" position="popper">
-                {SearchEngineIdSchema.options.map((id) => (
-                  <SelectItem key={id} value={id}>
-                    {SEARCH_ENGINES[id].name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div
-            className="flex items-center justify-between gap-4"
-            {...settingAnchor("suggest-searches")}
-          >
-            <div className="space-y-0.5">
-              <Label htmlFor="suggest-searches">Suggest searches</Label>
-              <p className="text-xs text-muted-foreground">
-                What you type in the address field goes to{" "}
-                {SEARCH_ENGINES[engine].name} as you type, so it can suggest
-                searches.
-              </p>
-            </div>
-            <Switch
-              checked={preferences?.suggestSearches !== false}
-              disabled={setSuggestSearches.isPending}
-              id="suggest-searches"
-              onCheckedChange={(enabled) => {
-                setSuggestSearches.mutate({ enabled });
-              }}
-            />
-          </div>
-        </div>
-      </Card>
+            <SelectTrigger id="search-engine" size="sm">
+              {SEARCH_ENGINES[engine].name}
+            </SelectTrigger>
+            <SelectContent align="end" position="popper">
+              {SearchEngineIdSchema.options.map((id) => (
+                <SelectItem key={id} value={id}>
+                  {SEARCH_ENGINES[id].name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingsRow>
+        <SettingsSwitchRow
+          description={`What you type in the address bar is sent to ${SEARCH_ENGINES[engine].name} as you type.`}
+          title="Suggest searches"
+          {...settingAnchor("suggest-searches")}
+        >
+          <Switch
+            checked={preferences?.suggestSearches !== false}
+            disabled={setSuggestSearches.isPending}
+            onCheckedChange={(enabled) => {
+              setSuggestSearches.mutate({ enabled });
+            }}
+          />
+        </SettingsSwitchRow>
+      </SettingsCard>
     </SettingsSection>
   );
 }
@@ -216,29 +164,19 @@ function NextMessageSuggestions() {
     }),
   );
   return (
-    <Card className="p-4">
-      <label
-        className="flex items-center justify-between gap-4"
-        {...settingAnchor("suggest-next-message")}
-      >
-        <span className="space-y-0.5">
-          <span className="block text-sm font-medium">
-            Suggest a next message
-          </span>
-          <span className="block text-xs text-muted-foreground">
-            After each reply, {APP_NAME} suggests what you might say next. It
-            adds a little to your AI usage.
-          </span>
-        </span>
-        <Switch
-          checked={preferences?.suggestNextMessage !== false}
-          disabled={setSuggestNextMessage.isPending}
-          onCheckedChange={(enabled) => {
-            setSuggestNextMessage.mutate({ enabled });
-          }}
-        />
-      </label>
-    </Card>
+    <SettingsSwitchRow
+      description="Suggestions show after each reply and add a little to your AI usage."
+      title="Suggest a next message"
+      {...settingAnchor("suggest-next-message")}
+    >
+      <Switch
+        checked={preferences?.suggestNextMessage !== false}
+        disabled={setSuggestNextMessage.isPending}
+        onCheckedChange={(enabled) => {
+          setSuggestNextMessage.mutate({ enabled });
+        }}
+      />
+    </SettingsSwitchRow>
   );
 }
 
@@ -349,82 +287,70 @@ function Notifications() {
   // Which of the two the section shows, so it settles in when macOS changes
   // its answer while someone is in System Settings.
   const arrival = status === undefined ? undefined : (gate ?? "allowed");
-  if (gate !== undefined) {
-    return (
-      <SettingsSection title="Notifications">
-        <StateArrival state={arrival}>
-          <NotificationsPermission
-            isPending={requestPermission.isPending}
-            onAllow={() => {
-              requestPermission.mutate(undefined);
-            }}
-            onOpenSettings={() => {
-              openNotificationSettingsMutation.mutate(undefined);
-            }}
-            state={gate}
-          />
-        </StateArrival>
-        <AppIconAlerts />
-      </SettingsSection>
-    );
-  }
-
   return (
     <SettingsSection title="Notifications">
-      <StateArrival state={arrival}>
-        <Card className="p-4">
-          <div
-            className="flex items-start justify-between gap-4"
-            {...settingAnchor("notifications")}
-          >
-            <div className="space-y-1">
-              <Label htmlFor="agent-completion-notifications">
-                Notify when tasks finish
-              </Label>
-              <p className="text-xs text-muted-foreground">
-                Show a desktop notification when a task finishes.
-              </p>
-              <Button
-                className="h-auto p-0 text-xs font-normal text-foreground"
-                disabled={sendTestNotificationMutation.isPending}
-                onClick={handleSendTest}
-                variant="link"
-              >
-                Send a test notification
-              </Button>
-            </div>
-            <Select
-              disabled={setAgentCompletionNotificationsMutation.isPending}
-              onValueChange={(value) => {
-                const option = NOTIFICATION_MODES.find(
-                  (o) => o.value === value,
-                );
-                if (option) {
-                  setAgentCompletionNotificationsMutation.mutate({
-                    mode: option.value,
-                  });
-                }
-              }}
-              value={mode}
+      <SettingsCard>
+        <StateArrival ring={false} state={arrival}>
+          {gate === undefined ? (
+            <SettingsRow
+              description={
+                <Button
+                  className="h-auto p-0 text-[13px] font-medium text-foreground underline decoration-foreground/25 underline-offset-2"
+                  disabled={sendTestNotificationMutation.isPending}
+                  onClick={handleSendTest}
+                  variant="link"
+                >
+                  Send a test notification
+                </Button>
+              }
+              title={
+                <Label htmlFor="agent-completion-notifications">
+                  Notify when tasks finish
+                </Label>
+              }
+              {...settingAnchor("notifications")}
             >
-              <SelectTrigger
-                className="bg-card bg-none dark:bg-gray-700"
-                id="agent-completion-notifications"
+              <Select
+                disabled={setAgentCompletionNotificationsMutation.isPending}
+                onValueChange={(value) => {
+                  const option = NOTIFICATION_MODES.find(
+                    (o) => o.value === value,
+                  );
+                  if (option) {
+                    setAgentCompletionNotificationsMutation.mutate({
+                      mode: option.value,
+                    });
+                  }
+                }}
+                value={mode}
               >
-                {triggerLabel}
-              </SelectTrigger>
-              <SelectContent align="end" position="popper">
-                {NOTIFICATION_MODES.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.menuLabel}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </Card>
-      </StateArrival>
-      <AppIconAlerts />
+                <SelectTrigger id="agent-completion-notifications" size="sm">
+                  {triggerLabel}
+                </SelectTrigger>
+                <SelectContent align="end" position="popper">
+                  {NOTIFICATION_MODES.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.menuLabel}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </SettingsRow>
+          ) : (
+            <NotificationsPermission
+              isPending={requestPermission.isPending}
+              onAllow={() => {
+                requestPermission.mutate(undefined);
+              }}
+              onOpenSettings={() => {
+                openNotificationSettingsMutation.mutate(undefined);
+              }}
+              state={gate}
+            />
+          )}
+        </StateArrival>
+        <AppIconAlerts />
+      </SettingsCard>
     </SettingsSection>
   );
 }
@@ -449,19 +375,12 @@ function AppIconAlerts() {
   );
   const { appIconAlert, appIconBadge } = osConventions();
   return (
-    <Card className="gap-5 p-4">
-      <label
-        className="flex items-center justify-between gap-4"
+    <>
+      <SettingsSwitchRow
+        description={appIconAlert}
+        title="Alert when a chat needs you"
         {...settingAnchor("app-icon-alert")}
       >
-        <span className="space-y-0.5">
-          <span className="block text-sm font-medium">
-            Alert when a chat needs you
-          </span>
-          <span className="block text-xs text-muted-foreground">
-            {appIconAlert}
-          </span>
-        </span>
         <Switch
           checked={preferences?.appIconBounce !== false}
           disabled={setAppIconBounce.isPending}
@@ -469,20 +388,13 @@ function AppIconAlerts() {
             setAppIconBounce.mutate({ enabled });
           }}
         />
-      </label>
+      </SettingsSwitchRow>
       {appIconBadge !== null && (
-        <label
-          className="flex items-center justify-between gap-4"
+        <SettingsSwitchRow
+          description={appIconBadge}
+          title="Badge the app icon"
           {...settingAnchor("app-icon-badge")}
         >
-          <span className="space-y-0.5">
-            <span className="block text-sm font-medium">
-              Badge the app icon
-            </span>
-            <span className="block text-xs text-muted-foreground">
-              {appIconBadge}
-            </span>
-          </span>
           <Switch
             checked={preferences?.appIconBadge !== false}
             disabled={setAppIconBadge.isPending}
@@ -490,9 +402,9 @@ function AppIconAlerts() {
               setAppIconBadge.mutate({ enabled });
             }}
           />
-        </label>
+        </SettingsSwitchRow>
       )}
-    </Card>
+    </>
   );
 }
 
@@ -519,29 +431,24 @@ function NotificationsPermission({
     quiet: "Banners are off in System Settings, so nothing shows on screen.",
   }[state];
   return (
-    <Card className="p-4">
-      <div
-        className="flex items-center gap-3.5"
-        {...settingAnchor("notifications")}
+    <SettingsRow
+      description={detail}
+      lead={
+        <SettingsRowIcon>
+          <BellSimpleIcon />
+        </SettingsRowIcon>
+      }
+      title="Notify when tasks finish"
+      {...settingAnchor("notifications")}
+    >
+      <Button
+        disabled={isPending}
+        onClick={state === "not-asked" ? onAllow : onOpenSettings}
+        size="sm"
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-brand-600 text-white">
-          <BellSimpleIcon className="size-5" weight="fill" />
-        </span>
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-sm font-medium">Notify when tasks finish</p>
-          <p className="text-xs text-muted-foreground">{detail}</p>
-        </div>
-        <Button
-          className="shrink-0 rounded-full px-5"
-          disabled={isPending}
-          onClick={state === "not-asked" ? onAllow : onOpenSettings}
-          size="sm"
-          variant={state === "not-asked" ? "brand" : "outline"}
-        >
-          {state === "not-asked" ? "Allow" : "Open System Settings"}
-        </Button>
-      </div>
-    </Card>
+        {state === "not-asked" ? "Allow" : "Open System Settings"}
+      </Button>
+    </SettingsRow>
   );
 }
 // oxlint-enable studio/no-os-words

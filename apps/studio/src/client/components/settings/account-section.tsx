@@ -1,6 +1,6 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { AccountInfo } from "@/client/components/account-info";
-import { SettingsSection } from "@/client/components/settings/general-section";
+import { SettingsSection } from "@/client/components/settings/settings-layout";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { StateArrival } from "@/client/components/state-arrival";
 import { UsageMeter } from "@/client/components/settings/usage-meter";

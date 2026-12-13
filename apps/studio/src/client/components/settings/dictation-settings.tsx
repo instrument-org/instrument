@@ -1,6 +1,11 @@
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { Button } from "@/client/components/ui/button";
-import { Card } from "@/client/components/ui/card";
+import {
+  SettingsCard,
+  SettingsRow,
+  SettingsRowIcon,
+  SettingsSwitchRow,
+} from "@/client/components/settings/settings-layout";
 import { Label } from "@/client/components/ui/label";
 import {
   Select,
@@ -83,6 +88,7 @@ export function DictationSettings() {
       : undefined;
   return (
     <StateArrival
+      className="rounded-xl"
       state={status === undefined ? undefined : (gate ?? "allowed")}
     >
       {gate ? (
@@ -149,109 +155,89 @@ function DictationChoices() {
     "Auto-detect";
 
   return (
-    <Card className="p-4">
-      <div className="space-y-5">
-        <div
-          className="flex items-start justify-between gap-4"
-          {...settingAnchor("dictation-microphone")}
+    <SettingsCard>
+      <SettingsRow
+        description={
+          resolved.missing && chosen
+            ? `“${microphoneName(chosen.label)}” isn’t connected, so dictation uses the system default for now.`
+            : undefined
+        }
+        title={<Label htmlFor="dictation-microphone">Microphone</Label>}
+        {...settingAnchor("dictation-microphone")}
+      >
+        <Select
+          disabled={setMicrophone.isPending}
+          onValueChange={(value) => {
+            const input = inputs.find((item) => item.deviceId === value);
+            setMicrophone.mutate({ microphone: input });
+          }}
+          value={microphoneValue}
         >
-          <div className="min-w-0 space-y-0.5">
-            <Label htmlFor="dictation-microphone">Microphone</Label>
-            <p className="text-xs text-muted-foreground">
-              {resolved.missing && chosen
-                ? `“${microphoneName(chosen.label)}” isn’t connected, so dictation uses the system default for now.`
-                : "Pick the microphone you dictate into."}
-            </p>
-          </div>
-          <Select
-            disabled={setMicrophone.isPending}
-            onValueChange={(value) => {
-              const input = inputs.find((item) => item.deviceId === value);
-              setMicrophone.mutate({ microphone: input });
-            }}
-            value={microphoneValue}
+          <SelectTrigger
+            className="max-w-56 min-w-0"
+            id="dictation-microphone"
+            size="sm"
           >
-            <SelectTrigger
-              className="max-w-56 min-w-0 bg-card bg-none dark:bg-gray-700"
-              id="dictation-microphone"
-            >
-              <span className="truncate">{microphoneLabel}</span>
-            </SelectTrigger>
-            <SelectContent align="end" position="popper">
-              <SelectItem value={SYSTEM_DEFAULT}>System default</SelectItem>
-              {inputs.map((input) => (
-                <SelectItem key={input.deviceId} value={input.deviceId}>
-                  {names.get(input.deviceId) || "Microphone"}
-                </SelectItem>
-              ))}
-              {chosen && resolved.missing && (
-                <SelectItem disabled value={chosen.deviceId}>
-                  {microphoneName(chosen.label)} (not connected)
-                </SelectItem>
-              )}
-            </SelectContent>
-          </Select>
-        </div>
+            <span className="truncate">{microphoneLabel}</span>
+          </SelectTrigger>
+          <SelectContent align="end" position="popper">
+            <SelectItem value={SYSTEM_DEFAULT}>System default</SelectItem>
+            {inputs.map((input) => (
+              <SelectItem key={input.deviceId} value={input.deviceId}>
+                {names.get(input.deviceId) || "Microphone"}
+              </SelectItem>
+            ))}
+            {chosen && resolved.missing && (
+              <SelectItem disabled value={chosen.deviceId}>
+                {microphoneName(chosen.label)} (not connected)
+              </SelectItem>
+            )}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
 
-        <div
-          className="flex items-start justify-between gap-4"
-          {...settingAnchor("dictation-language")}
+      <SettingsRow
+        description="Auto-detect works out the language as you speak."
+        title={<Label htmlFor="dictation-language">Language</Label>}
+        {...settingAnchor("dictation-language")}
+      >
+        <Select
+          disabled={setLanguage.isPending}
+          onValueChange={(value) => {
+            const picked = DictationLanguageSchema.safeParse(value);
+            setLanguage.mutate({
+              language: picked.success ? picked.data : undefined,
+            });
+          }}
+          value={language ?? AUTO_DETECT}
         >
-          <div className="min-w-0 space-y-0.5">
-            <Label htmlFor="dictation-language">Language</Label>
-            <p className="text-xs text-muted-foreground">
-              {APP_NAME} can work out which language you’re speaking, or you can
-              pick one.
-            </p>
-          </div>
-          <Select
-            disabled={setLanguage.isPending}
-            onValueChange={(value) => {
-              const picked = DictationLanguageSchema.safeParse(value);
-              setLanguage.mutate({
-                language: picked.success ? picked.data : undefined,
-              });
-            }}
-            value={language ?? AUTO_DETECT}
-          >
-            <SelectTrigger
-              className="bg-card bg-none dark:bg-gray-700"
-              id="dictation-language"
-            >
-              {languageLabel}
-            </SelectTrigger>
-            <SelectContent align="end" position="popper">
-              <SelectItem value={AUTO_DETECT}>Auto-detect</SelectItem>
-              {DICTATION_LANGUAGES.map((option) => (
-                <SelectItem key={option.code} value={option.code}>
-                  {option.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+          <SelectTrigger id="dictation-language" size="sm">
+            {languageLabel}
+          </SelectTrigger>
+          <SelectContent align="end" position="popper">
+            <SelectItem value={AUTO_DETECT}>Auto-detect</SelectItem>
+            {DICTATION_LANGUAGES.map((option) => (
+              <SelectItem key={option.code} value={option.code}>
+                {option.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
 
-        <div
-          className="flex items-start justify-between gap-4"
-          {...settingAnchor("dictation-sounds")}
-        >
-          <div className="min-w-0 space-y-0.5">
-            <Label htmlFor="dictation-sounds">Sounds</Label>
-            <p className="text-xs text-muted-foreground">
-              Play a sound when dictation starts and stops.
-            </p>
-          </div>
-          <Switch
-            checked={preferences?.dictationSounds ?? true}
-            disabled={setSounds.isPending}
-            id="dictation-sounds"
-            onCheckedChange={(on) => {
-              setSounds.mutate({ on });
-            }}
-          />
-        </div>
-      </div>
-    </Card>
+      <SettingsSwitchRow
+        title="Start and stop sounds"
+        {...settingAnchor("dictation-sounds")}
+      >
+        <Switch
+          checked={preferences?.dictationSounds ?? true}
+          disabled={setSounds.isPending}
+          onCheckedChange={(on) => {
+            setSounds.mutate({ on });
+          }}
+        />
+      </SettingsSwitchRow>
+    </SettingsCard>
   );
 }
 
@@ -294,13 +280,11 @@ function MicrophoneAccessCard({
   }[state];
   const openSettingsButton = (
     <Button
-      className="shrink-0 rounded-full px-5"
       disabled={openSettings.isPending}
       onClick={() => {
         openSettings.mutate(undefined);
       }}
       size="sm"
-      variant="outline"
     >
       {mac
         ? // oxlint-disable-next-line studio/no-os-words -- only on macOS
@@ -309,37 +293,33 @@ function MicrophoneAccessCard({
     </Button>
   );
   return (
-    <Card className="p-4">
-      <div
-        className="flex items-center gap-3.5"
+    <SettingsCard>
+      <SettingsRow
+        description={detail}
+        lead={
+          <SettingsRowIcon>
+            <MicrophoneIcon />
+          </SettingsRowIcon>
+        }
+        title="Microphone access"
         {...settingAnchor("microphone-access")}
       >
-        <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-brand-600 text-white">
-          <MicrophoneIcon className="size-5" weight="fill" />
-        </span>
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-sm font-medium">Microphone access</p>
-          <p className="text-xs text-muted-foreground">{detail}</p>
-        </div>
         {state === "not-determined" && (
           <Button
-            className="shrink-0 rounded-full px-5"
             disabled={request.isPending}
             onClick={() => {
               request.mutate(undefined);
             }}
             size="sm"
-            variant="brand"
           >
             Allow
           </Button>
         )}
         {state === "denied" && openSettingsButton}
         {state === "reopen" && (
-          <div className="flex shrink-0 items-center gap-2">
+          <>
             {openSettingsButton}
             <Button
-              className="shrink-0 rounded-full px-5"
               disabled={reopen.isPending}
               onClick={() => {
                 reopen.mutate(undefined);
@@ -349,9 +329,9 @@ function MicrophoneAccessCard({
             >
               Reopen
             </Button>
-          </div>
+          </>
         )}
-      </div>
-    </Card>
+      </SettingsRow>
+    </SettingsCard>
   );
 }

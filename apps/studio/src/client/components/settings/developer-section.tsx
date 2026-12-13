@@ -1,6 +1,6 @@
 import { featuresAtom } from "@/client/atoms/features";
 import { DebugSection } from "@/client/components/settings/debug-section";
-import { SettingsSection } from "@/client/components/settings/general-section";
+import { SettingsSection } from "@/client/components/settings/settings-layout";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { Button } from "@/client/components/ui/button";
 import { Card } from "@/client/components/ui/card";

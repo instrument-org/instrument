@@ -629,7 +629,7 @@ export function NewChatView({
     litRow !== undefined &&
     switchKeyed?.key === boxRowKey(litRow) &&
     switchKeyed.words === words &&
-    litRow?.kind === "page" &&
+    litRow.kind === "page" &&
     litRow.openTab !== undefined;
   /** Goes to the tab a page row's page is open in, or opens it here where that tab is gone. */
   const switchTo = (row: BoxRow) => {

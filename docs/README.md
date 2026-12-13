@@ -19,6 +19,8 @@ Each has its own README carrying the section's conventions and a full index of i
 | [`follow-ups/`](follow-ups/README.md) | Checks we owe later: what we are waiting to learn and the evidence that will answer it | Carries a `**Status:**` and a `**Check after:**`; closed with a result |
 | [`reviews/`](reviews/README.md) | Code reviews: what range each read and what came of each finding | Dated; each finding's `Status:` updated as it is fixed or declined |
 
+Some research, plans and ledgers that are not about this repo's code are kept in the private `internal` reference (`agent-reference get internal`), whose `docs/README.md` indexes them.
+
 The distinction that matters most: **architecture is corrected, decisions and changes are superseded.** If an architecture doc says something no longer true, fix the sentence. If a decision turned out wrong, write a new dated one that references it and add a pointer to the old one — the original reasoning stays intact, because the reason a choice looked right at the time is the thing worth keeping.
 
 ## Keeping it honest

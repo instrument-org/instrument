@@ -91,36 +91,9 @@ The last is our own doing: the guest denies every permission request, because th
 
 Of the differences that remain, `window.chrome` and `screen.colorDepth` have no native lever and would need page-side writing we will not do. The window geometry is the one that is ours rather than Electron's, and no lever has been found for it yet -- that is the place to look next if this question is reopened.
 
-## What the 429 actually meant
+## A 429 is not always a rate limit
 
-Not volume, not the headers, and not the client stack, though this section has confidently said each of those in turn. The corrections are kept because the pattern is the point: every one of them was a mechanism inferred from a single clean-looking measurement on a host that does not answer the same question the same way twice.
-
-In the session where the block was first reported, a shell loop opened eight of the site's product pages back to back, the agent then fetched the same eight URLs with a scripted HTTP client, and all eight returned **HTTP 429 Too Many Requests**. Reading 429 as its name and the burst as its cause is the obvious inference and it is wrong.
-
-The reason no mechanism survived is that the host does not answer the same request the same way twice. Two identical requests, same client, same headers, same address, five seconds apart:
-
-| Attempt | Result |
-| --- | --- |
-| Browser header set | **200**, 1.5 MB |
-| Browser header set, identical, 5s later | **429** |
-
-Every mechanism this section previously offered was built on a single pair like that one. The first attributed the refusal to request volume. The second, after measuring one client with headers against one without, attributed it to headers. The third attributed it to the client stack, on the strength of `curl` being refused in the same minute Python was served -- which held only until the same Python was refused too, on the same interpreter, minutes later.
-
-Two sessions investigated this in parallel and could not reproduce each other, which is what finally made the variance visible. Neither could get the other's result: no header set ever got `curl` or Node through from either session, and the occasional Python success did not reproduce at all from the second session, on either of the machine's interpreters. That rules out a TLS-library split, since the two interpreters ship different ones, and proxy configuration and sandboxing were both checked and ruled out as well. What is left is time, which is the variable neither session controlled.
-
-The aggregate is all that can be claimed: roughly thirty single cold requests across two sessions, spanning Node `undici`, `curl` over HTTP/1.1 and HTTP/2, two Python interpreters with different TLS libraries, and a real browser, with and without a full browser header set, on three path classes. No scripted client got through with any consistency, and a real browser was refused as well. Which layer decides is not established.
-
-One candidate was tested properly rather than inferred, and it is the only controlled comparison anyone ran here. A four-sample pattern suggested the `Accept` header might move pass versus fail, not just the format of the refusal. Twelve requests, alternating the two `Accept` values within one run and flipping which went first on each pair so neither time nor order could carry the result, returned one success in six for a browser `Accept` and none in six for `application/json`. A difference of one request is not an effect. That door is closed, and it is worth recording as closed, because the pattern that suggested it looked exactly as convincing as the four mechanisms this section has already withdrawn.
-
-Do not read the occasional 200 as a route worth finding. There is no HTTP stack to go hunting for here that would make fetching this kind of host work, and the row that once suggested otherwise was a window that closed rather than a property of the client.
-
-What survives for the agent's own guidance does not depend on the mechanism, which is why it has outlasted three of them: reaching past the browser to a scripted client when a site pushes back does not work, and `429` here is the refusal the vendor had to hand rather than a statement about a count. What the agent's escalation did was not exhaust a budget.
-
-The converse is worth stating too, because both this file and the agent's guidance point at the browser as the remedy. A real browser was refused by this host minutes either side of a scripted client being served. Staying in the browser is the better bet and not a guarantee, so the honest end of that path is telling the user the site is refusing, not working down a list of clients.
-
-This says nothing about what happened to the browser itself, which is a separate refusal served as an interstitial. A deliberate reproduction loaded one page cleanly and was refused on the very next request, which no reading here explains. Reproduced again since, within three page views and with a real browser on the same machine unaffected, which rules volume out for that refusal as firmly as this section rules it out for these. Do not read this section as having explained it.
-
-Pacing a run of same-origin pages remains ordinary courtesy, but it should not be sold as the fix for a block, because here it was not the cause.
+A site refusing a client can answer even a first request with 429, and answer the same request differently seconds apart, so no single comparison names a cause. The agent's guidance does not depend on one: reaching past the browser to a scripted client when a site pushes back does not help, and when the browser is refused too, the agent tells the person the site is refusing rather than trying other clients.
 
 ## Where the input path is still worth fixing
 

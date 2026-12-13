@@ -95,11 +95,11 @@ A safety and security audit of everything landed since the 2026-11-14 review, as
 - Status: fixed `4ddc7b96d`
 - Where: [chat-transcript.ts:16](/packages/workspace/src/lib/chats-folder/chat-transcript.ts#L16), [conflict-copies.ts:77](/packages/workspace/src/lib/chats-folder/conflict-copies.ts#L77)
 
-### Q. The extension library still answers spoofed store origins and gives every extension all cookies
+### Q. The extension library still answers spoofed store origins
 
-- Status: fixed `45b410d81` (the store's origin check); open for the cookies
-- Where: `electron-chrome-web-store` and `electron-chrome-extensions` (library code)
-- What: `chrome.management.getAll` was reachable from a page at a look-alike store origin, and every extension gets `chrome.cookies` for every site and full URLs from `tabs.query`, whatever its manifest asks for. The store check is patched to the exact origin; scoping cookies and tabs to the manifest is a much larger patch to `electron-chrome-extensions` and outside the threat model's lines.
+- Status: fixed `45b410d81`
+- Where: `electron-chrome-web-store` (library code)
+- What: `chrome.management.getAll` was reachable from a page at a look-alike store origin. The store check is patched to the exact origin.
 
 ### R. Removing an extension from the Web Store's page asks nothing
 

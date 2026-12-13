@@ -4,7 +4,7 @@
 
 ## Why this is here
 
-Every chat that works with a site learns its requests again: one real chat's nine tasks each found the same shop's order history, cart and prices from scratch, 141 tool calls between them. Whether a recipe kept from one chat makes the next one cheaper, and whether a workspace skill is a good enough place to keep it, had not been measured. Which clients a site serves at all is [site-reads-by-client](site-reads-by-client.md).
+Every chat that works with a site learns its requests again: one real chat's nine tasks each found the same shop's order history, cart and prices from scratch, 141 tool calls between them. Whether a recipe kept from one chat makes the next one cheaper, and whether a workspace skill is a good enough place to keep it, had not been measured.
 
 ## The stand-in shop
 

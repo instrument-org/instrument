@@ -83,6 +83,7 @@ import {
   type BoxOpens,
   boxPageRows,
   type BoxRow,
+  boxRowKey,
   boxRows,
   boxSearchWords,
   holdsChip,
@@ -570,9 +571,21 @@ export function NewChatView({
   const isListed = rows.length > 0;
   // The row the arrows moved to for these words, the first until Down moves
   // past it. The command key held lights the search line instead.
-  const [litFor, setLitFor] = useState<{ index: number; words: string }>();
-  const arrowed =
-    litFor?.words === words && litFor.index < rows.length ? litFor.index : 0;
+  const [litFor, setLitFor] = useState<{ key: string; words: string }>();
+  const litIndex =
+    litFor?.words === words
+      ? rows.findIndex((row) => boxRowKey(row) === litFor.key)
+      : -1;
+  const arrowed = Math.max(litIndex, 0);
+  // The lit row left the list while the box showed its address: the words
+  // come back, as Return now does what the first row does.
+  const isLitGone = litFor?.words === words && litIndex === -1;
+  useEffect(() => {
+    if (isLitGone && writtenOver.current !== undefined) {
+      writtenOver.current = undefined;
+      inputRef.current?.takeBackOver();
+    }
+  }, [isLitGone]);
   const lit = isSearchHeld
     ? rows.findIndex((row) => row.kind === "search")
     : arrowed;
@@ -583,9 +596,10 @@ export function NewChatView({
    * move; the words come back on a row that has none.
    */
   const light = (index: number) => {
-    setLitFor({ index, words });
+    const row = rows[index];
+    setLitFor(row === undefined ? undefined : { key: boxRowKey(row), words });
     setSwitchKeyed(undefined);
-    const address = rowAddress(rows[index]);
+    const address = rowAddress(row);
     if (address !== undefined) {
       writtenOver.current = address;
       inputRef.current?.writeOver(address);
@@ -608,11 +622,12 @@ export function NewChatView({
   // The lit row whose Switch to tab button Tab moved the keyboard onto, for
   // these words.
   const [switchKeyed, setSwitchKeyed] = useState<{
-    index: number;
+    key: string;
     words: string;
   }>();
   const isSwitchKeyed =
-    switchKeyed?.index === lit &&
+    litRow !== undefined &&
+    switchKeyed?.key === boxRowKey(litRow) &&
     switchKeyed.words === words &&
     litRow?.kind === "page" &&
     litRow.openTab !== undefined;
@@ -947,7 +962,7 @@ export function NewChatView({
             ) {
               event.preventDefault();
               event.stopPropagation();
-              setSwitchKeyed({ index: lit, words });
+              setSwitchKeyed({ key: boxRowKey(litRow), words });
               return;
             }
             // Takes the address the box shows for a row, to go on typing

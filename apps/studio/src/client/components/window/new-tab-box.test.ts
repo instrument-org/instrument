@@ -5,6 +5,7 @@ import {
   boxApp,
   boxOpens,
   boxPageRows,
+  boxRowKey,
   boxRows,
   boxSearchWords,
   holdsChip,
@@ -449,5 +450,28 @@ describe("the rows under a new tab's box", () => {
       "two\\nlines"
       "
     `);
+  });
+});
+
+describe("boxRowKey", () => {
+  it("finds the lit page again after the pages under the box are ranked again", () => {
+    const pages = boxPageRows({
+      pages: visited,
+      path: undefined,
+      words: "git",
+    });
+    expect(pages.length).toBeGreaterThan(1);
+    const rowsOf = (ranked: typeof pages) =>
+      boxRows({
+        hasChip: false,
+        opens: undefined,
+        pages: ranked,
+        search: true,
+      });
+    const before = rowsOf(pages);
+    const lit = before.find((row) => row.kind === "page")!;
+    const after = rowsOf(pages.toReversed());
+    const found = after.find((row) => boxRowKey(row) === boxRowKey(lit));
+    expect(found).toEqual(lit);
   });
 });

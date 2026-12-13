@@ -94,7 +94,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### O. The New Tab box shows one row's address while Return runs a row by index
 
-- Status: open
+- Status: fixed
 - Where: `window/new-chat-view.tsx`
 - What: if the live list re-ranks under the arrowed row, Return opens a different row than the box shows, or sends the shown address as a message (plausible).
 

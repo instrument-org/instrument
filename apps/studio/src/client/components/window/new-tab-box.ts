@@ -261,6 +261,25 @@ export function boxRows({
 }
 
 /**
+ * What names a row under the box across a change to the list: its kind, and
+ * for a site or a page its address, so the row the arrows lit stays lit, and
+ * Return opens it, when the pages under it are ranked again.
+ */
+export function boxRowKey(row: BoxRow): string {
+  switch (row.kind) {
+    case "app": {
+      return `app:${row.app.domain}`;
+    }
+    case "page": {
+      return `page:${row.row.page.url}`;
+    }
+    default: {
+      return row.kind;
+    }
+  }
+}
+
+/**
  * The site the pages complete the words to, as the address field completes
  * them (`addressCompletion`): "git" to github.com, with the rest of its
  * address after the words. Only a site, never a page on it, and at the

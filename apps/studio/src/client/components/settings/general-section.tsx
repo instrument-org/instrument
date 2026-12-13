@@ -216,27 +216,29 @@ function NextMessageSuggestions() {
     }),
   );
   return (
-    <label
-      className="flex items-start justify-between gap-4"
-      {...settingAnchor("suggest-next-message")}
-    >
-      <span className="space-y-1">
-        <span className="block text-sm font-medium">
-          Suggest a next message
+    <Card className="p-4">
+      <label
+        className="flex items-center justify-between gap-4"
+        {...settingAnchor("suggest-next-message")}
+      >
+        <span className="space-y-0.5">
+          <span className="block text-sm font-medium">
+            Suggest a next message
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            After each reply, {APP_NAME} suggests what you might say next. It
+            adds a little to your AI usage.
+          </span>
         </span>
-        <span className="block text-xs text-muted-foreground">
-          After each reply, {APP_NAME} suggests what you might say next. It adds
-          a little to your AI usage.
-        </span>
-      </span>
-      <Switch
-        checked={preferences?.suggestNextMessage !== false}
-        disabled={setSuggestNextMessage.isPending}
-        onCheckedChange={(enabled) => {
-          setSuggestNextMessage.mutate({ enabled });
-        }}
-      />
-    </label>
+        <Switch
+          checked={preferences?.suggestNextMessage !== false}
+          disabled={setSuggestNextMessage.isPending}
+          onCheckedChange={(enabled) => {
+            setSuggestNextMessage.mutate({ enabled });
+          }}
+        />
+      </label>
+    </Card>
   );
 }
 
@@ -447,12 +449,12 @@ function AppIconAlerts() {
   );
   const { appIconAlert, appIconBadge } = osConventions();
   return (
-    <Card className="space-y-4 p-4">
+    <Card className="gap-5 p-4">
       <label
-        className="flex items-start justify-between gap-4"
+        className="flex items-center justify-between gap-4"
         {...settingAnchor("app-icon-alert")}
       >
-        <span className="space-y-1">
+        <span className="space-y-0.5">
           <span className="block text-sm font-medium">
             Alert when a chat needs you
           </span>
@@ -470,10 +472,10 @@ function AppIconAlerts() {
       </label>
       {appIconBadge !== null && (
         <label
-          className="flex items-start justify-between gap-4"
+          className="flex items-center justify-between gap-4"
           {...settingAnchor("app-icon-badge")}
         >
-          <span className="space-y-1">
+          <span className="space-y-0.5">
             <span className="block text-sm font-medium">
               Badge the app icon
             </span>

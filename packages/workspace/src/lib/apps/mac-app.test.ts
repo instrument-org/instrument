@@ -65,6 +65,7 @@ beforeEach(() => {
 afterEach(() => {
   setWorkspaceConfig(config);
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 /**
@@ -464,9 +465,16 @@ describe("a call to a Mac app", () => {
   it.runIf(process.platform === "darwin")(
     "refuses a file outside the chat's folders before anything runs",
     async () => {
+      // A home of its own with a key in its `.ssh`, which asks first: a path
+      // nothing is at is answered as missing, whatever the rules say there.
+      const home = path.join(scratch, "home");
+      const key = path.join(home, ".ssh", "id_ed25519");
+      await mkdir(path.dirname(key), { recursive: true });
+      await writeFile(key, "key");
+      vi.spyOn(os, "homedir").mockReturnValue(home);
       const chat = await chatWith("mac-app-attach-refused", "apple-mail");
       const args = JSON.stringify({
-        attachments: [path.join(os.homedir(), ".ssh", "id_ed25519")],
+        attachments: [key],
         body: "Here",
         to: ["sam@example.com"],
       });

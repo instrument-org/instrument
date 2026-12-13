@@ -1,4 +1,4 @@
-import { isTrayUp } from "@/electron-main/tray/tray-up";
+import { isTrayUp, quitFromAppMenu } from "@/electron-main/tray/tray-up";
 import { app } from "electron";
 import { type Actor, createActor, waitFor } from "xstate";
 
@@ -71,8 +71,9 @@ export async function requestQuitApproval(): Promise<boolean> {
 }
 
 /**
- * Whether the quit being asked about is one a person started from a menu,
- * its shortcut or the icon (`requestQuitByPerson`). Only that quit counts
+ * Whether the quit being asked about is one a person started: from a menu,
+ * its shortcut or the icon (`requestQuitByPerson`), or from outside the
+ * app, such as the Dock (`requestQuit`). Only that quit counts
  * the scheduled chats it stops: one the app starts itself (a restart, an
  * update, a workspace switch) brings them straight back, and an unattended
  * one asks nothing.
@@ -144,9 +145,30 @@ export function withdrawQuitApproval() {
 /**
  * What `before-quit` reports: approval if it is still needed, then the
  * teardown that ends in `app.exit`. Repeats while either runs are ignored.
+ *
+ * Every quit the app starts itself approves first or is unattended, so one
+ * that arrives with nothing approved or asking is a person's: the Dock's
+ * Quit on a Mac, which reaches here with no menu row behind it, or a quit
+ * another app sends. It asks as the app menu's Quit does, counting the
+ * scheduled chats it stops, and on a Mac with the icon up it puts the
+ * windows away as Cmd+Q does (`quitFromAppMenu`), leaving the app running.
+ * A logout or shutdown is unattended before it gets here
+ * (`unattended-quit.ts`), so it is never put away.
  */
 export function requestQuit() {
-  quit?.send({ type: "quitRequested" });
+  if (!quit?.getSnapshot().matches("idle")) {
+    quit?.send({ type: "quitRequested" });
+    return;
+  }
+  if (process.platform === "darwin" && isTrayUp()) {
+    quitFromAppMenu();
+    return;
+  }
+  byPerson = true;
+  quit.send({ type: "quitRequested" });
+  void waitFor(quit, (state) => !state.matches("approving")).finally(() => {
+    byPerson = false;
+  });
 }
 
 /**

@@ -98,9 +98,13 @@ function describeBillingRefusal(
   return {
     action: action?.kind === "continue" ? (kept ? "retry" : undefined) : action,
     description: kept
-      ? [line, "Your recording is safe, so you can send it later."]
-          .filter(Boolean)
-          .join(" ")
+      ? action?.kind === "update-card"
+        ? // Try again beside Update card sends the recording again, so the
+          // line puts the card first.
+          "Your recording is safe. Update your card, then try again."
+        : [line, "Your recording is safe, so you can send it later."]
+            .filter(Boolean)
+            .join(" ")
       : line,
     keepsRecording: kept,
     title,

@@ -52,13 +52,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
       // overlay, dismissing the dialog. Keep toasts interactive.
       toastOptions={{
         classNames: {
-          // The secondary Button at its xs size, round in a pill. A card lays
-          // out on a grid (icon, words, close; then cancel and action under
-          // the words), placed by the classes that start `in-[…]`.
+          // The action is the secondary Button at its xs size, round in a
+          // pill, and the cancel a ghost Button after it. A card lays out on a
+          // grid (icon, words, close; then action and cancel under the words),
+          // placed by the classes that start `in-[…]`.
           actionButton:
-            "inline-flex h-6 shrink-0 items-center rounded-full bg-secondary px-2.5 text-xs font-medium text-secondary-foreground shadow-xs hover:bg-muted dark:bg-white/9 dark:text-foreground dark:inset-ring dark:inset-ring-white/8 dark:hover:bg-white/12 in-[[data-sonner-toast]:has([data-description])]:col-start-3 in-[[data-sonner-toast]:has([data-description])]:row-start-2 in-[[data-sonner-toast]:has([data-description])]:mt-2 in-[[data-sonner-toast]:has([data-description])]:rounded-lg",
-          cancelButton:
             "inline-flex h-6 shrink-0 items-center rounded-full bg-secondary px-2.5 text-xs font-medium text-secondary-foreground shadow-xs hover:bg-muted dark:bg-white/9 dark:text-foreground dark:inset-ring dark:inset-ring-white/8 dark:hover:bg-white/12 in-[[data-sonner-toast]:has([data-description])]:col-start-2 in-[[data-sonner-toast]:has([data-description])]:row-start-2 in-[[data-sonner-toast]:has([data-description])]:mt-2 in-[[data-sonner-toast]:has([data-description])]:mr-1.5 in-[[data-sonner-toast]:has([data-description])]:rounded-lg",
+          cancelButton:
+            "inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium text-foreground hover:bg-foreground/6 active:bg-foreground/9 dark:hover:bg-foreground/7 dark:active:bg-foreground/5 in-[[data-sonner-toast]:has([data-description])]:col-start-3 in-[[data-sonner-toast]:has([data-description])]:row-start-2 in-[[data-sonner-toast]:has([data-description])]:mt-2 in-[[data-sonner-toast]:has([data-description])]:rounded-lg",
           closeButton:
             "order-last grid size-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground in-[[data-sonner-toast]:has([data-description])]:col-start-5 in-[[data-sonner-toast]:has([data-description])]:row-start-1 in-[[data-sonner-toast]:has([data-description])]:-mt-0.5 in-[[data-sonner-toast]:has([data-description])]:ml-2 in-[[data-sonner-toast]:has([data-description])]:self-start",
           content:

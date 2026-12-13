@@ -17,6 +17,7 @@ import {
   WorkspaceFilePathSchema,
 } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
+import { filedProjectFolder } from "./chat/folder-reach";
 import { filesFolderPath } from "./chat/output-folder";
 import { toldEnvironments } from "./environment";
 import { movedOutputOf } from "./moved-outputs";
@@ -126,9 +127,10 @@ async function resolvePlaces<Given extends string>({
 }): Promise<Map<Given, { here: AbsolutePath | null; on?: string }>> {
   const layout = await sessionLayout({ chatId });
   const history = await chatHistoryPaths(chatId, filePaths);
+  const finished = await finishedWorkFolders(filePaths, chatId);
   return new Map(
     filePaths.map((given) => {
-      const here = onDiskOrNull(layout, given, history, chatId);
+      const here = onDiskOrNull(layout, given, history, chatId, finished);
       const on = here === null ? computerHolding(given, history) : undefined;
       return [given, on === undefined ? { here } : { here, on }];
     }),
@@ -349,18 +351,43 @@ function absoluteSpelling(given: string): string | undefined {
   return path.posix.isAbsolute(spelled) ? normalizePath(spelled) : undefined;
 }
 
+/**
+ * Where finished work goes, which an agent that copied a file there may name
+ * relative to it (`Weekend/plan.html` for `Files/Weekend/plan.html`): the
+ * Files folder and the primary folder of the chat's project. Read only when
+ * a path is relative, since only then can it change an answer.
+ */
+async function finishedWorkFolders(
+  filePaths: readonly string[],
+  chatId: ChatId,
+): Promise<string[]> {
+  const asks = filePaths.some((given) => {
+    const trimmed = shellSpelling(given).trim();
+    return !isInWorkspacePath(trimmed) && !path.posix.isAbsolute(trimmed);
+  });
+  if (!asks) {
+    return [];
+  }
+  const project = await filedProjectFolder(chatId);
+  return unique([
+    filesFolderPath(),
+    ...(project === undefined ? [] : [project]),
+  ]);
+}
+
 function onDiskOrNull(
   layout: WorkspaceFsLayout,
   given: string,
   history: ChatHistoryPaths,
   chatId: ChatId,
+  finished: readonly string[],
 ): AbsolutePath | null {
   const parsed = WorkspaceFilePathSchema.safeParse(shellSpelling(given));
   if (!parsed.success) {
     return null;
   }
   try {
-    return storedPathOnDisk(layout, parsed.data, history, chatId);
+    return storedPathOnDisk(layout, parsed.data, history, chatId, finished);
   } catch {
     return null;
   }
@@ -389,7 +416,9 @@ function onDiskOrNull(
  * handed over in its `output/` is in the Files folder, where the layout sweep
  * moved it (`movedOutputOf`). A path in `Chats/`, absolute or by its place
  * in the workspace, is read in the folder of `Files/` it went to, and one
- * under the chat's own `attachments/` there in its records. A name macOS spells another way than the one
+ * under the chat's own `attachments/` there in its records. A relative path
+ * nothing else answers is read in the one folder of finished work that has
+ * it (`inFinishedWorkFolder`). A name macOS spells another way than the one
  * kept is found too.
  */
 function storedPathOnDisk(
@@ -397,6 +426,7 @@ function storedPathOnDisk(
   stored: string,
   history: ChatHistoryPaths,
   chatId: ChatId,
+  finished: readonly string[],
 ): AbsolutePath | null {
   const trimmed = stored.trim();
   // A file kept by its place in the workspace is under the workspace's root
@@ -419,7 +449,7 @@ function storedPathOnDisk(
   }
   const spelled = shellPath(trimmed);
   if (!path.posix.isAbsolute(spelled)) {
-    const found = relativeOnDisk(layout, spelled, chatId);
+    const found = relativeOnDisk(layout, spelled, chatId, finished);
     return found === null ? null : spelledOnDisk(found);
   }
   const found =
@@ -496,6 +526,29 @@ function inWorkspaceRoot(
   return resolveReadOnlyHostPath(layout, shellPath(inRoot));
 }
 
+/**
+ * A relative path neither the work folder nor the workspace's top level has,
+ * read from the one folder of finished work that has it and the chat may
+ * read it there. Two that have it are a guess, and answer nothing.
+ */
+function inFinishedWorkFolder(
+  layout: WorkspaceFsLayout,
+  relative: string,
+  finished: readonly string[],
+): AbsolutePath | null {
+  const found = finished.flatMap((folder) => {
+    const inFolder = path.join(folder, relative);
+    if (
+      ![inFolder, ...nameVariants(inFolder)].some((each) => existsSync(each))
+    ) {
+      return [];
+    }
+    const readable = resolveReadOnlyHostPath(layout, shellPath(inFolder));
+    return readable === null ? [] : [readable];
+  });
+  return found.length === 1 ? (found[0] ?? null) : null;
+}
+
 /** A host path as the disk spells it, when macOS spells its name another way. */
 function spelledOnDisk(found: string): AbsolutePath {
   const named =
@@ -524,6 +577,7 @@ function relativeOnDisk(
   layout: WorkspaceFsLayout,
   spelled: string,
   chatId: ChatId,
+  finished: readonly string[],
 ): AbsolutePath | null {
   const relative = normalizePath(spelled).replace(/^\.\//, "");
   const inWork = resolvePathWithinChatDir({
@@ -546,7 +600,11 @@ function relativeOnDisk(
   }
   const { record } = layout;
   if (!record || relative.split("/")[0] !== CHAT_FOLDER_NAMES.attachments) {
-    return inWorkspaceRoot(layout, relative) ?? inWork;
+    return (
+      inWorkspaceRoot(layout, relative) ??
+      inFinishedWorkFolder(layout, relative, finished) ??
+      inWork
+    );
   }
   // What the person sent, kept by its path in the folder the chat's files
   // and records once shared.

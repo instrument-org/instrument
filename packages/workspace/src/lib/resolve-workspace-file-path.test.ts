@@ -18,7 +18,9 @@ import {
   resolveWorkspaceFilePath,
   resolveWorkspaceFilePaths,
 } from "./resolve-workspace-file-path";
+import { setChatProject } from "./chat/chats";
 import { grantFolder } from "./chat/grants";
+import { createProject } from "./chat/projects";
 import { chatDir } from "./record-folders";
 import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
@@ -236,6 +238,45 @@ describe("resolveWorkspaceFilePath", () => {
       "notes.txt": path.join(chatRoot, "notes.txt"),
       // Nowhere: named in the work folder, as before.
       "Skills/gone.md": path.join(chatRoot, "Skills", "gone.md"),
+    });
+  });
+
+  it("reads a relative path from the one folder of finished work that has it", async () => {
+    const machineDir = path.join(root, "machine");
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      chatsDir: AbsolutePathSchema.parse(workspaceLayout(root).chatsDir),
+      outputDir: AbsolutePathSchema.parse(root),
+      rootDir: WorkspaceDirSchema.parse(root),
+      workFoldersDir: AbsolutePathSchema.parse(path.join(machineDir, "work")),
+      workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
+    });
+    const filed = await chatFor();
+    const projectRoot = path.join(root, "Projects", "Trips");
+    await fs.mkdir(projectRoot, { recursive: true });
+    const project = await createProject({ folder: projectRoot, name: "Trips" });
+    await setChatProject(filed, project.id);
+    const write = async (file: string) => {
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, "page");
+    };
+    const inFiles = path.join(root, "Files", "Weekend", "plan.html");
+    const inProject = path.join(projectRoot, "Shoebox", "Spending.html");
+    await write(inFiles);
+    await write(inProject);
+    await write(path.join(root, "Files", "Both", "a.md"));
+    await write(path.join(projectRoot, "Both", "a.md"));
+
+    const resolved = await resolveWorkspaceFilePaths({
+      chatId: filed,
+      filePaths: ["Weekend/plan.html", "Shoebox/Spending.html", "Both/a.md"],
+    });
+
+    expect(Object.fromEntries(resolved)).toEqual({
+      "Weekend/plan.html": inFiles,
+      "Shoebox/Spending.html": inProject,
+      // Two folders have it: named in the work folder, as before.
+      "Both/a.md": path.join(workDir(filed), "Both", "a.md"),
     });
   });
 

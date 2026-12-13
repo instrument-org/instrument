@@ -25,10 +25,10 @@ function RadioGroupItem({
   return (
     <RadioGroupPrimitive.Item
       className={cn(
-        // Picked, its ring and dot are full ink: white in dark, near black
-        // in light. No shadow in dark, where its ring would double the
-        // border.
-        "grid aspect-square size-4 shrink-0 place-items-center rounded-full border border-input text-primary shadow-xs transition-[outline] outline-none focus-visible:border-ring focus-visible:outline-[3px] focus-visible:outline-offset-0 focus-visible:outline-ring/50 focus-visible:[outline-style:solid] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-[1.5px] data-[state=checked]:border-foreground dark:bg-input/30 dark:shadow-none dark:aria-invalid:ring-destructive/40",
+        // Picked, its ring and dot are the brand teal a checked box and an
+        // on switch fill with. No shadow in dark, where its ring would
+        // double the border.
+        "grid aspect-square size-4 shrink-0 place-items-center rounded-full border border-input text-brand-500 shadow-xs transition-[outline] outline-none focus-visible:border-ring focus-visible:outline-[3px] focus-visible:outline-offset-0 focus-visible:outline-ring/50 focus-visible:[outline-style:solid] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:border-[1.5px] data-[state=checked]:border-brand-500 dark:bg-input/30 dark:shadow-none dark:aria-invalid:ring-destructive/40",
         className,
       )}
       data-slot="radio-group-item"
@@ -41,7 +41,7 @@ function RadioGroupItem({
         data-slot="radio-group-indicator"
       >
         <CircleIcon
-          className="size-2.5 animate-in fill-foreground duration-150 zoom-in-50"
+          className="size-2.5 animate-in fill-brand-500 duration-150 zoom-in-50"
           weight="fill"
         />
       </RadioGroupPrimitive.Indicator>

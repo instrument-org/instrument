@@ -70,7 +70,7 @@ A chart pass compares the charts with the directory by the seller's domain, neve
 
 ## Every lead gets a verdict
 
-Every candidate a pass turns up is recorded in the ledger, [`packages/directory/leads/`](../../packages/directory/leads), one file per lead named by the lead as a slug (`keeper-password-manager.json`), with one verdict:
+Every candidate a pass turns up is recorded in the ledger, which the `internal` reference keeps in its docs as `directory-leads`, one file per lead named by the lead as a slug (`keeper-password-manager.json`), with one verdict:
 
 - `added`: the slug it became.
 - `covered-by:<slug>`: an existing row's account already covers it (an alias may be added).

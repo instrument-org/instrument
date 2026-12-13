@@ -2,7 +2,7 @@
   "name": "@instrument-org/directory",
   "version": "0.0.0",
   "private": true,
-  "description": "The app directory: one folder per service, its leads, and the script that assembles them",
+  "description": "The app directory: one folder per service and the script that assembles them",
   "repository": {
     "type": "git",
     "url": "https://github.com/instrument-org/instrument"

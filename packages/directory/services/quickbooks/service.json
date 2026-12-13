@@ -2,7 +2,7 @@
   "slug": "quickbooks",
   "name": "QuickBooks",
   "tagline": "Invoices, expenses, and reports.",
-  "description": "Turn your business's raw financial data into clear financial insights. Analyze profitability, cash flow, and compare your performance against similar businesses in your industry and region. Its server refuses every request from outside the clients Intuit allows (an Akamai 403 for the endpoint, the host and every well-known address), so it is not a way in from here.",
+  "description": "Turn your business's raw financial data into clear financial insights. Analyze profitability, cash flow, and compare your performance against similar businesses in your industry and region.",
   "domain": "quickbooks.intuit.com",
   "authMethods": [
     {

@@ -4,6 +4,14 @@ import { page, userEvent } from "vitest/browser";
 
 import { PromptEditor } from "./prompt-editor";
 
+// Every site's icon, an image the page can load, so a test can tell whether
+// a token's icon is showing.
+const siteIcon = vi.hoisted(() => ({ url: "" }));
+vi.mock("@/client/lib/favicon-url", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/client/lib/favicon-url")>()),
+  getFaviconUrl: () => siteIcon.url,
+}));
+
 // A long address or path in the box drawn as one token: what only a real
 // caret and real layout show, the token on one line, the caret crossing it
 // in one press, and Backspace taking it whole, while the box's value keeps
@@ -81,6 +89,35 @@ describe("long addresses in the reply box", () => {
       "freshworks.com/freshdesk/…/compare-plans…",
     );
     expect(token()?.title).toBe(PAGE);
+  });
+
+  // The editor draws a token again whenever the words beside it change; an
+  // icon hidden until its load event blinks out and shifts the line each time.
+  it("keeps a token's site icon showing while words are typed after it", async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 16;
+    canvas.getContext("2d")?.fillRect(0, 0, 16, 16);
+    const png = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve);
+    });
+    siteIcon.url = URL.createObjectURL(png ?? new Blob());
+    await renderEditor();
+    await userEvent.click(editor());
+    paste(PAGE);
+    await userEvent.keyboard(" ");
+    await expect.poll(() => token()?.querySelector("img")?.hidden).toBe(false);
+    const drawnHidden: boolean[] = [];
+    const observer = new MutationObserver((mutations) => {
+      for (const node of mutations.flatMap((m) => [...m.addedNodes])) {
+        if (node instanceof HTMLElement && "addressToken" in node.dataset) {
+          drawnHidden.push(node.querySelector("img")?.hidden ?? true);
+        }
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    await userEvent.keyboard("now");
+    observer.disconnect();
+    expect(drawnHidden).not.toContain(true);
   });
 
   it("shows a typed address whole until the caret moves past it", async () => {

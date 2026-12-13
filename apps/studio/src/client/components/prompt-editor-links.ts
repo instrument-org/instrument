@@ -312,13 +312,15 @@ function isTyping(tr: Transaction) {
 /**
  * A site's icon in front of a link to it, shown once it has loaded, so a
  * site with none, or one still being looked up, leaves no gap in the line.
+ * An icon the page already has is shown at once: the editor draws an icon
+ * again whenever the text beside it changes, and one hidden until its load
+ * event would blink out and shift the line on every keystroke.
  */
 export function siteIcon(href: string) {
   const img = document.createElement("img");
   img.className = "prompt-site-icon";
   img.alt = "";
   img.draggable = false;
-  img.hidden = true;
   img.addEventListener("load", () => {
     img.hidden = false;
   });
@@ -326,5 +328,6 @@ export function siteIcon(href: string) {
     markIconlessThisSession(href);
   });
   img.src = getFaviconUrl(href);
+  img.hidden = !(img.complete && img.naturalWidth > 0);
   return img;
 }

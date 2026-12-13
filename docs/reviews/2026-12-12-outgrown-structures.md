@@ -82,7 +82,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### M. Open-in's seven caches have no invalidation
 
-- Status: open
+- Status: fixed
 - Where: [file-open-target.ts:79](/apps/studio/src/electron-main/lib/file-open-target.ts#L79)
 - What: after a file type's default app changes, the button names the old app for up to the disk store's 7 days; if Instrument became the default meanwhile, Open hands the file back to Instrument. The two icon caches refresh by different rules (plausible, path traced).
 

@@ -528,6 +528,26 @@ describe("getFileOpenTarget", () => {
     `);
   });
 
+  it("asks the system again when asked fresh, and keeps that answer", async () => {
+    const { getFileOpenTarget } = await importModule();
+    await getFileOpenTarget("/tasks/a/notes.md");
+    // Instrument became the default for the type after the answer was kept.
+    macAnswers.target = () =>
+      Promise.resolve({
+        appName: "Instrument.app",
+        appPath: "/Applications/Instrument.app",
+        bundleId: APP_BUNDLE_ID,
+      });
+
+    expect(
+      (await getFileOpenTarget("/tasks/a/notes.md", { fresh: true }))
+        .launchAppPath,
+    ).toBe("/Applications/Editor-md.app");
+    expect((await getFileOpenTarget("/tasks/b/other.md")).appName).toBe(
+      "Editor md",
+    );
+  });
+
   it("offers a plain Open when the system's choice is a helper not worth naming", async () => {
     const { getFileOpenTarget } = await importModule();
     macAnswers.target = () =>

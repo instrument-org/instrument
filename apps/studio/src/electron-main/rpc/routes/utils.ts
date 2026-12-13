@@ -332,10 +332,12 @@ const openPath = base
       throw errors.FILE_NOT_FOUND();
     }
     // Where the system would hand the file back to Instrument, launch the app
-    // its "Open in {app}" label names instead. Only macOS can name one.
+    // its "Open in {app}" label names instead. Only macOS can name one, and
+    // it is asked afresh, since the kept answer may predate a change of the
+    // file type's default app.
     const { appName, launchAppPath } =
       stats.isFile() && os.platform() === "darwin"
-        ? await getFileOpenTarget(input.filepath)
+        ? await getFileOpenTarget(input.filepath, { fresh: true })
         : { appName: null, launchAppPath: null };
     const errorMessage = await openPathOnComputer(input.filepath, {
       appPath: launchAppPath,

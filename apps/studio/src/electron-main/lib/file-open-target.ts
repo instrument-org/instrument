@@ -272,44 +272,42 @@ export async function getFileOpenCandidates(
 
 export async function getFileOpenTarget(
   fullPath: string,
+  { fresh = false }: { fresh?: boolean } = {},
 ): Promise<FileOpenTarget> {
   const isFolder = await fs
     .stat(fullPath)
     .then((stats) => stats.isDirectory())
     .catch(() => false);
+  const resolve = () => resolveTarget(fullPath);
+  const fallback = () => fallbackTarget(fullPath);
+  const ext = path.extname(fullPath).toLowerCase();
   // Every folder opens in the same app, and a dot in a folder's name is not a
   // type: keyed by its extension, `notes.d` would answer for `.d` files.
-  if (isFolder) {
-    return getCachedTarget(
-      FOLDER_CANDIDATES_KEY,
-      () => resolveTarget(fullPath),
-      () => fallbackTarget(fullPath),
-    );
+  const key = isFolder ? FOLDER_CANDIDATES_KEY : ext;
+
+  // Asked afresh, and kept for the label's next ask: the system's choice may
+  // have changed since the kept one, and only a fresh one is safe to launch.
+  if (fresh && key !== "") {
+    return resolveAndStoreTarget(key, resolve).catch(fallback);
   }
-  const ext = path.extname(fullPath).toLowerCase();
+  if (key !== "") {
+    return getCachedTarget(key, resolve, fallback);
+  }
 
   // Extension-less files can't share a cache key across files, so resolve them
   // per session without persisting per-path entries.
-  if (!ext) {
-    const existing = sessionTargets.get(fullPath);
-    if (existing) {
-      return existing.catch(() => fallbackTarget(fullPath));
-    }
-    const pending = resolveTarget(fullPath);
-    sessionTargets.set(fullPath, pending);
-    void pending.catch(() => {
-      if (sessionTargets.get(fullPath) === pending) {
-        sessionTargets.delete(fullPath);
-      }
-    });
-    return pending.catch(() => fallbackTarget(fullPath));
+  const existing = sessionTargets.get(fullPath);
+  if (existing && !fresh) {
+    return existing.catch(fallback);
   }
-
-  return getCachedTarget(
-    ext,
-    () => resolveTarget(fullPath),
-    () => fallbackTarget(fullPath),
-  );
+  const pending = resolve();
+  sessionTargets.set(fullPath, pending);
+  void pending.catch(() => {
+    if (sessionTargets.get(fullPath) === pending) {
+      sessionTargets.delete(fullPath);
+    }
+  });
+  return pending.catch(fallback);
 }
 
 // Seeds the persisted caches for the file types most commonly produced or

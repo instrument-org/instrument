@@ -116,12 +116,14 @@ function followKeyboard(onChange: () => void) {
 function UndoLabel() {
   const isKeyFree = useSyncExternalStore(followKeyboard, isUndoKeyFree);
   return (
-    <span className="inline-flex items-center gap-1.5">
+    // The keys stand on the word's baseline, smaller and gray: centered,
+    // the smaller text sits low beside it.
+    <span className="inline-flex items-baseline gap-1.5">
       Undo
       {isKeyFree && (
         <span
           aria-hidden
-          className="text-[11px] font-normal tracking-wide text-muted-foreground"
+          className="text-xs font-normal text-muted-foreground"
           data-undo-keys
         >
           {/* As text (`⌘Z`, `Ctrl+Z`): caps would be a box in the button's box. */}

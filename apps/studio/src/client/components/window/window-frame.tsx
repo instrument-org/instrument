@@ -8,8 +8,12 @@ import { StudioModals } from "@/client/components/studio-modals/studio-modals";
 import { NOTICE_TOASTER, Toaster } from "@/client/components/ui/sonner";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { ChromeInsetProvider } from "@/client/hooks/use-chrome-inset";
-import { TOOLBAR_HEIGHT, windowCardTop } from "@/shared/constants";
-import { type CSSProperties, type ReactNode, type Ref } from "react";
+import {
+  TOOLBAR_HEIGHT,
+  WINDOW_CARD_GAP,
+  windowCardTop,
+} from "@/shared/constants";
+import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 
 import { cn, isMacOS } from "@/client/lib/utils";
 import { ChatsDownloadingToast } from "./chats-downloading-toast";
@@ -19,8 +23,8 @@ import { RightClickMenu } from "./right-click-menu";
 
 // A notice toast's width.
 const NOTICE_TOAST_WIDTH = 380;
-/** The sidebar's foot, `h-11` in `group-sidebar.tsx`, which the ? sits in. */
-const SIDEBAR_FOOT_HEIGHT = 44;
+/** How far inside the card's lower left corner a toast stands, from its left and its foot alike. */
+const TOAST_CARD_INSET = 8;
 
 /** The card everything past the rail stands on: rounded, lifted off the window's ground. */
 export const WINDOW_CARD =
@@ -61,14 +65,20 @@ export function WindowFrame({
   const isSetupUp = useIsSetupUp();
   const isStripShown = useDeveloperStripShown();
   const cardTop = windowCardTop(isMacOS());
-  // Toasts and notices alike stand just over the sidebar's foot, in line
-  // with its rows, so the account, History and Help stay in reach under
-  // them. They are placed from the viewport's foot, which the developer band
-  // sits on.
+  // Where the card's column starts: past the rail, however wide it is
+  // dragged, opened or shut.
+  const [columnLeft, setColumnLeft] = useState(0);
+  // Toasts and notices alike stand in the card's lower left corner, as far
+  // from its left as from its foot, whether the sidebar is out or not: clear
+  // of the sidebar's account, History and Help, and of the card's edge,
+  // which a toast's outline would run into. They are placed from the
+  // viewport's foot, which the developer band sits on.
   const toastCorner = {
     bottom:
-      (isStripShown ? DEVELOPER_STRIP_HEIGHT : 0) + SIDEBAR_FOOT_HEIGHT + 4,
-    left: 8,
+      (isStripShown ? DEVELOPER_STRIP_HEIGHT : 0) +
+      WINDOW_CARD_GAP +
+      TOAST_CARD_INSET,
+    left: columnLeft + (hasBar ? 0 : WINDOW_CARD_GAP) + TOAST_CARD_INSET,
   };
   return (
     // The band across the top is the window's, so every menu, popover and
@@ -111,7 +121,23 @@ export function WindowFrame({
             left at its right and foot. A view that draws cards of its own
             (`data-own-cards`) stands in the card's place, which keeps only
             its bounds. */}
-          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          <div
+            className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+            ref={(column) => {
+              if (!column) {
+                return;
+              }
+              // The column narrows as the rail widens, which is when it
+              // moves.
+              const observer = new ResizeObserver(() => {
+                setColumnLeft(column.offsetLeft);
+              });
+              observer.observe(column);
+              return () => {
+                observer.disconnect();
+              };
+            }}
+          >
             <div
               className={cn(
                 "relative mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col [--background:var(--pane)] [--guest-bottom-radius:var(--pane-radius)]",
@@ -146,9 +172,9 @@ export function WindowFrame({
             </PageOpenContext>
             {/* The menu a right click on a link, a path or a file row raises. */}
             <RightClickMenu />
-            {/* In the window's lower left, over the sidebar's foot: clear
-              of the drafts and the floating chat, which dock at the bottom
-              right. */}
+            {/* In the card’s lower left: clear of a chat’s Send, the
+              side panel floating over a narrow window, and put-down
+              feedback, which are at the bottom right. */}
             <Toaster mobileOffset={toastCorner} offset={toastCorner} />
             {/* A notice toast draws its own card, so the toaster only
               gives it the popover's surface and width. */}
@@ -165,7 +191,7 @@ export function WindowFrame({
                   toast:
                     // A card stacked behind another is cut to the front one's
                     // height, so what's in it hides until the stack opens.
-                    "w-(--width) overflow-hidden rounded-xl bg-popover p-1 text-popover-foreground shadow-float-md data-[expanded=false]:data-[front=false]:*:opacity-0",
+                    "w-(--width) overflow-hidden rounded-[10px] bg-popover p-1 text-popover-foreground shadow-float-md data-[expanded=false]:data-[front=false]:*:opacity-0",
                 },
                 style: { pointerEvents: "auto" },
                 unstyled: true,

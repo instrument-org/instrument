@@ -80,7 +80,7 @@ function withDuration(
 }
 
 const DEV_MARK = (
-  <EyeIcon className="size-4 text-dev-700 dark:text-dev-300" weight="bold" />
+  <EyeIcon className="size-5 text-dev-700 dark:text-dev-300" weight="fill" />
 );
 const DEV_TOAST = "ring-1 ring-dev-700/40 dark:ring-dev-500";
 

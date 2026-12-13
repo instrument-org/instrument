@@ -271,7 +271,7 @@ export function SettingsPage({
       {isNarrow !== undefined && (
         <motion.div
           animate={{ width: isNarrow ? NAV_RAIL_PX : NAV_LIST_PX }}
-          className="flex shrink-0 overflow-hidden border-r border-foreground/7 bg-foreground/3.5 dark:bg-black/25"
+          className="flex shrink-0 overflow-hidden border-r border-foreground/7 bg-foreground/2.5 dark:bg-black/20"
           initial={false}
           transition={isReduced ? { duration: 0 } : SIDE_MOTION}
         >

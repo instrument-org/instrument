@@ -22,6 +22,7 @@ Renderer: React 19, TanStack Router file routes, shadcn UI, oRPC to main process
 - No `cursor: pointer` for links (desktop app).
 - The app icon inside the app is `<BrandMark>` (`components/brand-mark.tsx`). Its image has the icon's own outline, the soft corner of an App Store icon, rounder than any `rounded-*` gives: never round or clip it, never draw a rounded square in its place, and shadow it with `drop-shadow-*`, which follows the outline, not `shadow-*`.
 - Use shadcn Tailwind colors (`bg-background`), not raw colors.
+- Settings pages are built from `components/settings/settings-layout.tsx`'s pieces and carry no card, row or section styles of their own; a form a page needs that it lacks (a folder's row is `FolderRow variant="settings"`) goes there or into the shared component, not the page.
 - `rpcClient` `.call()` throws unless wrapped with `safe` from `@orpc/client`; use only for imperative calls outside React.
 - Queries: `useQuery` + `rpcClient.method.name.queryOptions({ input })`. Skip conditionally with `skipToken`.
 - Streams: `live.*` and `events.*` both take `experimental_liveOptions`, but `events.*` has no `data` until something fires, so treat it as a trigger. A live procedure and its non-live twin are separate cache keys.

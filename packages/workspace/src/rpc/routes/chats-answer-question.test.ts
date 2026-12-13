@@ -213,10 +213,16 @@ it("keeps a permission answer from closing a question", async () => {
   expect((await openAsks(chatId)).map((ask) => ask.kind)).toEqual(["question"]);
 });
 
-it("closes the chat's questions when the person writes instead, and leaves its permission cards", async () => {
+it("closes the chat's questions and permission cards when the person writes instead, and leaves one a command waits on", async () => {
   const { chatId, sessionId } = await chatAsking();
   await recordAsk({ chatId, sessionId }, "folder", "/Users/me/Pantry");
+  await recordAsk(
+    { chatId, sessionId, waits: true },
+    "folder",
+    "/Users/me/Cellar",
+  );
   expect((await openAsks(chatId)).map((ask) => ask.kind).toSorted()).toEqual([
+    "folder",
     "folder",
     "question",
   ]);
@@ -225,7 +231,11 @@ it("closes the chat's questions when the person writes instead, and leaves its p
     { state: "done", text: "Tea, please.", type: "text" },
   ]);
 
-  expect((await openAsks(chatId)).map((ask) => ask.kind)).toEqual(["folder"]);
+  expect(
+    (await openAsks(chatId)).map((ask) =>
+      ask.kind === "folder" ? ask.target : ask.kind,
+    ),
+  ).toEqual(["/Users/me/Cellar"]);
 });
 
 /** The `choose` call's output as its records hold it now. */

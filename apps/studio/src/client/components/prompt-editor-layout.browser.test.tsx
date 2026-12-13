@@ -137,14 +137,13 @@ function lines(box: HTMLElement) {
 /** Puts the caret just after the element, as a click past it would. */
 function caretAfter(element: Element) {
   const selection = document.getSelection();
-  const parent = element.parentNode;
-  if (!selection || !parent) {
-    throw new Error("Nowhere to put the caret");
-  }
-  // Past a path's hidden closing quote too, where a click past it lands.
+  // A token sits in an uneditable wrapper; the caret goes past the wrapper.
   let last = element;
-  while (last.nextElementSibling?.matches("[data-path-quote], [data-folded]")) {
-    last = last.nextElementSibling;
+  while (last.parentElement && last.parentElement.tagName !== "P") {
+    last = last.parentElement;
+  }
+  if (!selection || !last.parentElement) {
+    throw new Error("Nowhere to put the caret");
   }
   const range = document.createRange();
   range.setStartAfter(last);

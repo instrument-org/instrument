@@ -81,9 +81,8 @@ const tinted = () =>
     .join("");
 
 const undoKey = /Mac/u.test(navigator.platform) ? "Meta" : "Control";
-// The editor steps the caret past the quote and leaves the deleting to the
-// browser, whose word delete is Option+Backspace on a Mac and Control+Backspace
-// elsewhere, Chromium on Linux included.
+// The browser's own word delete: Option+Backspace on a Mac and
+// Control+Backspace elsewhere, Chromium on Linux included.
 const wordKey = /Mac/u.test(navigator.platform) ? "Alt" : "Control";
 
 describe("a pasted path with spaces", () => {
@@ -109,17 +108,15 @@ describe("a pasted path with spaces", () => {
     expect(tinted()).toBe(PATH);
   });
 
-  it("takes up no room for its quotes", async () => {
+  it("shows as one token without its quotes", async () => {
     await renderEditor();
 
     await paste(PATH);
     await vi.waitFor(() => {
-      expect(document.querySelectorAll("[data-path-quote]")).toHaveLength(2);
+      expect(document.querySelector("[data-address-token]")?.textContent).toBe(
+        PATH,
+      );
     });
-    for (const quote of document.querySelectorAll("[data-path-quote]")) {
-      expect(quote.textContent).toBe('"');
-      expect(quote.getBoundingClientRect().width).toBe(0);
-    }
   });
 
   it("asks about the home folder's path by where it really is", async () => {
@@ -319,82 +316,74 @@ describe("the caret around a quoted path", () => {
     return ref;
   };
 
-  it("deletes the path's last letter on Backspace after it", async () => {
+  it("takes the whole path on Backspace after it", async () => {
     const ref = await pasted();
 
     await userEvent.keyboard("{Backspace}");
-    await expect.poll(() => ref.current?.getValue()).toBe('"/Users/me/My Doc"');
+    await expect.poll(() => ref.current?.getValue()).toBe("");
   });
 
-  it("crosses the quote in one press of the Left arrow", async () => {
+  it("takes the whole path on a word delete after it", async () => {
+    const ref = await pasted();
+
+    await userEvent.keyboard(`{${wordKey}>}{Backspace}{/${wordKey}}`);
+    await expect.poll(() => ref.current?.getValue()).toBe("");
+  });
+
+  it("crosses the path in one press of the Left arrow", async () => {
     const ref = await pasted();
 
     await userEvent.keyboard("{ArrowLeft}x");
-    expect(ref.current?.getValue()).toBe('"/Users/me/My Docxs"');
+    expect(ref.current?.getValue()).toBe(`x${QUOTED}`);
   });
 
-  it("crosses the quote in one press of the Right arrow", async () => {
+  it("crosses the path in one press of the Right arrow", async () => {
     const ref = await pasted();
 
     await userEvent.keyboard(" dude{Home}");
     await userEvent.keyboard("{ArrowRight}x");
-    expect(ref.current?.getValue()).toBe('"/xUsers/me/My Docs" dude');
+    expect(ref.current?.getValue()).toBe(`${QUOTED}x dude`);
   });
+
+  /** Clicks the token that far across it, 0 its start and 1 its end. */
+  const clickToken = async (at: number) => {
+    const rect = (
+      document.querySelector("[data-address-token]") as Element
+    ).getBoundingClientRect();
+    // Vitest's own coordinates are from the element's corner.
+    await userEvent.click(editor(), {
+      position: {
+        x: rect.left + rect.width * at - editorLeft(),
+        y: rect.top + rect.height / 2 - editorTop(),
+      },
+    });
+  };
 
   it("deletes the words after it with Delete from its end", async () => {
     const ref = await pasted();
 
     await userEvent.keyboard("!");
-    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowRight}");
+    await clickToken(0.9);
     await userEvent.keyboard("{Delete}");
     await expect.poll(() => ref.current?.getValue()).toBe(QUOTED);
   });
 
-  it("deletes the path's last word on a word delete after it", async () => {
-    const ref = await pasted();
-
-    await userEvent.keyboard(`{${wordKey}>}{Backspace}{/${wordKey}}`);
-    await expect.poll(() => ref.current?.getValue()).toBe('"/Users/me/My "');
-  });
-
   it.each([
-    ["at its end", (right: number) => right],
-    ["just inside its end", (right: number) => right - 1],
-  ])("types beside the path after a click %s", async (_name, xOf) => {
-    const ref = await pasted();
-    await userEvent.keyboard(" dude");
+    ["its end", 0.9, `${QUOTED}x dude`],
+    ["its start", 0.1, `x${QUOTED} dude`],
+  ])(
+    "types beside the path after a click near %s",
+    async (_name, at, value) => {
+      const ref = await pasted();
+      await userEvent.keyboard(" dude");
 
-    const tint = document.querySelector("[data-path]");
-    const range = document.createRange();
-    range.selectNodeContents(tint as Node);
-    const line = [...range.getClientRects()].at(-1) as DOMRect;
-    // Vitest's own coordinates are from the element's corner.
-    await userEvent.click(editor(), {
-      position: {
-        x: xOf(line.right) - editorLeft(),
-        y: line.top + line.height / 2 - editorTop(),
-      },
-    });
-    await userEvent.keyboard("x");
-    expect(ref.current?.getValue()).toBe(`${QUOTED}x dude`);
-  });
+      await clickToken(at);
+      await userEvent.keyboard("x");
+      expect(ref.current?.getValue()).toBe(value);
+    },
+  );
 
-  it("types in front of the path after a click on its start", async () => {
-    const ref = await pasted();
-
-    const tint = document.querySelector("[data-path]");
-    const rect = (tint as Element).getBoundingClientRect();
-    await userEvent.click(editor(), {
-      position: {
-        x: rect.left - editorLeft(),
-        y: rect.top + rect.height / 2 - editorTop(),
-      },
-    });
-    await userEvent.keyboard("x");
-    expect(ref.current?.getValue()).toBe(`x${QUOTED}`);
-  });
-
-  it("joins the line with Backspace from the path's first letter", async () => {
+  it("joins the line with Backspace from in front of the path", async () => {
     const ref = await renderEditor();
 
     await userEvent.click(editor());
@@ -403,8 +392,7 @@ describe("the caret around a quoted path", () => {
     await vi.waitFor(() => {
       expect(ref.current?.getValue()).toBe(`\n${QUOTED}`);
     });
-    await userEvent.keyboard(`{ArrowLeft>${PATH.length.toString()}/}`);
-    await userEvent.keyboard("{Backspace}");
+    await userEvent.keyboard("{ArrowLeft}{Backspace}");
     await expect.poll(() => ref.current?.getValue()).toBe(QUOTED);
   });
 });

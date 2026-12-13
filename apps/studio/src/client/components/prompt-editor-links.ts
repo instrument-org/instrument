@@ -3,7 +3,6 @@ import {
   markIconlessThisSession,
 } from "@/client/lib/favicon-url";
 import { isWebPage } from "@/client/lib/open-target";
-import { tidyLink } from "@/client/lib/tidy-link";
 import { markdownLinkText, splitLinks } from "@/shared/link-text";
 import { type Node as ProseMirrorNode } from "prosemirror-model";
 import {
@@ -14,7 +13,8 @@ import {
 } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 
-import { linkOfNode, promptSchema } from "./prompt-editor-model";
+import { addressOrText } from "./prompt-editor-addresses";
+import { addressOfNode, linkOfNode, promptSchema } from "./prompt-editor-model";
 
 // Links in the reply box, drawn the way the sent message will draw them: the
 // site's icon in front and the words underlined. An address typed on its own
@@ -22,16 +22,9 @@ import { linkOfNode, promptSchema } from "./prompt-editor-model";
 // the link mark. Nothing here asks any page for anything: the icon is the
 // app's own copy, kept per site.
 
-/**
- * How long an address or a path written out runs before the box draws it as
- * a token, its characters hidden behind a short label
- * (`prompt-editor-folds.ts`).
- */
-export const FOLD_MIN_LENGTH = 40;
-
 /** One link in the document: where it is, where it goes, and whether its words are its own. */
 export interface PromptLink {
-  /** An address written out that is drawn as a token. */
+  /** An address node, shown as a token (`prompt-editor-address-token.ts`). */
   folded?: boolean;
   from: number;
   href: string;
@@ -98,12 +91,7 @@ export function promptLinksPlugin() {
   });
 }
 
-/**
- * The links drawn as links: every one but an address still being typed. A
- * long address written out is drawn as a token, which the person moves past
- * whole, and an address with a login in it never is, since its short label
- * could name another site than the one it goes to.
- */
+/** The links drawn as links: every one but an address still being typed. */
 function drawnLinks(state: EditorState): PromptLink[] {
   const pluginState = promptLinksKey.getState(state);
   if (!pluginState) {
@@ -111,36 +99,20 @@ function drawnLinks(state: EditorState): PromptLink[] {
   }
   const { links, typingAt } = pluginState;
   const [only] = links;
-  const folds = (link: PromptLink) =>
-    !link.labeled &&
-    link.to - link.from > FOLD_MIN_LENGTH &&
-    tidyLink(link.href, state.doc.textBetween(link.from, link.to)) !==
-      undefined;
-  // An address alone in the box is drawn as the text it is, the way an
-  // address bar shows one, unless it is long enough to fold; it becomes a
-  // link once words go around it.
+  // An address written out alone in the box is drawn as the text it is, the
+  // way an address bar shows one; it becomes a link once words go around it.
   if (
     links.length === 1 &&
     only &&
-    !folds(only) &&
+    !only.folded &&
     !only.labeled &&
     state.doc.textContent.trim() === state.doc.textBetween(only.from, only.to)
   ) {
     return [];
   }
-  return links
-    .filter((link) => link.labeled || link.to !== typingAt)
-    .map((link) => (folds(link) ? { ...link, folded: true } : link));
-}
-
-/** The addresses written out that are drawn as tokens. */
-export function foldedLinks(state: EditorState): PromptLink[] {
-  return drawnLinks(state).filter((link) => link.folded);
-}
-
-/** Where the caret stood after the last keystroke, while something is being typed there. */
-export function typingAtOf(state: EditorState): number | null {
-  return promptLinksKey.getState(state)?.typingAt ?? null;
+  return links.filter(
+    (link) => link.labeled || link.folded || link.to !== typingAt,
+  );
 }
 
 /** The drawn link the caret sits in, for the bar that acts on it. */
@@ -220,16 +192,23 @@ export function withCopiedLinks(text: string, html: string): string {
   return out + text.slice(at);
 }
 
-/** Points linked words somewhere else, or an address written out at another. */
+/**
+ * Points linked words somewhere else, or an address written out at another,
+ * a token staying one while the new address reads as one.
+ */
 export function setLinkHref(
   state: EditorState,
   link: PromptLink,
   href: string,
+  platform: string,
 ): Transaction {
-  return link.labeled
-    ? state.tr
-        .removeMark(link.from, link.to, promptSchema.marks.link)
-        .addMark(link.from, link.to, promptSchema.marks.link.create({ href }))
+  if (link.labeled) {
+    return state.tr
+      .removeMark(link.from, link.to, promptSchema.marks.link)
+      .addMark(link.from, link.to, promptSchema.marks.link.create({ href }));
+  }
+  return link.folded
+    ? state.tr.replaceWith(link.from, link.to, addressOrText(href, platform))
     : state.tr.insertText(href, link.from, link.to);
 }
 
@@ -259,6 +238,19 @@ function linksIn(doc: ProseMirrorNode): PromptLink[] {
     // position: a chip and linked words read as spaces, which end an address.
     let line = "";
     paragraph.forEach((node, nodeOffset) => {
+      const address = addressOfNode(node);
+      if (address !== undefined && isWebPage(address)) {
+        const from = start + nodeOffset;
+        links.push({
+          folded: true,
+          from,
+          href:
+            splitLinks(address).find((segment) => segment.type === "link")
+              ?.href ?? address,
+          labeled: false,
+          to: from + node.nodeSize,
+        });
+      }
       const href = linkOfNode(node);
       if (href !== undefined) {
         const from = start + nodeOffset;

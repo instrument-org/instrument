@@ -143,7 +143,7 @@ describe("links in the prompt", () => {
     }
     expect(
       promptTextFromDoc(
-        state.apply(setLinkHref(state, link, "https://b.com")).doc,
+        state.apply(setLinkHref(state, link, "https://b.com", "darwin")).doc,
       ),
     ).toBe("See [the plans](https://b.com) now");
     expect(promptTextFromDoc(state.apply(removeLink(state, link)).doc)).toBe(

@@ -109,13 +109,12 @@ describe("long addresses in the reply box", () => {
     expect(Math.abs(middleOf(label) - middleOf(words))).toBeLessThan(1);
   });
 
-  it("shows a typed address whole until the caret moves past it", async () => {
-    await renderEditor();
+  it("keeps an address typed by hand written out", async () => {
+    const { onChange } = await renderEditor();
     await userEvent.click(editor());
-    await userEvent.keyboard(`See ${PAGE}`);
+    await userEvent.keyboard(`See ${PAGE} now`);
+    expect(onChange).toHaveBeenLastCalledWith(`See ${PAGE} now`);
     expect(token()).toBeNull();
-    await userEvent.keyboard(" now");
-    expect(token()).not.toBeNull();
   });
 
   it("crosses a token in one arrow press and takes it whole on Backspace", async () => {

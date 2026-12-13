@@ -57,6 +57,24 @@ export const promptSchema = new Schema({
       parseDOM: [{ tag: "p" }],
       toDOM: () => ["p", 0],
     },
+    /**
+     * An address or a path written out, shown as one token. Its characters,
+     * a path's quotes included, are the node's, so the message and a copy
+     * carry them as written; the caret and Backspace take it whole.
+     */
+    address: {
+      atom: true,
+      attrs: { text: {} },
+      group: "inline",
+      inline: true,
+      leafText: (node) => String(node.attrs.text),
+      selectable: false,
+      toDOM: (node) => [
+        "span",
+        { contenteditable: "false", "data-address-token": "" },
+        String(node.attrs.text),
+      ],
+    },
     /** An app named in the prompt, by its slug, wearing its name. */
     app: {
       atom: true,
@@ -168,6 +186,17 @@ export function quoteOfNode(node: ProseMirrorNode): string | undefined {
 }
 
 const quoteNode = (words: string) => promptSchema.nodes.quote.create({ words });
+
+/** An address or a path as the one token it reads as. */
+export const addressNode = (text: string) =>
+  promptSchema.nodes.address.create({ text });
+
+/** The characters a node stands for, when it is an address or a path. */
+export function addressOfNode(node: ProseMirrorNode): string | undefined {
+  return node.type === promptSchema.nodes.address
+    ? String(node.attrs.text)
+    : undefined;
+}
 
 /** The app a node names, when it is an app node. */
 export function appOfNode(node: ProseMirrorNode): AppMention | undefined {
@@ -439,7 +468,8 @@ export function promptTextFromDoc(doc: ProseMirrorNode) {
       const app = appOfNode(node);
       const project = projectOfNode(node);
       const pasted = pastedOfNode(node);
-      const text = node.text ?? "";
+      const address = addressOfNode(node);
+      const text = node.text ?? address ?? "";
       const dictated =
         promptSchema.marks.dictated.isInSet(node.marks) !== undefined;
       value +=

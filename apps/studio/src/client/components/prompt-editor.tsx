@@ -36,6 +36,7 @@ import {
 } from "@/client/lib/app-commands";
 import { matchComposerActions } from "@/client/lib/composer-action-search";
 import { matchSkills, type SkillMatch } from "@/client/lib/skill-search";
+import { pathToQuote } from "@/client/lib/path-text";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { baseKeymap, splitBlock } from "prosemirror-commands";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
@@ -112,10 +113,10 @@ import {
 import {
   dispatchPaste,
   pastedPathsPlugin,
-  pathQuoteKeys,
   pathsPlugin,
 } from "./prompt-editor-paths";
 import {
+  addressOfNode,
   appOfNode,
   appendDictated,
   appendQuote,
@@ -142,7 +143,8 @@ import {
   type SlashMenuState,
 } from "./slash-menu";
 import { PromptLinkBar } from "./prompt-link-bar";
-import { addressFoldKeys, addressFoldsPlugin } from "./prompt-editor-folds";
+import { addressToken } from "./prompt-editor-address-token";
+import { withAddresses } from "./prompt-editor-addresses";
 import { PromptQuote } from "./prompt-quote";
 
 // `baseKeymap` deliberately leaves history out, so undo/redo only work once the
@@ -182,8 +184,9 @@ function holdsOnlyTokens(doc: ProseMirrorNode): boolean {
   let tokens = 0;
   let typed = false;
   line.forEach((node) => {
-    if (node.isText) {
-      typed ||= (node.text ?? "").trim() !== "";
+    // An address is words written out, though it is shown as a token.
+    if (node.isText || addressOfNode(node) !== undefined) {
+      typed ||= (node.text ?? addressOfNode(node) ?? "").trim() !== "";
     } else if (node.type.spec.atom) {
       tokens += 1;
     }
@@ -203,6 +206,13 @@ const withoutHistory = (state: EditorState) =>
     })
     .reconfigure({ plugins: state.plugins });
 
+/**
+ * Words coming into the box whole, each address and path in them that reads
+ * as a token made one (`prompt-editor-addresses.ts`).
+ */
+const withTokens = (doc: ProseMirrorNode, options?: { paths?: boolean }) =>
+  withAddresses(doc, window.electron.process.platform, options);
+
 const editorPlugins = () => [
   aheadPlugin(),
   slashMenuPlugin(),
@@ -210,9 +220,6 @@ const editorPlugins = () => [
   writeInPlugin(),
   pathsPlugin(window.electron.process.platform),
   pastedPathsPlugin(),
-  pathQuoteKeys(),
-  addressFoldsPlugin(window.electron.process.platform),
-  addressFoldKeys(window.electron.process.platform),
   promptLinksPlugin(),
   promptListsPlugin(),
   undoHistory,
@@ -553,7 +560,12 @@ export function PromptEditor({
     text: string,
     known: ComposerSkill[],
   ) => {
-    const slice = Slice.maxOpen(promptDocFromPastedText(text, known).content);
+    // A path waiting on the disk's answer stays words until it comes.
+    const slice = Slice.maxOpen(
+      withTokens(promptDocFromPastedText(text, known), {
+        paths: !pathToQuote(text, window.electron.process.platform),
+      }).content,
+    );
     dispatchPaste(
       view,
       view.state.tr
@@ -665,11 +677,13 @@ export function PromptEditor({
     }
 
     const initialProps = initialPropsRef.current;
-    const doc = promptDocFromText(defaultValueRef.current);
+    const doc = withTokens(promptDocFromText(defaultValueRef.current));
     const view = new EditorView(mount, {
       attributes: editorAttributes(initialProps.placeholder),
       clipboardTextParser: (text) =>
-        Slice.maxOpen(promptDocFromPastedText(text, currentSkills()).content),
+        Slice.maxOpen(
+          withTokens(promptDocFromPastedText(text, currentSkills())).content,
+        ),
       // Copied words leave as they read: dictated ones without their mark,
       // and a paste's token as the words it stands for.
       clipboardTextSerializer: (slice) =>
@@ -793,6 +807,34 @@ export function PromptEditor({
         }
         return false;
       },
+      // A token is uneditable, so a click on it moves no caret by itself:
+      // the caret goes to the token's side nearer the click.
+      handleClickOn: (clicked, _pos, node, nodePos, event, direct) => {
+        if (
+          !direct ||
+          !node.isInline ||
+          !node.isAtom ||
+          commandKeyHeld(event)
+        ) {
+          return false;
+        }
+        const dom = clicked.nodeDOM(nodePos);
+        if (!(dom instanceof Element)) {
+          return false;
+        }
+        const rect = dom.getBoundingClientRect();
+        const caret =
+          event.clientX < rect.left + rect.width / 2
+            ? nodePos
+            : nodePos + node.nodeSize;
+        clicked.dispatch(
+          clicked.state.tr.setSelection(
+            TextSelection.create(clicked.state.doc, caret),
+          ),
+        );
+        clicked.focus();
+        return true;
+      },
       handleClick: (clicked, pos, event) => {
         const link = commandKeyHeld(event) && linkAtPos(clicked.state, pos);
         if (!link) {
@@ -857,6 +899,18 @@ export function PromptEditor({
       // than a second lookalike built out of the schema's `toDOM`. ProseMirror
       // owns the element; React owns everything inside it.
       nodeViews: {
+        // Drawn here rather than by React: an address is the box's own token,
+        // with no chip in the transcript to share.
+        address: (node) => {
+          const target = tokenTarget();
+          target.append(
+            addressToken(
+              addressOfNode(node) ?? "",
+              window.electron.process.platform,
+            ),
+          );
+          return { dom: target, ignoreMutation: () => true };
+        },
         app: (node) => {
           const app = appOfNode(node);
           const target = tokenTarget();
@@ -913,7 +967,8 @@ export function PromptEditor({
               return;
             }
             const slice = Slice.maxOpen(
-              promptDocFromPastedText(text, currentSkills()).content,
+              withTokens(promptDocFromPastedText(text, currentSkills()))
+                .content,
             );
             const tr = editorView.state.tr.replace(
               pos,
@@ -1106,7 +1161,7 @@ export function PromptEditor({
     const tr = view.state.tr.replaceWith(
       0,
       view.state.doc.content.size,
-      promptDocFromText(text).content,
+      withTokens(promptDocFromText(text)).content,
     );
     tr.setSelection(TextSelection.atEnd(tr.doc));
     view.dispatch(tr);
@@ -1131,7 +1186,9 @@ export function PromptEditor({
     // outside becomes a chip rather than its own markup.
     view.dispatch(
       view.state.tr.replaceSelection(
-        Slice.maxOpen(promptDocFromWords(leading + text + trailing).content),
+        Slice.maxOpen(
+          withTokens(promptDocFromWords(leading + text + trailing)).content,
+        ),
       ),
     );
   };
@@ -1181,7 +1238,7 @@ export function PromptEditor({
         : closeHistory(view.state.tr).replaceWith(
             0,
             view.state.doc.content.size,
-            promptDocFromText(text).content,
+            withTokens(promptDocFromText(text)).content,
           );
     tr.setSelection(TextSelection.atEnd(tr.doc)).setMeta(writeInKey, "start");
     isShownFromStartRef.current = true;
@@ -1344,7 +1401,14 @@ export function PromptEditor({
                   showLink(view ? linkAtCaret(view.state) : null);
                 }}
                 onEdit={(href) => {
-                  editLink((state) => setLinkHref(state, activeLink, href));
+                  editLink((state) =>
+                    setLinkHref(
+                      state,
+                      activeLink,
+                      href,
+                      window.electron.process.platform,
+                    ),
+                  );
                 }}
                 onOpen={() => {
                   openLink(activeLink.href, false);

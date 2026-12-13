@@ -15,6 +15,7 @@ import { DropdownMenuItem } from "@/client/components/ui/dropdown-menu";
 import {
   SettingsRow,
   SettingsRowLogo,
+  SettingsRowUnder,
 } from "@/client/components/settings/settings-layout";
 import {
   DisableItem,
@@ -57,9 +58,6 @@ const NAMES: Record<PlanProvider, string> = {
   claude: "Claude",
   grok: "Grok",
 };
-
-/** Under a row's words: past its padding, its logo and the gap after it. */
-const UNDER_WORDS = "pr-4 pl-14.5";
 
 /** “Signed out” in an account's line, in the ink of a sign-in to redo. */
 export function SignedOut() {
@@ -224,7 +222,9 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
   );
   /** What `detail` gives for an account, under the row's words. */
   const under = (content: ReactNode) =>
-    content ? <div className={cn(UNDER_WORDS, "pb-3")}>{content}</div> : null;
+    content ? (
+      <SettingsRowUnder className="pb-3">{content}</SettingsRowUnder>
+    ) : null;
 
   return (
     <StateArrival state={arrival}>
@@ -284,24 +284,23 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
         <div className="-mt-1 flex flex-col pb-2">
           {accounts.map((account) => (
             <div key={account.id}>
-              <div
-                className={cn(
-                  "flex min-h-10 items-center gap-3.5",
-                  UNDER_WORDS,
-                )}
-              >
-                <p
-                  className={cn(
-                    "min-w-0 flex-1 text-caption text-muted-foreground",
-                    isOff(account) && "opacity-50",
-                  )}
-                >
-                  {waiting === account.id ? line : account.line(isOff(account))}
-                </p>
-                <div className="flex shrink-0 items-center gap-2">
-                  {actions(account, false)}
+              <SettingsRowUnder>
+                <div className="flex min-h-10 items-center gap-3.5">
+                  <p
+                    className={cn(
+                      "min-w-0 flex-1 text-caption text-muted-foreground",
+                      isOff(account) && "opacity-50",
+                    )}
+                  >
+                    {waiting === account.id
+                      ? line
+                      : account.line(isOff(account))}
+                  </p>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {actions(account, false)}
+                  </div>
                 </div>
-              </div>
+              </SettingsRowUnder>
               {!isOff(account) && under(detail?.(account))}
             </div>
           ))}

@@ -3,6 +3,7 @@ import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
 import { RevealPath } from "@/client/components/reveal-path";
 import {
   SettingsCard,
+  SettingsListRow,
   SettingsSearch,
   SettingsSection,
 } from "@/client/components/settings/settings-layout";
@@ -30,7 +31,6 @@ import {
 } from "@/client/lib/skill-source";
 import { SKILL_NAME_MATCH_CLASS_NAME } from "@/client/lib/skill-tokens";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
-import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { SKILLS_FOLDER_NAME } from "@instrument-org/workspace/client";
@@ -334,10 +334,6 @@ function SkillRow({
   // A skill the app ships lives deep in its own files, where there is
   // nothing for a person to read or change, so its row opens nothing.
   const opens = !isProvidedSource(skill.source);
-  const rowClassName = cn(
-    "block min-w-0 flex-1 py-2.5 pl-4 text-left",
-    menu ? "pr-1" : "pr-4",
-  );
   const name = (
     <FuzzyHighlight
       matchClassName={SKILL_NAME_MATCH_CLASS_NAME}
@@ -375,11 +371,18 @@ function SkillRow({
     </>
   );
   return (
-    <div
-      className={cn(
-        "group/skill-row flex items-center",
-        opens && "hover:bg-foreground/3",
-      )}
+    <SettingsListRow
+      {...(opens
+        ? {
+            button: {
+              onClick: () => {
+                onOpen(skill);
+              },
+              title: showInFolderLabel(),
+            },
+          }
+        : {})}
+      menu={menu}
       onContextMenu={
         onContextMenu &&
         ((event) => {
@@ -387,26 +390,7 @@ function SkillRow({
         })
       }
     >
-      {opens ? (
-        <button
-          className={rowClassName}
-          onClick={() => {
-            onOpen(skill);
-          }}
-          title={showInFolderLabel()}
-          type="button"
-        >
-          {content}
-        </button>
-      ) : (
-        <div className={rowClassName}>{content}</div>
-      )}
-      {/* Shown under the pointer and while the keyboard or its menu is in it. */}
-      {menu ? (
-        <span className="shrink-0 pr-2 opacity-0 group-focus-within/skill-row:opacity-100 group-hover/skill-row:opacity-100 has-data-[state=open]:opacity-100">
-          {menu}
-        </span>
-      ) : null}
-    </div>
+      {content}
+    </SettingsListRow>
   );
 }

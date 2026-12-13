@@ -2,6 +2,7 @@ import { featuresAtom } from "@/client/atoms/features";
 import { DebugSection } from "@/client/components/settings/debug-section";
 import {
   SettingsCard,
+  SettingsCardPart,
   SettingsPageBody,
   SettingsPageHead,
   SettingsRow,
@@ -227,7 +228,7 @@ function PlatformApiServerSetting() {
           </Select>
         </SettingsRow>
         {picked !== null && (
-          <div className="flex flex-col gap-2.5 px-4 py-3">
+          <SettingsCardPart className="flex flex-col gap-2.5">
             {picked === "custom" && (
               <Input
                 aria-invalid={customUrl.trim() !== "" && !custom.success}
@@ -267,7 +268,7 @@ function PlatformApiServerSetting() {
                 </Button>
               </div>
             </div>
-          </div>
+          </SettingsCardPart>
         )}
       </SettingsCard>
     </SettingsSection>

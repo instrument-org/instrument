@@ -2,6 +2,7 @@ import { DeveloperModeBadge } from "@/client/components/tool-part/developer-mode
 import { SearchField } from "@/client/components/window/search-field";
 import { cn } from "@/client/lib/utils";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
+import { Slot } from "@radix-ui/react-slot";
 import { type ComponentProps, type ReactNode } from "react";
 
 /**
@@ -161,7 +162,18 @@ export function SettingsCard({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-const ROW_CLASS = "flex min-h-14 items-center gap-3.5 px-4 py-3";
+/** A row's sides: 16px in from the card's edges, 14px between its parts. */
+const ROW_SIDES = "gap-3.5 px-4";
+
+/** What a row is: at least 56px, its parts centered across it. */
+export const SETTINGS_ROW_CLASS = `flex min-h-14 items-center py-3 ${ROW_SIDES}`;
+
+/** The box a row's lead stands in, an icon's tile or a logo: 28px. */
+const LEAD_BOX = "size-7";
+
+/** A row that is one press: lighter under the pointer, ringed for the keyboard. */
+const PRESSABLE_ROW =
+  "w-full text-left hover:bg-foreground/3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
 type RowProps = {
   /** The row's control, at its right edge: a switch, a select, a button. */
@@ -187,7 +199,7 @@ export function SettingsRow({
   ...props
 }: RowProps & Omit<ComponentProps<"div">, keyof RowProps>) {
   return (
-    <div className={cn(ROW_CLASS, className)} {...props}>
+    <div className={cn(SETTINGS_ROW_CLASS, className)} {...props}>
       <SettingsRowWords description={description} lead={lead} title={title} />
       {children ? (
         <div className="flex shrink-0 items-center gap-2">{children}</div>
@@ -209,7 +221,7 @@ export function SettingsSwitchRow({
   ...props
 }: RowProps & Omit<ComponentProps<"label">, keyof RowProps>) {
   return (
-    <label className={cn(ROW_CLASS, className)} {...props}>
+    <label className={cn(SETTINGS_ROW_CLASS, className)} {...props}>
       <SettingsRowWords description={description} lead={lead} title={title} />
       <span className="flex shrink-0 items-center gap-2">{children}</span>
     </label>
@@ -239,6 +251,169 @@ function SettingsRowWords({
   );
 }
 
+/**
+ * A row that is one button, such as the head of a part of the card that
+ * folds open: its words, and at its end the mark of what a press does (a
+ * caret). Takes `asChild` from a trigger that renders it.
+ */
+export function SettingsButtonRow({
+  children,
+  className,
+  description,
+  lead,
+  title,
+  ...props
+}: RowProps & Omit<ComponentProps<"button">, keyof RowProps>) {
+  return (
+    <button
+      className={cn(SETTINGS_ROW_CLASS, PRESSABLE_ROW, className)}
+      type="button"
+      {...props}
+    >
+      <SettingsRowWords description={description} lead={lead} title={title} />
+      {children}
+    </button>
+  );
+}
+
+/**
+ * A row whose words are a field to type in: its lead, the field, and the
+ * button that sends it, as a form.
+ */
+export function SettingsFieldRow({
+  className,
+  ...props
+}: ComponentProps<"form">) {
+  return <form className={cn(SETTINGS_ROW_CLASS, className)} {...props} />;
+}
+
+/**
+ * A row of a card that is one link, 48px: its words, and at its end the
+ * mark of where it goes. `asChild` makes the link itself the row.
+ */
+export function SettingsLinkRow({
+  asChild = false,
+  className,
+  ...props
+}: ComponentProps<"button"> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot : "button";
+  return (
+    <Comp
+      className={cn(
+        "flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium outline-none not-disabled:hover:bg-foreground/3 focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-ring/50 focus-visible:[outline-style:solid] disabled:opacity-50",
+        className,
+      )}
+      {...(asChild ? {} : { type: "button" as const })}
+      {...props}
+    />
+  );
+}
+
+/**
+ * What a row shows under its words, past its lead (a meter, a line of an
+ * account): it starts where the words do and runs to the row's end.
+ */
+export function SettingsRowUnder({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex", ROW_SIDES, className)}>
+      {/* As wide as the lead's box. */}
+      <span aria-hidden className="w-7 shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * What a card has that is not a row (a field, a few lines, a question to
+ * confirm), at a row's inset.
+ */
+export function SettingsCardPart({
+  className,
+  ...props
+}: ComponentProps<"div">) {
+  return <div className={cn("px-4 py-3", className)} {...props} />;
+}
+
+/**
+ * A row of a list in a card (a memory, a skill): an optional `lead` such as
+ * its box, a body of its own words that `button` makes one press, and a `menu`
+ * (its ⋯) at the end, shown under the pointer, with the keyboard in the row,
+ * or while its menu is open. `revealLead` shows the lead only the same way.
+ * `selected` tints it.
+ */
+export function SettingsListRow({
+  button,
+  children,
+  className,
+  lead,
+  menu,
+  revealLead = false,
+  selected = false,
+  ...props
+}: {
+  /** Makes the body a button, with these props, lighter under the pointer. */
+  button?: Omit<ComponentProps<"button">, "children" | "className">;
+  /** The row's words. */
+  children: ReactNode;
+  lead?: ReactNode;
+  menu?: ReactNode;
+  revealLead?: boolean;
+  selected?: boolean;
+} & Omit<ComponentProps<"div">, "children">) {
+  const bodyClass = cn(
+    "block min-w-0 flex-1 py-2.5 text-left",
+    lead ? "pl-3" : "pl-4",
+    menu ? "pr-1" : "pr-4",
+  );
+  return (
+    <div
+      className={cn(
+        "group/list-row flex items-center",
+        selected ? "bg-brand-500/7" : button && "hover:bg-foreground/3",
+        className,
+      )}
+      {...props}
+    >
+      {lead ? (
+        <span
+          className={cn(
+            "flex shrink-0 pl-4 transition-opacity",
+            revealLead &&
+              "opacity-0 group-focus-within/list-row:opacity-100 group-hover/list-row:opacity-100",
+          )}
+        >
+          {lead}
+        </span>
+      ) : null}
+      {button ? (
+        <button
+          className={cn(
+            bodyClass,
+            "rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          )}
+          type="button"
+          {...button}
+        >
+          {children}
+        </button>
+      ) : (
+        <div className={bodyClass}>{children}</div>
+      )}
+      {menu ? (
+        <span className="shrink-0 pr-2 opacity-0 group-focus-within/list-row:opacity-100 group-hover/list-row:opacity-100 has-data-[state=open]:opacity-100">
+          {menu}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /** A row's icon on a small grey tile, 28px, where the row has no logo of its own. */
 export function SettingsRowIcon({
   children,
@@ -250,7 +425,8 @@ export function SettingsRowIcon({
   return (
     <span
       className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-md bg-foreground/5 text-muted-foreground [&>svg]:size-4",
+        LEAD_BOX,
+        "grid shrink-0 place-items-center rounded-md bg-foreground/5 text-muted-foreground [&>svg]:size-4",
         className,
       )}
     >
@@ -262,7 +438,9 @@ export function SettingsRowIcon({
 /** A row's logo, in the same 28px box an icon's tile takes. */
 export function SettingsRowLogo({ children }: { children: ReactNode }) {
   return (
-    <span className="grid size-7 shrink-0 place-items-center">{children}</span>
+    <span className={cn(LEAD_BOX, "grid shrink-0 place-items-center")}>
+      {children}
+    </span>
   );
 }
 

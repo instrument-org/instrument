@@ -3,6 +3,7 @@ import { BrandMark } from "@/client/components/brand-mark";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
   SettingsCard,
+  SettingsLinkRow,
   SettingsPageBody,
   SettingsPageHead,
   SettingsSection,
@@ -48,10 +49,6 @@ export function AboutSection() {
     </About>
   );
 }
-
-/** A row of a card that is one link: its words, and at its end the mark of where it goes. */
-const LINK_ROW_CLASS =
-  "flex h-12 w-full items-center gap-3 px-4 text-left text-sm font-medium outline-none not-disabled:hover:bg-foreground/3 focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-ring/50 focus-visible:[outline-style:solid] disabled:opacity-50";
 
 /**
  * About's cards under whichever heading shows them: Settings' About, which
@@ -420,25 +417,21 @@ export function About({
           title="Open source"
         >
           <SettingsCard>
-            <ExternalLink
-              className={LINK_ROW_CLASS}
-              href={APP_REPO_URL}
-              target="_blank"
-            >
-              <span className="flex-1">View source on GitHub</span>
-              <ArrowUpRightIcon className="size-3.5 text-muted-foreground" />
-            </ExternalLink>
-            <button
-              className={LINK_ROW_CLASS}
+            <SettingsLinkRow asChild>
+              <ExternalLink href={APP_REPO_URL} target="_blank">
+                <span className="flex-1">View source on GitHub</span>
+                <ArrowUpRightIcon className="size-3.5 text-muted-foreground" />
+              </ExternalLink>
+            </SettingsLinkRow>
+            <SettingsLinkRow
               disabled={openLicensesMutation.isPending}
               onClick={() => {
                 openLicensesMutation.mutate(undefined);
               }}
-              type="button"
             >
               <span className="flex-1">Third-party licenses</span>
               <CaretRightIcon className="size-3.5 text-muted-foreground" />
-            </button>
+            </SettingsLinkRow>
           </SettingsCard>
         </SettingsSection>
       </div>

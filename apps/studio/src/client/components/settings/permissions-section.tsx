@@ -19,7 +19,9 @@ import {
 import { LocationPlace } from "@/client/components/settings/location-place";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
+  SettingsButtonRow,
   SettingsCard,
+  SettingsCardPart,
   SettingsPageBody,
   SettingsPageHead,
   SettingsRow,
@@ -664,19 +666,15 @@ function EveryChatCanUse({
   return (
     <SettingsCard>
       <Collapsible className="divide-y divide-foreground/6">
-        <CollapsibleTrigger
-          className="group flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left hover:bg-foreground/3"
-          {...settingAnchor("always-open")}
-        >
-          <span className="block min-w-0 flex-1">
-            <span className="block text-sm leading-5 font-medium">
-              Folders every chat can use
-            </span>
-            <span className="mt-0.5 block text-caption text-muted-foreground">
-              {`${APP_NAME} needs these to work.`}
-            </span>
-          </span>
-          <CaretRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+        <CollapsibleTrigger asChild>
+          <SettingsButtonRow
+            className="group"
+            description={`${APP_NAME} needs these to work.`}
+            title="Folders every chat can use"
+            {...settingAnchor("always-open")}
+          >
+            <CaretRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+          </SettingsButtonRow>
         </CollapsibleTrigger>
         <CollapsibleContent className="divide-y divide-foreground/6">
           {rows.map((row) => (
@@ -694,7 +692,7 @@ function EveryChatCanUse({
               path={row.path}
             />
           ))}
-          <div className="space-y-1 px-4 py-3 text-caption text-pretty text-muted-foreground">
+          <SettingsCardPart className="space-y-1 text-caption text-pretty text-muted-foreground">
             <p>
               A chat can read your past chats but can’t change them, and your
               browsers’ caches stay closed.
@@ -711,7 +709,7 @@ function EveryChatCanUse({
                 Other apps’ files. Opening a file requires your permission.
               </p>
             ) : null}
-          </div>
+          </SettingsCardPart>
         </CollapsibleContent>
       </Collapsible>
     </SettingsCard>

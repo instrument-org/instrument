@@ -1,7 +1,10 @@
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
+  SettingsButtonRow,
   SettingsCard,
   SettingsEmpty,
+  SettingsFieldRow,
+  SettingsListRow,
   SettingsPageBody,
   SettingsPageHead,
   SettingsRow,
@@ -215,8 +218,7 @@ function AnySourceRow({ onStart }: { onStart: (entry: string) => void }) {
   const [entry, setEntry] = useState("");
   const trimmed = entry.trim();
   return (
-    <form
-      className="flex min-h-14 items-center gap-3.5 px-4 py-3"
+    <SettingsFieldRow
       onSubmit={(event) => {
         event.preventDefault();
         if (!trimmed) {
@@ -244,7 +246,7 @@ function AnySourceRow({ onStart }: { onStart: (entry: string) => void }) {
       <Button size="sm" type="submit">
         Import
       </Button>
-    </form>
+    </SettingsFieldRow>
   );
 }
 
@@ -354,32 +356,26 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
 
   return (
     <SettingsCard>
-      <button
+      <SettingsButtonRow
         aria-expanded={isOpen}
-        className="flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left hover:bg-foreground/3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        description="Ask your AI one question, then paste its answer here."
+        lead={
+          <SettingsRowIcon>
+            <ClipboardTextIcon />
+          </SettingsRowIcon>
+        }
         onClick={() => {
           setIsOpen((open) => !open);
         }}
-        type="button"
+        title="Copy and paste from another AI"
       >
-        <SettingsRowIcon>
-          <ClipboardTextIcon />
-        </SettingsRowIcon>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm leading-5 font-medium">
-            Copy and paste from another AI
-          </span>
-          <span className="mt-0.5 block text-caption text-muted-foreground">
-            Ask your AI one question, then paste its answer here.
-          </span>
-        </span>
         <CaretDownIcon
           className={cn(
             "size-3.5 shrink-0 text-muted-foreground transition-transform",
             isOpen && "rotate-180",
           )}
         />
-      </button>
+      </SettingsButtonRow>
       {isOpen ? (
         <ol className="space-y-4 px-4 py-4 text-sm">
           <li className="flex gap-3.5">
@@ -966,45 +962,55 @@ function MemoryRow({
   ];
 
   return (
-    <li
-      className={cn(
-        "group flex items-center gap-3 px-4 py-2.5",
-        isPicked ? "bg-brand-500/7" : "hover:bg-foreground/3",
-      )}
-    >
+    <li>
       {/* The gutter is always there and the box in it usually is not: a
           column that appears on hover would shove the words beside it, and
           one wide enough to read as furniture would cost the list a quarter
           of its width. Sixteen pixels of indent is the whole price. Once
           anything is picked every box stays in view, since a selection whose
           extent you cannot see is one you cannot trust. */}
-      <Checkbox
-        aria-label="Select this memory"
-        checked={isPicked}
-        className={cn(
-          "shrink-0 bg-card transition-opacity",
-          !isPicked &&
-            !isPicking &&
-            "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
-        )}
-        onClick={(event) => {
-          // Picked here rather than by the box, to read Shift.
-          event.preventDefault();
-          onPick(event);
+      <SettingsListRow
+        button={{
+          disabled: open === undefined,
+          onAuxClick: clicks.onAuxClick,
+          onClick: clicks.onClick,
+          onContextMenu: (event) => {
+            event.preventDefault();
+            showOpenMenu(event, rows);
+          },
+          onMouseDown: clicks.onMouseDown,
+          title: `${memory.name}.md`,
         }}
-      />
-      <button
-        className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring"
-        disabled={open === undefined}
-        onAuxClick={clicks.onAuxClick}
-        onClick={clicks.onClick}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          showOpenMenu(event, rows);
-        }}
-        onMouseDown={clicks.onMouseDown}
-        title={`${memory.name}.md`}
-        type="button"
+        lead={
+          <Checkbox
+            aria-label="Select this memory"
+            checked={isPicked}
+            className="bg-card"
+            onClick={(event) => {
+              // Picked here rather than by the box, to read Shift.
+              event.preventDefault();
+              onPick(event);
+            }}
+          />
+        }
+        menu={
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon-sm" variant="ghost-muted">
+                <DotsThreeIcon className="size-4" weight="bold" />
+                <span className="sr-only">{`More for ${memoryLabel(memory.name)}`}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <LinkRowItems
+                components={dropdownMenuComponents}
+                destinations={rows}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
+        revealLead={!isPicked && !isPicking}
+        selected={isPicked}
       >
         <span className="block truncate text-sm leading-5 font-medium">
           {memoryLabel(memory.name)}
@@ -1012,25 +1018,7 @@ function MemoryRow({
         <span className="block truncate text-caption text-muted-foreground">
           {memory.text}
         </span>
-      </button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            className="-my-1.5 shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
-            size="icon-sm"
-            variant="ghost-muted"
-          >
-            <DotsThreeIcon className="size-4" weight="bold" />
-            <span className="sr-only">{`More for ${memoryLabel(memory.name)}`}</span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <LinkRowItems
-            components={dropdownMenuComponents}
-            destinations={rows}
-          />
-        </DropdownMenuContent>
-      </DropdownMenu>
+      </SettingsListRow>
     </li>
   );
 }

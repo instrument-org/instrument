@@ -748,7 +748,7 @@ export function chatFeedback({
         ownLogs.push(outline.length);
       }
       outline.push({
-        content: outlineSessionLog(file.content).content,
+        content: outlineSessionLog(newestRecordsOnly(file.content)).content,
         label: session.parentId
           ? `Task: ${session.title}`
           : `“${session.title}”`,
@@ -789,6 +789,55 @@ export function chatFeedback({
     title: own ? `“${own.title}”` : "This chat",
     ...(fit.trimmed && { trimmed: fit.trimmed }),
   };
+}
+
+/**
+ * A session log with only the newest record of each message and part. A
+ * streamed message or tool call writes itself again at each stage, and a
+ * reader keeps only the newest of each id (`fold.ts`), so the earlier
+ * copies add bytes and nothing the chat shows; leaving them out lets a long
+ * chat fit a report before `trimmedToFit` drops anything a reader would see.
+ */
+export function newestRecordsOnly(content: string): string {
+  const lines = content.split(/(?<=\n)/);
+  const keys = lines.map(recordKey);
+  const newest = new Map<string, number>();
+  for (const [index, key] of keys.entries()) {
+    if (key !== undefined) {
+      newest.set(key, index);
+    }
+  }
+  return lines
+    .filter((_, index) => {
+      const key = keys[index];
+      return key === undefined || newest.get(key) === index;
+    })
+    .join("");
+}
+
+const KeyedRecordSchema = z.union([
+  z.object({ message: z.object({ id: z.string() }), t: z.literal("message") }),
+  z.object({
+    part: z.object({ metadata: z.object({ id: z.string() }) }),
+    t: z.literal("part"),
+  }),
+]);
+
+/** The id a reader keeps only the newest record of, for a message or a part. */
+function recordKey(line: string): string | undefined {
+  let record: unknown;
+  try {
+    record = JSON.parse(line);
+  } catch {
+    return undefined;
+  }
+  const parsed = KeyedRecordSchema.safeParse(record);
+  if (!parsed.success) {
+    return undefined;
+  }
+  return parsed.data.t === "message"
+    ? `message ${parsed.data.message.id}`
+    : `part ${parsed.data.part.metadata.id}`;
 }
 
 /**

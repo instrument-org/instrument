@@ -655,6 +655,38 @@ describe("feedback", () => {
     expect(offer(Infinity)?.trimmed).toBeUndefined();
   });
 
+  it("sends only the newest record of each message and part, so nothing a reader sees is cut", () => {
+    const part = (seq: number, state: string) =>
+      JSON.stringify({
+        part: { metadata: { id: "prt_1" }, state, type: "tool-bash" },
+        seq,
+        t: "part",
+      });
+    const message = (seq: number, finishReason?: string) =>
+      JSON.stringify({
+        message: { id: "msg_1", metadata: { finishReason } },
+        seq,
+        t: "message",
+      });
+    const log = [
+      JSON.stringify({ t: "session" }),
+      message(1),
+      part(2, "input-streaming"),
+      part(3, "input-available"),
+      message(4, "tool-calls"),
+      part(5, "output-available"),
+      "not a record",
+      "",
+    ].join("\n");
+
+    expect(
+      reports
+        .newestRecordsOnly(log)
+        .split("\n")
+        .map((line) => (line.startsWith("{") ? JSON.parse(line).seq : line)),
+    ).toEqual([undefined, 4, 5, "not a record", ""]);
+  });
+
   it("leaves out the oldest tasks' logs when a chat has more than a report may carry", () => {
     const tasks = ["B", "C", "D"].map(
       (letter) => `ses_01JB2W000000000000000000${letter}${letter}`,

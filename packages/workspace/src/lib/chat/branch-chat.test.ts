@@ -137,6 +137,8 @@ describe("branchChat", () => {
     const branch = await branchChat({ chatId, upTo: reply.id });
 
     expect((await chatById(branch))?.title).toBe("Help desk pricing 2");
+    expect((await chatById(branch))?.branched).toBe(true);
+    expect((await chatById(chatId))?.branched).toBeUndefined();
     expect((await conversationOf(branch)).replaceAll(chatId, "<original>"))
       .toMatchInlineSnapshot(`
         "<session title="Help desk pricing 2" count="3">

@@ -137,6 +137,8 @@ export const ChatSchema = z.object({
    * answer on the same connection, in any chat, shows has come back.
    */
   usageBack: z.literal(true).optional(),
+  /** Whether the chat is a branch of another, copied from it up to where it was branched (`data-branchedFrom`). */
+  branched: z.literal(true).optional(),
   title: z.string(),
   /**
    * Whether the agent has named the chat. Until it has, `title` is the
@@ -610,6 +612,8 @@ interface ChatDigest {
   firstAsk: string;
   /** When the user's first message was sent; absent before one is saved. */
   firstAskedAt?: Date;
+  /** Whether the chat was branched from another (`data-branchedFrom`). */
+  branched: boolean;
   sent: ReturnType<typeof sentHeld>;
   session: Session.Type;
   /** The chat's tasks, every one it has started. */
@@ -800,6 +804,7 @@ async function chatFor(
       stoppedFor: digest.planRefusal ?? ("usage" as const),
     }),
     ...(usageBack && { usageBack }),
+    ...(digest.branched && { branched: true as const }),
     firstAsk: digest.firstAsk,
     runningTasks,
     sessionId: session.id,
@@ -944,6 +949,11 @@ function digestOf(
     stop?.by === "person" &&
     (lastOpener === undefined || stop.at >= lastOpener.metadata.createdAt);
   return {
+    branched: messages.some(
+      (message) =>
+        message.role === "user" &&
+        message.parts.some((part) => part.type === "data-branchedFrom"),
+    ),
     calledApps: commands.flatMap(appSlugsIn),
     failed,
     lastAsk: lastUser ? firstLine(textOf(lastUser)) : "",

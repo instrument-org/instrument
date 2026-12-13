@@ -22,6 +22,7 @@ import { type ReactNode } from "react";
 import { ScreenMark } from "./app-chip";
 import { AppIcon } from "./app-icon";
 import { appsPartLabel } from "./apps-parts";
+import { ChatGlyph } from "./chat-glyph";
 import { osConventions } from "@/client/lib/utils";
 import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { debugAddressOf } from "./debug-address";
@@ -130,13 +131,19 @@ export function screenIdentity(
         title: part ?? "Apps",
       };
     }
-    // The plain bubble the Chats list wears: one chat is one of those.
+    // The plain bubble the Chats list wears: one chat is one of those. A
+    // branch wears the branch instead.
     case "chat":
     case "chatLink":
     case "chatOfSession": {
       const title = chatTitleOf(screen, chatTitles);
       return {
-        icon: <ChatCircleIcon className="size-3.5" />,
+        icon:
+          screen.kind === "chat" ? (
+            <ChatGlyph chat={screen.chat} className="size-3.5" />
+          ) : (
+            <ChatCircleIcon className="size-3.5" />
+          ),
         location: { kind: "chat", title },
         title,
       };

@@ -7,6 +7,7 @@ import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { chatAddressOf } from "@instrument-org/shared";
+import { GitBranchIcon } from "@phosphor-icons/react/GitBranch";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
@@ -257,6 +258,12 @@ function ChatHeading({
         projects={projects}
       />
       <h2 className="flex min-w-0" ref={headingRef}>
+        {chat.branched && (
+          <GitBranchIcon
+            aria-label="Branch"
+            className="mr-1 size-3.5 shrink-0 self-center text-muted-foreground"
+          />
+        )}
         {/* The room the title asks for: its words up to the cap, and the
             padding and caret its group adds past its own pulled-back edges. */}
         <span

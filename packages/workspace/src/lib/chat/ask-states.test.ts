@@ -254,6 +254,34 @@ describe("askStates", () => {
     `);
   });
 
+  it("lets a message written after a page was handed over move it past", () => {
+    const page: AskRecord = {
+      askedAt: at(2),
+      askers: [{ at: at(2), partId: StoreId.newPartId(), sessionId: own }],
+      device: owner,
+      id: "page",
+      kind: "permission",
+      on: "page",
+      page: { title: "Recipes", url: "https://example.com/login" },
+      stage: { is: "open" },
+      target: "tab_1",
+    };
+    const live = (movedPast: Parameters<typeof askStates>[0]["movedPast"]) =>
+      askStates({ answers: [], asks: [page], movedPast, now: NOW })[0]?.live;
+    const typed = StoreId.newMessageId();
+    expect({
+      stoppedAfter: live({ stoppedAt: at(3) }),
+      typedAfter: live({ typed, typedAt: at(3) }),
+      typedBefore: live({ typed, typedAt: at(1) }),
+    }).toMatchInlineSnapshot(`
+      {
+        "stoppedAfter": false,
+        "typedAfter": false,
+        "typedBefore": true,
+      }
+    `);
+  });
+
   it("lets the message carrying what the person picked move a pick card past, answerable only on its computer", () => {
     const asked = StoreId.newMessageId();
     const pick: AskRecord = {

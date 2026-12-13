@@ -103,18 +103,27 @@ function isRepliedPast(ask: AskRecord, moved: MovedPast | undefined): boolean {
 }
 
 /**
- * Whether the person moved past an open question, sign-in or pick card:
- * wrote after its call, or stopped since. A permission or print card a
- * command raised stays until it is answered.
+ * Whether the person moved past an open question, sign-in or pick card, or
+ * a page handed over to them: wrote after its call (after it was asked, for
+ * a page), or stopped since. Any other permission card, and a print card,
+ * stays until it is answered.
  */
 function isMovedPast(ask: AskRecord, moved: MovedPast | undefined): boolean {
   if (
-    ask.kind === "permission" ||
+    (ask.kind === "permission" && ask.on !== "page") ||
     ask.kind === "print" ||
     ask.stage.is !== "open" ||
     !moved
   ) {
     return false;
+  }
+  if (ask.kind === "permission") {
+    return (
+      (moved.typedAt !== undefined &&
+        moved.typedAt.getTime() > ask.askedAt.getTime()) ||
+      (moved.stoppedAt !== undefined &&
+        moved.stoppedAt.getTime() >= ask.askedAt.getTime())
+    );
   }
   return (
     (moved.typed !== undefined &&

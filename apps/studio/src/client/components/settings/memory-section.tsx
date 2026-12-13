@@ -1,3 +1,4 @@
+import { SelectionBar } from "@/client/components/selection-bar";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
   SettingsButtonRow,
@@ -758,33 +759,17 @@ function Memories({
           )}
         </div>
       )}
-      {/* What the pick can do floats at the foot of the page, in reach
-          however far down the list the picking went. */}
       {pickedShown.length > 0 ? (
-        <div className="pointer-events-none sticky bottom-6 z-10 flex justify-center">
-          <div className="pointer-events-auto flex h-12 items-center gap-1.5 rounded-xl bg-card pr-2 pl-4 text-sm shadow-float-md">
-            <span className="font-medium tabular-nums">
-              {pickedShown.length} selected
-            </span>
-            <span aria-hidden className="mx-2 h-5 w-px bg-foreground/10" />
-            <Button
-              onClick={() => {
-                setPicked(new Set());
-              }}
-              size="sm"
-              variant="ghost-muted"
-            >
-              Clear
-            </Button>
-            <Button
-              className="text-destructive"
-              onClick={forgetPicked}
-              size="sm"
-            >
-              Delete
-            </Button>
-          </div>
-        </div>
+        <SelectionBar
+          action="Delete"
+          className="sticky"
+          count={pickedShown.length}
+          isActing={forgetMutation.isPending}
+          onAct={forgetPicked}
+          onClear={() => {
+            setPicked(new Set());
+          }}
+        />
       ) : null}
     </SettingsPageBody>
   );

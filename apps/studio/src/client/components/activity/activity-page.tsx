@@ -71,6 +71,10 @@ import {
   type MenuComponents,
 } from "@/client/components/ui/menu-components";
 import { useCheckboxRange } from "@/client/hooks/use-checkbox-range";
+import {
+  SELECTION_BAR_ROOM,
+  SelectionBar,
+} from "@/client/components/selection-bar";
 import { NoSearchResults } from "@/client/components/window/search-field";
 import { BarSearchField } from "@/client/components/window/bar-search-field";
 import { InRow } from "@/client/components/window/row-slots";
@@ -530,36 +534,6 @@ export function ActivityPage({
           value={q}
         />
       </InRow>
-      {/* What is ticked, over the rows while anything is. */}
-      {checkedEntries.length > 0 ? (
-        <div className="shrink-0 px-4 pt-3 @min-[640px]/activity:px-6">
-          <div className="flex h-9 min-w-0 items-center gap-3 rounded-lg bg-foreground/6 px-3 text-sm">
-            <span className="font-medium">
-              {`${checkedEntries.length.toLocaleString(displayLocale)} selected`}
-            </span>
-            <span className="flex-1" />
-            <Button
-              onClick={() => {
-                setChecked(new Set());
-              }}
-              size="sm"
-              variant="ghost"
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={remove.isPending}
-              onClick={() => {
-                setRemovingChecked(true);
-              }}
-              size="sm"
-              variant="destructive"
-            >
-              Remove from History
-            </Button>
-          </div>
-        </div>
-      ) : null}
       {isKeeping ? null : (
         <div className="mx-4 mt-4 flex shrink-0 items-center gap-3 rounded-xl bg-foreground/5 px-4 py-2.5 text-sm @min-[640px]/activity:mx-6">
           <PauseCircleIcon className="size-4.5 shrink-0 text-foreground/70" />
@@ -650,6 +624,7 @@ export function ActivityPage({
               hasMore={isLoading}
               isBottomCovered={isListNarrow && details !== null}
               isMixed={isMixed}
+              isSelecting={checkedEntries.length > 0}
               // Days are named from the latest read, which the live reads keep
               // within `LIVE_MS` of the clock while the tab is up.
               items={withDayHeads(shown, new Date(today), displayLocale)}
@@ -671,6 +646,20 @@ export function ActivityPage({
           )}
           {details ? (
             <FloatingDetails isSheet={isListNarrow}>{details}</FloatingDetails>
+          ) : null}
+          {checkedEntries.length > 0 ? (
+            <SelectionBar
+              action="Remove from History"
+              className="absolute inset-x-0"
+              count={checkedEntries.length}
+              isActing={remove.isPending}
+              onAct={() => {
+                setRemovingChecked(true);
+              }}
+              onClear={() => {
+                setChecked(new Set());
+              }}
+            />
           ) : null}
         </div>
       </div>
@@ -894,6 +883,7 @@ function ActivityList({
   hasMore,
   isBottomCovered,
   isMixed,
+  isSelecting,
   items: listed,
   loadMore,
   onCheck,
@@ -910,6 +900,8 @@ function ActivityList({
   isBottomCovered: boolean;
   /** Whether the rows are of every kind. */
   isMixed: boolean;
+  /** Whether the selection bar floats over the list's foot, which the rows then clear. */
+  isSelecting: boolean;
   items: TimelineItem[];
   loadMore: () => void;
   onCheck: (
@@ -965,7 +957,9 @@ function ActivityList({
   const bottomRoom =
     isBottomCovered && scroller
       ? scroller.offsetHeight * SHEET_HEIGHT + 16
-      : 16;
+      : isSelecting
+        ? SELECTION_BAR_ROOM
+        : 16;
 
   // Measured in layout px: inside the window's CSS `zoom` the default reads
   // the on-screen rect.

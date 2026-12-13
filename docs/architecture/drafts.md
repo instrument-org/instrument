@@ -22,11 +22,11 @@ The front matter is `id`, `created` and `updated` (ISO 8601 UTC to the second), 
 
 ## One writer, ops in, snapshots out
 
-Main is the only thing that writes `.instrument/drafts/` while the app runs. A window never sends a whole list of drafts: it sends a batch of `DraftOp`s (`create`, `update` with fields set and cleared, `remove`, `claim`, `sent`, `finish`, `release`) over `drafts:apply`. Main applies them with `applyDraftOps`, writes each changed draft's file at once (a file is made only once a draft has something in it), and sends every window a `DraftsSnapshot`: the drafts, plus, for each window, the number of the last batch it applied.
+Main is the only thing that writes `.instrument/drafts/` while the app runs. A window never sends a whole list of drafts: it sends a batch of `DraftOp`s (`create`, `update` with fields set and cleared, `attach` and `detach` for what its composer was given, by path, `remove`, `claim`, `sent`, `finish`, `release`) over `drafts:apply`. Main applies them with `applyDraftOps`, writes each changed draft's file at once (a file is made only once a draft has something in it), and sends every window a `DraftsSnapshot`: the drafts, plus, for each window, the number of the last batch it applied.
 
 A window shows that snapshot with the batches main has not yet acknowledged applied over it. Its own change shows the moment it is made, and a snapshot main sent before applying it cannot undo it: the batch stays applied until a snapshot acknowledges it, and by then main's drafts include it. Because both sides apply ops with the same function, the window's guess and main's answer agree.
 
-`update` ops carry only the fields that changed (`draftUpdateOf`). So a change made elsewhere to another field, such as a project picked on another device, survives a window's words still being sent.
+`update` ops carry only the fields that changed (`draftUpdateOf`). So a change made elsewhere to another field, such as a project picked on another device, survives a window's words still being sent. A composer's files and folders go the same way, each added or taken out by its path (`useDraftStaging`), and a paste is added once its write lands, to the draft it was pasted into, whichever draft the box shows by then.
 
 The preload reads the snapshot synchronously before the first render (`drafts:load`), because a chat's box reads its reply as it first draws.
 

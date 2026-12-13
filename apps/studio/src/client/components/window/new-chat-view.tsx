@@ -30,6 +30,7 @@ import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { rpcClient } from "@/client/rpc/client";
 import { useQuery } from "@tanstack/react-query";
 import {
+  applyDraftOpsAtom,
   draftsAtom,
   draftsLoadedAtom,
   updateDraftAtom,
@@ -156,6 +157,7 @@ export function NewChatView({
   const makeDraft = useSetAtom(makeNewChatDraftAtom);
   const dropNewChatWords = useSetAtom(dropNewChatWordsAtom);
   const updateDraft = useSetAtom(updateDraftAtom);
+  const applyDraftOps = useSetAtom(applyDraftOpsAtom);
   const snapshots = useAtomValue(draftSnapshotsAtom);
   const setSnapshots = useSetAtom(draftSnapshotsAtom);
   const inputRef = useRef<PromptInputRef>(null);
@@ -305,11 +307,11 @@ export function NewChatView({
   const shownPath = up ? includedItemsOf(up, null, [])?.[0]?.path : undefined;
 
   const staging = useDraftStaging({
+    apply: (ops) => {
+      void applyDraftOps(ops);
+    },
     // A paste is on disk the moment it arrives, so it makes the draft.
     draftFor: (make) => draft?.id ?? (make ? makeDraft({ tabId }) : undefined),
-    onChange: (id, update) => {
-      updateDraft({ id, update });
-    },
   });
   useFolderItems({ draft, input: inputRef, staging });
 

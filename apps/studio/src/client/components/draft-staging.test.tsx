@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type Draft } from "@/shared/drafts";
+import { applyDraftOps, type Draft } from "@/shared/drafts";
 
 import { itemsOf, useDraftStaging, useFolderItems } from "./draft-staging";
 import { type AttachedItem, type PromptInputRef } from "./prompt-input";
@@ -37,7 +37,7 @@ function sending(name: string) {
 
 function staging() {
   return renderHook(() =>
-    useDraftStaging({ draftFor: () => "d1", onChange: () => undefined }),
+    useDraftStaging({ apply: () => undefined, draftFor: () => "d1" }),
   );
 }
 
@@ -59,37 +59,96 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A file from disk in the box, by its path. */
+function fromDisk(id: string, path: string): AttachedItem {
+  return {
+    id,
+    mimeType: "application/pdf",
+    name: path.split("/").pop() ?? path,
+    path,
+    size: 4,
+    type: "file",
+  };
+}
+
+/** The drafts as the ops the staging sends leave them, by id. */
+function draftsMoved(ids: string[]) {
+  let drafts: Draft[] = ids.map((id) => ({
+    createdAt: 1,
+    id,
+    updatedAt: 1,
+    words: "",
+  }));
+  return {
+    apply: (ops: Parameters<typeof applyDraftOps>[1]) => {
+      drafts = applyDraftOps(drafts, ops);
+    },
+    attachedTo: (id: string) =>
+      drafts
+        .find((draft) => draft.id === id)
+        ?.attached?.map((item) => item.path),
+  };
+}
+
 describe("a paste that lands after the box moved on", () => {
-  it("leaves the draft it was pasted into alone, rather than writing the next draft's items over it", async () => {
+  it("is added to the draft it was pasted into, beside what that draft had, and to no other", async () => {
     let land = (_written: { path: string; size: number }) => {};
     stage.mockReturnValue(
       new Promise((resolve) => {
         land = resolve;
       }),
     );
-    let draft = "d1";
-    const written: { attached: unknown; draftId: string }[] = [];
+    let box = "d1";
+    const drafts = draftsMoved(["d1", "d2"]);
     const { result } = renderHook(() =>
-      useDraftStaging({
-        draftFor: () => draft,
-        onChange: (draftId, update) => {
-          written.push({ attached: update({} as Draft).attached, draftId });
-        },
-      }),
+      useDraftStaging({ apply: drafts.apply, draftFor: () => box }),
     );
 
     act(() => {
-      result.current.keepItems([pasted("i1", "image.png")]);
+      result.current.keepItems([
+        fromDisk("f", "/Users/sam/quote.pdf"),
+        pasted("i1", "image.png"),
+      ]);
     });
-    draft = "d2";
+    box = "d2";
     act(() => {
-      result.current.keepItems([]);
+      result.current.keepItems([fromDisk("g", "/Users/sam/notes.pdf")]);
     });
-    written.length = 0;
     land({ path: "/ws/Drafts/d1/image.png", size: 2 });
     await settle();
 
-    expect(written.filter((write) => write.draftId === "d1")).toEqual([]);
+    expect(drafts.attachedTo("d1")).toEqual([
+      "/Users/sam/quote.pdf",
+      "/ws/Drafts/d1/image.png",
+    ]);
+    expect(drafts.attachedTo("d2")).toEqual(["/Users/sam/notes.pdf"]);
+  });
+});
+
+describe("an item the box no longer holds", () => {
+  it("is taken out of its draft by its path, leaving the rest", async () => {
+    stage.mockResolvedValue({ path: "/ws/Drafts/d1/image.png", size: 2 });
+    const drafts = draftsMoved(["d1"]);
+    const { result } = renderHook(() =>
+      useDraftStaging({ apply: drafts.apply, draftFor: () => "d1" }),
+    );
+    const paste = pasted("i1", "image.png");
+    const quote = fromDisk("f", "/Users/sam/quote.pdf");
+    const notes = fromDisk("g", "/Users/sam/notes.pdf");
+
+    act(() => {
+      result.current.keepItems([quote, notes, paste]);
+    });
+    await settle();
+    act(() => {
+      result.current.keepItems([notes, paste]);
+    });
+    act(() => {
+      result.current.removeItem(paste);
+      result.current.keepItems([notes]);
+    });
+
+    expect(drafts.attachedTo("d1")).toEqual(["/Users/sam/notes.pdf"]);
   });
 });
 

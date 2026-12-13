@@ -167,8 +167,16 @@ type DraftFields = Omit<
  * comes to the same draft.
  */
 export type DraftOp =
+  /**
+   * Given to the draft's composer, each by its path: added to `attached`
+   * where the draft does not have that path yet, and stamped with `at` when
+   * that adds anything.
+   */
+  | { at: number; id: string; items: DraftAttachment[]; type: "attach" }
   /** A draft made, with an id the window minted. Ignored where the id is taken. */
   | { draft: Draft; type: "create" }
+  /** Taken out of the draft's composer: those paths out of `attached`, stamped with `at` when one was there. */
+  | { at: number; id: string; paths: string[]; type: "detach" }
   /**
    * Pointed at the chat it is about to be sent into, with the words it is
    * sent with: `sending`. `device` is the computer sending it, which main
@@ -299,6 +307,17 @@ export function applyDraftOps(drafts: Draft[], ops: DraftOp[]): Draft[] {
 
 function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
   switch (op.type) {
+    case "attach": {
+      return changeDraft(drafts, op.id, (draft) => {
+        const had = draft.attached ?? [];
+        const added = op.items.filter(
+          (item) => !had.some((other) => other.path === item.path),
+        );
+        return added.length === 0
+          ? draft
+          : { ...draft, attached: [...had, ...added], updatedAt: op.at };
+      });
+    }
     case "create": {
       return drafts.some((draft) => draft.id === op.draft.id)
         ? drafts
@@ -332,6 +351,21 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
             }
           : draft,
       );
+    }
+    case "detach": {
+      return changeDraft(drafts, op.id, (draft) => {
+        const had = draft.attached ?? [];
+        const kept = had.filter((item) => !op.paths.includes(item.path));
+        if (kept.length === had.length) {
+          return draft;
+        }
+        const { attached: _was, ...rest } = draft;
+        return {
+          ...rest,
+          ...(kept.length > 0 ? { attached: kept } : {}),
+          updatedAt: op.at,
+        };
+      });
     }
     case "keep": {
       return drafts;

@@ -77,6 +77,30 @@ describe("applying ops", () => {
     expect(kept).toBe(other);
   });
 
+  it("attaches a path once and detaches it by path, stamping only a draft that changed", () => {
+    const quote = { kind: "folder" as const, path: "/Users/sam/Quotes" };
+    const notes = { kind: "folder" as const, path: "/Users/sam/Notes" };
+    const [attached] = applyDraftOps(
+      [draft("a", { attached: [quote] })],
+      [
+        { at: 2, id: "a", items: [quote, notes], type: "attach" },
+        { at: 3, id: "a", items: [notes], type: "attach" },
+      ],
+    );
+    expect(attached).toEqual(
+      draft("a", { attached: [quote, notes], updatedAt: 2 }),
+    );
+
+    const [detached] = applyDraftOps(
+      [draft("a", { attached: [quote] })],
+      [
+        { at: 2, id: "a", paths: [quote.path], type: "detach" },
+        { at: 3, id: "a", paths: [notes.path], type: "detach" },
+      ],
+    );
+    expect(detached).toEqual(draft("a", { updatedAt: 2 }));
+  });
+
   it("claims a new chat's draft for its chat without making it that chat's reply, and releases it as it was", () => {
     const before = [draft("a", { words: "what's my latest t" })];
     const claimed = applyDraftOps(before, [

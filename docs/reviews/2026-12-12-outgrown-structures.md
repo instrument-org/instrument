@@ -136,7 +136,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### V. Draft attachments are written whole from each writer's copy
 
-- Status: open
+- Status: fixed
 - Where: `draft-staging.ts`
 - What: each async writer guards with its own ref saying which draft the box is on; about eight such fixes since October, latest `16e738fc7`. A paste finishing after the box left its draft may be sent with it and show no chip (unconfirmed).
 

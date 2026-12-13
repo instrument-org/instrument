@@ -486,7 +486,9 @@ export function createDraftStore({
             carried.delete(op.id);
             break;
           }
+          case "attach":
           case "create":
+          case "detach":
           case "keep":
           case "update": {
             break;

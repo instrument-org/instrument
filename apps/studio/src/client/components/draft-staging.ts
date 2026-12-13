@@ -1,8 +1,12 @@
 import { stageIntoDraft, trashFromDraft } from "@/client/drafts/store";
 import { toast } from "@/client/lib/toast";
-import { type Draft, type DraftAttachment } from "@/shared/drafts";
+import {
+  type Draft,
+  type DraftAttachment,
+  type DraftOp,
+} from "@/shared/drafts";
 import type { FileUpload } from "@instrument-org/workspace/client";
-import { isEqual, unique } from "radashi";
+import { unique } from "radashi";
 import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
 import { ulid } from "ulid";
 
@@ -39,9 +43,11 @@ interface Sending {
  * goes with the message.
  */
 export function useDraftStaging({
+  apply,
   draftFor,
-  onChange,
 }: {
+  /** Sends ops to the drafts: what the box was given or had taken out, each against the draft it was for. */
+  apply: (ops: DraftOp[]) => void;
   /**
    * The draft what the box holds belongs to. Made if there is not one yet
    * where `make` says so, which is when there is something to keep: a paste
@@ -49,13 +55,10 @@ export function useDraftStaging({
    * the words have settled into a draft.
    */
   draftFor: (make: boolean) => string | undefined;
-  /** Changes that draft, by its id. */
-  onChange: (draftId: string, update: (draft: Draft) => Draft) => void;
 }) {
   const staged = useRef(new Map<string, DraftAttachment | null>());
-  const latestItems = useRef<AttachedItem[]>([]);
-  /** The draft `latestItems` came from, which the box may have left since. */
-  const latestDraft = useRef<string | undefined>(undefined);
+  /** What the box held when it last said. */
+  const shown = useRef<AttachedItem[]>([]);
   /** Pastes taken out of the box before their write landed, by item id, with the draft they were for. */
   const takenOut = useRef(new Map<string, string>());
 
@@ -65,24 +68,27 @@ export function useDraftStaging({
     });
   };
 
-  const keepAttached = (draftId: string, items: AttachedItem[]) => {
-    latestItems.current = items;
-    latestDraft.current = draftId;
-    const kept = items.flatMap((item) => {
+  const attach = (draftId: string, items: DraftAttachment[]) => {
+    if (items.length > 0) {
+      apply([{ at: Date.now(), id: draftId, items, type: "attach" }]);
+    }
+  };
+
+  const detach = (draftId: string, paths: string[]) => {
+    if (paths.length > 0) {
+      apply([{ at: Date.now(), id: draftId, paths, type: "detach" }]);
+    }
+  };
+
+  /** What of the box's items has a place on disk: a paste once its write has landed. */
+  const keptOf = (items: AttachedItem[]) =>
+    items.flatMap((item) => {
       if (item.type === "file" && "content" in item) {
         const written = staged.current.get(item.id);
         return written ? [written] : [];
       }
       return attachmentOf(item);
     });
-    onChange(draftId, (current) => {
-      if (isEqual(current.attached ?? [], kept)) {
-        return current;
-      }
-      const { attached: _was, ...rest } = current;
-      return kept.length > 0 ? { ...rest, attached: kept } : rest;
-    });
-  };
 
   return {
     /**
@@ -101,7 +107,7 @@ export function useDraftStaging({
       if (!send.files) {
         return send;
       }
-      const spare = latestItems.current.flatMap((item) => {
+      const spare = shown.current.flatMap((item) => {
         const written = staged.current.get(item.id);
         return written?.kind === "file" ? [written] : [];
       });
@@ -132,12 +138,16 @@ export function useDraftStaging({
     /** The draft the box writes into, made if there is none yet. */
     draftId: () => draftFor(true),
 
-    /** Everything the box holds now, with what has no file behind it written one. */
+    /**
+     * Everything the box holds now, with what has no file behind it written
+     * one. What it gained or lost since it last said goes to its draft; a
+     * paste goes once its write lands, to the draft it was pasted into.
+     */
     keepItems: (items: AttachedItem[]) => {
       const draftId = draftFor(items.length > 0);
+      const before = keptOf(shown.current);
+      shown.current = items;
       if (draftId === undefined) {
-        latestItems.current = items;
-        latestDraft.current = undefined;
         return;
       }
       for (const item of items) {
@@ -163,24 +173,31 @@ export function useDraftStaging({
               trash(outOf, path);
               return;
             }
-            staged.current.set(item.id, {
+            const written: DraftAttachment = {
               kind: "file",
               mediaType: item.mimeType,
               name: item.name,
               path,
               size,
-            });
-            // The box may hold another draft by now, or none after a send,
-            // whose items would be written over this draft's.
-            if (latestDraft.current === draftId) {
-              keepAttached(draftId, latestItems.current);
-            }
+            };
+            staged.current.set(item.id, written);
+            attach(draftId, [written]);
           })
           .catch(() => {
             staged.current.delete(item.id);
           });
       }
-      keepAttached(draftId, items);
+      const now = keptOf(items);
+      attach(
+        draftId,
+        now.filter((item) => !before.some((other) => other.path === item.path)),
+      );
+      detach(
+        draftId,
+        before.flatMap((item) =>
+          now.some((other) => other.path === item.path) ? [] : [item.path],
+        ),
+      );
     },
 
     /**
@@ -221,6 +238,7 @@ export function useDraftStaging({
         takenOut.current.set(item.id, draftId);
       } else if (written !== undefined) {
         staged.current.delete(item.id);
+        detach(draftId, [written.path]);
         trash(draftId, written.path);
       }
     },

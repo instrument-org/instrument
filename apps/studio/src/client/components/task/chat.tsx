@@ -760,6 +760,9 @@ export function ChatConversation({
   // What was pasted into a reply goes into that draft's own folder, so it
   // outlasts a relaunch and is the one copy the chat is sent.
   const staging = useDraftStaging({
+    apply: (ops) => {
+      void applyDraftOps(ops);
+    },
     draftFor: (make) => {
       if (draftKey.scope !== "chat") {
         return undefined;
@@ -770,9 +773,6 @@ export function ChatConversation({
       // A paste can arrive before any words have settled into a reply, and
       // it is on disk the moment it arrives, so the reply is made for it.
       return make ? makeReply({ chatId: draftKey.chatId }) : undefined;
-    },
-    onChange: (draftId, update) => {
-      updateDraft({ id: draftId, update });
     },
   });
   useFolderItems({

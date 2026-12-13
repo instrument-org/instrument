@@ -1,6 +1,6 @@
 # Extracting zips in the app
 
-Status: open. Accepted: extraction runs in the app with each system's own extractor, on all three platforms. Not started.
+Status: open. Accepted: extraction runs in the app with each system's own extractor, on all three platforms. Built (`extract-archive.ts`, `use-zip-extractions.ts`, the archive viewer's Extract) and checked on macOS; the Windows in-place open and the Linux extractors have not run on those systems.
 
 ## Problem
 

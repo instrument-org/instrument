@@ -17,6 +17,10 @@ import { Spinner } from "./spinner";
 // (`window/window-frame.tsx`); Help lists them.
 export const NOTICE_TOASTER = "notices";
 
+// A toast card's width, and the stack's, in layout px; the window narrows it
+// when the card it stands in is narrower (`window/window-frame.tsx`).
+export const TOAST_WIDTH = 380;
+
 // Toasts sit low in the card's bottom-left corner, where the pointer rarely
 // is (`window/window-frame.tsx`).
 // A toast with only a title is a row as wide as its words; one with a
@@ -63,8 +67,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       offset={{ bottom: 12, left: 12 }}
       position="bottom-left"
       // React's style type has no custom properties; Sonner sizes its stack
-      // and every card in it from this one, the notices' width.
-      style={{ "--width": "380px" } as CSSProperties}
+      // and every card in it from this one.
+      style={{ "--width": `${TOAST_WIDTH}px` } as CSSProperties}
       theme={theme}
       // A modal dialog sets `body { pointer-events: none }`; without this a toast
       // shown over one isn't clickable and the click falls through to the

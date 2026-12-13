@@ -5,7 +5,11 @@ import {
 import { SetupHost } from "@/client/components/setup/setup-host";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { StudioModals } from "@/client/components/studio-modals/studio-modals";
-import { NOTICE_TOASTER, Toaster } from "@/client/components/ui/sonner";
+import {
+  NOTICE_TOASTER,
+  TOAST_WIDTH,
+  Toaster,
+} from "@/client/components/ui/sonner";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { ChromeInsetProvider } from "@/client/hooks/use-chrome-inset";
 import {
@@ -21,8 +25,6 @@ import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
 import { RightClickMenu } from "./right-click-menu";
 
-// A notice toast's width.
-const NOTICE_TOAST_WIDTH = 380;
 /** How far inside the card's lower left corner a toast stands, from its left and its foot alike. */
 const TOAST_CARD_INSET = 8;
 
@@ -67,7 +69,8 @@ export function WindowFrame({
   const cardTop = windowCardTop(isMacOS());
   // Where the card's column starts: past the rail, however wide it is
   // dragged, opened or shut.
-  const [columnLeft, setColumnLeft] = useState(0);
+  const [columnBounds, setColumnBounds] = useState({ left: 0, width: 0 });
+  const cardLeft = columnBounds.left + (hasBar ? 0 : WINDOW_CARD_GAP);
   // Toasts and notices alike stand in the card's lower left corner, as far
   // from its left as from its foot, whether the sidebar is out or not: clear
   // of the sidebar's account, History and Help, and of the card's edge,
@@ -78,8 +81,20 @@ export function WindowFrame({
       (isStripShown ? DEVELOPER_STRIP_HEIGHT : 0) +
       WINDOW_CARD_GAP +
       TOAST_CARD_INSET,
-    left: columnLeft + (hasBar ? 0 : WINDOW_CARD_GAP) + TOAST_CARD_INSET,
+    left: cardLeft + TOAST_CARD_INSET,
   };
+  // Narrower than usual when the card is, so a toast never runs past its
+  // right edge (a narrow window, a wide sidebar, a large zoom). The card
+  // ends `WINDOW_CARD_GAP` short of the column's right.
+  const cardWidth =
+    columnBounds.left + columnBounds.width - WINDOW_CARD_GAP - cardLeft;
+  const toastWidth =
+    columnBounds.width === 0
+      ? TOAST_WIDTH
+      : Math.min(TOAST_WIDTH, cardWidth - 2 * TOAST_CARD_INSET);
+  // React's style type has no custom properties; Sonner sizes its stack and
+  // every toast in it from this one.
+  const toastStyle = { "--width": `${toastWidth}px` } as CSSProperties;
   return (
     // The band across the top is the window's, so every menu, popover and
     // tooltip is held below it: on macOS the traffic lights are drawn over that
@@ -130,7 +145,10 @@ export function WindowFrame({
               // The column narrows as the rail widens, which is when it
               // moves.
               const observer = new ResizeObserver(() => {
-                setColumnLeft(column.offsetLeft);
+                setColumnBounds({
+                  left: column.offsetLeft,
+                  width: column.offsetWidth,
+                });
               });
               observer.observe(column);
               return () => {
@@ -175,7 +193,11 @@ export function WindowFrame({
             {/* In the card’s lower left: clear of a chat’s Send, the
               side panel floating over a narrow window, and put-down
               feedback, which are at the bottom right. */}
-            <Toaster mobileOffset={toastCorner} offset={toastCorner} />
+            <Toaster
+              mobileOffset={toastCorner}
+              offset={toastCorner}
+              style={toastStyle}
+            />
             {/* A notice toast draws its own card, so the toaster only
               gives it the popover's surface and width. */}
             <Toaster
@@ -183,9 +205,7 @@ export function WindowFrame({
               mobileOffset={toastCorner}
               offset={toastCorner}
               position="bottom-left"
-              // React's style type has no custom properties; Sonner sizes
-              // its stack and every toast in it from this one.
-              style={{ "--width": `${NOTICE_TOAST_WIDTH}px` } as CSSProperties}
+              style={toastStyle}
               toastOptions={{
                 classNames: {
                   toast:

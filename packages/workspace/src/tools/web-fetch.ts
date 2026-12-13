@@ -641,16 +641,13 @@ async function failureBody(response: Response): Promise<string | undefined> {
 /**
  * Describe a non-2xx response, including whatever the site put in the body.
  *
- * The reason lives in the body, and the status line alone is often actively
- * misleading. A blocked retailer answers a first cold request -- no prior
- * traffic, nothing to rate-limit -- with 429 and a body naming a bot vendor:
- * a small JSON one for a JSON-ish `Accept`, the multi-kilobyte deny page for a
- * browser `Accept`, chosen by content negotiation. Neither the size nor the
- * contents are stable between observations, which is the argument for passing
- * the body through rather than trying to recognize it. `Request failed with
- * status 429 Too Many Requests.` names a queue to wait in, and a model given
- * that spends the rest of the task pacing its way around a wall that pacing
- * does not move.
+ * The reason lives in the body, and the status line alone is often
+ * misleading: a site refusing a client can answer its first request with 429,
+ * with nothing to rate-limit. The body's size and contents vary from one
+ * answer to the next, so it is passed through rather than recognized.
+ * `Request failed with status 429 Too Many Requests.` names a queue to wait
+ * in, and a model given that spends the task pacing at a refusal pacing does
+ * not move.
  */
 async function failureMessage(response: Response): Promise<string> {
   const retryAfter = response.headers.get("retry-after");

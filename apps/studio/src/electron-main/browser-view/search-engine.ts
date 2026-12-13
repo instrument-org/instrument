@@ -34,10 +34,9 @@ const MAX_SUGGESTED_LENGTH = 100;
 
 /**
  * Makes the browser's first contact with Google ahead of the first
- * search. Google serves a results page asked for over HTTP/3 and answers one
- * asked for over HTTP/2 with its bot check, and Chromium learns that a host
- * speaks HTTP/3 from an earlier answer. Asks for an empty answer, with no
- * cookies and no words.
+ * search, so the search goes over HTTP/3: Google's results load reliably over
+ * HTTP/3, and Chromium learns that a host speaks it from an earlier answer.
+ * Asks for an empty answer, with no cookies and no words.
  */
 export async function contactGoogle(
   browserSession: Pick<Session, "fetch">,

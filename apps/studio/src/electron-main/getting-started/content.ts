@@ -35,7 +35,7 @@ export const GETTING_STARTED = {
         "Set up my apps, then show me one thing you can do with each that I’d never think to ask.",
     },
     {
-      demo: "browser-gym",
+      demo: "practice-page",
       name: "Watch a browser demo",
       words:
         "Show me what you can do in a browser, using the practice page that came with Instrument.",

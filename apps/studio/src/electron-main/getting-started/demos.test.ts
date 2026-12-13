@@ -32,8 +32,8 @@ const write = async (at: string, text: string) => {
   await fs.mkdir(path.dirname(path.join(projectDir, at)), { recursive: true });
   await fs.writeFile(path.join(projectDir, at), text);
 };
-const gymTop = async () =>
-  (await fs.readdir(path.join(projectDir, "Browser gym"))).toSorted();
+const practiceTop = async () =>
+  (await fs.readdir(path.join(projectDir, "Practice page"))).toSorted();
 
 describe("Getting started's demos", () => {
   it("places every demo's steps in the project's folder", async () => {
@@ -59,20 +59,25 @@ describe("Getting started's demos", () => {
   });
 
   it("leaves a copy that is already there alone the first time", async () => {
-    await write("Browser gym/notes.md", "the person's notes");
+    await write("Practice page/notes.md", "the person's notes");
     await place(false);
-    expect(await gymTop()).toEqual(["notes.md"]);
+    expect(await practiceTop()).toEqual(["notes.md"]);
   });
 
   it("copies the shipped files over their copies on Make again, keeping what was made there", async () => {
     await place(false);
-    await write("Browser gym/index.html", "a chat's edit");
-    await write("Browser gym/results.html", "the page a chat made");
+    await write("Practice page/index.html", "a chat's edit");
+    await write("Practice page/results.html", "the page a chat made");
     await place(true);
-    expect(await read("Browser gym/index.html")).toBe(
-      await fs.readFile(path.join(PAGES_DIR, "browser-gym/index.html"), "utf8"),
+    expect(await read("Practice page/index.html")).toBe(
+      await fs.readFile(
+        path.join(PAGES_DIR, "practice-page/index.html"),
+        "utf8",
+      ),
     );
-    expect(await read("Browser gym/results.html")).toBe("the page a chat made");
+    expect(await read("Practice page/results.html")).toBe(
+      "the page a chat made",
+    );
   });
 
   it("reads the demos under resources once packaged", () => {

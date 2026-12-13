@@ -1,4 +1,4 @@
-# Browser Gym
+# Practice page
 
 The person is watching you drive a browser for the first time. Keep it quick and visible.
 

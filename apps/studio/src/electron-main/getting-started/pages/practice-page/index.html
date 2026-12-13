@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Browser Gym</title>
+    <title>Practice page</title>
     <style>
       :root {
         --bg: #fafaf9;
@@ -73,6 +73,18 @@
         max-width: 640px;
         margin: 0 auto;
         padding: 48px 20px 96px;
+      }
+      /* A pane beside a chat is often zoomed out, which makes a wide page:
+         the column grows with it so the stations stay readable. */
+      @media (min-width: 800px) {
+        main {
+          zoom: 1.25;
+        }
+      }
+      @media (min-width: 1000px) {
+        main {
+          zoom: 1.5;
+        }
       }
 
       header h1 {
@@ -549,7 +561,7 @@
   <body>
     <main>
       <header>
-        <h1>Browser gym</h1>
+        <h1>Practice page</h1>
         <p>
           Six short exercises an agent can do in a browser: typing, choosing,
           shopping, dragging, reading and a puzzle. Nothing here is real.
@@ -846,7 +858,7 @@
           startedAt: 0,
           finishedAt: 0,
         };
-        window.browserGym = state;
+        window.practicePage = state;
 
         const coach = $("#coach");
         function say(text, bad = false) {
@@ -867,8 +879,8 @@
           $("#counter").textContent = `${done} of 6`;
           document.title =
             done === 6
-              ? "Browser Gym · complete"
-              : `Browser Gym · ${done} of 6`;
+              ? "Practice page · complete"
+              : `Practice page · ${done} of 6`;
           STATIONS.forEach((_, i) => {
             const el = $(`#station-${i + 1}`);
             const r = state.results[i];
@@ -1517,10 +1529,10 @@
           $("#finish").hidden = false;
         }
         $("#ring").addEventListener("click", () => {
-          $("#h-finish").textContent = "Workout complete";
+          $("#h-finish").textContent = "All done";
           $("#ring").textContent = "Ring it again";
-          document.title = "Browser Gym · complete";
-          say("Ding. That’s the whole gym.");
+          document.title = "Practice page · complete";
+          say("Ding. That’s every station.");
         });
 
         function escapeHtml(s) {

@@ -9,9 +9,9 @@ import path from "node:path";
  * relative to the project's folder.
  */
 export const GETTING_STARTED_DEMOS = {
-  "browser-gym": {
-    copies: [{ from: "browser-gym", to: "Browser gym" }],
-    steps: "Browser gym/INSTRUCTIONS.md",
+  "practice-page": {
+    copies: [{ from: "practice-page", to: "Practice page" }],
+    steps: "Practice page/INSTRUCTIONS.md",
   },
 } as const satisfies Record<
   string,

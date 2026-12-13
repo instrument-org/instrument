@@ -128,7 +128,7 @@ export function SettingsSection({
             {developerOnly && <DeveloperModeBadge />}
           </h2>
           {description ? (
-            <p className="mt-1 text-[13px] leading-[18px] text-pretty text-muted-foreground">
+            <p className="mt-1 text-caption text-pretty text-muted-foreground">
               {description}
             </p>
           ) : null}
@@ -230,7 +230,7 @@ function SettingsRowWords({
           {title}
         </span>
         {description ? (
-          <span className="mt-0.5 block text-[13px] leading-[18px] text-pretty text-muted-foreground">
+          <span className="mt-0.5 block text-caption text-pretty text-muted-foreground">
             {description}
           </span>
         ) : null}
@@ -282,7 +282,7 @@ export function SettingsEmpty({
       <div className="flex flex-col items-center px-6 py-10 text-center">
         <p className="text-sm font-medium">{title}</p>
         {description ? (
-          <p className="mt-1 text-[13px] leading-[18px] text-muted-foreground">
+          <p className="mt-1 text-caption text-muted-foreground">
             {description}
           </p>
         ) : null}

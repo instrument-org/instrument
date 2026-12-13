@@ -295,10 +295,9 @@ function Notifications() {
             <SettingsRow
               description={
                 <Button
-                  className="h-auto p-0 text-[13px] font-medium text-foreground underline decoration-foreground/25 underline-offset-2"
                   disabled={sendTestNotificationMutation.isPending}
                   onClick={handleSendTest}
-                  variant="link"
+                  variant="inline-link"
                 >
                   Send a test notification
                 </Button>

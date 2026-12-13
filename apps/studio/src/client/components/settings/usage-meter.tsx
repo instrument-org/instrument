@@ -32,7 +32,7 @@ export function UsageMeter({
       <div className="min-w-0 flex-1">
         <div className="text-sm leading-5 font-medium">{label}</div>
         {detail && (
-          <div className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">
+          <div className="mt-0.5 text-caption text-muted-foreground">
             {detail}
           </div>
         )}

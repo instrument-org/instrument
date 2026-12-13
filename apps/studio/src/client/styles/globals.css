@@ -307,6 +307,10 @@ body {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Roboto Serif", ui-serif, Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  /* The grey line under a title (a settings row's description, a note):
+   * `text-caption`, between `text-xs` and `text-sm`. */
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

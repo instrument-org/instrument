@@ -342,8 +342,8 @@ function ActiveUsersCount() {
         description={
           <>
             A daily count shows the {APP_NAME} team how many people use the app.{" "}
-            <CollapsibleTrigger className="font-medium text-foreground underline decoration-foreground/25 underline-offset-2">
-              How it works
+            <CollapsibleTrigger asChild>
+              <Button variant="inline-link">How it works</Button>
             </CollapsibleTrigger>
           </>
         }
@@ -361,7 +361,7 @@ function ActiveUsersCount() {
         />
       </SettingsRow>
       <CollapsibleContent>
-        <ul className="list-disc space-y-1 pr-4 pb-3 pl-8 text-[13px] leading-[18px] text-muted-foreground">
+        <ul className="list-disc space-y-1 pr-4 pb-3 pl-8 text-caption text-muted-foreground">
           <li>
             Once a day, {APP_NAME} adds one to a count of the copies in use.
           </li>

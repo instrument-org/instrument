@@ -355,7 +355,7 @@ export function About({
           <BrandMark className="size-12 shrink-0 drop-shadow-sm" />
           <div className="min-w-0 flex-1">
             <div className="text-[15px] leading-5 font-medium">{APP_NAME}</div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-[18px] text-muted-foreground">
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-caption text-muted-foreground">
               {updateVersion && appVersion?.version ? (
                 <span className="flex items-center gap-1.5 select-text">
                   Version {appVersion.version}
@@ -371,11 +371,10 @@ export function About({
               )}
               <span aria-hidden>·</span>
               <Button
-                className="h-auto p-0 text-[13px] font-medium text-foreground underline decoration-foreground/25 underline-offset-2"
                 onAuxClick={releaseNotes.onAuxClick}
                 onClick={releaseNotes.onClick}
                 onContextMenu={releaseNotes.onContextMenu}
-                variant="link"
+                variant="inline-link"
               >
                 What’s new
               </Button>

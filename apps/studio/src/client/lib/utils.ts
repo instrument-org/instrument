@@ -9,10 +9,14 @@ import { extendTailwindMerge } from "tailwind-merge";
 
 // The floating and dialog shadows (`globals.css`) join the shadow scale, so a
 // caller's `shadow-lg` replaces a primitive's `shadow-float-sm` rather than
-// stacking.
+// stacking; `text-caption` joins the type scale, so it is read as a size
+// rather than a color.
 const twMerge = extendTailwindMerge({
   extend: {
-    theme: { shadow: ["float-sm", "float-md", "float-lg", "dialog"] },
+    theme: {
+      shadow: ["float-sm", "float-md", "float-lg", "dialog"],
+      text: ["caption"],
+    },
   },
 });
 

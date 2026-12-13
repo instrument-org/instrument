@@ -366,7 +366,7 @@ function SkillRow({
           </>
         )}
       </span>
-      <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-muted-foreground @max-sm/app-content:line-clamp-2 @max-sm/app-content:whitespace-normal">
+      <span className="mt-0.5 block truncate text-caption text-muted-foreground @max-sm/app-content:line-clamp-2 @max-sm/app-content:whitespace-normal">
         <FuzzyHighlight
           ranges={ranges?.descriptionRanges ?? null}
           text={skill.description}

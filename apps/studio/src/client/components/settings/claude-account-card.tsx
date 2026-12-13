@@ -190,7 +190,7 @@ function PlanUsage({ accountId }: { accountId: string }) {
   return (
     <div className="flex flex-col border-t border-foreground/6">
       {usage.isPending && (
-        <p className="pt-3 text-[13px] leading-[18px] text-muted-foreground">
+        <p className="pt-3 text-caption text-muted-foreground">
           Reading your usage…
         </p>
       )}
@@ -209,7 +209,7 @@ function PlanUsage({ accountId }: { accountId: string }) {
       ))}
       {runningLow && hasToken === false && (
         <div className="mt-3 flex items-center justify-between gap-4 rounded-lg bg-foreground/4 px-3 py-2">
-          <p className="text-[13px] leading-[18px] text-pretty text-muted-foreground">
+          <p className="text-caption text-pretty text-muted-foreground">
             Running low? {APP_NAME}’s own models keep you going until your
             Claude usage resets.
           </p>
@@ -224,7 +224,7 @@ function PlanUsage({ accountId }: { accountId: string }) {
         </div>
       )}
       {!usage.isPending && (
-        <div className="flex items-center justify-between gap-4 pt-2 text-[13px] leading-[18px] text-muted-foreground">
+        <div className="flex items-center justify-between gap-4 pt-2 text-caption text-muted-foreground">
           <p>
             {usage.isError
               ? "Couldn’t read your subscription’s usage from Claude Code."

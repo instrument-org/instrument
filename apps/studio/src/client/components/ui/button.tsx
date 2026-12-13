@@ -44,6 +44,10 @@ export const buttonVariants = tv({
       // background and a plain ghost hover is invisible.
       "ghost-toolbar":
         "not-disabled:hover:bg-muted/60 not-disabled:hover:text-foreground",
+      // A link inside a line of words: their size and line, in the ink of
+      // the words around it, underlined faintly.
+      "inline-link":
+        "h-auto p-0 text-[length:inherit] leading-[inherit] font-medium text-foreground underline decoration-foreground/25 underline-offset-2 not-disabled:hover:decoration-foreground/50",
       "input-select": `${fieldSurface} rounded-xl text-foreground not-disabled:hover:brightness-95 dark:not-disabled:hover:bg-input/50`,
       link: "text-primary underline-offset-4 not-disabled:hover:underline",
       outline:

@@ -292,7 +292,7 @@ export function PlanAccountsCard<Account extends PlanCardAccount>({
               >
                 <p
                   className={cn(
-                    "min-w-0 flex-1 text-[13px] leading-[18px] text-muted-foreground",
+                    "min-w-0 flex-1 text-caption text-muted-foreground",
                     isOff(account) && "opacity-50",
                   )}
                 >

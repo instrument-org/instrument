@@ -241,7 +241,7 @@ function PlatformApiServerSetting() {
               />
             )}
             <div className="flex items-center gap-3.5">
-              <p className="min-w-0 flex-1 text-[13px] leading-[18px] text-pretty text-muted-foreground">
+              <p className="min-w-0 flex-1 text-caption text-pretty text-muted-foreground">
                 {APP_NAME} will restart to use {pickedLabel}. You stay signed in
                 on each server you’ve used.
               </p>

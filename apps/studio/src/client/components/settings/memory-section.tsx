@@ -369,7 +369,7 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
           <span className="block text-sm leading-5 font-medium">
             Copy and paste from another AI
           </span>
-          <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">
+          <span className="mt-0.5 block text-caption text-muted-foreground">
             Ask your AI one question, then paste its answer here.
           </span>
         </span>
@@ -394,7 +394,7 @@ function PasteImport({ onStart }: { onStart: (answer: string) => void }) {
                     it, so it matches whatever the box is drawn on, and it says
                     there is more below, since a scrollbar on macOS shows only
                     while scrolling. */}
-                <pre className="max-h-28 overflow-y-auto scroll-fade-y px-3 py-2 pr-24 font-sans text-[13px] leading-[18px] whitespace-pre-wrap text-muted-foreground select-text">
+                <pre className="max-h-28 overflow-y-auto scroll-fade-y px-3 py-2 pr-24 font-sans text-caption whitespace-pre-wrap text-muted-foreground select-text">
                   {EXPORT_PROMPT}
                 </pre>
                 <Button
@@ -1009,7 +1009,7 @@ function MemoryRow({
         <span className="block truncate text-sm leading-5 font-medium">
           {memoryLabel(memory.name)}
         </span>
-        <span className="block truncate text-[13px] leading-[18px] text-muted-foreground">
+        <span className="block truncate text-caption text-muted-foreground">
           {memory.text}
         </span>
       </button>

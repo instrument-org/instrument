@@ -1,3 +1,4 @@
+import { Button } from "@/client/components/ui/button";
 import { rpcClient } from "@/client/rpc/client";
 import { placeLine } from "@instrument-org/workspace/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,16 +31,15 @@ export function LocationPlace() {
     return (
       <>
         <span aria-hidden>·</span>
-        <button
-          className="font-medium text-foreground underline decoration-foreground/25 underline-offset-2 hover:decoration-foreground/50 disabled:opacity-50"
+        <Button
           disabled={check.isPending}
           onClick={() => {
             check.mutate();
           }}
-          type="button"
+          variant="inline-link"
         >
           Check
-        </button>
+        </Button>
       </>
     );
   }

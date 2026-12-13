@@ -73,7 +73,7 @@ export function ActivitySection() {
       {/* The page's cards are one group, 16px apart, with no labels. */}
       <div className="flex flex-col gap-4">
         {isKeeping ? null : (
-          <div className="flex items-center gap-3 rounded-xl bg-foreground/4 px-4 py-3 text-[13px] leading-[18px] text-muted-foreground">
+          <div className="flex items-center gap-3 rounded-xl bg-foreground/4 px-4 py-3 text-caption text-muted-foreground">
             <PauseCircleIcon className="size-4 shrink-0" />
             <span className="min-w-0 flex-1">{`${APP_NAME} isn’t keeping a history right now.`}</span>
             <Button

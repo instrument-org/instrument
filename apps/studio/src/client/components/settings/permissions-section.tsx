@@ -293,14 +293,15 @@ export function PermissionsSection() {
         <Note icon={<InfoIcon />}>
           <p>
             {`On Windows, ${APP_NAME}’s built-in tools follow this list, but programs the agent runs, including its Python and Node scripts, can reach any file you can.`}{" "}
-            <ExternalLink
-              addReferral={false}
-              className="font-medium text-foreground underline decoration-foreground/25 underline-offset-2"
-              href={WINDOWS_SANDBOX_URL}
-              target="_blank"
-            >
-              Learn more
-            </ExternalLink>
+            <Button asChild variant="inline-link">
+              <ExternalLink
+                addReferral={false}
+                href={WINDOWS_SANDBOX_URL}
+                target="_blank"
+              >
+                Learn more
+              </ExternalLink>
+            </Button>
           </p>
         </Note>
       ) : view.sandboxOff ? (
@@ -409,7 +410,7 @@ export function PermissionsSection() {
       >
         <SettingsCard>
           {view.apps.length === 0 ? (
-            <p className="p-4 text-[13px] leading-[18px] text-muted-foreground">
+            <p className="p-4 text-caption text-muted-foreground">
               {`${APP_NAME} hasn’t asked to control any apps yet.`}
             </p>
           ) : (
@@ -671,7 +672,7 @@ function EveryChatCanUse({
             <span className="block text-sm leading-5 font-medium">
               Folders every chat can use
             </span>
-            <span className="mt-0.5 block text-[13px] leading-[18px] text-muted-foreground">
+            <span className="mt-0.5 block text-caption text-muted-foreground">
               {`${APP_NAME} needs these to work.`}
             </span>
           </span>
@@ -693,7 +694,7 @@ function EveryChatCanUse({
               path={row.path}
             />
           ))}
-          <div className="space-y-1 px-4 py-3 text-[13px] leading-[18px] text-pretty text-muted-foreground">
+          <div className="space-y-1 px-4 py-3 text-caption text-pretty text-muted-foreground">
             <p>
               A chat can read your past chats but can’t change them, and your
               browsers’ caches stay closed.
@@ -734,7 +735,7 @@ function BlockedByMacos({
     rpcClient.features.openPrivacySettings.mutationOptions(),
   );
   return (
-    <span className="flex items-center gap-1.5 text-[13px] leading-[18px] text-warning-700 dark:text-warning-300">
+    <span className="flex items-center gap-1.5 text-caption text-warning-700 dark:text-warning-300">
       <ShieldWarningIcon className="size-3.5 shrink-0" />
       <span>Turned off in Privacy &amp; Security.</span>
       <button
@@ -1029,7 +1030,7 @@ function Note({
   return (
     <div
       className={cn(
-        "flex items-start gap-3 rounded-xl px-4 py-3 text-[13px] leading-[18px] [&>svg]:mt-px [&>svg]:size-4 [&>svg]:shrink-0",
+        "flex items-start gap-3 rounded-xl px-4 py-3 text-caption [&>svg]:mt-px [&>svg]:size-4 [&>svg]:shrink-0",
         tone === "warning"
           ? "border border-warning-300/60 bg-warning-50 text-foreground dark:border-warning-500/30 dark:bg-warning-500/10 [&>svg]:text-warning-700 dark:[&>svg]:text-warning-300"
           : "bg-foreground/4 text-muted-foreground",

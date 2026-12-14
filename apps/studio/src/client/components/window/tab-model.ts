@@ -8,6 +8,7 @@ import {
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { type ChatId, type VisitId } from "@instrument-org/workspace/client";
 import { isSameGroupName } from "@instrument-org/shared";
+import { isEqual, shake } from "radashi";
 import {
   type DrawnIn,
   isDrawnInTab,
@@ -1935,25 +1936,159 @@ export function keepPageWithNoGroup(
 }
 
 /**
- * A page an agent opened with no tab, given its group for a show the window
- * then refused, back to no group (`keepPageWithNoGroup`), its group left as
- * a close leaves one. Any other tab stays where it is.
+ * A group, and a page with no group given its place there
+ * (`adoptPageBesideChat`), as they stood: its tabs and the page in the
+ * window's order, each with the tab before it there, what the group had up
+ * on each side, and what it keeps of its own (`groupAroundPage`).
  */
-export function pageBackToNoGroup(state: WindowTabs, id: string): WindowTabs {
-  const page = state.tabs.find(
-    (tab) =>
-      tab.id === id &&
-      tab.kind === "page" &&
-      tab.group !== undefined &&
-      tab.drawnIn === undefined &&
-      tab.openedBy !== undefined,
-  );
-  if (page === undefined) {
+export interface GroupAroundPage {
+  active: string | undefined;
+  beside: string | undefined;
+  own: GroupOwn | undefined;
+  tabs: { previous: string | undefined; tab: WindowTab }[];
+}
+
+/**
+ * A page with no group given its place in a group, the group as it was
+ * before (`before`) and after (`after`), so `pageBackToNoGroup` can put
+ * both back as they were while the group stands as it was left (`standing`).
+ */
+export interface PageGivenGroup {
+  after: GroupAroundPage;
+  before: GroupAroundPage;
+  group: string;
+  id: string;
+  /** Where the group's tabs stood after (`groupStanding`). */
+  standing: ReturnType<typeof groupStanding>;
+}
+
+/** A group and a page as they stand now (`GroupAroundPage`). */
+export function groupAroundPage(
+  state: WindowTabs,
+  group: string,
+  id: string,
+): GroupAroundPage {
+  return {
+    active: state.activeByGroup[group],
+    beside: state.besideByGroup?.[group],
+    own: state.groups?.[group],
+    tabs: state.tabs.flatMap((tab, index) =>
+      tab.group === group || tab.id === id
+        ? [{ previous: state.tabs[index - 1]?.id, tab }]
+        : [],
+    ),
+  };
+}
+
+/**
+ * Where a group's tabs stand, as its layout reads them and main keeps them
+ * (`splitTabGroups`): which tabs on which side, what each has up, which has
+ * the keyboard, and what the group keeps of its own.
+ */
+export function groupStanding(state: WindowTabs, group: string) {
+  const { focused, sides } = groupLayoutOf(state, group);
+  return {
+    focused,
+    own: shake({ ...state.groups?.[group] }),
+    sides: sides.map(({ tabs, up }) => ({
+      tabs: tabs.map((tab) => tab.id),
+      up,
+    })),
+  };
+}
+
+/**
+ * A tab as it was before a change (`before`), keeping what has changed in it
+ * since (`now`) wherever the change (`after`) left a field as it was, so a
+ * page's title read since stays.
+ */
+function tabBefore(
+  before: WindowTab,
+  after: undefined | WindowTab,
+  now: WindowTab,
+): WindowTab {
+  if (after === undefined) {
+    return before;
+  }
+  const was = new Map<string, unknown>(Object.entries(before));
+  const changed = new Map<string, unknown>(Object.entries(after));
+  const back: WindowTab = { ...now };
+  for (const field of new Set([...was.keys(), ...Object.keys(now)])) {
+    const value = was.get(field);
+    if (isEqual(value, changed.get(field))) {
+      continue;
+    }
+    if (value === undefined) {
+      Reflect.deleteProperty(back, field);
+    } else {
+      Reflect.set(back, field, value);
+    }
+  }
+  return back;
+}
+
+/**
+ * A page an agent opened with no tab, given its group for a show the window
+ * then refused, back to no group (`keepPageWithNoGroup`), and its group put
+ * back exactly as it was before (`PageGivenGroup`): the tab a blank New Tab
+ * gave its place to back, what was up on each side up again, the keyboard
+ * where it was. Only while the group stands as the page left it; once
+ * anything has changed there since, the page stays where it is, a tab
+ * behind in the group.
+ */
+export function pageBackToNoGroup(
+  state: WindowTabs,
+  { after, before, group, id, standing }: PageGivenGroup,
+): WindowTabs {
+  if (
+    !isEqual(groupStanding(state, group), standing) ||
+    !state.tabs.some((tab) => tab.id === id && tab.group === group)
+  ) {
     return state;
   }
-  const { group: _group, movedFrom: _movedFrom, side: _side, ...kept } = page;
-  const out = closeTab(state, id);
-  return { ...out, tabs: [...out.tabs, kept] };
+  const now = new Map(state.tabs.map((tab) => [tab.id, tab]));
+  const changed = new Map(after.tabs.map(({ tab }) => [tab.id, tab]));
+  const taken = new Set(
+    [...before.tabs, ...after.tabs].map(({ tab }) => tab.id),
+  );
+  const tabs = state.tabs.filter((tab) => !taken.has(tab.id));
+  for (const { previous, tab } of before.tabs) {
+    const current = now.get(tab.id);
+    tabs.splice(
+      tabs.findIndex((entry) => entry.id === previous) + 1,
+      0,
+      current === undefined
+        ? tab
+        : tabBefore(tab, changed.get(tab.id), current),
+    );
+  }
+  const { [group]: _active, ...activeByGroup } = state.activeByGroup;
+  const { [group]: _beside, ...besideByGroup } = state.besideByGroup ?? {};
+  const { [group]: _own, ...groups } = state.groups ?? {};
+  return {
+    ...state,
+    activeByGroup:
+      before.active === undefined
+        ? activeByGroup
+        : { ...activeByGroup, [group]: before.active },
+    ...(state.besideByGroup === undefined && before.beside === undefined
+      ? {}
+      : {
+          besideByGroup:
+            before.beside === undefined
+              ? besideByGroup
+              : { ...besideByGroup, [group]: before.beside },
+        }),
+    ...(state.groups === undefined && before.own === undefined
+      ? {}
+      : {
+          groups:
+            before.own === undefined
+              ? groups
+              : { ...groups, [group]: before.own },
+        }),
+    tabs,
+  };
 }
 
 /**

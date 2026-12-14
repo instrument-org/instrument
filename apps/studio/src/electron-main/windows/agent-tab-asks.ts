@@ -39,6 +39,7 @@ import {
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
 import { makeTabGuest } from "@/electron-main/stores/workspace/tab-guests";
 import { tabMembersIn } from "@/electron-main/stores/workspace/tab-service";
+import { rememberGivenGroup } from "@/electron-main/stores/workspace/tabless-pages";
 import {
   bookmarksOnceRead,
   NO_WINDOW_OPEN,
@@ -229,6 +230,9 @@ async function answerInMain(
     // No tab was kept, so no guest was made for one (`applyTabAsk`).
     if ("unopened" in placed) {
       return placed;
+    }
+    if ("given" in placed) {
+      rememberGivenGroup(placed.given);
     }
     tabId = placed.id;
     behind = !placed.front;

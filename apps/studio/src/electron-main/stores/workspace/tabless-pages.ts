@@ -1,4 +1,5 @@
 import { joinTabGroups } from "@/client/components/window/tab-members";
+import { type PageGivenGroup } from "@/client/components/window/tab-model";
 import { visitIdOf } from "@/client/components/window/tab-history";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import {
@@ -46,9 +47,36 @@ function keep({
   );
 }
 
-/** A page given its group for a show the window refused, back to no group. */
+/**
+ * The groups pages with no tab were given lately, each as it was before and
+ * after (`PageGivenGroup`), by page: the latest few, since a show the window
+ * refuses comes right after its page was given one.
+ */
+const givenGroups = new Map<string, PageGivenGroup>();
+const GIVEN_GROUPS_KEPT = 16;
+
+/** Remembers the group a page with no tab was given (`adoptPageBesideChat`), for `backToNoGroup`. */
+export function rememberGivenGroup(given: PageGivenGroup) {
+  givenGroups.delete(given.id);
+  givenGroups.set(given.id, given);
+  for (const id of givenGroups.keys()) {
+    if (givenGroups.size <= GIVEN_GROUPS_KEPT) {
+      break;
+    }
+    givenGroups.delete(id);
+  }
+}
+
+/**
+ * A page given its group for a show the window refused, back to no group,
+ * its group as it was before (`pageBackToNoGroup`).
+ */
 function backToNoGroup(tabId: StoreId.Tab) {
-  askTabsInMain({ args: [tabId], op: "pageBackToNoGroup" });
+  const given = givenGroups.get(tabId);
+  givenGroups.delete(tabId);
+  if (given !== undefined) {
+    askTabsInMain({ args: [given], op: "pageBackToNoGroup" });
+  }
 }
 
 /** The pages with no tab, oldest first, by the chat whose agent opened each. */

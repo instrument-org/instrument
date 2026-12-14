@@ -1,7 +1,17 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
-import { keepPageWithNoGroup } from "@/client/components/window/tab-model";
-import { applyTabCommand } from "@/client/components/window/tab-ops";
+import {
+  joinTabGroups,
+  splitTabGroups,
+} from "@/client/components/window/tab-members";
+import {
+  keepPageWithNoGroup,
+  type WindowTabs,
+} from "@/client/components/window/tab-model";
+import {
+  applyTabCommand,
+  type TabOpValue,
+} from "@/client/components/window/tab-ops";
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 
@@ -172,32 +182,86 @@ describe("an agent's page as main places it", () => {
     });
   });
 
-  it("takes the group off a page given one for a show the window refused, leaving its group as it was", () => {
-    const kept = keepPageWithNoGroup(
-      { activeByGroup: { "group:a": "chat-tab" }, tabs },
-      { id: ID, openedAt: 0, openedBy: CHAT, url: page.url },
+  /**
+   * A page with no tab given its group beside the chat on the right, taking
+   * the place of a blank New Tab that is all the left side has, with the
+   * keyboard; and the group it was given. The tabs are read back as main
+   * keeps them (`splitTabGroups`) before and after, as main reads them for
+   * each change.
+   */
+  function adoptedOverBlankNewTab() {
+    const asKept = (state: WindowTabs) =>
+      joinTabGroups(new Map(splitTabGroups(state)));
+    const kept = asKept(
+      keepPageWithNoGroup(
+        {
+          activeByGroup: { "group:a": "new-tab" },
+          besideByGroup: { "group:a": "chat-tab" },
+          tabs: [
+            { group: "group:a", href: "/chats", id: "new-tab", kind: "screen" },
+            {
+              group: "group:a",
+              href: `/chats/${CHAT}`,
+              id: "chat-tab",
+              kind: "screen",
+              side: 1,
+            },
+            ...tabs.slice(1),
+          ],
+        },
+        { id: ID, openedAt: 0, openedBy: CHAT, url: page.url },
+      ),
     );
-    const given = agentPageOpen(
+    const open = agentPageOpen(
       kept.tabs,
       () => true,
       { action: { kind: "adopt", tabId: ID, url: page.url }, chatId: CHAT },
       made,
     );
-    if (given === undefined || "error" in given || !given.command) {
+    if (open === undefined || "error" in open || !open.command) {
       throw new Error("no change gave the page its tab");
     }
     const adopted = applyTabCommand(
       kept,
       { onScreen: undefined },
-      given.command,
-    ).state;
+      open.command,
+    );
+    // The value of the change `open.command` names.
+    const placed = adopted.value as TabOpValue<"adoptPageBesideChat">;
+    if (placed === undefined || !("given" in placed)) {
+      throw new Error("the page was not given its tab");
+    }
+    expect(adopted.state.tabs.some((tab) => tab.id === "new-tab")).toBe(false);
+    return { adopted: asKept(adopted.state), given: placed.given, kept };
+  }
+
+  it("puts a page given a group for a show the window refused back with none, and the blank New Tab it took the place of back up", () => {
+    const { adopted, given, kept } = adoptedOverBlankNewTab();
     const back = applyTabCommand(
       adopted,
       { onScreen: undefined },
-      { args: [ID], op: "pageBackToNoGroup" },
+      { args: [given], op: "pageBackToNoGroup" },
     ).state;
 
-    expect(back).toEqual(kept);
+    // As main keeps them.
+    expect(splitTabGroups(back)).toEqual(splitTabGroups(kept));
+  });
+
+  it("leaves a page given a group where it is once the group has changed since", () => {
+    const { adopted, given } = adoptedOverBlankNewTab();
+    const moved = applyTabCommand(
+      adopted,
+      { onScreen: undefined },
+      { args: ["chat-tab"], op: "selectTab" },
+    ).state;
+
+    expect(
+      applyTabCommand(
+        moved,
+        { onScreen: undefined },
+        { args: [given], op: "pageBackToNoGroup" },
+      ).state,
+    ).toEqual(moved);
   });
 
   it("gives no tab to a page main does not keep", () => {

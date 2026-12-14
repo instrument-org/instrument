@@ -3,6 +3,7 @@ import { emptyTabsModel, forgetClosed } from "@/client/lib/tabs-model";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import fc from "fast-check";
+import { isEqual } from "radashi";
 
 import {
   keptOf,
@@ -26,7 +27,12 @@ import {
 import { joinTabGroups, splitTabGroups } from "./tab-members";
 import { NO_GROUP_MEMBER, noGroupMemberAtLaunch } from "@/shared/kept-state";
 import { prunedOpeners } from "./tab-openers";
-import { applyTabCommand, type TabOp, type TabOpArgs } from "./tab-ops";
+import {
+  applyTabCommand,
+  type TabOp,
+  type TabOpArgs,
+  type TabOpValue,
+} from "./tab-ops";
 
 /**
  * Random sequences of what a person and an agent do to tabs, run through the
@@ -228,11 +234,17 @@ export class Window {
     onScreen: string | undefined,
     op: K,
     ...args: TabOpArgs<K>
-  ) {
-    const { state } = applyTabCommand(this.state, { onScreen }, { args, op });
+  ): TabOpValue<K> {
+    const { state, value } = applyTabCommand(
+      this.state,
+      { onScreen },
+      { args, op },
+    );
     this.state = state.openers
       ? { ...state, openers: prunedOpeners(state.openers, state.tabs) }
       : state;
+    // The value the change named by `op` answers.
+    return value as TabOpValue<K>;
   }
 
   /** One action, checked. Answers what it broke. */
@@ -509,8 +521,8 @@ export class Window {
         if (!page || !chat || group === undefined) {
           return undefined;
         }
-        const layoutBefore = groupLayoutOf(this.state, group);
-        this.run(group, "adoptPageBesideChat", {
+        const kept = Object.fromEntries(splitTabGroups(this.state));
+        const placed = this.run(group, "adoptPageBesideChat", {
           ask: { chatTab: chat.id, isShown: false },
           id: page.id,
         });
@@ -524,21 +536,15 @@ export class Window {
             `${page.id} is in ${after.map((tab) => tab.group ?? "no group").join(", ") || "nothing"}`,
           );
         }
-        if (action.refused) {
-          this.run(group, "pageBackToNoGroup", page.id);
-          const back = this.state.tabs.filter((tab) => tab.id === page.id);
-          if (back.length !== 1 || back[0]?.group !== undefined) {
+        if (action.refused && placed !== undefined && "given" in placed) {
+          this.run(group, "pageBackToNoGroup", placed.given);
+          const back = Object.fromEntries(splitTabGroups(this.state));
+          if (!isEqual(back, kept)) {
             this.fail(
               "refusedShowUndone",
-              `${page.id} is in ${back.map((tab) => tab.group ?? "no group").join(", ") || "nothing"}`,
+              `expected ${JSON.stringify(kept)}, got ${JSON.stringify(back)}`,
             );
           }
-          this.same(
-            "refusedShowUndone",
-            groupLayoutOf(this.state, group),
-            layoutBefore,
-            `group ${group}`,
-          );
         }
         return {
           label: `${this.tag(chat)}’s agent gives ${page.id} its tab${action.refused ? ", for a show the window refuses" : ""}`,

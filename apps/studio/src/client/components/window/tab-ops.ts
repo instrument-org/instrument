@@ -17,8 +17,11 @@ import {
   focusSide,
   groupLayoutOf,
   joinSides,
+  groupAroundPage,
+  groupStanding,
   keepPageWithNoGroup,
   pageBackToNoGroup,
+  type PageGivenGroup,
   markOpenedBy,
   markPrompted,
   markSignIn,
@@ -148,16 +151,21 @@ export const TAB_OPS = {
   /**
    * A page an agent kept with no group (`keepPageWithNoGroup`) given its
    * place beside its chat's tab, as an agent's page opened there lands
-   * (`openBesideChat`), keeping its id and what it shows. Answers the tab
-   * and whether it is up on its side; nothing for a page that is not one
-   * with no group or a chat's tab no group has, and `UNOPENED` where none
-   * was placed.
+   * (`openBesideChat`), keeping its id and what it shows. Answers the tab,
+   * whether it is up on its side, and its group before and after
+   * (`given`), which `pageBackToNoGroup` puts back; nothing for a page that
+   * is not one with no group or a chat's tab no group has, and `UNOPENED`
+   * where none was placed.
    */
   adoptPageBesideChat: (
     state: WindowTabs,
     _context: TabOpContext,
     ask: { ask: Omit<BesideAsk, "previous">; id: string },
-  ): Outcome<undefined | typeof UNOPENED | { front: boolean; id: string }> => {
+  ): Outcome<
+    | undefined
+    | typeof UNOPENED
+    | { front: boolean; given: PageGivenGroup; id: string }
+  > => {
     const page = state.tabs.find(
       (tab) =>
         tab.id === ask.id &&
@@ -177,9 +185,21 @@ export const TAB_OPS = {
     if (placed.id === undefined) {
       return unchanged(state, UNOPENED);
     }
+    // As every change leaves it (`applyTabCommand`).
+    const left = withChatSides(state, placed.state);
     return {
       state: placed.state,
-      value: { front: placed.front, id: placed.id },
+      value: {
+        front: placed.front,
+        given: {
+          after: groupAroundPage(left, group, page.id),
+          before: groupAroundPage(state, group, page.id),
+          group,
+          id: page.id,
+          standing: groupStanding(left, group),
+        },
+        id: placed.id,
+      },
     };
   },
 

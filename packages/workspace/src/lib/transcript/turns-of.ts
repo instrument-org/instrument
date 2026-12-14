@@ -146,6 +146,12 @@ export type TurnLive =
  * the turn folds.
  */
 export interface Turn {
+  /**
+   * The messages sent with its opener as one turn, each after the one
+   * before (`sentWith`): ones the person sent while the agent worked, which
+   * went to it together when that turn ended.
+   */
+  alsoSent?: TurnOpener[];
   /** The apps its work reached. */
   apps: string[];
   /** On a branch's last copied turn, the chat it was copied from, drawn after the turn and its footer. */
@@ -399,7 +405,8 @@ function isUnreadMessage(slice: readonly TranscriptMessage[] | undefined) {
  * follows belongs to it until the next. A wake after the turn ended in words
  * (a task finished, a permission or sign-in answered) opens one of its own
  * with no opener, which carries the work on below what was already shown, so
- * a turn that ended and folded stays as it was.
+ * a turn that ended and folded stays as it was. A message sent with the ones
+ * before it (`sentWith`) stays in their turn, which answers them together.
  */
 function turnSlices<T extends TranscriptMessage>(
   messages: readonly T[],
@@ -407,7 +414,9 @@ function turnSlices<T extends TranscriptMessage>(
   const slices: T[][] = [];
   for (const message of messages) {
     const current = slices.at(-1);
-    if (
+    if (current && joinsOpeners(message, current)) {
+      current.push(message);
+    } else if (
       !current ||
       opensTurn(message) ||
       (isWake(message) && endedInWords(current))
@@ -418,6 +427,22 @@ function turnSlices<T extends TranscriptMessage>(
     }
   }
   return slices;
+}
+
+/**
+ * Whether a message was sent with the messages a turn opens on, which are
+ * all it has so far: the first of them is the one it names.
+ */
+function joinsOpeners(
+  message: TranscriptMessage,
+  slice: readonly TranscriptMessage[],
+): boolean {
+  return (
+    message.role === "user" &&
+    message.metadata.sentWith !== undefined &&
+    slice[0]?.id === message.metadata.sentWith &&
+    slice.every((each) => each.role === "user" && opensTurn(each))
+  );
 }
 
 /**
@@ -516,7 +541,10 @@ function buildTurn(
 ): Turn {
   const { cutAcross, isLive, sessionId } = options;
   const opener = opensTurn(first) ? openerOf(first) : undefined;
-  const body = opener ? slice.slice(1) : slice;
+  const sentWith = opener
+    ? slice.slice(1).filter((message) => joinsOpeners(message, [first]))
+    : [];
+  const body = opener ? slice.slice(1 + sentWith.length) : slice;
   const plainRows = rowsOf(body, options, { tucksWords: false });
   const replies = body.filter(
     (message): message is Turn["replies"][number] =>
@@ -558,6 +586,7 @@ function buildTurn(
       (part): part is BranchedFromPart => part.type === "data-branchedFrom",
     );
   return {
+    ...(sentWith.length > 0 && { alsoSent: sentWith.map(openerOf) }),
     apps: unique(activities.flatMap((row) => row.apps)),
     ...(branchedFrom && { branchedFrom }),
     ...(endedAt && { endedAt }),

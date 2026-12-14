@@ -154,7 +154,10 @@ describe("chats.live.activity", () => {
   it("answers with the one chat's live agents and none of another's", async () => {
     const own = StoreId.newSessionId();
     const sessionRef = (sessionId: StoreId.Session, tags: string[]) => ({
-      getSnapshot: () => ({ context: { sessionId }, tags: new Set(tags) }),
+      getSnapshot: () => ({
+        context: { sessionId, whenDone: [] },
+        tags: new Set(tags),
+      }),
     });
     const context: WorkspaceRPCContext = {
       workspaceConfig: getWorkspaceConfig(),

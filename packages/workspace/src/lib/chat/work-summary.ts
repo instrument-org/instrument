@@ -186,13 +186,18 @@ export function summaryInput(
   turn: Turn,
   taskTitles: readonly string[] = [],
 ): string {
-  const asked = turn.opener?.text?.text ?? turn.opener?.fromChat?.text;
+  const asked = [turn.opener, ...(turn.alsoSent ?? [])]
+    .map((opener) => opener?.text?.text ?? opener?.fromChat?.text)
+    .filter((words) => words !== undefined)
+    .join("\n\n");
   const activities = turn.rows.filter(
     (row): row is ActivityRow => row.kind === "activity",
   );
   const reply = turn.rows.findLast((row) => row.kind === "text");
   return [
-    ...(asked ? [`The person's message: ${clip(asked, WORDS_READ)}`] : []),
+    ...(asked === ""
+      ? []
+      : [`The person's message: ${clip(asked, WORDS_READ)}`]),
     [...stepLines(activities), "", ...factLines(turn, taskTitles)].join("\n"),
     ...(reply
       ? [`Start of the final reply: ${clip(reply.part.text, WORDS_READ)}`]

@@ -1992,6 +1992,31 @@ describe("the work card", () => {
     expect(turns[1]?.live?.kind).toBe("thinking");
   });
 
+  // Messages that waited for a turn to end and went to the agent together
+  // are one turn: their bubbles over the one reply that answers them.
+  it("draws messages sent together as one turn, each of them its own bubble", () => {
+    const first = typed("Then summarize it");
+    const second = message("user", (id) => [said(id, "And draft an email")], {
+      sentWith: first.id,
+    });
+    const turns = turnsOf(
+      [
+        typed("Compare the prices"),
+        message("assistant", (id) => [said(id, "Here they are.")]),
+        first,
+        second,
+        message("assistant", (id) => [said(id, "Done both.")]),
+      ],
+      { isRunning: false },
+    );
+    expect(turns).toHaveLength(2);
+    expect(turns[1]?.opener?.text?.text).toBe("Then summarize it");
+    expect(turns[1]?.alsoSent?.map((opener) => opener.text?.text)).toEqual([
+      "And draft an email",
+    ]);
+    expect(turns[1]?.rows.map((row) => row.kind)).toEqual(["text"]);
+  });
+
   it("queues nothing once the chat stops", () => {
     const working = message("assistant", (id) => [
       call(id, "bash", { command: "sleep 9" }, undefined, "input-available"),

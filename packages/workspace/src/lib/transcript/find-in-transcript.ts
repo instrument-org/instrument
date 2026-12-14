@@ -74,6 +74,7 @@ function turnWords(turn: Turn): { folded: string[]; shown: string[] } {
   const shown = [
     turn.opener?.text?.text ?? "",
     turn.opener?.fromChat?.text ?? "",
+    ...(turn.alsoSent ?? []).map((opener) => opener.text?.text ?? ""),
     isFolded ? (turn.summary ?? "") : "",
   ];
   const folded: string[] = [];

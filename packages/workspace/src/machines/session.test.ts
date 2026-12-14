@@ -54,6 +54,11 @@ import {
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
 import { sessionToShorthand } from "../test/helpers/session-to-shorthand";
+import { type WhenDoneSend } from "../lib/chat/when-done";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../lib/workspace-config";
 import { TOOLS } from "../tools/all";
 import {
   sessionMachine,
@@ -1483,6 +1488,108 @@ describe("sessionMachine", () => {
       const shorthand = sessionToShorthand(await runTestMachine(result));
       expect(shorthand).not.toContain("submarine");
       expect(shorthand.match(/<session-context/g)).toHaveLength(2);
+    });
+
+    /** A message sent to go once the turn ends, written into the chat as it goes. */
+    function whenDoneSend(
+      chatId: ChatId,
+      text: string,
+      fromDraft?: string,
+    ): WhenDoneSend {
+      return {
+        createdAt: mockDate,
+        ...(fromDraft === undefined ? {} : { fromDraft }),
+        id: text,
+        model: createMockAIGatewayModel(),
+        prompt: text,
+        write: async ({ prompt, sentWith }) => {
+          const made = userMessage(prompt);
+          const message =
+            sentWith === undefined
+              ? made
+              : { ...made, metadata: { ...made.metadata, sentWith } };
+          await ChatWrites.saveMessageWithParts(message, chatId);
+          return message;
+        },
+      };
+    }
+
+    // Send when done: the turn at work never reads it, and when it ends
+    // every message that waited goes to the agent together, one turn
+    // answering them all.
+    it("keeps what waits for the turn to end out of it, and sends it all as the next turn", async () => {
+      const result = await startTurn([
+        writeFileChunks,
+        finishChunks,
+        finishChunks,
+      ]);
+      for (const text of ["Then summarize it", "And draft an email"]) {
+        result.actor.send({
+          send: whenDoneSend(result.chatId, text),
+          type: "sendWhenDone",
+        });
+      }
+      expect(
+        result.actor.getSnapshot().context.whenDone.map(({ id }) => id),
+      ).toEqual(["Then summarize it", "And draft an email"]);
+
+      const session = await runTestMachine(result);
+      expect(outline(session)).toMatchInlineSnapshot(`
+        [
+          "<user>",
+          "<text>Hello, I need help with something.</text>",
+          "<assistant finishReason="stop" tokens="13" model="mock-model-id" provider="instrument">",
+          "<step-start step="1" />",
+          "<tool tool="write_file" state="output-available" callId="test-call-2">",
+          "<assistant finishReason="stop" tokens="13" model="mock-model-id" provider="instrument">",
+          "<step-start step="2" />",
+          "<text state="done">I'm done.</text>",
+          "<user>",
+          "<text>Then summarize it</text>",
+          "<user>",
+          "<text>And draft an email</text>",
+          "<assistant finishReason="stop" tokens="13" model="mock-model-id" provider="instrument">",
+          "<step-start step="1" />",
+          "<text state="done">I'm done.</text>",
+        ]
+      `);
+      const [, first, second] = session
+        .unwrapOr({ messages: [] })
+        .messages.filter((message) => message.role === "user");
+      expect(second?.metadata).toMatchObject({ sentWith: first?.id });
+    });
+
+    // Messages the agent never read when its turn ended go together too.
+    it("answers the messages queued behind a turn with one turn", async () => {
+      const session = await createAndRunTestMachine({
+        chunkSets: [finishChunks, finishChunks],
+        queuedMessages: [userMessage("One"), userMessage("And two")],
+      });
+      expect(
+        outline(session).filter((line) => line.startsWith("<assistant")),
+      ).toHaveLength(1);
+    });
+
+    it("lets what waits for the turn to end go unsent when the person stops it, giving back its draft", async () => {
+      const result = await startTurn([
+        writeFileChunks,
+        finishChunks,
+        finishChunks,
+      ]);
+      const draftReleased = vi.fn();
+      setWorkspaceConfig({ ...getWorkspaceConfig(), draftReleased });
+      result.actor.send({
+        send: whenDoneSend(result.chatId, "Then summarize it", "draft-1"),
+        type: "sendWhenDone",
+      });
+      result.actor.send({
+        notice: { by: "person", wakesChat: false },
+        type: "stop",
+      });
+
+      const shorthand = sessionToShorthand(await runTestMachine(result));
+      expect(shorthand).not.toContain("summarize");
+      expect(draftReleased).toHaveBeenCalledWith("draft-1");
     });
 
     describe("a message typed into a chat's working turn", () => {

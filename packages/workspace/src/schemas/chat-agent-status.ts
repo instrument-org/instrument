@@ -12,6 +12,12 @@ export const ChatAgentStatusSchema = z.object({
     z.object({
       sessionId: StoreId.SessionSchema,
       tags: z.array(SessionTagSchema),
+      /** Messages the person sent to go once the turn ends, oldest first; absent when none wait. */
+      whenDone: z
+        .array(
+          z.object({ createdAt: z.date(), id: z.string(), prompt: z.string() }),
+        )
+        .optional(),
     }),
   ),
   chatId: ChatIdSchema,

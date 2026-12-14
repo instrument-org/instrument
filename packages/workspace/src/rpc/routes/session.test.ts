@@ -64,6 +64,7 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
 
 const sent: { type: string; value: { sessionId?: string } }[] = [];
 const workspaceRef = {
+  getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
   send: (event: { type: string; value: { sessionId?: string } }) => {
     sent.push(event);
   },

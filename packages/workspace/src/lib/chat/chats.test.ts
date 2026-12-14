@@ -123,7 +123,7 @@ vi.mock(import("../workspace-actor-ref"), () => ({
             get: () =>
               [...alive.value].map((sessionId) => ({
                 getSnapshot: () => ({
-                  context: { sessionId },
+                  context: { sessionId, whenDone: [] },
                   tags: new Set(["agent.alive"]),
                 }),
               })),

@@ -45,6 +45,8 @@ import { attendChatArrivals } from "../../lib/records/take-arrivals";
 import { setChatProject } from "../../lib/chat/chats";
 import { noteWindowSend } from "../../lib/chat/window-sends";
 import { computerName, dismissAsk, thisDevice } from "../../lib/chat/asks";
+import { type WhenDoneSend } from "../../lib/chat/when-done";
+import { waitForTurnEnd } from "../../lib/chat/when-done-sends";
 
 import { updateSessionTitle } from "../../lib/update-session-title";
 import { FileUpload } from "../../schemas/file-upload";
@@ -110,7 +112,7 @@ const create = base
        * an edit, which keeps them as an earlier version.
        */
       edits: StoreId.MessageSchema.optional(),
-      /** Send now: stops the step in flight, so the agent reads this next. */
+      /** Stop and send: stops the step in flight, so the agent reads this next. */
       interrupt: z.boolean().optional(),
       /** The tab group the chat works in, as the window read it at the send. */
       layout: LayoutReadSchema.optional(),
@@ -132,9 +134,21 @@ const create = base
       /** The next messages suggested under the reply at the send, and the one pressed. */
       suggestions: SessionMessageDataPart.SuggestionsDataPartSchema.optional(),
       viewing: SessionMessageDataPart.ViewContextDataPartSchema.optional(),
+      /**
+       * Send when done: while the session's agent works, the message waits
+       * unwritten for its turn to end and goes then, with whatever else
+       * waits, as the next turn. With nothing working it is sent as usual.
+       */
+      whenDone: z.boolean().optional(),
     }),
   )
-  .output(z.object({ sessionId: StoreId.SessionSchema }))
+  .output(
+    z.object({
+      sessionId: StoreId.SessionSchema,
+      /** The message waits for the turn to end, under this id, unwritten. */
+      whenDone: z.string().optional(),
+    }),
+  )
   .handler(
     async ({
       context,
@@ -157,6 +171,7 @@ const create = base
         project,
         suggestions,
         viewing,
+        whenDone,
       },
     }) =>
       sendsInOrder(id, async () => {
@@ -217,126 +232,173 @@ const create = base
         const isFirstMessageInSession =
           messageIdsBeforeResult.value.length === 0;
 
-        // A draft's folder is read now, so what landed in it a beat before
-        // the press goes too, whatever the window had seen of it.
-        const sending = await withDraftFolder({
-          files,
-          folders,
-          fromDraft,
-          rootDir: context.workspaceConfig.rootDir,
-        });
-        // Read before the message is written, while the draft still has
-        // the request a guide wrote into it.
-        const guideStep =
-          fromDraft === undefined
-            ? undefined
-            : await context.workspaceConfig
-                .guideStepOf?.({ draftId: fromDraft, prompt })
-                .catch((error: unknown) => {
-                  context.workspaceConfig.captureException(error);
-                  return undefined;
-                });
-        const messageResult = await newMessage({
-          asks,
-          files: sending.files,
-          folders: sending.folders,
-          ...(fromDraft ? { fromDraft } : {}),
-          ...(guideStep ? { guideStep } : {}),
-          ...(layout ? { layout } : {}),
-          ...(messageSend ? { messageSend } : {}),
-          modelChoice,
-          modelURI,
-          ...(picked ? { picked } : {}),
-          prompt,
-          sessionId: finalSessionId,
-          chatId,
-          suggestions,
-          viewing,
-          ...(edit ? { without: new Set(edit.takesOut) } : {}),
-        });
+        /**
+         * Makes the message and writes it, with everything its send does
+         * before the turn it starts: at once for a message sent now, and as
+         * the turn it waited out ends for one sent to go when that turn is
+         * done, so its id and its notes are of that moment.
+         */
+        const write = async ({
+          prompt: words,
+          sentWith,
+        }: {
+          prompt: string;
+          sentWith?: StoreId.Message;
+        }): Promise<SessionMessage.UserWithParts> => {
+          // A draft's folder is read now, so what landed in it a beat before
+          // the press goes too, whatever the window had seen of it.
+          const sending = await withDraftFolder({
+            files,
+            folders,
+            fromDraft,
+            rootDir: context.workspaceConfig.rootDir,
+          });
+          // Read before the message is written, while the draft still has
+          // the request a guide wrote into it.
+          const guideStep =
+            fromDraft === undefined
+              ? undefined
+              : await context.workspaceConfig
+                  .guideStepOf?.({ draftId: fromDraft, prompt: words })
+                  .catch((error: unknown) => {
+                    context.workspaceConfig.captureException(error);
+                    return undefined;
+                  });
+          const messageResult = await newMessage({
+            asks,
+            files: sending.files,
+            folders: sending.folders,
+            ...(fromDraft ? { fromDraft } : {}),
+            ...(guideStep ? { guideStep } : {}),
+            ...(layout ? { layout } : {}),
+            ...(messageSend ? { messageSend } : {}),
+            modelChoice,
+            modelURI,
+            ...(picked ? { picked } : {}),
+            prompt: words,
+            sessionId: finalSessionId,
+            chatId,
+            suggestions,
+            viewing,
+            ...(edit ? { without: new Set(edit.takesOut) } : {}),
+          });
 
-        if (messageResult.isErr()) {
-          throw toORPCError(messageResult.error, errors);
-        }
+          if (messageResult.isErr()) {
+            throw toORPCError(messageResult.error, errors);
+          }
 
-        const message = edit
-          ? asNewVersion(messageResult.value, edit)
-          : messageResult.value;
+          const made = edit
+            ? asNewVersion(messageResult.value, edit)
+            : messageResult.value;
+          const message =
+            sentWith === undefined
+              ? made
+              : { ...made, metadata: { ...made.metadata, sentWith } };
 
-        if (isFirstMessageInSession) {
-          // Titling is deliberately non-blocking, so the agent's turn never
-          // waits behind it on the first message of a session.
-          void (async () => {
-            const title = await nameChat({
-              message,
-              model,
-              chatId,
-              workspaceConfig: context.workspaceConfig,
-            });
-            if (title.isOk()) {
-              await updateSessionTitle({
-                sessionId: message.metadata.sessionId,
+          if (isFirstMessageInSession) {
+            // Titling is deliberately non-blocking, so the agent's turn never
+            // waits behind it on the first message of a session.
+            void (async () => {
+              const title = await nameChat({
+                message,
+                model,
                 chatId,
-                title: title.value,
+                workspaceConfig: context.workspaceConfig,
               });
+              if (title.isOk()) {
+                await updateSessionTitle({
+                  sessionId: message.metadata.sessionId,
+                  chatId,
+                  title: title.value,
+                });
+              }
+            })().catch((error: unknown) => {
+              context.workspaceConfig.captureException(error);
+            });
+          }
+
+          // Written now, so the conversation shows it the moment it was sent; the
+          // session runs it when its turn comes and never writes it again.
+          // An edit's message goes in as the ones it replaces go out, so the
+          // words are never in neither.
+          const written = await Promise.all([
+            ChatWrites.saveMessageWithParts(message, chatId),
+            edit
+              ? ChatWrites.retract(
+                  chatId,
+                  finalSessionId,
+                  edit.takesOut,
+                  edit.edited.id,
+                )
+              : undefined,
+          ]);
+          for (const result of written) {
+            if (result?.isErr()) {
+              throw toORPCError(result.error, errors);
             }
-          })().catch((error: unknown) => {
-            context.workspaceConfig.captureException(error);
-          });
+          }
+          // Files chosen on a folder's card answer it in place of the folder:
+          // the card goes as a Stop would take it, waking nobody, since this
+          // message is what the agent reads next. A pick card is moved past by
+          // the message itself.
+          if (picked?.card === "folder") {
+            await dismissAsk(chatId, picked.ask);
+          }
+          context.workspaceConfig.lookUpSentLinkTitles?.(words);
+          // Before the turn it starts, which may look at that window. A message
+          // a phone asked this computer to send comes from no window.
+          if (context.webContentsId !== undefined) {
+            noteWindowSend(message.metadata.sessionId, {
+              at: Date.now(),
+              messageId: message.id,
+              window: context.webContentsId,
+            });
+          }
+          // The draft is the message's from here, kept until the turn this
+          // starts ends with the message still there, so a Stop before any
+          // answer can give it back as it was. Marked before the turn starts,
+          // so its end always finds the draft sent.
+          if (fromDraft !== undefined) {
+            try {
+              context.workspaceConfig.draftSent?.({
+                carried: sending.sent,
+                draftId: fromDraft,
+                messageId: message.id,
+              });
+            } catch (error) {
+              context.workspaceConfig.captureException(error);
+            }
+          }
+          return message;
+        };
+
+        const sendsWhenDone =
+          whenDone === true &&
+          edit === undefined &&
+          picked === undefined &&
+          !isFirstMessageInSession;
+        if (sendsWhenDone) {
+          const send: WhenDoneSend = {
+            createdAt: new Date(),
+            ...(fromDraft === undefined ? {} : { fromDraft }),
+            id: crypto.randomUUID(),
+            model,
+            prompt,
+            write,
+          };
+          if (
+            waitForTurnEnd({
+              chatId,
+              send,
+              sessionId: finalSessionId,
+              workspaceRef: context.workspaceRef,
+            })
+          ) {
+            return { sessionId: finalSessionId, whenDone: send.id };
+          }
         }
 
-        // Written now, so the conversation shows it the moment it was sent; the
-        // session runs it when its turn comes and never writes it again.
-        // An edit's message goes in as the ones it replaces go out, so the
-        // words are never in neither.
-        const written = await Promise.all([
-          ChatWrites.saveMessageWithParts(message, chatId),
-          edit
-            ? ChatWrites.retract(
-                chatId,
-                finalSessionId,
-                edit.takesOut,
-                edit.edited.id,
-              )
-            : undefined,
-        ]);
-        for (const result of written) {
-          if (result?.isErr()) {
-            throw toORPCError(result.error, errors);
-          }
-        }
-        // Files chosen on a folder's card answer it in place of the folder:
-        // the card goes as a Stop would take it, waking nobody, since this
-        // message is what the agent reads next. A pick card is moved past by
-        // the message itself.
-        if (picked?.card === "folder") {
-          await dismissAsk(chatId, picked.ask);
-        }
-        context.workspaceConfig.lookUpSentLinkTitles?.(prompt);
-        // Before the turn it starts, which may look at that window. A message
-        // a phone asked this computer to send comes from no window.
-        if (context.webContentsId !== undefined) {
-          noteWindowSend(message.metadata.sessionId, {
-            at: Date.now(),
-            messageId: message.id,
-            window: context.webContentsId,
-          });
-        }
-        // The draft is the message's from here, kept until the turn this
-        // starts ends with the message still there, so a Stop before any
-        // answer can give it back as it was. Marked before the turn starts,
-        // so its end always finds the draft sent.
-        if (fromDraft !== undefined) {
-          try {
-            context.workspaceConfig.draftSent?.({
-              carried: sending.sent,
-              draftId: fromDraft,
-              messageId: message.id,
-            });
-          } catch (error) {
-            context.workspaceConfig.captureException(error);
-          }
-        }
+        const message = await write({ prompt });
         context.workspaceRef.send({
           type: "addMessage",
           value: {

@@ -650,6 +650,12 @@ export interface WorkspaceConfig {
     messageId: StoreId.Message;
   }) => void;
   /**
+   * Told when a draft claimed for a message that was to send once the
+   * agent's turn ended will not be sent: a stop let it go unwritten. The
+   * host makes the draft the person's again, waiting in its chat.
+   */
+  draftReleased?: (draftId: string) => void;
+  /**
    * The guide step a draft's request was written by, read as a message
    * from that draft is written, for the note on it (`data-guideStep`).
    * Undefined for a draft no guide wrote into, and for one whose words no

@@ -34,6 +34,7 @@ vi.mock(import("./activity"), async (importOriginal) => ({
 }));
 
 const workspaceRef = {
+  getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
   send: (event: { type: string }) => {
     if (event.type === "stopSessions") {
       working.clear();

@@ -258,6 +258,13 @@ export namespace SessionMessage {
      * versions the person can look back at (`earlierVersions`).
      */
     earlierVersions: z.array(StoreId.MessageSchema).optional(),
+    /**
+     * On each message after the first of several the person sent while the
+     * agent worked and that went to it together when its turn ended, the
+     * first of them: one turn answers them all (`turnsOf` draws them as one).
+     * Absent on a message that went on its own.
+     */
+    sentWith: StoreId.MessageSchema.optional(),
   });
   const SystemMetadataSchema = BaseMetadataSchema;
   const AssistantMetadataSchema = BaseMetadataSchema.extend({

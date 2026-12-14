@@ -257,6 +257,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           { carried, id: draftId, messageId, type: "sent" },
         ]);
       },
+      draftReleased: (draftId) => {
+        applyDraftOpsInMain([{ id: draftId, type: "release" }]);
+      },
       // This computer's folder, and in it the workspace's: where the
       // folder rules, the browser profile and the apps' servers are, which
       // the agent never reaches.

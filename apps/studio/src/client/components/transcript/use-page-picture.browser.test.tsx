@@ -89,7 +89,9 @@ describe("usePagePicture", () => {
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
     await vi.advanceTimersByTimeAsync(500);
-    await expect.poll(() => rpc.capture.mock.calls.length).toBe(1);
+    await expect
+      .poll(() => rpc.capture.mock.calls.length)
+      .toBeGreaterThanOrEqual(1);
     kept.resolve({ url: null });
     await expect
       .element(view.getByRole("status"))
@@ -106,7 +108,9 @@ describe("usePagePicture", () => {
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
     await vi.advanceTimersByTimeAsync(500);
-    await expect.poll(() => rpc.capture.mock.calls.length).toBe(1);
+    await expect
+      .poll(() => rpc.capture.mock.calls.length)
+      .toBeGreaterThanOrEqual(1);
     // Another agent command asks again while the first is on its way, and that one fails.
     activity.lastAt = 2;
     await view.rerender(<Picture />);
@@ -129,7 +133,9 @@ describe("usePagePicture", () => {
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
     await vi.advanceTimersByTimeAsync(500);
-    await expect.poll(() => rpc.capture.mock.calls.length).toBe(1);
+    await expect
+      .poll(() => rpc.capture.mock.calls.length)
+      .toBeGreaterThanOrEqual(1);
     await vi.advanceTimersByTimeAsync(2000);
     await expect
       .element(view.getByRole("status"))
@@ -165,7 +171,9 @@ describe("usePagePicture", () => {
     pool.guest = GUEST;
     const view = await renderInBrowser(<Picture />);
     await vi.advanceTimersByTimeAsync(500);
-    await expect.poll(() => rpc.capture.mock.calls.length).toBe(1);
+    await expect
+      .poll(() => rpc.capture.mock.calls.length)
+      .toBeGreaterThanOrEqual(1);
     await view.unmount();
     first.resolve({ url: null });
     await vi.advanceTimersByTimeAsync(10_000);

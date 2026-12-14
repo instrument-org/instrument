@@ -34,8 +34,10 @@ describe("keptTabIds", () => {
       ],
     });
     const own = splitTabGroups({
-      activeByGroup: { "page:screen-1": hosted },
-      tabs: [{ group: "page:screen-1", id: hosted, kind: "page", openedAt: 0 }],
+      activeByGroup: {},
+      tabs: [
+        { drawnIn: { tab: "screen-1" }, id: hosted, kind: "page", openedAt: 0 },
+      ],
     });
     const { steps, up } = keptTabIds([
       {

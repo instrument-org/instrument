@@ -5,6 +5,7 @@ import {
 } from "@/client/atoms/window";
 import { closeGroupTab, emptyTabsModel } from "@/client/lib/tabs-model";
 import { fileHref } from "@/shared/computer-href";
+import { drawnPageMember } from "@/shared/kept-state";
 import { TabIdSchema, TabsModelSchema } from "@/shared/tabs";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
@@ -83,6 +84,11 @@ function pageTab(id: string, url: string, group: string): PageTab {
   return { group, id, kind: "page", openedAt: 0, url };
 }
 
+/** A page drawn inside the tab named, in no group. */
+function drawnPage(id: string, url: string, owner: string): PageTab {
+  return { drawnIn: { tab: owner }, id, kind: "page", openedAt: 0, url };
+}
+
 function windowOf(
   tabs: WindowTab[],
   activeByGroup: Record<string, string> = {},
@@ -90,14 +96,21 @@ function windowOf(
   return { activeByGroup, tabs };
 }
 
-/** What a state reads as: each group's tabs by id, the one up starred. */
+/**
+ * What a state reads as: each group's tabs by id, the one up starred, and
+ * the pages drawn inside a surface by its member.
+ */
 function shape(state: WindowTabs) {
-  const groups = [...new Set(state.tabs.map((tab) => tab.group ?? "-"))];
+  const memberOf = (tab: WindowTab) =>
+    tab.drawnIn === undefined
+      ? (tab.group ?? "-")
+      : drawnPageMember(tab.drawnIn);
+  const groups = [...new Set(state.tabs.map(memberOf))];
   return Object.fromEntries(
     groups.map((group) => [
       group,
       state.tabs
-        .filter((tab) => (tab.group ?? "-") === group)
+        .filter((tab) => memberOf(tab) === group)
         .map((tab) =>
           selectedTabIn(state, group)?.id === tab.id ? `*${tab.id}` : tab.id,
         )
@@ -672,7 +685,7 @@ describe("agentCloseKeeps", () => {
   };
   // The page the file tab draws, which the person typed into.
   const drawn = {
-    ...pageTab("hosted", "file:///Users/casey/site/a.html", "page:file"),
+    ...drawnPage("hosted", "file:///Users/casey/site/a.html", "file"),
     visitId: "drawn",
   };
 
@@ -735,7 +748,7 @@ describe("pageTakesOver", () => {
             kind: "screen",
             history: { entries: [folderScreen, fileScreen], index: 1 },
           },
-          pageTab("page", `file://${FILE}`, "page:finder"),
+          drawnPage("page", `file://${FILE}`, "finder"),
         ],
         { [CHAT]: "finder" },
       ),
@@ -1260,11 +1273,11 @@ describe("pageBecomesFile", () => {
         ],
         { [CHAT]: "page" },
       ),
-      { file: toFile, hostGroup: "page:page", hosted: "hosted", page: "page" },
+      { file: toFile, hosted: "hosted", page: "page" },
     );
     expect(shape(next)).toEqual({
       [CHAT]: "*page other",
-      "page:page": "*hosted",
+      "page:page": "hosted",
     });
     expect(next.tabs[0]).toMatchObject({
       group: CHAT,
@@ -1275,7 +1288,7 @@ describe("pageBecomesFile", () => {
       visitId: "file",
     });
     expect(next.tabs.at(-1)).toEqual({
-      ...pageTab("hosted", `file://${FILE}`, "page:page"),
+      ...drawnPage("hosted", `file://${FILE}`, "page"),
       visitId: "page",
     });
   });
@@ -1292,7 +1305,6 @@ describe("pageBecomesFile", () => {
       ),
       {
         file: toFile,
-        hostGroup: "page:page",
         hosted: "hosted",
         left: { id: "was", url: "https://example.org/" },
         page: "page",
@@ -1311,7 +1323,6 @@ describe("pageBecomesFile", () => {
       windowOf([pageTab("page", `file://${FILE}`, CHAT)], { [CHAT]: "page" }),
       {
         file: toFile,
-        hostGroup: "page:page",
         hosted: "hosted",
         left: { id: "site", title: "Example", url: "https://example.com/" },
         page: "page",
@@ -1337,7 +1348,7 @@ describe("pageBecomesFile", () => {
         [{ ...pageTab("page", `file://${FILE}`, CHAT), openedBy: ROOFER }],
         { [CHAT]: "page" },
       ),
-      { file: toFile, hostGroup: "page:page", hosted: "hosted", page: "page" },
+      { file: toFile, hosted: "hosted", page: "page" },
     );
     expect(file.tabs[0]).toMatchObject({ id: "page", openedBy: ROOFER });
     const site = pageTakesOver(file, {
@@ -1354,7 +1365,7 @@ describe("pageBecomesFile", () => {
     const site = pageTakesOver(
       windowOf([
         { ...screenTab("file", fileHref(FILE), CHAT), openedBy: ROOFER },
-        pageTab("page", `file://${FILE}`, "page:file"),
+        drawnPage("page", `file://${FILE}`, "file"),
       ]),
       { page: "page", tab: "file", url: "https://example.com/" },
     );
@@ -1368,7 +1379,6 @@ describe("pageBecomesFile", () => {
     expect(
       pageBecomesFile(state, {
         file: toFile,
-        hostGroup: "page:apps",
         hosted: "hosted",
         page: "apps",
       }),
@@ -1444,7 +1454,6 @@ describe("a tab's id", () => {
       windowOf([pageTab("page", `file://${FILE}`, CHAT)], { [CHAT]: "page" }),
       {
         file: { href: fileHref(FILE), id: "file" },
-        hostGroup: "page:page",
         hosted: "hosted",
         page: "page",
       },
@@ -1536,7 +1545,7 @@ describe("tabNamed", () => {
     visitId: "tab_file_screen",
   } satisfies WindowTab;
   const hosted = {
-    group: "page:tab_file",
+    drawnIn: { tab: "tab_file" },
     id: "tab_hosted",
     kind: "page",
     openedAt: 1,
@@ -1562,6 +1571,17 @@ describe("tabNamed", () => {
 
   it("names no tab by an id none had", () => {
     expect(tabNamed([hosted, file, reopened], "tab_gone")).toBeUndefined();
+  });
+
+  // Quick Look's page is drawn in a surface no tab owns.
+  it("names no tab by the page Quick Look draws", () => {
+    const looked = {
+      drawnIn: { surface: "quick-look" },
+      id: "tab_looked",
+      kind: "page",
+      openedAt: 1,
+    } satisfies WindowTab;
+    expect(tabNamed([looked, file], "tab_looked")).toBeUndefined();
   });
 });
 

@@ -27,7 +27,7 @@ import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
 import { getFileType } from "@/client/lib/get-file-type";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
-import { hostGroupOf, ownerOfHostGroup } from "@/shared/kept-state";
+import { type DrawnIn, drawnPageMember } from "@/shared/kept-state";
 import { hasTextDirective } from "@/shared/text-fragment";
 import { AGENT_PAGE_LAYOUT_WIDTH } from "@instrument-org/shared";
 import {
@@ -205,6 +205,8 @@ interface PageTabPlace {
   after?: string;
   /** With `newTab`, the page waits behind the tab up. */
   behind?: boolean;
+  /** Where a page drawn inside a surface is drawn, in place of a group (`useHostedPage`). */
+  drawnIn?: DrawnIn;
   /** Why it opens, for what the person opened; one asked for with `newTab` is linked to the tab up where none is named. */
   from?: Opening;
   /** The group the page belongs to; the group on screen when left out. */
@@ -234,6 +236,7 @@ function openTab(
   {
     after,
     behind = false,
+    drawnIn,
     from,
     group: into,
     id: given,
@@ -271,6 +274,7 @@ function openTab(
   open(guest, "openPageTab", {
     ...(after === undefined ? {} : { after }),
     behind,
+    ...(drawnIn === undefined ? {} : { drawnIn }),
     ...(from === undefined ? {} : { from }),
     ...(into === undefined ? {} : { into }),
     newTab,
@@ -307,9 +311,9 @@ export function BrowserTabs({
   reloadInto: HTMLElement | null;
 }) {
   const windowTabs = useWindowTabs();
-  // Every other place a group's page is drawn: a file's viewer and Quick
-  // Look by their group, and each side without the keyboard in an element of
-  // its own (`page-placement.ts`).
+  // Every other place a page is drawn: a file's viewer and Quick Look by
+  // their member (`drawnPageMember`), and each side without the keyboard in
+  // an element of its own (`page-placement.ts`).
   const hosts = useAtomValue(pageHostsAtom);
   const placement = useAtomValue(pagePlacementAtom);
   const { ownPages } = useSyncExternalStore(
@@ -324,7 +328,10 @@ export function BrowserTabs({
   // Each page stands in its group's side, two of which show pages side by
   // side at widths of their own, so a page behind is laid out at its side's.
   const panes = tabs
-    .map((tab) => `${visitIdOf(tab)} ${tab.group ?? ""}:${sideOf(tab)}`)
+    .map(
+      (tab) =>
+        `${visitIdOf(tab)} ${tab.drawnIn === undefined ? (tab.group ?? "") : drawnPageMember(tab.drawnIn)}:${sideOf(tab)}`,
+    )
     .join("\n");
   useEffect(() => {
     setPagePanes(
@@ -457,7 +464,6 @@ export function BrowserTabs({
         if (
           filePath !== undefined &&
           group !== undefined &&
-          ownerOfHostGroup(group) === undefined &&
           getFileType({ filename: filePath }) === "html"
         ) {
           const leftUrl = before?.url;
@@ -479,7 +485,6 @@ export function BrowserTabs({
           }
           change("pageBecomesFile", {
             file: { href: fileHref(filePath), id: newScreenId() },
-            hostGroup: hostGroupOf(id),
             hosted: StoreId.newTabId(),
             ...(left ? { left } : {}),
             page: id,
@@ -502,7 +507,7 @@ export function BrowserTabs({
           } else {
             const leftUrl = fileUrlOf(path);
             void guest.leaveHistory({
-              as: pageComingBack(hostGroupOf(undrawn.owner), leftUrl),
+              as: pageComingBack({ tab: undrawn.owner }, leftUrl),
               url: leftUrl,
             });
           }
@@ -714,6 +719,22 @@ export function BrowserTabs({
         return id;
       },
       openOrFocus: (url, options) => {
+        // A page drawn inside a surface is in no group, and is that
+        // surface's one page.
+        const drawnIn = options?.drawnIn;
+        if (drawnIn !== undefined) {
+          const member = drawnPageMember(drawnIn);
+          const drawn =
+            options?.returnAs === undefined
+              ? latest.current.tabs.find(
+                  (tab) =>
+                    tab.drawnIn !== undefined &&
+                    drawnPageMember(tab.drawnIn) === member &&
+                    sameAddress(tab.url, url),
+                )
+              : undefined;
+          return drawn?.id ?? openTab(openWithGuest, url, options);
+        }
         const key = options?.group ?? latest.current.group;
         // An address already open in the group comes forward rather than
         // opening twice: a file has one tab per place, the way it has one tab
@@ -928,12 +949,16 @@ export function BrowserTabs({
         ) : null;
       })}
       {Object.entries(hosts).map(([group, host]) => {
-        // The page the window has up, when what it has up is a page: the
-        // tab the host names, or else the one its group remembers, or its
-        // first.
+        // The page the host draws: the tab it names; else, for a surface
+        // (`drawnPageMember`), the page drawn in it last; else the one its
+        // group remembers, or its first.
+        const drawn = allTabs.findLast(
+          (tab) =>
+            tab.drawnIn !== undefined && drawnPageMember(tab.drawnIn) === group,
+        );
         const hostUp =
           host.tabId === undefined
-            ? windowTabs.selectedTabIn(group)
+            ? (drawn ?? windowTabs.selectedTabIn(group))
             : allTabs.find((tab) => tab.id === host.tabId);
         return hostUp?.kind === "page" ? (
           <ComposePagePanel

@@ -49,7 +49,7 @@ function screenTab(id: string, href: string, side?: 1): WindowTab {
 
 function hostedPage(owner: string): WindowTab {
   return {
-    group: `page:${owner}`,
+    drawnIn: { tab: owner },
     id: PAGE_OF[owner] ?? owner,
     kind: "page",
     openedAt: 0,
@@ -72,7 +72,7 @@ describe("useHostedPage", () => {
   ])("%s", async (_case, keeps, closed) => {
     const { unmount } = renderHook(() =>
       useHostedPage({
-        group: "page:files",
+        drawnIn: { tab: "files" },
         host: { chrome: false, isActive: true },
         keepsPage: () => keeps,
         url: FILE_URL,
@@ -89,7 +89,7 @@ describe("useHostedPage", () => {
   it("keeps the page for a viewer drawn afresh in one commit", async () => {
     function Viewer() {
       useHostedPage({
-        group: "page:files",
+        drawnIn: { tab: "files" },
         host: { chrome: false, isActive: true },
         keepsPage: () => false,
         url: FILE_URL,
@@ -108,7 +108,7 @@ describe("useHostedPage", () => {
     browser_.navigateTab.mockClear();
     function Viewer({ url }: { url: string }) {
       useHostedPage({
-        group: "page:files",
+        drawnIn: { tab: "files" },
         host: { chrome: false, isActive: true },
         keepsPage: () => true,
         url,
@@ -129,6 +129,9 @@ describe("useHostedPage", () => {
 const PAGE_ID = PAGE_OF.files ?? "files";
 const PAGE_FILE = fileHref("/Users/mac-user/site/index.html");
 const pageOfFiles = hostedPage("files");
+// The same page as a page tab of the group's own.
+const { drawnIn: _drawnIn, ...pageOfNone } = pageOfFiles;
+const groupPage: WindowTab = { ...pageOfNone, group: GROUP };
 
 describe("a file tab's page", () => {
   it.each([
@@ -183,18 +186,13 @@ describe("agentPageOfTab", () => {
   const files = screenTab("files", PAGE_FILE);
 
   it.each([
-    [
-      "a page tab by its own id",
-      [],
-      { ...pageOfFiles, group: GROUP },
-      { id: PAGE_ID },
-    ],
+    ["a page tab by its own id", [], groupPage, { id: PAGE_ID }],
     ["a file tab by the page it draws", [pageOfFiles], files, { id: PAGE_ID }],
     [
       "a file tab with no page yet by where its page opens",
       [],
       files,
-      { open: { group: "page:files", url: FILE_URL } },
+      { open: { drawnIn: { tab: "files" }, url: FILE_URL } },
     ],
     [
       "nothing for a file tab on an image",
@@ -211,7 +209,12 @@ describe("tabIdOfPage", () => {
   // What a chat's card and the tab strip compare with the tabs on screen.
   it.each([
     ["a file tab's page as the file tab", pageOfFiles, "files"],
-    ["a page tab as itself", { ...pageOfFiles, group: GROUP }, PAGE_ID],
+    ["a page tab as itself", groupPage, PAGE_ID],
+    [
+      "Quick Look's page as itself, no tab owning it",
+      { ...pageOfNone, drawnIn: { surface: "quick-look" } },
+      PAGE_ID,
+    ],
   ])("names %s", (_case, page, tab) => {
     expect(tabIdOfPage(page)).toBe(tab);
   });
@@ -253,7 +256,7 @@ describe("undrawnHostedStep", () => {
   });
 
   it("leaves a page of no file tab's alone", () => {
-    const page = { ...pageOfFiles, group: GROUP };
+    const page = groupPage;
     expect(
       undrawnHostedStep([page], {
         isDrawn: () => false,

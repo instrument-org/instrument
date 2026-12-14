@@ -23,7 +23,7 @@ import {
   windowTabsAtom,
 } from "@/client/components/window/window-tabs";
 import { getGuest } from "@/client/lib/browser-pool";
-import { hostGroupOf } from "@/shared/kept-state";
+import { isDrawnInTab } from "@/shared/kept-state";
 import { callsInFlight } from "@/client/lib/calls-in-flight";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { freshTabId } from "@/client/lib/tab-actions";
@@ -393,9 +393,8 @@ export function initStudioDrive() {
     pageOf: (tabId) => {
       const { tabs } = store.get(windowTabsAtom);
       const page =
-        tabs.find(
-          (tab) => tab.group === hostGroupOf(tabId) && tab.kind === "page",
-        ) ?? tabNamed(tabs, tabId);
+        tabs.find((tab) => isDrawnInTab(tab, tabId) && tab.kind === "page") ??
+        tabNamed(tabs, tabId);
       // A page no tab shows is named by its own id.
       const target =
         page?.kind === "page"

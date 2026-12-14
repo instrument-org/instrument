@@ -1,5 +1,5 @@
 import { visitIdOf } from "./tab-history";
-import { hostGroupOf } from "@/shared/kept-state";
+import { isDrawnInTab } from "@/shared/kept-state";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getRouterHistory } from "@/client/lib/tab-router-history";
 import { captureTabView, tabViewRoot } from "@/client/lib/tab-view-state";
@@ -59,7 +59,13 @@ function tabStanding(id: TabId): TabStanding | undefined {
     ),
   ];
   return {
-    hostedPages: screens.flatMap((screen) => pagesOf(hostGroupOf(screen))),
+    hostedPages: screens.flatMap((screen) =>
+      allTabs.flatMap((each) =>
+        isDrawnInTab(each, screen) && each.kind === "page"
+          ? [browserTargetOf(visitIdOf(each))]
+          : [],
+      ),
+    ),
     neighborPages:
       neighborGroup === undefined || neighborGroup === group
         ? []

@@ -1,5 +1,5 @@
 import { isZipName, zipOpensInPlace } from "@/client/lib/extract-zip";
-import { hostGroupOf } from "@/shared/kept-state";
+import { type DrawnIn } from "@/shared/kept-state";
 import { type FileTab } from "@/client/atoms/window";
 import { FileViewer } from "@/client/components/file-viewer";
 import { useIsActiveTab, useTabId } from "@/client/hooks/use-active-tab";
@@ -265,14 +265,14 @@ export function FilesScreen({
       showVersionInPlace();
     }
   }, [version, isVersionOver]);
-  // A page's file is drawn as its page inside the viewer: a page tab of the
-  // file tab's own, in a group named for the tab so no strip lists it, sent
+  // A page's file is drawn as its page inside the viewer: a page of the
+  // file tab's own, drawn in the tab (`drawnIn`) so no strip lists it, sent
   // to the file the tab shows and closed when the tab moves off a page's file
   // or goes. Shown only while this screen's tab is the one up and on screen:
   // a tab behind, or a pane put away, keeps its page parked rather than
   // drawn. Its reload and zoom go into the row the way a page tab's do; its
   // menu is the file's own.
-  const hostGroup = hostGroupOf(tabId);
+  const drawnIn: DrawnIn = { tab: tabId };
   // The file the tab shows when it was not there when last asked, which the
   // tab shows in its place (`NotFound`) until it is back.
   const [missing, setMissing] = useState<string>();
@@ -308,7 +308,7 @@ export function FilesScreen({
     tabId: hostedTabId,
     targetId: hostedTarget,
   } = useHostedPage({
-    group: hostGroup,
+    drawnIn,
     host: {
       chrome: {
         fieldInto: rowField ?? null,
@@ -347,7 +347,7 @@ export function FilesScreen({
   useHostedPageNavigation(
     hostedTarget,
     hostedFile === undefined ? undefined : fileUrlOf(hostedFile),
-    hostGroup,
+    drawnIn,
     (step) => {
       if (groupTab && (step.kind === "back" || step.kind === "forward")) {
         groupTab.step(step.kind);

@@ -1,4 +1,5 @@
 import { type ChosenItem } from "@/shared/drafts";
+import { type DrawnIn } from "@/shared/kept-state";
 import type {
   FileSystemListColumn,
   FileSystemGroupKey,
@@ -110,10 +111,17 @@ export type TabLife = Omit<TabHistory, "future" | "past">;
  * future retain visits across the boundary between screens and pages.
  */
 interface TabHistory {
+  /**
+   * On a page drawn inside a surface of the window rather than in a strip
+   * (a page's file in its tab's viewer, Quick Look), where it is drawn. Such
+   * a page has no group and is no tab the person or an agent names.
+   */
+  drawnIn?: DrawnIn;
   future?: TabVisit[];
   /**
    * The tab group it is in, by the group's own id (`newGroupKey`), which
-   * names no chat or draft: none for a page an agent made with no tab yet.
+   * names no chat or draft: none for a page an agent made with no tab yet,
+   * or a page drawn inside a surface (`drawnIn`).
    */
   group?: string;
   /**

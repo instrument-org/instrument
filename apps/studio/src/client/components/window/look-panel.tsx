@@ -18,7 +18,7 @@ import { currentOs } from "@/client/lib/utils";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { dialogMaxSize } from "@/client/hooks/use-app-zoom";
 import { cn } from "@/client/lib/utils";
-import { HOSTED_PAGE_GROUP_PREFIX } from "@/shared/kept-state";
+import { type DrawnIn } from "@/shared/kept-state";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { useFocusScopeBranch } from "@radix-ui/react-focus-scope";
 import { useAtom, useSetAtom } from "jotai";
@@ -44,8 +44,8 @@ import {
   useLookedAtPage,
 } from "./look-view";
 
-/** The group a page looked at is kept under while the panel is up, off every strip. */
-const QUICK_LOOK_GROUP = `${HOSTED_PAGE_GROUP_PREFIX}quick-look`;
+/** Where a page looked at is drawn while the panel is up, off every strip. */
+const QUICK_LOOK: DrawnIn = { surface: "quick-look" };
 
 /**
  * The panel itself: a file in its viewer (a page's file drawn live as the
@@ -93,7 +93,7 @@ export function LookPanel({
       ? fileUrlOf(file.hostPath)
       : undefined;
   const { page, pageTarget } = useLookedAtPage(pageUrl, {
-    group: QUICK_LOOK_GROUP,
+    drawnIn: QUICK_LOOK,
     host: {
       chrome: false,
       insideOverlay: true,

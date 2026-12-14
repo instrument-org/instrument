@@ -839,7 +839,6 @@ export class Window {
         const id = this.id("file");
         this.run(group, "pageBecomesFile", {
           file: { href: `/files?path=/tmp/${id}.html`, id },
-          hostGroup: `hosted:${tab.id}`,
           hosted: this.id("hosted"),
           left: { id: this.id("left"), url: "https://left.test/" },
           page: tab.id,

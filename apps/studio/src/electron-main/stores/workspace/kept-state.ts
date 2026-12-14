@@ -35,7 +35,9 @@ import type { TabsModel } from "@/shared/tabs";
 import {
   APP_TABS_KEY,
   type ClosedChange,
-  hostGroupOf,
+  drawnInOfMember,
+  DrawnInSchema,
+  isDrawnInTab,
   isHostedPageKey,
   isNamedByLink,
   isKeptFile,
@@ -43,7 +45,7 @@ import {
   type KeptFile,
   keptTabGroupsOf,
   type KeptSnapshot,
-  ownerOfHostGroup,
+  ownerOfDrawnPage,
   SHARED_KEPT_FILES,
   SIDEBAR_OPEN_KEY,
   type TabsChanged,
@@ -973,6 +975,8 @@ export const KeptTabGroupSchema = z.object({
     z.object({
       tabs: z.array(
         z.object({
+          /** On a page drawn inside a surface, where (`drawnInOfMember`). */
+          drawnIn: DrawnInSchema.optional().catch(undefined),
           href: z.string().optional(),
           id: z.string(),
           openedBy: z.string().optional(),
@@ -1038,38 +1042,40 @@ export function keptGroupedTabs() {
   });
 }
 
-/**
- * The tab a page drawn inside a window's surface is drawn for, such as a
- * file's tab for its page (`ownerOfHostGroup`), by the page's tab id, as
- * every window keeps its own; undefined for any other id.
- */
-export function hostedPageOwner(tabId: string): string | undefined {
+/** Every page drawn inside a window's surface, as every window keeps its own, with where it is drawn. */
+function keptDrawnPages() {
   const prefix = `${WINDOW_TABS_KEY}/`;
-  for (const { keys } of everyKeptTabs()) {
-    for (const [key, value] of Object.entries(keys)) {
+  return everyKeptTabs().flatMap(({ keys }) =>
+    Object.entries(keys).flatMap(([key, value]) => {
       const sides = isHostedPageKey(key)
         ? KeptTabGroupSchema.safeParse(value).data?.sides
         : undefined;
-      if (
-        sides?.some((side) =>
-          side.tabs.some((tab) => tab.id === tabId || visitIdOf(tab) === tabId),
-        )
-      ) {
-        return ownerOfHostGroup(key.slice(prefix.length));
-      }
-    }
-  }
-  return undefined;
+      return (sides ?? []).flatMap((side) =>
+        side.tabs.flatMap((tab) => {
+          const drawnIn = drawnInOfMember(key.slice(prefix.length), tab);
+          return drawnIn === undefined ? [] : [{ drawnIn, tab }];
+        }),
+      );
+    }),
+  );
+}
+
+/**
+ * The tab a page drawn inside a window's surface is drawn for, such as a
+ * file's tab for its page (`ownerOfDrawnPage`), by the page's tab id, as
+ * every window keeps its own; undefined for any other id.
+ */
+export function hostedPageOwner(tabId: string): string | undefined {
+  const page = keptDrawnPages().find(
+    ({ tab }) => tab.id === tabId || visitIdOf(tab) === tabId,
+  );
+  return page === undefined ? undefined : ownerOfDrawnPage(page);
 }
 
 /** The guests of the pages drawn inside a tab, by the tab's id, from every window that keeps one. */
 export function hostedPagesOfTab(tabId: string): VisitId[] {
-  const key = `${WINDOW_TABS_KEY}/${hostGroupOf(tabId)}`;
-  return everyKeptTabs().flatMap(
-    ({ keys }) =>
-      KeptTabGroupSchema.safeParse(keys[key]).data?.sides.flatMap((side) =>
-        side.tabs.map((tab) => visitIdOf(tab)),
-      ) ?? [],
+  return keptDrawnPages().flatMap((page) =>
+    isDrawnInTab(page, tabId) ? [visitIdOf(page.tab)] : [],
   );
 }
 

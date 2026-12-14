@@ -33,6 +33,7 @@ export function newVisitId(): VisitId {
 
 /** Every field that describes the tab rather than what it shows. */
 const TAB_LIFE_KEYS = {
+  drawnIn: true,
   group: true,
   id: true,
   movedFrom: true,

@@ -1,5 +1,5 @@
 import { markPutInViewByAgent } from "./agent-in-view";
-import { ownerOfHostGroup } from "@/shared/kept-state";
+import { ownerOfDrawnPage } from "@/shared/kept-state";
 import { openAddressBy } from "@/client/bookmarks/open-address";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
 import { fileUrlOf } from "@/client/lib/file-url";
@@ -1370,7 +1370,7 @@ export function useOpeners({
     const page = agentPageOfTab(windowTabs.allTabs, tab);
     return page === undefined || "id" in page
       ? page?.id
-      : browser?.openOrFocus(page.open.url, { group: page.open.group });
+      : browser?.openOrFocus(page.open.url, { drawnIn: page.open.drawnIn });
   };
 
   /** The tab an agent names by its id (`tabNamed`), which every action takes. */
@@ -1994,9 +1994,12 @@ export function useOpeners({
     const page = windowTabs.allTabs.find(
       (tab) => tab.kind === "page" && visitIdOf(tab) === targetId,
     );
-    const owner = ownerOfHostGroup(page?.group);
+    if (page?.drawnIn === undefined) {
+      return page;
+    }
+    const owner = ownerOfDrawnPage(page);
     return owner === undefined
-      ? page
+      ? undefined
       : windowTabs.allTabs.find((tab) => tab.id === owner);
   };
 

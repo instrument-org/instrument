@@ -1,5 +1,5 @@
 import { type BrowserTab, type WindowTab } from "@/client/atoms/window";
-import { type TabGuestOpen } from "@/shared/kept-state";
+import { type DrawnIn, type TabGuestOpen } from "@/shared/kept-state";
 import { type ChatId } from "@instrument-org/workspace/client";
 
 import {
@@ -313,6 +313,8 @@ export const TAB_OPS = {
     ask: {
       after?: string;
       behind: boolean;
+      /** A page drawn inside a surface, which goes in no group. */
+      drawnIn?: DrawnIn;
       from?: Opening;
       into?: string;
       newTab: boolean;
@@ -322,6 +324,17 @@ export const TAB_OPS = {
       side?: Placing["side"];
     },
   ): Outcome<undefined> => {
+    if (ask.drawnIn !== undefined) {
+      return unchanged(
+        openPage(state, {
+          drawnIn: ask.drawnIn,
+          group: undefined,
+          page: ask.page,
+          select: false,
+        }),
+        undefined,
+      );
+    }
     const group = ask.into ?? onScreen;
     const opening =
       ask.from ??

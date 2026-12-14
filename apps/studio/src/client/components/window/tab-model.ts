@@ -8,7 +8,11 @@ import {
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { type ChatId, type VisitId } from "@instrument-org/workspace/client";
 import { isSameGroupName } from "@instrument-org/shared";
-import { hostGroupOf, ownerOfHostGroup } from "@/shared/kept-state";
+import {
+  type DrawnIn,
+  isDrawnInTab,
+  ownerOfDrawnPage,
+} from "@/shared/kept-state";
 
 import { type SideWidth } from "./side-widths";
 
@@ -1048,9 +1052,7 @@ export function pagesDrawnIn(
   tabs: readonly WindowTab[],
 ): (tabId: string) => readonly VisitId[] {
   return (tabId) =>
-    tabs
-      .filter((tab) => tab.group === hostGroupOf(tabId))
-      .map((tab) => visitIdOf(tab));
+    tabs.filter((tab) => isDrawnInTab(tab, tabId)).map((tab) => visitIdOf(tab));
 }
 
 /**
@@ -1106,18 +1108,18 @@ export function tabNamed(
   tabs: readonly WindowTab[],
   id: string,
 ): undefined | WindowTab {
-  const listed = tabs.filter(
-    (tab) => ownerOfHostGroup(tab.group) === undefined,
-  );
+  const listed = tabs.filter((tab) => tab.drawnIn === undefined);
   const named =
     listed.find((tab) => tab.id === id) ??
     listed.find((tab) => visitIdOf(tab) === id);
   if (named) {
     return named;
   }
-  const owner = ownerOfHostGroup(
-    tabs.find((tab) => tab.id === id || visitIdOf(tab) === id)?.group,
+  const drawn = tabs.find(
+    (tab) =>
+      tab.drawnIn !== undefined && (tab.id === id || visitIdOf(tab) === id),
   );
+  const owner = drawn === undefined ? undefined : ownerOfDrawnPage(drawn);
   return owner === undefined
     ? listed.find((tab) => tab.reopenedFrom?.includes(id) === true)
     : listed.find((tab) => tab.id === owner);
@@ -1718,8 +1720,8 @@ export function markOpenedBy(
   chat: ChatId,
 ): WindowTabs {
   // A file tab's page marks the file tab it is drawn in.
-  const group = state.tabs.find((tab) => tab.id === id)?.group;
-  const target = ownerOfHostGroup(group) ?? id;
+  const page = state.tabs.find((tab) => tab.id === id);
+  const target = (page && ownerOfDrawnPage(page)) ?? id;
   return state.tabs.some(
     (tab) => tab.id === target && tab.openedBy === undefined,
   )
@@ -1816,7 +1818,7 @@ export function reorderGroup(
  * A page drawn inside another tab (a page's file drawn in a file tab's viewer) taking
  * that tab over: the page, guest and all, stands where the tab stood, in its
  * place in the strip and its group, and back from it returns to what the tab
- * showed. The page's own entry, in the group of pages drawn inside tabs, goes.
+ * showed. The page's own entry, drawn inside the tab, goes.
  */
 export function pageTakesOver(
   state: WindowTabs,
@@ -1851,8 +1853,8 @@ export function pageTakesOver(
  * A page tab that went to a page's file on the computer becoming that file's
  * tab, the inverse of {@link pageTakesOver}: a file tab stands where the page
  * stood, in its place in the strip and its group, and the page, guest and
- * all, goes on as the page that tab draws, in `hostGroup`, under a tab id
- * of its own (`hosted`). What the page showed before the file (`left`) is a
+ * all, goes on as the page that tab draws (`drawnIn` the tab), under a tab
+ * id of its own (`hosted`). What the page showed before the file (`left`) is a
  * step back in the tab's own history, under a visit id of its own, as the
  * file is behind a page that left it; the guest's own history goes with
  * neither. The tab keeps its id, and the file is a visit of it (`file.id`).
@@ -1861,13 +1863,11 @@ export function pageBecomesFile(
   state: WindowTabs,
   {
     file,
-    hostGroup,
     hosted,
     left,
     page: pageId,
   }: {
     file: { href: string; id: string };
-    hostGroup: string;
     hosted: string;
     left?: { id: string; title?: string; url: string };
     page: string;
@@ -1905,7 +1905,7 @@ export function pageBecomesFile(
   // The same page going on, so it keeps the chat whose agent opened it.
   const drawn: WindowTab = {
     ...visitOf(page),
-    group: hostGroup,
+    drawnIn: { tab: pageId },
     id: hosted,
     ...(page.openedBy === undefined ? {} : { openedBy: page.openedBy }),
   };
@@ -1923,6 +1923,7 @@ export function openPage(
   state: WindowTabs,
   {
     after,
+    drawnIn,
     from,
     group,
     page,
@@ -1932,6 +1933,8 @@ export function openPage(
   }: {
     /** The tab it opens beside rather than at the group's end. */
     after?: string;
+    /** Where a page drawn inside a surface is drawn, in no group. */
+    drawnIn?: DrawnIn;
     from?: Opening;
     group: string | undefined;
     page: BrowserTab;
@@ -1953,6 +1956,12 @@ export function openPage(
     return replacing.group === undefined
       ? replaced
       : selectTab(replaced, replacing.id);
+  }
+  if (drawnIn !== undefined) {
+    return {
+      ...state,
+      tabs: [...state.tabs, { ...page, drawnIn, kind: "page" }],
+    };
   }
   const tab: WindowTab = { ...page, group, kind: "page" };
   if (group === undefined) {

@@ -1,4 +1,9 @@
-import { hostGroupOf, ownerOfHostGroup } from "@/shared/kept-state";
+import {
+  type DrawnIn,
+  drawnPageMember,
+  isDrawnInTab,
+  ownerOfDrawnPage,
+} from "@/shared/kept-state";
 import { type WindowTab } from "@/client/atoms/window";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { getGuest, goGuest, onPageThumb } from "@/client/lib/browser-pool";
@@ -85,7 +90,7 @@ export function liveHostedFileAddress(
   path: string,
 ) {
   const hosted = tabs.find(
-    (tab) => tab.group === hostGroupOf(tabId) && tab.kind === "page",
+    (tab) => isDrawnInTab(tab, tabId) && tab.kind === "page",
   );
   return hosted && liveFileAddress(browserTargetOf(visitIdOf(hosted)), path);
 }
@@ -100,13 +105,13 @@ export function liveHostedFileAddress(
 export function useHostedPageNavigation(
   target: BrowserTargetId | undefined,
   fileUrl: string | undefined,
-  group: string,
+  drawnIn: DrawnIn,
   onStep: (step: NonNullable<HostedPageStep>) => void,
 ) {
   const guest = useGuest(target);
-  const latest = useRef({ fileUrl, group, onStep });
+  const latest = useRef({ drawnIn, fileUrl, onStep });
   useEffect(() => {
-    latest.current = { fileUrl, group, onStep };
+    latest.current = { drawnIn, fileUrl, onStep };
   });
   useEffect(() => {
     if (target === undefined || !guest) {
@@ -134,7 +139,7 @@ export function useHostedPageNavigation(
       // guest's would hold it a second time.
       if (next.kind === "site") {
         void guest.leaveHistory({
-          as: pageComingBack(latest.current.group, shown),
+          as: pageComingBack(latest.current.drawnIn, shown),
           url: shown,
         });
       }
@@ -146,7 +151,7 @@ export function useHostedPageNavigation(
       ) {
         void guest
           .leaveHistory({
-            as: pageComingBack(latest.current.group, shown),
+            as: pageComingBack(latest.current.drawnIn, shown),
             url: shown,
           })
           .then(() => {
@@ -229,23 +234,23 @@ export function useHostedPagePreview(
 const hostLoads = new Map<BrowserTargetId, string[]>();
 const HOST_LOADS_KEPT = 8;
 /**
- * The page each group's surface comes back to its file as, by group: made up
- * as the page before it left, so that page's history is kept under it
- * (`GuestHandle.leaveHistory`).
+ * The page each surface comes back to its file as, by the surface's member
+ * (`drawnPageMember`): made up as the page before it left, so that page's
+ * history is kept under it (`GuestHandle.leaveHistory`).
  */
 const pagesComingBack = new Map<
   string,
   { closed?: string; id: StoreId.Tab; url: string }
 >();
 
-/** The target a group's page comes back at `url` as, for the history of the one leaving to be kept under. */
+/** The target a surface's page comes back at `url` as, for the history of the one leaving to be kept under. */
 export function pageComingBack(
-  group: string,
+  drawnIn: DrawnIn,
   url: string,
   closed?: string,
 ): BrowserTargetId {
   const id = StoreId.newTabId();
-  pagesComingBack.set(group, {
+  pagesComingBack.set(drawnPageMember(drawnIn), {
     id,
     url,
     ...(closed === undefined ? {} : { closed }),
@@ -253,15 +258,15 @@ export function pageComingBack(
   return browserTargetOf(id);
 }
 
-/** Whether a group's page has a history waiting for it at `url`. */
-function isComingBack(group: string, url: string) {
-  return pagesComingBack.get(group)?.url === url;
+/** Whether a surface's page has a history waiting for it at `url`, by the surface's member. */
+function isComingBack(member: string, url: string) {
+  return pagesComingBack.get(member)?.url === url;
 }
 
-/** Takes the page a group comes back as, if it comes back at `url`. */
-function takePageComingBack(group: string, url: string) {
-  const page = pagesComingBack.get(group);
-  pagesComingBack.delete(group);
+/** Takes the page a surface comes back as, if it comes back at `url`, by the surface's member. */
+function takePageComingBack(member: string, url: string) {
+  const page = pagesComingBack.get(member);
+  pagesComingBack.delete(member);
   return page?.url === url ? page.id : undefined;
 }
 
@@ -269,22 +274,22 @@ function takePageComingBack(group: string, url: string) {
  * Keeps what a page's history is before it closes, for its surface coming
  * back to the file: a step back and forward, or the tab reopened.
  */
-function keepHistoryOf(id: string, target: BrowserTargetId, group: string) {
+function keepHistoryOf(id: string, target: BrowserTargetId, drawnIn: DrawnIn) {
   const path = hostPathOfFileUrl(getGuest(target)?.url() ?? "");
   // Only a tab's own page comes back (Quick Look's does not), and one whose
   // surface and tab both close it is kept once.
   if (
     path === undefined ||
     getFileType({ filename: path }) !== "html" ||
-    ownerOfHostGroup(group) === undefined ||
-    pagesComingBack.get(group)?.closed === id
+    !("tab" in drawnIn) ||
+    pagesComingBack.get(drawnPageMember(drawnIn))?.closed === id
   ) {
     return;
   }
   const url = fileUrlOf(path);
   void rpcClient.browser.keepHistory
     .call({
-      as: pageComingBack(group, url, id),
+      as: pageComingBack(drawnIn, url, id),
       leaving: false,
       targetId: target,
       url,
@@ -298,19 +303,20 @@ function keepHistoryOf(id: string, target: BrowserTargetId, group: string) {
 const PARKED_PAGE_MS = 30_000;
 
 /**
- * How many surfaces draw each group's page now. A surface drawn afresh (its
- * tab moved to the other side, its screen's router made again) goes and
- * comes back in one commit, and the one coming finds the page the one going
- * left, so the one going lets the page be.
+ * How many surfaces draw each page now, by the surface's member
+ * (`drawnPageMember`). A surface drawn afresh (its tab moved to the other
+ * side, its screen's router made again) goes and comes back in one commit,
+ * and the one coming finds the page the one going left, so the one going
+ * lets the page be.
  */
-const hostsOfGroup = new Map<string, number>();
+const hostsOfMember = new Map<string, number>();
 
-function countHost(group: string, by: 1 | -1) {
-  const count = (hostsOfGroup.get(group) ?? 0) + by;
+function countHost(member: string, by: 1 | -1) {
+  const count = (hostsOfMember.get(member) ?? 0) + by;
   if (count > 0) {
-    hostsOfGroup.set(group, count);
+    hostsOfMember.set(member, count);
   } else {
-    hostsOfGroup.delete(group);
+    hostsOfMember.delete(member);
   }
 }
 
@@ -335,27 +341,27 @@ function tookHostLoad(target: BrowserTargetId, url: string) {
 
 /**
  * The address with a place in its page (a query or a fragment a link named)
- * each group's page was last sent to, by group. A surface drawn again at the
+ * each surface's page was last sent to, by the surface's member. A surface drawn again at the
  * same address leaves the page wherever it has gone since; one asked for
  * another place sends it there.
  */
 const placesSent = new Map<string, string>();
 
 /**
- * Whether a group's page is to go to the place in its file `url` names: one
+ * Whether a surface's page is to go to the place in its file `url` names: one
  * not the last it was sent to. A file's address escapes a `?` or a `#` in its
  * name, so one of them as written starts the place.
  */
-function isNewPlace(group: string, url: string) {
-  return /[?#]/.test(url) && placesSent.get(group) !== url;
+function isNewPlace(member: string, url: string) {
+  return /[?#]/.test(url) && placesSent.get(member) !== url;
 }
 
-/** Notes where a group's page was sent, as `isNewPlace` reads it. */
-function notePlaceSent(group: string, url: string) {
+/** Notes where a surface's page was sent, as `isNewPlace` reads it. */
+function notePlaceSent(member: string, url: string) {
   if (/[?#]/.test(url)) {
-    placesSent.set(group, url);
+    placesSent.set(member, url);
   } else {
-    placesSent.delete(group);
+    placesSent.delete(member);
   }
 }
 
@@ -373,23 +379,23 @@ function sameDocument(a: string, b: string) {
 
 /**
  * A page drawn inside a surface rather than as a tab of its own (a file's
- * page in its viewer, the page under Quick Look): a page tab in the
- * surface's own group at `url`, the one tab that group keeps, drawn into the
+ * page in its viewer, the page under Quick Look): a page at `url` drawn in
+ * the surface (`drawnIn`), the one page the surface keeps, drawn into the
  * element handed to `setSlot`, and closed a while after `url` goes
  * (`PARKED_PAGE_MS`) or when the surface does. A tab handed to `release` outlives the surface, for a page that has
  * gone on to be a tab of the window's.
  *
  * While the window's browser has not arrived (a window opening on a file),
- * the group is left as it is, so a page kept from the last launch is taken
- * up rather than closed and opened again.
+ * the surface's page is left as it is, so a page kept from the last launch
+ * is taken up rather than closed and opened again.
  */
 export function useHostedPage({
-  group,
+  drawnIn,
   host,
   keepsPage,
   url,
 }: {
-  group: string;
+  drawnIn: DrawnIn;
   host: Omit<PageHost, "into">;
   /** Whether the page outlives the surface, asked as the surface goes; without it the page closes then. */
   keepsPage?: () => boolean;
@@ -399,7 +405,13 @@ export function useHostedPage({
   const { allTabs, close } = useWindowTabs();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const hasBrowser = browser !== null;
-  const pages = allTabs.filter((tab) => tab.group === group);
+  // The surface by the member it is kept under, a string the effects and
+  // the maps above can key on.
+  const member = drawnPageMember(drawnIn);
+  const pages = allTabs.filter(
+    (tab) =>
+      tab.drawnIn !== undefined && drawnPageMember(tab.drawnIn) === member,
+  );
   const tabIds = pages.map((tab) => tab.id);
   const tabIdsKey = tabIds.join("\n");
   // The tabs as they stand now, for the way out: the cleanup below runs once,
@@ -430,20 +442,17 @@ export function useHostedPage({
     }
     window.clearTimeout(parked.current);
     parked.current = undefined;
-    const current = allTabs.find(
-      (tab) =>
-        tab.group === group &&
-        tab.kind === "page" &&
-        tabIdsNow.current.includes(tab.id),
+    const current = pages.find(
+      (tab) => tab.kind === "page" && tabIdsNow.current.includes(tab.id),
     );
     let kept: string | undefined;
     if (url !== undefined && browser) {
       // One with a history waiting comes back in a guest given that history,
       // which a guest that has loaded anything cannot be.
-      if (current?.kind !== "page" || isComingBack(group, url)) {
-        const returnAs = takePageComingBack(group, url);
+      if (current?.kind !== "page" || isComingBack(member, url)) {
+        const returnAs = takePageComingBack(member, url);
         kept = browser.openOrFocus(url, {
-          group,
+          drawnIn,
           ...(returnAs === undefined ? {} : { returnAs }),
         });
       } else {
@@ -455,14 +464,14 @@ export function useHostedPage({
         if (
           shown === undefined ||
           !sameDocument(shown, url) ||
-          isNewPlace(group, url)
+          isNewPlace(member, url)
         ) {
           noteHostLoad(browserTargetOf(visitIdOf(current)), url);
           browser.navigateTab(current.id, url);
         }
         kept = current.id;
       }
-      notePlaceSent(group, url);
+      notePlaceSent(member, url);
     } else if (url === undefined && current) {
       // A page put away for a file of another kind keeps its guest a while,
       // blank so nothing of it plays on out of sight, for the next page in a
@@ -495,10 +504,10 @@ export function useHostedPage({
       }
     }
   });
-  // Once per page and group; the browser handle is stable once it exists.
+  // Once per page and surface; the browser handle is stable once it exists.
   useEffect(() => {
     showPage();
-  }, [url, group, hasBrowser]);
+  }, [url, member, hasBrowser]);
   const closeAll = useEffectEvent(() => {
     // A page still on its file stays live in its guest when the surface
     // says so, for the surface coming back, or an agent, to take up; one put
@@ -510,37 +519,37 @@ export function useHostedPage({
     for (const id of tabIdsNow.current) {
       const target = targetOf(id);
       if (target !== undefined) {
-        keepHistoryOf(id, target, group);
+        keepHistoryOf(id, target, drawnIn);
         hostLoads.delete(target);
       }
       close(id);
     }
   });
   // On the way out alone, once the commit taking this surface away is
-  // done: a surface for the same group mounted in it takes the page up.
+  // done: a surface for the same page mounted in it takes the page up.
   useEffect(() => {
-    countHost(group, 1);
+    countHost(member, 1);
     return () => {
-      countHost(group, -1);
+      countHost(member, -1);
       queueMicrotask(() => {
-        if (hostsOfGroup.has(group)) {
+        if (hostsOfMember.has(member)) {
           window.clearTimeout(parked.current);
         } else {
           closeAll();
         }
       });
     };
-  }, [group]);
+  }, [member]);
   // A page put away stops being drawn at once. Its slot can outlive it, inside
   // a viewer fading out, and the guest stands apart from that fade: at full
   // strength, blank, over whatever the viewer is giving way to.
-  usePageHost(group, { ...host, into: url === undefined ? null : slot });
+  usePageHost(member, { ...host, into: url === undefined ? null : slot });
   return {
     release: (tabId: string) => {
       tabIdsNow.current = tabIdsNow.current.filter((id) => id !== tabId);
     },
     setSlot,
-    /** The page's tab, once the group has one. */
+    /** The page's tab, once the surface has one. */
     tabId: url === undefined ? undefined : tabIds[0],
     /** That tab's guest. */
     targetId:
@@ -572,7 +581,7 @@ export function pageFileOfTab(tab: WindowTab | undefined) {
 }
 
 /**
- * Whether the page a group's file tab draws in its viewer outlives the
+ * Whether the page a file tab draws in its viewer outlives the
  * viewer going: while the tab still stands on a page's file. A group draws
  * only the tab up, so the viewer goes whenever another tab comes up; the
  * guest stays live in the pool under its page tab, for the viewer coming back
@@ -595,7 +604,7 @@ export function strandedHostedPages(
 ) {
   const byId = new Map(tabs.map((tab) => [tab.id, tab]));
   return tabs.flatMap((page) => {
-    const owner = ownerOfHostGroup(page.group);
+    const owner = ownerOfDrawnPage(page);
     if (owner === undefined || !seen.has(owner)) {
       return [];
     }
@@ -609,7 +618,7 @@ export function useCloseStrandedHostedPages() {
   const seen = useRef(new Set<string>());
   const closeStranded = useEffectEvent((tabs: readonly WindowTab[]) => {
     for (const tab of tabs) {
-      if (ownerOfHostGroup(tab.group) === undefined) {
+      if (tab.drawnIn === undefined) {
         seen.current.add(tab.id);
       }
     }
@@ -617,8 +626,8 @@ export function useCloseStrandedHostedPages() {
       const page = tabs.find((tab) => tab.id === id);
       if (page !== undefined) {
         const target = browserTargetOf(visitIdOf(page));
-        if (page.group !== undefined) {
-          keepHistoryOf(id, target, page.group);
+        if (page.drawnIn !== undefined) {
+          keepHistoryOf(id, target, page.drawnIn);
         }
         hostLoads.delete(target);
       }
@@ -646,7 +655,7 @@ export function useKeepsHostedPage(tabId: string) {
 export function agentPageOfTab(
   tabs: readonly WindowTab[],
   tab: WindowTab,
-): { id: VisitId } | { open: { group: string; url: string } } | undefined {
+): { id: VisitId } | { open: { drawnIn: DrawnIn; url: string } } | undefined {
   if (tab.kind === "page") {
     return { id: visitIdOf(tab) };
   }
@@ -654,13 +663,12 @@ export function agentPageOfTab(
   if (file === undefined) {
     return undefined;
   }
-  const group = hostGroupOf(tab.id);
   const page = tabs.find(
-    (entry) => entry.group === group && entry.kind === "page",
+    (entry) => isDrawnInTab(entry, tab.id) && entry.kind === "page",
   );
   return page
     ? { id: visitIdOf(page) }
-    : { open: { group, url: fileUrlOf(file) } };
+    : { open: { drawnIn: { tab: tab.id }, url: fileUrlOf(file) } };
 }
 
 /**
@@ -680,8 +688,8 @@ export function pageIdOfTab(
  * The id of the tab a page is drawn in, which the person sees it as: the
  * file tab whose viewer draws it, else the page's own.
  */
-export function tabIdOfPage(page: Pick<WindowTab, "group" | "id">): string {
-  return ownerOfHostGroup(page.group) ?? page.id;
+export function tabIdOfPage(page: Pick<WindowTab, "drawnIn" | "id">): string {
+  return ownerOfDrawnPage(page) ?? page.id;
 }
 
 /**
@@ -694,11 +702,11 @@ export function tabIdOfPage(page: Pick<WindowTab, "group" | "id">): string {
 export function undrawnHostedStep(
   tabs: readonly WindowTab[],
   {
-    isDrawn = (group) => hostsOfGroup.has(group),
+    isDrawn = (drawnIn) => hostsOfMember.has(drawnPageMember(drawnIn)),
     pageId,
     url,
   }: {
-    isDrawn?: (group: string) => boolean;
+    isDrawn?: (drawnIn: DrawnIn) => boolean;
     pageId: string;
     url: string;
   },
@@ -708,9 +716,10 @@ export function undrawnHostedStep(
       owner: string;
       step: { kind: "file"; path: string } | { kind: "site"; url: string };
     } {
-  const group = tabs.find((tab) => tab.id === pageId)?.group;
-  const owner = ownerOfHostGroup(group);
-  if (owner === undefined || group === undefined || isDrawn(group)) {
+  const drawnIn = tabs.find((tab) => tab.id === pageId)?.drawnIn;
+  const owner =
+    drawnIn === undefined ? undefined : ownerOfDrawnPage({ drawnIn });
+  if (owner === undefined || drawnIn === undefined || isDrawn(drawnIn)) {
     return undefined;
   }
   const file = pageFileOfTab(tabs.find((tab) => tab.id === owner));

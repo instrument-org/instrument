@@ -211,7 +211,7 @@ describe("groupLayoutFor", () => {
       kind: "screen",
     };
     const page: WindowTab = {
-      group: "page:tab_site",
+      drawnIn: { tab: "tab_site" },
       id: "tab_page",
       kind: "page",
       openedAt: 0,
@@ -264,7 +264,7 @@ describe("groupLayoutFor", () => {
       kind: "screen",
     });
     const page = (id: string): WindowTab => ({
-      group: "page:tab_site",
+      drawnIn: { tab: "tab_site" },
       id,
       kind: "page",
       openedAt: 0,

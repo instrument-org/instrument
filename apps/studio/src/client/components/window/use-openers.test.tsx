@@ -1,5 +1,5 @@
+import { type DrawnIn } from "@/shared/kept-state";
 import { fileHref, folderHref } from "@/shared/computer-href";
-import { hostGroupOf } from "@/shared/kept-state";
 import { TabIdSchema } from "@/shared/tabs";
 import {
   type ChatId,
@@ -562,7 +562,7 @@ describe("a link a file tab's page opens elsewhere", () => {
     act(() => {
       result.current.change("openPageTab", {
         behind: false,
-        into: hostGroupOf(LEFT_PAGE),
+        drawnIn: { tab: LEFT_PAGE },
         newTab: false,
         page: { id: page, openedAt: 6 },
         show: false,
@@ -621,7 +621,7 @@ describe("a link a file tab's page opens elsewhere", () => {
     await waitFor(() => {
       expect(spies.showGroup).toHaveBeenCalledWith(GROUP);
     });
-    expect(spies.showGroup).not.toHaveBeenCalledWith(hostGroupOf(LEFT_PAGE));
+    expect(spies.showGroup).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1341,7 +1341,7 @@ describe("an agent tidying tabs and reading History", () => {
     act(() => {
       result.current.change("openPageTab", {
         behind: false,
-        into: hostGroupOf(LEFT_PAGE),
+        drawnIn: { tab: LEFT_PAGE },
         newTab: false,
         page: { id: page, openedAt: 6 },
         show: false,
@@ -2238,12 +2238,14 @@ describe("an agent naming a tab on an HTML file", () => {
     const window: { current?: ReturnType<typeof windowOnTwoSides> } = {};
     const readPageText = vi.fn(async (id: string) => `text of ${id}`);
     const browser = {
-      openOrFocus: (url: string, options?: { group?: string }) => {
+      openOrFocus: (url: string, options?: { drawnIn?: DrawnIn }) => {
         const id = StoreId.newTabId();
         opened.push(id);
         window.current?.result.current.change("openPageTab", {
           behind: false,
-          into: options?.group,
+          ...(options?.drawnIn === undefined
+            ? {}
+            : { drawnIn: options.drawnIn }),
           newTab: false,
           page: { id, openedAt: 7, url },
           show: false,
@@ -2382,7 +2384,6 @@ describe("an agent naming a tab on an HTML file", () => {
     act(() => {
       result.current.change("pageBecomesFile", {
         file: { href: fileHref(REPORT), id: StoreId.newTabId() },
-        hostGroup: hostGroupOf(OTHER_BEHIND),
         hosted: StoreId.newTabId(),
         page: OTHER_BEHIND,
       });

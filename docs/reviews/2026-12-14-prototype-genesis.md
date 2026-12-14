@@ -8,7 +8,8 @@ The app was built three times: the 1.x app (tasks), the 2.0 orchestrator prototy
 
 ### A. A page drawn inside a file tab is a fake tab group named after its host tab
 
-- Status: partly fixed: an agent's close counts the person's use of a file tab's drawn page (`pagesOfTab`); the page is still kept as a tab in a `page:` group
+- Status: fixed
+- Note: a page drawn inside a surface has no group and names where it is drawn (`drawnIn`: the file tab by its id, or Quick Look's or a folder preview's surface by name, which no tab owns); readers ask `ownerOfDrawnPage` and `isDrawnInTab`. It is still kept as a member `page:<name>` of the window's file, the name earlier builds read as its group, with `drawnIn` on the page; one an earlier build kept without it is read from the name (`drawnInOfMember`). An agent's close counts the person's use of a file tab's drawn page (`pagesOfTab`).
 - Where: `apps/studio/src/shared/kept-state.ts` (`HOSTED_PAGE_GROUP_PREFIX`, `hostGroupOf`, `ownerOfHostGroup`), [tab-model.ts:1018](/apps/studio/src/client/components/window/tab-model.ts#L1018)
 - Origin: `a22827a39` and `e9857d632` (2026-10), when a group was a bucket of the window's browser tabs; the file tab became agent-driven in `bb3746b57` (2026-11-19).
 - What: every reader of groups or tabs filters the `page:` groups out, and every fact about a page (pressed, presence, `openedBy`, close, naming) is mapped by hand from the file tab to its hidden page; about 12 patches through `269f7c4dd`. Quick Look and folder previews reuse the prefix, so `ownerOfHostGroup` returns `quick-look` as a tab id. Verified bug: `agentCloseKeeps` counts the person's input only on `kind === "page"`, so an agent can close a file tab showing an HTML page the person typed into with no refusal and no Undo.

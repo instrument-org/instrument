@@ -261,35 +261,92 @@ export function unlistedTabGroups(
   });
 }
 
-/** The group of a page drawn inside a surface of one window, such as a file's page in its viewer. */
-export const HOSTED_PAGE_GROUP_PREFIX = "page:";
+/**
+ * Where a page drawn inside a surface of one window is drawn, in place of a
+ * tab group: a file tab's viewer, by the tab's id, the page being that tab's
+ * own; or a surface of the window's own that no tab owns (Quick Look, a
+ * folder's preview), by its name. Such a page is in no strip.
+ */
+export type DrawnIn = { tab: string } | { surface: string };
+
+export const DrawnInSchema = z.union([
+  z.object({ tab: z.string().min(1) }),
+  z.object({ surface: z.string().min(1) }),
+]);
+
+/** What starts the member a page drawn inside a surface is kept under (`drawnPageMember`). */
+const DRAWN_PAGE_MEMBER_PREFIX = "page:";
 
 /**
- * The group of the page a file tab draws in its viewer, by the tab's id: a
- * group no strip lists, holding that one page.
+ * The surfaces of the window's own that no tab owns, by the names
+ * {@link drawnPageMember} keeps them under, which tells them from a tab's id
+ * in a member an earlier build wrote with no `drawnIn` on its page.
  */
-export function hostGroupOf(tabId: string) {
-  return `${HOSTED_PAGE_GROUP_PREFIX}${tabId}`;
+const SURFACE_NAMES = /^(?:quick-look|preview-.*)$/;
+
+/**
+ * The member a page drawn inside a surface is kept under, in the window's
+ * own file, and the key the window's surfaces find it by. Earlier builds
+ * read it as a group of that name, holding the one page.
+ */
+export function drawnPageMember(drawnIn: DrawnIn): string {
+  return `${DRAWN_PAGE_MEMBER_PREFIX}${"tab" in drawnIn ? drawnIn.tab : drawnIn.surface}`;
 }
 
-/** The tab a hosted page's group was made for, for a group named by `hostGroupOf`. */
-export function ownerOfHostGroup(group: string | undefined) {
-  return group?.startsWith(HOSTED_PAGE_GROUP_PREFIX)
-    ? group.slice(HOSTED_PAGE_GROUP_PREFIX.length)
+/** Whether a member of the tabs is a page drawn inside a surface rather than a tab group. */
+export function isDrawnPageMember(member: string): boolean {
+  return member.startsWith(DRAWN_PAGE_MEMBER_PREFIX);
+}
+
+/**
+ * Where a page kept under a member is drawn: as its own `drawnIn` says,
+ * else, for one an earlier build kept with nothing but its group's name
+ * (`page:<tab id>`, `page:quick-look`), as that name says. Nothing for a
+ * member of a tab group.
+ */
+export function drawnInOfMember(
+  member: string,
+  kept: unknown,
+): DrawnIn | undefined {
+  if (!isDrawnPageMember(member)) {
+    return undefined;
+  }
+  const own = z.object({ drawnIn: DrawnInSchema }).safeParse(kept).data;
+  if (own !== undefined) {
+    return own.drawnIn;
+  }
+  const name = member.slice(DRAWN_PAGE_MEMBER_PREFIX.length);
+  return SURFACE_NAMES.test(name) ? { surface: name } : { tab: name };
+}
+
+/** The tab a page is drawn inside, by the tab's id: a file tab's page; nothing for any other page or tab. */
+export function ownerOfDrawnPage(tab: {
+  drawnIn?: DrawnIn | undefined;
+}): string | undefined {
+  return tab.drawnIn !== undefined && "tab" in tab.drawnIn
+    ? tab.drawnIn.tab
     : undefined;
 }
 
+/** Whether a page is the one drawn inside the tab named. */
+export function isDrawnInTab(
+  tab: { drawnIn?: DrawnIn | undefined },
+  tabId: string,
+): boolean {
+  return ownerOfDrawnPage(tab) === tabId;
+}
+
 /**
- * Which file a group of window tabs is kept in. A tab group belongs to this
+ * Which file a member of the window tabs is kept in. A tab group belongs to this
  * computer whichever window shows it. A page drawn inside a surface is that window's alone,
  * made when the surface comes and closed when it goes, so another window showing
  * the same tab draws a page of its own and is not left blank by this one's going.
  */
-export function fileOfTabGroup(group: string): KeptFile {
-  return group.startsWith(HOSTED_PAGE_GROUP_PREFIX) ? "window" : "groups";
+export function fileOfTabGroup(member: string): KeptFile {
+  return isDrawnPageMember(member) ? "window" : "groups";
 }
 
 /** Whether a key a window keeps is the tab of a page drawn inside its surfaces, which goes with no other window. */
 export function isHostedPageKey(key: string) {
-  return key.startsWith(`${WINDOW_TABS_KEY}/${HOSTED_PAGE_GROUP_PREFIX}`);
+  return key.startsWith(`${WINDOW_TABS_KEY}/${DRAWN_PAGE_MEMBER_PREFIX}`);
 }

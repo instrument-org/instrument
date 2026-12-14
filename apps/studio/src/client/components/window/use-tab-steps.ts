@@ -1,5 +1,5 @@
 import { visitIdOf } from "./tab-history";
-import { hostGroupOf } from "@/shared/kept-state";
+import { isDrawnInTab } from "@/shared/kept-state";
 import { type WindowTab } from "@/client/atoms/window";
 import { useIsAttached } from "@/client/hooks/use-browser-targets";
 import { useGuestNavigation } from "@/client/hooks/use-guest-navigation";
@@ -226,8 +226,7 @@ function hostedPageOf(
   tabs: readonly WindowTab[],
   tabId: string,
 ): undefined | WindowTab {
-  const group = hostGroupOf(tabId);
-  return tabs.find((tab) => tab.group === group && tab.kind === "page");
+  return tabs.find((tab) => isDrawnInTab(tab, tabId) && tab.kind === "page");
 }
 
 /** A page's guest, once attached, and its history as the guest reports it. */

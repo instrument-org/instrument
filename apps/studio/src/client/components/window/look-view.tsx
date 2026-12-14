@@ -6,6 +6,7 @@ import { FileViewer } from "@/client/components/file-viewer";
 import { Button } from "@/client/components/ui/button";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
 import { getFileType } from "@/client/lib/get-file-type";
+import { type DrawnIn } from "@/shared/kept-state";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { cn } from "@/client/lib/utils";
 import {
@@ -29,18 +30,18 @@ import { type PageHost } from "./page-hosts";
  */
 
 /**
- * A page's file looked at, drawn live: a page tab in `group`, the one tab
- * that group keeps, drawn into the slot the viewer gives it, and closed as
+ * A page's file looked at, drawn live: a page drawn in the surface
+ * (`drawnIn`), the one page it keeps, drawn into the slot the viewer gives it, and closed as
  * the surface moves off it or goes.
  */
 export function useLookedAtPage(
   url: string | undefined,
-  { group, host }: { group: string; host: Omit<PageHost, "into"> },
+  { drawnIn, host }: { drawnIn: DrawnIn; host: Omit<PageHost, "into"> },
 ): {
   page: ReactNode;
   pageTarget: BrowserTargetId | undefined;
 } {
-  const { setSlot, targetId } = useHostedPage({ group, host, url });
+  const { setSlot, targetId } = useHostedPage({ drawnIn, host, url });
   return {
     page:
       url === undefined ? undefined : (

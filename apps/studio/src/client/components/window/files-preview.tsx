@@ -6,6 +6,7 @@ import {
 } from "@/client/atoms/window";
 import { atom } from "jotai";
 import { fileUrlOf } from "@/client/lib/file-url";
+import { type DrawnIn } from "@/shared/kept-state";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import {
   type ReactNode,
@@ -122,12 +123,12 @@ function useRestingPick(pick: PreviewPick): PreviewPick {
  * preview is shown, which puts its page away.
  */
 export function useFilesPreview({
-  group,
+  drawnIn,
   isActive,
   pick,
 }: {
-  /** The group the preview's page is kept under, one per Files tab. */
-  group: string;
+  /** The surface the preview's page is drawn in, one per Files tab. */
+  drawnIn: DrawnIn;
   isActive: boolean;
   pick: PreviewPick;
 }): {
@@ -145,7 +146,7 @@ export function useFilesPreview({
   const pageUrl =
     file && isPageFile(file.name) ? fileUrlOf(file.hostPath) : undefined;
   const { page, pageTarget } = useLookedAtPage(pageUrl, {
-    group,
+    drawnIn,
     host: { chrome: false, isActive },
   });
   return { page, pageTarget, pageUrl, shown };

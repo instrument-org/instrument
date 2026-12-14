@@ -479,7 +479,7 @@ describe("the page wait card, clicked", () => {
       },
       [
         {
-          group: "page:tab_file",
+          drawnIn: { tab: "tab_file" },
           id: "tab_hosted",
           kind: "page",
           openedAt: 1,

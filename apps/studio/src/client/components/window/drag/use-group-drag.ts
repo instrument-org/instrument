@@ -86,7 +86,14 @@ export function useSideStrip({
   const drag = useAtomValue(dragAtom);
   const { allTabs } = useWindowTabs();
   const held = drag?.held;
-  if (held?.kind !== "tab" || held.group !== group || held.side !== side) {
+  // A side's only tab, held by its title or its address, brings up no
+  // strip for itself to land in: there is nowhere along it to go.
+  if (
+    held?.kind !== "tab" ||
+    held.group !== group ||
+    held.side !== side ||
+    tabs.length <= 1
+  ) {
     return { tabs };
   }
   const landing = drag?.landing;

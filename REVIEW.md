@@ -53,7 +53,7 @@ State grows one field, flag or map per fix until its pieces stop agreeing, and t
 - Keep it to five Nits; mention the rest as "plus N similar".
 - On a second pass over the same work, raise only new Important findings and Nits in code added since.
 - Past reviews and what came of each finding are in [`docs/reviews/`](docs/reviews/README.md). A finding that reverses a declined one there, a `Rejected:` or `Commits-to:` trailer on the lines it cites, or a record in `docs/decisions/` names that record and says why its reason no longer holds.
-- A finding that would undo a teammate's recent deliberate change (wording they rewrote, a line they cut, a layout they iterated on) goes to whoever asked for the review as a question, listed apart from the fixes, so it is ruled on alone rather than approved with a batch. `git log -L` on the lines shows who changed them and why.
+- A finding that would change a line under a `copy:` mark (AGENTS.md › UI copy), or undo a teammate's recent deliberate change (wording they rewrote, a line they cut, a layout they iterated on) goes to whoever asked for the review as a question, listed apart from the fixes, so it is ruled on alone rather than approved with a batch. `git log -L` on the lines shows who changed them and why.
 
 ## Review bots on a pull request
 

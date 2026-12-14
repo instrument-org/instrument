@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
-# Checks the subject's wording before git records the commit
-# (scripts/commit-subject.sh). `git commit --no-verify` skips this.
+# Checks the subject's wording (scripts/commit-subject.sh) and that no line
+# under a person's copy mark changed without their ask (scripts/copy-marks.ts)
+# before git records the commit. `git commit --no-verify` skips this.
 check="$(git rev-parse --show-toplevel)/scripts/commit-subject.sh"
 # A checkout of a branch from before the check has no script to run.
 [[ -x "$check" ]] || exit 0
-exec "$check" "$1"
+"$check" "$1" || exit 1
+# Words a person chose stay theirs unless the message says they asked
+# (scripts/copy-marks.ts). A merge brings in others' commits, each checked when
+# it was made.
+top=$(git rev-parse --show-toplevel)
+if [[ -f "$top/scripts/copy-marks.ts" ]] && ! git rev-parse -q --verify MERGE_HEAD > /dev/null &&
+  git rev-parse -q --verify HEAD > /dev/null; then
+  node "$top/scripts/copy-marks.ts" "$1" HEAD
+fi

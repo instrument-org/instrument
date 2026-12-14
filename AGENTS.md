@@ -80,7 +80,7 @@ A line that works: "The pages, files and chats you open are saved to your histor
 
 Warm words are welcome. "Create an account to enjoy free AI usage" says "enjoy" on purpose, so a cleanup pass leaves a word like that alone.
 
-Copy a teammate rewrote by hand is theirs. A line that reads weaker to you, or that differs from an example here, is raised with the person you work for before you change it.
+A `copy: <person>` comment above a line (`// copy: neil`, `{/* copy: neil */}` above JSX text) marks words a person chose: they wrote them, or approved that line by itself; `git log -L` on the mark finds the commit and why. Change a marked line only when the person you work for names it: the commit then carries `Copy-change: <person> asked`, and the mark names whoever chose the new words. Add a mark when the exact words came from a person's message or their own edit; a batch of changes they approved together doesn't count. `scripts/copy-marks.ts`, run by the commit-msg hook and `scripts/commit.sh`, refuses a commit that changes or drops a marked line without that trailer. An unmarked line whose last change is a teammate's from the past few weeks (`git log -L`) is asked about before it changes, even when it reads weaker to you or differs from an example here.
 
 ## Comments
 

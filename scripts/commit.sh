@@ -42,7 +42,8 @@ fi
 [[ "${1:-}" == "-F" && -n "${2:-}" ]] || fail "$usage"
 message=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 [[ -s "$message" ]] || fail "$2 is empty or missing"
-# commit-tree runs no hooks, so the commit-msg hook's check runs here.
+# commit-tree runs no hooks, so the commit-msg hook's subject check runs here,
+# and its copy-mark check once the commit's files are in the private index.
 "$(dirname "$0")/commit-subject.sh" "$message"
 shift 2
 [[ "${1:-}" == "--" ]] && shift
@@ -98,6 +99,7 @@ if [[ -n "$amend" ]]; then
     done <<< "$specs"
   fi
   "$top/scripts/format-staged.sh" "$parent"
+  node "$top/scripts/copy-marks.ts" "$message" "$parent"
   commit=$(git commit-tree ${sign[@]+"${sign[@]}"} "$(git write-tree)" -p "$parent" -F "$message")
   unset GIT_INDEX_FILE
   # Moves the branch only if it is still at the commit being replaced.
@@ -136,6 +138,7 @@ for attempt in 1 2 3 4 5; do
   unchanged=$(LC_ALL=C comm -23 <(echo "$paths") <(echo "$staged"))
   [[ -z "$unchanged" ]] || fail "these named paths do not differ from HEAD: $unchanged"
   "$top/scripts/format-staged.sh" "$base"
+  node "$top/scripts/copy-marks.ts" "$message" "$base"
   commit=$(git commit-tree ${sign[@]+"${sign[@]}"} "$(git write-tree)" -p "$base" -F "$message")
   unset GIT_INDEX_FILE
 

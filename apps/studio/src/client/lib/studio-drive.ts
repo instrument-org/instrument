@@ -30,7 +30,10 @@ import { freshTabId } from "@/client/lib/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { APP_FLAVOR } from "@instrument-org/shared";
 import { openAccountStop } from "@/client/atoms/account-stop-modal";
-import { browserTargetOf } from "@instrument-org/workspace/client";
+import {
+  browserTargetOf,
+  parseBrowserTargetId,
+} from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 
 declare global {
@@ -393,11 +396,12 @@ export function initStudioDrive() {
         tabs.find(
           (tab) => tab.group === hostGroupOf(tabId) && tab.kind === "page",
         ) ?? tabNamed(tabs, tabId);
-      return (
-        getGuest(
-          browserTargetOf(page?.kind === "page" ? visitIdOf(page) : tabId),
-        )?.webContentsId ?? null
-      );
+      // A page no tab shows is named by its own id.
+      const target =
+        page?.kind === "page"
+          ? browserTargetOf(visitIdOf(page))
+          : parseBrowserTargetId(tabId);
+      return (target && getGuest(target)?.webContentsId) ?? null;
     },
     openPage: (url) => {
       windowOpenPage?.(url);

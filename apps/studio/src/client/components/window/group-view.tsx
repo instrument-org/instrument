@@ -1411,7 +1411,10 @@ const SideCard = memo(function SideCard({
     // in (`page-press.ts`).
     onSelect: (id) => {
       const arriving = tabs.find((each) => each.id === id);
-      const target = browserTargetOf(arriving ? visitIdOf(arriving) : id);
+      const target =
+        arriving === undefined
+          ? undefined
+          : browserTargetOf(visitIdOf(arriving));
       selectPressedTab({
         isUp: () =>
           selectedTabIn(store.get(windowTabsAtom), store.get(groupOnScreenAtom))
@@ -1429,9 +1432,12 @@ const SideCard = memo(function SideCard({
         },
         swap: pagesToSwap({
           arriving,
-          cover: pageCoverNow(queries, target),
+          cover:
+            target === undefined ? undefined : pageCoverNow(queries, target),
           isBeneath: store.get(tabCarryViewAtom).kind === "beneath",
-          isEmulated: store.get(emulatedDevicesAtom)[target] !== undefined,
+          isEmulated:
+            target !== undefined &&
+            store.get(emulatedDevicesAtom)[target] !== undefined,
           isSideUp: isOnScreen && placement.holdsStage(placedAs),
           leaving: up,
         }),

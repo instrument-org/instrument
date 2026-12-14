@@ -15,7 +15,11 @@ import {
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
-import { type BrowserTargetId, browserTargetOf } from "../../types";
+import {
+  type BrowserTargetId,
+  BrowserTargetIdSchema,
+  browserTargetOf,
+} from "../../types";
 import { sessionLayout } from "../session-layout";
 import { getChatState, setChatState } from "../chat-record";
 import { chatDir } from "../record-folders";
@@ -520,7 +524,7 @@ describe("a task's tab", () => {
     it("says a tab of several it only let go of, the user's, stays open", async () => {
       const { stop } = connected([OWN, OTHER]);
       // The window still lists it after the close.
-      live.add(browserTargetOf(OWN));
+      live.add(BrowserTargetIdSchema.parse(OWN));
 
       const { result } = await close(["tab", "close"], [OWN, OTHER]);
       stop();
@@ -622,7 +626,7 @@ describe("open in a tab on another Google account than the address", () => {
     const [work = "", personal = ""] = tabs;
     // The bridge notes the tab of each command, which `open` is asked in.
     noteTabCommand(
-      { tabId: work, targetId: browserTargetOf(work) },
+      { tabId: work, targetId: BrowserTargetIdSchema.parse(work) },
       { chatId: CHAT_ID, sessionId: TASK_SESSION },
     );
     await answerAgentBrowser((given) =>

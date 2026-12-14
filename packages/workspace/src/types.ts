@@ -29,6 +29,7 @@ import { type AbsolutePath, type WorkspaceDir } from "./schemas/paths";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
+  type VisitId,
 } from "./schemas/browser-target-id";
 import { StoreId } from "./schemas/store-id";
 import { type WebSearchClient } from "./schemas/web-search";
@@ -275,6 +276,7 @@ export interface BrowserTarget {
 export {
   type BrowserTargetId,
   BrowserTargetIdSchema,
+  type VisitId,
 } from "./schemas/browser-target-id";
 
 /**
@@ -775,9 +777,12 @@ type CdpSendArgs<M extends CdpMethod> =
         ? [params?: P]
         : never;
 
-/** The browser view drawn in the window tab with this id. */
-export function browserTargetOf(tabId: string): BrowserTargetId {
-  return BrowserTargetIdSchema.parse(tabId);
+/**
+ * The browser view showing a page: one of a window tab's visits (`VisitId`),
+ * or a page given an id of its own as it is made.
+ */
+export function browserTargetOf(page: StoreId.Tab | VisitId): BrowserTargetId {
+  return BrowserTargetIdSchema.parse(page);
 }
 
 /** A browser view's id from a string that may not be one, or null. */

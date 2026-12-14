@@ -4,7 +4,7 @@ import {
 } from "@/shared/surface-commands";
 import {
   type BrowserTargetId,
-  browserTargetOf,
+  parseBrowserTargetId,
 } from "@instrument-org/workspace/client";
 
 /**
@@ -61,7 +61,7 @@ export function pageOfSide(side: Element): BrowserTargetId | null {
     side
       .querySelector(`[${SCREEN_UP}] [data-hosted-page-tab]`)
       ?.getAttribute("data-hosted-page-tab");
-  return tab == null ? null : browserTargetOf(tab);
+  return tab == null ? null : parseBrowserTargetId(tab);
 }
 
 /**

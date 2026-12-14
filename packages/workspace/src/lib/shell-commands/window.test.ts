@@ -21,7 +21,7 @@ import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
-import { browserTargetOf } from "../../types";
+import { BrowserTargetIdSchema, browserTargetOf } from "../../types";
 import { createWindowCommand } from "./window";
 
 const chatId = ChatIdSchema.parse("window-command-chat");
@@ -156,7 +156,7 @@ vi.mock(import("../chat/tab-reuse"), async (importOriginal) => ({
         : {
             id,
             site: "www.zendesk.com",
-            targetId: browserTargetOf(id),
+            targetId: BrowserTargetIdSchema.parse(id),
             title: "Suite plans",
             url: "https://www.zendesk.com/pricing/",
           },

@@ -8,7 +8,9 @@ import { expandHomePath } from "@instrument-org/shared";
 import {
   browserTargetOf,
   type BrowserTargetId,
+  BrowserTargetIdSchema,
   StoreId,
+  type VisitId,
 } from "@instrument-org/workspace/client";
 import { getFileType } from "@/client/lib/get-file-type";
 import { useStore } from "jotai";
@@ -414,11 +416,10 @@ export function useHostedPage({
   useEffect(() => {
     for (const pair of targetsKey.split("\n").filter(Boolean)) {
       const [id = "", visit = ""] = pair.split(" ");
-      targetsNow.current.set(id, browserTargetOf(visit));
+      targetsNow.current.set(id, BrowserTargetIdSchema.parse(visit));
     }
   }, [targetsKey]);
-  const targetOf = (id: string) =>
-    targetsNow.current.get(id) ?? browserTargetOf(id);
+  const targetOf = (id: string) => targetsNow.current.get(id);
   // One page at a time: the one opened replaces any before it. A page
   // already up goes on to the next address in its own guest, rather than a
   // guest being made for each file a folder is walked through.
@@ -486,7 +487,10 @@ export function useHostedPage({
     }
     for (const id of tabIdsNow.current) {
       if (id !== kept) {
-        hostLoads.delete(targetOf(id));
+        const target = targetOf(id);
+        if (target !== undefined) {
+          hostLoads.delete(target);
+        }
         close(id);
       }
     }
@@ -504,8 +508,11 @@ export function useHostedPage({
     }
     window.clearTimeout(parked.current);
     for (const id of tabIdsNow.current) {
-      keepHistoryOf(id, targetOf(id), group);
-      hostLoads.delete(targetOf(id));
+      const target = targetOf(id);
+      if (target !== undefined) {
+        keepHistoryOf(id, target, group);
+        hostLoads.delete(target);
+      }
       close(id);
     }
   });
@@ -608,11 +615,13 @@ export function useCloseStrandedHostedPages() {
     }
     for (const id of strandedHostedPages(tabs, seen.current)) {
       const page = tabs.find((tab) => tab.id === id);
-      const target = browserTargetOf(page ? visitIdOf(page) : id);
-      if (page?.group !== undefined) {
-        keepHistoryOf(id, target, page.group);
+      if (page !== undefined) {
+        const target = browserTargetOf(visitIdOf(page));
+        if (page.group !== undefined) {
+          keepHistoryOf(id, target, page.group);
+        }
+        hostLoads.delete(target);
       }
-      hostLoads.delete(target);
       close(id);
     }
   });
@@ -637,7 +646,7 @@ export function useKeepsHostedPage(tabId: string) {
 export function agentPageOfTab(
   tabs: readonly WindowTab[],
   tab: WindowTab,
-): { id: string } | { open: { group: string; url: string } } | undefined {
+): { id: VisitId } | { open: { group: string; url: string } } | undefined {
   if (tab.kind === "page") {
     return { id: visitIdOf(tab) };
   }
@@ -662,7 +671,7 @@ export function agentPageOfTab(
 export function pageIdOfTab(
   tabs: readonly WindowTab[],
   tab: WindowTab,
-): string | undefined {
+): VisitId | undefined {
   const page = agentPageOfTab(tabs, tab);
   return page !== undefined && "id" in page ? page.id : undefined;
 }

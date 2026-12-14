@@ -432,6 +432,7 @@ export {
   type BrowserTargetId,
   BrowserTargetIdSchema,
   browserTargetOf,
+  type VisitId,
   parseBrowserTargetId,
   type WorkspaceConfig,
 } from "./types";

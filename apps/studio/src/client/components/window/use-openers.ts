@@ -72,7 +72,7 @@ import {
   type PlacementContext,
   screenPlacementOf,
 } from "./placement";
-import { visitIdOf, visitInTab } from "./tab-history";
+import { firstVisitOf, visitIdOf, visitInTab } from "./tab-history";
 import { stepTabNow } from "./use-tab-steps";
 import { taskHref, tasksOfHref } from "./tab-location";
 import { readTasksOf } from "./child-tasks-query";
@@ -569,7 +569,7 @@ export function useOpeners({
           id = browser?.open(url, { group });
         });
         if (!asksOwnTab(options) && id !== undefined) {
-          takeKeyboardOnArrival(browserTargetOf(id));
+          takeKeyboardOnArrival(browserTargetOf(firstVisitOf(id)));
         }
         return id;
       }

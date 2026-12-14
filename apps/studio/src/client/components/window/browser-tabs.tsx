@@ -32,6 +32,7 @@ import { hasTextDirective } from "@/shared/text-fragment";
 import { AGENT_PAGE_LAYOUT_WIDTH } from "@instrument-org/shared";
 import {
   type BrowserTargetId,
+  BrowserTargetIdSchema,
   type ChatId,
   browserTargetOf,
   StoreId,
@@ -332,7 +333,7 @@ export function BrowserTabs({
           .filter((line) => line !== "")
           .map((line) => {
             const [id = "", pane = ""] = line.split(" ");
-            return [browserTargetOf(id), pane];
+            return [BrowserTargetIdSchema.parse(id), pane];
           }),
       ),
     );
@@ -388,7 +389,7 @@ export function BrowserTabs({
       if (!id) {
         return;
       }
-      const target = browserTargetOf(visit);
+      const target = BrowserTargetIdSchema.parse(visit);
       if (!attached.has(target)) {
         return;
       }

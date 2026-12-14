@@ -1,5 +1,5 @@
 import { renderInBrowser } from "@/tests/render-browser";
-import { browserTargetOf } from "@instrument-org/workspace/client";
+import { BrowserTargetIdSchema } from "@instrument-org/workspace/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePagePicture } from "./use-page-picture";
@@ -43,7 +43,7 @@ const TAB = "tab_01M6Y425TKVX7ETRAJ07DGTRNP";
 const GUEST = { on: () => () => undefined, webContentsId: 7 };
 
 function Picture({ page }: { page?: string }) {
-  const url = usePagePicture(TAB, browserTargetOf(TAB), page);
+  const url = usePagePicture(TAB, BrowserTargetIdSchema.parse(TAB), page);
   return <output>{url ?? "none"}</output>;
 }
 

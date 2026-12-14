@@ -78,6 +78,8 @@ import { projectWellCommand } from "@/shared/project-wells";
 import { type SidebarPlace } from "@/shared/tabs";
 import { tabGroupListCommand } from "./tab-group-list-ops";
 import { projectsGroupIn } from "./tab-model";
+import { starterNoteAtom } from "./starter-note";
+import { StarterNoteCard } from "./starter-note-card";
 import { useDeleteProject } from "./use-delete-project";
 import { NoticeToasts } from "@/client/components/help/notices";
 import { WhatsNewCard } from "./whats-new-card";
@@ -226,6 +228,7 @@ export function GroupSidebar({
   const [unpinnedKept, setUnpinnedKept] = useAtom(unpinnedWellsAtom);
   const listGroup = useSetAtom(windowTabGroupsAtom);
   const deleteProject = useDeleteProject();
+  const [starterNote, setStarterNote] = useAtom(starterNoteAtom);
   // The group up as the person folded its well, which folds with the rest;
   // a group that comes up in a folded well later stays out of it.
   const [foldedAway, setFoldedAway] = useState<string>();
@@ -649,6 +652,18 @@ export function GroupSidebar({
               project={well.project}
             />
           </div>
+          <AnimatePresence initial={false}>
+            {starterNote === id && !well.folded && (
+              <StarterNoteCard
+                onClose={() => {
+                  setStarterNote("");
+                }}
+                onDelete={() => {
+                  deleteProject(well.project);
+                }}
+              />
+            )}
+          </AnimatePresence>
           <AnimatePresence initial={false}>
             {well.shown.map((entry) =>
               listItem(entry, "rest", { isInMovedWell: isMoved, well: id }),

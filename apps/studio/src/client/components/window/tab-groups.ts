@@ -17,6 +17,7 @@ import { atom, useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { appTabCommand, INBOX_HREF } from "./app-tab-ops";
+import { starterNoteAtom } from "./starter-note";
 import { tabGroupListCommand } from "./tab-group-list-ops";
 import {
   appTabsAtom,
@@ -1051,7 +1052,8 @@ export function useTabGroupActions() {
    * top to bottom in the order given, each holding one new chat on its
    * draft and named for it until that chat starts (`namedForDraft`). The groups this window lists showing a draft it replaces
    * close first. With `show` the window comes up on the first; otherwise
-   * the group up stays up.
+   * the group up stays up. The project's well shows the starter note from
+   * here on (`starterNoteAtom`).
    */
   const listGettingStarted = ({
     groups,
@@ -1062,6 +1064,7 @@ export function useTabGroupActions() {
     GettingStartedGroups,
     "groups" | "project" | "replacing" | "show"
   >) => {
+    store.set(starterNoteAtom, project);
     const replaced = new Set(replacing);
     const listed = store.get(windowTabGroupsAtom) ?? [];
     const old = new Set(

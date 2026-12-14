@@ -55,7 +55,7 @@ export const GETTING_STARTED = {
       name: "Watch a web page",
       when: "scheduledChats",
       words:
-        "Every morning at 9 AM, check a web page for me and tell me only when something I care about changes on it. First ask me which page and what to look for.",
+        "Every morning at 9 AM, check [a web page] and tell me only when [something I care about] changes on it.",
     },
   ],
   /** A Phosphor icon from the projects' set (`project-marks.ts`). */
@@ -67,6 +67,8 @@ export const GETTING_STARTED = {
    */
   instructions: (groups: readonly GettingStartedGroup[]) =>
     `This project is for trying Instrument. \`$INSTRUMENT_PROJECT\` is this project's folder.
+
+A request sent with a [bracketed] placeholder still in it: ask what goes there before you start or schedule anything.
 
 Some tab groups here are demos with their own steps. When a chat asks for one, or works on its files, your first call is \`cat\` on its steps in bash, before you say anything; then follow them:
 ${groups.flatMap(({ demo, name }) => (demo === undefined ? [] : [`- “${name}”: \`"$INSTRUMENT_PROJECT/${GETTING_STARTED_DEMOS[demo].steps}"\``])).join("\n")}

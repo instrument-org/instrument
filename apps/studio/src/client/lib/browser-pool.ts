@@ -2052,15 +2052,22 @@ const MISSED_WHEEL_GAP_MS = 30_000;
  * A wheel over a shown page is routed to the page's own process and never
  * reaches this document, so one heard here aimed at a guest's element is a
  * wheel Chromium gave the window instead: the page has stopped taking the
- * wheel. Told to main for its log, at most once every 30 seconds a page.
- * See docs/follow-ups/pages-that-stop-taking-the-wheel.md.
+ * wheel. So is one aimed at another of this document's elements inside a
+ * shown page's box, short of a menu, dialog or popover drawn over it, with
+ * that element named as `over`. Told to main for its log, at most once every
+ * 30 seconds a page. See docs/follow-ups/pages-that-stop-taking-the-wheel.md.
  */
 function followMissedWheels(signal: AbortSignal) {
   document.addEventListener(
     "wheel",
     (event) => {
+      const target = event.target instanceof Element ? event.target : null;
       for (const pooled of pool.values()) {
-        if (event.target !== pooled.webview || !pooled.handle) {
+        if (!pooled.handle) {
+          continue;
+        }
+        const onPage = target === pooled.webview;
+        if (!onPage && !isOverShownPage(pooled, target, event)) {
           continue;
         }
         const toldAt = missedWheelToldAt.get(pooled);
@@ -2076,6 +2083,7 @@ function followMissedWheels(signal: AbortSignal) {
           rpcClient.browser.noteWheelMissedPage.call({
             asleep: pooled.asleep,
             opacity: style.opacity,
+            over: onPage || !target ? undefined : describeElement(target),
             pointerEvents: style.pointerEvents,
             targetId: pooled.targetId,
             visibility: style.visibility,
@@ -2086,6 +2094,41 @@ function followMissedWheels(signal: AbortSignal) {
     },
     { capture: true, passive: true, signal },
   );
+}
+
+/** What a menu, dialog or popover drawn over a page is inside, whose wheel is its own. */
+const OVER_PAGE_UI =
+  '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [data-radix-popper-content-wrapper]';
+
+function isOverShownPage(
+  pooled: PooledWebview,
+  target: Element | null,
+  event: WheelEvent,
+) {
+  if (
+    pooled.lastReportedShown !== true ||
+    !target ||
+    target.closest(OVER_PAGE_UI)
+  ) {
+    return false;
+  }
+  const box = pooled.webview.getBoundingClientRect();
+  return (
+    event.clientX >= box.left &&
+    event.clientX < box.right &&
+    event.clientY >= box.top &&
+    event.clientY < box.bottom
+  );
+}
+
+/** An element as a log names it: its tag, id and first few classes. */
+function describeElement(element: Element) {
+  const id = element.id ? `#${element.id}` : "";
+  const classes = [...element.classList]
+    .slice(0, 4)
+    .map((name) => `.${name}`)
+    .join("");
+  return `${element.tagName.toLowerCase()}${id}${classes}`.slice(0, 200);
 }
 
 /**

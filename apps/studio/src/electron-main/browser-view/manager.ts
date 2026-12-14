@@ -151,7 +151,7 @@ import { noteFrameSession } from "./keyboard-without-focus";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
 import { log } from "./log";
-import { checkWheel } from "./wheel-check";
+import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
   askBeforeClosingPage,
   closePageAfterAsking,
@@ -1306,6 +1306,9 @@ function createBrowserViewManager(): BrowserViewManager {
             input.deltaY !== 0
           ) {
             checkWheel(wheeled, guest, { x: input.x, y: input.y });
+          }
+          if (!wheeled.shown && !focusGuard.isGuarded(targetId)) {
+            noteWheelOnHiddenPage(wheeled);
           }
         }
       }
@@ -2815,7 +2818,7 @@ function createBrowserViewManager(): BrowserViewManager {
             forgetWake(entry);
           }
           log.info(
-            `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)}`,
+            `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)} pid=${entry.webContents && !entry.webContents.isDestroyed() ? entry.webContents.getOSProcessId() : "none"}`,
           );
         }
         if (shown) {

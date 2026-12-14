@@ -60,6 +60,8 @@ const config: KnipConfig = {
         "src/browser-guest/preload.ts!",
         "electron.vite.config.ts!",
         "src/index.html!",
+        // Copied into Getting started's project for its agent to run, with the agent shell's `instrument` global.
+        "src/electron-main/getting-started/pages/**/*.mjs!",
         "electron-builder.ts!",
         "validate-env.ts!",
       ],

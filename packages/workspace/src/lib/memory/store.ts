@@ -104,7 +104,8 @@ export type ForgottenMemory = Memory & { putBack: null | string };
 
 /**
  * Moves the named memories' files to the Trash and hands back what they
- * held. Names with no file are simply absent from the answer.
+ * held. Names with no file are simply absent from the answer. Moves every
+ * one it can, telling `onForgotten` of each, then throws the first failure.
  *
  * Several at once rather than one at a time, because forgetting a dozen is
  * one decision a person made once: a call each would publish a change each,
@@ -113,6 +114,7 @@ export type ForgottenMemory = Memory & { putBack: null | string };
 export async function forgetMemories(
   dir: AbsolutePath,
   names: readonly string[],
+  { onForgotten }: { onForgotten?: (name: string) => void } = {},
 ): Promise<ForgottenMemory[]> {
   const found = await Promise.all(names.map((name) => readMemory(dir, name)));
   const memories = found.flatMap((memory) => (memory ? [memory] : []));
@@ -120,7 +122,7 @@ export async function forgetMemories(
     return [];
   }
   const { trashItem, trashItemUndoably } = getWorkspaceConfig();
-  const forgotten = await Promise.all(
+  const outcomes = await Promise.allSettled(
     memories.map(async (memory) => {
       const at = AbsolutePathSchema.parse(memory.path);
       const putBack = trashItemUndoably
@@ -129,21 +131,31 @@ export async function forgetMemories(
       return { ...memory, putBack };
     }),
   );
+  const forgotten = outcomes.flatMap((outcome) =>
+    outcome.status === "fulfilled" ? [outcome.value] : [],
+  );
   await writeMemoryRecords(
     dir,
-    memories.map((memory) => ({
+    forgotten.map((memory) => ({
       fileName: `${memory.name}${FILE_EXTENSION}`,
       gone: true as const,
     })),
   );
   publisher.publish("memory.changed", null);
+  for (const { name } of forgotten) {
+    onForgotten?.(name);
+  }
+  const failed = outcomes.find((outcome) => outcome.status === "rejected");
+  if (failed) {
+    throw failed.reason;
+  }
   return forgotten;
 }
 
 /**
  * Puts memories `forgetMemories` moved to the Trash back from there, each
  * with the chat it was learned in and when, as it was. Puts back every one
- * it can, then throws the first failure.
+ * it can, telling `onPutBack` of each, then throws the first failure.
  */
 export async function putBackMemories(
   dir: AbsolutePath,
@@ -153,6 +165,7 @@ export async function putBackMemories(
     name: string;
     putBack: string;
   }[],
+  { onPutBack }: { onPutBack?: (name: string) => void } = {},
 ): Promise<void> {
   const { putBackFromTrash } = getWorkspaceConfig();
   if (!putBackFromTrash) {
@@ -175,6 +188,9 @@ export async function putBackMemories(
     })),
   );
   publisher.publish("memory.changed", null);
+  for (const { name } of back) {
+    onPutBack?.(name);
+  }
   const failed = outcomes.find((outcome) => outcome.status === "rejected");
   if (failed) {
     throw failed.reason;

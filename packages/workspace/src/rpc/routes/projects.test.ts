@@ -16,6 +16,8 @@ import {
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type WorkspaceRPCContext } from "../base";
 import { projects } from "./projects";
+import { readActions } from "../../lib/actions/read";
+import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 
 // Whether writing a project's folders fails, which a test sets.
 const grant = vi.hoisted(() => ({ fails: false }));
@@ -98,6 +100,20 @@ it("makes a project in a new folder in Projects/ with its other folders in one c
     path.join(projectsDir(), "Garden"),
     folder,
   ]);
+});
+
+it("records a project made, and nothing for a name already in use", async () => {
+  forgetRecordedActions();
+  const create = (name: string) =>
+    call(projects.create, { name }, { context: createContext() });
+  await create("Garden");
+  await create("Pantry");
+  await create("Garden");
+  expect(
+    (await readActions({ since: 0 })).flatMap((action) =>
+      action.kind === "change" ? [`${action.did} ${action.name}`] : [],
+    ),
+  ).toEqual(["created Garden", "created Pantry"]);
 });
 
 it("makes a project on a folder the person picked, writing nothing into it", async () => {

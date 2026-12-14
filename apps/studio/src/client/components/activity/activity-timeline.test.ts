@@ -536,6 +536,16 @@ describe("actionText", () => {
       ]
     `);
   });
+
+  it("opens an account the app signs in to at its own row, and a key's provider at its name", () => {
+    const at = new Date(0).toISOString();
+    expect(
+      (["ChatGPT", "OpenAI"] as const).map((name) => {
+        const place = placeOf({ at, did: "signed out", kind: "account", name });
+        return place?.kind === "screen" ? place.href : undefined;
+      }),
+    ).toEqual(["/settings/ChatGPT%20account", "/settings/OpenAI"]);
+  });
 });
 
 describe("entriesShown", () => {

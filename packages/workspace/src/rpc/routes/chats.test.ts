@@ -24,6 +24,7 @@ import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { type WorkspaceRPCContext } from "../base";
 import { chats } from "./chats";
+import { chatTitle } from "../../lib/chat-info";
 import { readActions } from "../../lib/actions/read";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -232,34 +233,42 @@ describe("chats.live.info", () => {
 describe("chats.rename", () => {
   it("keeps the rename in History, under the new title with the old one beside it, and only once", async () => {
     forgetRecordedActions();
+    setWorkspaceActorRef({
+      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
+    } as never);
     const context: WorkspaceRPCContext = {
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: undefined as never,
     };
     const start = Date.now();
     await renameChat(chatId, "Pantry restock");
-    await call(
-      chats.rename,
-      { id: chatId, title: "Garden plans" },
-      { context },
+    const rename = (title: string) =>
+      call(chats.rename, { id: chatId, title }, { context });
+    await rename("Garden plans");
+    await rename("Garden plans");
+    // A title past what a chat keeps is kept, and recorded, cut short.
+    const long = "Garden ".repeat(30).trim();
+    await rename(long);
+    await rename(long);
+    // Brought back while in the inbox already, then archived and back.
+    await call(chats.unarchive, { id: chatId }, { context });
+    await call(chats.archive, { id: chatId }, { context });
+    await call(chats.unarchive, { id: chatId }, { context });
+    const cut = await chatTitle(chatId);
+    expect(cut?.length).toBeLessThan(long.length);
+    const changes = (await readActions({ since: start - 1000 })).filter(
+      (action) => action.kind === "change",
     );
-    await call(
-      chats.rename,
-      { id: chatId, title: "Garden plans" },
-      { context },
-    );
-    expect(
-      (await readActions({ since: start - 1000 })).filter(
-        (action) => action.kind === "change",
-      ),
-    ).toEqual([
-      expect.objectContaining({
-        did: "renamed",
-        from: "Pantry restock",
-        id: chatId,
-        name: "Garden plans",
-        thing: "chat",
-      }),
+    expect(changes[0]).toMatchObject({
+      from: "Pantry restock",
+      id: chatId,
+      thing: "chat",
+    });
+    expect(changes.map((action) => [action.did, action.name])).toEqual([
+      ["renamed", "Garden plans"],
+      ["renamed", cut],
+      ["archived", cut],
+      ["unarchived", cut],
     ]);
   });
 });

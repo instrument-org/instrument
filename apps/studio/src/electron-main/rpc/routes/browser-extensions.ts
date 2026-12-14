@@ -169,8 +169,7 @@ const remove = base
   .input(z.object({ id: z.string() }))
   .handler(async ({ input }) => {
     const name = await extensionName(input.id);
-    await removeBrowserExtension(input.id);
-    if (name !== undefined) {
+    if ((await removeBrowserExtension(input.id)) && name !== undefined) {
       recordPersonAction({
         did: "removed",
         kind: "change",

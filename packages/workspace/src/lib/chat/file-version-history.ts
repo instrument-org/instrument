@@ -232,6 +232,9 @@ export async function restoreFileVersion({
     }
     throw refusalFor(error, file) ?? error;
   }
+  // The file is the restored version now, whatever the bookkeeping after
+  // does. Only the person restores a version, from a chat's card.
+  recordAction({ kind: "edit", path: file });
   const { mtimeMs: modifiedAt } = await statReached(reached.hostPath);
   const restored = await keepVersion({
     file,
@@ -269,8 +272,6 @@ export async function restoreFileVersion({
     VERSIONS_FOLDERS.map((name) => path.join(workDir(chatId), name)),
     { within: workFoldersRoot() },
   );
-  // Only the person restores a version, from a chat's card.
-  recordAction({ kind: "edit", path: file });
   return before?.copy === undefined
     ? { modifiedAt }
     : { modifiedAt, replaced: before.copy };

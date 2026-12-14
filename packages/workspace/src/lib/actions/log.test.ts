@@ -96,6 +96,41 @@ describe("ActionLog", () => {
     expect(lines).toHaveLength(4);
   });
 
+  it("keeps a move to the Trash whole when the day has no room to join the next to it", async () => {
+    // A day all but full, of lines no reader takes.
+    fs.writeFileSync(
+      path.join(dir, "2026-11-05.jsonl"),
+      `${"x".repeat(2 * 1024 * 1024 - 300)}\n`,
+    );
+    log.record({ kind: "trash", paths: ["/Users/mac-user/a.pdf"] });
+    now += 1000;
+    log.record({
+      kind: "trash",
+      paths: [`/Users/mac-user/${"b".repeat(300)}.pdf`],
+    });
+    now += 1000;
+    log.record({ kind: "trash", paths: ["/Users/mac-user/c.pdf"] });
+    expect(
+      (await log.read({ since: 0 })).map((each) =>
+        each.kind === "trash" ? each.paths : each.kind,
+      ),
+    ).toEqual([["/Users/mac-user/a.pdf"], "capped"]);
+  });
+
+  it("joins no move to the Trash across a past action written after it", async () => {
+    log.record({ kind: "trash", paths: ["/Users/mac-user/a.pdf"] });
+    log.recordPast([
+      { at: new Date(now - 60_000).toISOString(), kind: "folder", path: "/a" },
+    ]);
+    now += 1000;
+    log.record({ kind: "trash", paths: ["/Users/mac-user/b.pdf"] });
+    expect(
+      (await log.read({ since: 0 })).map((each) =>
+        each.kind === "trash" ? each.paths.length : each.kind,
+      ),
+    ).toEqual(["folder", 1, 1]);
+  });
+
   it("writes past actions into the files of their own days, read back in their places", async () => {
     log.record({ kind: "folder", path: "/b" });
     const yesterday = new Date(2026, 10, 4, 9, 0).toISOString();

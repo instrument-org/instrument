@@ -15,9 +15,14 @@ export interface ChangedMemory {
  */
 export async function undoMemoryChanges(
   changes: readonly ChangedMemory[],
-): Promise<{ skipped: number; undone: number }> {
+): Promise<{
+  skipped: number;
+  undone: number;
+  /** The names of the memories that went back. */
+  undoneNames: string[];
+}> {
   const dir = memoryDir();
-  let undone = 0;
+  const undoneNames: string[] = [];
   for (const { memory, name } of changes) {
     const now = (await readMemory(dir, name))?.text ?? null;
     if (now !== memory.after) {
@@ -28,7 +33,11 @@ export async function undoMemoryChanges(
     } else {
       await saveMemory(dir, { name, text: memory.before });
     }
-    undone += 1;
+    undoneNames.push(name);
   }
-  return { skipped: changes.length - undone, undone };
+  return {
+    skipped: changes.length - undoneNames.length,
+    undone: undoneNames.length,
+    undoneNames,
+  };
 }

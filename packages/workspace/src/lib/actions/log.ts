@@ -196,6 +196,8 @@ export class ActionLog {
           if (this.#dayBytes + Buffer.byteLength(line) <= MAX_DAY_BYTES) {
             fs.writeSync(this.#fd, line, this.#dayBytes);
             this.#dayBytes += Buffer.byteLength(line);
+            // The last line is no move to the Trash now, so none joins it.
+            this.#lastTrash = undefined;
           }
           continue;
         }
@@ -390,11 +392,21 @@ export class ActionLog {
     ) {
       return false;
     }
-    const joined = [...new Set([...last.paths, ...paths])];
+    const action = {
+      kind: "trash" as const,
+      paths: [...new Set([...last.paths, ...paths])],
+    };
+    const line = `${JSON.stringify({ ...action, at: new Date(now).toISOString() })}\n`;
+    // A joined line the day has no room for leaves the one written whole.
+    if (
+      this.#dayCapped ||
+      last.offset + Buffer.byteLength(line) > MAX_DAY_BYTES
+    ) {
+      return false;
+    }
     fs.ftruncateSync(this.#fd, last.offset);
     this.#dayBytes = last.offset;
     this.#lastTrash = undefined;
-    const action = { kind: "trash", paths: joined } as const;
     if (this.#write({ ...action, at: new Date(now).toISOString() }, now)) {
       this.#last = { at: now, key: sameness(action) };
     }
@@ -435,6 +447,7 @@ export class ActionLog {
       const marker = `${JSON.stringify({ at: new Date(now).toISOString(), dropped: 1, kind: "capped", of: "day" } satisfies LoggedAction)}\n`;
       fs.writeSync(this.#fd, marker, this.#dayBytes);
       this.#dayBytes += Buffer.byteLength(marker);
+      this.#lastTrash = undefined;
       return false;
     }
     fs.writeSync(this.#fd, line, this.#dayBytes);

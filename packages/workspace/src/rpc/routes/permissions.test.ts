@@ -371,6 +371,7 @@ describe("permissions.answer", () => {
   ])(
     "lists %s in Settings by the card's name once allowed always",
     async (name, bundleId) => {
+      forgetRecordedActions();
       const app = { bundleId, name };
       const here = await chatWithTask();
       const elsewhere = await chatWithTask();
@@ -390,6 +391,14 @@ describe("permissions.answer", () => {
       expect((await readPermissionSettings()).apps).toEqual([
         expect.objectContaining({ level: "allow", name }),
       ]);
+      expect(
+        (await readActions({ since: 0 })).filter(
+          (action) =>
+            action.kind === "permission" &&
+            action.id === undefined &&
+            action.app === name,
+        ),
+      ).toEqual([expect.objectContaining({ did: "allowed" })]);
       expect(await appRefusal(here.chatId, app, undefined)).toBeUndefined();
       expect(
         await appRefusal(elsewhere.chatId, app, undefined),
@@ -570,6 +579,8 @@ describe("permissions.answer", () => {
   });
 
   it("sets a folder to never for every chat on a no with the remember box", async () => {
+    forgetRecordedActions();
+    const start = Date.now();
     const { chatId, own } = await chatWithTask();
     await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
     const [card] = await openAsks(chatId);
@@ -583,6 +594,16 @@ describe("permissions.answer", () => {
     expect(await openAsks(chatId)).toEqual([]);
     expect((await readPermissionSettings()).folders).toEqual([
       expect.objectContaining({ level: "never", path: "/Users/me/Pantry" }),
+    ]);
+    expect(
+      (await readActions({ since: start - 1000 })).map((action) =>
+        action.kind === "permission"
+          ? [action.did, action.id ?? "every chat", action.path]
+          : action.kind,
+      ),
+    ).toEqual([
+      ["refused", chatId, "/Users/me/Pantry"],
+      ["refused", "every chat", "/Users/me/Pantry"],
     ]);
   });
 

@@ -10,6 +10,7 @@ import { modelWords } from "../../lib/actions/model-words";
 import { type ActionInput } from "../../lib/actions/schema";
 import { chatTitle } from "../../lib/chat-info";
 import { ChatWrites } from "../../lib/chat-writes";
+import { cappedTitle } from "../../lib/folder-name";
 import { projectDetails } from "../../lib/chat/projects";
 import { isWorking, ownMessages } from "../../lib/chat/activity";
 import { latestStepIn } from "../../lib/chat/step-label";
@@ -389,8 +390,11 @@ const archiveChatRoute = base
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
     return await whenChat(input.id, async (chatId) => {
-      await archiveChatAndTabs(chatId);
-      recordChatChange(chatId, await chatTitle(chatId), { did: "archived" });
+      const wasArchived = (await chatById(chatId))?.archived === true;
+      const { archived } = await archiveChatAndTabs(chatId);
+      if (archived && !wasArchived) {
+        recordChatChange(chatId, await chatTitle(chatId), { did: "archived" });
+      }
     });
   });
 
@@ -410,8 +414,12 @@ const unarchiveChatRoute = base
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
     return await whenChat(input.id, async (chatId) => {
-      await unarchiveChat(chatId);
-      recordChatChange(chatId, await chatTitle(chatId), { did: "unarchived" });
+      const wasArchived = (await chatById(chatId))?.archived === true;
+      if ((await unarchiveChat(chatId)) && wasArchived) {
+        recordChatChange(chatId, await chatTitle(chatId), {
+          did: "unarchived",
+        });
+      }
     });
   });
 
@@ -444,10 +452,11 @@ const renameChatRoute = base
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
     return await whenChat(input.id, async (chatId) => {
+      // The title as it is stored, which a long one is cut to.
+      const title = cappedTitle(input.title);
       const from = await chatTitle(chatId);
-      await renameChat(chatId, input.title);
-      if (from !== input.title) {
-        recordChatChange(chatId, input.title, {
+      if ((await renameChat(chatId, input.title)) && from !== title) {
+        recordChatChange(chatId, title, {
           did: "renamed",
           ...(from === undefined ? {} : { from }),
         });
@@ -469,13 +478,12 @@ const undoChatChangesRoute = base
   )
   .output(z.object({ skipped: z.number(), undone: z.number() }))
   .handler(async ({ input }) => {
-    const outcome = await undoChatChanges(input.changes);
-    if (input.card) {
-      await markCardUndone(input.card, outcome);
-    }
-    if (outcome.undone > 0) {
+    const { undoneChanges, ...outcome } = await undoChatChanges(input.changes);
+    // Recorded before the card is marked, which can fail with the chats
+    // already back.
+    if (undoneChanges.length > 0) {
       const titles = await Promise.all(
-        [...new Set(input.changes.map((change) => change.chat))].map(
+        [...new Set(undoneChanges.map((change) => change.chat))].map(
           async (chat) => (await chatTitle(chat)) ?? "a chat",
         ),
       );
@@ -486,6 +494,9 @@ const undoChatChangesRoute = base
         thing: "chat",
       });
     }
+    if (input.card) {
+      await markCardUndone(input.card, outcome);
+    }
     return outcome;
   });
 
@@ -495,11 +506,17 @@ const setChatProjectRoute = base
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
     return await whenChat(input.id, async (chatId) => {
-      await setChatProject(chatId, input.project);
+      const before = (await chatById(chatId))?.project ?? null;
+      if (!(await setChatProject(chatId, input.project))) {
+        return;
+      }
+      // Read back, since a project that is none any more files it under none.
+      const after = (await chatById(chatId))?.project ?? null;
+      if (after === before) {
+        return;
+      }
       const project =
-        input.project === null
-          ? undefined
-          : (await projectDetails(input.project))?.name;
+        after === null ? undefined : (await projectDetails(after))?.name;
       recordChatChange(chatId, await chatTitle(chatId), {
         did: "moved",
         ...(project === undefined ? {} : { to: project }),

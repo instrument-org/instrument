@@ -18,7 +18,8 @@ const markUndone = base
   )
   .output(z.void())
   .handler(async ({ input: { card, ...outcome } }) => {
-    await markCardUndone(card, outcome);
+    // Recorded before the card is marked, which can fail with the bookmarks
+    // already back.
     if (outcome.undone > 0) {
       recordAction({
         did: "undone",
@@ -27,6 +28,7 @@ const markUndone = base
         thing: "bookmarks",
       });
     }
+    await markCardUndone(card, outcome);
   });
 
 export const bookmarks = { markUndone };

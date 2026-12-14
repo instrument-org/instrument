@@ -128,25 +128,30 @@ export class ProjectNameError extends Error {}
  * otherwise be dropped without a word; one retired under that name comes
  * back, with the instructions and folders it had unless new ones are given.
  * A folder list that cannot be written takes back the project it was for, so
- * no project is left made without the folders it was made with.
+ * no project is left made without the folders it was made with. `onMade`
+ * hears whether the project is new or one retired that came back, and
+ * nothing of a name in use.
  */
-export async function createProject({
-  folders = [],
-  ...project
-}: {
-  about?: string;
-  color?: string;
-  emoji?: string;
-  /**
-   * A folder already on this computer to be its primary folder, by its
-   * absolute path, in place of `Projects/<name>`.
-   */
-  folder?: string;
-  folders?: ProjectFolder[];
-  icon?: string;
-  instructions?: string;
-  name: string;
-}): Promise<ListedProject> {
+export async function createProject(
+  {
+    folders = [],
+    ...project
+  }: {
+    about?: string;
+    color?: string;
+    emoji?: string;
+    /**
+     * A folder already on this computer to be its primary folder, by its
+     * absolute path, in place of `Projects/<name>`.
+     */
+    folder?: string;
+    folders?: ProjectFolder[];
+    icon?: string;
+    instructions?: string;
+    name: string;
+  },
+  { onMade }: { onMade?: (was: "new" | "retired") => void } = {},
+): Promise<ListedProject> {
   const made = await alone((store) => createProjectNow(store, project));
   if (
     made.was === "in use" &&
@@ -158,10 +163,11 @@ export async function createProject({
       `There is already a project called “${made.project.name}”`,
     );
   }
-  if (
-    made.was === "in use" ||
-    (made.was === "retired" && folders.length === 0)
-  ) {
+  if (made.was === "in use") {
+    return made.project;
+  }
+  if (made.was === "retired" && folders.length === 0) {
+    onMade?.(made.was);
     return made.project;
   }
   try {
@@ -173,6 +179,7 @@ export async function createProject({
     await alone((store) => takeBackProject(store, made));
     throw error;
   }
+  onMade?.(made.was);
   return made.project;
 }
 

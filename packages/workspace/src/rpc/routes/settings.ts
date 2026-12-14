@@ -31,15 +31,17 @@ const undoChanges = base
     const { undoneChanges, ...outcome } = await undoSettingChanges(
       input.changes,
     );
-    if (input.card) {
-      await markCardUndone(input.card, outcome);
-    }
+    // Recorded before the card is marked, which can fail with the settings
+    // already back.
     for (const change of undoneChanges) {
       recordAction({
         kind: "setting",
         name: change.title,
         value: change.before.label,
       });
+    }
+    if (input.card) {
+      await markCardUndone(input.card, outcome);
     }
     return outcome;
   });

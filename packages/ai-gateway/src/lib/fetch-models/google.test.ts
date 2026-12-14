@@ -73,6 +73,25 @@ describe("fetchAndParseGoogleModels", () => {
     expect(requestedUrls[1]?.searchParams.get("pageToken")).toBe("page-2");
   });
 
+  it("leaves out an entry missing a field instead of failing the list", async () => {
+    const { supportedGenerationMethods: _, ...mediaModel } =
+      googleModel("models/genie-4");
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          models: [googleModel("models/gemini-4-neon"), mediaModel],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const result = await fetchAndParseGoogleModels(googleConfig);
+
+    expect(result.ok && result.value.map((m) => m.canonicalId)).toEqual([
+      "gemini-4-neon",
+    ]);
+  });
+
   // A `baseURL` is user-settable on this provider, so the loop cannot assume
   // the endpoint paginates. A token that never moves is the same page forever.
   it("stops on a nextPageToken that has not moved", async () => {

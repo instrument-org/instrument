@@ -24,7 +24,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   type ReactNode,
   useDeferredValue,
-  useLayoutEffect,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -59,8 +59,8 @@ const POPULAR_APPS = [
   "opentable",
 ];
 /**
- * What More apps adds after Popular, in order, before the rest of the
- * directory by how much it is used.
+ * What comes after Popular as the list scrolls, in order, before the rest of
+ * the directory by how much it is used.
  */
 const MORE_APPS = [
   "hubspot",
@@ -97,15 +97,15 @@ const CHIPS: [Chip, string][] = [
 /** A chip: Popular, or one category of the directory. */
 type Chip = "popular" | AppCategory;
 
-/** How many apps a chip shows at first: four rows of four. */
-const POPULAR_SHOWN = 16;
-/** How many more each press of More apps shows: two rows of four. */
-const MORE_SHOWN = 8;
 /**
- * How many apps found on this computer show, most used first: two rows of
- * four, so the page fits the window's first size whole.
+ * How many apps a chip shows at first, and how many more join each time the
+ * scroll nears the end: eight rows of three.
  */
-const ON_THIS_COMPUTER_SHOWN = 8;
+const PAGE_SHOWN = 24;
+/** How far below the scroll port the end of the list starts the next apps. */
+const NEAR_END = "400px";
+/** How many apps found on this computer show, most used first: two rows of three. */
+const ON_THIS_COMPUTER_SHOWN = 6;
 /** How many apps a search shows; a rarer one is a few more letters away. */
 const RESULTS_SHOWN = 20;
 /** How many places the apps a search means hold while the model is asked. */
@@ -136,14 +136,14 @@ export function useWarmAppsStep(isOn: boolean) {
 
 /**
  * Which apps the person uses (frames "Which apps"): a search over the
- * directory, the apps found on this computer, and a list of popular ones or
- * of one category, by a row of chips, that More apps lengthens, each app a
- * tile that a press ticks. A search
+ * directory, a row of chips under it, and the apps found on this computer
+ * over a list of popular ones or of one category, which keeps going as it
+ * scrolls, each app a tile that a press ticks. A search
  * the words don't answer asks the decision model for the apps it means, as
  * the Apps page's does. Continue puts the ticked ones aside to set up later
  * (`apps.addToSetUp`), where the agent picks them up. The AIs are left out,
  * since choosing AI covered them, and so are the apps the workspace has
- * already. The title and search stay put while the apps scroll.
+ * already. The title, search and chips stay put while the apps scroll.
  */
 export function AppsStep({
   isLast,
@@ -156,14 +156,22 @@ export function AppsStep({
   const typed = useDeferredValue(query.trim());
   const [picked, setPicked] = useState<string[]>([]);
   const [chip, setChip] = useState<Chip>("popular");
-  const [popularShown, setPopularShown] = useState(POPULAR_SHOWN);
-  const moreRef = useRef<HTMLButtonElement>(null);
+  const [shown, setShown] = useState(PAGE_SHOWN);
   const searchRef = useRef<HTMLInputElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
   const isOffered = (entry: CatalogEntry) =>
     entry.category !== "ai" && mineOf(entry).length === 0;
   const found = useOnThisMac(listed, mineOf);
+  const inChip =
+    chip === "popular"
+      ? undefined
+      : new Set(inCategory(chip).map((entry) => entry.slug));
   const onThisComputer = (found ?? [])
-    .filter(({ entry }) => entry.category !== "ai")
+    .filter(
+      ({ entry }) =>
+        entry.category !== "ai" && (inChip?.has(entry.slug) ?? true),
+    )
     .slice(0, ON_THIS_COMPUTER_SHOWN);
   const onThisComputerSlugs = new Set(
     onThisComputer.map(({ entry }) => entry.slug),
@@ -178,7 +186,28 @@ export function AppsStep({
       ? [...chosen, ...offered.filter((entry) => !chosen.includes(entry))]
       : inCategory(chip).filter(isOffered)
   ).filter((entry) => !onThisComputerSlugs.has(entry.slug));
-  const popular = browsable.slice(0, popularShown);
+  const browsed = browsable.slice(0, shown);
+  const hasMore = found !== undefined && browsable.length > browsed.length;
+  // The next apps join as the end of the list nears the bottom of the
+  // scroller, again after each, until the end is out of reach.
+  useEffect(() => {
+    const end = endRef.current;
+    if (!hasMore || !end) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShown((was) => was + PAGE_SHOWN);
+        }
+      },
+      { root: scrollerRef.current, rootMargin: NEAR_END },
+    );
+    observer.observe(end);
+    return () => {
+      observer.disconnect();
+    };
+  }, [hasMore, shown]);
 
   const results =
     typed === ""
@@ -234,13 +263,6 @@ export function AppsStep({
       site={`https://${entry.domain}`}
     />
   );
-  // More apps brings the rows it added into view, the button still under
-  // them for another press.
-  useLayoutEffect(() => {
-    if (popularShown > POPULAR_SHOWN) {
-      moreRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  }, [popularShown]);
   const clearSearch = () => {
     setQuery("");
     searchRef.current?.focus();
@@ -263,13 +285,13 @@ export function AppsStep({
       subtitle="Pick the apps you use most, so you can work with them in your chats."
       title="Which apps do you use?"
     >
-      <div className="mt-5 flex min-h-0 w-185 max-w-full flex-1 flex-col">
+      <div className="mt-6 flex min-h-0 w-165 max-w-full flex-1 flex-col">
         <div className="group/search relative shrink-0">
           <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground group-focus-within/search:text-foreground" />
           <input
             aria-label="Search apps"
             autoFocus
-            className="h-10 w-full rounded-xl border bg-card/70 pr-3.5 pl-10 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/20 dark:bg-input/30 dark:focus-visible:border-brand-400"
+            className="h-10 w-full rounded-xl border bg-card pr-3.5 pl-10 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-brand-600 focus-visible:ring-2 focus-visible:ring-brand-600/20 dark:bg-input/30 dark:focus-visible:border-brand-400"
             onChange={(event) => {
               setQuery(event.target.value);
             }}
@@ -289,28 +311,46 @@ export function AppsStep({
             value={query}
           />
         </div>
+        <div className="mt-3 flex shrink-0 gap-1.5">
+          {CHIPS.map(([id, label]) => (
+            <CategoryChip
+              // While a search shows, no chip is on, and pressing one
+              // leaves the search for that list.
+              isOn={typed === "" && chip === id}
+              key={id}
+              onPress={() => {
+                setQuery("");
+                setChip(id);
+                setShown(PAGE_SHOWN);
+                if (scrollerRef.current) {
+                  scrollerRef.current.scrollTop = 0;
+                }
+              }}
+            >
+              {label}
+            </CategoryChip>
+          ))}
+        </div>
         {/* Clear of the edges, so a tile's focus ring isn't cut off. */}
-        <div className="-mx-1 mt-1 min-h-0 flex-1 overflow-y-auto scroll-fade-y px-1 pb-1">
+        <div
+          className="-mx-1 mt-1 min-h-0 flex-1 overflow-y-auto scroll-fade-y px-1 pb-1"
+          ref={scrollerRef}
+        >
           {typed !== "" ? (
             results.length > 0 ? (
-              <>
-                <ShelfHead>Results</ShelfHead>
-                <TileGrid>{results.map((entry) => tile(entry))}</TileGrid>
-              </>
+              <Section label="Results">
+                {results.map((entry) => tile(entry))}
+              </Section>
             ) : asksMeaning && !isMeaningAnswered ? (
-              <>
-                <ShelfHead>Results</ShelfHead>
-                <TileGrid>
-                  {Array.from({ length: MEANT_SKELETONS }, (_, index) => (
-                    <Skeleton className="h-13 rounded-xl" key={index} />
-                  ))}
-                </TileGrid>
-              </>
+              <Section label="Results">
+                {Array.from({ length: MEANT_SKELETONS }, (_, index) => (
+                  <Skeleton className="h-13 rounded-xl" key={index} />
+                ))}
+              </Section>
             ) : meant.length > 0 ? (
-              <>
-                <ShelfHead>Related</ShelfHead>
-                <TileGrid>{meant.map((entry) => tile(entry))}</TileGrid>
-              </>
+              <Section label="Related">
+                {meant.map((entry) => tile(entry))}
+              </Section>
             ) : (
               <div className="mt-12 flex flex-col items-center gap-3">
                 <p className="text-sm text-muted-foreground">
@@ -324,48 +364,20 @@ export function AppsStep({
           ) : (
             <>
               {onThisComputer.length > 0 && (
-                <>
-                  <ShelfHead>On this {osConventions().computerKind}</ShelfHead>
-                  <TileGrid>
-                    {onThisComputer.map(({ entry, icon }) => tile(entry, icon))}
-                  </TileGrid>
-                </>
+                <Section label={`On this ${osConventions().computerKind}`}>
+                  {onThisComputer.map(({ entry, icon }) => tile(entry, icon))}
+                </Section>
               )}
-              <div className="mt-6 mb-2 flex gap-1.5">
-                {CHIPS.map(([id, label]) => (
-                  <CategoryChip
-                    isOn={chip === id}
-                    key={id}
-                    onPress={() => {
-                      setChip(id);
-                      setPopularShown(POPULAR_SHOWN);
-                    }}
-                  >
-                    {label}
-                  </CategoryChip>
-                ))}
-              </div>
-              <TileGrid>
+              <Section
+                label={CHIPS.find(([id]) => id === chip)?.[1] ?? "Popular"}
+              >
                 {listed.length === 0 || found === undefined
-                  ? Array.from({ length: POPULAR_SHOWN }, (_, index) => (
+                  ? Array.from({ length: PAGE_SHOWN }, (_, index) => (
                       <Skeleton className="h-13 rounded-xl" key={index} />
                     ))
-                  : popular.map((entry) => tile(entry))}
-              </TileGrid>
-              {found !== undefined && browsable.length > popular.length && (
-                <div className="mt-2 flex justify-center">
-                  <Button
-                    onClick={() => {
-                      setPopularShown((shown) => shown + MORE_SHOWN);
-                    }}
-                    ref={moreRef}
-                    size="sm"
-                    variant="ghost-muted"
-                  >
-                    More apps
-                  </Button>
-                </div>
-              )}
+                  : browsed.map((entry) => tile(entry))}
+              </Section>
+              {hasMore && <div aria-hidden className="h-px" ref={endRef} />}
             </>
           )}
         </div>
@@ -374,22 +386,25 @@ export function AppsStep({
   );
 }
 
-function ShelfHead({ children }: { children: ReactNode }) {
+/**
+ * A labeled set of tiles, three to a row. The first sits close under the
+ * chips; each after it leaves more room above its label, so the sets read
+ * apart.
+ */
+function Section({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <p className="mt-3.5 text-left text-sm text-muted-foreground">{children}</p>
-  );
-}
-
-function TileGrid({ children }: { children: ReactNode }) {
-  return (
-    <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
-      {children}
-    </div>
+    <section className="pt-8 first:pt-5">
+      <h2 className="pb-2.5 pl-0.5 text-xs font-medium text-muted-foreground">
+        {label}
+      </h2>
+      <div className="grid grid-cols-3 gap-2">{children}</div>
+    </section>
   );
 }
 
 /**
- * An app as a checkbox: its icon and name, with a tick once picked. Picked,
+ * An app as a checkbox: its icon and name on one line, with a tick once
+ * picked. Picked,
  * it takes the ground setup's picked rows have (`bg-setup-picked`, the model
  * step's) and a brand edge.
  */
@@ -411,19 +426,21 @@ function AppTile({
       aria-checked={isPicked}
       aria-label={name}
       className={cn(
-        "relative flex h-13 min-w-0 items-center gap-3 rounded-xl border px-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "flex h-13 min-w-0 items-center gap-3 rounded-xl border px-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         isPicked
           ? "border-brand-600 bg-setup-picked dark:border-brand-400/70"
-          : "bg-setup-tile hover:border-foreground/20",
+          : "bg-setup-tile shadow-xs hover:border-foreground/20",
       )}
       onClick={onToggle}
       role="checkbox"
       type="button"
     >
-      <AppIcon className="size-8" icon={icon} name={name} plate site={site} />
-      <span className="line-clamp-2 pr-5 text-sm/4.5 font-medium">{name}</span>
+      <AppIcon className="size-8 p-0.5" icon={icon} name={name} site={site} />
+      <span className="min-w-0 flex-1 truncate text-sm font-medium">
+        {name}
+      </span>
       {isPicked && (
-        <span className="absolute top-1/2 right-3 grid size-5 -translate-y-1/2 place-items-center rounded-full bg-brand-600 text-white dark:bg-brand-500">
+        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-brand-600 text-white dark:bg-brand-500">
           <CheckIcon className="size-3" weight="bold" />
         </span>
       )}
@@ -444,7 +461,7 @@ function CategoryChip({
     <button
       aria-pressed={isOn}
       className={cn(
-        "h-7 rounded-full px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+        "h-7 shrink-0 rounded-full px-3 text-[13px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
         isOn
           ? "bg-foreground/8 font-medium text-foreground"
           : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",

@@ -1,5 +1,5 @@
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RPCOutput } from "@/client/rpc/client";
@@ -185,20 +185,31 @@ describe("AppsStep", () => {
     ).toBe("Search 1,061 apps");
   });
 
-  it("adds rows with More apps until every app shows", async () => {
+  it("adds rows as the end of the list nears until every app shows", async () => {
     served.catalog = Array.from({ length: 30 }, (_, index) =>
       entry(`app-${index}`, `App ${index}`, "notes", index),
     );
-    // jsdom draws no layout, so there is nothing to scroll.
-    Element.prototype.scrollIntoView = vi.fn();
+    // jsdom draws no layout, so the test says when the end comes near.
+    const observers: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(near: (entries: { isIntersecting: boolean }[]) => void) {
+          observers.push(near);
+        }
+        disconnect() {}
+        observe() {}
+      },
+    );
     step();
     await tile("App 0");
-    expect(tiles()).toHaveLength(16);
-    fireEvent.click(screen.getByRole("button", { name: "More apps" }));
     expect(tiles()).toHaveLength(24);
-    fireEvent.click(screen.getByRole("button", { name: "More apps" }));
+    act(() => {
+      observers.at(-1)?.([{ isIntersecting: true }]);
+    });
     expect(tiles()).toHaveLength(30);
-    expect(screen.queryByRole("button", { name: "More apps" })).toBeNull();
+    expect(observers).toHaveLength(1);
+    vi.unstubAllGlobals();
   });
 
   it("shows only results while searching", async () => {

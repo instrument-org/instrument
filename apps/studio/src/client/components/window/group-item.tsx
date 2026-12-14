@@ -681,6 +681,7 @@ export function GroupItem({
                   isShown={isShown}
                   {...(router ? { router } : {})}
                   tabId={up.id}
+                  visitId={visitIdOf(up)}
                 >
                   <div
                     className={

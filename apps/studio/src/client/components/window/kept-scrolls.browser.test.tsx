@@ -8,8 +8,8 @@ const DOCUMENT = "/files?file=%2Fhome%2Fnotes.md";
 
 /** A group tab's screen with a document to scroll, drawn or put away as its tab is up or not. */
 async function drawGroup() {
-  const screen = (tabId: string, href: string) => (
-    <KeptScrolls href={href} key={tabId} tabId={tabId}>
+  const screen = (tabId: string, href: string, visitId = tabId) => (
+    <KeptScrolls href={href} key={visitId} tabId={tabId} visitId={visitId}>
       <div data-scroller="" style={{ height: 200, overflow: "auto" }}>
         <div style={{ height: 3000 }} />
       </div>
@@ -23,8 +23,8 @@ async function drawGroup() {
     }
     return found;
   };
-  const show = async (tabId: string, href = DOCUMENT) => {
-    await rendered.rerender(screen(tabId, href));
+  const show = async (tabId: string, href = DOCUMENT, visitId = tabId) => {
+    await rendered.rerender(screen(tabId, href, visitId));
   };
   return { scroller, show };
 }
@@ -64,6 +64,21 @@ describe("a group tab's screen drawn again as its tab comes back up", () => {
     await nextFrames();
 
     expect(group.scroller().scrollTop).toBe(0);
+    forgetTab("tab-1");
+  });
+
+  it("starts at the top on another visit to the same address, and its own comes back", async () => {
+    const group = await drawGroup();
+    group.scroller().scrollTop = 900;
+    await nextFrames();
+
+    await group.show("tab-1", DOCUMENT, "visit-2");
+    await nextFrames();
+    expect(group.scroller().scrollTop).toBe(0);
+    await group.show("tab-1");
+    await nextFrames();
+
+    expect(group.scroller().scrollTop).toBe(900);
     forgetTab("tab-1");
   });
 

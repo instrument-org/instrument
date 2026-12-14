@@ -1169,6 +1169,9 @@ const SideCard = memo(function SideCard({
     setPageHost(element);
   };
   const pageUp = up?.kind === "page" ? up.id : undefined;
+  // The guest of that page, which the keyboard is handed to.
+  const pageUpTarget =
+    up?.kind === "page" ? browserTargetOf(visitIdOf(up)) : undefined;
   useLayoutEffect(() => {
     placement.setSide(placedAs, {
       chrome: pageChrome,
@@ -1202,17 +1205,16 @@ const SideCard = memo(function SideCard({
   // A page's side is worked from the page, which the window hands the
   // keyboard to by handing it to the page (`keyboard-home.ts`).
   useEffect(() => {
-    if (!pageHost || pageUp === undefined) {
+    if (!pageHost || pageUpTarget === undefined) {
       return;
     }
-    const target = browserTargetOf(pageUp);
     return setHomeFocus(pageHost, {
       focus: () => {
-        takeKeyboardOnArrival(target);
+        takeKeyboardOnArrival(pageUpTarget);
       },
-      holds: () => pageHoldingKeyboard() === target,
+      holds: () => pageHoldingKeyboard() === pageUpTarget,
     });
-  }, [pageHost, pageUp]);
+  }, [pageHost, pageUpTarget]);
 
   // The caret goes with the keyboard. A press on this side lets go of the
   // caret the other side has, for the press to place. A side taking the
@@ -1409,7 +1411,7 @@ const SideCard = memo(function SideCard({
     // in (`page-press.ts`).
     onSelect: (id) => {
       const arriving = tabs.find((each) => each.id === id);
-      const target = browserTargetOf(id);
+      const target = browserTargetOf(arriving ? visitIdOf(arriving) : id);
       selectPressedTab({
         isUp: () =>
           selectedTabIn(store.get(windowTabsAtom), store.get(groupOnScreenAtom))

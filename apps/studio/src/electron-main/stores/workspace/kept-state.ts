@@ -1,5 +1,5 @@
-import { type VisitId } from "@instrument-org/workspace/electron";
-import { visitIdOf } from "@/client/components/window/tab-history";
+import type { VisitId } from "@instrument-org/workspace/electron";
+import { visitIdOf } from "@/client/components/window/visit-id";
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {

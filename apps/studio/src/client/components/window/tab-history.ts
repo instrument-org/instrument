@@ -11,6 +11,9 @@ import {
   VisitIdSchema,
 } from "@instrument-org/workspace/client";
 import { omit, pick } from "radashi";
+import { visitIdOf } from "./visit-id";
+
+export { firstVisitOf, visitIdOf } from "./visit-id";
 
 /**
  * Where a screen tab's router has been, oldest first, and where along it the
@@ -21,25 +24,6 @@ export function historyOf(tab: Extract<WindowTab, { kind: "screen" }>): {
   index: number;
 } {
   return tab.history ?? { entries: [tab.href], index: 0 };
-}
-
-/**
- * The id what a tab shows goes by: a page's guest's session id, which its
- * browser target is named by, or the id a screen's router goes by. A tab's
- * first visit goes by the tab's own id.
- */
-export function visitIdOf(
-  visit: Pick<TabVisit, "visitId"> | Pick<WindowTab, "id" | "visitId">,
-): VisitId {
-  // Kept as a plain string; the brand says which of the tab's ids it is.
-  return (
-    "id" in visit ? (visit.visitId ?? visit.id) : visit.visitId
-  ) as VisitId;
-}
-
-/** The visit of a tab opened just now: its first, which goes by the tab's id. */
-export function firstVisitOf(tabId: string): VisitId {
-  return visitIdOf({ id: tabId });
 }
 
 /** An id for a visit a tab is about to make. */

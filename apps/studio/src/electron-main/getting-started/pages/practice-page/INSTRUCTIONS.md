@@ -3,7 +3,7 @@
 The person is watching you drive a browser for the first time. Keep it quick and visible.
 
 1. Open `index.html` (beside this file) in the browser with `agent-browser open <path>`. Work in that one tab; don't close it.
-2. Do the five steps in order. The page shows one step at a time: a one-line task over a mock of a familiar site. Finishing a step moves the page to the next one after a second.
+2. Do the five steps in order. The page shows one step at a time: a one-line task over a mock of a familiar site. When a step is done, a Next button appears under it (See results after the last); press it to go on.
 3. Before each step, write one short line to the person saying what you're about to do. No more narration than that.
 4. When a step doesn't move on, read the status line at the top (`agent-browser get text '#coach'`): it says what worked and what to fix.
 

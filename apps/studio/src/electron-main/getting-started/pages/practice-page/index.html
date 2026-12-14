@@ -205,6 +205,11 @@
       .bar-btn:hover {
         color: var(--fg);
       }
+      .next-row {
+        display: flex;
+        justify-content: center;
+        margin-top: 16px;
+      }
       .progress {
         display: grid;
         grid-template-columns: repeat(5, 1fr);
@@ -1632,6 +1637,10 @@
         </div>
       </section>
 
+      <div class="next-row" id="next-row" hidden>
+        <button type="button" class="btn primary" id="next">Next</button>
+      </div>
+
       <section class="finish" id="finish" aria-labelledby="h-finish" hidden>
         <h2 id="h-finish">All done</h2>
         <p id="finish-line"></p>
@@ -1667,6 +1676,8 @@
         let stepShownAt = loadedAt;
         /* The finished step reopened from the readout, if any. */
         let viewing = -1;
+        /* The step a finished one moves on to when Next is pressed, if any. */
+        let pending = -1;
 
         const coach = $("#coach");
         function say(text, tone = "") {
@@ -1693,10 +1704,14 @@
               el.classList.add("enter");
             }
             el.hidden = !show;
-            $(".app", el).inert = i !== state.current || finished;
+            $(".app", el).inert =
+              i !== state.current || finished || pending !== -1;
           });
           $("#finish").hidden = !finished || viewing !== -1;
-          $("#skip").hidden = finished;
+          $("#skip").hidden = finished || pending !== -1;
+          $("#next-row").hidden = pending === -1;
+          $("#next").textContent =
+            pending === STEPS.length ? "See results" : "Next";
           $("#back").hidden = viewing === -1;
           $$("#progress i").forEach((bar, i) => {
             bar.className =
@@ -1719,9 +1734,9 @@
             : `Practice page · step ${state.current + 1} of 5`;
         }
 
-        let advancing = 0;
-        /* Records the outcome, then moves on: after a short pause on success
-           so the finished state stays on screen, at once on skip. */
+        /* Records the outcome, then moves on: on success once Next is
+           pressed, so the finished state stays on screen until then; at
+           once on skip. */
         function finishStep(i, outcome, summary, message) {
           if (state.results[i] !== "todo") return;
           const now = Date.now();
@@ -1732,17 +1747,24 @@
           const after = next === -1 ? STEPS.length : next;
           if (after === STEPS.length) state.finishedAt = now;
           say(message, outcome === "done" ? "good" : "");
-          const advance = () => {
-            state.current = after;
-            stepShownAt = Date.now();
+          if (outcome === "done") {
+            pending = after;
             render();
-            window.scrollTo({ top: 0 });
-            if (after === STEPS.length) showFinish();
-          };
-          clearTimeout(advancing);
-          if (outcome === "done") advancing = setTimeout(advance, 1000);
-          else advance();
+          } else {
+            advanceTo(after);
+          }
         }
+        function advanceTo(after) {
+          pending = -1;
+          state.current = after;
+          stepShownAt = Date.now();
+          render();
+          window.scrollTo({ top: 0 });
+          if (after === STEPS.length) showFinish();
+        }
+        $("#next").addEventListener("click", () => {
+          if (pending !== -1) advanceTo(pending);
+        });
 
         $("#skip").addEventListener("click", () => {
           const i = state.current;

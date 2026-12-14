@@ -427,6 +427,14 @@ function permissionContext(
   }
 }
 
+/** The accounts Settings has a row of its own for, named "<name> account". */
+const SIGNED_IN_ACCOUNTS: ReadonlySet<string> = new Set([
+  APP_NAME,
+  "ChatGPT",
+  "Claude",
+  "Grok",
+]);
+
 const THING_WORDS = {
   bookmarks: "Bookmarks",
   "browsing data": "Browsing data",
@@ -752,9 +760,13 @@ export function placeOf(action: ListedAction): OpenTarget | undefined {
         : undefined;
     }
     case "account": {
+      // An account the app signs in to has a row of its own; a provider
+      // with a key has a row by its name.
       return {
         href: pathOf(LINK_ADDRESSES.setting, {
-          name: `${action.name} account`,
+          name: SIGNED_IN_ACCOUNTS.has(action.name)
+            ? `${action.name} account`
+            : action.name,
         }),
         kind: "screen",
       };

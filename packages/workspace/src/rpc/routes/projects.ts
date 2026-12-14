@@ -133,17 +133,28 @@ const createProjectRoute = base
   )
   .output(ProjectSchema)
   .handler(async ({ input }) => {
+    let was: "new" | "retired" | undefined;
     const project = await sayingRefusals(() =>
-      createProject({
-        ...(input.color ? { color: input.color } : {}),
-        ...(input.emoji ? { emoji: input.emoji } : {}),
-        ...(input.icon ? { icon: input.icon } : {}),
-        ...(input.folder ? { folder: input.folder } : {}),
-        ...(input.folders ? { folders: input.folders } : {}),
-        name: input.name,
-      }),
+      createProject(
+        {
+          ...(input.color ? { color: input.color } : {}),
+          ...(input.emoji ? { emoji: input.emoji } : {}),
+          ...(input.icon ? { icon: input.icon } : {}),
+          ...(input.folder ? { folder: input.folder } : {}),
+          ...(input.folders ? { folders: input.folders } : {}),
+          name: input.name,
+        },
+        {
+          onMade: (made) => {
+            was = made;
+          },
+        },
+      ),
     );
-    recordProjectChange(project.name, "created");
+    // A name in use answers with that project, which is no new one.
+    if (was !== undefined) {
+      recordProjectChange(project.name, was === "new" ? "created" : "restored");
+    }
     return project;
   });
 
@@ -258,17 +269,19 @@ const undoProjectChangesRoute = base
   )
   .output(z.object({ skipped: z.number(), undone: z.number() }))
   .handler(async ({ input }) => {
-    const outcome = await undoProjectChanges(input.changes);
-    if (input.card) {
-      await markCardUndone(input.card, outcome);
-    }
-    if (outcome.undone > 0) {
+    const { undoneNames, ...outcome } = await undoProjectChanges(input.changes);
+    // Recorded before the card is marked, which can fail with the projects
+    // already back.
+    if (undoneNames.length > 0) {
       recordAction({
         did: "undone",
         kind: "change",
-        name: input.changes.map((change) => change.name).join(", "),
+        name: undoneNames.join(", "),
         thing: "project",
       });
+    }
+    if (input.card) {
+      await markCardUndone(input.card, outcome);
     }
     return outcome;
   });

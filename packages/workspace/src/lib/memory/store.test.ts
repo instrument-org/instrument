@@ -248,6 +248,56 @@ describe("forgetMemories", () => {
   });
 });
 
+describe("forgetting or putting back some of several", () => {
+  it("tells of each one that went, then throws for the one that did not", async () => {
+    await saveMemory(dir, { name: "one", text: "One." });
+    await saveMemory(dir, { name: "two", text: "Two." });
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      putBackFromTrash: async (id) => {
+        if (id === "two") {
+          throw new Error("No longer in the Trash");
+        }
+      },
+      trashItem: async (item) => {
+        if (item.endsWith("two.md")) {
+          throw new Error("The Trash is full");
+        }
+        await fs.rm(item);
+      },
+      trashItemUndoably: undefined,
+    });
+    try {
+      const forgotten: string[] = [];
+      await expect(
+        forgetMemories(dir, ["one", "two"], {
+          onForgotten: (name) => forgotten.push(name),
+        }),
+      ).rejects.toThrow("The Trash is full");
+      expect(forgotten).toEqual(["one"]);
+      expect((await listMemories(dir)).map((memory) => memory.name)).toEqual([
+        "two",
+      ]);
+
+      const back: string[] = [];
+      await expect(
+        putBackMemories(
+          dir,
+          [
+            { at: 0, name: "one", putBack: "one" },
+            { at: 0, name: "two", putBack: "two" },
+          ],
+          { onPutBack: (name) => back.push(name) },
+        ),
+      ).rejects.toThrow("No longer in the Trash");
+      expect(back).toEqual(["one"]);
+    } finally {
+      setWorkspaceConfig(config);
+    }
+  });
+});
+
 describe("putBackMemories", () => {
   it("puts forgotten memories back from the Trash with the chat and date they had", async () => {
     const chat = ChatIdSchema.parse("2026-09-24-roof");

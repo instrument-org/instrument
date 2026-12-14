@@ -121,7 +121,11 @@ describe("a turn's memory changes", () => {
           change.memory ? [{ memory: change.memory, name: change.name }] : [],
         ),
       ),
-    ).toEqual({ skipped: 1, undone: 2 });
+    ).toEqual({
+      skipped: 1,
+      undone: 2,
+      undoneNames: ["annual-prices", "discount"],
+    });
     expect(await said("annual-prices")).toBeUndefined();
     expect(await said("discount")).toBe("10% at most.");
     expect(await said("team-size")).toBe("12 agents.");

@@ -955,7 +955,7 @@ const undo = base
         if (undone.already && input?.journalId === undefined) {
           continue;
         }
-        for (const action of undoneActions(entry)) {
+        for (const action of undoneActions(entry, undone)) {
           recordPersonAction(action);
         }
         if (entry.kind === "rename") {

@@ -496,6 +496,11 @@ const nameOf = (at: string) => `“${path.basename(at)}”`;
 export type Undone = {
   /** Whether it was already back, put there by hand, so nothing was done. */
   already: boolean;
+  /**
+   * Copies taken back that the Trash refused, left aside under a hidden name
+   * for the next launch to try again, by where they were.
+   */
+  notTrashed?: string[];
   /** Where the thing is now, or null for something taken back by being removed. */
   path: null | string;
 };
@@ -664,24 +669,38 @@ async function undoPlacing(
       { permanent: false },
     );
   }
+  const notTrashed: string[] = [];
   for (const item of asides) {
     await trash(item.aside).then(
       () => {
         leftovers?.remove(item.aside);
       },
-      () => undefined,
+      () => {
+        notTrashed.push(item.path);
+      },
     );
   }
-  return { already: false, path: moved[0]?.from ?? null };
+  return {
+    already: false,
+    ...(notTrashed.length === 0 ? {} : { notTrashed }),
+    path: moved[0]?.from ?? null,
+  };
 }
 
 /**
  * What taking an entry back did, as the action log keeps it: a rename back,
  * what was moved back to the folders it came from, copies and duplicates
  * moved to the Trash, a new folder removed, and what was put back from the
- * Trash.
+ * Trash. A copy the Trash refused is left out, and an entry that was already
+ * back did nothing.
  */
-export function undoneActions(entry: JournalEntry): ActionInput[] {
+export function undoneActions(
+  entry: JournalEntry,
+  undone: Undone,
+): ActionInput[] {
+  if (undone.already) {
+    return [];
+  }
   switch (entry.kind) {
     case "rename": {
       return [{ from: entry.to, kind: "rename", to: entry.from }];
@@ -717,7 +736,9 @@ export function undoneActions(entry: JournalEntry): ActionInput[] {
           to,
         }),
       );
-      const copies = entry.made.map((item) => item.path);
+      const copies = entry.made
+        .map((item) => item.path)
+        .filter((copy) => !undone.notTrashed?.includes(copy));
       const [first, ...rest] = copies;
       return first === undefined
         ? moves

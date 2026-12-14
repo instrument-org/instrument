@@ -4,7 +4,7 @@ import { type FileTab } from "@/client/atoms/window";
 import { FileViewer } from "@/client/components/file-viewer";
 import { useIsActiveTab, useTabId } from "@/client/hooks/use-active-tab";
 import { noteFileOpened } from "@/client/hooks/use-recent-files";
-import { isInViewByAgent } from "./agent-in-view";
+import { isInViewByAgent, seeFileShown } from "./agent-in-view";
 import {
   useWatchedFileGone,
   useWatchedFileUrl,
@@ -234,6 +234,7 @@ export function FilesScreen({
   // history here and nowhere else; one they step past on the way to another,
   // or one an agent put in view, is not.
   useEffect(() => {
+    seeFileShown({ file, isShown: isActiveTab, tabId });
     if (file === undefined || !isActiveTab) {
       return;
     }

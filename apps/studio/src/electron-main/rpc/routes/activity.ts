@@ -137,7 +137,8 @@ const summary = base
  * Clears from `since` (all time when absent) what the person picked. What
  * they opened is the action log's folders and chats, the history's file
  * opens, which takes the recent files, and the finished downloads on the
- * download list; what they changed is the rest of the action log. The AI
+ * download list; what they changed is the rest of the action log, but for
+ * the permission rows neither box takes. The AI
  * requests are this computer's alone, since another device's are its own to
  * write.
  */
@@ -151,11 +152,12 @@ const clear = base
   )
   .handler(async ({ input }) => {
     const { changes, opened } = input;
-    if (changes && opened) {
-      actionLog().clear(input.since);
-    } else if (changes || opened) {
-      const box = changes ? "changes" : "opened";
-      actionLog().clear(input.since, (action) => boxOf(action) === box);
+    if (changes || opened) {
+      // A permission row is in neither box, so even both keep it.
+      actionLog().clear(input.since, (action) => {
+        const box = boxOf(action);
+        return box === "changes" ? changes : box === "opened" && opened;
+      });
     }
     if (opened) {
       getHistoryStore().clearFileOpens(input.since);

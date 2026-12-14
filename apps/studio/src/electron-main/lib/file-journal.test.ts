@@ -511,29 +511,32 @@ describe("what an undo did, as History keeps it", () => {
 
   it("moves what a drop moved back to each folder it came from, and trashes what it copied", () => {
     expect(
-      undoneActions({
-        at: 0,
-        id: "entry",
-        kind: "move",
-        made: [{ identity: same, path: at("Backup/Archive/c.pdf") }],
-        moved: [
-          {
-            from: at("Downloads/a.pdf"),
-            identity: same,
-            to: at("Archive/a.pdf"),
-          },
-          {
-            from: at("Desktop/b.pdf"),
-            identity: same,
-            to: at("Archive/b.pdf"),
-          },
-          {
-            from: at("Downloads/d.pdf"),
-            identity: same,
-            to: at("Archive/d.pdf"),
-          },
-        ],
-      }),
+      undoneActions(
+        {
+          at: 0,
+          id: "entry",
+          kind: "move",
+          made: [{ identity: same, path: at("Backup/Archive/c.pdf") }],
+          moved: [
+            {
+              from: at("Downloads/a.pdf"),
+              identity: same,
+              to: at("Archive/a.pdf"),
+            },
+            {
+              from: at("Desktop/b.pdf"),
+              identity: same,
+              to: at("Archive/b.pdf"),
+            },
+            {
+              from: at("Downloads/d.pdf"),
+              identity: same,
+              to: at("Archive/d.pdf"),
+            },
+          ],
+        },
+        { already: false, path: at("Downloads/a.pdf") },
+      ),
     ).toEqual([
       {
         from: at("Archive"),
@@ -553,15 +556,55 @@ describe("what an undo did, as History keeps it", () => {
 
   it("puts back what went to the Trash", () => {
     expect(
-      undoneActions({
-        at: 0,
-        from: at("Downloads/a.pdf"),
-        id: "entry",
-        identity: same,
-        kind: "trash",
-        trashed: null,
-      }),
+      undoneActions(
+        {
+          at: 0,
+          from: at("Downloads/a.pdf"),
+          id: "entry",
+          identity: same,
+          kind: "trash",
+          trashed: null,
+        },
+        { already: false, path: at("Downloads/a.pdf") },
+      ),
     ).toEqual([{ kind: "put-back", paths: [at("Downloads/a.pdf")] }]);
+  });
+
+  it("records nothing for what was already back, and no Trash for a copy the Trash refused", async () => {
+    await fs.writeFile(at("a.pdf"), "");
+    await fs.writeFile(at("b.pdf"), "");
+    const entry = {
+      at: 0,
+      id: "entry",
+      kind: "copy" as const,
+      made: [
+        { identity: await identity("a.pdf"), path: at("a.pdf") },
+        { identity: await identity("b.pdf"), path: at("b.pdf") },
+      ],
+    };
+    const undone = await undoEntry(entry, {
+      trash: async (aside) => {
+        if (aside.endsWith("b.pdf")) {
+          throw new Error("The Trash is not available");
+        }
+      },
+    });
+    expect(undoneActions(entry, undone)).toEqual([
+      { kind: "trash", paths: [at("a.pdf")] },
+    ]);
+    expect(
+      undoneActions(
+        {
+          at: 0,
+          from: at("Downloads/a.pdf"),
+          id: "entry",
+          identity: same,
+          kind: "trash",
+          trashed: null,
+        },
+        { already: true, path: at("Downloads/a.pdf") },
+      ),
+    ).toEqual([]);
   });
 });
 

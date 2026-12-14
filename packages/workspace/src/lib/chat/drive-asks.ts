@@ -20,6 +20,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { AbsolutePathSchema, type AbsolutePath } from "../../schemas/paths";
 import { type StoreId } from "../../schemas/store-id";
+import { recordAction } from "../actions/log";
 import { recordAnswer } from "../actions/read";
 import { appEventOf } from "../apps/changed";
 import { appChanged } from "../apps/changed";
@@ -402,13 +403,19 @@ async function carryOut(
       }
     }
     if (ask.on === "app" || ask.on === "folder") {
-      await setDenied(chatId, ask.on, ask.target, true).catch(
-        getWorkspaceConfig().captureException,
+      const denied = await setDenied(chatId, ask.on, ask.target, true).then(
+        () => true,
+        (error: unknown) => {
+          getWorkspaceConfig().captureException(error);
+          return false;
+        },
       );
-      await recordAnswer(chatId, {
-        did: "refused",
-        ...(ask.on === "folder" ? { path: ask.target } : { app: ask.target }),
-      });
+      if (denied) {
+        await recordAnswer(chatId, {
+          did: "refused",
+          ...(ask.on === "folder" ? { path: ask.target } : { app: ask.target }),
+        });
+      }
       if ("never" in answer && answer.never === true) {
         await setEveryChatLevel(ask, "never").catch(
           getWorkspaceConfig().captureException,
@@ -1695,6 +1702,11 @@ async function setEveryChatLevel(
     await updatePermissionSettings((settings) =>
       withFolderLevel(settings, folder, level),
     );
+    recordAction({
+      did: EVERY_CHAT_DID[level],
+      kind: "permission",
+      path: folder,
+    });
     return;
   }
   if (on !== "app") {
@@ -1710,7 +1722,10 @@ async function setEveryChatLevel(
       { addedAt: getCurrentDate(), bundleId, level, name: target },
     ],
   }));
+  recordAction({ app: target, did: EVERY_CHAT_DID[level], kind: "permission" });
 }
+
+const EVERY_CHAT_DID = { allow: "allowed", never: "refused" } as const;
 
 /**
  * How macOS keeps the app from what `ask` is for, once the person said

@@ -297,6 +297,45 @@ afterEach(() => {
   vi.doUnmock("electron");
 });
 
+it("moves no kept file's tabs when working out another's move fails", async () => {
+  fs.mkdirSync(path.join(dir, "windows"));
+  fs.writeFileSync(
+    path.join(dir, "windows/open.json"),
+    JSON.stringify({ "tab-group-list.v2": ["group:a"] }),
+  );
+  const member = {
+    focused: 0,
+    sides: [{ tabs: [{ id: "t1", kind: "page" }], up: "t1" }],
+  };
+  fs.writeFileSync(
+    path.join(dir, "groups.json"),
+    JSON.stringify({ "tab-groups.v3/group:a": member }),
+  );
+  const actual = await vi.importActual<typeof import("./tab-ids-migration")>(
+    "./tab-ids-migration",
+  );
+  vi.doMock("./tab-ids-migration", () => ({
+    ...actual,
+    movedTabKeys: (
+      keys: Record<string, unknown>,
+      newIds: Map<string, string>,
+    ) => {
+      if ("tab-group-list.v2" in keys) {
+        throw new Error("unreadable");
+      }
+      return actual.movedTabKeys(keys, newIds);
+    },
+  }));
+  try {
+    const { getKeptState, getWindowKeptState } = await launch();
+    expect(getKeptState("groups", "tab-groups.v4/group:a")).toBeUndefined();
+    expect(getWindowKeptState("open", "tab-group-list.v3")).toBeUndefined();
+    expect(getKeptState("groups", "tab-groups.v3/group:a")).toEqual(member);
+  } finally {
+    vi.doUnmock("./tab-ids-migration");
+  }
+});
+
 it("finds the chat that opened a file's tab by its page's id", async () => {
   fs.mkdirSync(path.join(dir, "windows"));
   fs.writeFileSync(

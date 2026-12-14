@@ -781,6 +781,26 @@ function copySharedSidebarOpen(store: ReturnType<typeof createKeptStateStore>) {
  * file that cannot be read is left to its next launch.
  */
 function moveKeptTabs(store: ReturnType<typeof createKeptStateStore>) {
+  let moves: ReturnType<typeof keptTabMoves>;
+  try {
+    moves = keptTabMoves(store);
+  } catch (error) {
+    logger.warn("Could not move the kept tabs to their new keys", error);
+    return;
+  }
+  for (const { file, keys, store: own } of moves) {
+    for (const [key, value] of Object.entries(keys)) {
+      own.set(file, key, value);
+    }
+  }
+}
+
+/**
+ * The keys each kept file gains as its tabs move (`movedTabKeys`), worked out
+ * for every file before any is written, so a move that fails part way writes
+ * none and the old keys stay the ones read.
+ */
+function keptTabMoves(store: ReturnType<typeof createKeptStateStore>) {
   type Kept = {
     file: KeptFile;
     keys: Record<string, unknown>;
@@ -802,11 +822,13 @@ function moveKeptTabs(store: ReturnType<typeof createKeptStateStore>) {
     }),
   ];
   const newIds = new Map(kept.flatMap(({ keys }) => [...newTabIdsIn(keys)]));
-  for (const { file, keys, store: own } of kept) {
-    for (const [key, value] of Object.entries(movedTabKeys(keys, newIds))) {
-      own.set(file, key, value);
-    }
-  }
+  return kept.map(
+    ({ file, keys, store: own }): Kept => ({
+      file,
+      keys: movedTabKeys(keys, newIds),
+      store: own,
+    }),
+  );
 }
 
 /** Every other window's kept value of a key, for windows on disk and in memory alike. */

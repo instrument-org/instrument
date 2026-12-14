@@ -135,7 +135,7 @@ function servePages() {
       const port = typeof address === "object" && address ? address.port : 0;
       resolve({
         close: () => server.close(),
-        url: `127.0.0.1:${String(port)}/page.html`,
+        url: `http://127.0.0.1:${String(port)}/page.html`,
       });
     });
   });

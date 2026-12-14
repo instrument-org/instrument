@@ -83,7 +83,7 @@ A skill you keep for a site that is not set up as a web app has its requests and
 
 ## A web app's guide
 
-A site set up as a web app (\`${APP_COMMAND.name} list\`) has a guide that later chats are given while it is connected. When working it took finding something out (the request its data comes from, a control that needs a particular approach, where a setting lives), add that to the guide with \`${APP_COMMAND.name} guide <id>\`, keeping what is there, so the next chat starts with it. Write how the site works, never the user's data, tokens, or this task's details.
+A site set up as a web app (\`${APP_COMMAND.name} list\`) has a guide, read with \`${APP_COMMAND.name} guide <id>\` before working the site. When working it took finding something out (the request its data comes from, a control that needs a particular approach, where a setting lives), add that to the guide, writing it back whole on stdin and keeping what is there, so the next chat has it. Write how the site works, never the user's data, tokens, or this task's details.
 
 ## Image URLs
 

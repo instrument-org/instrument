@@ -39,6 +39,7 @@ import {
   type WindowCamera,
 } from "../../src/types";
 import { type WindowLook } from "../../src/schemas/window-look";
+import { createTablessPagesHost } from "../../src/test/helpers/tabless-pages-host";
 import { type SharedChrome } from "./shared-chrome";
 
 export type ListedBookmark = NonNullable<WindowTabAnswer["bookmarks"]>[number];
@@ -78,6 +79,8 @@ const CHAT_ALONE: LayoutSnapshot = {
 
 export function createStandInWindow(chrome?: SharedChrome) {
   const tabs = new Map<string, StandInTab>();
+  /** The pages the chat's agents opened with no tab, as the app keeps them. */
+  const tabless = createTablessPagesHost();
   /** The tab in front: the last one opened, shown or moved in. */
   let front: string | undefined;
   /** The case's tab group, where a page the chat opens lands as the app places it (`placed`). */
@@ -505,6 +508,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
     // A page the chat's own browser opened, given a tab beside the chat as
     // the app's `openBeside` gives it one.
     if (action.kind === "adopt") {
+      tabless.forget(action.tabId);
       const tab: StandInTab = {
         at: action.url,
         id: action.tabId,
@@ -750,6 +754,8 @@ export function createStandInWindow(chrome?: SharedChrome) {
   };
 
   return {
+    /** The pages with no tab, as the app keeps them (`WorkspaceConfig.tablessPages`). */
+    tablessPages: tabless.tablessPages,
     /** The browser config with the window's page tabs live. */
     browser(base: BrowserConfig): BrowserConfig {
       return {

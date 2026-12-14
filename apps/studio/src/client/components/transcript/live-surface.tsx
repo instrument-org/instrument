@@ -131,8 +131,10 @@ export function LiveTranscriptSurface({
       latest.current.appWindow?.openPage(url);
     },
     onShowPage: (tabId) => {
-      // A page with no tab gets its tab beside the chat first.
-      if (!latest.current.allTabs.some((tab) => tab.id === tabId)) {
+      // A page with no tab, kept in no group, gets its tab beside the chat
+      // first.
+      const tab = latest.current.allTabs.find((each) => each.id === tabId);
+      if (tab?.group === undefined && tab?.drawnIn === undefined) {
         latest.current.showPage.mutate({ chatId: latest.current.chat, tabId });
         return;
       }

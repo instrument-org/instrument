@@ -41,6 +41,7 @@ import {
   getWorkspacePreferences,
   keepsHistory,
 } from "@/electron-main/stores/workspace/preferences";
+import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
 import { refreshExpiredTokens } from "@/electron-main/lib/chatgpt-account";
 import { refreshExpiredGrokTokens } from "@/electron-main/lib/grok-account";
 import {
@@ -220,6 +221,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       windowForChat: appWindowForChat,
       answerTabAsk: answerAgentTabAsk,
       chatTabOf: agentChatTab,
+      tablessPages,
       windowCamera,
       captureException: captureFor("workspace"),
       deviceId,

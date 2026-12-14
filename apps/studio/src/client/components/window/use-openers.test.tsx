@@ -296,10 +296,13 @@ function windowOnTwoSides({
   browser = null,
   isSplit = true,
   newGroup = (fill, options) => spies.newGroup(fill, options),
+  noGroup = [],
   up = { href: "/chats", id: CHAT_TAB, kind: "screen" },
 }: Partial<Pick<Parameters<typeof useOpeners>[0], "browser" | "newGroup">> & {
   /** Whether the right side is there at all. */
   isSplit?: boolean;
+  /** Page tabs in no group: the pages agents opened with no tab. */
+  noGroup?: { id: string; openedBy: ChatId }[];
   /** The tab the person is in, on the left. */
   up?:
     | { href: string; id: string; kind: "screen" }
@@ -380,6 +383,11 @@ function windowOnTwoSides({
           openedAt: 5,
           url: "https://example.com/behind",
         },
+        ...noGroup.map((page) => ({
+          ...page,
+          kind: "page" as const,
+          openedAt: 6,
+        })),
       ],
     });
   });
@@ -512,12 +520,12 @@ describe("a popup an agent's page opens", () => {
         openBehind,
       } as Partial<BrowserTabsHandle> as BrowserTabsHandle,
       isSplit: false,
+      noGroup: [{ id: "tab_no_tab", openedBy: ELSEWHERE_CHAT }],
       up: { href: chatHref(ELSEWHERE_CHAT), id: CHAT_TAB, kind: "screen" },
     });
     newTabAsks.send({
       background: true,
       byAgent: true,
-      chatId: ELSEWHERE_CHAT,
       targetId: "tab_no_tab",
       url: URL,
     });

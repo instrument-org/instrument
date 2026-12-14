@@ -52,7 +52,12 @@ import { recordVisitedHosts } from "../browser-state";
 import { ChatStateSchema, chatStateOf } from "../chat/chat-state";
 import { listChats } from "../chat/chats";
 import { recordAsk } from "../chat/asks";
-import { askWindow, WINDOW_TAB_TIMEOUT_MS } from "../chat/window-tab";
+import {
+  askWindow,
+  tablessPageNamed,
+  tablessPagesOf,
+  WINDOW_TAB_TIMEOUT_MS,
+} from "../chat/window-tab";
 import { comesAcrossOnInput } from "../chat/tab-bring-across";
 import { isPersonsTurn } from "../chat/person-turn";
 import {
@@ -65,7 +70,6 @@ import {
 import { closeTabsOverCap } from "../chat/tab-cap";
 import { chatTabs } from "../chat/chat-page-tabs";
 import { openTablessPage } from "../chat/open-tabless-page";
-import { tablessPageNamed, tablessPagesOf } from "../chat/tabless-pages";
 import { liveTabTitles } from "../chat/tab-page";
 import { noteTabAskedFor, shownBefore, tabToReuse } from "../chat/tab-reuse";
 import { noteTabCommand } from "../tab-activity";
@@ -357,7 +361,7 @@ const ListedSchema = z.object({
   projects: z.record(z.string(), z.string()),
   /** The step of the task whose page a tab shows, by the tab's id, while it works. */
   steps: z.record(z.string(), z.string()),
-  /** The chat's pages with no tab (`tabless-pages.ts`), oldest first. */
+  /** The chat's pages with no tab (`tablessPagesOf`), oldest first. */
   tabless: z.array(
     z.object({ id: z.string(), title: z.string(), url: z.string() }),
   ),

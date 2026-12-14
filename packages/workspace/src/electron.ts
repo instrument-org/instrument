@@ -331,7 +331,6 @@ export { ensurePythonBase } from "./lib/python-base";
 export { linkOfficeIfInstalled } from "./lib/office/run";
 export { lastBrowserAgentActivity } from "./lib/browser-agent-activity";
 export { notePageOpenedTab } from "./lib/chat/popup-tabs";
-export { tablessPageNamed } from "./lib/chat/tabless-pages";
 export {
   agentDownloadsFolder,
   notePageDownload,
@@ -436,6 +435,7 @@ export {
   type VisitId,
   VisitIdSchema,
   parseBrowserTargetId,
+  type TablessPage,
   type WorkspaceConfig,
 } from "./types";
 export {

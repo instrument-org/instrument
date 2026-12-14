@@ -222,7 +222,7 @@ async function answerInMain(
           : {}),
       },
       { host },
-    ) as TabOpValue<"openPageBesideChat">;
+    ) as TabOpValue<"adoptPageBesideChat" | "openPageBesideChat">;
     if (placed === undefined) {
       return { error: "the window did not open a tab." };
     }

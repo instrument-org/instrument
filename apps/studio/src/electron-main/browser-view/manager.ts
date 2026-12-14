@@ -28,7 +28,6 @@ import {
   BrowserTargetIdSchema,
   lastBrowserAgentActivity,
   notePageOpenedTab,
-  tablessPageNamed,
   notePersonUsedTab,
   StoreId,
 } from "@instrument-org/workspace/electron";
@@ -1601,12 +1600,9 @@ function createBrowserViewManager(): BrowserViewManager {
       });
     });
     notifyEntriesChanged();
-    // A page of a chat's with no tab has no tab to open the popup beside.
-    const tabless = byAgent ? tablessPageNamed(opener.targetId) : undefined;
     publisher.publish("browser.open-in-new-tab", {
       background: byAgent,
       byAgent,
-      ...(tabless === undefined ? {} : { chatId: tabless.chatId }),
       isLoaded: true,
       tabId,
       targetId: opener.targetId,

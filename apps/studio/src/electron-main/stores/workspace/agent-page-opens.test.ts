@@ -1,5 +1,7 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
+import { keepPageWithNoGroup } from "@/client/components/window/tab-model";
+import { applyTabCommand } from "@/client/components/window/tab-ops";
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 
@@ -139,23 +141,49 @@ describe("an agent's page as main places it", () => {
     ).toEqual({ error: "a tab on screen needs an address." });
   });
 
-  it("gives a page it made its tab as it is, and none again once it has one", () => {
+  it("gives a page it kept with no group its chat's group, under its own id, and none again once it has one", () => {
     const adopt = {
       action: { kind: "adopt" as const, tabId: ID, url: page.url },
       chatId: CHAT,
     };
-    expect(agentPageOpen(tabs, () => true, adopt, made)).toMatchObject({
-      command: { guest: { id: ID, isLoaded: true } },
+    const kept = keepPageWithNoGroup(
+      { activeByGroup: { "group:a": "chat-tab" }, tabs },
+      { id: ID, openedAt: 0, openedBy: CHAT, url: page.url },
+    );
+    const given = agentPageOpen(kept.tabs, () => true, adopt, made);
+    if (given === undefined || "error" in given || !given.command) {
+      throw new Error("no change gave the page its tab");
+    }
+    const { args, op } = given.command;
+    const after = applyTabCommand(
+      kept,
+      { onScreen: undefined },
+      { args, op },
+    ).state;
+    expect(after.tabs.find((tab) => tab.id === ID)).toMatchObject({
+      group: "group:a",
+      openedBy: CHAT,
+      url: page.url,
+    });
+    expect(after.tabs.filter((tab) => tab.id === ID)).toHaveLength(1);
+    expect(agentPageOpen(after.tabs, () => true, adopt, made)).toEqual({
+      group: "group:a",
       id: ID,
     });
+  });
+
+  it("gives no tab to a page main does not keep", () => {
     expect(
       agentPageOpen(
-        [...tabs, { group: "group:a", id: ID, kind: "page", openedAt: 0 }],
+        tabs,
         () => true,
-        adopt,
+        {
+          action: { kind: "adopt", tabId: ID, url: page.url },
+          chatId: CHAT,
+        },
         made,
       ),
-    ).toEqual({ group: "group:a", id: ID });
+    ).toEqual({ error: `no tab ${ID} is open.` });
   });
 });
 

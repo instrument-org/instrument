@@ -1,6 +1,6 @@
 # A tab has an id of its own
 
-Status: open. The permanent id and the migration are built; the tabless pages are not.
+Status: done.
 
 ## Why
 
@@ -95,7 +95,7 @@ An older build reads only the old keys, which keep the tabs as they stood the fi
 
 ## The tabless pages fold in
 
-A page an agent opens with no tab ([`tabless-pages.ts`](../../packages/workspace/src/lib/chat/tabless-pages.ts), `open-tabless-page.ts`, `window-tab.ts`, `capabilities/window.ts`; `418e2d489`, `8b88dc592`, `3e7b073d5`) becomes an ordinary page tab with no group, the kind the tab model already keeps under `tab-groups.v4/-`: opened by an op as any page is, listed for its chat by `openedBy`, given a group by the same op that adopts one now, and gone with its guest. That removes the workspace's in-memory list and its `tabless` branches in `chatTabs` and the bridge. The `tabless` flag on records already written stays readable. It goes after the id rebuild, as commits of its own, since it needs the permanent id (the page keeps its id as it gets a group) and would make the rebuild unreviewable folded into it.
+A page an agent opens with no tab (`open-tabless-page.ts`, `window-tab.ts`, `capabilities/window.ts`; `418e2d489`, `8b88dc592`, `3e7b073d5`) becomes an ordinary page tab with no group, the kind the tab model already keeps under `tab-groups.v4/-` ([`tabless-pages.ts`](../../apps/studio/src/electron-main/stores/workspace/tabless-pages.ts)): kept by an op once the workspace has made and loaded its page, listed for its chat by `openedBy`, given a group by the op that adopts it (`adoptPageBesideChat`), and gone with its guest; a launch removes every one left. That removes the workspace's in-memory list. The `tabless` flag on records already written stays readable. It goes after the id rebuild, as commits of its own, since it needs the permanent id (the page keeps its id as it gets a group) and would make the rebuild unreviewable folded into it.
 
 ## Commits
 

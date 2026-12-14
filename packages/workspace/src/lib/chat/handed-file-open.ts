@@ -10,8 +10,7 @@ import { filesNamedIn } from "../parse-files-block";
 import { resolveWorkspaceFilePaths } from "../resolve-workspace-file-path";
 import { getWorkspaceConfig } from "../workspace-config";
 import { sessionRole } from "./children";
-import { tablessPagesOf } from "./tabless-pages";
-import { askWindow, giveTablessPageItsTab } from "./window-tab";
+import { askWindow, giveTablessPageItsTab, tablessPagesOf } from "./window-tab";
 
 /**
  * The files a reply hands over that open beside the chat as the turn ends,
@@ -114,7 +113,7 @@ async function isFileHere(chatId: ChatId, path: string): Promise<boolean> {
 }
 
 /**
- * The page of the chat's with no tab (`tabless-pages.ts`) that shows a file
+ * The page of the chat's with no tab (`tablessPagesOf`) that shows a file
  * a reply names, by the id agents name it by; the newest where several do.
  */
 async function tablessPageOn(

@@ -1186,6 +1186,7 @@ export async function runEvals(
             ),
         }),
         windowCamera: standInWindow.camera,
+        tablessPages: standInWindow.tablessPages,
         readPersonHistory: readSeededHistory,
         // Where the request log is indexed, as the app keeps it, for a case
         // that seeds requests or what the user did: `instrument activity`

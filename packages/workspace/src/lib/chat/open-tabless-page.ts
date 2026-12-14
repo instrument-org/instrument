@@ -17,13 +17,13 @@ import { getWorkspaceActorRef } from "../workspace-actor-ref";
 import { getWorkspaceConfig } from "../workspace-config";
 import { noteOpenedTab } from "./chat-tabs";
 import { closeTabsOverCap } from "./tab-cap";
-import { keepTablessPage } from "./tabless-pages";
 import { noteTabAskedFor } from "./tab-reuse";
 
 /**
  * Opens a page at `url` for a session's own work with no tab in the window
- * (`tabless-pages.ts`), its guest made out of sight in the chat's window,
- * and keeps it as a tab the session opened (`keepOpenedPage`). Answers the
+ * (`WorkspaceConfig.tablessPages`), its guest made out of sight in the
+ * chat's window (`windowForChat`), and keeps it as a tab the session opened
+ * (`keepOpenedPage`). Answers the
  * page, by the id agents name it by, once it has loaded, or why it did not
  * open: a page left blank would answer every later command with an empty
  * page the agent takes for the one it asked for, so it is closed.
@@ -37,11 +37,16 @@ export async function openTablessPage({
   sessionId: StoreId.Session;
   url: string;
 }): Promise<string | { tabId: StoreId.Tab; targetId: BrowserTargetId }> {
-  const { browser } = getWorkspaceConfig();
+  const { browser, windowForChat } = getWorkspaceConfig();
   const tabId = StoreId.newTabId();
   const targetId = browserTargetOf(tabId);
+  const host = windowForChat?.(chatId);
   const made = await browser
-    .createTarget(targetId, getBrowserSessionDir())
+    .createTarget(
+      targetId,
+      getBrowserSessionDir(),
+      host === undefined ? undefined : { webContentsId: host },
+    )
     .then(() => true)
     .catch(() => false);
   if (!made) {
@@ -58,9 +63,10 @@ export async function openTablessPage({
 }
 
 /**
- * Keeps a page a session opened with no tab as the chat's (`keepTablessPage`)
- * and as a tab that session opened (`noteOpenedTab`), its work in it noted,
- * then closes what puts the chat past the tabs it may keep out of sight.
+ * Keeps a page a session opened with no tab as the chat's, the host keeping
+ * it as a page tab in no group (`WorkspaceConfig.tablessPages`), and as a
+ * tab that session opened (`noteOpenedTab`), its work in it noted, then
+ * closes what puts the chat past the tabs it may keep out of sight.
  */
 export async function keepOpenedPage({
   chatId,
@@ -73,7 +79,12 @@ export async function keepOpenedPage({
   tabId: StoreId.Tab;
   targetId: BrowserTargetId;
 }): Promise<void> {
-  keepTablessPage({ chatId, tabId, targetId });
+  const { browser, tablessPages } = getWorkspaceConfig();
+  tablessPages?.keep({
+    chatId,
+    tabId,
+    url: browser.getTargetAddress(targetId) ?? "about:blank",
+  });
   // Its page lives by the rules a tab's does (`page-lifetime.ts`): it sleeps
   // out of sight, and unloads, which closes a page with no tab, once left
   // alone long enough.

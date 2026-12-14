@@ -2014,7 +2014,6 @@ export function useOpeners({
     asBookmark = false,
     background,
     byAgent = false,
-    chatId,
     here = false,
     into,
     isLoaded = false,
@@ -2025,7 +2024,6 @@ export function useOpeners({
     asBookmark?: boolean;
     background: boolean;
     byAgent?: boolean;
-    chatId?: ChatId;
     here?: boolean;
     into?: "group" | "split" | "window";
     isLoaded?: boolean;
@@ -2034,12 +2032,13 @@ export function useOpeners({
     targetId: string;
     url: string;
   }) => {
-    // A popup from an agent's page with no tab opens behind its chat's tab.
+    // A popup from an agent's page with no tab, kept in no group, opens
+    // behind its chat's tab.
+    const opener = tabOfPage(targetId);
     const asking =
-      tabOfPage(targetId) ??
-      (byAgent && chatId !== undefined
-        ? windowTabs.chatTab(chatId)
-        : undefined);
+      byAgent && opener?.group === undefined && opener?.openedBy !== undefined
+        ? windowTabs.chatTab(opener.openedBy)
+        : opener;
     // An address the app opens itself, as a bookmark of it opens: in a tab
     // of its own for an extension, and where a page's menu picked for a
     // link into the app, its Open Link in the page's own tab.

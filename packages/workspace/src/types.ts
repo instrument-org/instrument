@@ -371,6 +371,17 @@ export interface WorkspaceConfig {
    */
   chatTabOf?: (chatId: ChatId) => string | undefined;
   /**
+   * The pages agents opened to work in with no tab in the window (`tabless`),
+   * which the host keeps as page tabs in no group, each its chat's: `keep`
+   * keeps one whose page is made already, until its page goes or it is given
+   * a group (`adopt`); `list` reads them, oldest first. None outlives a
+   * relaunch. Absent where the host keeps no tabs.
+   */
+  tablessPages?: {
+    keep: (page: { chatId: ChatId; tabId: StoreId.Tab; url: string }) => void;
+    list: () => readonly TablessPage[];
+  };
+  /**
    * Answers what an agent asks of the tabs that the host answers itself,
    * from the tabs it keeps, with or without a window; undefined for an ask
    * a window answers (`askWindow`).
@@ -777,6 +788,18 @@ type CdpSendArgs<M extends CdpMethod> =
       : CdpParams<M> extends [(infer P)?]
         ? [params?: P]
         : never;
+
+/**
+ * A page a chat's agent opened to work in that has no tab in the window
+ * (`WorkspaceConfig.tablessPages`): its guest is up, mounted out of sight,
+ * and every session of the chat drives it as a tab of the chat's, by the id
+ * agents name it by (`tabId`), which it keeps as it is given a group.
+ */
+export interface TablessPage {
+  chatId: ChatId;
+  tabId: StoreId.Tab;
+  targetId: BrowserTargetId;
+}
 
 /**
  * The browser view showing a page: one of a window tab's visits (`VisitId`),

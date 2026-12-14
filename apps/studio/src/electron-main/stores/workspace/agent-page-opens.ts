@@ -17,8 +17,8 @@ import {
 
 /**
  * Where a page an agent opens goes, read from the tabs main keeps: a page it
- * asks for (`open`), or one it made with no tab that went somewhere
- * (`adopt`), lands beside its chat's working tab (`workingTabOf`), in that
+ * asks for (`open`), or one it opened with no tab, kept with no group, that
+ * went somewhere (`adopt`), lands beside its chat's working tab (`workingTabOf`), in that
  * tab's group, never a group of its own. Answers the change that puts it
  * there, which none is for a page that already has its tab; why nothing
  * opens; or undefined for an ask a window answers, as an open of a screen
@@ -89,29 +89,30 @@ export function agentPageOpen(
     if (chat === undefined || !id.success) {
       return { error: "only a chat's page can be given a tab." };
     }
+    const kept = tabs.find((tab) => tab.id === id.data);
+    if (kept === undefined) {
+      return { error: `no tab ${id.data} is open.` };
+    }
     const place = agentChatTabOf(chat, workingTab);
     if ("error" in place) {
       return place;
     }
-    // The page is there already, so it is given the tab as it is.
+    // The page is kept with no group (`keepPageWithNoGroup`), and keeps its
+    // id and its guest as it gets one; one in a group has its tab already.
     return {
-      ...(tabs.some((tab) => tab.id === id.data)
-        ? {}
-        : {
+      ...(kept.group === undefined
+        ? {
             command: {
               args: [
                 {
                   ask: { chatTab: place.after, isShown: false },
                   id: id.data,
-                  openedAt: made.now,
-                  openedBy: chat,
-                  url: action.url,
                 },
               ],
-              guest: { id: firstVisitOf(id.data), isLoaded: true },
-              op: "openPageBesideChat",
+              op: "adoptPageBesideChat",
             },
-          }),
+          }
+        : {}),
       group: place.group,
       id: id.data,
     };

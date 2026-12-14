@@ -26,7 +26,6 @@ import {
   type BrowserTargetId,
   parseBrowserTargetId,
   readActionsNewestFirst,
-  tablessPageNamed,
   type WindowTabAnswer,
   type WindowTabRequest,
 } from "@instrument-org/workspace/electron";
@@ -67,7 +66,8 @@ async function readPage(
 
 /**
  * What an agent reads that main answers from what it keeps: a page tab's
- * text (`read`), a page of the chat's with no tab included, and the
+ * text (`read`), a page of the chat's with no tab (kept in no group)
+ * included, and the
  * bookmarks, with or without a window open, and with
  * none open its chat's tab group (`list`) and the places the person visited
  * (`history`, with no closed list, which is a window's), the group said to
@@ -124,16 +124,15 @@ export async function readInMain(
     };
   }
   if (action.kind === "read") {
-    const tab = tabNamed(state.tabs, action.tabId);
-    // A page of the chat's with no tab is read from its guest as it is.
-    const tabless = tablessPageNamed(action.tabId);
-    if (tab === undefined && tabless !== undefined && tabless.chatId === chat) {
-      return (
-        (await readPage(tabless.targetId, tabless.tabId)) ?? {
-          error: `tab ${tabless.tabId} has no page loaded to read.`,
-        }
-      );
-    }
+    const found = tabNamed(state.tabs, action.tabId);
+    // A page another chat's agent opened with no tab is no tab of this one's.
+    const tab =
+      found?.group === undefined &&
+      found?.drawnIn === undefined &&
+      found?.openedBy !== undefined &&
+      found.openedBy !== chat
+        ? undefined
+        : found;
     const target =
       tab?.kind === "page" ? parseBrowserTargetId(visitIdOf(tab)) : null;
     if (isWindowOpen && target === null) {

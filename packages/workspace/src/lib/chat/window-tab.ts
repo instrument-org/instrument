@@ -7,7 +7,26 @@ import {
   type WindowTabAnswer,
 } from "../../schemas/window-tab";
 import { type ChatId } from "../../schemas/chat-id";
-import { forgetTablessPage, tablessPageNamed } from "./tabless-pages";
+import { type TablessPage } from "../../types";
+
+/**
+ * The chat's pages with no tab in the window, as the host keeps them
+ * (`WorkspaceConfig.tablessPages`), oldest first.
+ */
+export function tablessPagesOf(chatId: ChatId): TablessPage[] {
+  return (getWorkspaceConfig().tablessPages?.list() ?? []).filter(
+    (page) => page.chatId === chatId,
+  );
+}
+
+/** The page with no tab an id names, by the id agents name it by or its page's own. */
+export function tablessPageNamed(id: string): TablessPage | undefined {
+  const pages = getWorkspaceConfig().tablessPages?.list() ?? [];
+  return (
+    pages.find((page) => page.tabId === id) ??
+    pages.find((page) => page.targetId === id)
+  );
+}
 
 /**
  * How long an ask waits for the window's answer. The window answers in
@@ -102,8 +121,9 @@ export async function layoutNow(chatId: ChatId, timeoutMs: number) {
 }
 
 /**
- * What an ask naming a page of the chat's with no tab (`tabless-pages.ts`)
- * comes to before it goes on: a close closes the page, a page brought back
+ * What an ask naming a page of the chat's with no tab (`tablessPagesOf`)
+ * comes to before it goes on: a close closes the page, whose tab the host
+ * lets go of as the page goes, a page brought back
  * is up already, and any other ask that acts on the tab (showing it,
  * bringing it across, stepping, replacing or moving it) first gives the
  * page its tab (`giveTablessPageItsTab`), then goes on to the window as
@@ -123,7 +143,6 @@ async function actOnTablessPages(
       if (page === undefined) {
         return undefined;
       }
-      forgetTablessPage(page.tabId);
       await getWorkspaceConfig()
         .browser.closeTarget(page.targetId)
         .catch(() => undefined);
@@ -163,8 +182,8 @@ async function actOnTablessPages(
  * Gives a page of the chat's with no tab its tab in the chat's group, as
  * the window places a page an agent opened to work in (`adopt`): behind the
  * chat on its own side where the chat is alone, across from it otherwise,
- * under the page's own id so nothing loads again. Answers whether the page
- * has its tab now; one the window gave none stays without.
+ * keeping its id so nothing loads again. Answers whether the page has its
+ * tab now; one the host gave none stays without.
  */
 export async function giveTablessPageItsTab(
   chatId: ChatId,
@@ -188,7 +207,6 @@ export async function giveTablessPageItsTab(
   if (given?.tabId === undefined) {
     return false;
   }
-  forgetTablessPage(page.tabId);
   await windowHasTab(chatId, page.tabId);
   return true;
 }

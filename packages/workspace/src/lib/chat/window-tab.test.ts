@@ -4,14 +4,10 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { type WindowTabAction } from "../../schemas/window-tab";
 import { browserTargetOf } from "../../types";
+import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { chatPageTabs } from "./chat-page-tabs";
-import {
-  forgetTablessPage,
-  keepTablessPage,
-  tablessPagesOf,
-} from "./tabless-pages";
-import { askWindow } from "./window-tab";
+import { askWindow, tablessPagesOf } from "./window-tab";
 
 const chatId = ChatIdSchema.parse("read-the-menu");
 const otherChat = ChatIdSchema.parse("plan-the-trip");
@@ -32,11 +28,17 @@ beforeEach(() => {
   closed = [];
   listed = [];
   adopted = undefined;
+  const host = createTablessPagesHost();
+  /** What hears each page go, as the browser tells it. */
+  const going = new Map<string, () => void>();
   setWorkspaceConfig({
     ...before,
+    tablessPages: host.tablessPages,
     answerTabAsk: ({ action }) => {
       asked.push(action);
       if (action.kind === "adopt") {
+        // The host gives the page a group, so it has a tab now.
+        host.forget(action.tabId);
         // The window has the tab main gave from its second list on.
         adopted = { id: action.tabId, lists: 2 };
         return Promise.resolve({ tabId: action.tabId });
@@ -56,16 +58,20 @@ beforeEach(() => {
       ...before.browser,
       closeTarget: (id) => {
         closed.push(id);
+        going.get(id)?.();
         return Promise.resolve();
       },
       getTargetAddress: () => "https://example.com/menu",
+      onTargetDestroyed: (id, listener) => {
+        going.set(id, listener);
+        return () => going.delete(id);
+      },
     },
   });
-  keepTablessPage({ chatId, tabId, targetId });
+  host.tablessPages.keep({ chatId, tabId, url: "https://example.com/menu" });
 });
 
 afterEach(() => {
-  forgetTablessPage(tabId);
   setWorkspaceConfig(before);
 });
 

@@ -54,8 +54,8 @@ export const GETTING_STARTED = {
   /** A Phosphor icon from the projects' set (`project-marks.ts`). */
   icon: "leaf",
   /**
-   * Written as the project's `AGENTS.md`, from the groups made: each one's
-   * name, and for a demo the path of its steps under `$INSTRUMENT_PROJECT`,
+   * Written as the project's `AGENTS.md`, from the groups made: for each
+   * demo, its group's name and the path of its steps under `$INSTRUMENT_PROJECT`,
    * which the chat's shell sets to the project's folder on every computer.
    */
   instructions: (groups: readonly GettingStartedGroup[]) =>
@@ -63,8 +63,6 @@ export const GETTING_STARTED = {
 
 Some tab groups here are demos with their own steps. When a chat asks for one, or works on its files, your first call is \`cat\` on its steps in bash, before you say anything; then follow them:
 ${groups.flatMap(({ demo, name }) => (demo === undefined ? [] : [`- “${name}”: \`"$INSTRUMENT_PROJECT/${GETTING_STARTED_DEMOS[demo].steps}"\``])).join("\n")}
-
-When a chat here finishes, suggest one of the other tab groups in this project by name: ${groups.map(({ name }) => `"${name}"`).join(", ")}.
 `,
   name: "Getting started",
 } as const satisfies {

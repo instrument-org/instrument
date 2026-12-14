@@ -63,7 +63,7 @@ A person who misread or missed something is not helped by a longer line, since p
 
 What to avoid:
 
-- **Telegraphic descriptions** that drop the subject or the small words to sound punchy: "Adds to what Instrument already knows." Say what does it: "Importing adds to what Instrument remembers."
+- **Telegraphic descriptions** that drop the subject or the small words to sound punchy: "Saves what you open." Say what does it: "The pages, files and chats you open are saved to your history."
 - **Negative contrast**, "X, never Y" or "not X but Y", which adds emphasis by denying something nobody claimed: "Adds to your memories, never replaces them."
 - **Clipped commands with a vague "it"**: "Repeat it for each AI you use."
 - **Narrating the mechanism** instead of saying what the person gets: "Instrument reads it in a new chat and keeps what is worth keeping."
@@ -76,7 +76,7 @@ What to avoid:
 - **A switch row's description that changes with the switch**: it reads true on or off, and the switch alone shows the state.
 - **A clause another screen already says**: a caveat the send dialog or the report already covers makes this line longer and no clearer.
 
-A line that works: "Importing adds to what Instrument remembers, so you can bring in memories from every AI you use."
+A line that works: "The pages, files and chats you open are saved to your history. Your history is private and is stored only on this computer."
 
 Warm words are welcome. "Create an account to enjoy free AI usage" says "enjoy" on purpose, so a cleanup pass leaves a word like that alone.
 

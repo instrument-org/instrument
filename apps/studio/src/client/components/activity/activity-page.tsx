@@ -1,4 +1,5 @@
 import { useRecentPages } from "@/client/hooks/use-browser-history";
+import { PAGE_TOP_RULE_CLASS } from "@/client/components/page-sidebar";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { openSettings } from "@/client/atoms/settings-modal";
@@ -489,7 +490,10 @@ export function ActivityPage({
 
   return (
     <div
-      className="@container/activity flex h-full min-h-0 flex-col bg-background"
+      className={cn(
+        "@container/activity flex h-full min-h-0 flex-col bg-background",
+        PAGE_TOP_RULE_CLASS,
+      )}
       data-find-surface
       onKeyDown={boxes.onKeyDown}
       ref={(element) => {

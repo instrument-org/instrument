@@ -267,7 +267,7 @@ export const finderPlacesOpenAtom = keptAtom<boolean>(
 export const finderPlacesWidthAtom = keptAtom<number>(
   "view",
   "finder-places-width.v1",
-  176,
+  240,
 );
 
 /** How wide a List's rows start beside its preview, and come back to on a double-click of the preview's edge. */

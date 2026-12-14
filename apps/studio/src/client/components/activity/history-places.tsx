@@ -1,4 +1,5 @@
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
+import { PAGE_SIDEBAR_CLASS } from "@/client/components/page-sidebar";
 import { SHOW_LABELS } from "@/client/components/activity/activity-timeline";
 import { cn } from "@/client/lib/utils";
 import { type Show } from "@/shared/history-show";
@@ -47,11 +48,12 @@ export function HistoryPlaces({
   return (
     <nav
       aria-label="History"
-      className={
+      className={cn(
         isNarrow
-          ? "flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-4 py-2"
-          : "flex w-48 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border px-2.5 py-3 scroll-fade-none"
-      }
+          ? "flex shrink-0 flex-wrap items-center gap-1 border-b px-4 py-2"
+          : "flex w-60 shrink-0 flex-col gap-0.5 overflow-y-auto border-r px-2.5 py-3 scroll-fade-none",
+        PAGE_SIDEBAR_CLASS,
+      )}
     >
       {PLACES.map(({ icon: Icon, show: each }) => {
         if (each === "computers" && !hasOtherComputers && show !== each) {

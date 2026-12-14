@@ -1,4 +1,8 @@
 import { type SettingsTab } from "@/client/atoms/settings-modal";
+import {
+  PAGE_SIDEBAR_CLASS,
+  PAGE_TOP_RULE_CLASS,
+} from "@/client/components/page-sidebar";
 import { SETTINGS_TAB_ICONS } from "@/client/components/settings/settings-tab-icons";
 import { NoSearchResults } from "@/client/components/window/search-field";
 import { AccountSection } from "@/client/components/settings/account-section";
@@ -257,7 +261,10 @@ export function SettingsPage({
 
   return (
     <div
-      className="relative flex h-full min-h-0 border-t border-foreground/7 bg-background"
+      className={cn(
+        "relative flex h-full min-h-0 bg-background",
+        PAGE_TOP_RULE_CLASS,
+      )}
       data-find-surface
       ref={(element) => {
         frameRef.current = element;
@@ -271,7 +278,10 @@ export function SettingsPage({
       {isNarrow !== undefined && (
         <motion.div
           animate={{ width: isNarrow ? NAV_RAIL_PX : NAV_LIST_PX }}
-          className="flex shrink-0 overflow-hidden border-r border-foreground/7 bg-foreground/2.5 dark:bg-black/20"
+          className={cn(
+            "flex shrink-0 overflow-hidden border-r",
+            PAGE_SIDEBAR_CLASS,
+          )}
           initial={false}
           transition={isReduced ? { duration: 0 } : SIDE_MOTION}
         >

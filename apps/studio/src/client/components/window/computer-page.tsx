@@ -1,4 +1,5 @@
 import { isZipName, zipOpensInPlace } from "@/client/lib/extract-zip";
+import { PAGE_SIDEBAR_CLASS } from "@/client/components/page-sidebar";
 import {
   computerColumnWidthAtom,
   computerHiddenFilesAtom,
@@ -106,7 +107,8 @@ const OPEN_FOLDERS_KEPT = 500;
  */
 const PLACES_BOUNDS: RailBounds = {
   collapse: 110,
-  initial: 176,
+  // As wide as Settings' and History's sidebars.
+  initial: 240,
   max: 360,
   min: 140,
 };
@@ -774,6 +776,7 @@ export function ComputerPage({
     // narrow: below it they stand over the folder, behind a toggle at the
     // head of the tab's row.
     <div
+      // No line under the tab's bar: Files' bar draws its own.
       className="@container/finder relative flex h-full min-h-0"
       ref={(element) => {
         frameRef.current = element;
@@ -805,7 +808,11 @@ export function ComputerPage({
             setPlacesShown(false);
           }
         }}
-        panelClassName="bg-background"
+        // Over the folder it needs a fill of its own, which the sidebar's
+        // see-through shade is not.
+        panelClassName={
+          isNarrow ? "bg-background" : cn("bg-background", PAGE_SIDEBAR_CLASS)
+        }
         widthAtom={finderPlacesWidthAtom}
       >
         <nav

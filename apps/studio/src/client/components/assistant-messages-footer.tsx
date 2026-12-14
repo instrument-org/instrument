@@ -5,6 +5,7 @@ import {
   type TranscriptPart,
 } from "@instrument-org/workspace/client";
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
 
 import { useDropToFit } from "../hooks/use-drop-to-fit";
@@ -14,7 +15,9 @@ import { useSameIconSites } from "../lib/same-icon-sites";
 import { modelsAnswering } from "../lib/models-answered";
 import { MESSAGE_FOOTER_ICON_SIZE, SHARED } from "../lib/styles";
 import { cn } from "../lib/utils";
+import { rpcClient } from "../rpc/client";
 import { BranchFromReply } from "./branch-from-reply";
+import { RateReply } from "./rate-reply";
 import { UndoReplyFiles } from "./undo-reply-files";
 import { CopyButton } from "./copy-button";
 import { Favicon } from "./favicon";
@@ -75,6 +78,14 @@ export function AssistantMessagesFooter({
     slot: slotRef,
   });
   const releaseAutoScroll = useReleaseAutoScroll();
+  const { data: ratedReplies } = useQuery(
+    rpcClient.workspace.chats.live.ratedReplies.experimental_liveOptions({
+      input: chatId === undefined ? skipToken : { id: chatId },
+    }),
+  );
+  // A rating is kept under the reply's last message.
+  const ratedId = messages.at(-1)?.id;
+  const rating = ratedId === undefined ? undefined : ratedReplies?.[ratedId];
 
   const { elapsedDuration, latestCreatedAt, messageText, modelsUsed, sources } =
     useMemo(() => {
@@ -184,7 +195,7 @@ export function AssistantMessagesFooter({
             // only here to hold the height.
             isTurnLive
               ? "invisible"
-              : alwaysVisible || sources.length > 0
+              : alwaysVisible || sources.length > 0 || rating !== undefined
                 ? "opacity-100"
                 : "opacity-0 group-hover/assistant-turn:opacity-100",
           )}
@@ -210,6 +221,9 @@ export function AssistantMessagesFooter({
                 onBranch={onBranch}
                 text={messageText}
               />
+            )}
+            {chatId !== undefined && ratedId !== undefined && (
+              <RateReply chatId={chatId} messageId={ratedId} rating={rating} />
             )}
           </div>
           <div className="relative flex min-w-0 flex-1" ref={slotRef}>

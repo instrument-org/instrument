@@ -282,11 +282,21 @@ export const AskSchema = z.discriminatedUnion("kind", [
 
 export type Ask = z.output<typeof AskSchema>;
 
+/** What the person said of one reply with the rate button under it. */
+export const ReplyRatingSchema = z.enum(["good", "bad"]);
+
 // Where this device left off in a chat, in its own `state.<device>.json`.
 // Each field that will not parse costs the chat that field alone.
 export const StoredChatStateSchema = z.object({
   closedTabs: z.array(ClosedTabSchema).catch([]).default([]),
   openedTabs: z.array(OpenedTabSchema).catch([]).default([]),
+  /**
+   * The replies the person rated from this device, by the id of the reply's
+   * last message: written once their feedback about it is sent.
+   */
+  ratedReplies: z.record(z.string(), ReplyRatingSchema).catch({}).default({}),
 });
+
+export type ReplyRating = z.output<typeof ReplyRatingSchema>;
 
 export type ChatState = z.output<typeof StoredChatStateSchema>;

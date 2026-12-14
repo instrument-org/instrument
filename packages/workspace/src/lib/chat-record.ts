@@ -2,7 +2,11 @@ import path from "node:path";
 
 import { type AbsolutePath, type ChatDir } from "../schemas/paths";
 import { ChatIdSchema } from "../schemas/chat-id";
-import { StoredChatStateSchema, type ChatState } from "../schemas/chat-state";
+import {
+  type ChatState,
+  type ReplyRating,
+  StoredChatStateSchema,
+} from "../schemas/chat-state";
 import { chatStatePath } from "./chat-dir-utils";
 import {
   type JsonRecord,
@@ -67,6 +71,22 @@ export async function updateChatState(
   if (changed && id.success) {
     recordChanged(id.data, "state");
   }
+}
+
+/**
+ * Keeps that this device sent feedback rating the reply whose last message is
+ * `messageId`, so its rate button shows the answer from then on.
+ */
+export async function rateReply(
+  dir: ChatDir,
+  messageId: string,
+  rating: ReplyRating,
+): Promise<void> {
+  await updateChatState(dir, ({ ratedReplies }) =>
+    ratedReplies[messageId] === rating
+      ? undefined
+      : { ratedReplies: { ...ratedReplies, [messageId]: rating } },
+  );
 }
 
 function emptyState(): ChatState {

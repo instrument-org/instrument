@@ -44,7 +44,8 @@ export function SignInBadge({ className }: { className?: string }) {
  * full-bleed square and a site's glyph read the same size side by side. A
  * site with no icon anywhere has the initial every surface draws for it; with
  * no site to ask, the app's own initial on a quiet tile fills the box, so a
- * missing mark reads as missing everywhere.
+ * missing mark reads as missing everywhere. Bare in a dark scheme, a glyph or
+ * circle whose ink is too dark to read there stands on the white plate.
  *
  * On a plate (`plate`), as wherever an app's icon is 40px or larger, every
  * icon fills one rounded square, so a glyph and an app's own tile read as
@@ -140,6 +141,16 @@ export function AppIcon({
               : theme === "dark" && (!ink || readsOnDark(ink))
                 ? "dark"
                 : "white";
+  // Bare in a dark scheme, a glyph or circle whose ink would sink into the
+  // ground under it gets the white plate a plate draws it on.
+  const backed =
+    !plate &&
+    screenTheme === "dark" &&
+    (shape === "glyph" || shape === "round") &&
+    ink !== null &&
+    ink !== undefined &&
+    !readsOnDark(ink);
+  const onPlate = plate || backed;
   const initial = name ? (
     <span
       aria-label={name}
@@ -175,13 +186,13 @@ export function AppIcon({
         plate && "relative rounded-[22.37%] p-0",
         // An initial's tile is its plate: a white ground under it would show
         // at its antialiased corners.
-        plateKind === "white" && "bg-white",
+        (plateKind === "white" || backed) && "bg-white",
         plateKind === "dark" && "bg-gray-800",
         plateKind === "own" && "overflow-visible",
         className,
       )}
       style={
-        plateKind === "white" || plateKind === "initial"
+        plateKind === "white" || plateKind === "initial" || backed
           ? PLATE_EDGE
           : plateKind === "dark"
             ? DARK_PLATE_EDGE
@@ -213,7 +224,7 @@ export function AppIcon({
           // scroll nears them rather than all arriving on open.
           loading="lazy"
           src={icon}
-          style={fitStyle(ink, plate)}
+          style={fitStyle(ink, onPlate)}
         />
       ) : mark !== undefined ? (
         <img
@@ -225,7 +236,7 @@ export function AppIcon({
             setMarkMissing(mark);
           }}
           src={mark}
-          style={fitStyle(ink, plate)}
+          style={fitStyle(ink, onPlate)}
         />
       ) : site ? (
         <Favicon
@@ -240,7 +251,7 @@ export function AppIcon({
           }
           // An app goes by its name, never its site's host.
           hasTooltip={false}
-          style={fitStyle(ink, plate)}
+          style={fitStyle(ink, onPlate)}
           theme={theme}
           url={site}
         />

@@ -138,7 +138,7 @@ function DiagnosticLog() {
   return (
     <>
       <SettingsRow
-        description="A private log on this computer. Problem reports include its last lines, which can name your files, so you can read them before you send one."
+        description={`A log of what ${APP_NAME} does, stored only on this computer. Recent log entries are included when you report a problem.`}
         title="Diagnostic log"
         {...settingAnchor("diagnostic-log")}
       >
@@ -269,7 +269,7 @@ function AutomaticErrorReports() {
   );
   return (
     <SettingsSwitchRow
-      description="Crashes and errors are reported without asking. Chats are never sent automatically."
+      description={`When ${APP_NAME} crashes or hits an error, send a report to the ${APP_NAME} team automatically. Your chats are never included.`}
       title="Send error reports automatically"
       {...settingAnchor("send-error-reports")}
     >
@@ -302,7 +302,7 @@ function FeedbackOffers() {
   );
   return (
     <SettingsSwitchRow
-      description={`${APP_NAME} asks now and then how a chat went, and can offer to send the ${APP_NAME} team what happened when something breaks. Nothing is sent unless you say so.`}
+      description={`${APP_NAME} occasionally asks how a chat went, and offers to send a report if something breaks. Nothing is sent without your approval.`}
       title="Ask for feedback"
       {...settingAnchor("offer-feedback")}
     >
@@ -341,7 +341,8 @@ function ActiveUsersCount() {
       <SettingsRow
         description={
           <>
-            A daily count shows the {APP_NAME} team how many people use the app.{" "}
+            Once a day, send an anonymous check-in to help the {APP_NAME} team
+            track how many people are using the app.{" "}
             <CollapsibleTrigger asChild>
               <Button variant="inline-link">How it works</Button>
             </CollapsibleTrigger>

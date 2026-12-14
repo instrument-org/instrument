@@ -12,12 +12,14 @@ import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
 import { rpcClient } from "@/client/rpc/client";
 import { type ClientAIProviderConfig } from "@/shared/schemas/provider";
+import { isDefinedError } from "@orpc/client";
 import { useMutation } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 
 import { providerMetadataAtom } from "../atoms/provider-metadata";
 import { AIProviderIcon } from "./ai-provider-icon";
+import { ConfirmRemoveProvider } from "./provider-config-list-item";
 import { Alert, AlertDescription } from "./ui/alert";
 
 interface AIProviderEditDialogProps {
@@ -36,12 +38,15 @@ export function AIProviderEditDialog({
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const providerMetadata = providerMetadataMap.get(config.type);
   const [apiKey, setAPIKey] = useState("");
+  // A saved key shows masked until Replace opens a field for the new one.
+  const [replacingKey, setReplacingKey] = useState(false);
   const [displayName, setDisplayName] = useState(config.displayName || "");
   const [errorMessage, setErrorMessage] = useState<null | string>(null);
+  // A new key the provider turned away, which can be saved anyway, as a new
+  // provider can be added anyway.
+  const [keyRefused, setKeyRefused] = useState(false);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
-  const removeMutation = useMutation(
-    rpcClient.providerConfig.remove.mutationOptions(),
-  );
   const updateMutation = useMutation(
     rpcClient.providerConfig.update.mutationOptions(),
   );
@@ -49,8 +54,10 @@ export function AIProviderEditDialog({
   const handleOpenChange = (newOpen: boolean) => {
     if (newOpen) {
       setAPIKey("");
+      setReplacingKey(false);
       setDisplayName(config.displayName || "");
       setErrorMessage(null);
+      setKeyRefused(false);
     }
     onOpenChange(newOpen);
   };
@@ -58,31 +65,28 @@ export function AIProviderEditDialog({
   const handleApiKeyChange = (value: string) => {
     setAPIKey(value);
     setErrorMessage(null);
+    setKeyRefused(false);
   };
 
-  const handleRemove = () => {
-    removeMutation.mutate(
-      { id: config.id },
-      {
-        onError: () => {
-          setErrorMessage("Couldn’t remove the provider");
-        },
-        onSuccess: () => {
-          onSuccess?.();
-        },
-      },
-    );
-  };
+  const newKey = apiKey.trim();
 
-  const handleSave = () => {
+  const handleSave = (skipValidation = false) => {
     updateMutation.mutate(
       {
+        ...(newKey && { apiKey: newKey, skipValidation }),
         displayName: displayName.trim() || undefined,
         id: config.id,
       },
       {
-        onError: () => {
-          setErrorMessage("Couldn’t save the provider");
+        onError: (error) => {
+          const refused =
+            isDefinedError(error) && error.code === "UNAUTHORIZED";
+          setKeyRefused(refused);
+          setErrorMessage(
+            refused || (isDefinedError(error) && error.code === "BAD_REQUEST")
+              ? error.message
+              : "Couldn’t save the provider",
+          );
         },
         onSuccess: () => {
           onSuccess?.();
@@ -95,11 +99,14 @@ export function AIProviderEditDialog({
     handleOpenChange(false);
   };
 
-  const hasChanges = displayName.trim() !== (config.displayName || "");
+  const hasChanges =
+    displayName.trim() !== (config.displayName || "") || newKey !== "";
 
   if (!providerMetadata) {
     return null;
   }
+
+  const label = config.displayName ?? providerMetadata.name;
 
   return (
     <Dialog onOpenChange={handleOpenChange} open={open}>
@@ -114,7 +121,7 @@ export function AIProviderEditDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AIProviderIcon type={config.type} />
-            {config.displayName ?? providerMetadata.name}
+            {label}
           </DialogTitle>
           <DialogDescription>{providerMetadata.description}</DialogDescription>
         </DialogHeader>
@@ -162,10 +169,10 @@ export function AIProviderEditDialog({
                   <Label htmlFor="api-key">API Key</Label>
                 </div>
 
-                {config.maskedApiKey ? (
-                  <div className="relative">
+                {config.maskedApiKey && !replacingKey ? (
+                  <div className="flex items-center gap-2">
                     <Input
-                      className="pr-10 font-mono"
+                      className="font-mono"
                       disabled
                       id="api-key"
                       readOnly
@@ -173,9 +180,19 @@ export function AIProviderEditDialog({
                       type="text"
                       value={config.maskedApiKey}
                     />
+                    <Button
+                      onClick={() => {
+                        setReplacingKey(true);
+                      }}
+                      type="button"
+                      variant="outline"
+                    >
+                      Replace
+                    </Button>
                   </div>
                 ) : (
                   <Input
+                    autoFocus={replacingKey}
                     className="font-mono"
                     data-secret-field=""
                     id="api-key"
@@ -192,35 +209,61 @@ export function AIProviderEditDialog({
             )}
             {errorMessage && (
               <Alert variant="destructive">
-                <AlertDescription>{errorMessage}</AlertDescription>
+                <AlertDescription className="flex flex-col gap-2">
+                  <div>{errorMessage}</div>
+                  {keyRefused && (
+                    <Button
+                      className="w-fit"
+                      onClick={() => {
+                        handleSave(true);
+                      }}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      Save anyway
+                    </Button>
+                  )}
+                </AlertDescription>
               </Alert>
             )}
           </div>
         </DialogBody>
         <DialogFooter className="flex items-center">
           <Button
-            disabled={removeMutation.isPending || updateMutation.isPending}
-            onClick={handleRemove}
+            disabled={updateMutation.isPending}
+            onClick={() => {
+              setConfirmingRemove(true);
+            }}
             variant="ghost-destructive"
           >
-            {removeMutation.isPending ? "Removing..." : "Remove"}
+            Remove…
           </Button>
           <div className="flex-1" />
           <Button onClick={handleClose} type="button" variant="outline">
             Cancel
           </Button>
           <Button
-            disabled={
-              !hasChanges ||
-              updateMutation.isPending ||
-              removeMutation.isPending
-            }
-            onClick={handleSave}
+            disabled={!hasChanges || updateMutation.isPending}
+            onClick={() => {
+              handleSave();
+            }}
           >
-            {updateMutation.isPending ? "Saving..." : "Save"}
+            {updateMutation.isPending
+              ? newKey
+                ? "Checking…"
+                : "Saving..."
+              : "Save"}
           </Button>
         </DialogFooter>
       </DialogContent>
+      <ConfirmRemoveProvider
+        id={config.id}
+        label={label}
+        onOpenChange={setConfirmingRemove}
+        onRemoved={onSuccess}
+        open={confirmingRemove}
+      />
     </Dialog>
   );
 }

@@ -30,6 +30,7 @@ import {
   verifyAPIKey,
 } from "@instrument-org/ai-gateway";
 import {
+  AI_GATEWAY_API_KEY_NOT_NEEDED,
   AIProviderConfigIdSchema,
   APP_DOMAIN,
   OUR_PROVIDER_CONFIG,
@@ -52,9 +53,10 @@ const list = base.output(z.array(ClientAIProviderConfigSchema)).handler(() => {
   const providersStore = getProviderConfigsStore();
   return providersStore.get("providers").map(({ apiKey, ...provider }) => ({
     ...provider,
-    maskedApiKey: apiKey
-      ? `${apiKey.slice(0, 4)}${"·".repeat(28)}${apiKey.slice(-4)}`
-      : "",
+    maskedApiKey:
+      apiKey && apiKey !== AI_GATEWAY_API_KEY_NOT_NEEDED
+        ? `${apiKey.slice(0, 4)}${"·".repeat(28)}${apiKey.slice(-4)}`
+        : "",
   }));
 });
 
@@ -131,34 +133,61 @@ const disabled = base
   .output(z.array(AIProviderConfigIdSchema))
   .handler(() => [...getDisabledProviderConfigIds()]);
 
+/**
+ * Renames a saved key's connection, or replaces its key in place: the id stays,
+ * so chats and the default model on it carry on with the new key. A new key is
+ * checked with the provider first unless `skipValidation`.
+ */
 const update = base
+  .errors({ BAD_REQUEST: {} })
   .input(
     z.object({
+      apiKey: z.string().trim().min(1).optional(),
       displayName: z.string().optional(),
       id: AIProviderConfigIdSchema,
+      skipValidation: z.boolean().optional(),
     }),
   )
-  .handler(({ errors, input }) => {
+  .handler(async ({ errors, input }) => {
     const providersStore = getProviderConfigsStore();
-    const providerConfigs = providersStore.get("providers");
-
-    const providerIndex = providerConfigs.findIndex((c) => c.id === input.id);
-
-    if (providerIndex === -1) {
+    const existingConfig = providersStore
+      .get("providers")
+      .find((c) => c.id === input.id);
+    if (!existingConfig) {
       throw errors.NOT_FOUND({ message: "Provider not found" });
     }
-
-    const updatedConfigs = [...providerConfigs];
-    const existingConfig = updatedConfigs[providerIndex];
-    if (!existingConfig) {
-      throw errors.NOT_FOUND({ message: "Provider config not found" });
+    if (input.apiKey !== undefined) {
+      if (!canSaveKeys()) {
+        throw errors.BAD_REQUEST({ message: KEYS_NOT_SAVABLE });
+      }
+      if (!input.skipValidation) {
+        const result = await verifyAPIKey({
+          ...existingConfig,
+          apiKey: input.apiKey,
+        });
+        if (!result.ok) {
+          throw errors.UNAUTHORIZED({
+            cause: result.error,
+            message: result.error.message,
+          });
+        }
+      }
     }
-    updatedConfigs[providerIndex] = {
-      ...existingConfig,
-      displayName: input.displayName,
-    };
 
-    providersStore.set("providers", updatedConfigs);
+    // Read again, since the check above waits on the network.
+    const current = providersStore.get("providers");
+    providersStore.set(
+      "providers",
+      current.map((config) =>
+        config.id === input.id
+          ? {
+              ...config,
+              ...(input.apiKey !== undefined && { apiKey: input.apiKey }),
+              displayName: input.displayName,
+            }
+          : config,
+      ),
+    );
   });
 
 /** Why a config of this type can't take this name, when one already has it. */

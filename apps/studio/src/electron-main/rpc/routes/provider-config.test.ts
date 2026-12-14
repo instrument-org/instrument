@@ -1,5 +1,8 @@
 import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
-import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import {
+  AI_GATEWAY_API_KEY_NOT_NEEDED,
+  AIProviderConfigIdSchema,
+} from "@instrument-org/shared";
 import { call, os } from "@orpc/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   configs: [] as AIGatewayProviderConfig.Type[],
   grokPlanSwitchedOnHere: vi.fn(() => Promise.resolve()),
   setProviderConfigEnabled: vi.fn(),
+  verifyAPIKey: vi.fn(),
 }));
 
 vi.mock("@/electron-main/auth/server", () => ({
@@ -45,6 +49,10 @@ vi.mock("../../stores/workspace/provider-configs", () => ({
   getDisabledProviderConfigIds: () => new Set(),
   getProviderConfigsStore: vi.fn(),
   setProviderConfigEnabled: mocks.setProviderConfigEnabled,
+}));
+vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  verifyAPIKey: mocks.verifyAPIKey,
 }));
 vi.mock(
   import("@instrument-org/workspace/electron"),
@@ -127,5 +135,93 @@ describe("providerConfig.create", () => {
       call(providerConfig.connectOpenRouter, {}, options),
     ).resolves.toEqual({ error: KEYS_NOT_SAVABLE, outcome: "failed" });
     expect(startAuthCallbackServer).not.toHaveBeenCalled();
+  });
+});
+
+const storeWith = (providers: AIGatewayProviderConfig.Type[]) => {
+  const set = vi.fn();
+  vi.mocked(getProviderConfigsStore).mockReturnValue({
+    get: () => providers,
+    set,
+  } as unknown as ReturnType<typeof getProviderConfigsStore>);
+  return set;
+};
+
+describe("providerConfig.update", () => {
+  const saved = {
+    apiKey: "sk-old",
+    cacheIdentifier: "cache-k1",
+    displayName: "Work",
+    id: AIProviderConfigIdSchema.parse("k1"),
+    type: "openai" as const,
+  };
+
+  it("replaces a key in place once the provider accepts it", async () => {
+    const set = storeWith([saved]);
+    mocks.verifyAPIKey.mockResolvedValue({ ok: true });
+
+    await call(
+      providerConfig.update,
+      { apiKey: " sk-new ", displayName: "Work", id: saved.id },
+      options,
+    );
+
+    expect(mocks.verifyAPIKey).toHaveBeenCalledWith({
+      ...saved,
+      apiKey: "sk-new",
+    });
+    expect(set).toHaveBeenCalledWith("providers", [
+      { ...saved, apiKey: "sk-new" },
+    ]);
+  });
+
+  it("keeps the old key when the provider refuses the new one", async () => {
+    const set = storeWith([saved]);
+    mocks.verifyAPIKey.mockResolvedValue({
+      error: new Error("Unable to verify OpenAI API key"),
+      ok: false,
+    });
+
+    await expect(
+      call(
+        providerConfig.update,
+        { apiKey: "sk-bad", displayName: "Work", id: saved.id },
+        options,
+      ),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("renames without touching the key", async () => {
+    const set = storeWith([saved]);
+
+    await call(
+      providerConfig.update,
+      { displayName: "Home", id: saved.id },
+      options,
+    );
+
+    expect(mocks.verifyAPIKey).not.toHaveBeenCalled();
+    expect(set).toHaveBeenCalledWith("providers", [
+      { ...saved, displayName: "Home" },
+    ]);
+  });
+});
+
+describe("providerConfig.list", () => {
+  it("shows no key for a provider added without one", async () => {
+    storeWith([
+      {
+        apiKey: AI_GATEWAY_API_KEY_NOT_NEEDED,
+        baseURL: "http://127.0.0.1:8080/v1",
+        cacheIdentifier: "cache-c1",
+        id: AIProviderConfigIdSchema.parse("c1"),
+        type: "openai-compatible",
+      },
+    ]);
+
+    const [listed] = await call(providerConfig.list, undefined, options);
+
+    expect(listed?.maskedApiKey).toBe("");
   });
 });

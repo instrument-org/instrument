@@ -68,7 +68,6 @@ export function ProviderConfigListItem({
     refetchInterval: 30_000,
   });
 
-  const remove = useMutation(rpcClient.providerConfig.remove.mutationOptions());
   // Removing forgets the key, so it asks first.
   const [confirmingRemove, setConfirmingRemove] = useState(false);
 
@@ -151,37 +150,63 @@ export function ProviderConfigListItem({
           </Button>
         )}
       </SettingsRow>
-      <AlertDialog onOpenChange={setConfirmingRemove} open={confirmingRemove}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove {label}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {APP_NAME} forgets its key, and chats on its models will need a
-              different model. You can add it again any time.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                remove.mutate(
-                  { id: config.id },
-                  {
-                    onError: (error) => {
-                      toast.error(`Couldn’t remove ${label}`, {
-                        cause: error,
-                      });
-                    },
-                  },
-                );
-              }}
-              variant="destructive"
-            >
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmRemoveProvider
+        id={config.id}
+        label={label}
+        onOpenChange={setConfirmingRemove}
+        open={confirmingRemove}
+      />
     </>
+  );
+}
+
+/** Asks before removing a saved key, since removing forgets it. */
+export function ConfirmRemoveProvider({
+  id,
+  label,
+  onOpenChange,
+  onRemoved,
+  open,
+}: {
+  id: ClientAIProviderConfig["id"];
+  label: string;
+  onOpenChange: (open: boolean) => void;
+  onRemoved?: () => void;
+  open: boolean;
+}) {
+  const remove = useMutation(rpcClient.providerConfig.remove.mutationOptions());
+  return (
+    <AlertDialog onOpenChange={onOpenChange} open={open}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Remove {label}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {APP_NAME} forgets its key, and chats on its models will need a
+            different model. You can add it again any time.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              remove.mutate(
+                { id },
+                {
+                  onError: (error) => {
+                    toast.error(`Couldn’t remove ${label}`, {
+                      cause: error,
+                    });
+                  },
+                  onSuccess: onRemoved,
+                },
+              );
+            }}
+            variant="destructive"
+          >
+            Remove
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

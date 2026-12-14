@@ -29,4 +29,4 @@ The installed app's main log on the primary Mac, the laptop and the test hosts, 
 
 ## Result
 
-Not checked yet.
+Not checked yet. One data point for the memory budget, 2026-12-14, 3.1.1 on an Intel MacBook Pro (i7-8559U, 16 GB) with a VM taking much of its memory: an agent opened six sites (Wikipedia, GitHub, BBC, YouTube, Amazon, The New York Times) as page tabs, and the load line went from `renderersMB=386` to `1944` with `guestsLive=2 guestsAsleep=5`, about 270 MB a page. Free memory sat at 22 to 80 MB the whole time while macOS reported `memoryPressure=1` (normal), so the shorter low-memory clock would not have started there; a budget keyed to the system's pressure level would not have either.

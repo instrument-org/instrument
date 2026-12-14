@@ -61,7 +61,9 @@ export async function copyFolderPath(hostPath: string) {
  * and `line`; `indent` sets a folder under the place it is in.
  * `variant="settings"` makes it a row of a settings card, as `SettingsRow`
  * draws one; `showInFilesButton={false}` leaves out the button a row
- * without `onOpen` shows under the pointer, for a list with its own ⋯.
+ * without `onOpen` shows under the pointer, for a list with its own ⋯, and
+ * `showInFilesAt="name"` puts it right after the folder's name, for a row
+ * whose `end` is a control of its own.
  */
 export function FolderRow({
   actions = true,
@@ -75,6 +77,7 @@ export function FolderRow({
   note,
   onOpen,
   path,
+  showInFilesAt = "end",
   showInFilesButton = true,
   variant = "plain",
   ...props
@@ -92,6 +95,7 @@ export function FolderRow({
   note?: ReactNode;
   onOpen?: (event: { ctrlKey: boolean; metaKey: boolean }) => void;
   path: string;
+  showInFilesAt?: "end" | "name";
   showInFilesButton?: boolean;
   variant?: "plain" | "settings";
 } & Omit<ComponentProps<"div">, "children">) {
@@ -107,6 +111,29 @@ export function FolderRow({
   const openInFiles = () => {
     void showInFolder(path, { kind: "folder" });
   };
+  const atName = showInFilesAt === "name";
+  const showInFiles =
+    actions && !onOpen && showInFilesButton ? (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            aria-label={`${showInFolderLabel()}: ${label}`}
+            className={cn(
+              "opacity-0 group-hover/folder-row:opacity-100 focus-visible:opacity-100",
+              // Beside the name, it keeps to the name's line height.
+              atName && "-my-1 size-6",
+            )}
+            onClick={openInFiles}
+            size="icon-sm"
+            variant={settings ? "ghost-muted" : "ghost"}
+          >
+            <ShowInFolderIcon className="size-4" kind="folder" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{showInFolderLabel()}</TooltipContent>
+      </Tooltip>
+    ) : null;
+  const nameClass = cn("truncate text-sm", settings && "leading-5 font-medium");
   const body = (
     <>
       {indent ? (
@@ -116,14 +143,14 @@ export function FolderRow({
         {mark ?? <FolderMark path={path} size="row" />}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-        <span
-          className={cn(
-            "truncate text-sm",
-            settings && "leading-5 font-medium",
-          )}
-        >
-          {label}
-        </span>
+        {atName && showInFiles ? (
+          <span className="flex min-w-0 items-center gap-1">
+            <span className={nameClass}>{label}</span>
+            {showInFiles}
+          </span>
+        ) : (
+          <span className={nameClass}>{label}</span>
+        )}
         {line === undefined ? (
           <FolderTrail
             className={lineClass}
@@ -168,22 +195,7 @@ export function FolderRow({
           ) : (
             <>
               {body}
-              {showInFilesButton ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label={`${showInFolderLabel()}: ${label}`}
-                      className="opacity-0 group-hover/folder-row:opacity-100 focus-visible:opacity-100"
-                      onClick={openInFiles}
-                      size="icon-sm"
-                      variant={settings ? "ghost-muted" : "ghost"}
-                    >
-                      <ShowInFolderIcon className="size-4" kind="folder" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{showInFolderLabel()}</TooltipContent>
-                </Tooltip>
-              ) : null}
+              {atName ? null : showInFiles}
             </>
           )}
           {end}

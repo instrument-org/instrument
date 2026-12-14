@@ -6,6 +6,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type ReactNode } from "react";
 
 import { installWindowStubs } from "../../tests/window-stubs";
 import { PermissionAsksFoot } from "./permission-asks";
@@ -76,8 +77,11 @@ vi.mock("@/client/rpc/client", () => {
   };
 });
 
-// The folder's row reads the computer's places, which these cards do not need.
-vi.mock("@/client/components/folder-row", () => ({ FolderRow: () => null }));
+// The folder's row reads the computer's places, which these cards do not
+// need; it draws only what the card puts at its end.
+vi.mock("@/client/components/folder-row", () => ({
+  FolderRow: ({ end }: { end?: ReactNode }) => end,
+}));
 
 const chatId = ChatIdSchema.parse("test-chat");
 const FOLDER = "/Users/someone/Documents";
@@ -269,7 +273,7 @@ describe("a folder's card", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Choose files from “Documents” instead…",
+        name: "Choose files from “Documents”…",
       }),
     );
 

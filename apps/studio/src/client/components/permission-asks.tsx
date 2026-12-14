@@ -450,7 +450,31 @@ function PermissionAskCard({
           {...(ask.file && {
             mark: <FileTypeIcon className="size-6" fileName={ask.target} />,
           })}
+          end={
+            offersFiles && !elsewhere ? (
+              <Button
+                aria-label={`Choose files from ${name}…`}
+                className="text-muted-foreground"
+                disabled={busy}
+                onClick={() => {
+                  chooseFiles.choose({
+                    of: "files",
+                    picked: { ask: ask.id, card: "folder", of: "files" },
+                    startingAt: ask.target,
+                    title: `Choose files from ${name}`,
+                  });
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                Choose files…
+              </Button>
+            ) : undefined
+          }
           path={ask.target}
+          // By its name, so it stays put whether or not Choose files has
+          // the row's end.
+          showInFilesAt="name"
         />
       ) : ask.kind === "location" ? (
         <LocationPlaceRow here={ask.here} />
@@ -462,23 +486,6 @@ function PermissionAskCard({
           <span className="min-w-0 flex-1 truncate text-sm">{ask.target}</span>
         </div>
       )}
-      {offersFiles && !elsewhere ? (
-        <button
-          className="mt-2 text-[13px] text-muted-foreground underline decoration-foreground/25 underline-offset-2 hover:text-foreground disabled:opacity-50"
-          disabled={busy}
-          onClick={() => {
-            chooseFiles.choose({
-              of: "files",
-              picked: { ask: ask.id, card: "folder", of: "files" },
-              startingAt: ask.target,
-              title: `Choose files from ${name}`,
-            });
-          }}
-          type="button"
-        >
-          {`Choose files from ${name} instead…`}
-        </button>
-      ) : null}
       {holds ? (
         <p className="mt-2 flex items-start gap-1.5 text-[13px] text-warning-700 dark:text-warning-300">
           <ShieldWarningIcon className="mt-0.5 size-3.5 shrink-0" />

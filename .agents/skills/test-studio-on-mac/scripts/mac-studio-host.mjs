@@ -283,7 +283,10 @@ quarantine="$flags;\${quarantine#*;}"
 xattr -w com.apple.quarantine "$quarantine" "$app"
 signature=$(codesign --verify --deep --strict "$app" 2>&1 && echo valid || echo invalid)
 gatekeeper=$(spctl --assess --type execute "$app" 2>&1 && echo accepted || echo rejected)
-stapled=$(xcrun stapler validate "$app" >/dev/null 2>&1 && echo yes || echo no)
+# stapler is in the command-line tools, which a test base may lack, and calling
+# its stub raises a dialog offering to install them. The ticket it checks is
+# this file.
+stapled=$([ -f "$app/Contents/CodeResources" ] && echo yes || echo no)
 bundle=$(defaults read "$app/Contents/Info" CFBundleIdentifier)
 installed=$(defaults read "$app/Contents/Info" CFBundleShortVersionString)
 printf '{"app":%s,"bundleId":"%s","version":"%s","signature":"%s","gatekeeper":"%s","stapled":"%s","quarantine":%s}\n' "$(json_escape "$app")" "$bundle" "$installed" "$signature" "$gatekeeper" "$stapled" "$(json_escape "$quarantine")"`;

@@ -44,7 +44,13 @@ import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { StorefrontIcon } from "@phosphor-icons/react/Storefront";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { min } from "radashi";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { AdBlockingButton, useAdBlocking } from "./ad-blocking";
 import {
@@ -207,7 +213,9 @@ export function BrowserExtensionButtons({
         `#${extension.id}::before{content:"";position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:9999px;background:var(--color-warning-500);box-shadow:0 0 0 1.5px var(--background)}`,
     ),
   ].join("");
-  useEffect(() => {
+  // Before paint, so a list put up with a tab draws its buttons in our
+  // style from its first frame.
+  useLayoutEffect(() => {
     const root = listRef.current?.shadowRoot;
     if (!root) {
       return;

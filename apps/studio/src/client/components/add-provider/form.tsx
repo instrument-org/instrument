@@ -110,7 +110,10 @@ export function AddProviderForm({
   const showKeyField = !canConnect || pasteKey;
 
   const hasSelectedProvider = state.selectedProviderType !== undefined;
-  const hasAPIKey = !requiresAPIKey || Boolean(state.apiKey.trim());
+  // A custom server may take no key at all, as a server on this computer often does.
+  const keyOptional = isOpenAICompatible;
+  const hasAPIKey =
+    !requiresAPIKey || keyOptional || Boolean(state.apiKey.trim());
   const hasValidBaseURL = Boolean(state.baseURL.trim());
 
   const isFormValid = hasSelectedProvider && hasAPIKey && hasValidBaseURL;
@@ -244,7 +247,10 @@ export function AddProviderForm({
     }
 
     const config = {
-      apiKey: requiresAPIKey ? state.apiKey : AI_GATEWAY_API_KEY_NOT_NEEDED,
+      apiKey:
+        requiresAPIKey && state.apiKey.trim()
+          ? state.apiKey
+          : AI_GATEWAY_API_KEY_NOT_NEEDED,
       baseURL: baseURLToSave,
       displayName: state.displayName.trim() || undefined,
       type: state.selectedProviderType,
@@ -337,7 +343,9 @@ export function AddProviderForm({
             {requiresAPIKey ? (
               <>
                 <div className="flex flex-col gap-y-1">
-                  <Label htmlFor="api-key">API Key</Label>
+                  <Label htmlFor="api-key">
+                    {keyOptional ? "API Key (optional)" : "API Key"}
+                  </Label>
                   {!isOpenAICompatible && (
                     <ProviderLinks
                       keyURL={

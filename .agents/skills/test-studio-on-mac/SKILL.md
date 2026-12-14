@@ -19,7 +19,8 @@ The host is a macOS test machine, not anyone's working Mac: permission tests pla
 ```bash
 node "$MAC_HOST" reset-vm --base <clean-vm> --vm <run-vm> --host "$HOST" [--dir <folder>]   # fresh clone, booted, SSH up
 node "$MAC_HOST" install-preview --host "$HOST" --run <run-id>              # into /Applications
-node "$MAC_HOST" start --host "$HOST" [--name <preview-name>]
+node "$MAC_HOST" install-release --host "$HOST" --version <version>      # or the published DMG, as /Applications/Instrument.app
+node "$MAC_HOST" start --host "$HOST" [--name <preview-name> | --release]
 node "$MAC_HOST" tunnel --host "$HOST"                                     # prints its local port
 scripts/studio-drive snapshot --page onboarding --port <local-port>
 node "$MAC_HOST" stop --host "$HOST"
@@ -31,6 +32,7 @@ node "$MAC_HOST" release --host "$HOST"                                    # whe
 
 - `reset-vm` powers off the run VM, deletes it, clones the clean base (which must stay stopped) and boots the clone. A clone shares disk with its base until it changes, so it takes seconds, but only on the base's own volume: `utmctl clone` always writes into UTM's storage on the startup disk, so a base kept on an external drive comes back as a full copy of its disk image (about 30 GB) there. For a base outside UTM's storage, pass `--dir` the folder holding its `.utm` bundle, or set it once per computer in `INSTRUMENT_VM_DIR` (say `/Volumes/<external drive>/VMs`, in your shell profile), which `reset-vm` uses when `--dir` is absent: the clone is made beside it with `cp -c` and opened in UTM as a shortcut, and deleting it at the next reset removes it from that folder. Every run after a reset is a first launch on a machine no earlier run touched: no privacy answers, no Instrument data, no leftovers.
 - `install-preview` takes the run's `arm64-mac.zip` (cached locally by artifact id), unpacks it with `ditto` into `/Applications`, and reports its bundle id, signature and Gatekeeper verdict. Each preview has its own bundle id (`com.oldhabit.instrument.preview.<name>`), so macOS keeps its privacy answers apart from any other build's.
+- `install-release` downloads the release's DMG inside the host, marks it quarantined as Safari would, copies the app into `/Applications` with the quarantine flag a Finder drag sets (without it macOS runs the app translocated, from a random read-only path), and reports signature, Gatekeeper, stapling and the quarantine it left. Its first `start --release` waits behind Gatekeeper's "downloaded from the Internet" dialog, which is not in the accessibility tree: click Open from a desktop screenshot with `delivery_mode=foreground`.
 - `start` launches with `open -n -g -a <app> --env INSTRUMENT_TEST_COPY=1 --args --remote-debugging-port=48183`. Through `open`, the app is its own responsible process, so privacy prompts name it; launched from a shell, they would name the shell or never appear.
 - `stop` sends SIGTERM to the app's main process, kills what is left after ten seconds, and kills whatever still holds the CDP port.
 

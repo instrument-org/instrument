@@ -1,8 +1,10 @@
-// Installs, starts, stops and tunnels to Instrument preview builds on a macOS
-// test host over SSH, and resets that host when it is a UTM virtual machine.
+// Installs, starts, stops and tunnels to Instrument preview builds, or a
+// published release, on a macOS test host over SSH, and resets that host when
+// it is a UTM virtual machine.
 //
 //   node mac-studio-host.mjs install-preview --host <ssh-host> --run <run-id>
-//   node mac-studio-host.mjs start  --host <ssh-host> [--name <preview-name>]
+//   node mac-studio-host.mjs install-release --host <ssh-host> --version <version>
+//   node mac-studio-host.mjs start  --host <ssh-host> [--name <preview-name> | --release]
 //   node mac-studio-host.mjs stop   --host <ssh-host>
 //   node mac-studio-host.mjs tunnel --host <ssh-host> [--local-port <port>]
 //   node mac-studio-host.mjs status --host <ssh-host>
@@ -21,6 +23,10 @@
 // apart from the installed app's and every build is a first launch. It is
 // started with `open`, so the app is its own responsible process and its
 // privacy prompts name it rather than the shell that started it.
+//
+// A release is the DMG a person downloads, installed as /Applications/Instrument.app
+// with the quarantine a browser download carries, so its first launch meets
+// Gatekeeper as a person's does.
 
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -43,6 +49,9 @@ const UTM_TIMEOUT_MS = 20_000;
 const PREVIEW_ARCHIVE_PATTERN =
   /^Instrument Preview \(([\da-z-]+)\)-.*-arm64-mac\.zip$/u;
 const NAME_PATTERN = /^[\da-z-]+$/u;
+const RELEASE_APP = "/Applications/Instrument.app";
+const RELEASE_FEED = "https://releases.instrument.work/mac";
+const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[\da-z.]+)?$/u;
 const HOST_PATTERN = /^[\w.-]+$/u;
 const VM_PATTERN = /^[\w .-]+$/u;
 
@@ -52,6 +61,13 @@ const argv = process.argv.slice(2);
 
 function fail(message) {
   throw new CliError(message);
+}
+
+function takeSwitch(name) {
+  const index = argv.indexOf(name);
+  if (index === -1) return false;
+  argv.splice(index, 1);
+  return true;
 }
 
 function takeFlag(name, fallback) {
@@ -75,11 +91,26 @@ async function main() {
       if (!run || !/^\d+$/u.test(run)) fail("Pass --run <preview run id>.");
       return report(installPreview(host, run));
     }
+    case "install-release": {
+      const version = takeFlag("--version");
+      if (!version || !VERSION_PATTERN.test(version))
+        fail("Pass --version <released version>, such as 3.1.0.");
+      return report(runJson(host, installReleaseScript(version)));
+    }
     case "start": {
+      const release = takeSwitch("--release");
       const name = takeFlag("--name", "");
       if (name && !NAME_PATTERN.test(name)) fail(`Invalid name ${name}.`);
+      if (name && release) fail("Pass --name or --release, not both.");
       return report(
-        runJson(host, startScript(name, Number(takeFlag("--timeout", "60")))),
+        runJson(
+          host,
+          startScript(
+            release ? "" : name,
+            Number(takeFlag("--timeout", "60")),
+            release,
+          ),
+        ),
       );
     }
     case "stop":
@@ -99,7 +130,7 @@ async function main() {
     }
     default:
       fail(
-        `Unknown command ${JSON.stringify(command)}. Use install-preview, start, stop, status, tunnel, reset-vm, or release.`,
+        `Unknown command ${JSON.stringify(command)}. Use install-preview, install-release, start, stop, status, tunnel, reset-vm, or release.`,
       );
   }
 }
@@ -222,10 +253,47 @@ printf '{"app":%s,"bundleId":"%s","name":"${name}","run":"${run}","signature":"%
   );
 }
 
-function startScript(name, timeoutSeconds) {
+/**
+ * Downloads the release's DMG on the host into Downloads, marks it quarantined
+ * as Safari would, and copies the app out of it into /Applications as a drag
+ * in Finder does. curl sets no quarantine, and without it Gatekeeper never
+ * looks at the app on its first launch. A Finder copy also sets the 0x100
+ * quarantine flag (seen as 0083 becoming 0183); without it macOS runs the app
+ * translocated from a random read-only path, which a drag never does.
+ */
+function installReleaseScript(version) {
+  const dmg = `Instrument-mac-${version}-arm64.dmg`;
   return `set -e
 ${APP_FUNCTIONS}
-app=$(preview_app "${name}")
+app="${RELEASE_APP}"
+dmg="$HOME/Downloads/${dmg}"
+if [ -n "$(main_pids "$app")" ]; then echo "Instrument is running. Stop it first." >&2; exit 1; fi
+curl -sfL --retry 3 -o "$dmg.part" "${RELEASE_FEED}/${dmg}" || { echo "Downloading ${RELEASE_FEED}/${dmg} failed." >&2; exit 1; }
+mv "$dmg.part" "$dmg"
+xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$dmg"
+mount=$(mktemp -d /tmp/instrument-dmg.XXXXXX)
+hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg" >/dev/null
+rm -rf "$app"
+ditto "$mount/Instrument.app" "$app"
+hdiutil detach "$mount" >/dev/null
+rmdir "$mount" 2>/dev/null || true
+quarantine=$(xattr -p com.apple.quarantine "$app" 2>/dev/null || xattr -p com.apple.quarantine "$dmg")
+flags=$(printf '%04x' $((0x\${quarantine%%;*} | 0x100)))
+quarantine="$flags;\${quarantine#*;}"
+xattr -w com.apple.quarantine "$quarantine" "$app"
+signature=$(codesign --verify --deep --strict "$app" 2>&1 && echo valid || echo invalid)
+gatekeeper=$(spctl --assess --type execute "$app" 2>&1 && echo accepted || echo rejected)
+stapled=$(xcrun stapler validate "$app" >/dev/null 2>&1 && echo yes || echo no)
+bundle=$(defaults read "$app/Contents/Info" CFBundleIdentifier)
+installed=$(defaults read "$app/Contents/Info" CFBundleShortVersionString)
+printf '{"app":%s,"bundleId":"%s","version":"%s","signature":"%s","gatekeeper":"%s","stapled":"%s","quarantine":%s}\n' "$(json_escape "$app")" "$bundle" "$installed" "$signature" "$gatekeeper" "$stapled" "$(json_escape "$quarantine")"`;
+}
+
+function startScript(name, timeoutSeconds, release) {
+  return `set -e
+${APP_FUNCTIONS}
+${release ? `app="${RELEASE_APP}"
+[ -d "$app" ] || { echo "No release is installed. Run install-release first." >&2; exit 1; }` : `app=$(preview_app "${name}")`}
 if curl -sf "http://127.0.0.1:${CDP_PORT}/json/version" >/dev/null 2>&1; then
   owner=$(lsof -nP -iTCP:${CDP_PORT} -sTCP:LISTEN -t | head -1)
   owner_path=$(ps -o comm= -p "$owner")
@@ -248,7 +316,7 @@ for i in $(seq 1 $((${timeoutSeconds} * 2))); do
   fi
   sleep 0.5
 done
-echo "The preview's CDP did not become ready on port ${CDP_PORT} within ${timeoutSeconds} seconds. A first launch may be waiting on a macOS dialog; look at the screen." >&2
+echo "The app's CDP did not become ready on port ${CDP_PORT} within ${timeoutSeconds} seconds. A first launch may be waiting on a macOS dialog (Gatekeeper's \\"downloaded from the Internet\\" for a release); look at the screen." >&2
 exit 1`;
 }
 
@@ -256,17 +324,17 @@ function stopScript() {
   return `set -e
 ${APP_FUNCTIONS}
 signaled=""
-for app in /Applications/Instrument\\ Preview\\ \\(*\\).app; do
+for app in /Applications/Instrument\\ Preview\\ \\(*\\).app "${RELEASE_APP}"; do
   [ -d "$app" ] || continue
   for pid in $(main_pids "$app"); do kill -TERM "$pid" 2>/dev/null && signaled="$signaled $pid"; done
 done
 for i in $(seq 1 20); do
-  left=$(pids_with_prefix "/Applications/Instrument Preview (")
+  left=$(pids_with_prefix "/Applications/Instrument Preview ("; pids_with_prefix "${RELEASE_APP}/")
   [ -z "$left" ] && break
   sleep 0.5
 done
 killed=""
-for pid in $(pids_with_prefix "/Applications/Instrument Preview ("); do kill -KILL "$pid" 2>/dev/null && killed="$killed $pid"; done
+for pid in $(pids_with_prefix "/Applications/Instrument Preview ("; pids_with_prefix "${RELEASE_APP}/"); do kill -KILL "$pid" 2>/dev/null && killed="$killed $pid"; done
 # A program a task started can outlive the app holding the CDP socket.
 holder=$(lsof -nP -iTCP:${CDP_PORT} -sTCP:LISTEN -t 2>/dev/null | head -1 || true)
 [ -n "$holder" ] && kill -KILL "$holder" 2>/dev/null && killed="$killed $holder"
@@ -276,13 +344,13 @@ printf '{"signaled":"%s","killed":"%s"}\n' "\${signaled# }" "\${killed# }"`;
 function statusScript() {
   return `${APP_FUNCTIONS}
 items=""
-for app in /Applications/Instrument\\ Preview\\ \\(*\\).app; do
+for app in /Applications/Instrument\\ Preview\\ \\(*\\).app "${RELEASE_APP}"; do
   [ -d "$app" ] || continue
   running=false; [ -n "$(main_pids "$app")" ] && running=true
   items="$items$(printf '{"app":%s,"running":%s},' "$(json_escape "$app")" "$running")"
 done
 cdp=false; curl -sf "http://127.0.0.1:${CDP_PORT}/json/version" >/dev/null 2>&1 && cdp=true
-printf '{"previews":[%s],"cdpLive":%s,"macOS":"%s"}\n' "\${items%,}" "$cdp" "$(sw_vers -productVersion)"`;
+printf '{"apps":[%s],"cdpLive":%s,"macOS":"%s"}\n' "\${items%,}" "$cdp" "$(sw_vers -productVersion)"`;
 }
 
 async function firstFreePort(start) {

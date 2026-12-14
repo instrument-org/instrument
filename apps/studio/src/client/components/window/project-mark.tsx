@@ -137,11 +137,14 @@ function ProjectFace({
   }
   if (project.emoji) {
     // Apple Color Emoji under Inter's line box draws half a pixel high at
-    // every tile size (2pt above, 3pt below on a 16pt tile), so the tile
-    // nudges it down to even the gaps. Other systems' emoji fonts sit
-    // differently and are left as they draw.
+    // every tile size (2pt above, 3pt below on a 16pt tile), so a tile
+    // nudges it down to even the gaps. At 2x that half pixel is the one
+    // device pixel there is to move, and a plain mark's emoji, the larger
+    // one beside a sidebar project's name, reads low moved to the exact
+    // middle, so it is left as it draws. Other systems' emoji fonts sit
+    // differently and are left as they draw too.
     return (
-      <span className={isMacOS() ? "translate-y-[0.5px]" : undefined}>
+      <span className={isMacOS() && !plain ? "translate-y-[0.5px]" : undefined}>
         {project.emoji}
       </span>
     );

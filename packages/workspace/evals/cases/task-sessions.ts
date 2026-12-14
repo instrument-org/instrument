@@ -106,6 +106,9 @@ const startedOneTaskAsT1: Assertion = {
         `${String(begun)} task new; ${String(children.length)} task sessions`,
       );
     }
+    if (task.parentId === undefined) {
+      return fail(text, "its session names no parent");
+    }
     const chat = ctx.sessions[0];
     const ok =
       task.handle === "t1" &&

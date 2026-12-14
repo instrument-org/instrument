@@ -40,7 +40,7 @@ const taskStarts = createWriteQueue();
 export function addChildTask(
   chatId: ChatId,
   fields: Pick<
-    Session.Type,
+    Session.Task,
     | "createdAt"
     | "forkedAtMessageId"
     | "id"
@@ -117,8 +117,11 @@ export async function listChildTasks(
     return [];
   }
   return sessions.value
-    .filter((session) => session.parentId === chatSession && which(session.id))
-    .map((session) => taskOf(chatId, session))
+    .flatMap((session) =>
+      session.parentId === chatSession && which(session.id)
+        ? [taskOf(chatId, session)]
+        : [],
+    )
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 }
 
@@ -166,7 +169,7 @@ export async function markTaskStopped(
   }
 }
 
-function taskOf(chatId: ChatId, session: Session.Type): ChatTask {
+function taskOf(chatId: ChatId, session: Session.Task): ChatTask {
   return {
     chatId,
     createdAt: session.createdAt,

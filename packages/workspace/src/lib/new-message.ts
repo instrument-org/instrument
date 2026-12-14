@@ -647,7 +647,10 @@ async function createProjectMentionsPart({
     return undefined;
   }
   const session = await ChatReads.session({ chatId, sessionId });
-  const filedId = session.isOk() ? session.value.project : undefined;
+  const filedId =
+    session.isOk() && session.value.parentId === undefined
+      ? session.value.project
+      : undefined;
   const known = await listProjects();
   const projects = await Promise.all(
     ids.flatMap((id) => {
@@ -693,7 +696,10 @@ async function createProjectPart({
     return undefined;
   }
   const known = await listProjects();
-  const filed = filedAs(known, session.value.project);
+  const filed = filedAs(
+    known,
+    session.value.parentId === undefined ? session.value.project : undefined,
+  );
   const folders = filed
     ? reachedProjectFolders(await folderReach(chatId), filed.folders ?? [])
     : [];

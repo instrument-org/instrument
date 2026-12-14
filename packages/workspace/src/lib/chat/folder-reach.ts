@@ -129,7 +129,7 @@ export async function filedProject(
   if (!sessionId) {
     return undefined;
   }
-  const session = await ChatReads.session({ chatId, sessionId });
+  const session = await ChatReads.chatSession({ chatId, sessionId });
   const filed = session.isOk() ? session.value.project : undefined;
   if (filed === undefined) {
     return undefined;

@@ -37,7 +37,8 @@ The app was built three times: the 1.x app (tasks), the 2.0 orchestrator prototy
 
 ### E. `Session.Type` is the 1.x session row, chat and task fields in one
 
-- Status: open
+- Status: fixed
+- Note: `Session.Type` is `Session.Chat | Session.Task`, told apart by `parentId`; `ChatReads.chatSession` reads the chat's own. `ChatWrites.startSession` writes a new session's header, carried boundary and stop, and every later change goes through its own write; `saveSession` is gone. The converter keeps `chat.db`'s flat row as `ChatDbRowSchema`.
 - Where: `packages/workspace/src/schemas/session/index.ts:29`, `lib/records/chat-records.ts` (`saveSession`)
 - What: chat-only and task-only fields share one row; `saveSession`'s diff branch has no production caller since 2026-12-12 B. Risk only.
 

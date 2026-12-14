@@ -550,9 +550,9 @@ describe("a chat written through its records", () => {
 
     // A mark taken off again is a mark of its own.
     expect(await setChatStarred(chatId, false)).toBe(true);
-    expect(
-      listView(await records.service.read(chatId))[0]?.starredAt,
-    ).toBeUndefined();
+    expect(listView(await records.service.read(chatId))[0]).not.toHaveProperty(
+      "starredAt",
+    );
   });
 
   it("says which sites a session's browser has been on", async () => {

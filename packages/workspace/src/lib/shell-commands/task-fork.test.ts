@@ -615,8 +615,8 @@ describe("task new", () => {
     expect(
       (
         await ChatReads.session({ chatId: context.chatId, sessionId: id })
-      )._unsafeUnwrap().forkedAtMessageId,
-    ).toBe(chatMessages[3]?.id);
+      )._unsafeUnwrap(),
+    ).toMatchObject({ forkedAtMessageId: chatMessages[3]?.id });
     // Its call reads as its own start, never as the work still running.
     await save(started().message);
     const asked = JSON.stringify(await request(id));
@@ -637,8 +637,8 @@ describe("task new", () => {
           chatId: context.chatId,
           sessionId: forkId(first.handOffs),
         })
-      )._unsafeUnwrap().handle,
-    ).toBe("t1");
+      )._unsafeUnwrap(),
+    ).toMatchObject({ handle: "t1" });
   });
 
   it("hands it a command of the chat's still running, to wait on", async () => {
@@ -795,8 +795,8 @@ describe("task new", () => {
     expect(
       (
         await ChatReads.session({ chatId: context.chatId, sessionId: id })
-      )._unsafeUnwrap().forkedAtMessageId,
-    ).toBe(stepId);
+      )._unsafeUnwrap(),
+    ).toMatchObject({ forkedAtMessageId: stepId });
     await save(started().message);
     const forked = await request(id);
 

@@ -435,6 +435,28 @@ export namespace ChatReads {
         : errAsync(missingSession(chatId, sessionId));
     });
   }
+
+  /**
+   * The chat's own session, its marks with it, as {@link session} reads it;
+   * not found for a task's.
+   */
+  export function chatSession({
+    chatId,
+    sessionId,
+  }: {
+    chatId: ChatId;
+    sessionId: StoreId.Session;
+  }): ResultAsync<Session.Chat, Failure> {
+    return session({ chatId, sessionId }).andThen((found) =>
+      found.parentId === undefined
+        ? okAsync(found)
+        : errAsync(
+            new TypedError.NotFound(
+              `Session ${sessionId} of chat ${chatId} is a task's`,
+            ),
+          ),
+    );
+  }
 }
 
 /** What a read of a chat fails with. */

@@ -4,7 +4,8 @@ import { type StoreId } from "../../schemas/store-id";
 import { type FoldedSession } from "./fold";
 
 /**
- * A folded session in the shape its callers have always read a session in.
+ * A folded session in the shape its callers have always read a session in:
+ * a task's row when its header names a parent, else the chat's own.
  * The settings say what was set and when, so each `*At` is when its setting
  * was made; a stop holds until a message that starts a turn comes after it;
  * the title is the newest title setting, else the one it reads as started
@@ -20,15 +21,9 @@ export function sessionOf(session: FoldedSession): Session.Type {
       (message) =>
         message.role === "user" && message.metadata.createdAt > stopped.at,
     );
-  return {
-    ...(settings.archived?.value && { archivedAt: settings.archived.at }),
+  const row = {
     createdAt: session.createdAt,
-    ...(session.forkedAt !== undefined && {
-      forkedAtMessageId: session.forkedAt,
-    }),
-    ...(session.handle !== undefined && { handle: session.handle }),
     id: session.id,
-    ...(session.parent !== undefined && { parentId: session.parent }),
     ...(rollover && {
       rolledOverAfterMessageId: rollover.after,
       ...(rollover.usableTokens !== undefined && {
@@ -38,7 +33,6 @@ export function sessionOf(session: FoldedSession): Session.Type {
         rolloverWindows: rollover.windows,
       }),
     }),
-    ...(settings.starred?.value && { starredAt: settings.starred.at }),
     ...(stopped && !turnSinceStop && { stoppedBy: stopped.by }),
     title: title?.value.text ?? startedTitle(session),
     // The app's name is still the app's once it settles it, and a rename
@@ -48,12 +42,28 @@ export function sessionOf(session: FoldedSession): Session.Type {
         titleByApp: true,
       }),
     ...(title && !title.value.auto && { titleSettledAt: title.at }),
+    updatedAt: session.updatedAt,
+  };
+  if (session.parent !== undefined) {
+    return {
+      ...row,
+      ...(session.forkedAt !== undefined && {
+        forkedAtMessageId: session.forkedAt,
+      }),
+      ...(session.handle !== undefined && { handle: session.handle }),
+      parentId: session.parent,
+    };
+  }
+  // A task's log may carry marks a chat's does; only the chat's are read.
+  return {
+    ...row,
+    ...(settings.archived?.value && { archivedAt: settings.archived.at }),
+    ...(settings.starred?.value && { starredAt: settings.starred.at }),
     ...(settings.project?.value && { project: settings.project.value }),
     ...(unread?.value && {
       unreadAt: unread.at,
       ...(unread.value === "marked" && { unreadByUser: true }),
     }),
-    updatedAt: session.updatedAt,
   };
 }
 
@@ -64,7 +74,7 @@ export function sessionOf(session: FoldedSession): Session.Type {
  * naming it; here it reads as untitled, so the app still names it and
  * `shownTitle` shows those same words meanwhile.
  */
-export function startedTitle(start: {
+function startedTitle(start: {
   parent?: StoreId.Session | undefined;
   startedAs?: string | undefined;
 }): string {

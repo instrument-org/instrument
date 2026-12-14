@@ -351,8 +351,9 @@ describe("seedWorkspace", () => {
       at(session.messages, 0).metadata.createdAt.getTime(),
     );
     const { session: task } = await readSeededSession(at(seeded, 1));
+    expect(task.parentId).toBeDefined();
     expect(session.messages.map((message) => message.id)).toContain(
-      task.forkedAtMessageId,
+      task.parentId === undefined ? undefined : task.forkedAtMessageId,
     );
 
     // The device that wrote the records says what it is.

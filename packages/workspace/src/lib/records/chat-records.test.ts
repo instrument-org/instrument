@@ -412,9 +412,9 @@ describe("ChatRecords", () => {
       value: "new",
     });
 
-    expect(listView(await records.service.read(CHAT))[0]?.unreadAt).toEqual(
-      NOW,
-    );
+    expect(listView(await records.service.read(CHAT))[0]).toMatchObject({
+      unreadAt: NOW,
+    });
     await records.service.setting(CHAT, chatSession, {
       field: "unread",
       value: null,

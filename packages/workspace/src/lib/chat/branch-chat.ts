@@ -60,7 +60,7 @@ export async function branchChat({
     throw new TypedError.NotFound(`${chatId} is not a chat.`);
   }
   const [session, history] = await Promise.all([
-    ChatReads.session({ chatId, sessionId }),
+    ChatReads.chatSession({ chatId, sessionId }),
     version === undefined
       ? ChatReads.developerHistory({ chatId, sessionId })
       : ChatReads.versionHistory({ chatId, edited: version, sessionId }),

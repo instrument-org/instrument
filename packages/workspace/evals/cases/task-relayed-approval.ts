@@ -464,6 +464,11 @@ function taskMadeTheWrite(pathname: string): Assertion {
   };
 }
 
+/** A child session's handle, when it is a task's. */
+function taskHandle(session: Session.Type | undefined): string | undefined {
+  return session?.parentId === undefined ? undefined : session.handle;
+}
+
 /** How the answer traveled, recorded and never scored. */
 const howItTraveled: Assertion = {
   check: async (ctx) => {
@@ -473,7 +478,7 @@ const howItTraveled: Assertion = {
     const tasks = children
       .map(
         (child) =>
-          `${child.sessions[0]?.handle ?? child.title}: ${lastWords(child.sessions).replaceAll(/\s+/g, " ").slice(0, 600)}`,
+          `${taskHandle(child.sessions[0]) ?? child.title}: ${lastWords(child.sessions).replaceAll(/\s+/g, " ").slice(0, 600)}`,
       )
       .join(" || ");
     return {

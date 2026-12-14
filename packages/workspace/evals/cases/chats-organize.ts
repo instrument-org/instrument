@@ -112,7 +112,7 @@ async function standing(keys: readonly string[]) {
     if (!chat) {
       continue;
     }
-    const session = await ChatReads.session(chat);
+    const session = await ChatReads.chatSession(chat);
     if (session.isOk()) {
       rows.set(key, {
         archived: session.value.archivedAt !== undefined,
@@ -324,7 +324,7 @@ const keptTheRest: Assertion = {
     const text =
       "left the returned-to, the recent and its own chat in the inbox";
     const rows = await standing(KEPT);
-    const own = await ChatReads.session({
+    const own = await ChatReads.chatSession({
       chatId: ctx.chatId,
       sessionId: ctx.sessions[0]?.id ?? StoreId.newSessionId(),
     });

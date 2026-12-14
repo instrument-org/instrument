@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import {
   sidebarOpenAtom,
   sidebarWidthAtom,
@@ -73,7 +74,7 @@ import { GroupNameChip } from "./group-name-chip";
 import { GroupProjectMark } from "./group-project-mark";
 import { SidebarToggle } from "./inbox-toggle";
 import { pagePlacementAtom, sideKey } from "./page-placement";
-import { PaneTabs, type SplitMenuActions, stripKeyOf } from "./pane-tabs";
+import { PaneTabs, type SplitMenuActions } from "./pane-tabs";
 import { PaneTopContext } from "./pane-top";
 import { TabRowControl } from "./tab-location-row";
 import {
@@ -210,7 +211,7 @@ export function GroupView({ group }: { group: string | undefined }) {
       const tab = arrival.settles
         ? undefined
         : selectedTabIn(store.get(windowTabsAtom), group);
-      washArrival(group, tab === undefined ? undefined : stripKeyOf(tab));
+      washArrival(group, tab === undefined ? undefined : tab.id);
     }
   }, [arrival, group, isActive, setArrival, store]);
   return (
@@ -1236,7 +1237,8 @@ const SideCard = memo(function SideCard({
       return (
         (holder !== null && holder !== card) ||
         layout.sides[otherSide]?.tabs.some(
-          (tab) => tab.kind === "page" && browserTargetOf(tab.id) === target,
+          (tab) =>
+            tab.kind === "page" && browserTargetOf(visitIdOf(tab)) === target,
         ) === true
       );
     }
@@ -1270,7 +1272,9 @@ const SideCard = memo(function SideCard({
   };
   const pageTakesKeyboard = useEffectEvent(takeKeyboard);
   const pagesKey = tabs
-    .flatMap((tab) => (tab.kind === "page" ? [browserTargetOf(tab.id)] : []))
+    .flatMap((tab) =>
+      tab.kind === "page" ? [browserTargetOf(visitIdOf(tab))] : [],
+    )
     .join(" ");
   useEffect(() => {
     const targets = new Set(pagesKey.split(" "));
@@ -1432,7 +1436,7 @@ const SideCard = memo(function SideCard({
       });
     },
     onTabPress: (key, event) => {
-      const tab = tabs.find((each) => stripKeyOf(each) === key);
+      const tab = tabs.find((each) => each.id === key);
       if (tab) {
         pressSideTab(event, { group, side: sideIndex, tab });
       }
@@ -1500,7 +1504,9 @@ const SideCard = memo(function SideCard({
         role: "region",
       })}
       {...(hasKeyboard ? { "data-keyboard": "" } : {})}
-      {...(isUp && up?.kind === "page" ? { "data-page-tab": up.id } : {})}
+      {...(isUp && up?.kind === "page"
+        ? { "data-page-tab": visitIdOf(up) }
+        : {})}
       data-tab-up={up?.id}
       ref={cardRef}
       onPointerDownCapture={(event) => {
@@ -1620,7 +1626,7 @@ const SideCard = memo(function SideCard({
                   !isTabUp && "invisible opacity-0 [content-visibility:hidden]",
                 )}
                 inert={!isTabUp}
-                key={tab.id}
+                key={visitIdOf(tab)}
                 // The screen whose hosted page a side's chords mean (`pageOfSide`).
                 {...(isTabUp ? { [SCREEN_UP]: "" } : {})}
               >

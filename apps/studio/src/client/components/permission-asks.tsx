@@ -5,7 +5,7 @@ import { FolderRow } from "@/client/components/folder-row";
 import { useICloudFolderName } from "@/client/components/window/computer-volumes";
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { isInside, segmentsOf } from "@/client/components/window/host-path";
-import { agentNamedTab } from "@/client/components/window/hosted-page";
+import { tabNamed } from "@/client/components/window/tab-model";
 import { toast } from "@/client/lib/toast";
 import {
   adminOutcome,
@@ -1045,7 +1045,7 @@ function PageWaitCard({
     asker?.title ||
     `Waiting for you on ${hostOf(ask.page?.url) || "this page"}`;
   // The ask names the tab by the id agents name it by.
-  const tab = agentNamedTab(windowTabs.allTabs, ask.target);
+  const tab = tabNamed(windowTabs.allTabs, ask.target);
   const appWindow = useContext(WindowContext);
   const showPage = () => {
     const id = tab?.id ?? ask.target;

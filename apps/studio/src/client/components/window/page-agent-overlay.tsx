@@ -26,7 +26,6 @@ import { type WindowTab } from "@/client/atoms/window";
 import { pageIdOfTab } from "./hosted-page";
 import { OverPage } from "./over-page";
 import { usePageWait } from "./page-wait";
-import { agentIdOf } from "./tab-history";
 import { useWindowTabs } from "./window-tabs";
 
 /**
@@ -95,7 +94,7 @@ export function PageAgentOverlay({
   askingChat: ChatId | undefined;
   /** Whether the page's side has the keyboard: the person is in the page, where the waiting glow steps aside. */
   hasKeyboard: boolean;
-  /** The tab up: a page tab, or a file tab whose viewer draws its page (`pageIdOfTab`). Agents name it by its agent id. */
+  /** The tab up: a page tab, or a file tab whose viewer draws its page (`pageIdOfTab`). Agents name it by its id. */
   tab: WindowTab;
 }) {
   const { allTabs } = useWindowTabs();
@@ -104,7 +103,7 @@ export function PageAgentOverlay({
   // The chat whose running turn used the page, which Take over stops.
   const activity = useTargetsAgentActivity(target ? [target] : []);
   const usingChat = target === undefined ? undefined : activity.get(target);
-  const tabId = agentIdOf(tab);
+  const tabId = tab.id;
   const isWaiting = usePageWait(askingChat ?? usingChat, tabId) !== undefined;
   // A file tab's page is drawn inside its screen.
   const waitsForPage = tab.kind !== "page";

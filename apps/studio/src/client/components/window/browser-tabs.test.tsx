@@ -101,7 +101,9 @@ it("keeps the tab's forward steps when another page attaches before a step back 
       groups: {},
       tabs: [
         {
-          future: [{ href: "/settings/general", id: "ahead", kind: "screen" }],
+          future: [
+            { href: "/settings/general", kind: "screen", visitId: "ahead" },
+          ],
           group: GROUP,
           id: PAGE,
           kind: "page",

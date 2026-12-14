@@ -160,7 +160,7 @@ describe("a new chat tab opened", () => {
 });
 
 describe("the tab groups kept on this computer", () => {
-  /** A group of two sides as `tab-groups.v3` keeps it, the keyboard on the right. */
+  /** A group of two sides as `tab-groups.v4` keeps it, the keyboard on the right. */
   const MEMBER = {
     focused: 1,
     pinned: true,
@@ -192,7 +192,7 @@ describe("the tab groups kept on this computer", () => {
                 active: "tab_9",
                 tabs: [{ group: "group_b", id: "tab_9", kind: "page" }],
               },
-              "tab-groups.v3/group_a": MEMBER,
+              "tab-groups.v4/group_a": MEMBER,
             },
           },
           askTabs,
@@ -255,7 +255,7 @@ describe("the tab groups kept on this computer", () => {
         keptState: {
           initial: {
             groups: {
-              "tab-groups.v3/group_a": {
+              "tab-groups.v4/group_a": {
                 focused: 2,
                 sides: [
                   { tabs: [{ id: "tab_1", kind: "page" }], up: "tab_1" },

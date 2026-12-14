@@ -1,3 +1,4 @@
+import { visitIdOf } from "../components/window/tab-history";
 import { openLogin } from "@/client/atoms/login-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { resetStudioModals } from "@/client/atoms/studio-modal";
@@ -239,7 +240,7 @@ export function initStudioDrive() {
     }
     for (const tab of layout?.sides.flatMap((side) => side.tabs) ?? []) {
       if (tab.kind === "page" && up.includes(tab.id)) {
-        const stage = getGuest(browserTargetOf(tab.id))?.loadStage();
+        const stage = getGuest(browserTargetOf(visitIdOf(tab)))?.loadStage();
         // A page still fetching after it can be read is left to itself.
         if (stage === "waiting" || stage === "committed") {
           doing.push(`a page loading (${tab.url ?? tab.openedUrl ?? ""})`);

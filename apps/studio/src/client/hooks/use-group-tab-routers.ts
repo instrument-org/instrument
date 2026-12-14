@@ -1,3 +1,4 @@
+import { visitIdOf } from "@/client/components/window/tab-history";
 import { type WindowTab } from "@/client/atoms/window";
 import { sameHref } from "@/client/components/window/window-href";
 import {
@@ -15,15 +16,19 @@ import { useEffect } from "react";
 /** What each router stopped listening with, by tab id. */
 const unsubscribes = new Map<string, () => void>();
 
+/** The visit each tab's router was made for, by tab id. */
+const routerVisits = new Map<string, string>();
+
 /**
  * Backs every screen tab of the window's groups with a router of its own,
  * made from where the tab stands and the history it keeps, and tells the tab
  * each time its router moves, so the tab comes back after a launch where it
  * stood. A tab moved some other way (sent to another address, replaced in
- * place) gets a router made afresh at its new place. Made during render, as
- * the window's own tabs' routers are, so a tab is drawn with its router the
- * first time; a closed tab's router, and what its screen kept
- * (`kept-by-tab.ts`), are let go once the change commits.
+ * place, stepped to another visit) gets a router made afresh at its new
+ * place. Made during render, as the window's own tabs' routers are, so a
+ * tab is drawn with its router the first time; a closed tab's router, and
+ * what its screen kept (`kept-by-tab.ts`), are let go once the change
+ * commits.
  */
 export function useGroupTabRouters(
   tabs: WindowTab[],
@@ -34,9 +39,14 @@ export function useGroupTabRouters(
       continue;
     }
     const existing = getGroupTabRouter(tab.id);
-    if (existing && sameHref(existing.history.location.href, tab.href)) {
+    if (
+      existing &&
+      routerVisits.get(tab.id) === visitIdOf(tab) &&
+      sameHref(existing.history.location.href, tab.href)
+    ) {
       continue;
     }
+    routerVisits.set(tab.id, visitIdOf(tab));
     unsubscribes.get(tab.id)?.();
     const router = createTabRouter({
       ...(tab.history ? { history: tab.history } : {}),
@@ -64,6 +74,7 @@ export function useGroupTabRouters(
         unsubscribes.get(id)?.();
         unsubscribes.delete(id);
         deleteGroupTabRouter(id);
+        routerVisits.delete(id);
         forgetTab(id);
       }
     }

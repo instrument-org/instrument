@@ -21,12 +21,12 @@ describe("keptTabIds", () => {
       activeByGroup: { "group:a": open },
       tabs: [
         {
-          future: [{ href: "/files", id: "screen-2", kind: "screen" }],
+          future: [{ href: "/files", kind: "screen", visitId: "screen-2" }],
           group: "group:a",
           id: open,
           kind: "page",
           openedAt: 0,
-          past: [{ id: visited, kind: "page", openedAt: 0 }],
+          past: [{ kind: "page", openedAt: 0, visitId: visited }],
         },
       ],
     });

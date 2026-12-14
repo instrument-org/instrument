@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -130,7 +131,7 @@ export function useExtensionSidePanelPages() {
   const windowTabs = useWindowTabs();
   const here = windowTabs.allTabs
     .filter((tab) => tab.kind === "page")
-    .map((tab) => browserTargetOf(tab.id));
+    .map((tab) => browserTargetOf(visitIdOf(tab)));
   const wanted = panels.flatMap((panel) => {
     const beside = here.find((targetId) =>
       panel.targetId === null

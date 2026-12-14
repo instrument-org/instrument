@@ -8,7 +8,6 @@ import { useMutation } from "@tanstack/react-query";
 
 import { usePageWait } from "./page-wait";
 import { PAGE_STRIP } from "./page-strip";
-import { agentIdOf } from "./tab-history";
 
 /**
  * The banner over a page a chat waits on the person in (`instrument window
@@ -26,7 +25,7 @@ export function PageWaitBanner({
   askingChat: ChatId | undefined;
   tab: WindowTab;
 }) {
-  const ask = usePageWait(askingChat, agentIdOf(tab));
+  const ask = usePageWait(askingChat, tab.id);
   const answer = useMutation(
     rpcClient.workspace.permissions.answer.mutationOptions({
       onError: (error) => {

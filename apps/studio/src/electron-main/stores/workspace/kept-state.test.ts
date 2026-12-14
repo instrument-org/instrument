@@ -36,7 +36,7 @@ const read = (file: string): unknown =>
 
 it("writes each key to its file on flush, and reads them back in a new store", () => {
   const store = createKeptStateStore(() => dir);
-  store.set("layout", "app-tabs.v2", { tabs: [] });
+  store.set("layout", "app-tabs.v3", { tabs: [] });
   store.set("view", "zoom.v1", 1.25);
   expect(fs.readdirSync(dir)).toEqual([]);
 
@@ -51,7 +51,7 @@ it("writes each key to its file on flush, and reads them back in a new store", (
   expect(read("view.json")).toEqual({ "zoom.v1": 1.25 });
   expect(createKeptStateStore(() => dir).snapshot()).toEqual({
     groups: {},
-    layout: { "app-tabs.v2": { tabs: [] } },
+    layout: { "app-tabs.v3": { tabs: [] } },
     view: { "zoom.v1": 1.25 },
   });
 });
@@ -59,7 +59,7 @@ it("writes each key to its file on flush, and reads them back in a new store", (
 it("leaves a file it could not read as it is", () => {
   fs.writeFileSync(
     path.join(dir, "layout.json"),
-    JSON.stringify({ "app-tabs.v2": { tabs: ["kept"] } }),
+    JSON.stringify({ "app-tabs.v3": { tabs: ["kept"] } }),
   );
   const readFileSync = fs.readFileSync;
   const held = vi.spyOn(fs, "readFileSync").mockImplementation((...args) => {
@@ -74,7 +74,7 @@ it("leaves a file it could not read as it is", () => {
   store.flush();
   held.mockRestore();
 
-  expect(read("layout.json")).toEqual({ "app-tabs.v2": { tabs: ["kept"] } });
+  expect(read("layout.json")).toEqual({ "app-tabs.v3": { tabs: ["kept"] } });
   expect(read("view.json")).toEqual({ "zoom.v1": 1.25 });
 });
 
@@ -83,7 +83,7 @@ it("writes each file into the folder named for it, making the folder", () => {
   const laidOut = path.join(dir, "laid-out");
   const dirOf = (file: string) => (file === "layout" ? left : laidOut);
   const store = createKeptStateStore(dirOf);
-  store.set("layout", "app-tabs.v2", { tabs: [] });
+  store.set("layout", "app-tabs.v3", { tabs: [] });
   store.set("view", "zoom.v1", 1.25);
 
   store.flush();
@@ -91,14 +91,14 @@ it("writes each file into the folder named for it, making the folder", () => {
   expect(fs.readdirSync(left)).toEqual(["layout.json"]);
   expect(fs.readdirSync(laidOut)).toEqual(["view.json"]);
   expect(createKeptStateStore(dirOf).snapshot()).toMatchObject({
-    layout: { "app-tabs.v2": { tabs: [] } },
+    layout: { "app-tabs.v3": { tabs: [] } },
     view: { "zoom.v1": 1.25 },
   });
 });
 
 it("rewrites only the files that changed", () => {
   const store = createKeptStateStore(() => dir);
-  store.set("layout", "app-tabs.v2", { tabs: [] });
+  store.set("layout", "app-tabs.v3", { tabs: [] });
   store.flush();
   store.set("view", "zoom.v1", 2);
   store.flush();
@@ -254,7 +254,7 @@ it("writes where a folder went in what each window keeps for itself too", () => 
   fs.mkdirSync(windows);
   fs.writeFileSync(
     path.join(windows, "w1.json"),
-    JSON.stringify({ "app-tabs.v2": { pathname: "/files?root=/old/a" } }),
+    JSON.stringify({ "app-tabs.v3": { pathname: "/files?root=/old/a" } }),
   );
 
   const done = rewriteFolderAddresses(dir, (hostPath) =>
@@ -263,14 +263,14 @@ it("writes where a folder went in what each window keeps for itself too", () => 
 
   expect(done).toHaveLength(1);
   expect(read("windows/w1.json")).toEqual({
-    "app-tabs.v2": { pathname: "/files?root=%2Fnew%2Fa" },
+    "app-tabs.v3": { pathname: "/files?root=%2Fnew%2Fa" },
   });
 });
 
 it("writes nothing it was told to drop, for a file about to be removed", () => {
   vi.useFakeTimers();
   const store = createKeptStateStore(() => dir);
-  store.set("layout", "app-tabs.v2", { tabs: [] });
+  store.set("layout", "app-tabs.v3", { tabs: [] });
   store.discard();
   vi.runAllTimers();
   vi.useRealTimers();
@@ -302,12 +302,57 @@ it("finds the chat that opened a file's tab by its page's id", async () => {
   fs.writeFileSync(
     path.join(dir, "windows/open.json"),
     JSON.stringify({
-      "tab-group-list.v2": ["group:a"],
-      "tab-groups.v3/page:file-tab": {
+      "tab-group-list.v3": ["group:a"],
+      "tab-groups.v4/page:file-tab": {
         focused: 0,
-        sides: [{ tabs: [{ id: "file-page", kind: "page" }] }],
+        sides: [
+          { tabs: [{ id: "hosted", kind: "page", visitId: "file-page" }] },
+        ],
       },
     }),
+  );
+  fs.writeFileSync(
+    path.join(dir, "groups.json"),
+    JSON.stringify({
+      "tab-groups.v4/group:a": {
+        focused: 0,
+        sides: [
+          {
+            tabs: [
+              {
+                id: "file-tab",
+                kind: "screen",
+                openedBy: "chat-a",
+                visitId: "file-screen",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  const { keptOpenerOfTab } = await launch();
+  expect(keptOpenerOfTab("file-tab")).toBe("chat-a");
+  expect(keptOpenerOfTab("file-screen")).toBe("chat-a");
+  expect(keptOpenerOfTab("file-page")).toBe("chat-a");
+  expect(keptOpenerOfTab("someone-elses")).toBeUndefined();
+});
+
+// An earlier build kept a page that became its file's tab under the file
+// screen's id, with the id agents held as `agentId`, and the page the tab
+// draws in a group named for that screen in the window's own file.
+it("moves the tabs an earlier build kept to the ids agents held, once, at launch", async () => {
+  fs.mkdirSync(path.join(dir, "windows"));
+  const windowBefore = {
+    "tab-group-list.v2": ["group:a"],
+    "tab-groups.v3/page:file-screen": {
+      focused: 0,
+      sides: [{ tabs: [{ id: "file-page", kind: "page" }], up: "file-page" }],
+    },
+  };
+  fs.writeFileSync(
+    path.join(dir, "windows/open.json"),
+    JSON.stringify(windowBefore),
   );
   fs.writeFileSync(
     path.join(dir, "groups.json"),
@@ -319,20 +364,42 @@ it("finds the chat that opened a file's tab by its page's id", async () => {
             tabs: [
               {
                 agentId: "file-page",
-                id: "file-tab",
+                href: "/files?file=%2Freport.html",
+                id: "file-screen",
                 kind: "screen",
                 openedBy: "chat-a",
               },
             ],
+            up: "file-screen",
           },
         ],
       },
     }),
   );
-  const { keptOpenerOfTab } = await launch();
-  expect(keptOpenerOfTab("file-tab")).toBe("chat-a");
+  const { getKeptState, getWindowKeptState, keptOpenerOfTab } = await launch();
+  expect(getKeptState("groups", "tab-groups.v4/group:a")).toMatchObject({
+    sides: [
+      {
+        tabs: [{ id: "file-page", visitId: "file-screen" }],
+        up: "file-page",
+      },
+    ],
+  });
+  expect(getWindowKeptState("open", "tab-group-list.v3")).toEqual(["group:a"]);
+  expect(
+    getWindowKeptState("open", "tab-groups.v4/page:file-page"),
+  ).toMatchObject({
+    sides: [
+      {
+        tabs: [{ id: "file-screen", visitId: "file-page" }],
+        up: "file-screen",
+      },
+    ],
+  });
   expect(keptOpenerOfTab("file-page")).toBe("chat-a");
-  expect(keptOpenerOfTab("someone-elses")).toBeUndefined();
+  expect(keptOpenerOfTab("file-screen")).toBe("chat-a");
+  // The keys an older build reads are left as they were.
+  expect(getWindowKeptState("open", "tab-group-list.v2")).toEqual(["group:a"]);
 });
 
 describe("whether a window's sidebar is out", () => {
@@ -393,48 +460,48 @@ describe("a tab group's lifetime", () => {
     fs.mkdirSync(path.join(dir, "windows"));
     fs.writeFileSync(
       path.join(dir, "windows/open.json"),
-      JSON.stringify({ "tab-group-list.v2": ["group:a", "group:empty"] }),
+      JSON.stringify({ "tab-group-list.v3": ["group:a", "group:empty"] }),
     );
     fs.writeFileSync(
       path.join(dir, "windows/closed.json"),
-      JSON.stringify({ "tab-group-list.v2": ["group:b"] }),
+      JSON.stringify({ "tab-group-list.v3": ["group:b"] }),
     );
     fs.writeFileSync(
       path.join(dir, "groups.json"),
       JSON.stringify({
-        "tab-groups.v3/-": member(["t0"]),
-        "tab-groups.v3/group:a": member(["t1"]),
-        "tab-groups.v3/group:b": member(["t2"]),
-        "tab-groups.v3/group:empty": { ...member([]), pinned: true },
-        "tab-groups.v3/group:gone": member(["t3"]),
-        "tab-groups.v3/site:s": member(["t4"]),
+        "tab-groups.v4/-": member(["t0"]),
+        "tab-groups.v4/group:a": member(["t1"]),
+        "tab-groups.v4/group:b": member(["t2"]),
+        "tab-groups.v4/group:empty": { ...member([]), pinned: true },
+        "tab-groups.v4/group:gone": member(["t3"]),
+        "tab-groups.v4/site:s": member(["t4"]),
       }),
     );
   });
 
   it("starts a launch with only the groups some window lists, and that have tabs", async () => {
     const { getKeptState } = await launch();
-    expect(getKeptState("groups", "tab-groups.v3/group:gone")).toBeUndefined();
-    expect(getKeptState("groups", "tab-groups.v3/group:empty")).toBeUndefined();
-    expect(getKeptState("groups", "tab-groups.v3/site:s")).toBeUndefined();
+    expect(getKeptState("groups", "tab-groups.v4/group:gone")).toBeUndefined();
+    expect(getKeptState("groups", "tab-groups.v4/group:empty")).toBeUndefined();
+    expect(getKeptState("groups", "tab-groups.v4/site:s")).toBeUndefined();
     for (const kept of ["-", "group:a", "group:b"]) {
-      expect(getKeptState("groups", `tab-groups.v3/${kept}`)).toBeDefined();
+      expect(getKeptState("groups", `tab-groups.v4/${kept}`)).toBeDefined();
     }
   });
 
   it("ends with the window that last listed it, once that window is forgotten", async () => {
     const { forgetWindowKeptState, getKeptState } = await launch();
     forgetWindowKeptState("closed");
-    expect(getKeptState("groups", "tab-groups.v3/group:b")).toBeUndefined();
-    expect(getKeptState("groups", "tab-groups.v3/group:a")).toBeDefined();
+    expect(getKeptState("groups", "tab-groups.v4/group:b")).toBeUndefined();
+    expect(getKeptState("groups", "tab-groups.v4/group:a")).toBeDefined();
   });
 
   it("stays while a window just opened on it lists it, before it loads", async () => {
     const { forgetWindowKeptState, getKeptState, setWindowKeptState } =
       await launch();
-    setWindowKeptState("new", "tab-group-list.v2", ["group:b"]);
+    setWindowKeptState("new", "tab-group-list.v3", ["group:b"]);
     forgetWindowKeptState("closed");
-    expect(getKeptState("groups", "tab-groups.v3/group:b")).toBeDefined();
+    expect(getKeptState("groups", "tab-groups.v4/group:b")).toBeDefined();
   });
 
   it("stays while carried whole to a window that has yet to take it, after the window it left is forgotten", async () => {
@@ -442,7 +509,7 @@ describe("a tab group's lifetime", () => {
       await launch();
     // Read once first: the launch's sweep of groups no window lists tells
     // the windows too.
-    getKeptState("groups", "tab-groups.v3/group:a");
+    getKeptState("groups", "tab-groups.v4/group:a");
     const { publisher } = await import("@/electron-main/rpc/publisher");
     const publish = vi.spyOn(publisher, "publish");
     const contents = { isDestroyed: () => false, send: vi.fn() };
@@ -451,32 +518,10 @@ describe("a tab group's lifetime", () => {
     // change to a window's list.
     expect(publish).toHaveBeenCalledWith("window.tab-groups-changed", null);
     forgetWindowKeptState("open");
-    expect(getKeptState("groups", "tab-groups.v3/group:a")).toBeDefined();
+    expect(getKeptState("groups", "tab-groups.v4/group:a")).toBeDefined();
     expect(contents.send).toHaveBeenCalledWith("kept-state:tabs-changed", {
-      changes: [["window", "tab-group-list.v2", ["group:a"]]],
+      changes: [["window", "tab-group-list.v3", ["group:a"]]],
     });
-  });
-
-  it("finds a group's only tab by its strip key, which back or forward leaves apart from its id", async () => {
-    fs.writeFileSync(
-      path.join(dir, "windows/open.json"),
-      JSON.stringify({ "tab-group-list.v2": ["group:c"] }),
-    );
-    fs.writeFileSync(
-      path.join(dir, "groups.json"),
-      JSON.stringify({
-        "tab-groups.v3/group:c": {
-          focused: 0,
-          sides: [{ tabs: [{ id: "t6", kind: "page", stripKey: "t5" }] }],
-        },
-      }),
-    );
-    const { forgetWindowKeptState, getKeptState, listCarriedGroup } =
-      await launch();
-    const contents = { isDestroyed: () => false, send: vi.fn() };
-    listCarriedGroup("slow", contents as unknown as Electron.WebContents, "t5");
-    forgetWindowKeptState("open");
-    expect(getKeptState("groups", "tab-groups.v3/group:c")).toBeDefined();
   });
 
   it("comes off a closed window's list once an open window lists it", async () => {
@@ -505,18 +550,18 @@ describe("a tab group's lifetime", () => {
     handlers.get("kept-state:set")?.(
       { sender: { id: 1 } },
       "window",
-      "tab-group-list.v2",
+      "tab-group-list.v3",
       ["group:a", "group:b", "group:c"],
     );
-    expect(getWindowKeptState("closed", "tab-group-list.v2")).toEqual([
+    expect(getWindowKeptState("closed", "tab-group-list.v3")).toEqual([
       "group:b",
     ]);
-    changeWindowKept("open", "tab-group-list.v2", {
+    changeWindowKept("open", "tab-group-list.v3", {
       arg: { group: "group:b", place: { after: "group:a" } },
       op: "listGroup",
     });
-    expect(getWindowKeptState("closed", "tab-group-list.v2")).toEqual([]);
-    expect(getWindowKeptState("open", "tab-group-list.v2")).toEqual([
+    expect(getWindowKeptState("closed", "tab-group-list.v3")).toEqual([]);
+    expect(getWindowKeptState("open", "tab-group-list.v3")).toEqual([
       "group:a",
       "group:b",
       "group:empty",
@@ -587,14 +632,14 @@ describe("writing a beat later", () => {
 it("keeps every tab group while a window's file cannot be read", async () => {
   fs.mkdirSync(path.join(dir, "windows"));
   const held = path.join(dir, "windows", "held.json");
-  fs.writeFileSync(held, JSON.stringify({ "tab-group-list.v2": ["group:a"] }));
+  fs.writeFileSync(held, JSON.stringify({ "tab-group-list.v3": ["group:a"] }));
   const group = {
     focused: 0,
     sides: [{ tabs: [{ id: "t1", kind: "page" }] }],
   };
   fs.writeFileSync(
     path.join(dir, "groups.json"),
-    JSON.stringify({ "tab-groups.v3/group:a": group }),
+    JSON.stringify({ "tab-groups.v4/group:a": group }),
   );
   vi.resetModules();
   // This test's folder: a write an earlier test left waiting lands in its own.
@@ -615,14 +660,14 @@ it("keeps every tab group while a window's file cannot be read", async () => {
   });
   try {
     const kept = await import("./kept-state");
-    expect(kept.getKeptState("groups", "tab-groups.v3/group:a")).toEqual(group);
+    expect(kept.getKeptState("groups", "tab-groups.v4/group:a")).toEqual(group);
     kept.flushKeptState();
   } finally {
     busy.mockRestore();
     vi.doUnmock("@/electron-main/lib/get-workspace-folder");
     vi.doUnmock("electron");
   }
-  expect(read("groups.json")).toEqual({ "tab-groups.v3/group:a": group });
+  expect(read("groups.json")).toEqual({ "tab-groups.v4/group:a": group });
 });
 
 describe("an agent's close on the closed list", () => {
@@ -648,8 +693,8 @@ describe("an agent's close on the closed list", () => {
     fs.writeFileSync(
       path.join(dir, "windows/open.json"),
       JSON.stringify({
-        "app-tabs.v2": fresh,
-        "tab-group-list.v2": ["group:a"],
+        "app-tabs.v3": fresh,
+        "tab-group-list.v3": ["group:a"],
       }),
     );
     // This test's folder: a write an earlier test left waiting lands in its own.
@@ -757,12 +802,12 @@ describe("an agent's close on the closed list", () => {
     );
     putOnClosedList("group:z", add ?? ((model) => model));
     expect(closedIds(getWindowKeptState("open", APP_TABS_KEY))).toEqual([]);
-    expect(getKeptState("layout", "closes-waiting.v1")).toHaveLength(1);
+    expect(getKeptState("layout", "closes-waiting.v2")).toHaveLength(1);
 
     nameAppWindow(2, "next");
     const load = { returnValue: undefined as unknown, sender: { id: 2 } };
     handlers.get("kept-state:load")?.(load);
-    expect(getKeptState("layout", "closes-waiting.v1")).toBeUndefined();
+    expect(getKeptState("layout", "closes-waiting.v2")).toBeUndefined();
     // The window loads it with its tabs, and Undo has it to bring back.
     const loaded = z
       .object({ window: z.object({ [APP_TABS_KEY]: TabsModelSchema }) })
@@ -793,6 +838,6 @@ describe("an agent's close on the closed list", () => {
     nameAppWindow(2, "spare");
     noteSpareAppWindow("spare", true);
     handlers.get("kept-state:load")?.({ sender: { id: 2 } });
-    expect(getKeptState("layout", "closes-waiting.v1")).toHaveLength(1);
+    expect(getKeptState("layout", "closes-waiting.v2")).toHaveLength(1);
   });
 });

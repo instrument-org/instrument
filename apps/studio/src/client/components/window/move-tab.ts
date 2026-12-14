@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { hostGroupOf } from "@/shared/kept-state";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getRouterHistory } from "@/client/lib/tab-router-history";
@@ -43,7 +44,7 @@ function tabStanding(id: TabId): TabStanding | undefined {
   const pagesOf = (ofGroup: string) =>
     allTabs.flatMap((each) =>
       each.group === ofGroup && each.kind === "page"
-        ? [browserTargetOf(each.id)]
+        ? [browserTargetOf(visitIdOf(each))]
         : [],
     );
   const neighbor = neighborAt(

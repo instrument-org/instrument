@@ -16,7 +16,6 @@ import { tabInView } from "./draft-context";
 import { computerTabOf, filesLocationOf, reachablePath } from "./file-tabs";
 import { segmentsOf } from "./host-path";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
-import { agentIdOf } from "./tab-history";
 import { tabTitle } from "./tab-title";
 import { chatOfTab, draftOfTab, isFreshTab, isNewChatTab } from "./tab-model";
 import { type TabSurface } from "./tab-surface";
@@ -93,12 +92,12 @@ export function contextReaders({
     listed.map((tab) => {
       const title = tabTitle(tab, names);
       if (tab.kind !== "page") {
-        return { at: tab.href, id: agentIdOf(tab), title };
+        return { at: tab.href, id: tab.id, title };
       }
       const filePath = hostPathOfFileUrl(tab.url);
       return {
         at: filePath ?? tab.url ?? "about:blank",
-        id: agentIdOf(tab),
+        id: tab.id,
         title,
       };
     });
@@ -167,9 +166,9 @@ export function contextReaders({
             return {
               ...words,
               ...(owned
-                ? { tab: agentIdOf(tab) }
+                ? { tab: tab.id }
                 : tab.group === undefined
-                  ? { tab: agentIdOf(tab), theirs: true }
+                  ? { tab: tab.id, theirs: true }
                   : {}),
               ...(ownTabs.length > 0 ? { tabs: ownTabs } : {}),
             };

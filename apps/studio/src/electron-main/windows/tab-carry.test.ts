@@ -175,7 +175,7 @@ vi.mock("@/electron-main/windows/app-window", () => ({
   getAppWindows: () => state.appWindows,
   hostedPagesOf: (id: string) => [`hosted-in-${id}`],
   keptTabsOf: (id: string) =>
-    state.kept.get(id)?.get("app-tabs.v2") ?? {
+    state.kept.get(id)?.get("app-tabs.v3") ?? {
       recentlyClosed: [],
       selectedId: null,
       tabs: [],
@@ -198,7 +198,7 @@ vi.mock("@/electron-main/windows/app-window", () => ({
       return false;
     }
     state.sent.push({ id, index, tab });
-    state.kept.get(id)?.set("app-tabs.v2", {
+    state.kept.get(id)?.set("app-tabs.v3", {
       recentlyClosed: [],
       selectedId: (tab as Tab).id,
       tabs: [tab],
@@ -257,7 +257,7 @@ function setUp({
       "from",
       new Map<string, unknown>([
         [
-          "app-tabs.v2",
+          "app-tabs.v3",
           { recentlyClosed: [], selectedId: "a", tabs: tabs.map(asTab) },
         ],
       ]),
@@ -266,7 +266,7 @@ function setUp({
       "other",
       new Map<string, unknown>([
         [
-          "app-tabs.v2",
+          "app-tabs.v3",
           { recentlyClosed: [], selectedId: "x", tabs: [asTab("x")] },
         ],
       ]),
@@ -350,7 +350,7 @@ const viewKindsOf = (id: number) =>
     .map(({ view }) => view.kind);
 const tabsOf = (id: string) =>
   (
-    state.kept.get(id)?.get("app-tabs.v2") as { tabs: Tab[] } | undefined
+    state.kept.get(id)?.get("app-tabs.v3") as { tabs: Tab[] } | undefined
   )?.tabs.map((tab) => tab.id);
 
 beforeEach(() => {
@@ -525,7 +525,7 @@ describe("a tab let go in the open", () => {
     moveTo(IN_THE_OPEN);
     await letGo();
 
-    expect(state.kept.get("spare")?.get("app-tabs.v2")).toMatchObject({
+    expect(state.kept.get("spare")?.get("app-tabs.v3")).toMatchObject({
       selectedId: "c",
       tabs: [asTab("b"), asTab("c")],
     });
@@ -714,7 +714,7 @@ describe("near another window's strip", () => {
     const end = await letGo();
 
     expect(end).toEqual({ kind: "takesStrip" });
-    expect(state.kept.get("from")?.get("app-tabs.v2")).toMatchObject({
+    expect(state.kept.get("from")?.get("app-tabs.v3")).toMatchObject({
       selectedId: "a",
       tabs: [asTab("a"), asTab("x")],
     });
@@ -1170,7 +1170,7 @@ describe("the release", () => {
 describe("the window left behind", () => {
   it("keeps up the tab it had up, when that is not the one that goes", async () => {
     setUp({ tabs: ["a", "b", "c"] });
-    state.kept.get("from")?.set("app-tabs.v2", {
+    state.kept.get("from")?.set("app-tabs.v3", {
       recentlyClosed: [],
       selectedId: "c",
       tabs: ["a", "b", "c"].map(asTab),
@@ -1179,14 +1179,14 @@ describe("the window left behind", () => {
     moveTo(IN_THE_OPEN);
     await letGo();
 
-    expect(state.kept.get("spare")?.get("app-tabs.v2")).toMatchObject({
+    expect(state.kept.get("spare")?.get("app-tabs.v3")).toMatchObject({
       selectedId: "c",
     });
   });
 });
 
 describe("a page drawn inside a screen of the tab", () => {
-  const HOSTED = "tab-groups.v3/page:b";
+  const HOSTED = "tab-groups.v4/page:b";
 
   it("keeps the window with the tab, once someone has used it", async () => {
     state.usedPages = new Set(["hosted"]);
@@ -1198,14 +1198,14 @@ describe("a page drawn inside a screen of the tab", () => {
 
   it("is its window's alone, so a window taking over its tabs draws its own", async () => {
     state.kept.get("from")?.set(HOSTED, { tabs: [] });
-    state.kept.get("other")?.set("tab-groups.v3/page:x", { tabs: [] });
+    state.kept.get("other")?.set("tab-groups.v4/page:x", { tabs: [] });
     press(withUsedPage());
     moveTo(OVER_STRIP);
     await letGo();
 
     expect(state.kept.get("spare")?.has(HOSTED)).toBe(false);
     expect(state.kept.get("from")?.get(HOSTED)).toEqual({ tabs: [] });
-    expect(state.kept.get("from")?.has("tab-groups.v3/page:x")).toBe(false);
+    expect(state.kept.get("from")?.has("tab-groups.v4/page:x")).toBe(false);
   });
 });
 

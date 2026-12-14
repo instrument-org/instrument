@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { type WindowTab } from "@/client/atoms/window";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
@@ -161,7 +162,8 @@ export function GroupItem({
     },
     [],
   );
-  const targetId = up.kind === "page" ? browserTargetOf(up.id) : undefined;
+  const targetId =
+    up.kind === "page" ? browserTargetOf(visitIdOf(up)) : undefined;
   // The chat that may wait on the person in the page: the one whose agent
   // opened it, else the chat up in its group.
   const chatId = up.openedBy ?? windowTabs.chatUpIn(group);
@@ -649,7 +651,7 @@ export function GroupItem({
           tab={up}
         />
       )}
-      <GroupTabContext key={up.id} value={groupTab}>
+      <GroupTabContext key={visitIdOf(up)} value={groupTab}>
         {/* A plain link no part of the screen answers is followed as the
             window's surface follows one, asked from this tab. */}
         <LinkSurface>

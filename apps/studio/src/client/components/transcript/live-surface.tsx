@@ -1,3 +1,4 @@
+import { visitIdOf } from "../window/tab-history";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -38,7 +39,7 @@ function LivePagePicture({ sessionId }: { sessionId: StoreId.Session }) {
     <PageShot
       key={newest.id}
       tab={newest}
-      targetId={browserTargetOf(newest.id)}
+      targetId={browserTargetOf(visitIdOf(newest))}
     />
   );
 }

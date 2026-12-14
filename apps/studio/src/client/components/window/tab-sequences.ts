@@ -11,10 +11,9 @@ import {
   withSideClosed,
   withTabClosed,
 } from "./closed-tabs";
-import { agentIdOf, historyOf } from "./tab-history";
+import { historyOf, visitIdOf } from "./tab-history";
 import {
   backToOpenerOf,
-  everyTabId,
   groupLayoutOf,
   isBlankNewTab,
   isChatTab,
@@ -25,7 +24,7 @@ import {
   reopenedTab,
 } from "./tab-model";
 import { joinTabGroups, splitTabGroups } from "./tab-members";
-import { openerKeyOf, prunedOpeners } from "./tab-openers";
+import { prunedOpeners } from "./tab-openers";
 import { applyTabCommand, type TabOp, type TabOpArgs } from "./tab-ops";
 
 /**
@@ -39,8 +38,6 @@ const CHAT_HREF = `/chats/${CHAT}`;
 
 /** The rules a sequence is checked against, by name. */
 export const RULES = {
-  agentId: "A tab keeps the id agents name it by through every change",
-  agentIdUnique: "No two tabs go by one id agents name them by",
   backThenForward: "Back then Forward leaves a tab where it was",
   behindMovesNothing: "Opening behind leaves what is up alone",
   bystanders: "An action in one group leaves the other groups alone",
@@ -48,6 +45,7 @@ export const RULES = {
   closeKeepsUp: "Closing a tab that is not up changes nothing up",
   dragCancel: "Canceling a drag puts back what was up",
   frontComesUp: "What opens in front is up with the keyboard",
+  idUnique: "No two tabs go by one id",
   history: "A tab’s history says where the tab is",
   joinKeeps: "Joining two sides keeps every tab and what is up",
   kept: "Relaunching brings back the same layout",
@@ -154,11 +152,7 @@ export class Window {
   }
 
   private tag(tab: WindowTab) {
-    return (
-      this.tags.get(tab.id) ??
-      this.tags.get(openerKeyOf(tab)) ??
-      openerKeyOf(tab)
-    );
+    return this.tags.get(tab.id) ?? tab.id;
   }
 
   private listed(state: WindowTabs = this.state) {
@@ -234,11 +228,6 @@ export class Window {
   /** One action, checked. Answers what it broke. */
   do(action: Action): Violation[] {
     const before = this.see();
-    // By strip key, which a tab keeps whatever it turns into; only the
-    // tabs a strip lists, not the pages drawn inside them.
-    const agentIds = new Map(
-      this.listed().map((tab) => [openerKeyOf(tab), agentIdOf(tab)]),
-    );
     this.violations = [];
     let label: string | undefined;
     let touched: readonly string[] | "all" = "all";
@@ -257,21 +246,14 @@ export class Window {
     this.always();
     const named = new Map<string, WindowTab>();
     for (const tab of this.listed()) {
-      const other = named.get(agentIdOf(tab));
+      const other = named.get(tab.id);
       if (other !== undefined) {
         this.fail(
-          "agentIdUnique",
-          `${this.tag(tab)} and ${this.tag(other)} both go by ${agentIdOf(tab)}`,
+          "idUnique",
+          `${this.tag(tab)} and ${this.tag(other)} both go by ${tab.id}`,
         );
       }
-      named.set(agentIdOf(tab), tab);
-      const was = agentIds.get(openerKeyOf(tab));
-      if (was !== undefined && was !== agentIdOf(tab)) {
-        this.fail(
-          "agentId",
-          `${this.tag(tab)} went from ${was} to ${agentIdOf(tab)}`,
-        );
-      }
+      named.set(tab.id, tab);
     }
     if (touched !== "all") {
       for (const [group, seen] of Object.entries(before)) {
@@ -285,17 +267,25 @@ export class Window {
   }
 
   private always() {
-    const ids = this.state.tabs.flatMap((tab) => [
-      tab.id,
-      ...(tab.past ?? []).map((visit) => visit.id),
-      ...(tab.future ?? []).map((visit) => visit.id),
-    ]);
-    if (everyTabId(this.state).size !== ids.length) {
-      const twice = ids.filter((id, at) => ids.indexOf(id) !== at);
+    // Every tab's id, and every visit's, are each one's alone; a tab's
+    // first visit goes by the tab's own id, which the page a file tab draws
+    // goes on under once the tab shows the file.
+    const visitsOf = (tab: WindowTab) => [
+      visitIdOf(tab),
+      ...(tab.past ?? []).map((visit) => visit.visitId),
+      ...(tab.future ?? []).map((visit) => visit.visitId),
+    ];
+    const tabIds = this.state.tabs.map((tab) => tab.id);
+    const visitIds = this.state.tabs.flatMap(visitsOf);
+    const twice = [
+      ...tabIds.filter((id, at) => tabIds.indexOf(id) !== at),
+      ...visitIds.filter((id, at) => visitIds.indexOf(id) !== at),
+    ];
+    if (twice.length > 0) {
       this.fail("unique", `${twice.join(", ")} twice`);
     }
     for (const group of this.groups) {
-      const keys = tabsIn(this.state, group).map(openerKeyOf);
+      const keys = tabsIn(this.state, group).map((tab) => tab.id);
       if (new Set(keys).size !== keys.length) {
         this.fail("unique", `two tabs under one strip key in ${group}`);
       }
@@ -611,7 +601,7 @@ export class Window {
         const was = this.seeOne(group);
         const at = layout.sides.indexOf(side);
         const by = 1 + (action.by % (side.tabs.length - 1));
-        const keys = side.tabs.map(openerKeyOf);
+        const keys = side.tabs.map((tab) => tab.id);
         const turned = [...keys.slice(by), ...keys.slice(0, by)];
         const names = side.tabs.map((tab) => this.tag(tab));
         this.run(group, "reorderGroup", group, turned);
@@ -849,7 +839,8 @@ export class Window {
         const id = this.id("file");
         this.run(group, "pageBecomesFile", {
           file: { href: `/files?path=/tmp/${id}.html`, id },
-          hostGroup: `hosted:${id}`,
+          hostGroup: `hosted:${tab.id}`,
+          hosted: this.id("hosted"),
           left: { id: this.id("left"), url: "https://left.test/" },
           page: tab.id,
         });
@@ -1064,11 +1055,7 @@ export class Window {
     }
     this.closed = forgetClosed(this.closed, { id: entry.id });
     const reopening = reopeningOf(entry, {
-      again: (tab) => {
-        const id = this.id("again");
-        this.tags.set(id, this.tag(tab));
-        return reopenedTab(tab, id);
-      },
+      again: (tab) => reopenedTab(tab, this.id("again")),
       isOpen: (group) => this.groups.includes(group),
     });
     if (reopening?.kind === "side") {

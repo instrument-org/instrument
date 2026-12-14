@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { type WindowTab } from "@/client/atoms/window";
 import { useAddBookmark, useBookmarkActions } from "@/client/bookmarks/actions";
 import { addressOfTab } from "@/client/bookmarks/address";
@@ -93,7 +94,7 @@ export function useTabActionsFor(): (
               id: "reload",
               label: "Reload",
               run: () => {
-                getGuest(browserTargetOf(tab.id))?.reload();
+                getGuest(browserTargetOf(visitIdOf(tab)))?.reload();
               },
             },
             {
@@ -252,7 +253,7 @@ export function useFrontTabActions({
   if (pageUrl === undefined || pageUrl === "about:blank") {
     return undefined;
   }
-  const targetId = browserTargetOf(tab.id);
+  const targetId = browserTargetOf(visitIdOf(tab));
   return {
     actions: [
       ...own.filter((action) => action.id !== "reload"),

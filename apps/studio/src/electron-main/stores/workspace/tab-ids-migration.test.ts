@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { movedTabKeys } from "./tab-ids-migration";
+import { movedTabKeys, newTabIdsIn } from "./tab-ids-migration";
 
 /**
  * A group as an earlier build kept it: a page an agent opened that became
@@ -111,9 +111,46 @@ describe("moving the kept tabs to their own ids", () => {
       },
       "closes-waiting.v2": [movedClosed],
       "tab-group-list.v3": ["group_a"],
-      "tab-groups.v4/page:tab_file": {
+      "tab-groups.v4/page:tab_page": {
         focused: 0,
         sides: [{ tabs: [{ id: "tab_g", kind: "page", openedAt: 2 }] }],
+      },
+    });
+  });
+
+  // The page a file tab draws went on under the id agents held for the tab,
+  // which the tab takes; it is kept in the window's own file, apart from
+  // the tab's group.
+  it("gives a file tab's page the id the tab had, the tab taking the page's", () => {
+    const window = {
+      "tab-groups.v3/page:tab_file": {
+        focused: 0,
+        sides: [
+          {
+            tabs: [{ id: "tab_page", kind: "page", openedAt: 2 }],
+            up: "tab_page",
+          },
+        ],
+      },
+    };
+    const groups = { "tab-groups.v3/group_a": earlierGroup };
+    const newIds = new Map([...newTabIdsIn(groups), ...newTabIdsIn(window)]);
+    expect(movedTabKeys(window, newIds)).toEqual({
+      "tab-groups.v4/page:tab_page": {
+        focused: 0,
+        sides: [
+          {
+            tabs: [
+              {
+                id: "tab_file",
+                kind: "page",
+                openedAt: 2,
+                visitId: "tab_page",
+              },
+            ],
+            up: "tab_file",
+          },
+        ],
       },
     });
   });

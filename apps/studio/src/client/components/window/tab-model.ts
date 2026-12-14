@@ -1,5 +1,6 @@
 import {
   type BrowserTab,
+  type TabVisit,
   NEW_TAB_HREF,
   newTabHrefOf,
   type WindowTab,
@@ -18,10 +19,10 @@ import {
 } from "./closed-entry";
 import { computerTabOf } from "./file-tabs";
 import {
-  agentIdOf,
   historyOf,
   lifeOf,
   stepTabVisit,
+  visitIdOf,
   visitInTab,
   visitOf,
 } from "./tab-history";
@@ -33,7 +34,6 @@ import {
   nextUpAfter,
   NO_OPENERS,
   type Opening,
-  openerKeyOf,
   switchedTabs,
   type TabOpeners,
   withOpened,
@@ -569,13 +569,13 @@ export function backToOpenerOf(
   id: string,
 ): undefined | WindowTab {
   const tab = state.tabs.find((entry) => entry.id === id);
-  const source = tab && state.openers?.sources[openerKeyOf(tab)];
+  const source = tab && state.openers?.sources[tab.id];
   if (!source) {
     return undefined;
   }
   return sideWith(state, tab).tabs.find(
     (entry) =>
-      openerKeyOf(entry) === source.tab &&
+      entry.id === source.tab &&
       (entry.kind === "screen"
         ? showsSame(entry.href, source.at)
         : addressOfTab(entry) === source.at),
@@ -1018,7 +1018,7 @@ export function isBlankNewTab(tab: WindowTab): boolean {
  * Whether an agent's close puts these tabs on the closed list, which
  * Shift+Cmd+T and History bring back what the person lost from: unless every
  * one is an agent's own scratch, a tab an agent opened (`openedBy`) whose page
- * the person has not pressed in (`personPressed`, by tab id). A group with any
+ * the person has not pressed in (`personPressed`, by its guest's id). A group with any
  * tab of the person's goes on whole, so nothing of theirs is lost.
  */
 export function agentCloseKeeps(
@@ -1028,7 +1028,7 @@ export function agentCloseKeeps(
   return tabs.some(
     (tab) =>
       tab.openedBy === undefined ||
-      (tab.kind === "page" && personPressed(tab.id)),
+      (tab.kind === "page" && personPressed(visitIdOf(tab))),
   );
 }
 
@@ -1058,26 +1058,67 @@ export function isWorkedInTab(
   );
 }
 
-/** Whether a tab is the one an id names: its own, the one agents name it by, or one it had before it was reopened. */
-export function isTabNamed(tab: WindowTab, id: string): boolean {
-  return (
-    tab.id === id ||
-    agentIdOf(tab) === id ||
-    tab.reopenedFrom?.includes(id) === true
+/**
+ * The tab an id names, for an agent, a link or a record, among `tabs` (the
+ * window's, or a closed list's): the tab with that id; else the tab whose
+ * visit goes by it, the id an earlier build gave the tab while it showed
+ * that visit; else, for the id of a page drawn inside a file tab, that file
+ * tab; else a tab that had the id before an earlier build's reopen gave it
+ * another. Pages drawn inside tabs are never named themselves.
+ */
+export function tabNamed(
+  tabs: readonly WindowTab[],
+  id: string,
+): undefined | WindowTab {
+  const listed = tabs.filter(
+    (tab) => ownerOfHostGroup(tab.group) === undefined,
   );
+  const named =
+    listed.find((tab) => tab.id === id) ??
+    listed.find((tab) => visitIdOf(tab) === id);
+  if (named) {
+    return named;
+  }
+  const owner = ownerOfHostGroup(
+    tabs.find((tab) => tab.id === id || visitIdOf(tab) === id)?.group,
+  );
+  return owner === undefined
+    ? listed.find((tab) => tab.reopenedFrom?.includes(id) === true)
+    : listed.find((tab) => tab.id === owner);
 }
 
 /**
- * A closed tab as it comes back: under an id of its own, remembering the
- * ones it had, and still under the id agents named it by.
+ * Closed tabs as they come back among `open`: each under its own id, unless
+ * a tab open, or one before it, has that id (a tab on the closed list twice
+ * and reopened from both), which comes back under the id of its visit, the
+ * one the reopen gave it, with its own kept in `reopenedFrom`.
  */
-export function reopenedTab<T extends WindowTab>(tab: T, id: string): T {
-  return {
-    ...tab,
-    agentId: agentIdOf(tab),
-    id,
-    reopenedFrom: [...(tab.reopenedFrom ?? []), tab.id],
-  };
+function withFreeIds(
+  open: readonly WindowTab[],
+  closed: readonly WindowTab[],
+): WindowTab[] {
+  const taken = new Set(open.map((tab) => tab.id));
+  return closed.map((tab) => {
+    const { visitId: _visit, ...shown } = tab;
+    const free: WindowTab = taken.has(tab.id)
+      ? {
+          ...shown,
+          id: visitIdOf(tab),
+          reopenedFrom: [...(tab.reopenedFrom ?? []), tab.id],
+        }
+      : tab;
+    taken.add(free.id);
+    return free;
+  });
+}
+
+/**
+ * A closed tab as it comes back: under its own id, showing what it showed
+ * under a visit id of its own (`visitId`), since the guest it had went with
+ * the close.
+ */
+export function reopenedTab<T extends WindowTab>(tab: T, visitId: string): T {
+  return { ...tab, visitId };
 }
 
 /**
@@ -1454,7 +1495,7 @@ export function navigateScreen(
 
 /**
  * A tab goes to a screen: a screen tab walks there, a chat's included, and a
- * page becomes the screen, as a tab of its own (`newId`) with the page a
+ * page becomes the screen, a visit of its own (`newId`), with the page a
  * step back. What a chat's own contents open goes beside it instead
  * (`besidePlacementOf`), never through here.
  */
@@ -1467,7 +1508,7 @@ export function tabToScreen(
     ? replaceTab(
         state,
         id,
-        visitInTab(tab, { href, id: newId, kind: "screen" }),
+        visitInTab(tab, { href, kind: "screen", visitId: newId }),
       )
     : visitScreen(state, id, href);
 }
@@ -1555,18 +1596,22 @@ export function closeTab(
 }
 
 /**
- * A page whose first navigation became a download, so it has nothing to
- * show, handled as Chromium's `DownloadUIController` handles one. A tab that
+ * A page, by its guest's id, whose first navigation became a download, so
+ * it has nothing to show, handled as Chromium's `DownloadUIController` handles one. A tab that
  * showed something before goes back to it, and the page leaves its history.
  * One that showed nothing else closes when its group has another tab, and a
  * group's only tab stays. The close is not the person's, so it puts nothing
  * on the closed list.
  */
-export function pageBecameDownload(state: WindowTabs, id: string): WindowTabs {
-  const tab = state.tabs.find((entry) => entry.id === id);
+export function pageBecameDownload(
+  state: WindowTabs,
+  target: string,
+): WindowTabs {
+  const tab = state.tabs.find((entry) => visitIdOf(entry) === target);
   if (tab?.kind !== "page") {
     return state;
   }
+  const { id } = tab;
   if (tab.past?.length) {
     const back = stepTabVisit(tab, -1);
     return back
@@ -1578,19 +1623,23 @@ export function pageBecameDownload(state: WindowTabs, id: string): WindowTabs {
 }
 
 /**
- * A popup that closed itself, as a sign-in does once it's done: its tab closes, and the opener's tab comes up when the
+ * A popup that closed itself, by its guest's id and its opener's, as a sign-in does once it's done: its tab closes, and the opener's tab comes up when the
  * popup's was up, as a browser shows the opener again. The close is not the
  * person's, so it puts nothing on the closed list.
  */
 export function popupClosed(
   state: WindowTabs,
-  id: string,
-  opener: string,
+  target: string,
+  openerTarget: string,
 ): WindowTabs {
-  const tab = state.tabs.find((entry) => entry.id === id);
+  const tab = state.tabs.find((entry) => visitIdOf(entry) === target);
   if (!tab) {
     return state;
   }
+  const { id } = tab;
+  const opener = state.tabs.find(
+    (entry) => visitIdOf(entry) === openerTarget,
+  )?.id;
   const wasUp =
     tab.group !== undefined &&
     (state.activeByGroup[tab.group] === id ||
@@ -1598,7 +1647,11 @@ export function popupClosed(
   const isOpenerThere = state.tabs.some(
     (entry) => entry.id === opener && entry.group === tab.group,
   );
-  return closeTab(state, id, wasUp && isOpenerThere ? { up: opener } : {});
+  return closeTab(
+    state,
+    id,
+    wasUp && isOpenerThere && opener !== undefined ? { up: opener } : {},
+  );
 }
 
 /** A group gone with everything in it, what it keeps of its own with it. */
@@ -1707,7 +1760,7 @@ export function reorderGroup(
 ): WindowTabs {
   const own = tabsIn(state, group);
   const ordered = keys.flatMap((key) => {
-    const tab = own.find((entry) => (entry.stripKey ?? entry.id) === key);
+    const tab = own.find((entry) => entry.id === key);
     return tab ? [tab] : [];
   });
   const named = new Set(ordered);
@@ -1738,22 +1791,19 @@ export function pageTakesOver(
   if (!tab || page?.kind !== "page") {
     return state;
   }
-  const {
-    future: _future,
-    group: _group,
-    past: _past,
-    stripKey: _key,
-    ...visit
-  } = page;
-  // At the address the page went on to, which the page's own record may not
-  // have caught up with yet.
   const without = {
     ...state,
     tabs: state.tabs.filter((entry) => entry.id !== pageId),
   };
-  const next = visitInTab(tab, { ...visit, url });
+  // At the address the page went on to, which the page's own record may not
+  // have caught up with yet.
+  const shown = visitOf(page);
+  const next = visitInTab(
+    tab,
+    shown.kind === "page" ? { ...shown, url } : shown,
+  );
   // The same page going on, so the tab keeps the chat whose agent opened it.
-  const openedBy = tab.openedBy ?? visit.openedBy;
+  const openedBy = tab.openedBy ?? page.openedBy;
   return replaceTab(
     without,
     tabId,
@@ -1765,21 +1815,24 @@ export function pageTakesOver(
  * A page tab that went to a page's file on the computer becoming that file's
  * tab, the inverse of {@link pageTakesOver}: a file tab stands where the page
  * stood, in its place in the strip and its group, and the page, guest and
- * all, goes on as the page that tab draws, in `hostGroup`. What the page
- * showed before the file (`left`) is a step back in the tab's own history,
- * under an id of its own, as the file is behind a page that left it; the
- * guest's own history goes with neither.
+ * all, goes on as the page that tab draws, in `hostGroup`, under a tab id
+ * of its own (`hosted`). What the page showed before the file (`left`) is a
+ * step back in the tab's own history, under a visit id of its own, as the
+ * file is behind a page that left it; the guest's own history goes with
+ * neither. The tab keeps its id, and the file is a visit of it (`file.id`).
  */
 export function pageBecomesFile(
   state: WindowTabs,
   {
     file,
     hostGroup,
+    hosted,
     left,
     page: pageId,
   }: {
     file: { href: string; id: string };
     hostGroup: string;
+    hosted: string;
     left?: { id: string; title?: string; url: string };
     page: string;
   },
@@ -1788,49 +1841,45 @@ export function pageBecomesFile(
   if (page?.kind !== "page" || page.group === undefined) {
     return state;
   }
-  const {
-    agentId: _agentId,
-    future: _future,
-    past,
-    stripKey,
-    ...hosted
-  } = page;
-  const { favicon: _favicon, title: _title, ...shown } = hosted;
-  const behind = [
-    ...(past ?? []),
+  const behind: TabVisit[] = [
+    ...(page.past ?? []),
     ...(left === undefined
       ? []
       : [
-          visitOf({
-            ...shown,
-            id: left.id,
-            url: left.url,
+          {
+            kind: "page" as const,
+            openedAt: page.openedAt,
+            ...(page.openedUrl === undefined
+              ? {}
+              : { openedUrl: page.openedUrl }),
             ...(left.title === undefined ? {} : { title: left.title }),
-          }),
+            url: left.url,
+            visitId: left.id,
+          },
         ]),
   ];
-  // The same tab going on, with everything it was, under the id agents
-  // already know it by.
+  // The same tab going on, with everything it was.
   const replaced = replaceTab(state, pageId, {
     ...lifeOf(page),
     href: file.href,
-    id: file.id,
     kind: "screen",
-    agentId: agentIdOf(page),
     ...(behind.length === 0 ? {} : { past: behind }),
-    stripKey: stripKey ?? page.id,
+    visitId: file.id,
   });
-  return {
-    ...replaced,
-    tabs: [...replaced.tabs, { ...hosted, group: hostGroup }],
+  // The same page going on, so it keeps the chat whose agent opened it.
+  const drawn: WindowTab = {
+    ...visitOf(page),
+    group: hostGroup,
+    id: hosted,
+    ...(page.openedBy === undefined ? {} : { openedBy: page.openedBy }),
   };
+  return { ...replaced, tabs: [...replaced.tabs, drawn] };
 }
 
 /**
- * A new page tab. In a tab's place, it takes that tab's place in the strip
- * and under its strip key, so the strip sees one tab changing rather than one
- * leaving and another arriving, and it is what that group has up; back from
- * it returns to that tab, a chat's included. Otherwise it joins the group at the end, or right after the
+ * A new page tab. In a tab's place, it is a visit of that tab, which keeps
+ * its place in the strip and its id, and it is what that group has up; back
+ * from it returns to what the tab showed, a chat's included. Otherwise it joins the group at the end, or right after the
  * tab named, up when asked, with nothing behind it, as a browser's tab
  * opened from a link starts.
  */
@@ -1856,7 +1905,9 @@ export function openPage(
   },
 ): WindowTabs {
   if (replacing) {
-    const tab = visitInTab(replacing, { ...page, kind: "page" });
+    // The tab goes on under its own id, showing the page under the page's.
+    const { id: visitId, ...shown } = page;
+    const tab = visitInTab(replacing, { ...shown, kind: "page", visitId });
     // In its place, up where it was up on either side.
     const replaced = state.tabs.some((entry) => entry.id === replacing.id)
       ? replaceTab(state, replacing.id, tab)
@@ -1865,7 +1916,7 @@ export function openPage(
     // tab it replaced was asked to go somewhere.
     return replacing.group === undefined
       ? replaced
-      : selectTab(replaced, page.id);
+      : selectTab(replaced, replacing.id);
   }
   const tab: WindowTab = { ...page, group, kind: "page" };
   if (group === undefined) {
@@ -1977,9 +2028,13 @@ export function pageNavigated(
 export function restoreGroup(
   state: WindowTabs,
   group: string,
-  tabs: WindowTab[],
+  closed: WindowTab[],
   ups?: { active: number; beside?: number },
 ): WindowTabs {
+  const tabs = withFreeIds(
+    state.tabs.filter((tab) => tab.group !== group),
+    closed,
+  );
   const restored = {
     ...state,
     tabs: [...state.tabs.filter((tab) => tab.group !== group), ...tabs],
@@ -2009,9 +2064,10 @@ export function reopenTab(
   {
     index,
     select = true,
-    tab,
+    tab: closed,
   }: { index: number; select?: boolean; tab: WindowTab },
 ): WindowTabs {
+  const [tab = closed] = withFreeIds(state.tabs, [closed]);
   const { group } = tab;
   if (group === undefined) {
     return state;
@@ -2084,7 +2140,7 @@ export function reopenSide(
           tab.group === group ? { ...tab, side: 1 as const } : tab,
         )
       : state.tabs;
-  const placed = tabs.map(({ side: _side, ...tab }) =>
+  const placed = withFreeIds(state.tabs, tabs).map(({ side: _side, ...tab }) =>
     side === 1 ? { ...tab, group, side: 1 as const } : { ...tab, group },
   );
   const last = moved.findLastIndex((tab) => tab.group === group);
@@ -2108,8 +2164,9 @@ export function everyTabId(state: WindowTabs): Set<string> {
   return new Set(
     state.tabs.flatMap((tab) => [
       tab.id,
-      ...(tab.past ?? []).map((visit) => visit.id),
-      ...(tab.future ?? []).map((visit) => visit.id),
+      visitIdOf(tab),
+      ...(tab.past ?? []).map((visit) => visit.visitId),
+      ...(tab.future ?? []).map((visit) => visit.visitId),
     ]),
   );
 }

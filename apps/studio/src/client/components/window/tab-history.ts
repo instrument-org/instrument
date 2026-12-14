@@ -19,21 +19,19 @@ export function historyOf(tab: Extract<WindowTab, { kind: "screen" }>): {
   return tab.history ?? { entries: [tab.href], index: 0 };
 }
 
-/** The id agents name a tab by: the one it opened with, kept through every visit since (`agentId`). */
-export function agentIdOf(tab: Pick<WindowTab, "agentId" | "id">): string {
-  return tab.agentId ?? tab.id;
-}
-
-/** The agent id `current` hands on to a visit with the id `id` in its place. */
-function agentIdFor(current: WindowTab, id: string) {
-  const agentId = agentIdOf(current);
-  return agentId === id ? {} : { agentId };
+/**
+ * The id what a tab shows goes by: a page's guest's session id, which its
+ * browser target is named by, or the id a screen's router goes by. A tab's
+ * first visit goes by the tab's own id.
+ */
+export function visitIdOf(tab: Pick<WindowTab, "id" | "visitId">): string {
+  return tab.visitId ?? tab.id;
 }
 
 /** Every field that describes the tab rather than what it shows. */
 const TAB_LIFE_KEYS = {
-  agentId: true,
   group: true,
+  id: true,
   movedFrom: true,
   openedBy: true,
   promptedAt: true,
@@ -41,7 +39,6 @@ const TAB_LIFE_KEYS = {
   shownToPerson: true,
   side: true,
   signIn: true,
-  stripKey: true,
 } satisfies Record<keyof TabLife, true>;
 
 // The record's keys, which the type above checks are every one of TabLife's.
@@ -53,28 +50,28 @@ export function lifeOf(tab: WindowTab): TabLife {
 }
 
 /**
- * What a visit shows, with nothing of a tab's: a visit kept in a tab's past
- * or future, or one handed to a tab, never brings back or carries what the
- * tab was.
+ * What a tab shows, under the id it goes by, with nothing of the tab's: a
+ * visit kept in a tab's past or future never brings back what the tab was.
  */
-export function visitOf(visit: TabVisit | WindowTab): TabVisit {
+export function visitOf(tab: WindowTab): TabVisit {
   // `omit` over a union loses which kind each member is; dropping keys no
-  // TabVisit has leaves a TabVisit.
-  return omit(visit as WindowTab, [...LIFE_KEYS, "future", "past"]) as TabVisit;
+  // TabVisit has leaves one.
+  const shown = omit(tab, [...LIFE_KEYS, "future", "past"]) as TabVisit;
+  return { ...shown, visitId: visitIdOf(tab) };
 }
 
-/**
- * The tab showing `visit`: the visit's fields, the tab's own fields as they
- * were, and the agent id and strip key it had.
- */
+/** The tab showing `visit`, as it was in everything of its own. */
 function tabAt(current: WindowTab, visit: TabVisit): WindowTab {
-  const { agentId: _agentId, ...life } = lifeOf(current);
+  const { visitId, ...shown } = visit;
+  // Spread apart, the visit's fields lose which kind they are of; they are
+  // one visit's, with the tab's own fields in place of any it carried (as a
+  // visit an earlier build kept can).
   return {
-    ...visitOf(visit),
-    ...life,
-    ...agentIdFor(current, visit.id),
-    stripKey: current.stripKey ?? current.id,
-  };
+    ...omit(shown as WindowTab, LIFE_KEYS),
+    ...lifeOf(current),
+    // A tab's first visit goes by the tab's own id.
+    ...(visitId === current.id ? {} : { visitId }),
+  } as WindowTab;
 }
 
 /**
@@ -166,7 +163,7 @@ function leftBehind(
 function newTabVisit(): TabVisit {
   return {
     href: NEW_TAB_HREF,
-    id: StoreId.newTabId(),
     kind: "screen",
+    visitId: StoreId.newTabId(),
   };
 }

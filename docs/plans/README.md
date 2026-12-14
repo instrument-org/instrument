@@ -80,7 +80,7 @@ Each entry is the plan's title and the opening of its status.
 - [Sign in through the API, and run without one](sign-in-through-the-api.md): Sign-in through the API is built on both sides (`922527fee`), and the production build no longer requires any variable.
 - [Sign in with Apple](sign-in-with-apple.md): Planned, not started.
 - [Structure after the chat rework](structure-after-the-chat-rework.md): In progress.
-- [A tab has an id of its own](tab-identity.md): Proposed;
+- [A tab has an id of its own](tab-identity.md): The permanent id and the migration are built;
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
 - [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only;
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.

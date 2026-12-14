@@ -9,7 +9,6 @@ import {
 } from "@instrument-org/workspace/client";
 
 import { computerTabOf, filesLocationOf } from "./file-tabs";
-import { agentIdOf } from "./tab-history";
 import { matchScreen } from "./window-href";
 import { type useWindowTabs } from "./window-tabs";
 
@@ -51,9 +50,9 @@ export function groupReadOf(
   const movedOut: Record<string, string> = {};
   for (const tab of window.windowTabs.allTabs) {
     if (tab.group === group && tab.movedFrom !== undefined) {
-      movedIn[agentIdOf(tab)] = tab.movedFrom;
+      movedIn[tab.id] = tab.movedFrom;
     } else if (tab.group !== undefined && tab.movedFrom === group) {
-      movedOut[agentIdOf(tab)] = tab.group;
+      movedOut[tab.id] = tab.group;
     }
   }
   return {
@@ -91,14 +90,14 @@ export function groupLayoutFor(
 
 /**
  * One tab as the agent reads it: what it is, what it is called, and where,
- * by the one id it has for its whole life (`agentIdOf`).
+ * by the one id it has for its whole life.
  */
 export function describedTab(
   { titleOf }: GroupAwarenessWindow,
   tab: WindowTab,
 ): LayoutTab {
   const title = titleOf(tab);
-  const id = agentIdOf(tab);
+  const id = tab.id;
   if (tab.kind === "page") {
     const filePath = hostPathOfFileUrl(tab.url);
     return filePath === undefined

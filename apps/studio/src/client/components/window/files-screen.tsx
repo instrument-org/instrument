@@ -26,10 +26,7 @@ import { togglePlayerIn } from "@/client/lib/media-players";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref, RECENTS_ROOT } from "@/shared/computer-href";
-import {
-  browserTargetOf,
-  type ComputerRefusal,
-} from "@instrument-org/workspace/client";
+import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -309,6 +306,7 @@ export function FilesScreen({
     release: releaseHosted,
     setSlot,
     tabId: hostedTabId,
+    targetId: hostedTarget,
   } = useHostedPage({
     group: hostGroup,
     host: {
@@ -330,17 +328,16 @@ export function FilesScreen({
   // to by handing it to the page (`keyboard-home.ts`).
   const [pageSlot, setPageSlot] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!pageSlot || hostedTabId === undefined) {
+    if (!pageSlot || hostedTarget === undefined) {
       return;
     }
-    const target = browserTargetOf(hostedTabId);
     return setHomeFocus(pageSlot, {
       focus: () => {
-        takeKeyboardOnArrival(target);
+        takeKeyboardOnArrival(hostedTarget);
       },
-      holds: () => pageHoldingKeyboard() === target,
+      holds: () => pageHoldingKeyboard() === hostedTarget,
     });
-  }, [pageSlot, hostedTabId]);
+  }, [pageSlot, hostedTarget]);
   // A link the page follows moves the tab: to another file, which the tab
   // shows in this one's place while the step stays in the page's own
   // history (which back walks first), or off the computer, where the tab
@@ -348,7 +345,7 @@ export function FilesScreen({
   // either end of the page's history is the tab's own: in a group, by the
   // rule its row's arrows take, so a press there never goes where they can't.
   useHostedPageNavigation(
-    hostedTabId === undefined ? undefined : browserTargetOf(hostedTabId),
+    hostedTarget,
     hostedFile === undefined ? undefined : fileUrlOf(hostedFile),
     hostGroup,
     (step) => {
@@ -392,11 +389,11 @@ export function FilesScreen({
   );
   // The page answers print, reload and zoom for its side, as a page tab does.
   useEffect(() => {
-    if (!pageSlot || hostedTabId === undefined) {
+    if (!pageSlot || hostedTarget === undefined) {
       return;
     }
-    return answerForPage(() => pageSlot, browserTargetOf(hostedTabId));
-  }, [pageSlot, hostedTabId]);
+    return answerForPage(() => pageSlot, hostedTarget);
+  }, [pageSlot, hostedTarget]);
   // A PDF or picture answers Print for its side, printed from the file on
   // disk rather than from what the viewer drew.
   const printablePath =
@@ -663,21 +660,17 @@ export function FilesScreen({
     : hostedFile === undefined
       ? {}
       : {
-          ...(hostedTabId === undefined
+          ...(hostedTarget === undefined
             ? {}
-            : {
-                pageMenu: (
-                  <PageMenuItems targetId={browserTargetOf(hostedTabId)} />
-                ),
-              }),
+            : { pageMenu: <PageMenuItems targetId={hostedTarget} /> }),
           page: (
             <div
               className="relative h-full"
               data-keyboard-home="2"
               // The page a side's chords mean (`pageOfSide`).
-              {...(hostedTabId === undefined
+              {...(hostedTarget === undefined
                 ? {}
-                : { "data-hosted-page-tab": hostedTabId })}
+                : { "data-hosted-page-tab": hostedTarget })}
               ref={(element) => {
                 setSlot(element);
                 setPageSlot(element);

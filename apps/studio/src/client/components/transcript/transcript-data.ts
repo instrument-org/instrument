@@ -1,3 +1,4 @@
+import { visitIdOf } from "../window/tab-history";
 import { type WindowTab } from "@/client/atoms/window";
 import { useGuestNavigation } from "@/client/hooks/use-guest-navigation";
 import { useHostPaths } from "@/client/hooks/use-host-paths";
@@ -235,7 +236,7 @@ function useDriving(sessionId: StoreId.Session | undefined): {
       rpcClient.workspace.browser.events.agentActivity.experimental_liveOptions(
         {
           input: {
-            targetId: browserTargetOf(tab.id),
+            targetId: browserTargetOf(visitIdOf(tab)),
             ...(sessionId ? { sessionId } : {}),
           },
         },
@@ -318,7 +319,7 @@ export function useDrivenPage(sessionId: StoreId.Session | undefined):
     }
   | undefined {
   const tab = useDrivenTab(sessionId);
-  const nav = useGuestNavigation(tab ? browserTargetOf(tab.id) : null);
+  const nav = useGuestNavigation(tab ? browserTargetOf(visitIdOf(tab)) : null);
   const url = tab?.url ?? tab?.openedUrl;
   return (
     tab && {

@@ -228,19 +228,19 @@ describe("groupLayoutFor", () => {
 
   it("names a tab by the id it opened with, through the kinds it turned into", () => {
     const fileTab: WindowTab = {
-      agentId: "tab_page",
       group: GROUP,
       href: fileHref("/Users/mac-user/site/report.html"),
-      id: "tab_file",
+      id: "tab_page",
       kind: "screen",
+      visitId: "tab_file_screen",
     };
     const sitePage: WindowTab = {
-      agentId: "tab_file",
       group: GROUP,
-      id: "tab_site",
+      id: "tab_file",
       kind: "page",
       openedAt: 0,
       url: "https://example.com/",
+      visitId: "tab_site",
     };
     expect(
       groupLayoutFor(windowOf([fileTab, sitePage]), GROUP, undefined).sides,

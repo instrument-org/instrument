@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { type WindowTab } from "@/client/atoms/window";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import {
@@ -14,7 +15,6 @@ import { useStore } from "jotai";
 import { tabsOfHeldGroup } from "./drag/held-tabs";
 import { endFromElsewhere } from "./drag/session";
 import { settleTabMove } from "./move-tab";
-import { stripKeyOf } from "./pane-tabs";
 import { fillRoom } from "./sidebar-drop";
 import { showTabCarryView, tabCarryViewAtom } from "./tab-carry-view";
 import { groupLayoutOf, tabsIn, type WindowTabs } from "./tab-model";
@@ -39,7 +39,7 @@ export function wholeGroupStanding(
     isGroupTab: true,
     neighborPages: [],
     pages: tabsIn(state, group).flatMap((tab) =>
-      tab.kind === "page" ? [browserTargetOf(tab.id)] : [],
+      tab.kind === "page" ? [browserTargetOf(visitIdOf(tab))] : [],
     ),
     tab: {
       id: TabIdSchema.parse(wholeGroupKey(group)),
@@ -53,7 +53,7 @@ export function groupTabStanding(
   state: WindowTabs,
   key: string,
 ): TabStanding | undefined {
-  const tab = state.tabs.find((each) => stripKeyOf(each) === key);
+  const tab = state.tabs.find((each) => each.id === key);
   if (!tab) {
     return undefined;
   }
@@ -61,7 +61,7 @@ export function groupTabStanding(
     hostedPages: [],
     isGroupTab: true,
     neighborPages: [],
-    pages: tab.kind === "page" ? [browserTargetOf(tab.id)] : [],
+    pages: tab.kind === "page" ? [browserTargetOf(visitIdOf(tab))] : [],
     tab: {
       id: TabIdSchema.parse(key),
       pathname:
@@ -95,7 +95,7 @@ export function useLetGoOfWholeGroup() {
       return;
     }
     const state = store.get(windowTabsAtom);
-    const tab = state.tabs.find((each) => stripKeyOf(each) === key);
+    const tab = state.tabs.find((each) => each.id === key);
     if (
       tab &&
       from !== undefined &&
@@ -139,7 +139,7 @@ export function useGroupTabMoves() {
     if (!tab || group === undefined) {
       return;
     }
-    const key = stripKeyOf(tab);
+    const key = tab.id;
     const moving = groupTabStanding(state, key);
     const isOnlyTab = holdsOnly(group, tabsIn(state, group), open);
     // A window's only tab is in a window of its own already.
@@ -220,7 +220,7 @@ export function useGroupTabMoves() {
         return;
       }
       const state = store.get(windowTabsAtom);
-      const tab = state.tabs.find((each) => stripKeyOf(each) === key);
+      const tab = state.tabs.find((each) => each.id === key);
       if (!tab) {
         return;
       }

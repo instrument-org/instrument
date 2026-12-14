@@ -168,7 +168,7 @@ async function drive(
             on: k.matches("[aria-selected=true]") || !!k.querySelector("[aria-selected=true]"),
           })));
         const panes = [...document.querySelectorAll("[data-tab-up]")].filter(visible).map((e) => e.getAttribute("data-tab-up"));
-        const key = (t) => t.stripKey ?? t.id;
+        const key = (t) => t.id;
         // Where the window's page stands (\`page-placement.ts\`), and whether
         // each side with a page up shows one in place.
         const placement = [];

@@ -107,11 +107,7 @@ import {
 } from "@/shared/browser";
 import { WINDOW_MENU_SHORTCUTS } from "@/shared/window-shortcuts";
 import { steppedZoom } from "@/shared/zoom";
-import {
-  type BrowserTargetId,
-  browserTargetOf,
-  type StoreId,
-} from "@instrument-org/workspace/client";
+import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
@@ -157,6 +153,7 @@ export function BrowserPanel({
   relayoutKey,
   restoreUrl,
   tabId,
+  targetId,
 }: {
   active: boolean;
   /**
@@ -203,9 +200,11 @@ export function BrowserPanel({
    * at, which brings the page back after a launch or a reap.
    */
   restoreUrl?: string | undefined;
-  tabId: StoreId.Tab;
+  /** The tab it is the page of. */
+  tabId: string;
+  /** The guest it draws, the page the tab shows now. */
+  targetId: BrowserTargetId;
 }) {
-  const targetId = browserTargetOf(tabId);
   const inputRef = useRef<HTMLInputElement>(null);
   const isVisible = useIsTaskPageVisible();
   // A window waiting beneath a tab's drag shows what it was given only once

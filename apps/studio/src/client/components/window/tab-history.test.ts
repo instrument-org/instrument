@@ -4,7 +4,7 @@ import { fileHref } from "@/shared/computer-href";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
-import { stepTabVisit, visitInTab } from "./tab-history";
+import { stepTabVisit, visitInTab, visitOf } from "./tab-history";
 
 const task: WindowTab = {
   href: "/tasks/example",
@@ -23,6 +23,8 @@ const folder: WindowTab = {
   id: "folder-screen",
   kind: "screen",
 };
+const pageVisit = visitOf(page);
+const folderVisit = visitOf(folder);
 
 /** A step the case says has somewhere to go, so the lines below read as one. */
 function stepped(tab: WindowTab, direction: -1 | 1): WindowTab {
@@ -37,26 +39,26 @@ function stepped(tab: WindowTab, direction: -1 | 1): WindowTab {
 
 describe("tab visits", () => {
   it("returns from a linked website to the task's existing history and forward to the same guest", () => {
-    const website = visitInTab(task, page);
+    const website = visitInTab(task, pageVisit);
     const back = stepped(website, -1);
-    expect(back).toMatchObject({ ...task, stripKey: task.id });
+    expect(back).toMatchObject(task);
     expect(stepTabVisit(back, 1)).toEqual(website);
   });
 
   it("walks screen, website, and folder visits in both directions", () => {
-    const computer = visitInTab(visitInTab(task, page), folder);
+    const computer = visitInTab(visitInTab(task, pageVisit), folderVisit);
     const website = stepped(computer, -1);
     const transcript = stepped(website, -1);
     expect(transcript.id).toBe(task.id);
     expect(stepTabVisit(stepped(transcript, 1), 1)).toEqual(computer);
-    expect(computer.stripKey).toBe(task.id);
+    expect(computer.id).toBe(task.id);
   });
 
   it("drops the forward branch on a new navigation", () => {
-    const back = stepped(visitInTab(task, page), -1);
-    const next = visitInTab(back, folder);
+    const back = stepped(visitInTab(task, pageVisit), -1);
+    const next = visitInTab(back, folderVisit);
     expect(stepTabVisit(next, 1)).toBeUndefined();
-    expect(next.past?.map((visit) => visit.id)).toEqual([task.id]);
+    expect(next.past?.map((visit) => visit.visitId)).toEqual([task.id]);
   });
 
   it("discards a forward file visit when opening a website from the task", () => {
@@ -64,7 +66,7 @@ describe("tab visits", () => {
       ...task,
       history: { entries: [task.href, "/files?file=report.pdf"], index: 0 },
     };
-    const website = visitInTab(transcript, page);
+    const website = visitInTab(transcript, pageVisit);
     expect(stepTabVisit(website, -1)).toMatchObject({
       history: { entries: [task.href], index: 0 },
     });
@@ -72,18 +74,17 @@ describe("tab visits", () => {
 
   it("keeps a page's own session while crossing a screen boundary", () => {
     const website: WindowTab = {
-      ...visitInTab(task, page),
-      ...page,
-      future: [folder],
+      ...visitInTab(task, pageVisit),
+      future: [folderVisit],
     };
     const back = stepped(website, -1);
     expect(stepTabVisit(back, 1)).toMatchObject({
-      future: [folder],
-      id: page.id,
+      future: [folderVisit],
+      visitId: page.id,
     });
-    expect(visitInTab(website, folder).past?.at(-1)).toMatchObject({
-      id: page.id,
+    expect(visitInTab(website, folderVisit).past?.at(-1)).toMatchObject({
       kind: "page",
+      visitId: page.id,
     });
   });
 
@@ -95,15 +96,15 @@ describe("tab visits", () => {
   it("steps a chat's page with nothing behind it back to the group's new tab", () => {
     const back = stepped(page, -1);
     expect(back).toMatchObject({
-      future: [page],
+      future: [pageVisit],
       href: NEW_TAB_HREF,
+      id: page.id,
       kind: "screen",
       past: [],
-      stripKey: page.id,
     });
     expect(stepTabVisit(back, 1)).toMatchObject({
       ...page,
-      past: [{ href: NEW_TAB_HREF, id: back.id, kind: "screen" }],
+      past: [{ href: NEW_TAB_HREF, kind: "screen", visitId: back.visitId }],
     });
   });
 });
@@ -123,7 +124,7 @@ describe("a file screen handing its page to the browser", () => {
       href: fileHref(hostPath),
       history: { entries: [folder.href, fileHref(hostPath)], index: 1 },
     };
-    const shown = visitInTab(fileScreen, filePage);
+    const shown = visitInTab(fileScreen, visitOf(filePage));
     const back = stepped(shown, -1);
     // The screen shown again would hand the file to a new page at once, a
     // loop back could not leave.
@@ -141,12 +142,16 @@ describe("a file screen handing its page to the browser", () => {
       href: fileHref(hostPath),
       id: "file-screen",
       kind: "screen",
-      past: [page],
+      past: [pageVisit],
       history: { entries: [fileHref(hostPath)], index: 0 },
     };
-    const shown = visitInTab(fileScreen, filePage);
-    expect(shown.past).toEqual([page]);
-    expect(stepped(shown, -1)).toMatchObject({ ...page, future: [filePage] });
+    const shown = visitInTab(fileScreen, visitOf(filePage));
+    expect(shown.past).toEqual([pageVisit]);
+    expect(stepped(shown, -1)).toMatchObject({
+      ...pageVisit,
+      future: [visitOf(filePage)],
+      id: "file-screen",
+    });
   });
 
   it("leaves a page opened as its own tab with the group's new tab behind it", () => {
@@ -156,16 +161,16 @@ describe("a file screen handing its page to the browser", () => {
       kind: "screen",
       history: { entries: [fileHref(hostPath)], index: 0 },
     };
-    const shown = visitInTab(fileScreen, filePage);
+    const shown = visitInTab(fileScreen, visitOf(filePage));
     expect(shown.past).toEqual([]);
     const back = stepped(shown, -1);
     expect(back).toMatchObject({
-      future: [filePage],
+      future: [visitOf(filePage)],
       href: NEW_TAB_HREF,
+      id: "file-screen",
       kind: "screen",
-      stripKey: "file-screen",
     });
-    expect(stepTabVisit(back, 1)).toMatchObject(filePage);
+    expect(stepTabVisit(back, 1)).toMatchObject(visitOf(filePage));
   });
 
   it("stays a stop when it shows the file's source", () => {
@@ -175,7 +180,9 @@ describe("a file screen handing its page to the browser", () => {
       href: sourceHref,
       history: { entries: [folder.href, sourceHref], index: 1 },
     };
-    expect(visitInTab(sourceScreen, filePage).past).toEqual([sourceScreen]);
+    expect(visitInTab(sourceScreen, visitOf(filePage)).past).toEqual([
+      visitOf(sourceScreen),
+    ]);
   });
 });
 
@@ -201,13 +208,13 @@ describe("what a tab is, through its visits", () => {
   };
 
   it("keeps the tab's own fields through a visit and back", () => {
-    const screen = visitInTab(own, folder);
+    const screen = visitInTab(own, folderVisit);
     expect(screen).toMatchObject({ ...life, href: folder.href });
     expect(stepped(screen, -1)).toMatchObject({ ...life, url: page.url });
   });
 
   it("brings back none of them with a visit stepped back to", () => {
-    const screen = visitInTab(own, folder);
+    const screen = visitInTab(own, folderVisit);
     const changed = {
       ...screen,
       openedBy: undefined,

@@ -72,7 +72,7 @@ import {
   type PlacementContext,
   screenPlacementOf,
 } from "./placement";
-import { agentIdOf, visitInTab } from "./tab-history";
+import { visitIdOf, visitInTab } from "./tab-history";
 import { stepTabNow } from "./use-tab-steps";
 import { taskHref, tasksOfHref } from "./tab-location";
 import { readTasksOf } from "./child-tasks-query";
@@ -81,7 +81,7 @@ import {
   isChatTab,
   isFreshTab,
   isSplit,
-  isTabNamed,
+  tabNamed,
   isWorkedInTab,
   sideIndexOf,
 } from "./tab-model";
@@ -126,7 +126,7 @@ import { readWindowLook, windowDraws } from "./window-look";
 import { windowTabGroupsAtom } from "./open-groups";
 import { tabGroupListCommand } from "./tab-group-list-ops";
 import { openLinkAddress, setLinkedShower } from "./open-link-address";
-import { agentNamedTab, agentPageOfTab, pageFileOfTab } from "./hosted-page";
+import { agentPageOfTab, pageFileOfTab } from "./hosted-page";
 
 /**
  * How long an agent's ask holds back the ones after it, which otherwise are
@@ -547,8 +547,12 @@ export function useOpeners({
         const id = browser?.open(url, replacing);
         // A page taking the place of what the person was in takes the
         // keyboard with it; one an agent asked for a tab of its own does not.
-        if (replacing && !asksOwnTab(options) && id !== undefined) {
-          takeKeyboardOnArrival(browserTargetOf(id));
+        const shown =
+          id === undefined
+            ? undefined
+            : store.get(windowTabsAtom).tabs.find((entry) => entry.id === id);
+        if (replacing && !asksOwnTab(options) && shown !== undefined) {
+          takeKeyboardOnArrival(browserTargetOf(visitIdOf(shown)));
         }
         return id;
       }
@@ -963,16 +967,8 @@ export function useOpeners({
    * The tab in a group that shows what an agent names by its id: the tab
    * itself, or for a file's page, the file tab it is drawn in.
    */
-  const groupTabOf = (tabId: string): undefined | WindowTab => {
-    // A file tab's page names the file tab.
-    const named =
-      agentNamedTab(windowTabs.allTabs, tabId) ??
-      windowTabs.allTabs.find((entry) => isTabNamed(entry, tabId));
-    const owner = ownerOfHostGroup(named?.group);
-    return owner === undefined
-      ? named
-      : windowTabs.allTabs.find((entry) => entry.id === owner);
-  };
+  const groupTabOf = (tabId: string): undefined | WindowTab =>
+    tabNamed(windowTabs.allTabs, tabId);
   /**
    * Brings a tab up on its side of its group and nothing more: the window
    * stays on the group it shows.
@@ -1216,7 +1212,7 @@ export function useOpeners({
         const named = tab.kind === "screen" ? tasksOfHref(tab.href) : undefined;
         return named?.chat === undefined
           ? []
-          : [[agentIdOf(tab), { chat: named.chat, task: named.task }] as const];
+          : [[tab.id, { chat: named.chat, task: named.task }] as const];
       }),
     );
     const [[, windows], [, pageMarks], tasks] = await Promise.all([
@@ -1229,7 +1225,7 @@ export function useOpeners({
     ]);
     /** A tab's marks, by the id the agent reads it by; a page's, by the page the tab draws. */
     const markOf = (id: string): PageMark | undefined => {
-      const tab = agentNamedTab(windowTabs.allTabs, id);
+      const tab = tabNamed(windowTabs.allTabs, id);
       const page = tab && agentPageOfTab(windowTabs.allTabs, tab);
       const target = parseBrowserTargetId(
         page !== undefined && "id" in page ? page.id : id,
@@ -1279,9 +1275,7 @@ export function useOpeners({
         windowTabs.allTabs.flatMap((tab) => {
           const draft = tab.group === group ? draftOfTab(tab) : undefined;
           const words = drafts.find((each) => each.id === draft)?.words ?? "";
-          return words.trim() === ""
-            ? []
-            : [[agentIdOf(tab), draftTitle(words)]];
+          return words.trim() === "" ? [] : [[tab.id, draftTitle(words)]];
         }),
       );
     const heldIn = (group: string) => windowTabs.groupOwn[group]?.lead;
@@ -1377,9 +1371,9 @@ export function useOpeners({
       : browser?.openOrFocus(page.open.url, { group: page.open.group });
   };
 
-  /** The tab an agent names by its id (`agentNamedTab`), which every action takes. */
+  /** The tab an agent names by its id (`tabNamed`), which every action takes. */
   const namedTab = (id: string): undefined | WindowTab =>
-    agentNamedTab(windowTabs.allTabs, id);
+    tabNamed(windowTabs.allTabs, id);
 
   /**
    * The first of these tabs that is the one the person is working in, in a
@@ -1473,7 +1467,7 @@ export function useOpeners({
   ): Pick<WindowTabAnswer, "tabId" | "targetId"> => {
     const tab = store.get(windowTabsAtom).tabs.find((entry) => entry.id === id);
     return {
-      tabId: tab === undefined ? id : agentIdOf(tab),
+      tabId: tab === undefined ? id : tab.id,
       ...(page === undefined ? {} : { targetId: page }),
     };
   };
@@ -1503,12 +1497,12 @@ export function useOpeners({
     }
     if (anchor !== undefined && ids.includes(anchor.id)) {
       return {
-        error: `${agentIdOf(anchor)} is one of the tabs to move; name another to put them beside.`,
+        error: `${anchor.id} is one of the tabs to move; name another to put them beside.`,
       };
     }
     if (group !== undefined && anchor !== undefined && anchor.group !== group) {
       return {
-        error: `tab ${agentIdOf(anchor)} is not in the tab group ${group}.`,
+        error: `tab ${anchor.id} is not in the tab group ${group}.`,
       };
     }
     const into =
@@ -1682,7 +1676,7 @@ export function useOpeners({
       const elsewhere = tabOfOtherWindow(moving);
       if (elsewhere !== undefined) {
         return {
-          error: `tab ${agentIdOf(elsewhere)} is in the tab group ${elsewhere.group}, which is open in another window; it moves only from its own window.`,
+          error: `tab ${elsewhere.id} is in the tab group ${elsewhere.group}, which is open in another window; it moves only from its own window.`,
         };
       }
       if (action.anyway !== true) {
@@ -1698,7 +1692,7 @@ export function useOpeners({
           chat,
         );
         if (working !== undefined) {
-          return { workedIn: agentIdOf(working) };
+          return { workedIn: working.id };
         }
       }
       if (action.kind === "groupTabs") {
@@ -1800,20 +1794,22 @@ export function useOpeners({
       return {
         windows,
         // A tab on a page's file is listed with its page, by the tab's own
-        // agent id and the page's id it is driven by, so the tab an agent
+        // id and the page's id it is driven by, so the tab an agent
         // drives is the one the person sees.
         pages: windowTabs.allTabs.flatMap((entry) => {
           if (entry.group !== group) {
             return [];
           }
           const pageId = agentPageOf(entry);
-          const page = windowTabs.allTabs.find((each) => each.id === pageId);
+          const page = windowTabs.allTabs.find(
+            (each) => visitIdOf(each) === pageId,
+          );
           const file = pageFileOfTab(entry);
           return pageId === undefined
             ? []
             : [
                 {
-                  id: agentIdOf(entry),
+                  id: entry.id,
                   targetId: pageId,
                   title: (page?.kind === "page" && page.title) || "",
                   url:
@@ -1840,13 +1836,13 @@ export function useOpeners({
       case "replace": {
         if (isChatTab(tab)) {
           return {
-            error: `tab ${agentIdOf(tab)} is a chat, which stays as it is; open the page in a tab of its own.`,
+            error: `tab ${tab.id} is a chat, which stays as it is; open the page in a tab of its own.`,
           };
         }
         const working =
           action.anyway === true ? undefined : await workedInOf([tab], chat);
         if (working !== undefined) {
-          return { workedIn: agentIdOf(working) };
+          return { workedIn: working.id };
         }
         const { target } = action;
         if (target.kind === "page") {
@@ -1855,12 +1851,12 @@ export function useOpeners({
           }
           if (tab.kind === "page") {
             browser?.navigateTab(tab.id, target.url);
-            return agentAnswerOf(tab.id, tab.id);
+            return agentAnswerOf(tab.id, visitIdOf(tab));
           }
           const page = browser?.pageInPlaceOf(tab, target.url);
           return page === undefined
             ? {}
-            : { made: page, ...agentAnswerOf(page, page) };
+            : { made: tab.id, ...agentAnswerOf(tab.id, page) };
         }
         const href =
           target.kind === "app"
@@ -1876,20 +1872,20 @@ export function useOpeners({
         }
         const next = visitInTab(tab, {
           href,
-          id: newScreenId(),
           kind: "screen",
+          visitId: newScreenId(),
         });
         windowTabs.replace(tab.id, next);
         markPutInViewByAgent(next.id);
         return {
           made: next.id,
-          tabId: agentIdOf(next),
+          tabId: next.id,
           ...withTarget(agentPageOf(next)),
         };
       }
       case "read": {
         const pageId = agentPageOf(tab);
-        const named = agentIdOf(tab);
+        const named = tab.id;
         if (pageId === undefined) {
           return {
             error: notAPageToRead(describedTab({ titleOf, windowTabs }, tab)),
@@ -1905,7 +1901,7 @@ export function useOpeners({
       case "restore": {
         const pageId = agentPageOf(tab);
         return pageId !== undefined && browser?.restore(pageId)
-          ? { tabId: agentIdOf(tab), targetId: pageId }
+          ? { tabId: tab.id, targetId: pageId }
           : { error: `tab ${action.tabId} is not a page.` };
       }
       case "bringAcross": {
@@ -1913,7 +1909,7 @@ export function useOpeners({
         if (shown !== undefined) {
           moveAcrossFromChat(request, shown, { onlyAlone: true });
         }
-        return { tabId: agentIdOf(tab) };
+        return { tabId: tab.id };
       }
       case "show": {
         // Up on its side of its group, never switching the window to that
@@ -1930,7 +1926,7 @@ export function useOpeners({
             chatTab: chatTabBeside(request, behind)?.id,
           })
         ) {
-          return { tabId: agentIdOf(tab), unshown: true };
+          return { tabId: tab.id, unshown: true };
         }
         if (behind !== undefined) {
           moveAcrossFromChat(request, behind, { onlyAlone: false });
@@ -1940,20 +1936,20 @@ export function useOpeners({
           return shown;
         }
         markPutInViewByAgent(tab.id);
-        return { tabId: agentIdOf(tab) };
+        return { tabId: tab.id };
       }
       case "step": {
         const working =
           action.anyway === true ? undefined : await workedInOf([tab], chat);
         if (working !== undefined) {
-          return { workedIn: agentIdOf(working) };
+          return { workedIn: working.id };
         }
         const stepped = stepTabNow(windowTabs, tab, action.direction);
         if (stepped !== undefined) {
           markPutInViewByAgent(stepped.tab.id);
           return {
             stepped: stepped.layer === "guest" ? "page" : "tab",
-            tabId: agentIdOf(stepped.tab),
+            tabId: stepped.tab.id,
           };
         }
         const opener =
@@ -1962,8 +1958,8 @@ export function useOpeners({
             : undefined;
         return {
           error: opener
-            ? `tab ${agentIdOf(tab)} is at its start; a link in tab ${agentIdOf(opener)} opened it, and closing it (\`instrument window close ${agentIdOf(tab)}\`) returns there.`
-            : `tab ${agentIdOf(tab)} has nothing to go ${action.direction} to.`,
+            ? `tab ${tab.id} is at its start; a link in tab ${opener.id} opened it, and closing it (\`instrument window close ${tab.id}\`) returns there.`
+            : `tab ${tab.id} has nothing to go ${action.direction} to.`,
         };
       }
     }
@@ -1990,7 +1986,9 @@ export function useOpeners({
    * it would show no group. Quick Look's page has no tab and is none.
    */
   const tabOfPage = (targetId: string) => {
-    const page = windowTabs.allTabs.find((tab) => tab.id === targetId);
+    const page = windowTabs.allTabs.find(
+      (tab) => tab.kind === "page" && visitIdOf(tab) === targetId,
+    );
     const owner = ownerOfHostGroup(page?.group);
     return owner === undefined
       ? page

@@ -1,6 +1,6 @@
 # A tab has an id of its own
 
-Status: open. Proposed; nothing built yet.
+Status: open. The permanent id and the migration are built; the tabless pages are not.
 
 ## Why
 
@@ -19,7 +19,7 @@ A tab has a permanent `id`, minted once as it opens and kept through every visit
 ```ts
 /** What a tab shows, and the id the visit goes by. */
 type TabVisit =
-  | (BrowserTab & { kind: "page"; visitId: string }) // visitId: the guest's session id
+  | (Omit<BrowserTab, "id"> & { kind: "page"; visitId: string }) // visitId: the guest's session id
   | { history?: ScreenHistory; href: string; kind: "screen"; visitId: string };
 
 /** What describes the tab, whatever it shows. */
@@ -37,24 +37,25 @@ interface TabLife {
   signIn?: {...};
 }
 
-type WindowTab = TabLife & TabVisit;
+// On the tab, visitId is left out while the tab shows its first visit.
+type WindowTab = TabLife & (TabVisit with visitId optional);
 ```
 
-Flat fields, the visit's id renamed, rather than a nested `tab.visit`: nesting moves every read of `tab.url`, `tab.href` and `tab.kind` (several hundred, across about a hundred files) for no gain in what the types say, while renaming the visit's id leaves every read of `tab.id` that means the tab (most of them: the strip, the ops, the lookups, `up` and `focused`) as it reads now, and turns each that means the visit into a type error until it says `visitId`. `BrowserTab` loses its own `id`.
+Flat fields, the visit's id renamed, rather than a nested `tab.visit`: nesting moves every read of `tab.url`, `tab.href` and `tab.kind` (several hundred, across about a hundred files) for no gain in what the types say, while keeping `tab.id` as the tab's leaves every read that means the tab (most of them: the strip, the ops, the lookups, `up` and `focused`) as it reads now. `BrowserTab` keeps its `id`, the id a page opens under, which is a new tab's own id.
 
 A visit is built by construction, not by a copy list: `visitInTab(tab, visit)` is `{ ...lifeOf(tab), ...visit, past, future }`, where `lifeOf` picks the `TabLife` keys by a list the type checks (`satisfies Record<keyof TabLife, true>`), so a field added to `TabLife` survives every visit without anyone touching a transition. A visit kept in `past` or `future` is only a `TabVisit`, so stepping back restores what the tab showed and never what it was.
 
-A tab's first visit takes the tab's id as its `visitId`, so a tab that never went anywhere has one id for both, and a page's CDP target id is its tab's id until the tab visits something else. Nothing reads that equality: the guest is always found by `visitId`.
+A tab's first visit goes by the tab's id, and the tab then carries no `visitId`: `visitIdOf(tab)` is `tab.visitId ?? tab.id`, and a visit stepped back to whose id is the tab's drops the field again. A tab that never went anywhere has one id for both, and a page's CDP target id is its tab's id until the tab visits something else. Nothing reads that equality: the guest is always found by `visitIdOf`. Leaving the field out of a first visit is what keeps a tab without `agentId` the same record through the migration, and the several hundred tab literals in tests as they are.
 
 What reads the visit's id, and nothing else does:
 
-- the guest: `browserTargetOf(tab.visitId)` behind one helper, `targetOfPage(tab)`; the page registries a guest is keyed by (pressed, used, waiting, loading), `TabGuestOpen`, main's `tab-guests.ts`, the browser view manager;
-- a screen's router and the kept screens (`useGroupTabRouter`, `kept-screens.ts`), so a new screen visit still gets a fresh router;
-- a file tab's drawn page: `hostGroupOf` names the file screen's visit, as it named the file tab's id until now, so the hosted members kept today keep their keys. A hosted page's record gets its own tab id, minted by the window that asks `pageBecomesFile` and passed in the op's arguments, since the page's visit id can be the file tab's own id.
+- the guest: `browserTargetOf(visitIdOf(tab))`; the page registries a guest is keyed by (pressed, used, waiting, loading), `TabGuestOpen`, main's `tab-guests.ts`, the browser view manager, and an op that names a page by its guest (`popupClosed`, `pageBecameDownload`), which finds the tab by `visitIdOf`;
+- React's key for what a side draws, so a new visit is drawn afresh as it was; a screen's router stays keyed by the tab's id and is made again when the tab's visit changes (`use-group-tab-routers.ts`);
+- a file tab's drawn page: `hostGroupOf` names the file tab by its id, now permanent. A hosted page's record gets its own tab id, minted by the window that asks `pageBecomesFile` and passed in the op's arguments, since the page's visit id can be the file tab's own id; `useHostedPage` answers the page's guest beside its record's id.
 
-Guest-keyed functions take `BrowserTargetId` (branded) rather than `string` where they do not already, so passing a tab's `id` where a guest is meant fails to build.
+Guest-keyed functions are left taking `string` where they did: the reads were found by every `browserTargetOf(` and `parseBrowserTargetId(` call, not by the compiler.
 
-`agentId` and `stripKey` go: the tab's `id` is both. `reopenedFrom` stays as a read-only field on tabs migrated from it, since a reply link written before `574b09259` (when a reopen gave a tab a new id) can name an id that only that list has; nothing adds to it any more, since a reopen keeps the tab's id and mints only a new `visitId`.
+`agentId` and `stripKey` go: the tab's `id` is both. `reopenedFrom` stays as a read-only field on tabs migrated from it, since a reply link written before `574b09259` (when a reopen gave a tab a new id) can name an id that only that list has; a reopen keeps the tab's id and mints only a new `visitId`, and adds to it only where a tab open already has that id (a tab on the closed list twice and reopened from both), which comes back under its new visit's id (`withFreeIds`).
 
 ## One lookup
 
@@ -67,7 +68,7 @@ Guest-keyed functions take `BrowserTargetId` (branded) rather than `string` wher
 
 ## Agents and the CDP bridge
 
-Agents name a tab by `tab.id`, which they already do through `agentIdOf`. The id-to-guest mapping is already in one place on each side and stays there: the window's answer pairs each page tab's `id` with its `targetId` (main's `agent-tab-asks.ts` and `agent-tab-reads.ts`, the window's `agentPageOf` in `hosted-page.ts`, which for a file tab is its drawn page's guest), and the workspace's `chatPageTabs` reads that pair, which the bridge's `Tab` keeps as `tabId` and `targetId`. agent-browser only ever sees `tabId` as a target id, so a tab whose guest changes (a page, its file, the page again) keeps one target id for the agent. The change there is `targetId: tab.visitId` where it says `tab.id` now.
+Agents name a tab by `tab.id`, the id they already held through `agentIdOf`. The id-to-guest mapping is already in one place on each side and stays there: the window's answer pairs each page tab's `id` with its `targetId` (main's `agent-tab-asks.ts` and `agent-tab-reads.ts`, the window's `agentPageOf` in `hosted-page.ts`, which for a file tab is its drawn page's guest), and the workspace's `chatPageTabs` reads that pair, which the bridge's `Tab` keeps as `tabId` and `targetId`. agent-browser only ever sees `tabId` as a target id, so a tab whose guest changes (a page, its file, the page again) keeps one target id for the agent. The change there is `targetId: visitIdOf(tab)` where it said `tab.id`.
 
 ## The kept tabs
 
@@ -75,13 +76,14 @@ The tabs are kept under `tab-groups.v3/<group>` (the `groups` file, and each win
 
 The list moves too, though its shape does not change, so that a build on the old keys and one on the new never see each other's tabs: an older build sweeping a listed group whose tabs it cannot find would otherwise drop it from the list both read.
 
-Main migrates each kept file once, as its store opens and before any window reads it (`migrateTabIds`, beside `copySharedSidebarOpen` in `electron-main/stores/workspace/kept-state.ts`): where a file has none of the new keys, every old key it has is read, converted and written under its new key. The old keys are left as they are. The conversion of each tab, a pure function with its own tests:
+Main migrates each kept file once, as its store opens and before any window reads it (`moveKeptTabs`, beside `copySharedSidebarOpen` in `electron-main/stores/workspace/kept-state.ts`, over `movedTabKeys` in [`tab-ids-migration.ts`](../../apps/studio/src/electron-main/stores/workspace/tab-ids-migration.ts)): where a file has none of the new keys, every old key it has is read, converted and written under its new key. The old keys are left as they are. The conversion of each tab, a pure function with its own tests:
 
 - `id` becomes `agentId ?? id`, the id agents already hold, so an id in an existing chat names the same tab;
-- `visitId` is the old `id`;
+- `visitId` is the old `id`, where the two differ;
 - each `past` and `future` visit's `id` becomes its `visitId`;
 - `agentId` and `stripKey` go; `reopenedFrom` stays;
-- a member's `up` naming a tab by its old id names it by its new one.
+- a member's `up` and `lead` naming a tab by its old id name it by its new one;
+- a hosted page's group, `page:<old id of its file tab>`, is named for the tab's new id, from a map of old to new ids over every kept file, since the page is in the window's own file and the tab in `groups`. The page record an earlier build kept under the id agents held, which the file tab now takes, takes the file tab's old id instead, the id the tab's visit goes by.
 
 Deterministic, and safe to run twice: a file with a new key is never migrated again.
 
@@ -100,7 +102,7 @@ A page an agent opens with no tab ([`tabless-pages.ts`](../../packages/workspace
 1. This plan.
 2. Tab-life fields survive every visit by construction (`TabLife`, `lifeOf`, `visitInTab`, `stepTabVisit`, `pageBecomesFile`, `pageTakesOver`), with the test that the agent's `replace` keeps `openedBy`, which fails on the code before it. No id changes yet.
 3. The migration, as a pure function over kept values with its tests, not yet called.
-4. The permanent id: `visitId`, `targetOfPage`, guest-keyed functions branded, `agentId` and `stripKey` gone, `tabNamed`, the new keys and the migration called at store open, tests that an id an agent holds names the tab after page to file to page, a close and reopen, and a move between groups; `tab-sequences.ts`'s identity rule reading `id`. Review P's status set in this commit.
+4. The permanent id: `visitId`, `agentId` and `stripKey` gone, `tabNamed`, the new keys and the migration called at store open, tests that an id an agent holds names the tab after page to file to page, a close and reopen, and a move between groups; `tab-sequences.ts`'s identity rule reading `id`. Review P's status set in this commit.
 5. The tabless pages as tabs with no group, as their own commits.
 
 Review Q (one close or reopen changing three values with two owners) is not fixed by this: a reopen keeping the tab's id leaves the three asks and the repair after them as they are.

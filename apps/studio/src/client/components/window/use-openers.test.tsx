@@ -1050,7 +1050,7 @@ describe("an agent and the window's other tab groups", () => {
         id: page,
         kind: "page",
         openedAt: 3,
-        past: [{ href: "/apps", id: "tab_apps", kind: "screen" }],
+        past: [{ href: "/apps", kind: "screen", visitId: "tab_apps" }],
         side: 1,
       });
     });
@@ -1063,7 +1063,7 @@ describe("an agent and the window's other tab groups", () => {
     expect(
       await answerTo({ direction: "back", kind: "step", tabId: page }, "s1"),
     ).toEqual({ requestId: "s1", stepped: "tab", tabId: page });
-    expect(tabs()).toEqual([`${RIGHT_UP} page`, "tab_apps screen"]);
+    expect(tabs()).toEqual([`${RIGHT_UP} page`, `${page} screen`]);
     expect(
       await answerTo({ direction: "forward", kind: "step", tabId: page }, "s2"),
     ).toEqual({ requestId: "s2", stepped: "tab", tabId: page });
@@ -2336,7 +2336,7 @@ describe("an agent naming a tab on an HTML file", () => {
       "p1",
     );
     expect(answer).toMatchObject({ tabId: OTHER_BEHIND });
-    expect(fileTabOf(store)).not.toBe(OTHER_BEHIND);
+    expect(fileTabOf(store)).toBe(OTHER_BEHIND);
     const listed = await read("p2");
     expect(
       listed.read?.layout.sides.flatMap((side) =>
@@ -2379,11 +2379,11 @@ describe("an agent naming a tab on an HTML file", () => {
   it("keeps a page tab's id as its page lands on an HTML file", async () => {
     const { result } = windowWithPages();
     const before = await read("b1");
-    const file = StoreId.newTabId();
     act(() => {
       result.current.change("pageBecomesFile", {
-        file: { href: fileHref(REPORT), id: file },
-        hostGroup: hostGroupOf(file),
+        file: { href: fileHref(REPORT), id: StoreId.newTabId() },
+        hostGroup: hostGroupOf(OTHER_BEHIND),
+        hosted: StoreId.newTabId(),
         page: OTHER_BEHIND,
       });
     });

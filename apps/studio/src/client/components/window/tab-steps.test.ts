@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type TabVisit, type WindowTab } from "@/client/atoms/window";
 import { describe, expect, it } from "vitest";
 
 import { type StepDirection, stepOf, stepStackOf } from "./tab-steps";
@@ -15,7 +15,13 @@ const PAGE: WindowTab = {
   openedAt: 0,
   url: "https://example.com",
 };
-const HOME: WindowTab = { href: "/browser", id: "home", kind: "screen" };
+const HOME: TabVisit = { href: "/browser", kind: "screen", visitId: "home" };
+const PAGE_VISIT: TabVisit = {
+  kind: "page",
+  openedAt: 0,
+  url: "https://example.com",
+  visitId: "p",
+};
 
 const NO_HISTORY = { canGoBack: false, canGoForward: false };
 const FULL_HISTORY = { canGoBack: true, canGoForward: true };
@@ -152,7 +158,7 @@ describe("which history a step walks", () => {
       {
         ...SCREEN,
         history: { entries: ["/files", "/apps", "/browser"], index: 2 },
-        future: [PAGE],
+        future: [PAGE_VISIT],
       },
       { guest: undefined },
       "forward",

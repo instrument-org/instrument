@@ -17,8 +17,8 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useWindow } from "./context";
 import { type PageHost, usePageHost } from "./page-hosts";
-import { agentIdOf } from "./tab-history";
 import { matchScreen } from "./window-href";
+import { visitIdOf } from "./tab-history";
 import { useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 /**
@@ -85,7 +85,7 @@ export function liveHostedFileAddress(
   const hosted = tabs.find(
     (tab) => tab.group === hostGroupOf(tabId) && tab.kind === "page",
   );
-  return hosted && liveFileAddress(browserTargetOf(hosted.id), path);
+  return hosted && liveFileAddress(browserTargetOf(visitIdOf(hosted)), path);
 }
 
 /**
@@ -267,8 +267,7 @@ function takePageComingBack(group: string, url: string) {
  * Keeps what a page's history is before it closes, for its surface coming
  * back to the file: a step back and forward, or the tab reopened.
  */
-function keepHistoryOf(id: string, group: string) {
-  const target = browserTargetOf(id);
+function keepHistoryOf(id: string, target: BrowserTargetId, group: string) {
   const path = hostPathOfFileUrl(getGuest(target)?.url() ?? "");
   // Only a tab's own page comes back (Quick Look's does not), and one whose
   // surface and tab both close it is kept once.
@@ -398,9 +397,8 @@ export function useHostedPage({
   const { allTabs, close } = useWindowTabs();
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const hasBrowser = browser !== null;
-  const tabIds = allTabs
-    .filter((tab) => tab.group === group)
-    .map((tab) => tab.id);
+  const pages = allTabs.filter((tab) => tab.group === group);
+  const tabIds = pages.map((tab) => tab.id);
   const tabIdsKey = tabIds.join("\n");
   // The tabs as they stand now, for the way out: the cleanup below runs once,
   // long after the render that set it up.
@@ -408,6 +406,19 @@ export function useHostedPage({
   useEffect(() => {
     tabIdsNow.current = tabIdsKey.split("\n").filter(Boolean);
   }, [tabIdsKey]);
+  // Each of those tabs' guests, by the tab's id, kept for the way out too.
+  const targetsKey = pages
+    .map((page) => `${page.id} ${visitIdOf(page)}`)
+    .join("\n");
+  const targetsNow = useRef(new Map<string, BrowserTargetId>());
+  useEffect(() => {
+    for (const pair of targetsKey.split("\n").filter(Boolean)) {
+      const [id = "", visit = ""] = pair.split(" ");
+      targetsNow.current.set(id, browserTargetOf(visit));
+    }
+  }, [targetsKey]);
+  const targetOf = (id: string) =>
+    targetsNow.current.get(id) ?? browserTargetOf(id);
   // One page at a time: the one opened replaces any before it. A page
   // already up goes on to the next address in its own guest, rather than a
   // guest being made for each file a folder is walked through.
@@ -439,13 +450,13 @@ export function useHostedPage({
         // it is. The guest's own address goes first, since one kept while
         // a file of another kind was shown is blank.
         const shown =
-          getGuest(browserTargetOf(current.id))?.url() || current.url;
+          getGuest(browserTargetOf(visitIdOf(current)))?.url() || current.url;
         if (
           shown === undefined ||
           !sameDocument(shown, url) ||
           isNewPlace(group, url)
         ) {
-          noteHostLoad(browserTargetOf(current.id), url);
+          noteHostLoad(browserTargetOf(visitIdOf(current)), url);
           browser.navigateTab(current.id, url);
         }
         kept = current.id;
@@ -458,8 +469,9 @@ export function useHostedPage({
       // showed: back would otherwise walk the hidden guest onto the file it
       // left for, a video playing again where no one can see or stop it.
       const { id } = current;
+      const target = browserTargetOf(visitIdOf(current));
       kept = id;
-      const guest = getGuest(browserTargetOf(id));
+      const guest = getGuest(target);
       guest
         ?.load("about:blank")
         .then(() => {
@@ -468,13 +480,13 @@ export function useHostedPage({
         .catch(noop);
       parked.current = window.setTimeout(() => {
         parked.current = undefined;
-        hostLoads.delete(browserTargetOf(id));
+        hostLoads.delete(target);
         close(id);
       }, PARKED_PAGE_MS);
     }
     for (const id of tabIdsNow.current) {
       if (id !== kept) {
-        hostLoads.delete(browserTargetOf(id));
+        hostLoads.delete(targetOf(id));
         close(id);
       }
     }
@@ -492,8 +504,8 @@ export function useHostedPage({
     }
     window.clearTimeout(parked.current);
     for (const id of tabIdsNow.current) {
-      keepHistoryOf(id, group);
-      hostLoads.delete(browserTargetOf(id));
+      keepHistoryOf(id, targetOf(id), group);
+      hostLoads.delete(targetOf(id));
       close(id);
     }
   });
@@ -523,6 +535,11 @@ export function useHostedPage({
     setSlot,
     /** The page's tab, once the group has one. */
     tabId: url === undefined ? undefined : tabIds[0],
+    /** That tab's guest. */
+    targetId:
+      url === undefined || pages[0] === undefined
+        ? undefined
+        : browserTargetOf(visitIdOf(pages[0])),
   };
 }
 
@@ -590,11 +607,12 @@ export function useCloseStrandedHostedPages() {
       }
     }
     for (const id of strandedHostedPages(tabs, seen.current)) {
-      const group = tabs.find((tab) => tab.id === id)?.group;
-      if (group !== undefined) {
-        keepHistoryOf(id, group);
+      const page = tabs.find((tab) => tab.id === id);
+      const target = browserTargetOf(page ? visitIdOf(page) : id);
+      if (page?.group !== undefined) {
+        keepHistoryOf(id, target, page.group);
       }
-      hostLoads.delete(browserTargetOf(id));
+      hostLoads.delete(target);
       close(id);
     }
   });
@@ -612,15 +630,16 @@ export function useKeepsHostedPage(tabId: string) {
 /**
  * The page an agent drives in a tab: a page tab's own, the page a tab on a
  * page's file already has, or, for one that has none yet, where to open it.
- * Nothing for any other screen. The agent names the tab by its own agent id
- * whichever it is (`agentIdOf`); the page's id is only for driving it.
+ * Nothing for any other screen. This is where a tab's id meets the guest
+ * an agent drives in it: the agent names the tab by the tab's own id
+ * whichever it is, and the page's id is only for driving it.
  */
 export function agentPageOfTab(
   tabs: readonly WindowTab[],
   tab: WindowTab,
 ): { id: string } | { open: { group: string; url: string } } | undefined {
   if (tab.kind === "page") {
-    return { id: tab.id };
+    return { id: visitIdOf(tab) };
   }
   const file = pageFileOfTab(tab);
   if (file === undefined) {
@@ -630,7 +649,9 @@ export function agentPageOfTab(
   const page = tabs.find(
     (entry) => entry.group === group && entry.kind === "page",
   );
-  return page ? { id: page.id } : { open: { group, url: fileUrlOf(file) } };
+  return page
+    ? { id: visitIdOf(page) }
+    : { open: { group, url: fileUrlOf(file) } };
 }
 
 /**
@@ -691,28 +712,4 @@ export function undrawnHostedStep(
   return step?.kind === "file" || step?.kind === "site"
     ? { owner, step }
     : undefined;
-}
-
-/**
- * The tab an agent names by an id: the tab it names by that id
- * (`agentIdOf`), else the tab with that id of its own, else, for the id of a
- * page drawn inside a file tab, which an earlier build handed out for the
- * file tab, that file tab. Pages drawn inside tabs are never named
- * themselves.
- */
-export function agentNamedTab(
-  tabs: readonly WindowTab[],
-  id: string,
-): undefined | WindowTab {
-  const listed = tabs.filter(
-    (tab) => ownerOfHostGroup(tab.group) === undefined,
-  );
-  const named =
-    listed.find((tab) => agentIdOf(tab) === id) ??
-    listed.find((tab) => tab.id === id);
-  if (named) {
-    return named;
-  }
-  const owner = ownerOfHostGroup(tabs.find((tab) => tab.id === id)?.group);
-  return owner === undefined ? undefined : tabs.find((tab) => tab.id === owner);
 }

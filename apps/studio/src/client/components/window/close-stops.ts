@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import {
   browserTargetOf,
   type BrowserTargetId,
@@ -6,7 +7,6 @@ import {
 
 import { type Chat } from "./chats";
 import { type WindowTab } from "@/client/atoms/window";
-import { agentIdOf } from "./tab-history";
 import { chatOfTab } from "./tab-model";
 
 /**
@@ -66,7 +66,7 @@ export function chatsStoppedByPages(
     if (tab.kind !== "page") {
       return [];
     }
-    const target = browserTargetOf(tab.id);
+    const target = browserTargetOf(visitIdOf(tab));
     return (inUse ?? []).flatMap(({ chatId, targetId }) => {
       const chat = chats?.find((each) => each.id === chatId);
       if (
@@ -86,7 +86,7 @@ export function chatsStoppedByPages(
             url: tab.url ?? tab.openedUrl ?? "",
           },
           // As agents name it, which the note that the page closed says.
-          tab: agentIdOf(tab),
+          tab: tab.id,
         },
       ];
     });

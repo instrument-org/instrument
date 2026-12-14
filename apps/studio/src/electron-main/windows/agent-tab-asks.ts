@@ -5,12 +5,13 @@ import {
 } from "@/client/bookmarks/agent-changes";
 import { listedBookmark } from "@/client/bookmarks/listing";
 import { freshTabId } from "@/client/lib/tab-actions";
-import { agentIdOf } from "@/client/components/window/tab-history";
 import {
   closedGroupTabOf,
   closedSideOf,
 } from "@/client/components/window/closed-entry";
 import { joinTabGroups } from "@/client/components/window/tab-members";
+import { visitIdOf } from "@/client/components/window/tab-history";
+import { tabNamed } from "@/client/components/window/tab-model";
 import { type TabOpValue } from "@/client/components/window/tab-ops";
 import { newGroupKey } from "@/client/components/window/window-href";
 import { applyBookmarkOpsFromMain } from "@/electron-main/bookmarks/serve-bookmarks";
@@ -152,14 +153,14 @@ async function answerInMain(
     }
     makeTabGuest(
       {
-        id: tab.id,
+        id: visitIdOf(tab),
         ...(tab.url && tab.url !== "about:blank"
           ? { restoreUrl: tab.url }
           : {}),
       },
       host,
     );
-    return { tabId: agentIdOf(tab), targetId: tab.id };
+    return { tabId: tab.id, targetId: visitIdOf(tab) };
   }
   const made = { id: StoreId.newTabId(), now: Date.now() };
   const placeOpen = () =>
@@ -237,7 +238,7 @@ async function answerInMain(
   const kept = keptGroupsTabs().find((tab) => tab.id === tabId);
   return {
     ...(behind === undefined || action.kind !== "open" ? {} : { behind }),
-    tabId: kept === undefined ? tabId : agentIdOf(kept),
+    tabId: kept === undefined ? tabId : kept.id,
     targetId: tabId,
   };
 }
@@ -275,7 +276,7 @@ function openInNamedGroup(
   const kept = keptGroupsTabs().find((tab) => tab.id === made.id);
   return kept === undefined
     ? { error: "the window did not open a tab." }
-    : { behind: open.behind, tabId: agentIdOf(kept), targetId: made.id };
+    : { behind: open.behind, tabId: kept.id, targetId: made.id };
 }
 
 /**
@@ -440,13 +441,9 @@ function keptGroupsTabs() {
   return keptGroups().tabs;
 }
 
-/** A tab an agent names, by the id agents know it by or its own. */
+/** The tab an id an agent holds names. */
 function namedTab(id: string) {
-  const tabs = keptGroupsTabs();
-  return (
-    tabs.find((tab) => agentIdOf(tab) === id) ??
-    tabs.find((tab) => tab.id === id)
-  );
+  return tabNamed(keptGroupsTabs(), id);
 }
 
 /** Whether the window a guest goes to has the focus. */

@@ -2,7 +2,6 @@ import { type WindowTab } from "@/client/atoms/window";
 import { useAtomValue } from "jotai";
 import { clamp } from "radashi";
 
-import { stripKeyOf } from "../pane-tabs";
 import { stripIndexAt } from "../tab-carry-view";
 import { type GroupLayout, isHomeTab, sideIndexOf } from "../tab-model";
 import { useWindowTabs } from "../window-tabs";
@@ -104,10 +103,10 @@ export function useSideStrip({
     return { tabs };
   }
   const keys = heldKeysOf(held);
-  const others = tabs.filter((tab) => !keys.includes(stripKeyOf(tab)));
+  const others = tabs.filter((tab) => !keys.includes(tab.id));
   return {
     chosenId: first.id,
-    heldAt: { grabX: drag.grab.x, key: stripKeyOf(first) },
+    heldAt: { grabX: drag.grab.x, key: first.id },
     tabs: others.toSpliced(landing.index, 0, ...heldTabs),
   };
 }
@@ -143,7 +142,7 @@ function steadyLandingAt({
   if (!list) {
     return undefined;
   }
-  const keyed = new Map(tabs.map((tab) => [stripKeyOf(tab), tab]));
+  const keyed = new Map(tabs.map((tab) => [tab.id, tab]));
   const drawn = [
     ...list.querySelectorAll<HTMLElement>("[data-tab-key]"),
   ].flatMap((element) => {
@@ -280,7 +279,7 @@ export function useStripTarget({
             }
             const index = stripIndexAt(
               point.x - grab.x,
-              tabs.map((tab) => ({ id: stripKeyOf(tab) })),
+              tabs.map((tab) => ({ id: tab.id })),
               heldKeysOf(held),
               root,
             );
@@ -534,7 +533,7 @@ export function pressSideTab(
   pressToHold(event, () => ({
     group,
     id: tab.id,
-    key: stripKeyOf(tab),
+    key: tab.id,
     kind: "tab",
     side,
   }));

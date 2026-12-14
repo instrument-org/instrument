@@ -5,7 +5,7 @@ import { type WindowTab } from "@/client/atoms/window";
  * `BackToOpenerController`: where the next link opened behind a tab lands,
  * what comes up as a tab closes, and where Back goes from the start of a tab
  * a link opened. A strip here is one side of a tab group, and every function
- * takes that side's tabs in order. Tabs are named by `openerKeyOf`, which a
+ * takes that side's tabs in order. Tabs are named by their ids, which a
  * tab keeps as it turns from a screen to a page.
  */
 export interface TabOpeners {
@@ -39,10 +39,6 @@ export type Opening =
 
 export const NO_OPENERS: TabOpeners = { openers: {}, sources: {} };
 
-export function openerKeyOf(tab: WindowTab): string {
-  return tab.stripKey ?? tab.id;
-}
-
 /** Where a tab stands, as its source's address is compared. */
 export function addressOfTab(tab: WindowTab): string | undefined {
   return tab.kind === "screen" ? tab.href : (tab.url ?? tab.openedUrl);
@@ -65,14 +61,13 @@ export function nextUpAfter(
   }
   const outward = [...side.slice(at + 1), ...side.slice(0, at).toReversed()];
   const openedFrom = (key: string) =>
-    outward.find((tab) => openers[openerKeyOf(tab)]?.opener === key);
-  const opener = openers[openerKeyOf(closing)]?.opener;
+    outward.find((tab) => openers[tab.id]?.opener === key);
+  const opener = openers[closing.id]?.opener;
   return (
-    openedFrom(openerKeyOf(closing)) ??
+    openedFrom(closing.id) ??
     (opener === undefined
       ? undefined
-      : (openedFrom(opener) ??
-        outward.find((tab) => openerKeyOf(tab) === opener))) ??
+      : (openedFrom(opener) ?? outward.find((tab) => tab.id === opener))) ??
     outward[0]
   );
 }
@@ -91,14 +86,14 @@ export function lastOpenedFrom(
   if (!start) {
     return id;
   }
-  const family = new Set([openerKeyOf(start)]);
+  const family = new Set([start.id]);
   let last = id;
   for (const tab of side.slice(at + 1)) {
-    const opener = openers[openerKeyOf(tab)]?.opener;
+    const opener = openers[tab.id]?.opener;
     if (opener === undefined || !family.has(opener)) {
       break;
     }
-    family.add(openerKeyOf(tab));
+    family.add(tab.id);
     last = tab.id;
   }
   return last;
@@ -109,7 +104,7 @@ export function forgetOpeners(
   links: TabOpeners,
   side: readonly WindowTab[],
 ): TabOpeners {
-  const keys = new Set(side.map(openerKeyOf));
+  const keys = new Set(side.map((tab) => tab.id));
   const kept = Object.entries(links.openers).filter(([key]) => !keys.has(key));
   return kept.length === Object.keys(links.openers).length
     ? links
@@ -127,7 +122,7 @@ export function switchedTabs(
   from: WindowTab,
   to: WindowTab,
 ): TabOpeners {
-  const [fromKey, toKey] = [openerKeyOf(from), openerKeyOf(to)];
+  const [fromKey, toKey] = [from.id, to.id];
   if (fromKey === toKey) {
     return links;
   }
@@ -141,7 +136,7 @@ export function switchedTabs(
 
 /** A tab closed or taken off its side: what it opened is its opener's. */
 export function handOnOpener(links: TabOpeners, gone: WindowTab): TabOpeners {
-  const key = openerKeyOf(gone);
+  const key = gone.id;
   const opener = links.openers[key]?.opener;
   const openers = Object.fromEntries(
     Object.entries(links.openers).flatMap(([child, link]) => {
@@ -181,7 +176,7 @@ export function withOpened(
     up: undefined | WindowTab;
   },
 ): TabOpeners {
-  const key = openerKeyOf(tab);
+  const key = tab.id;
   // One in front starts a task of its own, as Chromium has it.
   const kept = isFront ? forgetOpeners(links, side) : links;
   const opener = isFront ? up : source;
@@ -193,13 +188,13 @@ export function withOpened(
         : {
             ...kept.openers,
             [key]: {
-              opener: openerKeyOf(opener),
+              opener: opener.id,
               ...(opening.reason === "newTab" ? { once: true } : {}),
             },
           },
     sources:
       opening.reason === "link" && source && at !== undefined
-        ? { ...kept.sources, [key]: { at, tab: openerKeyOf(source) } }
+        ? { ...kept.sources, [key]: { at, tab: source.id } }
         : kept.sources,
   };
 }
@@ -209,7 +204,7 @@ export function prunedOpeners(
   links: TabOpeners,
   tabs: readonly WindowTab[],
 ): TabOpeners {
-  const open = new Set(tabs.map(openerKeyOf));
+  const open = new Set(tabs.map((tab) => tab.id));
   const isOpen = ([key]: [string, unknown]) => open.has(key);
   const openers = Object.entries(links.openers).filter(isOpen);
   const sources = Object.entries(links.sources).filter(isOpen);

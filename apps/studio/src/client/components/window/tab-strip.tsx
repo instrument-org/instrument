@@ -720,8 +720,8 @@ export function flashStripTabOnceDrawn(key: string) {
  * (`flashStripTab`), or, on a side with one tab and so no strip, the side it
  * fills, so a link to the tab already up still visibly does something.
  */
-export function flashTabOnceDrawn(tab: { id: string; stripKey?: string }) {
-  const key = tab.stripKey ?? tab.id;
+export function flashTabOnceDrawn(tab: { id: string }) {
+  const key = tab.id;
   let frames = 0;
   const attempt = () => {
     if (document.querySelector(`[data-tab-key="${CSS.escape(key)}"]`)) {

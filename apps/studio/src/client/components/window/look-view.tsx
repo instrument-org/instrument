@@ -9,7 +9,6 @@ import { getFileType } from "@/client/lib/get-file-type";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { cn } from "@/client/lib/utils";
 import {
-  browserTargetOf,
   type BrowserTargetId,
   WINDOW_ID,
 } from "@instrument-org/workspace/client";
@@ -41,13 +40,13 @@ export function useLookedAtPage(
   page: ReactNode;
   pageTarget: BrowserTargetId | undefined;
 } {
-  const { setSlot, tabId } = useHostedPage({ group, host, url });
+  const { setSlot, targetId } = useHostedPage({ group, host, url });
   return {
     page:
       url === undefined ? undefined : (
         <div className="relative h-full" ref={setSlot} />
       ),
-    pageTarget: tabId === undefined ? undefined : browserTargetOf(tabId),
+    pageTarget: targetId,
   };
 }
 

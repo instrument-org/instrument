@@ -47,7 +47,7 @@ import { BookmarkAllTabs } from "./bookmark-all-tabs";
 import { tabTitle, useTabNames } from "./tab-title";
 import { BrowserTabs, type BrowserTabsHandle } from "./browser-tabs";
 import { type WindowContextValue as Screens } from "./context";
-import { isTabNamed } from "./tab-model";
+import { tabNamed } from "./tab-model";
 import { closedTabsOf } from "./closed-entry";
 import { pickAskOf } from "./open-ask";
 import { sidebarPeekAtom, useHeldChordHints } from "./held-chord-hints";
@@ -251,9 +251,9 @@ export function WindowShell({
     closedEntryOf: (kind, id) =>
       store.get(appTabsAtom).recentlyClosed.find((entry) => {
         const closedTabs = closedTabsOf(entry);
-        return closedTabs.some((each) =>
-          kind === "group" ? each.group === id : isTabNamed(each, id),
-        );
+        return kind === "group"
+          ? closedTabs.some((each) => each.group === id)
+          : tabNamed(closedTabs, id) !== undefined;
       })?.id,
     groupTabs: (ids) => {
       const onScreen = groups.groupUp();

@@ -1,3 +1,4 @@
+import { visitIdOf } from "@/client/components/window/tab-history";
 import { joinTabGroups } from "@/client/components/window/tab-members";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -31,8 +32,9 @@ import { tabMembersIn } from "./tab-service";
 const GONE_KEPT = 4096;
 
 /**
- * The tabs kept anywhere, by id: each tab's own (`up`, what it shows) and
- * the visits back and forward in its history (`steps`).
+ * The visits kept anywhere, by the id each goes by, which is a page's
+ * guest's: what each tab shows (`up`) and the visits back and forward in
+ * its history (`steps`).
  */
 export function keptTabIds(
   kept: readonly { file: KeptFile; keys: Record<string, unknown> }[],
@@ -41,9 +43,9 @@ export function keptTabIds(
   const steps = new Set<string>();
   for (const { file, keys } of kept) {
     for (const tab of joinTabGroups(new Map(tabMembersIn(file, keys))).tabs) {
-      up.add(tab.id);
+      up.add(visitIdOf(tab));
       for (const visit of [...(tab.past ?? []), ...(tab.future ?? [])]) {
-        steps.add(visit.id);
+        steps.add(visit.visitId);
       }
     }
   }

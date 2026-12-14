@@ -1,3 +1,4 @@
+import { visitIdOf } from "@/client/components/window/tab-history";
 import { type WindowTab } from "@/client/atoms/window";
 import { bookmarkListing } from "@/client/bookmarks/listing";
 import { notAPageToRead } from "@/client/components/window/agent-opens";
@@ -7,7 +8,6 @@ import {
   groupReadOf,
 } from "@/client/components/window/group-awareness";
 import { historyVisits } from "@/client/components/window/history-visits";
-import { agentIdOf } from "@/client/components/window/tab-history";
 import {
   groupLayoutOf,
   type WindowTabs,
@@ -107,7 +107,7 @@ export async function readInMain(
         tab.group === group && tab.kind === "page"
           ? [
               {
-                id: agentIdOf(tab),
+                id: tab.id,
                 targetId: tab.id,
                 title: tab.title ?? "",
                 url: tab.url ?? "about:blank",
@@ -124,7 +124,7 @@ export async function readInMain(
   }
   if (action.kind === "read") {
     const tab =
-      state.tabs.find((each) => agentIdOf(each) === action.tabId) ??
+      state.tabs.find((each) => each.id === action.tabId) ??
       state.tabs.find((each) => each.id === action.tabId);
     // A page of the chat's with no tab is read from its guest as it is.
     const tabless = tablessPageNamed(action.tabId);
@@ -135,14 +135,15 @@ export async function readInMain(
         }
       );
     }
-    const target = tab?.kind === "page" ? parseBrowserTargetId(tab.id) : null;
+    const target =
+      tab?.kind === "page" ? parseBrowserTargetId(visitIdOf(tab)) : null;
     if (isWindowOpen && target === null) {
       return undefined;
     }
     if (tab === undefined) {
       return { error: `no tab ${action.tabId} is open.` };
     }
-    const named = agentIdOf(tab);
+    const named = tab.id;
     if (target === null) {
       return { error: notAPageToRead(describedTab(reading, tab)) };
     }

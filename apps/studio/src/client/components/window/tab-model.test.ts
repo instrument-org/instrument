@@ -26,7 +26,6 @@ import {
   groupLayoutOf,
   groupsOfOneTab,
   isBlankNewTab,
-  isTabNamed,
   moveTabTo,
   moveToGroup,
   navigateScreen,
@@ -45,6 +44,7 @@ import {
   reopenSide,
   reopenTab,
   reorderGroup,
+  reopenedTab,
   replaceTab,
   restoreGroup,
   screenMoved,
@@ -54,6 +54,7 @@ import {
   selectedTabIn,
   titleAtNavigation,
   tabShowing,
+  tabNamed,
   tabToScreen,
   visitScreen,
   upTabsIn,
@@ -65,6 +66,7 @@ import {
   withGroupOwn,
 } from "./tab-model";
 import { closedGroupTabOf } from "./closed-entry";
+import { visitOf } from "./tab-history";
 import { stepOf, stepStackOf } from "./tab-steps";
 
 const CHAT = StoreId.SessionSchema.parse("ses_01JAAAAAAAAAAAAAAAAAAAAAAA");
@@ -393,10 +395,11 @@ describe("crossing between a page and a screen", () => {
     expect(onScreen.tabs).toHaveLength(1);
     expect(onScreen.tabs[0]).toMatchObject({
       href: "/files",
+      id: "guest",
       kind: "screen",
-      stripKey: "guest",
+      visitId: "screen",
     });
-    const back = stepVisit(onScreen, "screen", -1);
+    const back = stepVisit(onScreen, "guest", -1);
     expect(back.state.tabs[0]).toMatchObject({ id: "guest", kind: "page" });
     const forward = stepVisit(back.state, "guest", 1);
     expect(forward.state.tabs[0]).toMatchObject({
@@ -415,11 +418,12 @@ describe("crossing between a page and a screen", () => {
     });
     expect(onScreen.tabs[0]).toMatchObject({
       href: "/files?path=&root=%7E%2FDocuments",
-      id: "screen",
+      id: "guest",
       kind: "screen",
+      visitId: "screen",
     });
     expect(onScreen.tabs[1]).toBe(other);
-    expect(stepVisit(onScreen, "screen", -1).state.tabs[0]).toMatchObject({
+    expect(stepVisit(onScreen, "guest", -1).state.tabs[0]).toMatchObject({
       id: "guest",
       kind: "page",
     });
@@ -438,7 +442,7 @@ describe("crossing between a page and a screen", () => {
       href: "/files",
       id: "files",
     });
-    const back = stepVisit(onScreen, "files", -1).state;
+    const back = stepVisit(onScreen, "two", -1).state;
     expect(shape(back)).toEqual({ [DRAFT]: "one *two" });
   });
 });
@@ -446,16 +450,20 @@ describe("crossing between a page and a screen", () => {
 describe("openPage", () => {
   const PAGE = { id: "p", openedAt: 0, url: "https://example.com" };
 
-  it("takes a tab's place, under its strip key, as what its group has up", () => {
+  it("shows the page in a tab's place, under the tab's id, as what its group has up", () => {
     const opened = openPage(THREE, {
       group: undefined,
       page: PAGE,
       replacing: THREE.tabs[1],
       select: false,
     });
-    expect(shape(opened)).toEqual({ [CHAT]: "a *p c", [OTHER]: "*x" });
-    expect(opened.tabs[1]).toMatchObject({ kind: "page", stripKey: "b" });
-    expect(opened.tabs[1]?.past?.map((visit) => visit.id)).toEqual(["b"]);
+    expect(shape(opened)).toEqual({ [CHAT]: "a *b c", [OTHER]: "*x" });
+    expect(opened.tabs[1]).toMatchObject({
+      id: "b",
+      kind: "page",
+      visitId: "p",
+    });
+    expect(opened.tabs[1]?.past?.map((visit) => visit.visitId)).toEqual(["b"]);
   });
 
   it.each([
@@ -535,7 +543,7 @@ describe("a page announcing itself", () => {
     const ahead = windowOf([
       {
         ...pageTab("p", "https://a.example", CHAT),
-        future: [screenTab("f", "/apps", CHAT)],
+        future: [visitOf(screenTab("f", "/apps", CHAT))],
       },
     ]);
     expect(pageNavigated(ahead, "p").tabs[0]?.future).toEqual([]);
@@ -631,7 +639,7 @@ describe("closeGroupTab", () => {
       "a new tab come back from a page",
       {
         ...screenTab("n", NEW_TAB_HREF, DRAFT),
-        past: [pageTab("p", "", DRAFT)],
+        past: [visitOf(pageTab("p", "", DRAFT))],
       },
       false,
     ],
@@ -713,14 +721,14 @@ describe("pageTakesOver", () => {
       ),
       { page: "page", tab: "finder", url: "https://example.com/" },
     );
-    expect(shape(next)).toEqual({ [CHAT]: "*page" });
+    expect(shape(next)).toEqual({ [CHAT]: "*finder" });
     const [tab] = next.tabs;
     expect(tab).toMatchObject({
       group: CHAT,
-      id: "page",
+      id: "finder",
       kind: "page",
-      stripKey: "finder",
       url: "https://example.com/",
+      visitId: "page",
     });
     expect(tab?.past?.at(-1)).toMatchObject({
       history: { entries: [folderScreen, fileScreen], index: 1 },
@@ -999,8 +1007,8 @@ describe("a chat's tab sent somewhere else", () => {
       replacing: state.tabs[2],
       select: false,
     });
-    expect(sidesOf(opened, GROUP)).toEqual(["a *b", "> *p d"]);
-    expect(opened.tabs[2]?.past?.map((visit) => visit.id)).toEqual(["c"]);
+    expect(sidesOf(opened, GROUP)).toEqual(["a *b", "> *c d"]);
+    expect(opened.tabs[2]?.past?.map((visit) => visit.visitId)).toEqual(["c"]);
   });
 
   it.each([
@@ -1057,14 +1065,19 @@ describe("pageBecameDownload", () => {
     const state = windowOf([
       {
         ...pageTab("dl", "https://example.com/a.zip", CHAT),
-        past: [screenTab("new", NEW_TAB_HREF, CHAT)],
+        past: [visitOf(screenTab("new", NEW_TAB_HREF, CHAT))],
       },
       pageTab("other", "https://example.com", CHAT),
     ]);
 
     const [tab] = pageBecameDownload(state, "dl").tabs;
 
-    expect(tab).toMatchObject({ href: NEW_TAB_HREF, id: "new", past: [] });
+    expect(tab).toMatchObject({
+      href: NEW_TAB_HREF,
+      id: "dl",
+      past: [],
+      visitId: "new",
+    });
     expect(tab?.future).toBeUndefined();
   });
 
@@ -1211,12 +1224,14 @@ describe("tabShowing, exact", () => {
 
 describe("pageBecomesFile", () => {
   const FILE = "/Users/casey/site/a.html";
-  const before = { href: "/apps", id: "apps", kind: "screen" } as const;
+  const apps = screenTab("apps", "/apps", CHAT);
+  const before = visitOf(apps);
+  const toFile = { href: fileHref(FILE), id: "file" };
 
-  // The page tab's guest goes on as the file tab's page, under the id an
-  // agent already drives it by; the file tab stands in its place and keeps
-  // what the tab showed before the page.
-  it("puts a file tab in the page's place and keeps the page as the one it draws", () => {
+  // The page tab goes on as the file's tab under its own id, keeping what it
+  // showed before the page; its guest goes on as the page the file tab
+  // draws, a record of its own.
+  it("shows the file in the page's tab and keeps the page as the one it draws", () => {
     const next = pageBecomesFile(
       windowOf(
         [
@@ -1225,26 +1240,24 @@ describe("pageBecomesFile", () => {
         ],
         { [CHAT]: "page" },
       ),
-      {
-        file: { href: fileHref(FILE), id: "file" },
-        hostGroup: "page:file",
-        page: "page",
-      },
+      { file: toFile, hostGroup: "page:page", hosted: "hosted", page: "page" },
     );
     expect(shape(next)).toEqual({
-      [CHAT]: "*file other",
-      "page:file": "*page",
+      [CHAT]: "*page other",
+      "page:page": "*hosted",
     });
     expect(next.tabs[0]).toMatchObject({
       group: CHAT,
       href: fileHref(FILE),
+      id: "page",
       kind: "screen",
       past: [before],
-      stripKey: "page",
+      visitId: "file",
     });
-    expect(next.tabs.at(-1)).toEqual(
-      pageTab("page", `file://${FILE}`, "page:file"),
-    );
+    expect(next.tabs.at(-1)).toEqual({
+      ...pageTab("hosted", `file://${FILE}`, "page:page"),
+      visitId: "page",
+    });
   });
 
   // A side kept in the step back would split a group closed to one side.
@@ -1258,14 +1271,15 @@ describe("pageBecomesFile", () => {
         { [CHAT]: "page" },
       ),
       {
-        file: { href: fileHref(FILE), id: "file" },
-        hostGroup: "page:file",
+        file: toFile,
+        hostGroup: "page:page",
+        hosted: "hosted",
         left: { id: "was", url: "https://example.org/" },
         page: "page",
       },
     );
-    const back = stepVisit(closeTab(next, "left"), "file", -1).state;
-    expect(back.tabs.find((tab) => tab.id === "was")).not.toHaveProperty(
+    const back = stepVisit(closeTab(next, "left"), "page", -1).state;
+    expect(back.tabs.find((tab) => tab.visitId === "was")).not.toHaveProperty(
       "side",
     );
   });
@@ -1276,8 +1290,9 @@ describe("pageBecomesFile", () => {
     const next = pageBecomesFile(
       windowOf([pageTab("page", `file://${FILE}`, CHAT)], { [CHAT]: "page" }),
       {
-        file: { href: fileHref(FILE), id: "file" },
-        hostGroup: "page:file",
+        file: toFile,
+        hostGroup: "page:page",
+        hosted: "hosted",
         left: { id: "site", title: "Example", url: "https://example.com/" },
         page: "page",
       },
@@ -1285,11 +1300,11 @@ describe("pageBecomesFile", () => {
     expect(next.tabs[0]).toMatchObject({
       past: [
         {
-          id: "site",
           kind: "page",
           openedAt: 0,
           title: "Example",
           url: "https://example.com/",
+          visitId: "site",
         },
       ],
     });
@@ -1302,19 +1317,17 @@ describe("pageBecomesFile", () => {
         [{ ...pageTab("page", `file://${FILE}`, CHAT), openedBy: ROOFER }],
         { [CHAT]: "page" },
       ),
-      {
-        file: { href: fileHref(FILE), id: "file" },
-        hostGroup: "page:file",
-        page: "page",
-      },
+      { file: toFile, hostGroup: "page:page", hosted: "hosted", page: "page" },
     );
-    expect(file.tabs[0]).toMatchObject({ id: "file", openedBy: ROOFER });
+    expect(file.tabs[0]).toMatchObject({ id: "page", openedBy: ROOFER });
     const site = pageTakesOver(file, {
-      page: "page",
-      tab: "file",
+      page: "hosted",
+      tab: "page",
       url: "https://example.com/",
     });
-    expect(site.tabs).toMatchObject([{ id: "page", openedBy: ROOFER }]);
+    expect(site.tabs).toMatchObject([
+      { id: "page", kind: "page", openedBy: ROOFER },
+    ]);
   });
 
   it("keeps a file tab's own mark when the page it drew has none", () => {
@@ -1325,15 +1338,18 @@ describe("pageBecomesFile", () => {
       ]),
       { page: "page", tab: "file", url: "https://example.com/" },
     );
-    expect(site.tabs).toMatchObject([{ id: "page", openedBy: ROOFER }]);
+    expect(site.tabs).toMatchObject([
+      { id: "file", openedBy: ROOFER, visitId: "page" },
+    ]);
   });
 
   it("leaves a tab that is no page as it is", () => {
-    const state = windowOf([before]);
+    const state = windowOf([apps]);
     expect(
       pageBecomesFile(state, {
-        file: { href: fileHref(FILE), id: "file" },
-        hostGroup: "page:file",
+        file: toFile,
+        hostGroup: "page:apps",
+        hosted: "hosted",
         page: "apps",
       }),
     ).toBe(state);
@@ -1394,62 +1410,40 @@ describe("a tab marked as an app's sign-in page", () => {
   });
 });
 
-// Agents name a tab by one id for its whole life, whatever kind of tab it
-// turns into: a page landing on a local HTML file, a file's page leaving for
-// a site, a step back to a visit of the other kind.
-describe("a tab's agent id", () => {
+// Agents name a tab by one id for its whole life, whatever it shows: a page
+// landing on a local HTML file, a file's page leaving for a site, a step
+// back to a visit of the other kind, a move to another group, a close and
+// reopen.
+describe("a tab's id", () => {
   const FILE = "/Users/mac-user/site/report.html";
-  const agentIds = (state: WindowTabs) =>
-    state.tabs
-      .filter((tab) => tab.group === CHAT)
-      .map((tab) => tab.agentId ?? tab.id);
+  const idsIn = (state: WindowTabs, group: string) =>
+    state.tabs.filter((tab) => tab.group === group).map((tab) => tab.id);
 
-  it("stays the page's as the page lands on a file and becomes its tab", () => {
-    const next = pageBecomesFile(
-      windowOf([pageTab("page", `file://${FILE}`, CHAT)], { [CHAT]: "page" }),
-      {
-        file: { href: fileHref(FILE), id: "file" },
-        hostGroup: "page:file",
-        page: "page",
-      },
-    );
-    expect(agentIds(next)).toEqual(["page"]);
-    // The page drawn inside the tab goes by its own id alone.
-    expect(next.tabs.find((tab) => tab.id === "page")).not.toHaveProperty(
-      "agentId",
-    );
-  });
-
-  it("stays the file tab's as its page leaves for a site", () => {
-    const next = pageTakesOver(
-      windowOf(
-        [
-          screenTab("file", fileHref(FILE), CHAT),
-          pageTab("page", `file://${FILE}`, "page:file"),
-        ],
-        { [CHAT]: "file" },
-      ),
-      { page: "page", tab: "file", url: "https://example.com/" },
-    );
-    expect(agentIds(next)).toEqual(["file"]);
-  });
-
-  it("goes through a page to its file and back out to a site unchanged", () => {
+  it("names the same tab as its page lands on a file and leaves for a site", () => {
     const onFile = pageBecomesFile(
       windowOf([pageTab("page", `file://${FILE}`, CHAT)], { [CHAT]: "page" }),
       {
         file: { href: fileHref(FILE), id: "file" },
-        hostGroup: "page:file",
+        hostGroup: "page:page",
+        hosted: "hosted",
         page: "page",
       },
     );
+    expect(tabNamed(onFile.tabs, "page")).toMatchObject({
+      id: "page",
+      kind: "screen",
+    });
     const out = pageTakesOver(onFile, {
-      page: "page",
-      tab: "file",
+      page: "hosted",
+      tab: "page",
       url: "https://example.com/",
     });
-    expect(agentIds(out)).toEqual(["page"]);
-    expect(out.tabs[0]).not.toHaveProperty("agentId");
+    expect(idsIn(out, CHAT)).toEqual(["page"]);
+    expect(tabNamed(out.tabs, "page")).toMatchObject({
+      id: "page",
+      kind: "page",
+      url: "https://example.com/",
+    });
   });
 
   it("stays the tab's as a page opens in its place", () => {
@@ -1459,7 +1453,7 @@ describe("a tab's agent id", () => {
       replacing: THREE.tabs[1],
       select: false,
     });
-    expect(agentIds(opened)).toEqual(["a", "b", "c"]);
+    expect(idsIn(opened, CHAT)).toEqual(["a", "b", "c"]);
   });
 
   it("stays the page's as it goes to a screen, and back", () => {
@@ -1467,66 +1461,88 @@ describe("a tab's agent id", () => {
       windowOf([pageTab("page", "https://example.com/", CHAT)]),
       { href: "/apps", id: "page", newId: "apps" },
     );
-    expect(agentIds(screen)).toEqual(["page"]);
-    const back = stepVisit(screen, "apps", -1).state;
+    expect(idsIn(screen, CHAT)).toEqual(["page"]);
+    const back = stepVisit(screen, "page", -1).state;
     expect(back.tabs).toEqual([
       expect.objectContaining({ id: "page", kind: "page" }),
     ]);
-    expect(back.tabs[0]).not.toHaveProperty("agentId");
-    expect(agentIds(stepVisit(back, "page", 1).state)).toEqual(["page"]);
+    expect(back.tabs[0]).not.toHaveProperty("visitId");
+    expect(idsIn(stepVisit(back, "page", 1).state, CHAT)).toEqual(["page"]);
   });
 
   it("goes with the tab to another group", () => {
     const moved = moveTabTo(
       windowOf([
-        { ...screenTab("file", fileHref(FILE), CHAT), agentId: "page" },
+        { ...screenTab("file", fileHref(FILE), CHAT), visitId: "shown" },
         screenTab("b", "/apps", CHAT),
         screenTab("x", "/apps", OTHER),
       ]),
       { group: OTHER, id: "file", side: 0 },
     );
-    expect(moved.tabs.find((tab) => tab.id === "file")).toMatchObject({
-      agentId: "page",
+    expect(tabNamed(moved.tabs, "file")).toMatchObject({
       group: OTHER,
+      id: "file",
+      visitId: "shown",
     });
+  });
+
+  it("comes back with the tab reopened, showing what it showed under a visit of its own", () => {
+    const tab = { ...pageTab("page", "https://example.com/", CHAT) };
+    const again = reopenedTab(tab, "again");
+    expect(again).toMatchObject({ id: "page", visitId: "again" });
+    expect(tabNamed([again], "page")).toBe(again);
+  });
+
+  // A tab on the closed list twice, reopened from both.
+  it("comes back under its visit's id where a tab open has its own", () => {
+    const tab = pageTab("page", "https://example.com/", CHAT);
+    const state = windowOf([tab]);
+    const twice = reopenTab(state, {
+      index: 1,
+      tab: reopenedTab(tab, "again"),
+    });
+    expect(twice.tabs.map((each) => each.id)).toEqual(["page", "again"]);
+    expect(twice.tabs[1]).toMatchObject({ reopenedFrom: ["page"] });
+    expect(twice.tabs[1]).not.toHaveProperty("visitId");
   });
 });
 
-describe("isTabNamed", () => {
+describe("tabNamed", () => {
+  const file = {
+    group: "g",
+    href: fileHref("/w/report.html"),
+    id: "tab_file",
+    kind: "screen",
+    visitId: "tab_file_screen",
+  } satisfies WindowTab;
+  const hosted = {
+    group: "page:tab_file",
+    id: "tab_hosted",
+    kind: "page",
+    openedAt: 1,
+    visitId: "tab_guest",
+  } satisfies WindowTab;
+  const reopened = {
+    group: "g",
+    id: "tab_new",
+    kind: "page",
+    openedAt: 1,
+    reopenedFrom: ["tab_old"],
+  } satisfies WindowTab;
+
   it.each([
-    [
-      "its own id",
-      { group: "g", id: "tab_file", kind: "page", openedAt: 1 },
-      "tab_file",
-    ],
-    [
-      "an id it had before it was reopened",
-      {
-        group: "g",
-        id: "tab_new",
-        kind: "page",
-        openedAt: 1,
-        reopenedFrom: ["tab_old"],
-      },
-      "tab_old",
-    ],
-    [
-      "the id agents name it by, a file's tab that was a page",
-      {
-        agentId: "tab_page",
-        group: "g",
-        href: fileHref("/w/report.html"),
-        id: "tab_file",
-        kind: "screen",
-      },
-      "tab_page",
-    ],
-  ] satisfies [string, WindowTab, string][])(
-    "names a tab by %s",
-    (_case, tab, id) => {
-      expect(isTabNamed(tab, id)).toBe(true);
-    },
-  );
+    ["its own id", "tab_file", "tab_file"],
+    ["the visit an earlier build named it by", "tab_file_screen", "tab_file"],
+    ["the page a file tab draws, as that file tab", "tab_guest", "tab_file"],
+    ["the record of that page, as that file tab", "tab_hosted", "tab_file"],
+    ["an id an earlier build's reopen took from it", "tab_old", "tab_new"],
+  ])("names a tab by %s", (_case, id, named) => {
+    expect(tabNamed([hosted, file, reopened], id)?.id).toBe(named);
+  });
+
+  it("names no tab by an id none had", () => {
+    expect(tabNamed([hosted, file, reopened], "tab_gone")).toBeUndefined();
+  });
 });
 
 describe("newTabHrefIn", () => {

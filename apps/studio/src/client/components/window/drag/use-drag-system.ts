@@ -35,7 +35,6 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { type BrowserTabsHandle } from "../browser-tabs";
 import { segmentsOf } from "../host-path";
 import { settleTabMove } from "../move-tab";
-import { stripKeyOf } from "../pane-tabs";
 import { nextUpAfter, NO_OPENERS } from "../tab-openers";
 import { useTabTitle } from "../tab-title";
 import { fillRoom, ROW_GAP_PX } from "../sidebar-drop";
@@ -571,7 +570,7 @@ function useCarrier() {
     const select = (key: string) => {
       const id = store
         .get(windowTabsAtom)
-        .tabs.find((each) => stripKeyOf(each) === key)?.id;
+        .tabs.find((each) => each.id === key)?.id;
       if (id !== undefined) {
         windowTabs.bringUp(id);
       }
@@ -593,7 +592,7 @@ function useCarrier() {
         const now = store.get(windowTabsAtom);
         const side =
           groupLayoutOf(now, held.group).sides[held.side]?.tabs ?? [];
-        const tab = side.find((each) => stripKeyOf(each) === held.key);
+        const tab = side.find((each) => each.id === held.key);
         const neighbor =
           tab && nextUpAfter(side, tab.id, now.openers ?? NO_OPENERS);
         if (neighbor) {
@@ -803,7 +802,7 @@ function remoteHeldOf(
   if (whole !== undefined) {
     return { group: whole, height: ROW_GAP_PX, kind: "group" };
   }
-  const tab = tabs.find((each) => stripKeyOf(each) === view.tab.id);
+  const tab = tabs.find((each) => each.id === view.tab.id);
   if (tab?.group === undefined) {
     return undefined;
   }
@@ -936,7 +935,7 @@ export function useSystemDrags() {
         : {
             group: tab.group,
             id: tab.id,
-            key: stripKeyOf(tab),
+            key: tab.id,
             kind: "tab",
             side: sideOf(tab),
           };

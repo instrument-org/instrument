@@ -67,7 +67,7 @@ import {
   undrawnHostedStep,
 } from "./hosted-page";
 import { sameAddress } from "./tab-address";
-import { visitInTab } from "./tab-history";
+import { visitIdOf, visitInTab } from "./tab-history";
 import { type Opening } from "./tab-openers";
 import {
   blankUpIn,
@@ -122,7 +122,7 @@ export interface BrowserTabsHandle {
    * in that group, behind whatever is up when the group is not the one on
    * screen.
    */
-  open: (url?: string, options?: PageTabPlace) => StoreId.Tab;
+  open: (url?: string, options?: PageTabPlace) => string;
   /**
    * Opens a page tab in a group without showing it: the tab joins the
    * group's list and nothing on screen changes, the pane included. What an
@@ -154,8 +154,8 @@ export interface BrowserTabsHandle {
   openOrFocus: (url: string, options?: PageTabPlace) => string;
   /**
    * Puts a page in a tab's place, whatever the tab showed, keeping where it
-   * sits in the strip and whether it was up. Returns the page's tab, which
-   * has an id of its own.
+   * sits in the strip, whether it was up and its id. Returns the page's
+   * own id, its guest's.
    */
   pageInPlaceOf: (tab: WindowTab, url: string) => StoreId.Tab;
   /**
@@ -165,16 +165,16 @@ export interface BrowserTabsHandle {
    */
   readPage: (tabId?: string) => Promise<PageContext | undefined>;
   /**
-   * The whole text of the page in a page tab, as the person sees it, or
-   * undefined when the tab has no live page to read.
+   * The whole text of a page, by its guest's id, as the person sees it, or
+   * undefined when it is not live to read.
    */
-  readPageText: (tabId: string) => Promise<string | undefined>;
+  readPageText: (targetId: string) => Promise<string | undefined>;
   /**
-   * Makes a page tab's guest again, at the page it last showed, without
-   * showing the tab: after a launch a guest comes back only when its tab is
-   * shown, and a task working in the tab needs it before then.
+   * Makes a page's guest again, by its id, at the page its tab last showed,
+   * without showing the tab: after a launch a guest comes back only when its
+   * tab is shown, and a task working in the tab needs it before then.
    */
-  restore: (tabId: string) => boolean;
+  restore: (targetId: string) => boolean;
 }
 
 /** Where a page's reload and its controls go in an address row drawn over it. */
@@ -222,7 +222,10 @@ interface PageTabPlace {
   side?: Placing["side"];
 }
 
-/** Opens a page tab, and main its guest, returning the tab's id. */
+/**
+ * Opens a page tab, and main its guest, returning the tab's id: in a tab's
+ * place, that tab's, which goes on showing the page.
+ */
 function openTab(
   open: TabsOpen,
   url?: string,
@@ -274,7 +277,7 @@ function openTab(
     show,
     ...(side === undefined ? {} : { side }),
   });
-  return id;
+  return replacing?.id ?? id;
 }
 
 /**
@@ -319,7 +322,7 @@ export function BrowserTabs({
   // Each page stands in its group's side, two of which show pages side by
   // side at widths of their own, so a page behind is laid out at its side's.
   const panes = tabs
-    .map((tab) => `${tab.id} ${tab.group ?? ""}:${sideOf(tab)}`)
+    .map((tab) => `${visitIdOf(tab)} ${tab.group ?? ""}:${sideOf(tab)}`)
     .join("\n");
   useEffect(() => {
     setPagePanes(
@@ -335,15 +338,15 @@ export function BrowserTabs({
     );
   }, [panes]);
 
-  const targetOf = (tab: BrowserTab): BrowserTargetId =>
-    browserTargetOf(tab.id);
+  const targetOf = (tab: PageTab): BrowserTargetId =>
+    browserTargetOf(visitIdOf(tab));
   // The page the group on screen has up, when what it has up is a page.
   const up = windowTabs.active;
   const active = up?.kind === "page" ? up : undefined;
   // A page a tab's press put up ahead of this render is settled by the
   // render that shows what the tabs say, after the panel's slot has said
   // where its page goes (`settlePress`).
-  const shownTarget = active && browserTargetOf(active.id);
+  const shownTarget = active && targetOf(active);
   useLayoutEffect(() => {
     settlePress(shownTarget);
   });
@@ -371,7 +374,8 @@ export function BrowserTabs({
   // them: the pages navigate by the user's hand and by an agent's, so the
   // strip is told rather than polled. Listeners are put on each guest once it
   // has attached, and again for a tab that arrives later.
-  const tabIds = tabs.map((tab) => tab.id).join(",");
+  // Each page tab by its id and its guest's.
+  const tabIds = tabs.map((tab) => `${tab.id} ${visitIdOf(tab)}`).join(",");
   useEffect(() => {
     const patch = (
       id: string,
@@ -379,11 +383,12 @@ export function BrowserTabs({
     ) => {
       change("patchPage", id, changes);
     };
-    const cleanups = tabIds.split(",").map((id) => {
+    const cleanups = tabIds.split(",").map((pair) => {
+      const [id = "", visit = ""] = pair.split(" ");
       if (!id) {
         return;
       }
-      const target = browserTargetOf(id);
+      const target = browserTargetOf(visit);
       if (!attached.has(target)) {
         return;
       }
@@ -435,8 +440,8 @@ export function BrowserTabs({
         }
         // A page tab that lands on a page's file becomes the file's tab, the
         // one kind of tab a file on the computer has, whoever sent it there:
-        // the agent, a link, a bookmark. The guest goes on as the page that
-        // tab draws, under the id agents already know it by; what it showed
+        // the agent, a link, a bookmark. The tab keeps its id, and the guest
+        // goes on as the page it draws, a record of its own; what it showed
         // before is a step back in the tab's own history, as the file is
         // behind a page that left it, so the guest's own history goes.
         const filePath = hostPathOfFileUrl(url);
@@ -448,7 +453,6 @@ export function BrowserTabs({
           ownerOfHostGroup(group) === undefined &&
           getFileType({ filename: filePath }) === "html"
         ) {
-          const fileTab = newScreenId();
           const leftUrl = before?.url;
           const left =
             leftUrl && leftUrl !== "about:blank" && leftUrl !== url
@@ -460,15 +464,16 @@ export function BrowserTabs({
               : undefined;
           if (left) {
             void guest.leaveHistory({
-              as: browserTargetOf(left.id),
+              as: browserTargetOf(visitIdOf(left)),
               url: left.url,
             });
           } else {
             guest.clearHistory();
           }
           change("pageBecomesFile", {
-            file: { href: fileHref(filePath), id: fileTab },
-            hostGroup: hostGroupOf(fileTab),
+            file: { href: fileHref(filePath), id: newScreenId() },
+            hostGroup: hostGroupOf(id),
+            hosted: StoreId.newTabId(),
             ...(left ? { left } : {}),
             page: id,
           });
@@ -595,7 +600,7 @@ export function BrowserTabs({
     () => ({
       navigate: (url) => {
         const page = latest.current.active;
-        const guest = page && getGuest(browserTargetOf(page.id));
+        const guest = page && getGuest(targetOf(page));
         if (guest) {
           change("pageNavigatedUp");
           // A rejection is a failed or interrupted load, which did-fail-load shows.
@@ -614,7 +619,7 @@ export function BrowserTabs({
           return;
         }
         void rpcClient.workspace.browser.open.call({
-          targetId: browserTargetOf(tab.id),
+          targetId: targetOf(tab),
           url,
         });
       },
@@ -685,8 +690,9 @@ export function BrowserTabs({
         }
         // A tab already showing the page comes up instead; a link to a
         // passage scrolls it there again.
-        if (placed.id !== id && url && hasTextDirective(url)) {
-          void getGuest(browserTargetOf(placed.id))?.load(url).catch(noop);
+        const showing = latest.current.tabs.find((tab) => tab.id === placed.id);
+        if (placed.id !== id && showing && url && hasTextDirective(url)) {
+          void getGuest(targetOf(showing))?.load(url).catch(noop);
         }
         return {
           front: placed.front,
@@ -746,16 +752,16 @@ export function BrowserTabs({
         );
       },
       pageInPlaceOf: (tab, url) => {
-        const id = StoreId.newTabId();
+        const visitId = StoreId.newTabId();
         const page = visitInTab(tab, {
-          id,
           kind: "page",
           openedAt: Date.now(),
           openedUrl: url,
           url,
+          visitId,
         });
-        openWithGuest({ id, url }, "replaceTab", tab.id, page);
-        return id;
+        openWithGuest({ id: visitId, url }, "replaceTab", tab.id, page);
+        return visitId;
       },
       readPage: async (tabId) => {
         const { active: shown, tabs: all } = latest.current;
@@ -802,8 +808,10 @@ export function BrowserTabs({
         );
         return { ...base, ...words };
       },
-      readPageText: async (tabId) => {
-        const tab = latest.current.tabs.find((entry) => entry.id === tabId);
+      readPageText: async (targetId) => {
+        const tab = latest.current.tabs.find(
+          (entry) => visitIdOf(entry) === targetId,
+        );
         if (!tab || !getGuest(targetOf(tab))) {
           return;
         }
@@ -812,16 +820,16 @@ export function BrowserTabs({
         );
         return text;
       },
-      restore: (tabId) => {
+      restore: (targetId) => {
         const tab = latest.current.allTabs.find(
-          (entry): entry is Extract<WindowTab, { kind: "page" }> =>
-            entry.kind === "page" && entry.id === tabId,
+          (entry): entry is PageTab =>
+            entry.kind === "page" && visitIdOf(entry) === targetId,
         );
         if (!tab) {
           return false;
         }
         void rpcClient.workspace.browser.open.call({
-          targetId: browserTargetOf(tab.id),
+          targetId: targetOf(tab),
           ...(tab.url && tab.url !== "about:blank"
             ? { restoreUrl: tab.url }
             : {}),
@@ -867,7 +875,7 @@ export function BrowserTabs({
             // Square and flat, like the pane it fills: a page not drawn yet
             // shows the panel, and a card inset in the pane reads as a frame.
             className="h-full rounded-none shadow-none"
-            key={active.id}
+            key={visitIdOf(active)}
             {...withAgentLayoutWidth(active)}
             {...(activeFilePath === undefined
               ? {}
@@ -884,7 +892,8 @@ export function BrowserTabs({
                   },
                 })}
             restoreUrl={active.url}
-            tabId={StoreId.TabSchema.parse(active.id)}
+            tabId={active.id}
+            targetId={targetOf(active)}
           />
         </AskedFromTab>
       ) : null}
@@ -1004,7 +1013,7 @@ function ComposePagePanel({
   host: PageHost;
   /** The width an agent's page lays out at (`AGENT_PAGE_LAYOUT_WIDTH`), zoomed out to fit a narrower side. */
   layoutWidth?: number;
-  tab: BrowserTab;
+  tab: PageTab;
 }) {
   // Where the page stands, which the window's card changing width moves.
   const rowWidth = useAtomValue(rowWidthAtom);
@@ -1022,12 +1031,13 @@ function ComposePagePanel({
           // typed into, when a site arrives here.
           focusAddress={false}
           insideOverlay={host.insideOverlay ?? false}
-          key={tab.id}
+          key={visitIdOf(tab)}
           {...(host.layer === undefined ? {} : { layer: host.layer })}
           {...(layoutWidth === undefined ? {} : { layoutWidth })}
           relayoutKey={place}
           restoreUrl={tab.url}
-          tabId={StoreId.TabSchema.parse(tab.id)}
+          tabId={tab.id}
+          targetId={browserTargetOf(visitIdOf(tab))}
         />
       </AskedFromTab>
     </ActiveTabProvider>,

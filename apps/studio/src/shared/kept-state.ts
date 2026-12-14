@@ -34,14 +34,14 @@ export type KeptFile = (typeof KEPT_FILES)[number];
  * closed list. Main is its one writer: a window asks each change by name
  * (`app-tab-ops.ts`) and shows what main tells it.
  */
-export const APP_TABS_KEY = "app-tabs.v2";
+export const APP_TABS_KEY = "app-tabs.v3";
 
 /**
  * The key a window keeps its open tab groups under, by their ids, in its own
  * order. A window with nothing under it has opened none. Main is its one
  * writer: a window asks each change by name (`tab-group-list-ops.ts`).
  */
-export const TAB_GROUPS_KEY = "tab-group-list.v2";
+export const TAB_GROUPS_KEY = "tab-group-list.v3";
 
 /**
  * The key a window keeps whether its sidebar of tab groups is out under, in
@@ -141,7 +141,7 @@ export interface TabsAsk {
  */
 export interface TabGuestOpen {
   allowSound?: boolean;
-  /** The tab's id, which its guest's target is named by. */
+  /** The id the page's guest goes by, which its target is named by: the visit's (`visitIdOf`). */
   id: string;
   isLoaded?: boolean;
   restoreUrl?: string;
@@ -179,7 +179,7 @@ export interface AgentClosed {
 }
 
 /** The tab groups, kept a group at a time under this key and the group's id. */
-export const WINDOW_TABS_KEY = "tab-groups.v3";
+export const WINDOW_TABS_KEY = "tab-groups.v4";
 
 /** The member the tabs with no group are kept under. */
 export const NO_GROUP_MEMBER = "-";

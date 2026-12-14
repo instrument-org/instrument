@@ -4,12 +4,12 @@ import {
   withGroupClosed,
   withTabClosed,
 } from "@/client/components/window/closed-tabs";
-import { agentIdOf } from "@/client/components/window/tab-history";
 import {
   agentCloseKeeps,
   groupLayoutOf,
   isBlankNewTab,
   isWorkedInTab,
+  tabNamed,
   tabsIn,
   type WindowTabs,
 } from "@/client/components/window/tab-model";
@@ -84,7 +84,7 @@ export function agentTabClose(
     }
     const working = workedIn(tabs);
     if (working !== undefined) {
-      return { workedIn: agentIdOf(working) };
+      return { workedIn: working.id };
     }
     const keeps =
       state.groups?.[group]?.pinned === true ||
@@ -97,9 +97,7 @@ export function agentTabClose(
       commands: [{ args: [group], op: "dropGroup" }],
     };
   }
-  const named = (id: string) =>
-    state.tabs.find((each) => agentIdOf(each) === id) ??
-    state.tabs.find((each) => each.id === id);
+  const named = (id: string) => tabNamed(state.tabs, id);
   const owner = hostedPageOwner(action.tabId);
   const tab =
     named(action.tabId) ?? (owner === undefined ? undefined : named(owner));
@@ -108,9 +106,9 @@ export function agentTabClose(
   }
   const working = workedIn([tab]);
   if (working !== undefined) {
-    return { workedIn: agentIdOf(working) };
+    return { workedIn: working.id };
   }
-  const answer = { tabId: agentIdOf(tab) };
+  const answer = { tabId: tab.id };
   const { group } = tab;
   if (group === undefined) {
     return { answer, commands: [{ args: [tab.id], op: "closeTab" }] };

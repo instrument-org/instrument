@@ -415,8 +415,13 @@ export function BrowserTabs({
         const isHistoryStep = hasLanded
           ? takeGuestTraversal(target)
           : hasGuestTraversal(target);
+        // A guest read at about:blank as it is listened to has not loaded
+        // its page yet, as one made for a tab brought back at launch: no
+        // navigation has happened.
+        const isUnloaded = !hasLanded && url === "about:blank";
         if (
           !isHistoryStep &&
+          !isUnloaded &&
           url !== latest.current.tabs.find((tab) => tab.id === id)?.url
         ) {
           change("pageNavigated", id);

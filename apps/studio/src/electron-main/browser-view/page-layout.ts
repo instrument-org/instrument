@@ -16,12 +16,17 @@ const SAME_ZOOM = 0.005;
  * the agent's side zooms a page on its own (`isolated`), and any other zoom
  * is the person's, through their site's. Nothing for a page that zooms
  * itself (Chromium's PDF viewer, in `manual` mode), whose width says nothing
- * of a site's layout.
+ * of a site's layout, or for a file, which lays out at its side's width
+ * whoever opened it.
  */
 export async function pageLayoutOf(
   wc: WebContents,
 ): Promise<PageLayout | undefined> {
-  if (wc.isDestroyed() || wc.getZoomMode() === "manual") {
+  if (
+    wc.isDestroyed() ||
+    wc.getZoomMode() === "manual" ||
+    /^file:/i.test(wc.getURL())
+  ) {
     return undefined;
   }
   const width = await readWidth(wc);

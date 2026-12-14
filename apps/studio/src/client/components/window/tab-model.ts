@@ -1913,6 +1913,28 @@ export function pageBecomesFile(
 }
 
 /**
+ * A page an agent opened to work in with no tab in any group, kept as a
+ * page tab of no group, opened by its chat (`openedBy`), until it is given
+ * a group (`adoptPageBesideChat`) or its guest goes. A tab kept under the id
+ * already stays as it is.
+ */
+export function keepPageWithNoGroup(
+  state: WindowTabs,
+  page: { id: string; openedAt: number; openedBy: ChatId; url: string },
+): WindowTabs {
+  if (state.tabs.some((tab) => tab.id === page.id)) {
+    return state;
+  }
+  return {
+    ...state,
+    tabs: [
+      ...state.tabs,
+      { ...page, kind: "page", openedUrl: page.url } satisfies WindowTab,
+    ],
+  };
+}
+
+/**
  * A new page tab. In a tab's place, it is a visit of that tab, which keeps
  * its place in the strip and its id, and it is what that group has up; back
  * from it returns to what the tab showed, a chat's included. Otherwise it joins the group at the end, or right after the

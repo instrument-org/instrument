@@ -528,6 +528,31 @@ describe("a tab group's lifetime", () => {
     }
   });
 
+  it("starts a launch with no page an agent opened with no tab, the person's kept", async () => {
+    const groups = JSON.parse(
+      fs.readFileSync(path.join(dir, "groups.json"), "utf8"),
+    ) as Record<string, unknown>;
+    fs.writeFileSync(
+      path.join(dir, "groups.json"),
+      JSON.stringify({
+        ...groups,
+        "tab-groups.v4/-": {
+          focused: 0,
+          sides: [
+            {
+              tabs: [
+                { id: "t0", kind: "page" },
+                { id: "t5", kind: "page", openedBy: "2026-12-01-read" },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    const { getKeptState } = await launch();
+    expect(getKeptState("groups", "tab-groups.v4/-")).toEqual(member(["t0"]));
+  });
+
   it("ends with the window that last listed it, once that window is forgotten", async () => {
     const { forgetWindowKeptState, getKeptState } = await launch();
     forgetWindowKeptState("closed");

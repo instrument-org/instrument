@@ -17,6 +17,7 @@ import {
   focusSide,
   groupLayoutOf,
   joinSides,
+  keepPageWithNoGroup,
   markOpenedBy,
   markPrompted,
   markSignIn,
@@ -115,6 +116,7 @@ export const TAB_OPS = {
   fileTabWalked: plain(fileTabWalked),
   focusSide: plain(focusSide),
   joinSides: plain(joinSides),
+  keepPageWithNoGroup: plain(keepPageWithNoGroup),
   markOpenedBy: plain(markOpenedBy),
   markPrompted: plain(markPrompted),
   markSignIn: plain(markSignIn),
@@ -140,6 +142,44 @@ export const TAB_OPS = {
   startedOver: plain(startedOver),
   tabToScreen: plain(tabToScreen),
   withGroupOwn: plain(withGroupOwn),
+
+  /**
+   * A page an agent kept with no group (`keepPageWithNoGroup`) given its
+   * place beside its chat's tab, as an agent's page opened there lands
+   * (`openBesideChat`), keeping its id and what it shows. Answers the tab
+   * and whether it is up on its side; nothing for a page that is not one
+   * with no group or a chat's tab no group has, and `UNOPENED` where none
+   * was placed.
+   */
+  adoptPageBesideChat: (
+    state: WindowTabs,
+    _context: TabOpContext,
+    ask: { ask: Omit<BesideAsk, "previous">; id: string },
+  ): Outcome<undefined | typeof UNOPENED | { front: boolean; id: string }> => {
+    const page = state.tabs.find(
+      (tab) =>
+        tab.id === ask.id &&
+        tab.kind === "page" &&
+        tab.group === undefined &&
+        tab.drawnIn === undefined,
+    );
+    const group = state.tabs.find((tab) => tab.id === ask.ask.chatTab)?.group;
+    if (page === undefined || group === undefined) {
+      return unchanged(state, undefined);
+    }
+    const placed = openBesideChat(
+      { ...state, tabs: state.tabs.filter((tab) => tab !== page) },
+      page,
+      ask.ask,
+    );
+    if (placed.id === undefined) {
+      return unchanged(state, UNOPENED);
+    }
+    return {
+      state: placed.state,
+      value: { front: placed.front, id: placed.id },
+    };
+  },
 
   /** A file a chat's reply handed over, beside the chat's tab (`handOverBesideChat`); nothing for a chat's tab no group has, and `UNOPENED` where none opened. */
   handOverBeside: (

@@ -262,6 +262,36 @@ export function unlistedTabGroups(
 }
 
 /**
+ * What a launch keeps of the tabs with no group (`NO_GROUP_MEMBER`): no page
+ * an agent opened (`openedBy`), each one it opened with no tab, whose guest
+ * went with the last run. Answers the member as it was where nothing goes,
+ * and undefined where no tab is left. A tab this build cannot read stays.
+ */
+export function noGroupMemberAtLaunch(member: unknown): unknown {
+  const isAgentsPage = (tab: unknown) =>
+    z.object({ kind: z.literal("page"), openedBy: z.string() }).safeParse(tab)
+      .success;
+  const read = z
+    .looseObject({
+      sides: z.array(z.looseObject({ tabs: z.array(z.unknown()) })),
+    })
+    .safeParse(member).data;
+  if (
+    read === undefined ||
+    !read.sides.some((side) => side.tabs.some(isAgentsPage))
+  ) {
+    return member;
+  }
+  const sides = read.sides.map((side) => ({
+    ...side,
+    tabs: side.tabs.filter((tab) => !isAgentsPage(tab)),
+  }));
+  return sides.some((side) => side.tabs.length > 0)
+    ? { ...read, sides }
+    : undefined;
+}
+
+/**
  * Where a page drawn inside a surface of one window is drawn, in place of a
  * tab group: a file tab's viewer, by the tab's id, the page being that tab's
  * own; or a surface of the window's own that no tab owns (Quick Look, a

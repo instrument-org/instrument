@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { WINDOW_TABS_KEY, unlistedTabGroups } from "./kept-state";
+import {
+  noGroupMemberAtLaunch,
+  WINDOW_TABS_KEY,
+  unlistedTabGroups,
+} from "./kept-state";
 
 const key = (group: string) => `${WINDOW_TABS_KEY}/${group}`;
 
@@ -30,5 +34,42 @@ describe("unlistedTabGroups", () => {
       },
     };
     expect(unlistedTabGroups(members, new Set(["newer"]))).toEqual([]);
+  });
+});
+
+describe("noGroupMemberAtLaunch", () => {
+  const agents = {
+    id: "tab_agent",
+    kind: "page",
+    openedAt: 1,
+    openedBy: "2026-12-01-read-the-menu",
+    url: "https://example.com/menu",
+  };
+  const persons = {
+    id: "tab_person",
+    kind: "page",
+    openedAt: 2,
+    url: "https://example.com/",
+  };
+
+  it("takes out the pages agents opened with no tab, keeping the rest", () => {
+    expect(
+      noGroupMemberAtLaunch({
+        focused: 0,
+        sides: [{ tabs: [agents, persons] }],
+      }),
+    ).toEqual({ focused: 0, sides: [{ tabs: [persons] }] });
+  });
+
+  it("is nothing once no tab is left", () => {
+    expect(
+      noGroupMemberAtLaunch({ focused: 0, sides: [{ tabs: [agents] }] }),
+    ).toBeUndefined();
+  });
+
+  it("answers the member as it was where nothing goes", () => {
+    const member = { focused: 0, sides: [{ tabs: [persons] }] };
+    expect(noGroupMemberAtLaunch(member)).toBe(member);
+    expect(noGroupMemberAtLaunch(undefined)).toBeUndefined();
   });
 });

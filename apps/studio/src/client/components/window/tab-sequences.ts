@@ -24,6 +24,7 @@ import {
   reopenedTab,
 } from "./tab-model";
 import { joinTabGroups, splitTabGroups } from "./tab-members";
+import { NO_GROUP_MEMBER, noGroupMemberAtLaunch } from "@/shared/kept-state";
 import { prunedOpeners } from "./tab-openers";
 import { applyTabCommand, type TabOp, type TabOpArgs } from "./tab-ops";
 
@@ -38,6 +39,7 @@ const CHAT_HREF = `/chats/${CHAT}`;
 
 /** The rules a sequence is checked against, by name. */
 export const RULES = {
+  adoptKeepsId: "A page given its tab keeps its id, in its chat’s group",
   backThenForward: "Back then Forward leaves a tab where it was",
   behindMovesNothing: "Opening behind leaves what is up alone",
   bystanders: "An action in one group leaves the other groups alone",
@@ -94,6 +96,8 @@ export const actionArb = fc.oneof(
   }),
   fc.record({ t: fc.constant("agentOpen" as const), n: num, shown: bool }),
   fc.record({ t: fc.constant("handOver" as const), n: num }),
+  fc.record({ t: fc.constant("agentKeeps" as const) }),
+  fc.record({ t: fc.constant("agentAdopts" as const), n: num, c: num }),
   fc.record({ t: fc.constant("pick" as const), n: num }),
   fc.record({ t: fc.constant("raise" as const), n: num }),
   fc.record({ t: fc.constant("focusSide" as const), g: num, s: num }),
@@ -472,6 +476,49 @@ export class Window {
         this.opened(group, was, id, action.gesture === "background");
         return {
           label: `${action.gesture === "background" ? "Background click" : action.gesture === "click" ? "Click" : "Shift-click"} a link in ${name} (${id})`,
+          touched: [group],
+        };
+      }
+      case "agentKeeps": {
+        const id = this.id("p");
+        this.run(undefined, "keepPageWithNoGroup", {
+          id,
+          openedAt: 0,
+          openedBy: CHAT,
+          url: `https://${id}.test/`,
+        });
+        return { label: `An agent opens ${id} with no tab`, touched: [] };
+      }
+      case "agentAdopts": {
+        const pages = this.state.tabs.filter(
+          (tab) =>
+            tab.kind === "page" &&
+            tab.group === undefined &&
+            tab.drawnIn === undefined,
+        );
+        const page = pages[action.n % Math.max(1, pages.length)];
+        const chats = this.listed().filter(isChatTab);
+        const chat = chats[action.c % Math.max(1, chats.length)];
+        const group = chat?.group;
+        if (!page || !chat || group === undefined) {
+          return undefined;
+        }
+        this.run(group, "adoptPageBesideChat", {
+          ask: { chatTab: chat.id, isShown: false },
+          id: page.id,
+        });
+        const after = this.state.tabs.filter((tab) => tab.id === page.id);
+        if (
+          after.length !== 1 ||
+          (after[0]?.group !== undefined && after[0].group !== group)
+        ) {
+          this.fail(
+            "adoptKeepsId",
+            `${page.id} is in ${after.map((tab) => tab.group ?? "no group").join(", ") || "nothing"}`,
+          );
+        }
+        return {
+          label: `${this.tag(chat)}’s agent gives ${page.id} its tab`,
           touched: [group],
         };
       }
@@ -876,7 +923,15 @@ export class Window {
       }
       case "relaunch": {
         const before = this.see();
-        this.state = joinTabGroups(new Map(splitTabGroups(this.state)));
+        // A launch keeps no page an agent opened with no tab.
+        const members = new Map<string, unknown>(splitTabGroups(this.state));
+        const noGroup = noGroupMemberAtLaunch(members.get(NO_GROUP_MEMBER));
+        if (noGroup === undefined) {
+          members.delete(NO_GROUP_MEMBER);
+        } else {
+          members.set(NO_GROUP_MEMBER, noGroup);
+        }
+        this.state = joinTabGroups(members);
         this.same("kept", this.see(), before, "relaunched");
         return { label: "Quit and relaunch", touched: [] };
       }

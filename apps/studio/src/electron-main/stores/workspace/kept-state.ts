@@ -45,6 +45,8 @@ import {
   type KeptFile,
   keptTabGroupsOf,
   type KeptSnapshot,
+  NO_GROUP_MEMBER,
+  noGroupMemberAtLaunch,
   ownerOfDrawnPage,
   SHARED_KEPT_FILES,
   SIDEBAR_OPEN_KEY,
@@ -423,8 +425,10 @@ function getStore() {
     });
     copySharedSidebarOpen(STORE);
     moveKeptTabs(STORE);
-    // A launch starts with only the groups some window lists.
+    // A launch starts with only the groups some window lists, and with no
+    // page an agent opened with no tab, whose guest went with the last run.
     sweepTabGroups();
+    sweepTablessPages();
   }
   return STORE;
 }
@@ -913,6 +917,24 @@ function sweepTabGroups() {
     );
     publisher.publish("window.tab-groups-changed", null);
   }
+}
+
+/**
+ * Removes the pages agents opened with no tab (`noGroupMemberAtLaunch`),
+ * whose guests went with the last run, as a launch first reads the tabs.
+ */
+function sweepTablessPages() {
+  if (getStore().hasUnreadable()) {
+    return;
+  }
+  const key = `${WINDOW_TABS_KEY}/${NO_GROUP_MEMBER}`;
+  const member = getStore().get("groups", key);
+  const kept = noGroupMemberAtLaunch(member);
+  if (kept === member) {
+    return;
+  }
+  getStore().set("groups", key, kept);
+  logger.info("Removed the pages agents opened with no tab in the last run");
 }
 
 /**

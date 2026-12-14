@@ -1,3 +1,4 @@
+import { markPutInViewByAgent } from "./agent-in-view";
 import { ownerOfHostGroup } from "@/shared/kept-state";
 import { openAddressBy } from "@/client/bookmarks/open-address";
 import { openAddBookmark } from "@/client/atoms/add-bookmark-modal";
@@ -1102,6 +1103,9 @@ export function useOpeners({
       { group, href, id, kind: "screen" },
       { ...(after === undefined ? {} : { after }), group, select: !behind },
     );
+    if (!behind) {
+      markPutInViewByAgent(id);
+    }
     return {
       behind,
       made: id,
@@ -1620,6 +1624,9 @@ export function useOpeners({
       if ("unopened" in opened) {
         return opened;
       }
+      if (opened.front) {
+        markPutInViewByAgent(opened.id);
+      }
       // A page's file has its page opened at once, for an agent to drive
       // as it drives any page tab.
       return {
@@ -1651,9 +1658,13 @@ export function useOpeners({
       if (opened === undefined) {
         return { error: "the window did not open a tab." };
       }
-      return "unopened" in opened
-        ? opened
-        : { behind: !opened.front, ...agentAnswerOf(opened.id, undefined) };
+      if ("unopened" in opened) {
+        return opened;
+      }
+      if (opened.front) {
+        markPutInViewByAgent(opened.id);
+      }
+      return { behind: !opened.front, ...agentAnswerOf(opened.id, undefined) };
     }
     if (action.kind === "groupTabs" || action.kind === "moveTabs") {
       // Read before the tabs are, which another change may close meanwhile.
@@ -1869,6 +1880,7 @@ export function useOpeners({
           kind: "screen",
         });
         windowTabs.replace(tab.id, next);
+        markPutInViewByAgent(next.id);
         return {
           made: next.id,
           tabId: agentIdOf(next),
@@ -1924,7 +1936,11 @@ export function useOpeners({
           moveAcrossFromChat(request, behind, { onlyAlone: false });
         }
         const shown = raiseTabWhereItIs(tab.id);
-        return shown.error === undefined ? { tabId: agentIdOf(tab) } : shown;
+        if (shown.error !== undefined) {
+          return shown;
+        }
+        markPutInViewByAgent(tab.id);
+        return { tabId: agentIdOf(tab) };
       }
       case "step": {
         const working =
@@ -1934,6 +1950,7 @@ export function useOpeners({
         }
         const stepped = stepTabNow(windowTabs, tab, action.direction);
         if (stepped !== undefined) {
+          markPutInViewByAgent(stepped.tab.id);
           return {
             stepped: stepped.layer === "guest" ? "page" : "tab",
             tabId: agentIdOf(stepped.tab),

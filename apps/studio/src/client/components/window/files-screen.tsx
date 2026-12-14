@@ -4,6 +4,7 @@ import { type FileTab } from "@/client/atoms/window";
 import { FileViewer } from "@/client/components/file-viewer";
 import { useIsActiveTab, useTabId } from "@/client/hooks/use-active-tab";
 import { noteFileOpened } from "@/client/hooks/use-recent-files";
+import { isInViewByAgent } from "./agent-in-view";
 import {
   useWatchedFileGone,
   useWatchedFileUrl,
@@ -230,19 +231,21 @@ export function FilesScreen({
   // Every way into a file lands on this screen: a folder, a link in a reply,
   // a file card, the Finder handing one over. A file the person stays on in
   // the tab they are looking at is a file they opened, so it is told to
-  // history here and nowhere else; one they step past on the way to another
-  // is not.
+  // history here and nowhere else; one they step past on the way to another,
+  // or one an agent put in view, is not.
   useEffect(() => {
     if (file === undefined || !isActiveTab) {
       return;
     }
     const timer = setTimeout(() => {
-      noteFileOpened(file);
+      if (!isInViewByAgent(tabId)) {
+        noteFileOpened(file);
+      }
     }, OPENED_AFTER_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [file, isActiveTab]);
+  }, [file, isActiveTab, tabId]);
   const isPageFile =
     activeFile !== undefined &&
     !source &&

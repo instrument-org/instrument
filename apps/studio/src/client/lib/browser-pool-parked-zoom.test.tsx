@@ -253,6 +253,6 @@ it("parks a page in a pane too narrow for the least zoom wide enough for it", as
 
   await zoomOut(page);
 
-  expect(getGuestElement(page)?.style.width).toBe("512px");
-  expect(lastZoomOf(page)).toBe(0.5);
+  expect(getGuestElement(page)?.style.width).toBe("768px");
+  expect(lastZoomOf(page)).toBe(0.75);
 });

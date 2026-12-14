@@ -27,7 +27,8 @@ const READING_COMMANDS = new Set(["e", "l", "t", "x"]);
  * locked archive fails as `Wrong password` rather than waiting for one. A
  * command that writes one keeps the agent's switches alone, since a bare
  * `-p` there asks for the password to lock it with. On Windows its console
- * output is UTF-8, which the shell reads it as.
+ * output is UTF-8, which the shell reads it as. A switch the agent already
+ * gave is not put again, since 7-Zip refuses one given twice.
  */
 export function sevenZipSwitches(
   args: readonly string[],
@@ -38,10 +39,11 @@ export function sevenZipSwitches(
     command !== undefined &&
     READING_COMMANDS.has(command) &&
     !args.some((arg) => /^-p/i.test(arg));
+  const gives = (pattern: RegExp) => args.some((arg) => pattern.test(arg));
   return [
-    "-y",
+    ...(gives(/^-y$/i) ? [] : ["-y"]),
     ...(asksPassword ? ["-p"] : []),
-    ...(platform === "win32" ? ["-sccUTF-8"] : []),
+    ...(platform === "win32" && !gives(/^-scc/i) ? ["-sccUTF-8"] : []),
   ];
 }
 

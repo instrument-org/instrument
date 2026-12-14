@@ -472,9 +472,6 @@ function PermissionAskCard({
             ) : undefined
           }
           path={ask.target}
-          // By its name, so it stays put whether or not Choose files has
-          // the row's end.
-          showInFilesAt="name"
         />
       ) : ask.kind === "location" ? (
         <LocationPlaceRow here={ask.here} />

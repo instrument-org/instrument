@@ -55,15 +55,14 @@ export async function copyFolderPath(hostPath: string) {
  * path, the control the list needs at the end, and one menu that opens it in
  * Files first and copies its path, then whatever the list adds. A row with
  * `onOpen` opens on a click; one without shows Show in Files under the
- * pointer. One with `actions` off is only a picture of the folder, for a
+ * pointer, right after its name, so the row's end is the list's own
+ * control. One with `actions` off is only a picture of the folder, for a
  * dialog asking about it, where the folder may not be there yet. A place
  * that is more than one folder, or that names itself, passes its own `mark`
  * and `line`; `indent` sets a folder under the place it is in.
  * `variant="settings"` makes it a row of a settings card, as `SettingsRow`
  * draws one; `showInFilesButton={false}` leaves out the button a row
- * without `onOpen` shows under the pointer, for a list with its own ⋯, and
- * `showInFilesAt="name"` puts it right after the folder's name, for a row
- * whose `end` is a control of its own.
+ * without `onOpen` shows under the pointer, for a list with its own ⋯.
  */
 export function FolderRow({
   actions = true,
@@ -77,7 +76,6 @@ export function FolderRow({
   note,
   onOpen,
   path,
-  showInFilesAt = "end",
   showInFilesButton = true,
   variant = "plain",
   ...props
@@ -95,7 +93,6 @@ export function FolderRow({
   note?: ReactNode;
   onOpen?: (event: { ctrlKey: boolean; metaKey: boolean }) => void;
   path: string;
-  showInFilesAt?: "end" | "name";
   showInFilesButton?: boolean;
   variant?: "plain" | "settings";
 } & Omit<ComponentProps<"div">, "children">) {
@@ -111,18 +108,14 @@ export function FolderRow({
   const openInFiles = () => {
     void showInFolder(path, { kind: "folder" });
   };
-  const atName = showInFilesAt === "name";
   const showInFiles =
     actions && !onOpen && showInFilesButton ? (
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             aria-label={`${showInFolderLabel()}: ${label}`}
-            className={cn(
-              "opacity-0 group-hover/folder-row:opacity-100 focus-visible:opacity-100",
-              // Beside the name, it keeps to the name's line height.
-              atName && "-my-1 size-6",
-            )}
+            // Beside the name, it keeps to the name's line height.
+            className="-my-1 size-6 opacity-0 group-hover/folder-row:opacity-100 focus-visible:opacity-100"
             onClick={openInFiles}
             size="icon-sm"
             variant={settings ? "ghost-muted" : "ghost"}
@@ -143,7 +136,7 @@ export function FolderRow({
         {mark ?? <FolderMark path={path} size="row" />}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-        {atName && showInFiles ? (
+        {showInFiles ? (
           <span className="flex min-w-0 items-center gap-1">
             <span className={nameClass}>{label}</span>
             {showInFiles}
@@ -193,10 +186,7 @@ export function FolderRow({
               {body}
             </button>
           ) : (
-            <>
-              {body}
-              {atName ? null : showInFiles}
-            </>
+            body
           )}
           {end}
         </div>

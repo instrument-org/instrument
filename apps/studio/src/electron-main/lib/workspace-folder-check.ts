@@ -6,6 +6,7 @@ import {
 } from "@instrument-org/workspace/cloud-service";
 import { placePaths, startupPaths } from "@instrument-org/workspace/launch";
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -13,6 +14,8 @@ import {
   type FolderRefusal,
   type FolderWarning,
 } from "../../shared/workspace-folder-refusal";
+import { ICLOUD_DRIVE } from "./folder-asks";
+import { isUbiquitousItem } from "./mac-native";
 import { pathKey } from "./path-identity";
 
 /**
@@ -355,6 +358,52 @@ export function cloudServiceHere(
     platform: platformHere(),
     syncsToICloud: finderSyncsToICloud,
   });
+}
+
+/**
+ * Whether setup offers iCloud Drive beside Documents for the folder named
+ * `name`, so it is on every Mac the person uses: on a Mac only, and not
+ * where iCloud already syncs Documents (`documents-in-icloud`), whose folder
+ * is on every Mac already. `off` is a Mac with no iCloud Drive folder: iCloud
+ * Drive turned off, or never signed in to. Whether that folder is there is
+ * told by a stat, which macOS answers without asking for access.
+ */
+export async function iCloudDriveOffer({
+  home,
+  name,
+}: {
+  home: string;
+  name: string;
+}): Promise<
+  | { kind: "documents-in-icloud" }
+  | { kind: "off" }
+  | { kind: "on"; path: string }
+  | { kind: "unavailable" }
+> {
+  if (process.platform !== "darwin") {
+    return { kind: "unavailable" };
+  }
+  if (await documentsSyncToICloud(home)) {
+    return { kind: "documents-in-icloud" };
+  }
+  const drive = path.join(home, ICLOUD_DRIVE);
+  return fs.existsSync(drive)
+    ? { kind: "on", path: path.join(drive, name) }
+    : { kind: "off" };
+}
+
+/**
+ * Whether iCloud syncs `home`'s Documents folder: the Finder's setting says
+ * so, or the system says Documents itself is kept in step
+ * (`NSURLIsUbiquitousItemKey`), in case turning it on somewhere (macOS's
+ * own setup, say) never wrote the Finder's preference. Asked of Documents
+ * alone, never of what is in it, so nothing asks the person for access.
+ */
+async function documentsSyncToICloud(home: string): Promise<boolean> {
+  return (
+    finderSyncsToICloud("Documents") ||
+    (await isUbiquitousItem(path.join(home, "Documents"))) === true
+  );
 }
 
 /** The Finder's iCloud setting per folder, read once a launch: reading it runs a process on the main thread. */

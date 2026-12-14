@@ -65,6 +65,7 @@ describe("folderFlowStep", () => {
       note: null,
       page: { kind: "choose" },
       picked: null,
+      place: "icloud",
       triedOpen: true,
     });
   });
@@ -99,6 +100,18 @@ describe("folderFlowStep", () => {
       run(fellBack, { destination: documents, lost: false, type: "picked" })
         .note,
     ).toBeNull();
+  });
+
+  it("leaves Documents chosen with a note when iCloud Drive is refused, which choosing again clears", () => {
+    const refused = run(
+      initialFolderFlow(false),
+      { place: "icloud", type: "placeChosen" },
+      { note: "iCloudDenied", type: "iCloudRefused" },
+    );
+    expect(refused).toMatchObject({ note: "iCloudDenied", place: "mac" });
+    expect(
+      run(refused, { place: "icloud", type: "placeChosen" }),
+    ).toMatchObject({ note: null, place: "icloud" });
   });
 
   it("shows the suggested folder without touching the note or a lost folder's answer", () => {

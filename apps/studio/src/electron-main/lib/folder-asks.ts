@@ -18,7 +18,7 @@ type FolderAsk = {
 const APP_DATA = "AppData";
 
 /** iCloud Drive's own folder, from the home folder; macOS only. */
-const ICLOUD_DRIVE = path.join(
+export const ICLOUD_DRIVE = path.join(
   // oxlint-disable-next-line studio/no-os-words -- a folder only macOS has
   "Library",
   "Mobile Documents",

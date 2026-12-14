@@ -142,6 +142,7 @@ export function DestinationRow({
   destination,
   dim = false,
   end,
+  line,
   path,
   withContents = true,
 }: {
@@ -151,6 +152,8 @@ export function DestinationRow({
   /** Grays the folder out, for one Instrument can't open; `end` stays as it is. */
   dim?: boolean;
   end?: ReactNode;
+  /** A line under the path about where it is, above what the folder already is. */
+  line?: ReactNode;
   path: string;
   /** Says what is in the folder already; a question or note about it says that itself. */
   withContents?: boolean;
@@ -176,6 +179,9 @@ export function DestinationRow({
           muteParents={appearance === "setup"}
           path={path}
         />
+        {line === undefined ? null : (
+          <span className="text-xs text-muted-foreground">{line}</span>
+        )}
         {destination === undefined ? null : (
           <DestinationLine
             destination={destination}

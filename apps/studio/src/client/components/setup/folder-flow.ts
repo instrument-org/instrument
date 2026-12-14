@@ -20,6 +20,12 @@ export type FolderFlowState = {
   /** The folder picked, or put on screen in place of the suggested one. */
   picked: Destination | null;
   /**
+   * Where the suggested folder goes, where setup offers iCloud Drive beside
+   * Documents (`FolderChoice`): iCloud Drive until the person chooses
+   * otherwise.
+   */
+  place: SuggestedPlace;
+  /**
    * Past the page saying why a lost folder couldn't be opened: picking where
    * it is now or another folder, or starting over in a new one. Only ever set
    * for a lost folder.
@@ -29,12 +35,16 @@ export type FolderFlowState = {
   triedOpen: boolean;
 };
 
+/** Where setup suggests the folder: iCloud Drive, or Documents on this Mac. */
+export type SuggestedPlace = "icloud" | "mac";
+
 /**
  * `denied`: Documents refused; `noDocuments`: the computer has no Documents
- * folder; both put the home folder on screen instead. `unfinished`: an
- * earlier build's update of the folder is still going.
+ * folder; both put the home folder on screen instead. `iCloudDenied`: iCloud
+ * Drive refused, which leaves Documents chosen. `unfinished`: an earlier
+ * build's update of the folder is still going.
  */
-type FolderNoteKind = "denied" | "noDocuments" | "unfinished";
+type FolderNoteKind = "denied" | "iCloudDenied" | "noDocuments" | "unfinished";
 
 export type FolderFlowEvent =
   /** The folder Continue looked at was refused, and another put in its place. */
@@ -43,7 +53,11 @@ export type FolderFlowEvent =
   | { destination: Destination; lost: boolean; type: "picked" }
   /** Continue looked at the suggested folder and shows it, for the next Continue to go on. */
   | { destination: Destination; type: "suggestionSeen" }
+  /** iCloud Drive refused the folder Continue looked at, so Documents is where it goes. */
+  | { note: "iCloudDenied" | null; type: "iCloudRefused" }
   | { how: "move" | "open"; type: "moving" }
+  /** The person chose where the suggested folder goes. */
+  | { place: SuggestedPlace; type: "placeChosen" }
   | { note: FolderNoteKind; type: "noted" }
   /** Back from a lost folder's pick, to the page saying why it was lost. */
   | { type: "backToLost" }
@@ -60,6 +74,7 @@ export function initialFolderFlow(isFirst: boolean): FolderFlowState {
     note: null,
     page: { kind: isFirst ? "welcome" : "choose" },
     picked: null,
+    place: "icloud",
     triedOpen: false,
   };
 }
@@ -83,6 +98,9 @@ export function folderFlowStep(
         ? { ...state, page: { kind: "choose" } }
         : state;
     }
+    case "iCloudRefused": {
+      return { ...state, note: event.note, place: "mac" };
+    }
     case "moving": {
       return { ...state, page: { how: event.how, kind: "moving" } };
     }
@@ -91,6 +109,9 @@ export function folderFlowStep(
     }
     case "openedLost": {
       return { ...state, triedOpen: true };
+    }
+    case "placeChosen": {
+      return { ...state, note: null, place: event.place };
     }
     case "picked": {
       return {

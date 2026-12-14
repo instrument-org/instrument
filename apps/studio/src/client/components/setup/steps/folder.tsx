@@ -9,21 +9,29 @@ import {
 } from "@/client/components/instrument-folder-steps";
 import { TermsFooter } from "@/client/components/terms-footer";
 import { Button } from "@/client/components/ui/button";
+import { RadioGroup } from "@/client/components/ui/radio-group";
 import { Spinner } from "@/client/components/ui/spinner";
 import { folderOf } from "@/client/components/window/host-path";
 import { toast } from "@/client/lib/toast";
-import { isMacOS } from "@/client/lib/utils";
+import { isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
+import { CloudIcon } from "@phosphor-icons/react/Cloud";
+import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
 import { HouseIcon } from "@phosphor-icons/react/House";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useReducer, useState } from "react";
+import { type ReactNode, useEffect, useReducer, useState } from "react";
 
-import { FolderLocation, FolderNote } from "../kit/folder-row";
+import { FolderLocation, FolderNote, PlaceRow } from "../kit/folder-row";
+import { SetupRowButton } from "../kit/setup-row";
 import { SetupFooter, SetupPage } from "../kit/setup-page";
 import { SetupPageSwitch } from "../kit/setup-page-switch";
-import { folderFlowStep, initialFolderFlow } from "../folder-flow";
+import {
+  folderFlowStep,
+  initialFolderFlow,
+  type SuggestedPlace,
+} from "../folder-flow";
 import { PackedFolder } from "../folder-illustration";
 import { type SetupStepProps } from "../step-props";
 import { useSetupState } from "../use-setup-state";
@@ -59,6 +67,14 @@ async function toastingFailure<T>(
  * and Fix; an Instrument folder already there is opened rather than moved
  * into, and Continue says Open.
  *
+ * On a Mac whose Documents iCloud doesn't already sync, iCloud Drive is
+ * offered beside Documents (`FolderChoice`), so the folder is on every Mac
+ * the person uses. It is looked at only on Continue too, where macOS asks
+ * about iCloud Drive as it does about Documents: a refusal leaves Documents
+ * chosen and says how to allow it, and an Instrument folder already there,
+ * from another Mac, is opened as one in Documents is. Where iCloud does
+ * sync Documents, the folder there is said to be in iCloud Drive.
+ *
  * On a first launch it is setup's first step, and opens on Welcome, what
  * the app is with Get started, before the folder: Continue makes the folder
  * there, or opens the Instrument
@@ -86,21 +102,54 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
     isFirst,
     initialFolderFlow,
   );
-  const { lostPast, note, page, picked, triedOpen } = flow;
+  const { lostPast, note, page, picked, place: chosenPlace, triedOpen } = flow;
   const [busy, setBusy] = useState(false);
   const pick = useFolderPick((destination) => {
     dispatch({ destination, lost: lostFolder !== null, type: "picked" });
   });
 
+  const { data: iCloud, refetch: refetchICloud } = useQuery(
+    rpcClient.workspaces.iCloudDrive.queryOptions(),
+  );
+  // Coming back from System Settings, where iCloud Drive may have been
+  // turned on.
+  useEffect(() => {
+    const onFocus = () => {
+      void refetchICloud();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [refetchICloud]);
+  const offersICloud = iCloud?.kind === "on" || iCloud?.kind === "off";
+  const iCloudPath = iCloud?.kind === "on" ? iCloud.path : undefined;
+  // Where the suggested folder goes: iCloud Drive where it is offered, on,
+  // chosen and not refused; Documents otherwise.
+  const suggestedPlace: SuggestedPlace =
+    chosenPlace === "icloud" &&
+    iCloudPath !== undefined &&
+    note !== "iCloudDenied"
+      ? "icloud"
+      : "mac";
+  const suggestedPath =
+    suggestedPlace === "icloud" ? iCloudPath : offered?.inDocuments;
+  const isChoosing = offersICloud && picked === null;
+
   // On a first launch on a Mac, the folder suggested in Documents is looked
   // at only on Continue: a folder the app makes there needs no asking, and
   // one already there makes the Mac ask, which should follow the person's
-  // press rather than the page.
-  const looksOnContinue = isUnplaced && isMacOS() && picked === null;
+  // press rather than the page. iCloud Drive asks too, so wherever it is
+  // offered both are looked at on Continue.
+  const looksOnContinue =
+    picked === null && ((isUnplaced && isMacOS()) || offersICloud);
   const { data: suggestedPick } = useQuery(
     rpcClient.workspaces.checkPick.queryOptions({
       input:
-        offered === undefined || picked !== null || looksOnContinue
+        offered === undefined ||
+        iCloud === undefined ||
+        picked !== null ||
+        looksOnContinue
           ? skipToken
           : { path: offered.inDocuments },
     }),
@@ -109,7 +158,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
   // The folder on screen: the one picked, or the one in Documents setup
   // suggests, once the offered folders have loaded.
   const shown = picked ?? suggested;
-  const target = shown?.path ?? offered?.inDocuments;
+  const target = shown?.path ?? suggestedPath;
 
   /** What Continue does with a folder it can't take: a note where the page has one, else a toast. */
   const refuse = async (
@@ -120,6 +169,19 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
     dispatch({ type: "moveEnded" });
     if (reason === "unfinished") {
       dispatch({ note: "unfinished", type: "noted" });
+    } else if (
+      (reason === "unwritable" || reason === "missing") &&
+      path === iCloudPath
+    ) {
+      // iCloud Drive refused, or turned off since the page asked: Documents
+      // is chosen instead. Its folder still there, the folder couldn't be
+      // made in it, which is a refusal, and the row says how to allow it.
+      const { data: now } = await refetchICloud();
+      dispatch({
+        note:
+          reason === "unwritable" || now?.kind === "on" ? "iCloudDenied" : null,
+        type: "iCloudRefused",
+      });
     } else if (
       (reason === "unwritable" || reason === "missing") &&
       path === current.inDocuments
@@ -249,7 +311,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
    * is said first, so the next Continue goes on.
    */
   const proceed = async () => {
-    if (!offered) {
+    if (!offered || suggestedPath === undefined) {
       return;
     }
     setBusy(true);
@@ -262,7 +324,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
           suggestedDestination(
             (
               await rpcClient.workspaces.checkPick.call({
-                path: offered.inDocuments,
+                path: suggestedPath,
               })
             ).folder,
           );
@@ -296,6 +358,16 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
     }),
   );
   const openedChats = openedSummary?.chats ?? 0;
+  const unfinishedNote = (
+    <FolderNote
+      action={{
+        label: "Keep it where it is for now",
+        onClick: onContinue,
+      }}
+      line={`Quit and reopen ${APP_NAME}, then try again. Or keep your folder where it is for now, and move it later in Settings.`}
+      title={`${APP_NAME} is still updating your folder from an earlier version.`}
+    />
+  );
   return (
     <SetupPageSwitch
       depth={page.kind === "welcome" ? 0 : page.kind === "choose" ? 1 : 2}
@@ -355,7 +427,9 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
           subtitle={
             lostPast === "new" && picked === null
               ? `${APP_NAME} will start fresh in this new location. Your old chats will stay in your old folder.`
-              : `This is where ${APP_NAME} keeps your chats, projects and the files it makes. Most people put it in their Documents folder.`
+              : offersICloud
+                ? `This is where ${APP_NAME} keeps your chats, projects and the files it makes.`
+                : `This is where ${APP_NAME} keeps your chats, projects and the files it makes. Most people put it in their Documents folder.`
           }
           title={
             lostPast === "new" && picked === null
@@ -363,69 +437,199 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
               : "Where do you want to place your Instrument folder?"
           }
         >
-          <div className="mt-8 flex w-140 max-w-full flex-col">
-            <FolderLocation
-              destination={shown}
-              onChange={
-                target === undefined
-                  ? undefined
-                  : () => {
-                      void pick.choose(folderOf(target));
-                    }
-              }
-              path={target}
-              withContents={!opens}
+          {isChoosing && offered ? (
+            <FolderChoice
+              documents={offered.inDocuments}
+              iCloud={iCloudPath}
+              isDenied={note === "iCloudDenied"}
+              onChooseAnother={() => {
+                if (target !== undefined) {
+                  void pick.choose(folderOf(target));
+                }
+              }}
+              onPlace={(chosen) => {
+                dispatch({ place: chosen, type: "placeChosen" });
+              }}
+              place={suggestedPlace}
             >
-              {opens && note === null && (
-                <FolderNote
-                  icon={<FolderOpenIcon />}
-                  line={
-                    openedChats > 0
-                      ? `Continue to pick up your ${openedChats === 1 ? "chat" : `${String(openedChats)} chats`} from before, or press Change to start fresh somewhere else.`
-                      : "Continue to pick up where you left off, or press Change to start fresh somewhere else."
-                  }
-                  title="You already have an Instrument folder here"
-                />
-              )}
-              {note === "denied" && (
-                <FolderNote
-                  action={{
-                    label: "Fix",
-                    onClick: () => {
-                      if (offered) {
-                        void pick.choose(folderOf(offered.inDocuments));
+              {note === "unfinished" && unfinishedNote}
+            </FolderChoice>
+          ) : (
+            <div className="mt-8 flex w-140 max-w-full flex-col">
+              <FolderLocation
+                destination={shown}
+                line={
+                  iCloud?.kind === "documents-in-icloud" &&
+                  target === offered?.inDocuments
+                    ? `In iCloud Drive, so you can use ${APP_NAME} on your other Macs too.`
+                    : undefined
+                }
+                onChange={
+                  target === undefined
+                    ? undefined
+                    : () => {
+                        void pick.choose(folderOf(target));
                       }
-                    },
-                  }}
-                  line="Most users place their Instrument folder in Documents. If you don’t allow access, it goes in your home folder instead."
-                  title={`${APP_NAME} was denied access to your Documents folder.`}
-                />
-              )}
-              {note === "noDocuments" && (
-                <FolderNote
-                  icon={<HouseIcon />}
-                  line={`${APP_NAME} will put its folder in your home folder instead. Press Continue to use it, or Change to pick another place.`}
-                  title="You don’t have a Documents folder"
-                />
-              )}
-              {note === "unfinished" && (
-                <FolderNote
-                  action={{
-                    label: "Keep it where it is for now",
-                    onClick: onContinue,
-                  }}
-                  line={`Quit and reopen ${APP_NAME}, then try again. Or keep your folder where it is for now, and move it later in Settings.`}
-                  title={`${APP_NAME} is still updating your folder from an earlier version.`}
-                />
-              )}
-            </FolderLocation>
-          </div>
+                }
+                path={target}
+                withContents={!opens}
+              >
+                {opens && note === null && (
+                  <FolderNote
+                    icon={
+                      shown.path === iCloudPath ? (
+                        <CloudIcon />
+                      ) : (
+                        <FolderOpenIcon />
+                      )
+                    }
+                    line={
+                      openedChats > 0
+                        ? `Continue to pick up your ${openedChats === 1 ? "chat" : `${String(openedChats)} chats`} from before, or press Change to start fresh somewhere else.`
+                        : "Continue to pick up where you left off, or press Change to start fresh somewhere else."
+                    }
+                    title="You already have an Instrument folder here"
+                  />
+                )}
+                {note === "denied" && (
+                  <FolderNote
+                    action={{
+                      label: "Fix",
+                      onClick: () => {
+                        if (offered) {
+                          void pick.choose(folderOf(offered.inDocuments));
+                        }
+                      },
+                    }}
+                    line="Most users place their Instrument folder in Documents. If you don’t allow access, it goes in your home folder instead."
+                    title={`${APP_NAME} was denied access to your Documents folder.`}
+                  />
+                )}
+                {note === "noDocuments" && (
+                  <FolderNote
+                    icon={<HouseIcon />}
+                    line={`${APP_NAME} will put its folder in your home folder instead. Press Continue to use it, or Change to pick another place.`}
+                    title="You don’t have a Documents folder"
+                  />
+                )}
+                {note === "unfinished" && unfinishedNote}
+              </FolderLocation>
+            </div>
+          )}
           {pick.dialog}
         </SetupPage>
       )}
     </SetupPageSwitch>
   );
 }
+
+/**
+ * Where the suggested folder goes, on a Mac that doesn't already sync
+ * Documents to iCloud: iCloud Drive, for the person's other Macs, or
+ * Documents on this Mac, each with the folder it makes there, and Choose
+ * Another Folder… for anywhere else. With iCloud Drive off (`iCloud`
+ * undefined), or refused (`isDenied`), its row can't be chosen and offers
+ * System Settings, where it is turned on or allowed.
+ */
+function FolderChoice({
+  children,
+  documents,
+  iCloud,
+  isDenied,
+  onChooseAnother,
+  onPlace,
+  place,
+}: {
+  /** A note about what Continue ran into, under the rows. */
+  children?: ReactNode;
+  documents: string;
+  iCloud: string | undefined;
+  isDenied: boolean;
+  onChooseAnother: () => void;
+  onPlace: (place: SuggestedPlace) => void;
+  place: SuggestedPlace;
+}) {
+  const isOff = iCloud === undefined || isDenied;
+  return (
+    <div className="mt-8 flex w-140 max-w-full flex-col gap-3">
+      <div className="flex flex-col rounded-2xl border bg-card p-2">
+        <RadioGroup
+          aria-label="Folder location"
+          className="grid-cols-[minmax(0,1fr)] gap-0"
+          onValueChange={(value) => {
+            onPlace(value === "icloud" ? "icloud" : "mac");
+          }}
+          value={place}
+        >
+          <PlaceRow
+            end={
+              isOff ? (
+                <SetupRowButton
+                  onClick={() => {
+                    if (isDenied) {
+                      // Chosen again for the Continue after it is allowed.
+                      onPlace("icloud");
+                    }
+                    const opening = isDenied
+                      ? rpcClient.features.openPrivacySettings.call({
+                          pane: "FilesAndFolders",
+                        })
+                      : rpcClient.utils.openExternalLink.call({
+                          url: ICLOUD_SETTINGS_URL,
+                        });
+                    opening.catch((error: unknown) => {
+                      toast.error(
+                        `Couldn’t open ${osConventions().systemSettings}`,
+                        { cause: error },
+                      );
+                    });
+                  }}
+                >
+                  Open {osConventions().systemSettings}
+                </SetupRowButton>
+              ) : undefined
+            }
+            icon={<CloudIcon />}
+            id="setup-place-icloud"
+            isOff={isOff}
+            isSelected={place === "icloud"}
+            line={
+              isDenied
+                ? `Turn on iCloud Drive for ${APP_NAME} in ${osConventions().systemSettings}.`
+                : iCloud === undefined
+                  ? `Turn on iCloud Drive in ${osConventions().systemSettings} to use ${APP_NAME} on your other Macs.`
+                  : `Use ${APP_NAME} on your other Macs too.`
+            }
+            path={isOff ? undefined : iCloud}
+            title="iCloud Drive"
+            value="icloud"
+          />
+          <div aria-hidden className="ml-17.5 h-px" />
+          <PlaceRow
+            icon={<DesktopIcon />}
+            id="setup-place-mac"
+            isSelected={place === "mac"}
+            path={documents}
+            title={osConventions().computer}
+            value="mac"
+          />
+        </RadioGroup>
+        {children}
+      </div>
+      <button
+        className="self-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        onClick={onChooseAnother}
+        type="button"
+      >
+        Choose another folder…
+      </button>
+    </div>
+  );
+}
+
+/** The iCloud page of System Settings, where iCloud Drive is turned on. */
+const ICLOUD_SETTINGS_URL =
+  "x-apple.systempreferences:com.apple.systempreferences.AppleIDSettings:icloud";
 
 /**
  * A first launch's first page: what the app is, and Get started, before

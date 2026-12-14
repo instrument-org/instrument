@@ -25,6 +25,7 @@ import {
 } from "@/electron-main/lib/setup-state";
 import { startWorkspace } from "@/electron-main/lib/start-workspace";
 import { workspaceCloudService } from "@/electron-main/lib/workspace-cloud";
+import { iCloudDriveOffer } from "@/electron-main/lib/workspace-folder-check";
 import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import {
   getResolvedWorkspace,
@@ -393,6 +394,27 @@ const offered = base
   .handler(() => setupFolders());
 
 /**
+ * Whether setup's folder step offers iCloud Drive beside Documents, and the
+ * folder it makes there (`iCloudDriveOffer`). A test copy looks in its
+ * stand-in home.
+ */
+const iCloudDrive = base
+  .output(
+    z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("documents-in-icloud") }),
+      z.object({ kind: z.literal("off") }),
+      z.object({ kind: z.literal("on"), path: z.string() }),
+      z.object({ kind: z.literal("unavailable") }),
+    ]),
+  )
+  .handler(() =>
+    iCloudDriveOffer({
+      home: setupHome() ?? app.getPath("home"),
+      name: HOME_FOLDERS.instrument,
+    }),
+  );
+
+/**
  * Where the person's Instrument folder is: still in the app's own data, or a
  * folder they picked; the cloud service that syncs it, if one does; and the
  * folder the picker suggests for it.
@@ -750,6 +772,7 @@ export const workspaces = {
   create,
   current,
   folder,
+  iCloudDrive,
   list,
   move,
   offered,

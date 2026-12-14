@@ -1,3 +1,4 @@
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import {
   browsingDataSummary,
   clearBrowsingData,
@@ -35,6 +36,18 @@ const clear = base
   .input(z.object({ cache: z.boolean(), siteData: z.boolean() }))
   .handler(async ({ input }) => {
     await clearBrowsingData(input);
+    const cleared = [
+      ...(input.siteData ? ["Cookies and other site data"] : []),
+      ...(input.cache ? ["Cached images and files"] : []),
+    ];
+    if (cleared.length > 0) {
+      recordPersonAction({
+        did: "cleared",
+        kind: "change",
+        name: cleared.join(", "),
+        thing: "browsing data",
+      });
+    }
     if (input.siteData) {
       // The tabs' sessionStorage kept for their next pages would bring it back.
       getBrowserViewManager().forgetSessionStorage();
@@ -58,6 +71,13 @@ const deleteSite = base
   .handler(async ({ input }) => {
     const deleted = await deleteSiteData(input.url);
     if (deleted !== undefined) {
+      recordPersonAction({
+        did: "cleared",
+        kind: "change",
+        name: "Cookies and other site data",
+        thing: "browsing data",
+        to: deleted,
+      });
       await signOutWebAppsOn(deleted);
     }
   });

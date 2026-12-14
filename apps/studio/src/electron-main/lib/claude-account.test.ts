@@ -56,6 +56,9 @@ vi.mock("node:child_process", () => ({
     );
   },
 }));
+vi.mock("@/electron-main/lib/actions", () => ({
+  recordPersonAction: vi.fn(),
+}));
 vi.mock("@/electron-main/lib/claude-code-download", () => ({
   currentCopy: () => Promise.resolve("/claude"),
   downloadClaudeCode: vi.fn(),

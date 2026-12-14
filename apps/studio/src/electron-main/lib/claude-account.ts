@@ -35,6 +35,8 @@ import { promisify } from "node:util";
 import { createActor, fromPromise, waitFor } from "xstate";
 import { z } from "zod";
 
+import { recordPersonAction } from "./actions";
+
 const log = createScopedLogger("claude-account");
 const run = promisify(execFile);
 
@@ -727,11 +729,11 @@ export async function signInToClaude({
     timeout: Infinity,
   });
   const after = await refreshClaudeAccountStatus({ force: true });
-  return {
-    account: after.accounts.find((account) => account.id === target),
-    error: undefined,
-    status: after,
-  };
+  const account = after.accounts.find((each) => each.id === target);
+  if (account?.kind === "signed-in") {
+    recordPersonAction({ did: "signed in", kind: "account", name: "Claude" });
+  }
+  return { account, error: undefined, status: after };
 }
 
 /**

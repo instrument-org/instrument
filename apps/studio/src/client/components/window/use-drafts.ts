@@ -528,7 +528,7 @@ async function trashIfEmpty(chatId: ChatId, sessionId: StoreId.Session) {
       sessionId,
     });
     if (messages.length === 0) {
-      await rpcClient.workspace.chats.trash.call({ id: chatId });
+      await rpcClient.workspace.chats.trash.call({ id: chatId, unsent: true });
     }
   } catch (error) {
     logger.error("Couldn’t take away the chat a failed send left", error);

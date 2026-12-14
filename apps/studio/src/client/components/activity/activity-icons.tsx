@@ -21,15 +21,38 @@ import {
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { ArrowCircleUpIcon } from "@phosphor-icons/react/ArrowCircleUp";
+import { ArrowUUpLeftIcon } from "@phosphor-icons/react/ArrowUUpLeft";
+import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
+import { BrainIcon } from "@phosphor-icons/react/Brain";
+import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
+import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { PlugsIcon } from "@phosphor-icons/react/Plugs";
+import { PuzzlePieceIcon } from "@phosphor-icons/react/PuzzlePiece";
 import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
+import { StackIcon } from "@phosphor-icons/react/Stack";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
+import { UserCircleIcon } from "@phosphor-icons/react/UserCircle";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 
 const GLYPH = "size-4 text-foreground/60";
+
+/** The glyph of a change to one of the app's own things, by the thing. */
+const CHANGE_GLYPHS = {
+  bookmarks: BookmarkSimpleIcon,
+  "browsing data": BroomIcon,
+  chat: ChatCircleIcon,
+  extension: PuzzlePieceIcon,
+  folder: FolderSimpleIcon,
+  memory: BrainIcon,
+  project: FolderSimpleIcon,
+  workspace: StackIcon,
+} as const satisfies Record<
+  Extract<ShownAction, { kind: "change" }>["thing"],
+  unknown
+>;
 
 /**
  * The mark a row wears: a page's icon, a file's by its kind, a folder's,
@@ -133,6 +156,24 @@ export function ActionIcon({
     }
     case "setting": {
       return <GearSixIcon className={glyph} />;
+    }
+    case "account": {
+      return <UserCircleIcon className={glyph} />;
+    }
+    case "put-back": {
+      const [only, ...rest] = action.paths;
+      return only !== undefined && rest.length === 0 ? (
+        file(only)
+      ) : (
+        <ArrowUUpLeftIcon className={glyph} />
+      );
+    }
+    case "change": {
+      const Glyph = CHANGE_GLYPHS[action.thing];
+      return <Glyph className={glyph} />;
+    }
+    case "capped": {
+      return <WarningCircleIcon className={glyph} />;
     }
     case "screen": {
       const screen = screenTitled(action.name.split(" › ")[0] ?? "");

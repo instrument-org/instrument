@@ -1,3 +1,4 @@
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import {
   noteAppHome,
   noteHttpsByDefault as noteHttpsMark,
@@ -43,7 +44,14 @@ const clear = base
     if (input.closedTabs) {
       forgetClosedSince(input.since);
     }
-    return getHistoryStore().clear(input.since);
+    const cleared = getHistoryStore().clear(input.since);
+    recordPersonAction({
+      did: "cleared",
+      kind: "change",
+      name: "Browsing history",
+      thing: "browsing data",
+    });
+    return cleared;
   });
 
 /**

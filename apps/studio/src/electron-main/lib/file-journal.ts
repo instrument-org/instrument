@@ -1,6 +1,7 @@
 import { renameExclusive } from "@/electron-main/lib/exclusive-rename";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { APP_NAME } from "@instrument-org/shared";
+import { type ActionInput } from "@instrument-org/workspace/electron";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -672,6 +673,57 @@ async function undoPlacing(
     );
   }
   return { already: false, path: moved[0]?.from ?? null };
+}
+
+/**
+ * What taking an entry back did, as the action log keeps it: a rename back,
+ * what was moved back to the folders it came from, copies and duplicates
+ * moved to the Trash, a new folder removed, and what was put back from the
+ * Trash.
+ */
+export function undoneActions(entry: JournalEntry): ActionInput[] {
+  switch (entry.kind) {
+    case "rename": {
+      return [{ from: entry.to, kind: "rename", to: entry.from }];
+    }
+    case "duplicate": {
+      return [{ kind: "trash", paths: [entry.made] }];
+    }
+    case "new-folder": {
+      return [
+        { did: "removed", kind: "change", name: entry.made, thing: "folder" },
+      ];
+    }
+    case "trash": {
+      return [{ kind: "put-back", paths: [entry.from] }];
+    }
+    case "copy":
+    case "move": {
+      const back = new Map<string, { names: string[]; to: string }>();
+      for (const item of entry.kind === "move" ? entry.moved : []) {
+        const key = `${path.dirname(item.to)}\0${path.dirname(item.from)}`;
+        const group = back.get(key) ?? {
+          names: [],
+          to: path.dirname(item.from),
+        };
+        group.names.push(path.basename(item.from));
+        back.set(key, group);
+      }
+      const moves = [...back].map(
+        ([key, { names, to }]): ActionInput => ({
+          from: key.split("\0")[0] ?? "",
+          kind: "move",
+          names: [names[0] ?? "", ...names.slice(1)],
+          to,
+        }),
+      );
+      const copies = entry.made.map((item) => item.path);
+      const [first, ...rest] = copies;
+      return first === undefined
+        ? moves
+        : [...moves, { kind: "trash", paths: [first, ...rest] }];
+    }
+  }
 }
 
 /**

@@ -238,7 +238,10 @@ describe("a first send that fails", () => {
     calls.trash.mockClear();
     send();
     await waitFor(() => {
-      expect(calls.trash).toHaveBeenCalledWith({ id: calls.chat });
+      expect(calls.trash).toHaveBeenCalledWith({
+        id: calls.chat,
+        unsent: true,
+      });
     });
   });
 

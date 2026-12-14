@@ -5,7 +5,12 @@ import {
 import { call, eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 
+import { recordAction } from "../../lib/actions/log";
+import { modelWords } from "../../lib/actions/model-words";
+import { type ActionInput } from "../../lib/actions/schema";
+import { chatTitle } from "../../lib/chat-info";
 import { ChatWrites } from "../../lib/chat-writes";
+import { projectDetails } from "../../lib/chat/projects";
 import { isWorking, ownMessages } from "../../lib/chat/activity";
 import { latestStepIn } from "../../lib/chat/step-label";
 import { taskSlices } from "../../lib/chat/task-slices";
@@ -275,6 +280,28 @@ const ListedAtSchema = z
   .object({ epoch: z.string(), rev: z.number() })
   .nullable();
 
+type ChatChange = Extract<ActionInput, { kind: "change" }>;
+
+/**
+ * Records a change the person made to a chat, under the title given; a chat
+ * with no title to read is passed over.
+ */
+function recordChatChange(
+  chatId: ChatId,
+  title: string | undefined,
+  change: Pick<ChatChange, "did" | "from" | "to">,
+) {
+  if (title !== undefined) {
+    recordAction({
+      ...change,
+      id: chatId,
+      kind: "change",
+      name: title,
+      thing: "chat",
+    });
+  }
+}
+
 /**
  * Acts on the chat an id names; an id that is no chat's does nothing.
  * Answers with where the live chat list stands once it has read the chat's
@@ -361,7 +388,10 @@ const archiveChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
-    return await whenChat(input.id, archiveChatAndTabs);
+    return await whenChat(input.id, async (chatId) => {
+      await archiveChatAndTabs(chatId);
+      recordChatChange(chatId, await chatTitle(chatId), { did: "archived" });
+    });
   });
 
 /** Stars a chat, or takes the star off. */
@@ -379,7 +409,10 @@ const unarchiveChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
-    return await whenChat(input.id, unarchiveChat);
+    return await whenChat(input.id, async (chatId) => {
+      await unarchiveChat(chatId);
+      recordChatChange(chatId, await chatTitle(chatId), { did: "unarchived" });
+    });
   });
 
 /**
@@ -410,9 +443,16 @@ const renameChatRoute = base
   .input(z.object({ id: ChatIdSchema, title: z.string().trim().min(1) }))
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
-    return await whenChat(input.id, (chatId) =>
-      renameChat(chatId, input.title),
-    );
+    return await whenChat(input.id, async (chatId) => {
+      const from = await chatTitle(chatId);
+      await renameChat(chatId, input.title);
+      if (from !== input.title) {
+        recordChatChange(chatId, input.title, {
+          did: "renamed",
+          ...(from === undefined ? {} : { from }),
+        });
+      }
+    });
   });
 
 /**
@@ -433,6 +473,19 @@ const undoChatChangesRoute = base
     if (input.card) {
       await markCardUndone(input.card, outcome);
     }
+    if (outcome.undone > 0) {
+      const titles = await Promise.all(
+        [...new Set(input.changes.map((change) => change.chat))].map(
+          async (chat) => (await chatTitle(chat)) ?? "a chat",
+        ),
+      );
+      recordAction({
+        did: "undone",
+        kind: "change",
+        name: titles.join(", "),
+        thing: "chat",
+      });
+    }
     return outcome;
   });
 
@@ -441,9 +494,17 @@ const setChatProjectRoute = base
   .input(z.object({ id: ChatIdSchema, project: z.string().nullable() }))
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
-    return await whenChat(input.id, (chatId) =>
-      setChatProject(chatId, input.project),
-    );
+    return await whenChat(input.id, async (chatId) => {
+      await setChatProject(chatId, input.project);
+      const project =
+        input.project === null
+          ? undefined
+          : (await projectDetails(input.project))?.name;
+      recordChatChange(chatId, await chatTitle(chatId), {
+        did: "moved",
+        ...(project === undefined ? {} : { to: project }),
+      });
+    });
   });
 
 /**
@@ -462,9 +523,16 @@ const setChatModelRoute = base
   )
   .output(z.void())
   .handler(async ({ errors, input }) => {
+    const before = await chatModelURI(input.id);
     const modelSet = await setChatModel(input.id, input.modelURI);
     if (modelSet.isErr()) {
       throw toORPCError(modelSet.error, errors);
+    }
+    if (before !== input.modelURI) {
+      recordChatChange(input.id, await chatTitle(input.id), {
+        did: "model changed",
+        to: modelWords(input.modelURI),
+      });
     }
     if (input.modelChoice !== undefined) {
       const chosen = await setChatModelChoice(input.id, input.modelChoice);
@@ -728,7 +796,13 @@ const chatOfSessionRoute = base
  * back from the Trash.
  */
 const trashChatRoute = base
-  .input(z.object({ id: ChatIdSchema }))
+  .input(
+    z.object({
+      id: ChatIdSchema,
+      /** A chat a first send made before failing, with nothing in it, which the window takes away on its own. */
+      unsent: z.boolean().optional(),
+    }),
+  )
   .output(
     z.object({ at: ListedAtSchema, putBack: z.string().array().nullable() }),
   )
@@ -737,6 +811,8 @@ const trashChatRoute = base
     if (!id) {
       throw errors.NOT_FOUND({ message: "That chat is not there any more." });
     }
+    // Read before it goes, which takes its records with it.
+    const title = input.unsent === true ? undefined : await chatTitle(id);
     const result = await trashChat({
       id,
       workspaceConfig: context.workspaceConfig,
@@ -745,6 +821,7 @@ const trashChatRoute = base
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
     }
+    recordChatChange(id, title, { did: "trashed" });
     return { at: await refreshChatRow(id), putBack: result.value.putBack };
   });
 
@@ -762,6 +839,7 @@ const putBackChatRoute = base
       putBack: input.putBack,
       workspaceConfig: context.workspaceConfig,
     });
+    recordChatChange(input.id, await chatTitle(input.id), { did: "put back" });
     return await refreshChatRow(input.id);
   });
 

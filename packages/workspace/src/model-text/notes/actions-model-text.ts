@@ -83,6 +83,43 @@ function actionPhrase({ apps, count, kind }: Row) {
         ? "couldn't sign in to an app"
         : `couldn't sign in to ${count} apps`;
     }
+    case "app-removed": {
+      if (named !== undefined) {
+        return `removed ${named}`;
+      }
+      return one ? "removed an app" : `removed ${count} apps`;
+    }
+    case "account": {
+      return one ? "changed an account" : `changed ${things(count, "account")}`;
+    }
+    case "put-back": {
+      return `put back ${things(count, "file")} from the Trash`;
+    }
+    case "change-chat": {
+      return one ? "changed a chat" : `changed ${count} chats`;
+    }
+    case "change-project": {
+      return one ? "changed a project" : `changed ${things(count, "project")}`;
+    }
+    case "change-memory": {
+      return one ? "changed a memory" : `changed ${count} memories`;
+    }
+    case "change-extension": {
+      return one
+        ? "changed a browser extension"
+        : `changed ${things(count, "browser extension")}`;
+    }
+    case "change-workspace": {
+      return one
+        ? "changed a workspace"
+        : `changed ${things(count, "workspace")}`;
+    }
+    case "change-browsing-data": {
+      return "cleared browsing data";
+    }
+    case "change-bookmarks": {
+      return "undid an agent's bookmark changes";
+    }
     case "update": {
       return one ? `updated ${APP_NAME}` : `updated ${APP_NAME} ${count} times`;
     }

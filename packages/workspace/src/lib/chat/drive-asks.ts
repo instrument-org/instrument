@@ -20,6 +20,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { AbsolutePathSchema, type AbsolutePath } from "../../schemas/paths";
 import { type StoreId } from "../../schemas/store-id";
+import { recordAnswer } from "../actions/read";
 import { appEventOf } from "../apps/changed";
 import { appChanged } from "../apps/changed";
 import { readConnection, recordConnection } from "../apps/connection";
@@ -404,6 +405,10 @@ async function carryOut(
       await setDenied(chatId, ask.on, ask.target, true).catch(
         getWorkspaceConfig().captureException,
       );
+      await recordAnswer(chatId, {
+        did: "refused",
+        ...(ask.on === "folder" ? { path: ask.target } : { app: ask.target }),
+      });
       if ("never" in answer && answer.never === true) {
         await setEveryChatLevel(ask, "never").catch(
           getWorkspaceConfig().captureException,
@@ -1652,6 +1657,7 @@ async function grant(
   await setDenied(chatId, on, target, false);
   if (on === "folder" && ask.file) {
     await grantFile({ chatId, path: target, source: "card" });
+    await recordAnswer(chatId, { did: "allowed", path: target });
     if (home) {
       // The folder the file is directly in.
       await grantFolder({
@@ -1659,13 +1665,19 @@ async function grant(
         path: nodePath.dirname(target),
         source: "card",
       });
+      await recordAnswer(chatId, {
+        did: "allowed",
+        path: nodePath.dirname(target),
+      });
     }
     return;
   }
   if (on === "folder") {
     await grantFolder({ chatId, path: target, source: "card" });
+    await recordAnswer(chatId, { did: "allowed", path: target });
   } else {
     await grantApp(chatId, target);
+    await recordAnswer(chatId, { app: target, did: "allowed" });
   }
   if (decision === "always") {
     await setEveryChatLevel(ask, "allow");

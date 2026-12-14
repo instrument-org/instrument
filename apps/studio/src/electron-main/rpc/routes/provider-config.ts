@@ -14,6 +14,7 @@ import {
   getAIProviderConfigs,
   getAllAIProviderConfigs,
 } from "@/electron-main/lib/get-ai-provider-configs";
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import { setDefaultModel } from "@/electron-main/lib/set-default-model";
 import { base } from "@/electron-main/rpc/base";
 import { ClientAIProviderConfigSchema } from "@/shared/schemas/provider";
@@ -73,6 +74,11 @@ const remove = base
       providersStore.get("providers").filter((p) => p.id !== input.id),
     );
     setProviderConfigEnabled(input.id, true);
+    recordPersonAction({
+      did: "removed",
+      kind: "account",
+      name: getProviderMetadata(providerConfig.type).name,
+    });
   });
 
 /**
@@ -92,6 +98,16 @@ const setEnabled = base
       throw errors.NOT_FOUND({ message: "Provider not found" });
     }
     setProviderConfigEnabled(input.id, input.enabled);
+    const turned = getAllAIProviderConfigs().find(
+      (config) => config.id === input.id,
+    );
+    if (turned) {
+      recordPersonAction({
+        did: input.enabled ? "turned on" : "turned off",
+        kind: "account",
+        name: getProviderMetadata(turned.type).name,
+      });
+    }
     if (
       input.enabled &&
       getAIProviderConfigs().some(
@@ -218,6 +234,11 @@ const create = base
     };
 
     providersStore.set("providers", [...existingConfigs, configToSave]);
+    recordPersonAction({
+      did: "added",
+      kind: "account",
+      name: providerMetadata.name,
+    });
     void setDefaultModel({ replacing: "nothing" });
   });
 

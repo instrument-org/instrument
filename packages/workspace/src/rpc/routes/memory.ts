@@ -18,6 +18,7 @@ import { undoMemoryChanges } from "../../lib/memory/undo-memory-changes";
 import { changesTo } from "../../lib/live-changes";
 import { base } from "../base";
 import { liveRead } from "../live-read";
+import { recordAction } from "../../lib/actions/log";
 
 const MemoryFolderSchema = z.object({
   /** Where the files are, for a viewer that opens the folder. */
@@ -73,6 +74,9 @@ const forgetMemoryRoute = base
   .output(z.object({ putBack: ForgottenMemorySchema.array().nullable() }))
   .handler(async ({ input }) => {
     const forgotten = await forgetMemories(memoryDir(), input.names);
+    for (const { name } of forgotten) {
+      recordAction({ did: "forgotten", kind: "change", name, thing: "memory" });
+    }
     const putBack = forgotten.flatMap(({ at, chat, name, putBack: id }) =>
       id === null ? [] : [{ at, ...(chat ? { chat } : {}), name, putBack: id }],
     );
@@ -89,6 +93,9 @@ const putBackMemoriesRoute = base
   .input(z.object({ memories: ForgottenMemorySchema.array().min(1) }))
   .handler(async ({ input }) => {
     await putBackMemories(memoryDir(), input.memories);
+    for (const { name } of input.memories) {
+      recordAction({ did: "put back", kind: "change", name, thing: "memory" });
+    }
   });
 
 /**
@@ -117,6 +124,14 @@ const undoMemoryChangesRoute = base
     const outcome = await undoMemoryChanges(input.changes);
     if (input.card) {
       await markCardUndone(input.card, outcome, { cardOf: "memory" });
+    }
+    if (outcome.undone > 0) {
+      recordAction({
+        did: "undone",
+        kind: "change",
+        name: input.changes.map((change) => change.name).join(", "),
+        thing: "memory",
+      });
     }
     return outcome;
   });

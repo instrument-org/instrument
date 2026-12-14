@@ -35,6 +35,7 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { type OpenTarget } from "@/client/lib/open-target";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { commandKeyHeld, osConventions } from "@/client/lib/utils";
+import { APP_NAME } from "@instrument-org/shared";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -76,6 +77,12 @@ function openLabel(action: ListedAction | undefined) {
     }
     case "app": {
       return "Open Apps";
+    }
+    case "account": {
+      return "Show in Settings";
+    }
+    case "permission": {
+      return action.id === undefined ? "Show in Settings" : "Open";
     }
     default: {
       return "Open";
@@ -409,17 +416,19 @@ function ActionDetails({ action, at }: { action: ListedAction; at: number }) {
       return own(
         "Permission",
         <>
-          <InfoRow label="Chat">{action.title}</InfoRow>
-          {action.path === undefined ? (
-            <InfoRow label="App">{action.app}</InfoRow>
-          ) : (
+          <InfoRow label="Chat">
+            {action.id === undefined ? "Every chat" : action.title}
+          </InfoRow>
+          {action.path !== undefined ? (
             <FolderFact label="Folder" path={action.path} />
-          )}
-          <InfoRow label="Answer">
-            {action.did === "allowed" ? "Allowed" : "Didn’t allow"}
+          ) : action.app !== undefined ? (
+            <InfoRow label="App">{action.app}</InfoRow>
+          ) : null}
+          <InfoRow label={action.id === undefined ? "Rule" : "Answer"}>
+            {text.context}
           </InfoRow>
         </>,
-        "Answered",
+        action.id === undefined ? "Changed" : "Answered",
       );
     }
     case "error": {
@@ -438,8 +447,43 @@ function ActionDetails({ action, at }: { action: ListedAction; at: number }) {
     case "setting": {
       return own(
         "Setting",
-        <InfoRow label="Changed to">{action.value}</InfoRow>,
+        <>
+          <InfoRow label="Changed to">{action.value}</InfoRow>
+          {action.by === "app" ? (
+            <InfoRow label="Changed by">{APP_NAME}</InfoRow>
+          ) : null}
+        </>,
         "Changed",
+      );
+    }
+    case "account": {
+      return own("Account", null, text.context);
+    }
+    case "put-back": {
+      const first = action.paths[0];
+      return own(
+        text.context,
+        <>
+          <InfoRow label="Files">{action.paths.map(nameOf).join(", ")}</InfoRow>
+          {first === undefined ? null : (
+            <FolderFact label="To" path={folderOf(first)} />
+          )}
+        </>,
+        "Put back",
+      );
+    }
+    case "change": {
+      return own(text.context, null, "Changed");
+    }
+    case "capped": {
+      return own(
+        text.context,
+        <InfoRow label="Why">
+          {action.of === "day"
+            ? "Past the daily limit"
+            : "Past the limit of 60 a minute"}
+        </InfoRow>,
+        "Stopped",
       );
     }
     case "chat": {

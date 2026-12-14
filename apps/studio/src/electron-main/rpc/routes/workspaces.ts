@@ -1,3 +1,4 @@
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import { revokeSession } from "@/electron-main/auth/client";
 import { logger } from "@/electron-main/lib/electron-logger";
 import {
@@ -228,6 +229,12 @@ const create = devOnly
       name: input.name,
       userDataDir: getUserDataDir(),
     });
+    recordPersonAction({
+      did: "created",
+      kind: "change",
+      name: input.name,
+      thing: "workspace",
+    });
     return { id };
   });
 
@@ -243,9 +250,10 @@ const switchTo = devOnly
         message: "This instance is pinned to its workspace for this launch",
       });
     }
-    if (
-      !readRegistry(getUserDataDir()).workspaces.some((w) => w.id === input.id)
-    ) {
+    const chosen = readRegistry(getUserDataDir()).workspaces.find(
+      (w) => w.id === input.id,
+    );
+    if (!chosen) {
       throw errors.NOT_FOUND({ message: `No workspace "${input.id}"` });
     }
     const choose = () => {
@@ -253,6 +261,12 @@ const switchTo = devOnly
         ...registry,
         active: input.id,
       }));
+      recordPersonAction({
+        did: "opened",
+        kind: "change",
+        name: readWorkspaceIdentity(chosen.path).name,
+        thing: "workspace",
+      });
     };
     // A build that cannot restart itself opens the chosen workspace the next
     // time it is started by hand.
@@ -321,6 +335,12 @@ const remove = devOnly
       await shell.trashItem(ownMachineDir);
     }
     unregisterWorkspace({ dir: listing.path, userDataDir: getUserDataDir() });
+    recordPersonAction({
+      did: "removed",
+      kind: "change",
+      name: listing.identity.name,
+      thing: "workspace",
+    });
   });
 
 const register = devOnly

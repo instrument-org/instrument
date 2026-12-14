@@ -11,9 +11,29 @@ import {
   fetchModelResultsForProviders,
 } from "@instrument-org/ai-gateway";
 import { OUR_MODELS } from "@instrument-org/shared";
+import { modelWords } from "@instrument-org/workspace/electron";
 
+import { recordPersonAction } from "./actions";
 import { captureFor } from "./capture-server-exception";
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
+
+/**
+ * Makes a model the default, as the app chooses one on its own (a sign-in,
+ * a sign-out, a key added): the action log keeps it as the app's change, and
+ * only a choice that changed the default.
+ */
+function setDefaultModelAsApp(modelURI: AIGatewayModelURI.Type) {
+  if (getDefaultModelURI() === modelURI) {
+    return;
+  }
+  setDefaultModelURI(modelURI);
+  recordPersonAction({
+    by: "app",
+    kind: "setting",
+    name: "Default model",
+    value: modelWords(modelURI),
+  });
+}
 
 /**
  * Signing in with ChatGPT is asked for to use the plan, so it makes the plan's
@@ -43,7 +63,7 @@ export async function setChatGPTAccountDefaultModel({
   if (!chosen) {
     return undefined;
   }
-  setDefaultModelURI(chosen.uri);
+  setDefaultModelAsApp(chosen.uri);
   return chosen.name.trim();
 }
 
@@ -74,7 +94,7 @@ export async function setClaudeAccountDefaultModel({
   if (!chosen) {
     return undefined;
   }
-  setDefaultModelURI(chosen.uri);
+  setDefaultModelAsApp(chosen.uri);
   return chosen.name.trim();
 }
 
@@ -105,7 +125,7 @@ export async function setGrokAccountDefaultModel({
   if (!chosen) {
     return undefined;
   }
-  setDefaultModelURI(chosen.uri);
+  setDefaultModelAsApp(chosen.uri);
   return chosen.name.trim();
 }
 
@@ -141,7 +161,7 @@ export async function setDefaultModel({
   }
 
   if (selectedModel) {
-    setDefaultModelURI(selectedModel.uri);
+    setDefaultModelAsApp(selectedModel.uri);
   }
 }
 

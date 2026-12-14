@@ -23,7 +23,9 @@ import {
  * `PER_KIND_PER_MINUTE` lines a minute, a day at most `MAX_DAY_BYTES`, and
  * the folder at most `MAX_TOTAL_BYTES`, the oldest days going first. Nothing
  * expires by age: a day stays until the folder is full or the person clears
- * it. What a cap leaves out is said in a `capped` line.
+ * it. What a cap leaves out is said in a `capped` line. Files moved to the
+ * Trash one after another, as a selection of many goes a file at a time,
+ * are one line: the last line is written again with each joining it.
  */
 
 const ACTIONS_FOLDER = "actions";
@@ -33,6 +35,8 @@ const MAX_DAY_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 32 * 1024 * 1024;
 const PER_KIND_PER_MINUTE = 60;
 const REPEAT_WINDOW_MS = 60_000;
+/** How soon after the last a move to the Trash joins its line, as one action over many files does. */
+const JOIN_WINDOW_MS = 5000;
 
 export function actionsDir(machineDir: string): string {
   return path.join(machineDir, ACTIONS_FOLDER);
@@ -120,6 +124,8 @@ export class ActionLog {
   #dayBytes = 0;
   #dayCapped = false;
   #last: { at: number; key: string } | undefined;
+  /** The last line when it is a move to the Trash, where it starts in the day's file, so the next can join it. */
+  #lastTrash: { at: number; offset: number; paths: string[] } | undefined;
   #minute = -1;
   #perKind = new Map<string, number>();
   #dropped = new Map<string, number>();
@@ -158,6 +164,9 @@ export class ActionLog {
       ) {
         return;
       }
+      if (input.kind === "trash" && this.#joinTrash(input.paths, now)) {
+        return;
+      }
       const count = this.#perKind.get(input.kind) ?? 0;
       if (count >= PER_KIND_PER_MINUTE) {
         this.#dropped.set(input.kind, (this.#dropped.get(input.kind) ?? 0) + 1);
@@ -166,6 +175,37 @@ export class ActionLog {
       this.#perKind.set(input.kind, count + 1);
       if (this.#write({ ...input, at: new Date(now).toISOString() }, now)) {
         this.#last = { at: now, key };
+      }
+    } catch (error) {
+      this.#report(error);
+    }
+  }
+
+  /**
+   * Writes actions that happened before now, each into the file of the day
+   * it happened on, at its own time: what another record kept until it is
+   * about to go. Unbounded but by the day's size, since these are a
+   * record's own entries rather than a capture point's. Never throws.
+   */
+  recordPast(actions: readonly LoggedAction[]): void {
+    try {
+      for (const action of actions) {
+        const at = Date.parse(action.at);
+        const line = `${JSON.stringify(action)}\n`;
+        if (dayOf(at) === this.#day && this.#fd !== undefined) {
+          if (this.#dayBytes + Buffer.byteLength(line) <= MAX_DAY_BYTES) {
+            fs.writeSync(this.#fd, line, this.#dayBytes);
+            this.#dayBytes += Buffer.byteLength(line);
+          }
+          continue;
+        }
+        fs.mkdirSync(this.#dir, { recursive: true });
+        const file = path.join(this.#dir, `${dayOf(at)}.jsonl`);
+        const size = fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+        if (size + Buffer.byteLength(line) <= MAX_DAY_BYTES) {
+          // oxlint-disable-next-line studio/no-sync-content-read -- appends to a day file in the machine folder, which is never synced, and reads nothing
+          fs.appendFileSync(file, line);
+        }
       }
     } catch (error) {
       this.#report(error);
@@ -336,6 +376,29 @@ export class ActionLog {
     }
     this.#fd = undefined;
     this.#day = undefined;
+    this.#lastTrash = undefined;
+  }
+
+  /** Writes the last line again with these paths joined to it, when it is a move to the Trash moments ago; false otherwise. */
+  #joinTrash(paths: readonly string[], now: number): boolean {
+    const last = this.#lastTrash;
+    if (
+      last === undefined ||
+      this.#fd === undefined ||
+      now - last.at >= JOIN_WINDOW_MS ||
+      dayOf(now) !== this.#day
+    ) {
+      return false;
+    }
+    const joined = [...new Set([...last.paths, ...paths])];
+    fs.ftruncateSync(this.#fd, last.offset);
+    this.#dayBytes = last.offset;
+    this.#lastTrash = undefined;
+    const action = { kind: "trash", paths: joined } as const;
+    if (this.#write({ ...action, at: new Date(now).toISOString() }, now)) {
+      this.#last = { at: now, key: sameness(action) };
+    }
+    return true;
   }
 
   /** Starts a new minute's counts, first writing what the last one dropped. */
@@ -370,10 +433,15 @@ export class ActionLog {
     if (this.#dayBytes + bytes > MAX_DAY_BYTES) {
       this.#dayCapped = true;
       const marker = `${JSON.stringify({ at: new Date(now).toISOString(), dropped: 1, kind: "capped", of: "day" } satisfies LoggedAction)}\n`;
-      fs.writeSync(this.#fd, marker);
+      fs.writeSync(this.#fd, marker, this.#dayBytes);
+      this.#dayBytes += Buffer.byteLength(marker);
       return false;
     }
-    fs.writeSync(this.#fd, line);
+    fs.writeSync(this.#fd, line, this.#dayBytes);
+    this.#lastTrash =
+      action.kind === "trash"
+        ? { at: now, offset: this.#dayBytes, paths: action.paths }
+        : undefined;
     this.#dayBytes += bytes;
     return true;
   }
@@ -390,8 +458,11 @@ export class ActionLog {
     }
     fs.mkdirSync(this.#dir, { recursive: true });
     const file = path.join(this.#dir, `${day}.jsonl`);
-    // oxlint-disable-next-line studio/no-sync-content-read -- opens for append in the machine folder, which is never synced, and reads nothing
-    this.#fd = fs.openSync(file, "a");
+    // Written at its end by position rather than opened to append, so the
+    // last line can be written again (`#joinTrash`): Windows refuses to
+    // shorten a file opened to append.
+    // oxlint-disable-next-line studio/no-sync-content-read -- opens to write in the machine folder, which is never synced, and reads nothing
+    this.#fd = fs.openSync(file, fs.constants.O_RDWR | fs.constants.O_CREAT);
     this.#day = day;
     this.#dayBytes = fs.fstatSync(this.#fd).size;
     this.#dayCapped = this.#dayBytes >= MAX_DAY_BYTES;
@@ -449,16 +520,22 @@ export function actionLog(): ActionLog {
   return shared;
 }
 
-/** Records what the person did, for a capture point in the app; nothing happens before a workspace runs. */
-export function recordAction(input: ActionInput): void {
+/**
+ * Records what the person did, for a capture point in the app. Answers
+ * whether a workspace was running to take it: before one runs nothing is
+ * recorded, and while the person keeps no history nothing is written either,
+ * by their choice.
+ */
+export function recordAction(input: ActionInput): boolean {
   let log: ActionLog;
   try {
     if (getWorkspaceConfig().mayKeepHistory?.() === false) {
-      return;
+      return true;
     }
     log = actionLog();
   } catch {
-    return;
+    return false;
   }
   log.record(input);
+  return true;
 }

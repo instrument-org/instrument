@@ -19,6 +19,7 @@ import {
 } from "@/shared/browser-extensions";
 import { APP_NAME } from "@instrument-org/shared";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import { shouldUseDarkMode } from "@/electron-main/lib/theme-utils";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import { osOf } from "@/shared/os-conventions";
@@ -579,6 +580,14 @@ function answerStorePage(guestSession: Session): void {
       log.error(`extension ${id} could not be removed`, error);
       return "unknown_error";
     }
+    if (installed) {
+      recordPersonAction({
+        did: "removed",
+        kind: "change",
+        name: installed.name,
+        thing: "extension",
+      });
+    }
     queueMicrotask(() => {
       if (!sender.isDestroyed()) {
         sender.send("chrome.management.onUninstalled", id);
@@ -944,6 +953,12 @@ async function confirmInstall(details: {
     failedPaths.delete(added.path);
     // Loaded here, so the library, finding it running, installs nothing.
     await loadExtension(enabled.session, id, [added]);
+  });
+  recordPersonAction({
+    did: "added",
+    kind: "change",
+    name: details.localizedName,
+    thing: "extension",
   });
   return { action: "allow" };
 }

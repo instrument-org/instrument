@@ -16,6 +16,7 @@ import {
   ProjectSchema,
   updateProject,
 } from "../../lib/chat/projects";
+import { recordAction } from "../../lib/actions/log";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
 import { undoProjectChanges } from "../../lib/chat/undo-project-changes";
 import { SyncedStoreBehindError } from "../../lib/synced-store/synced-store";
@@ -131,8 +132,8 @@ const createProjectRoute = base
     }),
   )
   .output(ProjectSchema)
-  .handler(({ input }) =>
-    sayingRefusals(() =>
+  .handler(async ({ input }) => {
+    const project = await sayingRefusals(() =>
       createProject({
         ...(input.color ? { color: input.color } : {}),
         ...(input.emoji ? { emoji: input.emoji } : {}),
@@ -141,8 +142,25 @@ const createProjectRoute = base
         ...(input.folders ? { folders: input.folders } : {}),
         name: input.name,
       }),
-    ),
-  );
+    );
+    recordProjectChange(project.name, "created");
+    return project;
+  });
+
+/** A project's name, or none for one that cannot be read. */
+async function projectName(projectId: string): Promise<string | undefined> {
+  return (await projectDetails(projectId).catch(() => undefined))?.name;
+}
+
+/** Records a change the person made to a project, by its name; one with none to read is passed over. */
+function recordProjectChange(
+  name: string | undefined,
+  did: "created" | "removed" | "restored",
+) {
+  if (name !== undefined) {
+    recordAction({ did, kind: "change", name, thing: "project" });
+  }
+}
 
 /**
  * Changes what the user chose about a project: its name, which moves its
@@ -189,7 +207,9 @@ const createInstructionsRoute = base
 const retireProjectRoute = base
   .input(z.object({ projectId: z.string() }))
   .handler(async ({ input }) => {
+    const name = await projectName(input.projectId);
     await sayingRefusals(() => retireProject(input.projectId));
+    recordProjectChange(name, "removed");
   });
 
 /** Puts a retired project back in the menus, as Undo after deleting it does. */
@@ -197,6 +217,7 @@ const restoreProjectRoute = base
   .input(z.object({ projectId: z.string() }))
   .handler(async ({ input }) => {
     await sayingRefusals(() => restoreProject(input.projectId));
+    recordProjectChange(await projectName(input.projectId), "restored");
   });
 
 /**
@@ -240,6 +261,14 @@ const undoProjectChangesRoute = base
     const outcome = await undoProjectChanges(input.changes);
     if (input.card) {
       await markCardUndone(input.card, outcome);
+    }
+    if (outcome.undone > 0) {
+      recordAction({
+        did: "undone",
+        kind: "change",
+        name: input.changes.map((change) => change.name).join(", "),
+        thing: "project",
+      });
     }
     return outcome;
   });

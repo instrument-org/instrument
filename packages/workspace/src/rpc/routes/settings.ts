@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { thisDevice } from "../../lib/chat/asks";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
+import { recordAction } from "../../lib/actions/log";
 import { appSettings, undoSettingChanges } from "../../lib/setting-changes";
 import { DeviceIdSchema } from "../../schemas/device-id";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -27,9 +28,18 @@ const undoChanges = base
     if (input.device !== thisDevice()) {
       return { skipped: input.changes.length, undone: 0 };
     }
-    const outcome = await undoSettingChanges(input.changes);
+    const { undoneChanges, ...outcome } = await undoSettingChanges(
+      input.changes,
+    );
     if (input.card) {
       await markCardUndone(input.card, outcome);
+    }
+    for (const change of undoneChanges) {
+      recordAction({
+        kind: "setting",
+        name: change.title,
+        value: change.before.label,
+      });
     }
     return outcome;
   });

@@ -11,6 +11,7 @@ import {
   type NewJournalEntry,
   ONLY_BY_ID_LIMIT,
   undoEntry,
+  undoneActions,
   UndoRefusedError,
 } from "./file-journal";
 
@@ -502,6 +503,65 @@ describe("undoing a move to the Trash", () => {
         uid: 501,
       }),
     ).toBe(at(`${icloudTrash}/notes.txt`));
+  });
+});
+
+describe("what an undo did, as History keeps it", () => {
+  const same = { dev: 1, ino: "1" };
+
+  it("moves what a drop moved back to each folder it came from, and trashes what it copied", () => {
+    expect(
+      undoneActions({
+        at: 0,
+        id: "entry",
+        kind: "move",
+        made: [{ identity: same, path: at("Backup/Archive/c.pdf") }],
+        moved: [
+          {
+            from: at("Downloads/a.pdf"),
+            identity: same,
+            to: at("Archive/a.pdf"),
+          },
+          {
+            from: at("Desktop/b.pdf"),
+            identity: same,
+            to: at("Archive/b.pdf"),
+          },
+          {
+            from: at("Downloads/d.pdf"),
+            identity: same,
+            to: at("Archive/d.pdf"),
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        from: at("Archive"),
+        kind: "move",
+        names: ["a.pdf", "d.pdf"],
+        to: at("Downloads"),
+      },
+      {
+        from: at("Archive"),
+        kind: "move",
+        names: ["b.pdf"],
+        to: at("Desktop"),
+      },
+      { kind: "trash", paths: [at("Backup/Archive/c.pdf")] },
+    ]);
+  });
+
+  it("puts back what went to the Trash", () => {
+    expect(
+      undoneActions({
+        at: 0,
+        from: at("Downloads/a.pdf"),
+        id: "entry",
+        identity: same,
+        kind: "trash",
+        trashed: null,
+      }),
+    ).toEqual([{ kind: "put-back", paths: [at("Downloads/a.pdf")] }]);
   });
 });
 

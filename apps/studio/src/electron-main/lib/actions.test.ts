@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 const recorded = vi.hoisted((): unknown[] => []);
+const workspace = vi.hoisted(() => ({ running: true }));
 
 vi.mock("@instrument-org/workspace/electron", async (original) => ({
   ...(await original<object>()),
   recordAction: (action: unknown) => {
-    recorded.push(action);
+    if (workspace.running) {
+      recorded.push(action);
+    }
+    return workspace.running;
   },
 }));
 
@@ -27,6 +31,24 @@ describe("an update the launch found", () => {
     expect(recorded).toEqual([
       { from: "2.0.13", kind: "update", to: "2.0.14" },
     ]);
+  });
+});
+
+describe("an update found before any workspace runs", () => {
+  it("waits for one to take it", () => {
+    workspace.running = false;
+    noteInstalledUpdate({ from: "2.0.14", to: "2.0.15" });
+    recordInstalledUpdate();
+    expect(recorded).not.toContainEqual(
+      expect.objectContaining({ to: "2.0.15" }),
+    );
+    workspace.running = true;
+    recordInstalledUpdate();
+    expect(recorded).toContainEqual({
+      from: "2.0.14",
+      kind: "update",
+      to: "2.0.15",
+    });
   });
 });
 

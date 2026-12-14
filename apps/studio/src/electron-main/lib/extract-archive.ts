@@ -416,9 +416,13 @@ async function beginExtraction(archive: string) {
   };
   job.done = extractArchive({
     archive,
+    // The ring only moves forward: 7-Zip's first figure is its reading of
+    // the archive's directory, and the extracting starts again from 0%.
     onPercent: (percent) => {
-      job.percent = percent;
-      tell();
+      if (percent > job.percent) {
+        job.percent = percent;
+        tell();
+      }
     },
     signal: controller.signal,
   }).finally(() => {

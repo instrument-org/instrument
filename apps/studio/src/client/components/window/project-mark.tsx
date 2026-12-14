@@ -67,6 +67,8 @@ const BADGE_PAST = 4;
 const BADGE_SIZE = 10;
 /** The gap cut around a corner badge, so it reads on any row color. */
 const BADGE_GAP = 1.5;
+/** How far the mark's own corner marks may reach past it unclipped, in px. */
+const BADGE_ROOM = 4;
 
 /**
  * A row's mark wearing a project's mark as a small badge over its lower
@@ -85,12 +87,18 @@ export function ProjectBadge({
   const cut = `${BADGE_SIZE - BADGE_PAST + BADGE_GAP}px`;
   return (
     <span className="relative flex shrink-0">
+      {/* A mask hides whatever lies outside its element's box, so the box
+          reaches BADGE_ROOM past the mark on every side, padded out and
+          pulled back in by the same margin, to keep a dot on the mark's
+          corner (`ChatMarkDot`) whole. */}
       <span
         className="flex"
         style={{
+          margin: -BADGE_ROOM,
           maskComposite: "exclude",
           maskImage: "linear-gradient(#000 0 0), linear-gradient(#000 0 0)",
-          maskPosition: "0 0, 100% 100%",
+          maskPosition: `0 0, right ${BADGE_ROOM}px bottom ${BADGE_ROOM}px`,
+          padding: BADGE_ROOM,
           maskRepeat: "no-repeat",
           maskSize: `100% 100%, ${cut} ${cut}`,
         }}

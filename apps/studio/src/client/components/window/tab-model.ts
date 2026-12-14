@@ -8,7 +8,7 @@ import {
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { isSameGroupName } from "@instrument-org/shared";
-import { ownerOfHostGroup } from "@/shared/kept-state";
+import { hostGroupOf, ownerOfHostGroup } from "@/shared/kept-state";
 
 import { type SideWidth } from "./side-widths";
 
@@ -1015,21 +1015,39 @@ export function isBlankNewTab(tab: WindowTab): boolean {
 }
 
 /**
+ * The guests of the pages a tab shows, by their ids: a page tab's own, or
+ * the pages drawn inside a file tab, which `drawnIn` gives by the tab's id.
+ */
+export function pagesOfTab(
+  tab: WindowTab,
+  drawnIn: (tabId: string) => readonly string[],
+): readonly string[] {
+  return tab.kind === "page" ? [visitIdOf(tab)] : drawnIn(tab.id);
+}
+
+/** {@link pagesOfTab}'s `drawnIn` read from a window's tabs, the pages drawn inside tabs among them. */
+export function pagesDrawnIn(
+  tabs: readonly WindowTab[],
+): (tabId: string) => readonly string[] {
+  return (tabId) =>
+    tabs
+      .filter((tab) => tab.group === hostGroupOf(tabId))
+      .map((tab) => visitIdOf(tab));
+}
+
+/**
  * Whether an agent's close puts these tabs on the closed list, which
  * Shift+Cmd+T and History bring back what the person lost from: unless every
- * one is an agent's own scratch, a tab an agent opened (`openedBy`) whose page
- * the person has not pressed in (`personPressed`, by its guest's id). A group with any
- * tab of the person's goes on whole, so nothing of theirs is lost.
+ * one is an agent's own scratch, a tab an agent opened (`openedBy`) none of
+ * whose pages (`pagesOfTab`) the person has pressed in (`personPressed`). A
+ * group with any tab of the person's goes on whole, so nothing of theirs is
+ * lost.
  */
 export function agentCloseKeeps(
   tabs: readonly WindowTab[],
-  personPressed: (id: string) => boolean,
+  personPressed: (tab: WindowTab) => boolean,
 ): boolean {
-  return tabs.some(
-    (tab) =>
-      tab.openedBy === undefined ||
-      (tab.kind === "page" && personPressed(visitIdOf(tab))),
-  );
+  return tabs.some((tab) => tab.openedBy === undefined || personPressed(tab));
 }
 
 /**
@@ -1046,7 +1064,7 @@ export function isWorkedInTab(
   {
     chat,
     personPressed,
-  }: { chat: string | undefined; personPressed: (id: string) => boolean },
+  }: { chat: string | undefined; personPressed: (tab: WindowTab) => boolean },
 ): boolean {
   if (layout.sides[layout.focused]?.up !== tab.id) {
     return false;

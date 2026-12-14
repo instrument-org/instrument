@@ -9,6 +9,7 @@ import {
   groupLayoutOf,
   isBlankNewTab,
   isWorkedInTab,
+  pagesOfTab,
   tabNamed,
   tabsIn,
   type WindowTabs,
@@ -39,18 +40,21 @@ export function agentTabClose(
   { action, chatId: chat }: Pick<WindowTabRequest, "action" | "chatId">,
   {
     hostedPageOwner,
+    hostedPagesOf,
     isOnScreen,
     newTabId,
     personUsed,
   }: {
     /** The tab a page drawn inside a tab is drawn for, by the page's id. */
     hostedPageOwner: (tabId: string) => string | undefined;
+    /** The guests of the pages drawn inside a tab, by the tab's id. */
+    hostedPagesOf: (tabId: string) => readonly string[];
     /** Whether some window shows a tab group. */
     isOnScreen: (group: string) => boolean;
     /** The id a pinned group's new tab takes. */
     newTabId: string;
-    /** Whether the person has used a tab's page. */
-    personUsed: (tabId: string) => boolean;
+    /** Whether the person has used a page, by its guest's id. */
+    personUsed: (targetId: string) => boolean;
   },
 ):
   | undefined
@@ -64,6 +68,9 @@ export function agentTabClose(
   if (action.kind !== "close" && action.kind !== "closeGroup") {
     return undefined;
   }
+  // A file tab's page is the tab's: the person typing into it is using the tab.
+  const pressed = (tab: WindowTab) =>
+    pagesOfTab(tab, hostedPagesOf).some(personUsed);
   const workedIn = (tabs: readonly WindowTab[]) =>
     action.anyway === true
       ? undefined
@@ -73,7 +80,7 @@ export function agentTabClose(
             isOnScreen(tab.group) &&
             isWorkedInTab(groupLayoutOf(state, tab.group), tab, {
               chat,
-              personPressed: personUsed,
+              personPressed: pressed,
             }),
         );
   if (action.kind === "closeGroup") {
@@ -87,8 +94,7 @@ export function agentTabClose(
       return { workedIn: working.id };
     }
     const keeps =
-      state.groups?.[group]?.pinned === true ||
-      agentCloseKeeps(tabs, personUsed);
+      state.groups?.[group]?.pinned === true || agentCloseKeeps(tabs, pressed);
     return {
       answer: {
         isListed: keeps && tabs.some((tab) => !isBlankNewTab(tab)),
@@ -118,13 +124,13 @@ export function agentTabClose(
   if (isLast && !isPinned) {
     return {
       answer,
-      closed: { group, keeps: agentCloseKeeps([tab], personUsed) },
+      closed: { group, keeps: agentCloseKeeps([tab], pressed) },
       commands: [{ args: [group], op: "dropGroup" }],
     };
   }
   return {
     answer,
-    closed: { group, keeps: agentCloseKeeps([tab], personUsed), tab: tab.id },
+    closed: { group, keeps: agentCloseKeeps([tab], pressed), tab: tab.id },
     commands: [
       // An agent's close never ends a group the person pinned.
       ...(isLast

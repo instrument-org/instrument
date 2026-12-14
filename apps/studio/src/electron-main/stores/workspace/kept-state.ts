@@ -34,6 +34,7 @@ import type { TabsModel } from "@/shared/tabs";
 import {
   APP_TABS_KEY,
   type ClosedChange,
+  hostGroupOf,
   isHostedPageKey,
   isNamedByLink,
   isKeptFile,
@@ -1033,6 +1034,17 @@ export function hostedPageOwner(tabId: string): string | undefined {
     }
   }
   return undefined;
+}
+
+/** The guests of the pages drawn inside a tab, by the tab's id, from every window that keeps one. */
+export function hostedPagesOfTab(tabId: string): string[] {
+  const key = `${WINDOW_TABS_KEY}/${hostGroupOf(tabId)}`;
+  return everyKeptTabs().flatMap(
+    ({ keys }) =>
+      KeptTabGroupSchema.safeParse(keys[key]).data?.sides.flatMap((side) =>
+        side.tabs.map((tab) => visitIdOf(tab)),
+      ) ?? [],
+  );
 }
 
 /** The tab group a tab is the only tab of, by the tab's id; undefined for a tab with others beside it. */

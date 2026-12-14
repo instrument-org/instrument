@@ -469,6 +469,7 @@ async function play(steps: readonly Step[]) {
         },
         {
           hostedPageOwner: () => undefined,
+          hostedPagesOf: () => [],
           isOnScreen: () => false,
           newTabId: fresh(),
           personUsed: () => false,
@@ -2002,6 +2003,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
           { action },
           {
             hostedPageOwner: () => undefined,
+            hostedPagesOf: () => [],
             isOnScreen: () => false,
             newTabId: fresh("pinned-new-"),
             personUsed: () => false,

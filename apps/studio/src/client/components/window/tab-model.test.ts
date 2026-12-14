@@ -38,6 +38,8 @@ import {
   type ScreenTab,
   pageNavigated,
   pageTakesOver,
+  pagesDrawnIn,
+  pagesOfTab,
   patchPage,
   putUpBack,
   raiseTab,
@@ -661,14 +663,28 @@ describe("agentCloseKeeps", () => {
     openedBy: agent,
   };
   const agentFolder = { ...screenTab("f", "/files", DRAFT), openedBy: agent };
-  const pressed = new Set(["pressed"]);
+  const pressed = new Set(["pressed", "drawn"]);
   const pressedPage = { ...agentPage, id: "pressed" };
   const personsPage = pageTab("mine", "https://example.com", DRAFT);
+  const agentFile = {
+    ...screenTab("file", fileHref("/Users/casey/site/a.html"), DRAFT),
+    openedBy: agent,
+  };
+  // The page the file tab draws, which the person typed into.
+  const drawn = {
+    ...pageTab("hosted", "file:///Users/casey/site/a.html", "page:file"),
+    visitId: "drawn",
+  };
 
   it.each([
     ["a page an agent opened", false, [agentPage]],
     ["a folder an agent opened", false, [agentFolder]],
     ["a page an agent opened that the person pressed in", true, [pressedPage]],
+    [
+      "a file an agent opened whose page the person pressed in",
+      true,
+      [agentFile],
+    ],
     ["the person's own page", true, [personsPage]],
     ["a group of only an agent's tabs", false, [agentPage, agentFolder]],
     ["a group with one of the person's tabs", true, [agentPage, personsPage]],
@@ -678,7 +694,11 @@ describe("agentCloseKeeps", () => {
       [agentFolder, pressedPage],
     ],
   ])("%s goes on the closed list: %s", (_case, keeps, tabs) => {
-    expect(agentCloseKeeps(tabs, (id) => pressed.has(id))).toBe(keeps);
+    expect(
+      agentCloseKeeps(tabs, (tab) =>
+        pagesOfTab(tab, pagesDrawnIn([drawn])).some((id) => pressed.has(id)),
+      ),
+    ).toBe(keeps);
   });
 });
 

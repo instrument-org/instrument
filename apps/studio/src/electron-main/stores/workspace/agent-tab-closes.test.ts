@@ -31,6 +31,7 @@ const state: WindowTabs = {
 };
 const made = {
   hostedPageOwner: (id: string) => (id === "file-page" ? "b1" : undefined),
+  hostedPagesOf: (): string[] => [],
   isOnScreen: () => false,
   newTabId: "new-tab",
   personUsed: () => false,
@@ -56,6 +57,36 @@ describe("an agent's close as main makes it", () => {
       ),
     ).toMatchObject({
       closed: { group: "group:a", keeps: true, tab: "page" },
+    });
+  });
+
+  // A file tab's page is drawn inside it, kept apart from the tab.
+  it("keeps an agent's file tab whose page the person typed into", () => {
+    const withFile: WindowTabs = {
+      ...state,
+      tabs: [
+        ...state.tabs,
+        {
+          group: "group:a",
+          href: "/files?file=%2Freport.html",
+          id: "file",
+          kind: "screen",
+          openedBy: CHAT,
+        },
+      ],
+    };
+    expect(
+      agentTabClose(
+        withFile,
+        { action: { kind: "close", tabId: "file" } },
+        {
+          ...made,
+          hostedPagesOf: (id) => (id === "file" ? ["file-guest"] : []),
+          personUsed: (id) => id === "file-guest",
+        },
+      ),
+    ).toMatchObject({
+      closed: { group: "group:a", keeps: true, tab: "file" },
     });
   });
 

@@ -30,6 +30,7 @@ import {
 import {
   changeProjectWells,
   hostedPageOwner,
+  hostedPagesOfTab,
   isGroupInClosedWindow,
   isGroupWaitingForWindow,
   keptTabsOf,
@@ -373,10 +374,11 @@ function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
   const state = keptGroups();
   const close = agentTabClose(state, request, {
     hostedPageOwner,
+    hostedPagesOf: hostedPagesOfTab,
     isOnScreen: isGroupOnScreen,
     newTabId: StoreId.newTabId(),
-    personUsed: (tabId) => {
-      const target = parseBrowserTargetId(tabId);
+    personUsed: (targetId) => {
+      const target = parseBrowserTargetId(targetId);
       return (
         target !== null &&
         getBrowserViewManager().browser.personInputAt(target) !== undefined

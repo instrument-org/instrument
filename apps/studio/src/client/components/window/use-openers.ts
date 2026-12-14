@@ -83,6 +83,8 @@ import {
   isSplit,
   tabNamed,
   isWorkedInTab,
+  pagesDrawnIn,
+  pagesOfTab,
   sideIndexOf,
 } from "./tab-model";
 import {
@@ -1391,7 +1393,10 @@ export function useOpeners({
         tab.group !== undefined &&
         isWorkedInTab(windowTabs.layoutOf(tab.group), tab, {
           chat,
-          personPressed: wasPagePressed,
+          personPressed: (each) =>
+            pagesOfTab(each, pagesDrawnIn(windowTabs.allTabs)).some(
+              wasPagePressed,
+            ),
         }) &&
         (await isGroupOnScreen(tab.group))
       ) {

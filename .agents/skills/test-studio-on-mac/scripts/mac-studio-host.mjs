@@ -23,7 +23,7 @@
 // privacy prompts name it rather than the shell that started it.
 
 import { spawn, spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -556,8 +556,10 @@ function checkBaseBundle(base, dir) {
  * Clones the base's bundle in `dir` to `<vm>.utm` beside it with `cp -c`, a
  * copy-on-write clone on APFS, and registers it with UTM as a shortcut, as
  * opening a bundle from outside UTM's storage does. It gets a UUID and name
- * of its own, which is all `utmctl clone` changes in an Apple VM. A bundle
- * left behind by a delete UTM could not reach is removed first.
+ * of its own, which is all `utmctl clone` changes in an Apple VM, and a MAC
+ * address of its own, so it can run beside its base: every macOS bundle comes
+ * from one install and would otherwise share the base's. A bundle left behind
+ * by a delete UTM could not reach is removed first.
  */
 async function cloneBeside(base, vm, dir) {
   const from = path.join(dir, `${base}.utm`);
@@ -572,6 +574,7 @@ async function cloneBeside(base, vm, dir) {
   for (const [key, value] of [
     ["Information.UUID", randomUUID().toUpperCase()],
     ["Information.Name", vm],
+    ["Network.0.MacAddress", randomMacAddress()],
   ]) {
     const set = spawnSync(
       "plutil",
@@ -593,6 +596,13 @@ async function cloneBeside(base, vm, dir) {
     fail(
       `UTM did not register ${to}. A UTM launched hidden ignores VM commands until its window has been shown once (utmapp/UTM#7949): open UTM from the Dock, then run this again.`,
     );
+}
+
+/** A random locally administered unicast MAC address, as UTM makes one. */
+function randomMacAddress() {
+  const bytes = randomBytes(6);
+  bytes[0] = (bytes[0] & 0xfe) | 0x02;
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join(":");
 }
 
 /**

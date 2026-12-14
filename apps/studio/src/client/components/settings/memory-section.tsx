@@ -506,8 +506,7 @@ function ImportPage({ onBack }: { onBack: () => void }) {
       back={{ label: "Memory", onClick: onBack }}
       title="Import memories"
     >
-      Importing adds to what {APP_NAME} remembers, so you can bring in memories
-      from every AI you use.
+      Import memories from other providers into {APP_NAME}.
     </SettingsPageHead>
   );
   if (!appWindow) {

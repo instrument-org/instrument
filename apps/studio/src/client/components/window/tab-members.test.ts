@@ -71,10 +71,10 @@ describe("a tab's visit id as it is kept", () => {
 
 describe("a page drawn inside a surface as it is kept", () => {
   /** A page's member as an earlier build kept it: a group of that one page, named for the surface. */
-  const earlier = (member: string) =>
+  const earlier = (key: string) =>
     new Map<string, unknown>([
       [
-        member,
+        key,
         {
           focused: 0,
           sides: [{ tabs: [{ id: "p", kind: "page", openedAt: 1 }], up: "p" }],

@@ -3,7 +3,6 @@ import fs from "node:fs/promises";
 import { dedent } from "radashi";
 
 import { type AbsolutePath } from "../../schemas/paths";
-import { TOOL_NAMES } from "../../tools/name";
 import { absolutePathJoin } from "../absolute-path-join";
 import { pathExists } from "../path-exists";
 import { findSkills, getSkillSources } from "../skills";
@@ -19,10 +18,7 @@ const VALIDATE_SKILL_NAME = "validate-skill";
 
 export const VALIDATE_SKILL_COMMAND = {
   description: dedent`
-    Check a skill written in the workspace's skills folder and report what is wrong with it.
-    Errors are what the runtime already acts on: a skill that is never discovered, or one \`${TOOL_NAMES.loadSkill}\` refuses. Warnings are authoring rules and context budgets.
-    Run it after writing or editing a skill -- a skill with broken frontmatter fails silently, by simply never appearing anywhere.
-    Usage: \`${VALIDATE_SKILL_NAME} [<name>...] [--json]\`. With no name it checks every skill in the workspace. Exits non-zero when there are errors.
+    Check skills in the workspace's skills folder (all, or those named): \`${VALIDATE_SKILL_NAME} [<name>...] [--json]\`. Run it after writing or editing one, since a skill with broken frontmatter never appears, silently.
   `.trim(),
   name: VALIDATE_SKILL_NAME,
 } as const;

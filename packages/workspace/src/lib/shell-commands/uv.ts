@@ -24,7 +24,7 @@ import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 
 export const UV_COMMAND = {
   description:
-    "Python package and environment manager, backing `python` and `pip`. The very first Python use fetches a managed interpreter (one-time); later uses are fast.",
+    "Python package manager behind `python` and `pip`; the first Python use fetches an interpreter once.",
   name: "uv",
 } as const;
 

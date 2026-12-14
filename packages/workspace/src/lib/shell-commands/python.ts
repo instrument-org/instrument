@@ -42,10 +42,10 @@ import { hostPathArgs, resolveCommandContext } from "./utils";
  * own.
  */
 export const PYTHON_COMMAND = {
-  description: `Run Python as a real process: a skill's script with that skill's packages, and your own code with what \`pip\` installed in the nearest \`.venv\` up to your work folder. Each also finds the other's packages where its own have none by that name: a skill's script finds what you installed, and your code the packages of the skill you loaded last. It reads and writes the folders you reach where they sit.`,
+  description: `Run Python as a real process: a skill's script with that skill's packages, your own code with what \`pip\` installed, each falling back to the other's.`,
   name: "python",
   /** What the description adds where a script reaches \`instrument\`. */
-  scripting: `A script reaches connected apps with \`import instrument\`: \`instrument.app("<slug>").<tool>(...)\` calls an MCP app's tool, \`instrument.app("<slug>").get("<path>", params={...})\` (\`.post(path, body=...)\`, ...) an API app and returns the parsed body; calls are synchronous and safe from threads; \`instrument.ReadGuideFirst\` carries the guide before an app's first request. Run \`instrument\` itself only in the shell, never with \`subprocess\`.`,
+  scripting: `\`import instrument\` reaches connected apps: \`instrument.app("<slug>").<tool>(...)\` for an MCP app, \`.get("<path>", params={...})\` (\`.post(path, body=...)\`, ...) for an API app, returning the parsed body; calls are synchronous and thread-safe, and raise \`instrument.ReadGuideFirst\` with the guide before an app's first request. Run the \`instrument\` command only in the shell, never with \`subprocess\`.`,
 } as const;
 
 export const PYTHON3_COMMAND = {

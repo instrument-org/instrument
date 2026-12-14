@@ -13,7 +13,6 @@ import {
   type StatementNode,
   type TransformPlugin,
 } from "just-bash";
-import ms from "ms";
 import { dedent } from "radashi";
 
 import { FOLDER_VARIABLES } from "../constants";
@@ -54,7 +53,6 @@ import { printersList } from "./capabilities/printers";
 import { locationGet } from "./capabilities/location";
 import { type CapabilityScope } from "./capabilities/context";
 import { scriptSurfaceOpen } from "./capabilities/script-surface";
-import { MAX_RUNNING_AGE_MS } from "./shell-commands/background-job-commands";
 import {
   createFgCommand,
   createJobsCommand,
@@ -856,40 +854,27 @@ export function createBashDescription() {
   return dedent`
     Execute bash commands in your work folder.
 
-    IMPORTANT: Files are at their real paths on the user's computer, and every command starts in your work folder. The folders list in your context says which of the user's folders you reach; every command reads and writes them where they sit, native ones included. A change there lands on the user's real files immediately, so treat \`rm\` there as permanent. "Operation not permitted" means the person keeps that place closed or wants to be asked first; the message says which and what to do.
+    Files are at their real paths on the user's computer: a change in their folders lands on their real files at once, so \`rm\` there is permanent. "Operation not permitted" says why and what to do.
 
-    IMPORTANT: \`${PYTHON_COMMAND.name}\` (alias \`${PYTHON3_COMMAND.name}\`) and \`${NODE_COMMAND.name}\` are real programs: \`${PYTHON_COMMAND.name}\` runs a skill's script with that skill's packages and anything else in the nearest \`.venv\` up to your work folder, which the first \`${PIP_COMMAND.name} install\` makes, and \`${NODE_COMMAND.name}\` finds the packages \`${PNPM_COMMAND.name} add\` installed beside the script or above it. Both run whatever was installed, can start processes, and read the user's folders where they sit. Packages come from \`${PIP_COMMAND.name}\`/\`${UV_COMMAND.name}\` and \`${PNPM_COMMAND.name}\` (\`npm\` is not available). If a system command is unavailable, don't keep probing for equivalent binaries -- a short script can usually do the job, and a missing command does not mean the task is impossible.
+    Each call starts fresh in your work folder (\`$${FOLDER_VARIABLES.work}\`): env vars, functions and cwd do not carry over, so run elsewhere with \`cd subdir && ...\` in one call. Throwaway files go in \`$TMPDIR\` (\`mktemp\`).
 
-    IMPORTANT: Not a persistent terminal -- each call starts fresh in your work folder (\`$${FOLDER_VARIABLES.work}\`), so \`cd .\` is always a no-op. Prefer relative paths inside it. Throwaway files go in the system's temp folder (\`$TMPDIR\`; \`mktemp\` names one there). Shell state (env vars, exported functions, cwd) does NOT carry across calls; to run somewhere else, prefix your command (\`cd subdir && ...\`) within a single call.
+    There is no terminal: a command waiting at a prompt waits forever, so pass \`-y\`, \`--yes\` or \`--no-input\`.
 
-    IMPORTANT: Interactive input is not supported -- there is no terminal, so a command that waits at a prompt waits forever. Pass non-interactive flags (\`-y\`, \`--yes\`, \`--no-input\`) instead.
-    A command goes to the background when it outlives \`yieldMs\`, or at once when the call ends with \`&\` (\`pnpm dev &\`); \`&\` anywhere else is refused. It is NOT killed: it keeps running, the call returns its process id, and \`${JOBS_COMMAND.name}\`, \`${FG_COMMAND.name}\` (or \`wait\`) and \`${KILL_COMMAND.name}\` manage it from there.
-    Those three are ordinary commands, so they compose: \`${FG_COMMAND.name} bg_1 | rg -i error\` filters before you pay for the output, \`${FG_COMMAND.name} bg_1 && ${PNPM_COMMAND.name} test\` runs only on success, and \`${KILL_COMMAND.name} bg_1 bg_2; ${JOBS_COMMAND.name}\` cleans up and confirms in one call.
-    A background command that ends on its own after your turn wakes you, and costs nothing while it runs. So when the user wants to hear once something outside you happens (a deploy lands, a page or file changes, a build finishes), start a command that exits when it happens and end the call with its \`&\`, as in \`until curl -s <url> | grep -q <text>; do sleep 30; done &\`, then end your turn saying what you're waiting for, and act when woken. A wait held inside a call keeps the chat busy, and a single check leaves the user to ask again.
-    A background process is stopped once it has run for ${ms(MAX_RUNNING_AGE_MS, { long: true })}, whatever it is doing. \`${JOBS_COMMAND.name}\` reports that as \`stopped (${ms(MAX_RUNNING_AGE_MS)} cap)\` rather than as a failure or a kill; start it again if the work still needs it.
-    Only output written by real binaries (\`${PNPM_COMMAND.name}\`, \`${NODE_COMMAND.name}\`, \`${PYTHON_COMMAND.name}\`, \`${UV_COMMAND.name}\`, \`${FFMPEG_COMMAND.name}\`, ...) streams while a process runs; a long shell pipeline of builtins reports its output only when it finishes.
+    \`${PYTHON_COMMAND.name}\` (alias \`${PYTHON3_COMMAND.name}\`) and \`${NODE_COMMAND.name}\` are real programs; packages come from \`${PIP_COMMAND.name}\`/\`${UV_COMMAND.name}\` and \`${PNPM_COMMAND.name}\` (no \`npm\`). When a command is missing, a short script usually does the job; don't keep probing for equivalents.
 
-    \`curl\` reaches the internet and this computer's own network alike: \`localhost\`, a server you started (\`curl http://127.0.0.1:<port>/\`; pick an explicit port when you start it so you know which one to call), and devices on the user's local network such as \`192.168.x.x\` or \`name.local\` hosts.
+    A command that outlives \`yieldMs\`, or a call ending in \`&\` (\`pnpm dev &\`; \`&\` anywhere else is refused), keeps running in the background and returns its id for \`${JOBS_COMMAND.name}\`, \`${FG_COMMAND.name}\` (or \`wait\`) and \`${KILL_COMMAND.name}\`. One that ends on its own after your turn wakes you, and costs nothing while it runs. So when the user wants to hear once something outside you happens (a deploy lands, a page or file changes, a build finishes), end the call with a command that exits when it happens, as in \`until curl -s <url> | grep -q <text>; do sleep 30; done &\`, end your turn saying what you're waiting for, and act when woken. A wait held inside a call keeps the chat busy, and a single check leaves the user to ask again.
 
-    Prefer specialized tools over shell equivalents:
-      - Use the \`${TOOL_NAMES.readFile}\` tool instead of \`cat\`/\`head\`/\`tail\`.
-      - Use the \`${TOOL_NAMES.editFile}\`/\`${TOOL_NAMES.writeFile}\` tools instead of \`sed\`/\`awk\`/redirects for editing.
-      - Use \`rg\` for all searching -- there is no separate search tool. File contents: \`rg -n 'pattern'\`, \`-C 3\` for surrounding lines, \`-l\` for filenames only. Files by name: \`rg --files -g '*.ts'\`, or \`--iglob '*report*'\` to ignore case. It composes, so \`rg -l TODO | head\` works.
-      - Filter file names inside \`rg\` with \`-g\`/\`--iglob\` rather than by piping \`rg --files\` into another command. A shell builtin such as \`awk\`, \`sed\` or a \`while read\` loop only starts once the whole listing has been collected, so over a large folder that is seconds of the app frozen, where the same filter inside \`rg\` takes milliseconds.
-      - Prefer \`rg\` over \`grep\`/\`egrep\`/\`fgrep\`: \`rg\` is the real ripgrep binary and far faster.
-      - For audio, video, or image inspection, prefer \`${FFPROBE_COMMAND.name} -v error -show_format -show_streams -of json <path>\` over \`file\`.
+    \`curl\` reaches the local network as well as the internet: \`localhost\`, a server you started (give it an explicit port), \`192.168.x.x\` and \`name.local\` hosts.
 
-    TIP: To download a file from a URL, use \`curl -L -o <path> <url>\`. Only write a script when you need to transform or paginate the response.
-
-    TIP: Before using an unfamiliar command, run \`<command> --help\` to check its argument syntax.
-
-    TIP: Heredoc pipes/redirects go on the \`<<EOF\` line, not after \`EOF\`: \`cmd <<'EOF' | jq\` (not \`cmd <<'EOF'\` ... \`EOF\` ... \`| jq\`).
+    Use the \`${TOOL_NAMES.readFile}\`, \`${TOOL_NAMES.editFile}\` and \`${TOOL_NAMES.writeFile}\` tools rather than \`cat\`/\`head\`/\`tail\`, \`sed\`/\`awk\` or redirects.
+    Search with \`rg\`, the real ripgrep (there is no search tool; prefer it to \`grep\`): \`rg -n 'pattern'\`, \`-C 3\`, \`-l\`; files by name with \`rg --files -g '*.ts'\` (\`--iglob\` ignores case). Filter names inside \`rg\`, never by piping \`rg --files\` into \`awk\`, \`sed\` or \`while read\`, which freezes the app for seconds on a large folder.
+    Inspect media with \`${FFPROBE_COMMAND.name} -v error -show_format -show_streams -of json <path>\`, not \`file\`.
+    A heredoc's pipe or redirect goes on the \`<<EOF\` line: \`cmd <<'EOF' | jq\`.
+    \`<command> --help\` (\`instrument <command> help\`) gives a command's full usage.
 
     Available commands (the complete set of unix builtins): ${namedOnly.join(", ")}
 
-    Any other program on the computer's PATH runs too, held to the same rules as the specialized commands below; \`which <name>\` says whether one is there.
-
-    Specialized commands below (e.g. ${FFMPEG_COMMAND.name}, ${FFPROBE_COMMAND.name}) are the app's own builds, run by bare name; a copy installed elsewhere on the computer runs by its path. These binaries are also on PATH inside ${NODE_COMMAND.name} and ${PYTHON_COMMAND.name} scripts, so a script may shell out to \`${FFMPEG_COMMAND.name}\`/\`${FFPROBE_COMMAND.name}\` directly.
+    Any other program on the computer's PATH runs too, under the same rules; \`which <name>\` finds it. The specialized commands are the app's own builds, run by bare name and on PATH inside \`${NODE_COMMAND.name}\` and \`${PYTHON_COMMAND.name}\` scripts too.
 
     Specialized commands:
     ${specializedCommands}

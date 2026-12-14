@@ -7,7 +7,7 @@ import { INSTRUMENT_COMMAND } from "./instrument-command";
  */
 export const MEMORY_COMMAND = {
   description:
-    "What you keep about the user for every chat: `instrument memory list` names it all, `instrument memory show <name>` reads one whole. Keeping is the chat's: `instrument memory save <name>` keeps or corrects one (the text on stdin through a quoted heredoc), `instrument memory forget <name>` drops it.",
+    "What you keep about the user for every chat: `list`, `show <name>`; the chat alone runs `save <name>` (text on stdin through a quoted heredoc) and `forget <name>`.",
   name: `${INSTRUMENT_COMMAND.name} memory`,
   summary: "What you keep about the user for every chat.",
   word: "memory",

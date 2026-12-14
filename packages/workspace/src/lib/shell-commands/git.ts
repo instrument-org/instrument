@@ -25,11 +25,8 @@ import { hostPathArgs, resolveCommandContext } from "./utils";
 
 export const GIT_COMMAND = {
   description:
-    `Clone and fetch public repositories over http(s), inspect history, branch, and commit locally. ` +
-    `Works in any folder the chat can reach (\`git -C <folder> log\`, or \`cd\` there first); in a read-only one it may only read (log, show, diff, blame, status), and committing there needs write on the repository's own folder. ` +
-    `No credentials are configured, so private repositories, pushing, and ssh:// remotes are unavailable. ` +
-    `Pass commit messages with -m or -F; there is no editor. ` +
-    `A large clone that outlives the call keeps running in the background rather than failing, and leaves a partial directory to delete if it is stopped.`,
+    `Clone and fetch public repositories over http(s), inspect history, branch, and commit locally (\`-m\` or \`-F\`; there is no editor), in any folder you reach; in a read-only one it only reads. ` +
+    `No credentials, so no private repositories, pushing or ssh:// remotes.`,
   name: "git",
 } as const;
 

@@ -688,24 +688,48 @@ export function createStandInWindow(chrome?: SharedChrome) {
   };
 
   /**
+   * The tab a read names: one of the window's, or a page the asking chat's
+   * agents opened with no tab, which the app reads as one of its tabs
+   * (`readInMain`); another chat's page with no tab is none of this one's.
+   */
+  const tabToRead = (
+    id: string,
+    chat: string | undefined,
+  ): StandInTab | undefined => {
+    const tab = tabs.get(id);
+    if (tab) {
+      return tab;
+    }
+    const page = tabless.tablessPages
+      .list()
+      .find((each) => each.tabId === id && each.chatId === chat);
+    // Its page is up already, so `ensure` loads nothing.
+    return page && { at: "about:blank", id: page.tabId, kind: "page" };
+  };
+
+  /**
    * The window's answer, with the shared Chrome (when the run has one) made
    * to match: a page tab opened, sent elsewhere, closed, brought back or read
    * there, so every session of the chat reaches the same page.
    */
   const actOnPages = async (
     action: WindowTabAction,
+    chat: string | undefined,
   ): Promise<Omit<WindowTabAnswer, "requestId">> => {
-    if (!chrome) {
-      return act(action);
-    }
     if (action.kind === "read") {
-      const tab = tabs.get(action.tabId);
-      if (!tab || tab.kind !== "page") {
+      const tab = tabToRead(action.tabId, chat);
+      if (!tab || (chrome && tab.kind !== "page")) {
         return { error: `no tab ${action.tabId} is open.` };
+      }
+      if (!chrome) {
+        return { error: "the stand-in window has no page to read." };
       }
       await chrome.ensure(tab.id, tab.at);
       const text = pageTextOf(await chrome.evaluate(tab.id, READ_PAGE_TEXT));
       return { tabId: tab.id, text: text ?? "" };
+    }
+    if (!chrome) {
+      return act(action);
     }
     const answer = act(action);
     const { tabId } = answer;
@@ -789,7 +813,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
     /** Answers the run's asks of the window until the returned function is called. */
     listen(): () => void {
       return publisher.subscribe("window.tab", (ask) => {
-        void actOnPages(ask.action)
+        void actOnPages(ask.action, ask.chatId)
           .catch((error: unknown) => ({
             error: error instanceof Error ? error.message : String(error),
           }))

@@ -19,8 +19,9 @@ import { tabMembersIn } from "./tab-service";
  * to the workspace, `WorkspaceConfig.tablessPages`), kept as page tabs in no
  * group (`NO_GROUP_MEMBER`), each opened by its chat (`openedBy`): listed
  * for that chat's agents, given a group as the agent shows one or works in
- * it (`adoptPageBesideChat`), keeping its id, and closed as its guest goes,
- * which ends nothing else. None outlives a launch
+ * it (`adoptPageBesideChat`), keeping its id, back to no group when the
+ * window refuses the show it was given one for (`pageBackToNoGroup`), and
+ * closed as its guest goes, which ends nothing else. None outlives a launch
  * (`noGroupMemberAtLaunch`).
  */
 
@@ -45,6 +46,11 @@ function keep({
   );
 }
 
+/** A page given its group for a show the window refused, back to no group. */
+function backToNoGroup(tabId: StoreId.Tab) {
+  askTabsInMain({ args: [tabId], op: "pageBackToNoGroup" });
+}
+
 /** The pages with no tab, oldest first, by the chat whose agent opened each. */
 function list(): TablessPage[] {
   const { tabs } = joinTabGroups(
@@ -65,6 +71,6 @@ function list(): TablessPage[] {
   });
 }
 
-export const tablessPages = { keep, list } satisfies NonNullable<
+export const tablessPages = { backToNoGroup, keep, list } satisfies NonNullable<
   WorkspaceConfig["tablessPages"]
 >;

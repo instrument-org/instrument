@@ -172,6 +172,34 @@ describe("an agent's page as main places it", () => {
     });
   });
 
+  it("takes the group off a page given one for a show the window refused, leaving its group as it was", () => {
+    const kept = keepPageWithNoGroup(
+      { activeByGroup: { "group:a": "chat-tab" }, tabs },
+      { id: ID, openedAt: 0, openedBy: CHAT, url: page.url },
+    );
+    const given = agentPageOpen(
+      kept.tabs,
+      () => true,
+      { action: { kind: "adopt", tabId: ID, url: page.url }, chatId: CHAT },
+      made,
+    );
+    if (given === undefined || "error" in given || !given.command) {
+      throw new Error("no change gave the page its tab");
+    }
+    const adopted = applyTabCommand(
+      kept,
+      { onScreen: undefined },
+      given.command,
+    ).state;
+    const back = applyTabCommand(
+      adopted,
+      { onScreen: undefined },
+      { args: [ID], op: "pageBackToNoGroup" },
+    ).state;
+
+    expect(back).toEqual(kept);
+  });
+
   it("gives no tab to a page main does not keep", () => {
     expect(
       agentPageOpen(

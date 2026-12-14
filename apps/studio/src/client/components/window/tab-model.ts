@@ -1935,6 +1935,28 @@ export function keepPageWithNoGroup(
 }
 
 /**
+ * A page an agent opened with no tab, given its group for a show the window
+ * then refused, back to no group (`keepPageWithNoGroup`), its group left as
+ * a close leaves one. Any other tab stays where it is.
+ */
+export function pageBackToNoGroup(state: WindowTabs, id: string): WindowTabs {
+  const page = state.tabs.find(
+    (tab) =>
+      tab.id === id &&
+      tab.kind === "page" &&
+      tab.group !== undefined &&
+      tab.drawnIn === undefined &&
+      tab.openedBy !== undefined,
+  );
+  if (page === undefined) {
+    return state;
+  }
+  const { group: _group, movedFrom: _movedFrom, side: _side, ...kept } = page;
+  const out = closeTab(state, id);
+  return { ...out, tabs: [...out.tabs, kept] };
+}
+
+/**
  * A new page tab. In a tab's place, it is a visit of that tab, which keeps
  * its place in the strip and its id, and it is what that group has up; back
  * from it returns to what the tab showed, a chat's included. Otherwise it joins the group at the end, or right after the

@@ -374,10 +374,12 @@ export interface WorkspaceConfig {
    * The pages agents opened to work in with no tab in the window (`tabless`),
    * which the host keeps as page tabs in no group, each its chat's: `keep`
    * keeps one whose page is made already, until its page goes or it is given
-   * a group (`adopt`); `list` reads them, oldest first. None outlives a
-   * relaunch. Absent where the host keeps no tabs.
+   * a group (`adopt`); `list` reads them, oldest first; `backToNoGroup`
+   * takes the group off one given it for a show the window refused. None
+   * outlives a relaunch. Absent where the host keeps no tabs.
    */
   tablessPages?: {
+    backToNoGroup: (tabId: StoreId.Tab) => void;
     keep: (page: { chatId: ChatId; tabId: StoreId.Tab; url: string }) => void;
     list: () => readonly TablessPage[];
   };

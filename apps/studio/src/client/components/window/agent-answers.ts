@@ -61,6 +61,7 @@ export const WINDOW_CHANGE_ANSWERS = {
   handOverBeside: "handOver",
   joinSides: "joinSides",
   keepPageWithNoGroup: AGENTS_OWN,
+  pageBackToNoGroup: AGENTS_OWN,
   markOpenedBy: FOLLOWING,
   markPrompted: FOLLOWING,
   markSignIn: FOLLOWING,

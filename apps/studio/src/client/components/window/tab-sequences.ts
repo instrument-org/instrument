@@ -53,6 +53,7 @@ export const RULES = {
   kept: "Relaunching brings back the same layout",
   moveKeepsRest: "Moving a tab leaves the others in order",
   moveLands: "A moved tab lands on the side asked for",
+  refusedShowUndone: "A refused show puts its page and group back as they were",
   sameSides: "Opening a tab in a strip never makes or removes a side",
   openerBack: "Back from a link opened in front returns to its page",
   pointers: "Each side’s remembered tab is on that side",
@@ -97,7 +98,12 @@ export const actionArb = fc.oneof(
   fc.record({ t: fc.constant("agentOpen" as const), n: num, shown: bool }),
   fc.record({ t: fc.constant("handOver" as const), n: num }),
   fc.record({ t: fc.constant("agentKeeps" as const) }),
-  fc.record({ t: fc.constant("agentAdopts" as const), n: num, c: num }),
+  fc.record({
+    t: fc.constant("agentAdopts" as const),
+    n: num,
+    c: num,
+    refused: bool,
+  }),
   fc.record({ t: fc.constant("pick" as const), n: num }),
   fc.record({ t: fc.constant("raise" as const), n: num }),
   fc.record({ t: fc.constant("focusSide" as const), g: num, s: num }),
@@ -503,6 +509,7 @@ export class Window {
         if (!page || !chat || group === undefined) {
           return undefined;
         }
+        const layoutBefore = groupLayoutOf(this.state, group);
         this.run(group, "adoptPageBesideChat", {
           ask: { chatTab: chat.id, isShown: false },
           id: page.id,
@@ -517,8 +524,24 @@ export class Window {
             `${page.id} is in ${after.map((tab) => tab.group ?? "no group").join(", ") || "nothing"}`,
           );
         }
+        if (action.refused) {
+          this.run(group, "pageBackToNoGroup", page.id);
+          const back = this.state.tabs.filter((tab) => tab.id === page.id);
+          if (back.length !== 1 || back[0]?.group !== undefined) {
+            this.fail(
+              "refusedShowUndone",
+              `${page.id} is in ${back.map((tab) => tab.group ?? "no group").join(", ") || "nothing"}`,
+            );
+          }
+          this.same(
+            "refusedShowUndone",
+            groupLayoutOf(this.state, group),
+            layoutBefore,
+            `group ${group}`,
+          );
+        }
         return {
-          label: `${this.tag(chat)}’s agent gives ${page.id} its tab`,
+          label: `${this.tag(chat)}’s agent gives ${page.id} its tab${action.refused ? ", for a show the window refuses" : ""}`,
           touched: [group],
         };
       }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 
+import { publisher } from "../../rpc/publisher";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { type WindowTabAction } from "../../schemas/window-tab";
@@ -100,6 +101,39 @@ it("leaves another chat's page with no tab as it is", async () => {
 
   expect(asked).toEqual([{ kind: "show", tabId }]);
   expect(tablessPagesOf(chatId)).toHaveLength(1);
+});
+
+it("leaves a page with no tab with none when the window refuses to show it", async () => {
+  const config = getWorkspaceConfig();
+  setWorkspaceConfig({
+    ...config,
+    // The show goes to the window, which refuses it: the person is working
+    // on the side it would come up on.
+    answerTabAsk: (ask) =>
+      ask.action.kind === "show"
+        ? Promise.resolve(undefined)
+        : (config.answerTabAsk?.(ask) ?? Promise.resolve(undefined)),
+  });
+  const stop = publisher.subscribe("window.tab", (ask) => {
+    publisher.publish("window.tabDone", {
+      id: ask.id,
+      requestId: ask.requestId,
+      tabId,
+      unshown: true,
+    });
+  });
+  try {
+    const answer = await askWindow({
+      action: { kind: "show", tabId },
+      askedBy: chatId,
+      group: chatId,
+    });
+    expect(answer?.unshown).toBe(true);
+  } finally {
+    stop();
+  }
+
+  expect(tablessPagesOf(chatId)).toEqual([{ chatId, tabId, targetId }]);
 });
 
 it("closes a page with no tab in the browser, asking the window nothing", async () => {

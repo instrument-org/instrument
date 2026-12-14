@@ -11,7 +11,11 @@ import { SessionMessagePart } from "../../../schemas/session/message-part";
 import { withTempDir } from "../../../test/helpers/temp-dir";
 import { StorageKey } from "../../storage-key";
 import { blobPath } from "../blobs";
-import { ChatRecords, installChatRecords } from "../chat-records";
+import {
+  ChatRecords,
+  installChatRecords,
+  type SettingChange,
+} from "../chat-records";
 import {
   logFileName,
   settingsFileName,
@@ -207,6 +211,33 @@ async function alongsideTheStore(
   } finally {
     installChatRecords(undefined);
     await records.dispose();
+  }
+}
+
+/**
+ * What the app beside the store writes of the chat's own session: its
+ * header, the boundary it carries and each of its settings.
+ */
+async function restate(records: ChatRecords, chat: ChatId): Promise<void> {
+  const session = EVERY_KIND_SESSION;
+  await records.startSession(
+    chat,
+    { createdAt: session.createdAt, id: session.id, startedAs: session.title },
+    session.rolledOverAfterMessageId && {
+      rollover: {
+        after: session.rolledOverAfterMessageId,
+        usableTokens: session.rolledOverUnderUsableTokens,
+      },
+    },
+  );
+  for (const change of [
+    { field: "title", value: { auto: false, text: session.title } },
+    { field: "archived", value: true },
+    { field: "starred", value: true },
+    { field: "unread", value: "marked" },
+    { field: "project", value: "travel" },
+  ] satisfies SettingChange[]) {
+    await records.setting(chat, session.id, change);
   }
 }
 
@@ -886,7 +917,7 @@ describe("convertChat", () => {
     await alongsideTheStore(
       dir,
       async (records) => {
-        await records.saveSession(chat, EVERY_KIND_SESSION);
+        await restate(records, chat);
         await records.appendMessage(
           chat,
           SessionMessage.Schema.parse(
@@ -910,11 +941,7 @@ describe("convertChat", () => {
     // A header and settings, which say no more than the session row does. Ours
     // are removed and written again from `chat.db`; the other computer's are
     // its own to write, so they stay as they are.
-    await alongsideTheStore(
-      dir,
-      (records) => records.saveSession(chat, EVERY_KIND_SESSION),
-      DEVICE_B,
-    );
+    await alongsideTheStore(dir, (records) => restate(records, chat), DEVICE_B);
     const theirs = path.join(dir, logFileName(CHAT_SESSION, DEVICE_B));
     const before = await fs.readFile(theirs);
 
@@ -932,11 +959,9 @@ describe("convertChat", () => {
 
     const dir = chatPath("restated");
     const chat = await writeEveryKindChat(dir);
-    // Saving the row is all the app has to do to the chat: the records take
-    // its header and the settings it carries, and none of its history.
-    await alongsideTheStore(dir, (records) =>
-      records.saveSession(chat, EVERY_KIND_SESSION),
-    );
+    // Its header, boundary and settings are all the app writes of the chat:
+    // none of its history.
+    await alongsideTheStore(dir, (records) => restate(records, chat));
     expect(await listing(dir)).toEqual([
       "chat.db",
       logFileName(CHAT_SESSION, DEVICE_A),
@@ -961,9 +986,7 @@ describe("convertChat", () => {
 
     const dir = chatPath("torn");
     const chat = await writeEveryKindChat(dir);
-    await alongsideTheStore(dir, (records) =>
-      records.saveSession(chat, EVERY_KIND_SESSION),
-    );
+    await alongsideTheStore(dir, (records) => restate(records, chat));
     // What a crash mid-append leaves: a line with no newline after it. Every
     // reader of these files leaves those bytes for the next read.
     const settings = path.join(dir, settingsFileName(DEVICE_A));
@@ -979,7 +1002,7 @@ describe("convertChat", () => {
     const dir = chatPath("half-written");
     const chat = await writeEveryKindChat(dir);
     await alongsideTheStore(dir, async (records) => {
-      await records.saveSession(chat, EVERY_KIND_SESSION);
+      await restate(records, chat);
       await records.appendMessage(
         chat,
         SessionMessage.Schema.parse(

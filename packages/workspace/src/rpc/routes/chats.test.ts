@@ -142,11 +142,10 @@ describe("chats.live.taskTitles", () => {
     const task = await chatTaskFor(pantry, { title: "Count the jars" });
     expect(titles(await live.next())).toEqual(["Count the jars"]);
 
-    const now = new Date();
-    await ChatWrites.saveSession(
-      { createdAt: now, id: task, title: "Count the tins", updatedAt: now },
-      pantry,
-    );
+    await ChatWrites.setting(pantry, task, {
+      field: "title",
+      value: { auto: true, text: "Count the tins" },
+    });
     expect(titles(await live.next())).toEqual(["Count the tins"]);
     controller.abort();
     await live.return?.(undefined).catch(() => undefined);
@@ -211,10 +210,7 @@ describe("chats.live.info", () => {
       throw new Error("The chat has no session");
     }
     const now = new Date();
-    await ChatWrites.saveSession(
-      { createdAt: now, id: sessionId, title: "Untitled", updatedAt: now },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, { createdAt: now, id: sessionId });
     const controller = new AbortController();
     const live = await call(
       chats.live.info,

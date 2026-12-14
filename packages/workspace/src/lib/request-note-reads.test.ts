@@ -374,10 +374,10 @@ describe("a message whose only other part is a request's note", () => {
     sessionId = StoreId.newSessionId();
     createMockChatConfig(ChatIdSchema.parse("mock"), { model });
     chatId = await chatFor(sessionId);
-    await ChatWrites.saveSession(
-      { createdAt: new Date(clock), id: sessionId, title: "A chat" },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(clock),
+      id: sessionId,
+    });
   });
 
   it.each(CASES)(

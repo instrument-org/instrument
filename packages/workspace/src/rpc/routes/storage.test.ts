@@ -76,10 +76,10 @@ function createContext(): WorkspaceRPCContext {
 async function readableChat(named: string): Promise<ChatId> {
   const sessionId = StoreId.newSessionId();
   const id = await chatFor(sessionId, ChatIdSchema.parse(named));
-  const saved = await ChatWrites.saveSession(
-    { createdAt: new Date(), id: sessionId, title: named },
-    id,
-  );
+  const saved = await ChatWrites.startSession(id, {
+    createdAt: new Date(),
+    id: sessionId,
+  });
   expect(saved.isOk()).toBe(true);
   const messageId = StoreId.newMessageId();
   const said = await ChatWrites.saveMessageWithParts(

@@ -135,16 +135,13 @@ describe("diskSpaceChanges", () => {
     // A task forked there, inheriting the boundary as `task new` does.
     const taskSessionId = StoreId.newSessionId();
     (
-      await ChatWrites.saveSession(
-        {
-          createdAt: new Date(),
-          forkedAtMessageId: boundary,
-          id: taskSessionId,
-          parentId: sessionId,
-          title: "Task",
-        },
-        chatId,
-      )
+      await ChatWrites.startSession(chatId, {
+        createdAt: new Date(),
+        forkedAt: boundary,
+        id: taskSessionId,
+        parent: sessionId,
+        startedAs: "Task",
+      })
     )._unsafeUnwrap();
     (
       await ChatWrites.rollover({ ...rollover, sessionId: taskSessionId })
@@ -164,16 +161,13 @@ describe("diskSpaceChanges", () => {
     const boundary = await writeMessage(chatId, sessionId, "assistant", []);
     const taskSessionId = StoreId.newSessionId();
     (
-      await ChatWrites.saveSession(
-        {
-          createdAt: new Date(),
-          forkedAtMessageId: boundary,
-          id: taskSessionId,
-          parentId: sessionId,
-          title: "Task",
-        },
-        chatId,
-      )
+      await ChatWrites.startSession(chatId, {
+        createdAt: new Date(),
+        forkedAt: boundary,
+        id: taskSessionId,
+        parent: sessionId,
+        startedAs: "Task",
+      })
     )._unsafeUnwrap();
     (
       await ChatWrites.rollover({

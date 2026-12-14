@@ -102,10 +102,7 @@ describe("bash attaches the agent-browser skill", () => {
     rolloverWindows?: Session.RolloverWindows,
   ) {
     (
-      await ChatWrites.saveSession(
-        { createdAt, id: sessionId, title: "Browsing" },
-        chatId,
-      )
+      await ChatWrites.startSession(chatId, { createdAt, id: sessionId })
     )._unsafeUnwrap();
     if (rolledOverAfterMessageId !== undefined) {
       (

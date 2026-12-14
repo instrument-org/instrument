@@ -21,7 +21,6 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { ensureChat } from "../../src/lib/chat/chat-records";
-import { ChatReads } from "../../src/lib/chat-reads";
 import { ChatWrites } from "../../src/lib/chat-writes";
 import { MESSAGE_FENCE, parseMessage } from "../../src/lib/parse-message";
 import { type ChatId } from "../../src/schemas/chat-id";
@@ -233,14 +232,11 @@ export async function seedChat(
       at: new Date(start + index * 30_000),
     })),
   );
-  const session = (
-    await ChatReads.session({ chatId, sessionId })
-  )._unsafeUnwrap();
   (
-    await ChatWrites.saveSession(
-      { ...session, title, updatedAt: new Date(start) },
-      chatId,
-    )
+    await ChatWrites.setting(chatId, sessionId, {
+      field: "title",
+      value: { auto: true, text: title },
+    })
   )._unsafeUnwrap();
   return chatId;
 }

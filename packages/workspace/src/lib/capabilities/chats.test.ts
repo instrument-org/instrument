@@ -97,10 +97,14 @@ async function chat(name: string, title: string, minute: number) {
   const chatId = await chatFor(sessionId, ChatIdSchema.parse(name), {
     createdAt: at(minute),
   });
-  await ChatWrites.saveSession(
-    { createdAt: at(minute), id: sessionId, title, updatedAt: at(minute) },
-    chatId,
-  );
+  await ChatWrites.startSession(chatId, {
+    createdAt: at(minute),
+    id: sessionId,
+  });
+  await ChatWrites.setting(chatId, sessionId, {
+    field: "title",
+    value: { auto: true, text: title },
+  });
   const messageId = StoreId.newMessageId();
   const saved = await ChatWrites.saveMessageWithParts(
     {

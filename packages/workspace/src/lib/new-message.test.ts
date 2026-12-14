@@ -155,16 +155,13 @@ it("tells memory on a chat's message and never on a task's", async () => {
     (await ChatWrites.saveMessageWithParts(asked, chatId))._unsafeUnwrap();
     const taskSessionId = StoreId.newSessionId();
     (
-      await ChatWrites.saveSession(
-        {
-          createdAt: new Date(),
-          forkedAtMessageId: asked.id,
-          id: taskSessionId,
-          parentId: sessionId,
-          title: "Task",
-        },
-        chatId,
-      )
+      await ChatWrites.startSession(chatId, {
+        createdAt: new Date(),
+        forkedAt: asked.id,
+        id: taskSessionId,
+        parent: sessionId,
+        startedAs: "Task",
+      })
     )._unsafeUnwrap();
     // A change since the chat was told, which a chat's next message tells.
     await saveMemory(memoryDir(), {

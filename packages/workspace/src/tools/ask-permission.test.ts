@@ -44,10 +44,10 @@ async function chatNamed(name: string) {
   if (sessionId === undefined) {
     throw new Error("expected the chat's session");
   }
-  await ChatWrites.saveSession(
-    { createdAt: new Date(), id: sessionId, title: name },
-    chatId,
-  );
+  await ChatWrites.startSession(chatId, {
+    createdAt: new Date(),
+    id: sessionId,
+  });
   return chatId;
 }
 

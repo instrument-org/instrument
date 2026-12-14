@@ -102,10 +102,7 @@ function assistant(
 
 async function seed() {
   const sessionId = StoreId.newSessionId();
-  await ChatWrites.saveSession(
-    { createdAt: at(0), id: sessionId, title: "task" },
-    chatId,
-  );
+  await ChatWrites.startSession(chatId, { createdAt: at(0), id: sessionId });
   for (const message of [
     user(sessionId, at(0), "Inspect the repository and write\nan audit."),
     assistant(sessionId, at(3), [

@@ -15,10 +15,10 @@ describe("detectMessageGap", () => {
     const chatId = createMockChatConfig(ChatIdSchema.parse("mock"));
     const sessionId = StoreId.newSessionId();
 
-    await ChatWrites.saveSession(
-      { createdAt: new Date(0), id: sessionId, title: "Test session" },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(0),
+      id: sessionId,
+    });
 
     /** A message the user typed. */
     async function typed(at: Date) {

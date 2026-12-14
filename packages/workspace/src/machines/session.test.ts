@@ -350,14 +350,14 @@ describe("sessionMachine", () => {
       },
     );
 
-    await ChatWrites.saveSession(
-      {
-        createdAt: mockDate,
-        id: sessionId,
-        title: "Test session",
-      },
-      testTaskConfig,
-    );
+    await ChatWrites.startSession(testTaskConfig, {
+      createdAt: mockDate,
+      id: sessionId,
+    });
+    await ChatWrites.setting(testTaskConfig, sessionId, {
+      field: "title",
+      value: { auto: true, text: "Test session" },
+    });
 
     const actor = createActor(machine, {
       ...actorOptions,

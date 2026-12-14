@@ -12,6 +12,8 @@ import { TypedError } from "./errors";
 import { isArriving } from "./records/arriving";
 import {
   type ChatRecords,
+  type SessionCarried,
+  type SessionStart,
   type SettingChange,
   writingChatRecords,
 } from "./records/chat-records";
@@ -32,25 +34,24 @@ import {
  */
 export namespace ChatWrites {
   /**
-   * The session's row: its header the first time, its changes after.
-   * `startedAs` is the title a new session's header starts it as, when that
-   * is not its row's title.
+   * Starts a session: its log's header, and the boundary it carries on from
+   * and the stop it starts with, when given. A session the chat already has
+   * is left as it is; each of its settings is written by {@link setting}.
    */
-  export function saveSession(
-    session: Session.Type,
+  export function startSession(
     chatId: ChatId,
-    startedAs?: string,
-  ): ResultAsync<Session.Type, TypedError.Storage> {
+    start: SessionStart,
+    carried?: SessionCarried,
+  ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
-      wrote(writing.saveSession(chatId, session, startedAs), session),
+      wrote(writing.startSession(chatId, start, carried), undefined),
     );
   }
 
   /**
    * Where the session's window was last reset, with the window it was reset
    * under and each model's verdict on it. The one write that moves an
-   * existing session's boundary: a row saved for anything else keeps the
-   * boundary on disk, whatever boundary it was read with.
+   * existing session's boundary.
    */
   export function rollover({
     after,

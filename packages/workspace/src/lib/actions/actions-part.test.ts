@@ -284,10 +284,10 @@ describe("createActionsPart", () => {
   async function setup() {
     createMockChatConfig(chatId);
     const sessionId = StoreId.newSessionId();
-    await ChatWrites.saveSession(
-      { createdAt: new Date(0), id: sessionId, title: "Test session" },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(0),
+      id: sessionId,
+    });
 
     /** Records each action `ago` minutes before the message. */
     function logged(actions: [ago: number, RecordedAction][]) {

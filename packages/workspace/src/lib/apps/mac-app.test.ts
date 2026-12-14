@@ -92,10 +92,10 @@ async function chatWith(
   await connectMacApp(server);
   // The chat's own session, whose log a card is written to.
   const sessionId = sessionOfChat(chatId) ?? StoreId.newSessionId();
-  await ChatWrites.saveSession(
-    { createdAt: new Date(), id: sessionId, title: name },
-    chatId,
-  );
+  await ChatWrites.startSession(chatId, {
+    createdAt: new Date(),
+    id: sessionId,
+  });
   return {
     chatId,
     exec: async (command: string) => {

@@ -61,10 +61,10 @@ describe("detectChatAppChanges", () => {
       ChatIdSchema.parse("app-other-computer"),
     );
     const sessionId = StoreId.newSessionId();
-    await ChatWrites.saveSession(
-      { createdAt: new Date(), id: sessionId, title: "Test session" },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      id: sessionId,
+    });
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       apps: createMemoryAppsConfig(),
@@ -127,10 +127,10 @@ describe("appWakeNote", () => {
   it("tells every change since the session was last told, beside the answer", async () => {
     const chatId = createMockChatConfig(ChatIdSchema.parse("app-wake-note"));
     const sessionId = StoreId.newSessionId();
-    await ChatWrites.saveSession(
-      { createdAt: new Date(), id: sessionId, title: "Test session" },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      id: sessionId,
+    });
     const apps = createMemoryAppsConfig();
     setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
     for (const [slug, name] of [

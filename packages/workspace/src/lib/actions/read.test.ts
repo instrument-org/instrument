@@ -130,14 +130,15 @@ describe("the permissions the person answered", () => {
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
     createMockChatConfig(kitchen);
     try {
-      await ChatWrites.saveSession(
-        {
-          createdAt: new Date(0),
-          id: StoreId.newSessionId(),
-          title: "Kitchen remodel quotes",
-        },
-        kitchen,
-      );
+      const kitchenSession = StoreId.newSessionId();
+      await ChatWrites.startSession(kitchen, {
+        createdAt: new Date(0),
+        id: kitchenSession,
+      });
+      await ChatWrites.setting(kitchen, kitchenSession, {
+        field: "title",
+        value: { auto: true, text: "Kitchen remodel quotes" },
+      });
       const at = (minutes: number) => new Date(NOW - minutes * MIN);
       await updatePermissionSettings((settings) => ({
         ...settings,
@@ -207,14 +208,15 @@ describe("the permissions the log keeps", () => {
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
     createMockChatConfig(kitchen);
     try {
-      await ChatWrites.saveSession(
-        {
-          createdAt: new Date(0),
-          id: StoreId.newSessionId(),
-          title: "Kitchen remodel quotes",
-        },
-        kitchen,
-      );
+      const kitchenSession = StoreId.newSessionId();
+      await ChatWrites.startSession(kitchen, {
+        createdAt: new Date(0),
+        id: kitchenSession,
+      });
+      await ChatWrites.setting(kitchen, kitchenSession, {
+        field: "title",
+        value: { auto: true, text: "Kitchen remodel quotes" },
+      });
       await updatePermissionSettings((settings) => ({
         ...settings,
         chats: {

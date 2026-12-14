@@ -250,10 +250,10 @@ describe("detectEnvironmentChange", () => {
     const chatId = createMockChatConfig(
       ChatIdSchema.parse(`environment-${++chats}`),
     );
-    await ChatWrites.saveSession(
-      { createdAt: new Date(), id: sessionId, title: "Test session" },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      id: sessionId,
+    });
     const here = await currentEnvironment();
     for (const message of history(here)) {
       await ChatWrites.saveMessageWithParts(message, chatId);

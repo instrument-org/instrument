@@ -319,10 +319,10 @@ describe("prepareModelMessages", () => {
           .map((part) => (part.type === "text" ? part.text : ""))
           .join(""),
     };
-    await ChatWrites.saveSession(
-      { createdAt: new Date(), id: sessionId, title: "Test session" },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      id: sessionId,
+    });
   });
 
   describe("invariants a request cannot go out without", () => {
@@ -756,16 +756,13 @@ describe("prepareModelMessages", () => {
       const forkedAt = userMessage("Look into it in the background.");
       await save(forkedAt);
       sessionId = StoreId.newSessionId();
-      await ChatWrites.saveSession(
-        {
-          createdAt: new Date(),
-          forkedAtMessageId: forkedAt.id,
-          id: sessionId,
-          parentId: chatSessionId,
-          title: "Task",
-        },
-        chatId,
-      );
+      await ChatWrites.startSession(chatId, {
+        createdAt: new Date(),
+        forkedAt: forkedAt.id,
+        id: sessionId,
+        parent: chatSessionId,
+        startedAs: "Task",
+      });
       contextMessages = [
         contextMessage(new Date(), "The prompt this build writes."),
       ];
@@ -881,16 +878,13 @@ describe("prepareModelMessages", () => {
       const forkedAt = userMessage("Look into it in the background.");
       await save(forkedAt);
       sessionId = StoreId.newSessionId();
-      await ChatWrites.saveSession(
-        {
-          createdAt: new Date(),
-          forkedAtMessageId: forkedAt.id,
-          id: sessionId,
-          parentId: chatSessionId,
-          title: "Task",
-        },
-        chatId,
-      );
+      await ChatWrites.startSession(chatId, {
+        createdAt: new Date(),
+        forkedAt: forkedAt.id,
+        id: sessionId,
+        parent: chatSessionId,
+        startedAs: "Task",
+      });
       await save(contextMessage(new Date(), "The task's own prompt."));
 
       const request = JSON.stringify(await prepare());
@@ -1023,10 +1017,10 @@ describe("prepareModelMessages", () => {
 
         // A second session identical but for the number the provider reported.
         sessionId = StoreId.newSessionId();
-        await ChatWrites.saveSession(
-          { createdAt: new Date(), id: sessionId, title: "Test session" },
-          chatId,
-        );
+        await ChatWrites.startSession(chatId, {
+          createdAt: new Date(),
+          id: sessionId,
+        });
         await save(userMessage("First question"));
         await save(assistantMessageWithUsage("tiny", 10_000_000));
         const withHugeUsage = await prepare(anthropicModel);
@@ -1116,16 +1110,13 @@ describe("prepareModelMessages", () => {
         });
 
         sessionId = StoreId.newSessionId();
-        await ChatWrites.saveSession(
-          {
-            createdAt: new Date(),
-            forkedAtMessageId: answered.id,
-            id: sessionId,
-            parentId: chatSessionId,
-            title: "Task",
-          },
-          chatId,
-        );
+        await ChatWrites.startSession(chatId, {
+          createdAt: new Date(),
+          forkedAt: answered.id,
+          id: sessionId,
+          parent: chatSessionId,
+          startedAs: "Task",
+        });
         await save(userMessage("Rename the photos."));
 
         const notes = requestNotesIn(await prepare(smallWindowModel));
@@ -1611,16 +1602,13 @@ describe("prepareModelMessages", () => {
 
         const taskSessionId = StoreId.newSessionId();
         sessionId = taskSessionId;
-        await ChatWrites.saveSession(
-          {
-            createdAt: new Date(),
-            forkedAtMessageId: forkedAt.id,
-            id: taskSessionId,
-            parentId: chatSessionId,
-            title: "Task",
-          },
-          chatId,
-        );
+        await ChatWrites.startSession(chatId, {
+          createdAt: new Date(),
+          forkedAt: forkedAt.id,
+          id: taskSessionId,
+          parent: chatSessionId,
+          startedAs: "Task",
+        });
         await save(userMessage("Rename the photos."));
         await save(step("Task read: 12 photos.", 100));
         const first = await prepare(smallWindowModel);
@@ -1837,16 +1825,13 @@ describe("prepareModelMessages", () => {
         const forkedAt = readStep(3000, 100);
         await save(forkedAt);
         sessionId = StoreId.newSessionId();
-        await ChatWrites.saveSession(
-          {
-            createdAt: new Date(),
-            forkedAtMessageId: forkedAt.id,
-            id: sessionId,
-            parentId: chatSessionId,
-            title: "Task",
-          },
-          chatId,
-        );
+        await ChatWrites.startSession(chatId, {
+          createdAt: new Date(),
+          forkedAt: forkedAt.id,
+          id: sessionId,
+          parent: chatSessionId,
+          startedAs: "Task",
+        });
         await save(userMessage("Sort the files."));
         const first = await prepareWith(() => Promise.resolve(undefined));
         (

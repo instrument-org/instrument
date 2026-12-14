@@ -457,10 +457,10 @@ class Driver {
 
   async start() {
     (
-      await ChatWrites.saveSession(
-        { createdAt: new Date(), id: this.chat.id, title: "Chat" },
-        this.chatId,
-      )
+      await ChatWrites.startSession(this.chatId, {
+        createdAt: new Date(),
+        id: this.chat.id,
+      })
     )._unsafeUnwrap();
   }
 
@@ -712,21 +712,22 @@ class Driver {
     const chatSession = await this.session(this.chat);
     const id = StoreId.newSessionId();
     (
-      await ChatWrites.saveSession(
+      await ChatWrites.startSession(
+        this.chatId,
         {
           createdAt: new Date(),
-          forkedAtMessageId: newest.id,
+          forkedAt: newest.id,
           id,
-          parentId: this.chat.id,
-          ...(chatSession.rolledOverAfterMessageId && {
-            rolledOverAfterMessageId: chatSession.rolledOverAfterMessageId,
-            rolledOverUnderUsableTokens:
-              chatSession.rolledOverUnderUsableTokens,
-            rolloverWindows: chatSession.rolloverWindows,
-          }),
-          title: "Task",
+          parent: this.chat.id,
+          startedAs: "Task",
         },
-        this.chatId,
+        chatSession.rolledOverAfterMessageId && {
+          rollover: {
+            after: chatSession.rolledOverAfterMessageId,
+            usableTokens: chatSession.rolledOverUnderUsableTokens,
+            windows: chatSession.rolloverWindows,
+          },
+        },
       )
     )._unsafeUnwrap();
     this.task = {

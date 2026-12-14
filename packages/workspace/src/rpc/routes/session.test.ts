@@ -508,10 +508,7 @@ describe("session.stop", () => {
       const { chatId, own } = await chatWithTask();
       const messageId = StoreId.newMessageId();
       const createdAt = new Date();
-      await ChatWrites.saveSession(
-        { createdAt, id: own, title: "Documents" },
-        chatId,
-      );
+      await ChatWrites.startSession(chatId, { createdAt, id: own });
       await ChatWrites.saveMessageWithParts(
         {
           id: messageId,

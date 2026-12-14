@@ -6,7 +6,6 @@ import { addChildTask } from "../../src/lib/chat/children";
 import { grantFolder } from "../../src/lib/chat/grants";
 import { renameChat } from "../../src/lib/chat/chats";
 import { newMessage } from "../../src/lib/new-message";
-import { ChatReads } from "../../src/lib/chat-reads";
 import { ChatWrites } from "../../src/lib/chat-writes";
 import { setChatModel } from "../../src/lib/chat-settings";
 import { type FileUpload } from "../../src/schemas/file-upload";
@@ -138,15 +137,6 @@ export async function startRun(
     });
   }
 
-  const session = (
-    await ChatReads.session({ chatId: chatId, sessionId: sessionId })
-  )._unsafeUnwrap();
-  (
-    await ChatWrites.saveSession(
-      { ...session, title: name, updatedAt: new Date() },
-      chatId,
-    )
-  )._unsafeUnwrap();
   // Named the way a person names a chat, which settles its title: otherwise a
   // chat case's first exchange retitles it, and a task case's chat stays a
   // placeholder, and `report <dir>` finds a run's case by that name.

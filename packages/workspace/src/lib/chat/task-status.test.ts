@@ -71,10 +71,10 @@ const activity =
 
 async function withSession(chatId: ReturnType<typeof freshChat>) {
   const sessionId = StoreId.newSessionId();
-  await ChatWrites.saveSession(
-    { createdAt: new Date(), id: sessionId, title: "task" },
-    chatId,
-  );
+  await ChatWrites.startSession(chatId, {
+    createdAt: new Date(),
+    id: sessionId,
+  });
   return sessionId;
 }
 

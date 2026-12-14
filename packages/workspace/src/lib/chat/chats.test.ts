@@ -344,10 +344,11 @@ function partMetadata(ids: {
 async function session(_chatId: ChatId, title: string, minute = 0) {
   const id = StoreId.newSessionId();
   const chatId = await chatFor(id, undefined, { createdAt: at(minute) });
-  await ChatWrites.saveSession(
-    { createdAt: at(minute), id, title, updatedAt: at(minute) },
-    chatId,
-  );
+  await ChatWrites.startSession(chatId, { createdAt: at(minute), id });
+  await ChatWrites.setting(chatId, id, {
+    field: "title",
+    value: { auto: true, text: title },
+  });
   return id;
 }
 

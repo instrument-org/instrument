@@ -191,9 +191,7 @@ describe("agentMachine", () => {
   /** A session of the chat's, which a message of a run's goes into. */
   async function startedSession(): Promise<StoreId.Session> {
     const id = StoreId.newSessionId();
-    (
-      await ChatWrites.saveSession({ createdAt, id, title: "Run" }, chatId)
-    )._unsafeUnwrap();
+    (await ChatWrites.startSession(chatId, { createdAt, id }))._unsafeUnwrap();
     return id;
   }
 

@@ -38,15 +38,16 @@ beforeEach(async () => {
   // The chat's records go in the folder this test's own chats folder gives it.
   knowChat(chatId);
   (
-    await ChatWrites.saveSession(
-      {
-        createdAt: new Date(),
-        id: sessionId,
-        title: "Roofer call",
-        updatedAt: new Date(),
-      },
-      chatId,
-    )
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      id: sessionId,
+    })
+  )._unsafeUnwrap();
+  (
+    await ChatWrites.setting(chatId, sessionId, {
+      field: "title",
+      value: { auto: true, text: "Roofer call" },
+    })
   )._unsafeUnwrap();
 });
 

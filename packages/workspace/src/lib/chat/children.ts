@@ -39,7 +39,18 @@ const taskStarts = createWriteQueue();
  */
 export function addChildTask(
   chatId: ChatId,
-  fields: Omit<Session.Type, "handle" | "parentId">,
+  fields: Pick<
+    Session.Type,
+    | "createdAt"
+    | "forkedAtMessageId"
+    | "id"
+    | "rolledOverAfterMessageId"
+    | "rolledOverUnderUsableTokens"
+    | "rolloverWindows"
+    | "stoppedBy"
+    | "title"
+    | "updatedAt"
+  >,
 ): Promise<ChatTask> {
   return taskStarts(chatId, async () => {
     const parentId = sessionOfChat(chatId);
@@ -50,16 +61,39 @@ export function addChildTask(
       const number = /^t(\d+)$/.exec(task.handle)?.[1];
       return number === undefined ? [] : [Number(number)];
     });
-    const session = {
-      ...fields,
-      handle: `t${Math.max(0, ...given) + 1}`,
-      parentId,
-    };
-    const saved = await ChatWrites.saveSession(session, chatId);
-    if (saved.isErr()) {
-      throw saved.error;
+    const handle = `t${Math.max(0, ...given) + 1}`;
+    const {
+      forkedAtMessageId,
+      rolledOverAfterMessageId,
+      rolledOverUnderUsableTokens,
+      rolloverWindows,
+      stoppedBy,
+    } = fields;
+    const started = await ChatWrites.startSession(
+      chatId,
+      {
+        createdAt: fields.createdAt,
+        ...(forkedAtMessageId !== undefined && { forkedAt: forkedAtMessageId }),
+        handle,
+        id: fields.id,
+        parent: parentId,
+        startedAs: fields.title,
+      },
+      {
+        ...(rolledOverAfterMessageId !== undefined && {
+          rollover: {
+            after: rolledOverAfterMessageId,
+            usableTokens: rolledOverUnderUsableTokens,
+            windows: rolloverWindows,
+          },
+        }),
+        ...(stoppedBy !== undefined && { stoppedBy }),
+      },
+    );
+    if (started.isErr()) {
+      throw started.error;
     }
-    return taskOf(chatId, saved.value);
+    return taskOf(chatId, { ...fields, handle, parentId });
   });
 }
 

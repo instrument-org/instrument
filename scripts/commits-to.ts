@@ -41,7 +41,7 @@ for (const entry of git(
     renamed,
   ).matchAll(/^@@ -(\d+)(?:,(\d+))? /gm);
   for (const [, start, count = "1"] of hunks) {
-    if (count === "0") continue;
+    if (start === undefined || count === "0") continue;
     const blame = git(
       "blame",
       "--porcelain",
@@ -59,7 +59,9 @@ for (const entry of git(
 
 const found: string[] = [];
 for (const sha of writers) {
-  const [subject, ...body] = git("log", "-1", "--format=%B", sha).split("\n");
+  const [subject = "", ...body] = git("log", "-1", "--format=%B", sha).split(
+    "\n",
+  );
   // A value wrapped onto unindented lines still reads as one contract, up to
   // the next trailer; a wrapped line that only looks like `Word: ...` is prose.
   let contract: string | undefined;

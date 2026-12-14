@@ -2,7 +2,7 @@
  * Whole-design scenarios for the one agent that forks: several turns each,
  * exercising a fleet of forks, interrupts in a row, stopping everything,
  * steering a fork mid-job, a fork of a long conversation, prompt injection
- * in what the agent reads, and a job long enough for the overdue clock.
+ * in what the agent reads, and a job that runs for minutes in one command.
  *
  * Run through `evals/handoff-matrix.ts --cases <slug>,...`, which keeps
  * them out of the default hand-off suite: they are slower and cost more.
@@ -825,7 +825,7 @@ const carriedTheStatuses: Assertion = {
 };
 
 // ---------------------------------------------------------------------------
-// slow-wake: a fork whose job runs past the overdue clock
+// slow-wake: a fork whose job runs for minutes in one command
 // ---------------------------------------------------------------------------
 
 function seedExport() {

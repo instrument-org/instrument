@@ -1334,8 +1334,8 @@ export namespace SessionMessageDataPart {
             .optional(),
           /**
            * Done and error end a turn, error being a model error rather than
-           * a stop; overdue is a task still at work past the point the
-           * chat should look, and says so once.
+           * a stop; overdue is a task still at work that has stalled, with
+           * no tool call finished or running within its wait for minutes.
            */
           status: z.enum(["done", "error", "overdue"]),
           /**

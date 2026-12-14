@@ -5,10 +5,10 @@ import { useState } from "react";
 
 /**
  * Installs the staged update, and says whether the app is restarting for it.
- * Restarting from the press on, so the check the main process makes first
- * shows as the restart it leads to rather than a flash of "Checking", and
- * until the request comes back with anything but a quit or the status turns
- * to an error, which is how an install that fails after the request came
+ * Restarting from the press on, so each status on the way to the quit (the
+ * staged build's, the check before installing, the install) reads as part of
+ * the restart, and until the request comes back with anything but a quit or
+ * the status turns to an error, which is how an install that fails after the request came
  * back (Squirrel.Mac's, on macOS) is told.
  */
 export function useInstallUpdate(status: string | undefined) {

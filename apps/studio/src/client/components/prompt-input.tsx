@@ -1092,7 +1092,7 @@ export const PromptInput = ({
   const goLabel = goSearches ? "Search" : onGo ? "Go" : "Send";
   // Shift and the command key held while the agent works and the box has
   // something: Return would wait for the agent rather than send, so Send
-  // wears a clock and a row under the box says so before it is pressed.
+  // wears a clock before it is pressed.
   const sendsWhenDone = Boolean(canSendNow) && !onGo && !hasNothing;
   const [isWhenDoneHeld, setWhenDoneHeld] = useState(false);
   useEffect(() => {
@@ -1751,16 +1751,6 @@ export const PromptInput = ({
             skills={userInvocableSkills}
           />
         </ComposerFrame>
-        {showsWhenDone && (
-          <div
-            className="flex items-center gap-1.5 px-3 pt-2 text-xs text-muted-foreground"
-            data-slot="sends-when-done"
-          >
-            <ClockIcon className="size-3.5" />
-            <ShortcutKeys accelerator={SEND_WHEN_DONE_KEYS} isHeld />
-            sends this when Instrument is done
-          </div>
-        )}
       </FileDropRegion>
 
       <input

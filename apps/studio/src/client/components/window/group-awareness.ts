@@ -8,8 +8,7 @@ import {
   type LayoutTab,
 } from "@instrument-org/workspace/client";
 
-import { computerTabOf } from "./file-tabs";
-import { joinHostPath } from "./host-path";
+import { computerTabOf, filesLocationOf } from "./file-tabs";
 import { agentIdOf } from "./tab-history";
 import { matchScreen } from "./window-href";
 import { type useWindowTabs } from "./window-tabs";
@@ -115,13 +114,9 @@ export function describedTab(
   if (computer?.file !== undefined) {
     return { address: computer.file, id, kind: "file", title };
   }
-  if (computer) {
-    return {
-      address: joinHostPath(computer.root, computer.path),
-      id,
-      kind: "folder",
-      title,
-    };
+  const location = computer && filesLocationOf(computer);
+  if (location?.kind === "folder") {
+    return { address: location.path, id, kind: "folder", title };
   }
   const screen = matchScreen(tab.href);
   if (screen.kind === "inbox") {

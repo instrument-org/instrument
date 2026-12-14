@@ -3,10 +3,11 @@ import {
   computerViewAtom,
 } from "@/client/atoms/window";
 import { isMacOS } from "@/client/lib/utils";
-import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
+import { COMPUTER_ROOT } from "@/shared/computer-href";
 import { expandHomePath } from "@instrument-org/shared";
 import { getDefaultStore } from "jotai";
 
+import { filesLocationOf } from "./file-tabs";
 import { arrivalView } from "./files-step";
 import {
   isInside,
@@ -18,24 +19,16 @@ import {
 
 /**
  * What a folder's layout and order are kept under: where it is on the
- * computer, a root under `~` spelled out below the home folder, or the
- * recents' own root for the recents.
+ * computer (`filesLocationOf`), or a place's own root for the recents and
+ * the computer.
  */
 export function folderViewKey(
   root: string,
   prefix: string,
   home: string | undefined,
 ) {
-  if (root === RECENTS_ROOT) {
-    return RECENTS_ROOT;
-  }
-  const rootHostPath =
-    root === "~" && home
-      ? home
-      : root.startsWith("~/") && home
-        ? joinHostPath(home, root.slice(2))
-        : root;
-  return joinHostPath(rootHostPath, prefix);
+  const location = filesLocationOf({ path: prefix, root }, home);
+  return location.kind === "folder" ? location.path : root;
 }
 
 /**

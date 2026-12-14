@@ -1,15 +1,10 @@
 import { type WindowTab } from "@/client/atoms/window";
-import { joinHostPath } from "@/client/components/window/host-path";
+import { filesLocationOf } from "@/client/components/window/file-tabs";
 import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
 import { copyableOf } from "@/client/lib/open-target";
 import { matchScreen } from "@/client/components/window/window-href";
 import { missingHref } from "@/client/components/window/missing-page";
-import {
-  COMPUTER_ROOT,
-  fileHref,
-  folderHref,
-  RECENTS_ROOT,
-} from "@/shared/computer-href";
+import { fileHref, folderHref } from "@/shared/computer-href";
 import { instrumentAddressOf } from "@/shared/instrument-screens";
 import {
   expandHomePath,
@@ -45,13 +40,10 @@ export function addressOfTab(
       if (screen.file !== undefined) {
         return fileAddressOf(expandHomePath(screen.file, home));
       }
-      if (screen.root === RECENTS_ROOT || screen.root === COMPUTER_ROOT) {
-        return undefined;
-      }
-      return fileAddressOf(
-        expandHomePath(joinHostPath(screen.root, screen.path), home),
-        { isFolder: true },
-      );
+      const location = filesLocationOf(screen, home);
+      return location.kind === "folder"
+        ? fileAddressOf(location.path, { isFolder: true })
+        : undefined;
     }
     case "debug":
     case "inbox":

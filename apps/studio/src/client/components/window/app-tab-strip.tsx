@@ -1,12 +1,12 @@
 import { folderLabel } from "@/client/lib/path-utils";
-import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { withoutWww, expandHomePath } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
 import { chatListOptions } from "./chat-list-query";
 import { Peek } from "./chat-row";
-import { folderOf, joinHostPath, parentFolderOf } from "./host-path";
+import { filesLocationOf } from "./file-tabs";
+import { folderOf, parentFolderOf } from "./host-path";
 import { type StripTab } from "./tab-strip";
 import { matchScreen } from "./window-href";
 
@@ -38,14 +38,14 @@ export function tabTooltip(
   let folder: null | string;
   if (screen.file !== undefined) {
     folder = folderOf(expandHomePath(screen.file, home));
-  } else if (screen.root === COMPUTER_ROOT || screen.root === RECENTS_ROOT) {
-    // The computer and Recents are no folder, so they are in none.
-    return undefined;
   } else {
+    const location = filesLocationOf(screen, home);
+    // The computer and Recents are no folder, so they are in none.
+    if (location.kind !== "folder") {
+      return undefined;
+    }
     // The top of a disk is in no folder either.
-    folder = parentFolderOf(
-      expandHomePath(joinHostPath(screen.root, screen.path), home),
-    );
+    folder = parentFolderOf(location.path);
   }
   if (folder === null) {
     return undefined;

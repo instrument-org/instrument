@@ -42,7 +42,7 @@ The app was built three times: the 1.x app (tasks), the 2.0 orchestrator prototy
 
 ### F. A Files address roots at a word, so one folder has two addresses
 
-- Status: open
+- Status: fixed
 - Where: [draft-context.ts:47](/apps/studio/src/client/components/window/draft-context.ts#L47), `send-context.ts:189`, `group-awareness.ts:120`
 - Origin: `root=~` from the orchestrator's one tree (`bd3660fe3`).
 - What: readers expand `~`, refuse it or pass it raw. Verified bug: a folder reached by double-clicking down from home gets no folder chip in a new chat over it, where the same folder from a favorite does; the agent's layout reports it as `~/...`.

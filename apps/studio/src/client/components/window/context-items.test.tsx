@@ -37,4 +37,22 @@ describe("a chat's next message", () => {
     });
     expect(items[0]?.kind).toBe(kind);
   });
+
+  // Double-clicking down from home writes the home folder as `~`, as tabs
+  // and history keep it.
+  it.each([
+    [
+      "a folder under home goes by its path",
+      "/files?path=Documents%2FOld%2F&root=~",
+      [{ kind: "folder", path: "/Users/sam/Documents/Old" }],
+    ],
+    ["the recents go as no folder", "/files?path=&root=recents%3A", undefined],
+  ])("%s", (_, href, items) => {
+    const [item] = chatContextItems({
+      finderOf: () => null,
+      group: CHAT,
+      up: { group: CHAT, href, id: "files", kind: "screen" },
+    });
+    expect(item?.kind === "tab" && item.items).toEqual(items);
+  });
 });

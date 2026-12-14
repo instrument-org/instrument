@@ -175,6 +175,29 @@ describe("groupLayoutFor", () => {
     `);
   });
 
+  it.each([
+    [
+      "a folder under home by its path",
+      "/files?path=Documents%2FOld%2F&root=~",
+      { address: "/Users/sam/Documents/Old", kind: "folder" },
+    ],
+    [
+      "the recents as no folder",
+      "/files?path=&root=recents%3A",
+      { address: "/files?path=&root=recents%3A", kind: "builtIn" },
+    ],
+  ])("names %s", (_case, href, named) => {
+    const files: WindowTab = {
+      group: GROUP,
+      href,
+      id: "tab_files",
+      kind: "screen",
+    };
+    expect(
+      groupLayoutFor(windowOf([files]), GROUP, undefined).sides[0]?.tabs[0],
+    ).toMatchObject(named);
+  });
+
   // One id for the tab's whole life, which agent-browser, `window show`
   // and every note name it by: its page coming and going changes nothing.
   it.each([

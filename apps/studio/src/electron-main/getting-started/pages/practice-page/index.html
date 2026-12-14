@@ -18,12 +18,18 @@
         --line-strong: #c8c8c2;
         --hover: rgb(0 0 0 / 4%);
         --block: #e5e5e1;
-        --accent: #2f6fe4;
+        --accent: #009178;
         --accent-fg: #ffffff;
-        --accent-soft: rgb(47 111 228 / 11%);
-        --accent-ring: rgb(47 111 228 / 38%);
         --good: #2c7a4d;
         --error: #c2392b;
+        --sun: #d99a00;
+        --rain: #3d7fd9;
+        --storm: #7653d6;
+        --wind: #4f8f96;
+        --doing: #d9931c;
+        --plate: #f5f4f0;
+        --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.4l2.3 2.3 4.7-5'/%3E%3C/svg%3E");
+        --dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 6h6'/%3E%3C/svg%3E");
         --shadow: 0 1px 1px rgb(0 0 0 / 6%), 0 0 0 1px rgb(0 0 0 / 5%);
         --shadow-hover: 0 3px 8px rgb(0 0 0 / 10%), 0 0 0 1px rgb(0 0 0 / 6%);
         --shadow-lift: 0 14px 30px rgb(0 0 0 / 20%), 0 3px 8px rgb(0 0 0 / 12%);
@@ -43,12 +49,18 @@
           --line-strong: rgb(255 255 255 / 20%);
           --hover: rgb(255 255 255 / 5%);
           --block: rgb(255 255 255 / 9%);
-          --accent: #6d9eff;
-          --accent-fg: #0d1830;
-          --accent-soft: rgb(109 158 255 / 17%);
-          --accent-ring: rgb(109 158 255 / 45%);
+          --accent: #3ecfae;
+          --accent-fg: #04261f;
           --good: #7cc497;
           --error: #f08a7e;
+          --sun: #f2c552;
+          --rain: #7fb0f5;
+          --storm: #b39bff;
+          --wind: #86bcc2;
+          --doing: #e9b04e;
+          --plate: #2b2b29;
+          --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%230e1420' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.4l2.3 2.3 4.7-5'/%3E%3C/svg%3E");
+          --dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%230e1420' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M3 6h6'/%3E%3C/svg%3E");
           --shadow: 0 1px 1px rgb(0 0 0 / 40%), 0 0 0 1px rgb(255 255 255 / 7%);
           --shadow-hover:
             0 3px 8px rgb(0 0 0 / 45%), 0 0 0 1px rgb(255 255 255 / 10%);
@@ -56,6 +68,50 @@
             0 16px 34px rgb(0 0 0 / 60%), 0 0 0 1px rgb(255 255 255 / 12%);
           color-scheme: dark;
         }
+      }
+      /* Each example site has a color of its own, as real sites do. The
+         soft and ring shades follow whichever accent is in force. */
+      #step-1 .app {
+        --accent: #2f6fe4;
+      }
+      #step-2 .app {
+        --accent: #6a4fd6;
+      }
+      #step-3 .app {
+        --accent: #22304f;
+      }
+      #step-4 .app {
+        --accent: #c8371f;
+      }
+      #step-5 .app {
+        --accent: #2a4fb5;
+      }
+      @media (prefers-color-scheme: dark) {
+        #step-1 .app {
+          --accent: #6d9eff;
+          --accent-fg: #0d1830;
+        }
+        #step-2 .app {
+          --accent: #a594ff;
+          --accent-fg: #1a1240;
+        }
+        #step-3 .app {
+          --accent: #b8c7f5;
+          --accent-fg: #111a33;
+        }
+        #step-4 .app {
+          --accent: #ff8a70;
+          --accent-fg: #3a0e05;
+        }
+        #step-5 .app {
+          --accent: #86a8ff;
+          --accent-fg: #0c1a3d;
+        }
+      }
+      :root,
+      .app {
+        --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+        --accent-ring: color-mix(in srgb, var(--accent) 40%, transparent);
       }
       * {
         box-sizing: border-box;
@@ -156,13 +212,20 @@
         margin-top: 10px;
       }
       .progress i {
-        height: 3px;
+        height: 4px;
         border-radius: 2px;
         background: var(--line);
+        transition: background 0.3s;
       }
-      .progress i.done,
-      .progress i.current {
+      .progress i.done {
         background: var(--accent);
+      }
+      .progress i.current {
+        background: linear-gradient(
+          90deg,
+          var(--accent) 50%,
+          color-mix(in srgb, var(--accent) 30%, var(--line)) 50%
+        );
       }
       .progress i.skipped {
         background: var(--line-strong);
@@ -173,11 +236,29 @@
         min-height: 40px;
         border-bottom: 1px solid var(--line);
       }
+      #coach::before {
+        content: "";
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        margin-right: 8px;
+        border-radius: 50%;
+        background: var(--faint);
+        vertical-align: middle;
+        transform: translateY(-1px);
+      }
+      #coach:empty::before {
+        display: none;
+      }
       #coach.bad {
         color: var(--error);
       }
       #coach.good {
         color: var(--good);
+      }
+      #coach.bad::before,
+      #coach.good::before {
+        background: currentColor;
       }
 
       /* A step: one task line over one mock site */
@@ -196,17 +277,24 @@
       .step > h2 {
         font-size: 20px;
         font-weight: 700;
-        letter-spacing: -0.01em;
+        letter-spacing: -0.015em;
+        line-height: 1.25;
         text-align: center;
+        text-wrap: balance;
         margin-bottom: 18px;
       }
+      /* A site lays itself out by its own width, since the pane it is shown
+         in can be any width beside a chat. */
       .app {
+        container: app / inline-size;
         margin: 0 auto;
         background: var(--surface);
         border: 1px solid var(--line);
-        border-radius: 10px;
+        border-radius: 12px;
         overflow: hidden;
-        box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+        box-shadow:
+          0 1px 2px rgb(0 0 0 / 5%),
+          0 10px 28px -14px rgb(0 0 0 / 16%);
       }
       .app[inert] {
         opacity: 0.96;
@@ -223,15 +311,23 @@
       .brand {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
+        gap: 8px;
         font-weight: 700;
+        letter-spacing: -0.005em;
         white-space: nowrap;
       }
       .mark {
-        width: 14px;
-        height: 14px;
-        border-radius: 4px;
-        border: 2px solid var(--fg);
+        display: grid;
+        place-items: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        background: var(--accent);
+        color: var(--accent-fg);
+      }
+      .mark svg {
+        width: 12px;
+        height: 12px;
       }
       .mark.round {
         border-radius: 50%;
@@ -266,6 +362,11 @@
         align-items: center;
         justify-content: center;
         gap: 6px;
+        box-shadow: 0 1px 1px rgb(0 0 0 / 4%);
+        transition:
+          background 0.12s,
+          border-color 0.12s,
+          filter 0.12s;
       }
       .btn:hover {
         background: var(--surface-2);
@@ -277,6 +378,9 @@
         background: var(--accent);
         border-color: var(--accent);
         color: var(--accent-fg);
+        box-shadow:
+          inset 0 1px 0 rgb(255 255 255 / 16%),
+          0 1px 2px rgb(0 0 0 / 14%);
       }
       .btn.primary:hover {
         filter: brightness(1.08);
@@ -310,12 +414,30 @@
         box-shadow: 0 0 0 3px var(--accent-ring);
       }
       input[type="checkbox"] {
+        appearance: none;
         width: 16px;
         height: 16px;
         margin: 0;
-        accent-color: var(--accent);
+        border: 1.5px solid var(--line-strong);
+        border-radius: 4.5px;
+        background: var(--surface) center / 12px no-repeat;
         cursor: pointer;
         flex: none;
+        transition:
+          background-color 0.12s,
+          border-color 0.12s;
+      }
+      input[type="checkbox"]:hover {
+        border-color: var(--faint);
+      }
+      input[type="checkbox"]:checked,
+      input[type="checkbox"]:indeterminate {
+        background-color: var(--accent);
+        border-color: var(--accent);
+        background-image: var(--tick);
+      }
+      input[type="checkbox"]:indeterminate {
+        background-image: var(--dash);
       }
       .field {
         display: grid;
@@ -358,12 +480,16 @@
         align-items: center;
         justify-content: center;
         height: 34px;
-        padding: 0 8px;
+        padding: 0 6px;
         border: 1px solid var(--line-strong);
         border-radius: 7px;
         background: var(--surface);
+        font-size: 13px;
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
+        transition:
+          background 0.12s,
+          border-color 0.12s;
       }
       .opt:hover span {
         border-color: var(--faint);
@@ -431,9 +557,9 @@
       }
       .mail-row:hover {
         box-shadow:
-          inset 1px 0 0 var(--line-strong),
-          inset -1px 0 0 var(--line-strong),
-          0 1px 3px rgb(0 0 0 / 12%);
+          inset 1px 0 0 var(--line),
+          inset -1px 0 0 var(--line),
+          0 1px 3px rgb(0 0 0 / 10%);
         position: relative;
         z-index: 1;
       }
@@ -470,6 +596,7 @@
         background: var(--fg);
         color: var(--bg);
         font-size: 13px;
+        box-shadow: 0 4px 12px rgb(0 0 0 / 18%);
       }
 
       /* 2: kanban */
@@ -498,9 +625,25 @@
           border-color 0.12s;
       }
       .col-head {
+        display: flex;
+        align-items: center;
+        gap: 7px;
         padding: 0 4px 8px;
         font-weight: 650;
         font-size: 13px;
+      }
+      .col-head::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--faint);
+      }
+      #col-doing .col-head::before {
+        background: var(--doing);
+      }
+      #col-done .col-head::before {
+        background: var(--good);
       }
       .cards {
         display: grid;
@@ -572,7 +715,8 @@
       }
       .badge.complete {
         color: var(--good);
-        box-shadow: inset 0 0 0 1px var(--good);
+        font-weight: 600;
+        background: color-mix(in srgb, var(--good) 14%, transparent);
       }
       .card.held {
         box-shadow:
@@ -645,10 +789,23 @@
         justify-items: center;
         padding: 3px 2px 4px;
         cursor: pointer;
+        transition:
+          background 0.12s,
+          border-color 0.12s,
+          box-shadow 0.12s,
+          transform 0.12s;
       }
       .day:hover {
         border-color: var(--line-strong);
         background: var(--surface-2);
+        box-shadow: 0 2px 5px rgb(0 0 0 / 8%);
+        transform: translateY(-1px);
+      }
+      .day.blank:hover {
+        border-color: var(--line);
+        background: none;
+        box-shadow: none;
+        transform: none;
       }
       .day b {
         justify-self: start;
@@ -661,6 +818,22 @@
         width: 20px;
         height: 20px;
         align-self: center;
+        color: var(--faint);
+      }
+      .day[title="Sunny"] svg {
+        color: var(--sun);
+      }
+      .day[title="Rain"] svg {
+        color: var(--rain);
+      }
+      .day[title="Storms"] svg {
+        color: var(--storm);
+      }
+      .day[title="Windy"] svg {
+        color: var(--wind);
+      }
+      .day.selected svg {
+        color: inherit;
       }
       .day.blank {
         border-style: dashed;
@@ -683,7 +856,7 @@
       }
       .shop {
         display: grid;
-        grid-template-columns: 170px 1fr 180px;
+        grid-template-columns: minmax(88px, 170px) minmax(300px, 1fr) 172px;
       }
       .pizza-art {
         position: relative;
@@ -695,10 +868,19 @@
         width: 100%;
         height: auto;
       }
+      .pizza-art .plate {
+        fill: var(--plate);
+        stroke: var(--line-strong);
+      }
+      .pizza-art .plate-well {
+        fill: none;
+        stroke: var(--line);
+      }
       .pizza-art .pie {
         transform-box: view-box;
         transform-origin: 80px 80px;
         transition: transform 0.35s cubic-bezier(0.3, 1.3, 0.5, 1);
+        filter: drop-shadow(0 1.5px 2px rgb(0 0 0 / 22%));
       }
       .pizza-art .topping {
         opacity: 0;
@@ -738,10 +920,15 @@
       .product h3 {
         font-size: 15px;
       }
+      /* The sizes share the row evenly, and wrap before one would spill. */
       .seg {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        display: flex;
+        flex-wrap: wrap;
         gap: 6px;
+      }
+      .seg .opt {
+        flex: 1 1 0;
+        min-width: max-content;
       }
       .chips {
         display: flex;
@@ -759,12 +946,16 @@
         cursor: pointer;
         user-select: none;
         font-size: 13px;
+        transition:
+          background 0.12s,
+          border-color 0.12s;
       }
       .chip:hover {
         background: var(--surface-2);
       }
       .chip:has(input:checked) {
         border-color: var(--accent);
+        background: var(--accent-soft);
       }
       .item-row {
         display: flex;
@@ -818,6 +1009,46 @@
         padding-top: 8px;
         font-weight: 650;
         margin-top: auto;
+      }
+      /* Narrower than its three columns, the shop puts the cart under the
+         rest; narrower still, the pizza sits small in the corner. */
+      @container app (max-width: 559px) {
+        .shop {
+          grid-template-columns: minmax(88px, 140px) minmax(0, 1fr);
+        }
+        .cart {
+          grid-column: 1 / -1;
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+      }
+      @container app (max-width: 439px) {
+        .shop {
+          position: relative;
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .pizza-art {
+          position: absolute;
+          top: 8px;
+          right: 14px;
+          width: 62px;
+          padding: 0;
+        }
+        .pizza-art .cup {
+          width: 16px;
+          right: -8px;
+          bottom: 0;
+        }
+        .product {
+          padding: 14px 12px;
+        }
+        .cart {
+          padding: 10px 12px;
+          gap: 6px;
+        }
+        .cart li small {
+          display: none;
+        }
       }
 
       /* 5: verification */
@@ -1021,34 +1252,6 @@
           font-size: 17px;
           margin-bottom: 14px;
         }
-        .shop {
-          position: relative;
-          grid-template-columns: 1fr;
-        }
-        .pizza-art {
-          position: absolute;
-          top: 8px;
-          right: 14px;
-          width: 62px;
-          padding: 0;
-        }
-        .pizza-art .cup {
-          width: 16px;
-          right: -8px;
-          bottom: 0;
-        }
-        .product {
-          padding: 14px 12px;
-        }
-        .cart {
-          border-left: 0;
-          border-top: 1px solid var(--line);
-          padding: 10px 12px;
-          gap: 6px;
-        }
-        .cart li small {
-          display: none;
-        }
         .mail-row {
           grid-template-columns: auto 1fr auto;
           grid-template-areas:
@@ -1129,7 +1332,20 @@
         <h2 id="h-1">Archive every email that asks for money.</h2>
         <div class="app">
           <div class="app-bar">
-            <span class="brand"><span class="mark"></span>Postbox</span>
+            <span class="brand"
+              ><span class="mark" aria-hidden="true"
+                ><svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M2.5 4.5h11v7h-11zM2.8 5l5.2 4 5.2-4" /></svg></span
+              >Postbox</span
+            >
             <span class="context">Inbox</span>
           </div>
           <div class="toolbar">
@@ -1161,7 +1377,23 @@
         <h2 id="h-2">Drag the finished card to Done.</h2>
         <div class="app">
           <div class="app-bar">
-            <span class="brand"><span class="mark"></span>Boardly</span>
+            <span class="brand"
+              ><span class="mark" aria-hidden="true"
+                ><svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M4 4v8M8 4v4.5M12 4v6.5"
+                    stroke-width="2.2"
+                  /></svg></span
+              >Boardly</span
+            >
             <span class="context">Juicero app launch</span>
           </div>
           <div class="board" id="board"></div>
@@ -1173,7 +1405,24 @@
         <h2 id="h-3">Pick the only sunny Saturday.</h2>
         <div class="app">
           <div class="app-bar">
-            <span class="brand"><span class="mark round"></span>Dark Sky</span>
+            <span class="brand"
+              ><span class="mark round" aria-hidden="true"
+                ><svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M9 2.5 4.8 8.8h3l-.8 4.7 4.2-6.3h-3z"
+                    fill="currentColor"
+                    stroke-width="1"
+                  /></svg></span
+              >Dark Sky</span
+            >
             <span class="tagline">Hyperlocal forecast</span>
             <span class="context">March</span>
             <button
@@ -1204,12 +1453,34 @@
         </h2>
         <div class="app">
           <div class="app-bar">
-            <span class="brand"><span class="mark round"></span>PizzaNet</span>
+            <span class="brand"
+              ><span class="mark round" aria-hidden="true"
+                ><svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M8 13 3.6 4.9c2.7-1.5 6.1-1.5 8.8 0z" />
+                  <circle
+                    cx="8"
+                    cy="7"
+                    r=".7"
+                    fill="currentColor"
+                    stroke="none"
+                  /></svg></span
+              >PizzaNet</span
+            >
             <span class="context">by Pizza Hut, since 1994</span>
           </div>
           <div class="shop">
             <div class="pizza-art" aria-hidden="true">
               <svg class="pizza" viewBox="0 0 160 160">
+                <circle class="plate" cx="80" cy="80" r="78.5" />
+                <circle class="plate-well" cx="80" cy="80" r="66" />
                 <g class="pie" id="pie"></g>
               </svg>
               <svg class="cup" id="cup" viewBox="0 0 30 44">
@@ -1296,7 +1567,23 @@
         <h2 id="h-5">Enter the code from the end of the terms.</h2>
         <div class="app">
           <div class="app-bar">
-            <span class="brand"><span class="mark round"></span>MySpace</span>
+            <span class="brand"
+              ><span class="mark round" aria-hidden="true"
+                ><svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="8" cy="6" r="2.2" />
+                  <path
+                    d="M4 12.6c.6-2.1 2.1-3.1 4-3.1s3.4 1 4 3.1"
+                  /></svg></span
+              >MySpace</span
+            >
             <span class="context">Edit your Top 8</span>
           </div>
           <form class="verify" id="verify" novalidate>

@@ -5,7 +5,8 @@
  *
  * Groups are made in this order, top to bottom in the project's well. A
  * group with `when: "toSetUp"` is made only while this computer's To set up
- * list has something on it. A group with a `demo` puts that demo's files in the project's folder
+ * list has something on it, and one with `when: "scheduledChats"` only while
+ * the Scheduled Chats feature is on. A group with a `demo` puts that demo's files in the project's folder
  * (`demos.ts`), and `AGENTS.md` points its chats at the demo's steps.
  */
 
@@ -18,8 +19,8 @@ export interface GettingStartedGroup {
   demo?: GettingStartedDemo;
   /** The tab group's name in the sidebar. */
   name: string;
-  /** Made only while the To set up list has something on it. */
-  when?: "toSetUp";
+  /** Made only while the To set up list has something on it, or while scheduled chats are on. */
+  when?: "scheduledChats" | "toSetUp";
   /** The request waiting in the group's draft, unsent. */
   words: string;
 }
@@ -49,6 +50,12 @@ export const GETTING_STARTED = {
       name: "Tidy my Downloads",
       words:
         "Tidy my Downloads folder, and tell me about the oldest thing in there I forgot about.",
+    },
+    {
+      name: "Recap my week",
+      when: "scheduledChats",
+      words:
+        "Every Friday at 4 PM, make me a page of the files I made or changed that week, grouped by project, with a line on what each one is. Make this week’s now.",
     },
   ],
   /** A Phosphor icon from the projects' set (`project-marks.ts`). */

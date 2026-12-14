@@ -506,6 +506,7 @@ function ImportPage({ onBack }: { onBack: () => void }) {
       back={{ label: "Memory", onClick: onBack }}
       title="Import memories"
     >
+      {/* copy: neil */}
       Import memories from other providers into {APP_NAME}.
     </SettingsPageHead>
   );

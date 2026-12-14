@@ -302,6 +302,7 @@ export function AddProviderSheet({
         Add an AI provider
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
+        {/* copy: neil */}
         Use {APP_NAME}’s AI, or bring your own paid AI subscription or API key.
       </p>
       {rowsReady && (

@@ -40,6 +40,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Whether CI stays near four minutes a run](ci-wall-clock.md): open · Check after: 2026-12-21 · Last checked: 2026-12-07
 - [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): open · Check after: 2026-12-24, or a week of real chats on a Claude account · Last checked: 2026-12-10 (30 requests in 3 chats, not yet a week of use)
+- [Whether copy marks stop agents rewriting a person's words](copy-marks.md): open · Check after: 2026-12-21
 - [Why reply streams drop partway](dropped-reply-streams.md): open · Check after: 2026-11-22, or when production exception reports are accessible · Last checked: 2026-11-08
 - [Whether Electron fixes a cold `<webview>` stalling another window](electron-cold-webview-stall.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-08
 - [Whether Electron lets extensions block requests beside the browser's own listeners](electron-extension-request-fixes.md): open · Check after: 2026-12-18, or at the next Electron upgrade · Last checked: 2026-11-27

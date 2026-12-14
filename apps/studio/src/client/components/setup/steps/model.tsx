@@ -41,9 +41,11 @@ import { SubscriptionMark } from "./choose-ai";
 /** How long the list may load before Continue becomes a skip. */
 const SLOW_LIST_MS = 10_000;
 
+// copy: neil
 const LATER =
   "New chats start with your default model. You can change it any time.";
 
+// copy: neil
 export const MAIN_MODEL_TITLE = "Choose a default model";
 
 /**
@@ -84,6 +86,7 @@ export function ModelStep({ onBack, onContinue }: SetupStepProps) {
         )
       }
       subtitle={choice.subtitle}
+      // copy: neil
       title={
         plan
           ? `Choose a default ${CONNECT_NAMES[plan]} model`

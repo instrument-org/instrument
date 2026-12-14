@@ -138,6 +138,7 @@ function DiagnosticLog() {
   return (
     <>
       <SettingsRow
+        // copy: neil
         description={`A log of what ${APP_NAME} does, stored only on this computer. Recent log entries are included when you report a problem.`}
         title="Diagnostic log"
         {...settingAnchor("diagnostic-log")}
@@ -269,6 +270,7 @@ function AutomaticErrorReports() {
   );
   return (
     <SettingsSwitchRow
+      // copy: neil
       description={`When ${APP_NAME} crashes or hits an error, send a report to the ${APP_NAME} team automatically. Your chats are never included.`}
       title="Send error reports automatically"
       {...settingAnchor("send-error-reports")}
@@ -302,6 +304,7 @@ function FeedbackOffers() {
   );
   return (
     <SettingsSwitchRow
+      // copy: neil
       description={`${APP_NAME} occasionally asks how a chat went, and offers to send a report if something breaks. Nothing is sent without your approval.`}
       title="Ask for feedback"
       {...settingAnchor("offer-feedback")}
@@ -339,6 +342,7 @@ function ActiveUsersCount() {
     // switch's, so a press on How it works opens the list and nothing else.
     <Collapsible {...settingAnchor("count-active-users")}>
       <SettingsRow
+        // copy: neil
         description={
           <>
             Once a day, send an anonymous check-in to help the {APP_NAME} team

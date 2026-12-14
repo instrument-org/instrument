@@ -148,6 +148,7 @@ export function connectPageCopy(
     }
     case "sign-up-refused": {
       return {
+        // copy: neil
         subtitle: `You can still use ${APP_NAME} today with your own paid AI subscription or API key.`,
         title: `${APP_NAME} isn’t open to new accounts yet`,
       };

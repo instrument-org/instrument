@@ -92,6 +92,7 @@ export function ActivitySection() {
         }
         title="History"
       >
+        {/* copy: neil */}
         The pages, files and chats you open are saved to your history. Your
         history is private and is stored only on this computer.
       </SettingsPageHead>
@@ -107,6 +108,7 @@ export function ActivitySection() {
           >
             <PauseCircleIcon />
             <div className="flex items-center gap-3">
+              {/* copy: neil */}
               <span className="min-w-0 flex-1">History is turned off.</span>
               <Button
                 disabled={setKeep.isPending}
@@ -122,6 +124,7 @@ export function ActivitySection() {
         )}
         <SettingsCard>
           <SettingsSwitchRow
+            // copy: neil
             description="History makes it easy to get back to anything you’ve opened and gives chats context for your work."
             title="Save history"
             {...settingAnchor("keep-history")}
@@ -140,6 +143,7 @@ export function ActivitySection() {
             />
           </SettingsSwitchRow>
           <SettingsSwitchRow
+            // copy: neil
             description={`Each message you send includes a short list of what you just did in ${APP_NAME}.`}
             title="Share recent activity with chats"
             {...settingAnchor("share-activity")}
@@ -209,6 +213,7 @@ function StopKeepingDialog({
       open={open}
     >
       <DialogContent maxWidth="28rem">
+        {/* copy: neil */}
         <DialogTitle>Stop saving history?</DialogTitle>
         <DialogDescription>
           New activity won’t be saved. Chats won’t have it for context, and the
@@ -243,6 +248,7 @@ function StopKeepingDialog({
                   onOpenChange(false);
                 })
                 .catch((error: unknown) => {
+                  // copy: neil
                   toast.error("Couldn’t stop saving history", {
                     cause: error,
                   });

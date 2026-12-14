@@ -282,6 +282,7 @@ export function PermissionsSection() {
   return (
     <SettingsPageBody>
       <SettingsPageHead title="Permissions">
+        {/* copy: neil */}
         {`${APP_NAME} asks before using a folder or app for the first time. You can change what’s allowed here.`}
       </SettingsPageHead>
       {view.sandboxOff === "windows" ? (

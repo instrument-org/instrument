@@ -55,6 +55,7 @@ export function ProvidersSection() {
         />
       </SettingsCard>
       <SettingsSection
+        // copy: neil
         description={`Use ${APP_NAME}’s AI or bring your own paid AI subscription.`}
         title="Subscriptions"
       >

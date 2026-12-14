@@ -1469,6 +1469,7 @@ export function PlanNeeded({
   // leaves the line to name what a plan includes.
   const titleAsks =
     step.action !== undefined && step.title.startsWith(step.action.label);
+  // copy: neil
   const line =
     step.line ??
     (models.length === 0
@@ -1571,6 +1572,7 @@ function NoModelsYet({ onAddProvider }: { onAddProvider: () => void }) {
       </div>
       <p className="text-base font-medium">No AI provider yet</p>
       <p className="text-sm text-muted-foreground">
+        {/* copy: neil */}
         Log in to {APP_NAME} for a free trial, or bring your own paid ChatGPT,
         Claude or Grok subscription.
       </p>

@@ -235,6 +235,12 @@ app.all("/*", async (c) => {
     );
     return c.body(new Uint8Array(drawn.bytes));
   }
+  // A folder is there but is not a file this serves. A 404 would tell a file
+  // card or a path chip it is gone, so it gets a 409 of its own.
+  const stats = await fs.stat(hostPath).catch(() => null);
+  if (stats?.isDirectory() === true) {
+    return c.body(null, 409);
+  }
   // A file's stat answers where opening it is refused (macOS in a folder it
   // refuses the app, any system for a file the account can't read), so the
   // refusal only shows when the file is opened, which would be partway

@@ -168,12 +168,18 @@ describe("handleComputerFileRequest", () => {
     expect(await response.text()).toBe("");
   });
 
+  it("answers a folder named like a file as there, not gone", async () => {
+    const bundle = path.join(folder, "Notes.app");
+    await fs.mkdir(bundle);
+    const response = await request(urlFor(bundle), { method: "HEAD" });
+    expect(response.status).toBe(409);
+  });
+
   it.each([
     [
       "a wrong token",
       () => urlFor(file).replace(/computer-[a-f0-9]+/, "computer-0"),
     ],
-    ["a folder", () => urlFor(folder)],
     ["a missing file", () => urlFor(path.join(folder, "gone.txt"))],
     [
       "the private directory",
@@ -204,10 +210,15 @@ describe("handleComputerFileRequest", () => {
       "a percent-encoded traversal",
       () => `${computerFileBase()}${folder}/%2E%2E/notes.txt`,
     ],
-    ["an empty path", () => `${computerFileBase()}/`],
   ])("refuses %s", async (_name, url) => {
     const response = await request(url());
     expect(response.status).toBe(404);
+  });
+
+  // The disk's root on a Mac or Linux, which is a folder; nothing on Windows.
+  it("refuses an empty path", async () => {
+    const response = await request(`${computerFileBase()}/`);
+    expect(response.ok).toBe(false);
   });
 
   // This computer's folder carries no private segment in its names. Its files are

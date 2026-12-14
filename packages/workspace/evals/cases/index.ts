@@ -37,6 +37,7 @@ import { BROWSER_DATA_EVALS } from "./browser-data";
 import { BROWSER_DROPDOWN_EVALS } from "./browser-dropdowns";
 import { BROWSER_IN_PLACE_EVALS } from "./browser-in-place";
 import { BROWSER_PAGED_ORDERS_EVALS } from "./browser-paged-orders";
+import { BROWSER_PLAYLIST_BUILD_EVALS } from "./browser-playlist-build";
 import { BROWSER_SELECTION_EVALS } from "./browser-selection";
 import { BROWSER_TYPING_EVALS } from "./browser-typing";
 import { VIEWPORT_WIDTH_EVALS } from "./viewport-width";
@@ -158,6 +159,7 @@ export const EVALS = [
   ...BROWSER_DROPDOWN_EVALS,
   ...BROWSER_IN_PLACE_EVALS,
   ...BROWSER_PAGED_ORDERS_EVALS,
+  ...BROWSER_PLAYLIST_BUILD_EVALS,
   ...BROWSER_SELECTION_EVALS,
   ...BROWSER_TYPING_EVALS,
   ...VIEWPORT_WIDTH_EVALS,

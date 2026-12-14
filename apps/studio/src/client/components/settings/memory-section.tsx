@@ -721,7 +721,7 @@ function Memories({
       {memories.length === 0 ? (
         !isLoading && <EmptyMemories onImport={onImport} />
       ) : (
-        // 24px from the head to the search, and 16px on to the list.
+        // 28px from the head to the search, and 16px on to the list.
         <div className="-mt-1 flex flex-col gap-4">
           <SettingsSearch
             onChange={setQuery}

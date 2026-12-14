@@ -41,8 +41,8 @@ export function SettingsPageHead({
   title: ReactNode;
 }) {
   return (
-    // 28px to the first section, where sections stand 36px apart.
-    <header className="-mb-2">
+    // 32px to the first section, where sections stand 36px apart.
+    <header className="-mb-1">
       {back ? (
         <button
           className="mb-3 -ml-0.5 flex items-center gap-1 rounded-sm text-[13px] text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
@@ -72,7 +72,8 @@ export function SettingsPageHead({
         ) : null}
       </div>
       {children ? (
-        <p className="mt-2 text-sm leading-5 text-pretty text-muted-foreground">
+        // 12px under the title's row, so the line clears the page's buttons.
+        <p className="mt-3 text-sm leading-5 text-pretty text-muted-foreground">
           {children}
         </p>
       ) : null}

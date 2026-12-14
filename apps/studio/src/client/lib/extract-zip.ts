@@ -33,7 +33,6 @@ function nameOf(hostPath: string) {
 
 /**
  * Extracts a zip beside itself, in the app, and resolves to what it made:
- * null when the computer had no extractor and opened it in its default app,
  * `"encrypted"` for a password-protected zip the app cannot open, and
  * undefined when it was canceled or failed, which is said in a toast.
  * `onStart` hears where it is expected to land as soon as it starts.
@@ -45,9 +44,7 @@ export async function extractZip(
   }: {
     onStart?: (expected: { destination: string; isFolder: boolean }) => void;
   } = {},
-): Promise<
-  "encrypted" | null | undefined | { isFolder: boolean; path: string }
-> {
+): Promise<"encrypted" | undefined | { isFolder: boolean; path: string }> {
   try {
     const events = await rpcClient.files.extract.call({ path: hostPath });
     for await (const event of events) {
@@ -57,10 +54,8 @@ export async function extractZip(
         return event;
       } else if (event.state === "canceled") {
         return undefined;
-      } else if (event.state === "encrypted") {
-        return "encrypted";
       } else {
-        return null;
+        return "encrypted";
       }
     }
     return undefined;

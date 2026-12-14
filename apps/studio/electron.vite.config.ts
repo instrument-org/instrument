@@ -425,11 +425,16 @@ function externalizeJustBashInDev(): Plugin {
 
 export default defineConfig(({ command }) => {
   const require = createRequire(import.meta.url);
-  // In dev, ffmpeg runs from the copy `ffmpeg:download` vendors into
-  // resources/; a packaged build finds it under its own resources path.
+  // In dev, ffmpeg and 7-Zip run from the copies `ffmpeg:download` and
+  // `7zip:download` vendor into resources/; a packaged build finds them
+  // under its own resources path.
   const ffmpegDir =
     command === "serve"
       ? path.resolve(import.meta.dirname, "resources/ffmpeg")
+      : null;
+  const sevenZipDir =
+    command === "serve"
+      ? path.resolve(import.meta.dirname, "resources/7zip")
       : null;
   const agentBrowserDir =
     command === "serve"
@@ -510,6 +515,7 @@ export default defineConfig(({ command }) => {
         ),
         __AGENT_BROWSER_DIR__: JSON.stringify(agentBrowserDir),
         __FFMPEG_DIR__: JSON.stringify(ffmpegDir),
+        __SEVEN_ZIP_DIR__: JSON.stringify(sevenZipDir),
       },
       plugins: [
         ...(command === "serve" ? [externalizeJustBashInDev()] : []),

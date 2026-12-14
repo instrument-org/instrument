@@ -130,6 +130,21 @@ export function resolveResourcesDir(
 }
 
 /**
+ * The packaged 7-Zip folder within the unpacked tree, vendored into
+ * `resources/7zip/` by scripts/download-7zip.ts.
+ */
+export function resolvePackagedSevenZipDir(
+  appOutDir: string,
+  platformName: ElectronPlatform,
+) {
+  return path.join(
+    resolveUnpackedDir(appOutDir, platformName),
+    "resources",
+    "7zip",
+  );
+}
+
+/**
  * The packaged uutils folder within the unpacked tree, vendored into
  * `resources/uutils/` by scripts/download-uutils.ts.
  */

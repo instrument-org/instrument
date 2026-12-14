@@ -486,6 +486,10 @@ const config: Configuration = {
       // default pair would sign every file twice.
       signingHashAlgorithms: ["sha256"],
     },
+    // electron-builder signs every .exe in app.asar.unpacked and no DLL; the
+    // 7-Zip library 7z.exe loads is signed too, so Smart App Control and
+    // AppLocker load it.
+    signExts: ["7z.dll"],
     target: ["nsis"],
   },
 };

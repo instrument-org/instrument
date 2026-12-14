@@ -18,6 +18,9 @@ resources/uv/
 # Vendored ffmpeg and ffprobe (downloaded by scripts/download-ffmpeg.ts)
 resources/ffmpeg/
 
+# Vendored 7-Zip (downloaded by scripts/download-7zip.ts)
+resources/7zip/
+
 # Vendored uutils binaries (downloaded by scripts/download-uutils.ts)
 resources/uutils/
 

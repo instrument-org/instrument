@@ -69,8 +69,8 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
     retry: false,
   });
 
-  // The system extractors cannot ask for a password, so a zip with any
-  // member locked by one is extracted by the computer's own archive tool.
+  // The app asks for no password, so a zip with any member locked by one is
+  // extracted by the computer's own archive tool.
   const isEncrypted = entries?.some((entry) => entry.encrypted) ?? false;
   const { data: extractions = [] } = useQuery(
     rpcClient.files.live.extractions.experimental_liveOptions(),
@@ -322,10 +322,7 @@ function ExtractButton({
     ) : null;
   }
   if (isAsked || running) {
-    const percent =
-      running && running.total > 0
-        ? Math.floor((running.written / running.total) * 100)
-        : undefined;
+    const percent = running?.percent;
     return (
       <>
         <span className="shrink-0 text-sm text-muted-foreground tabular-nums">

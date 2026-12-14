@@ -1,88 +1,44 @@
-import { spawn } from "node:child_process";
+import { SEVEN_ZIP_PATH } from "@instrument-org/workspace/electron";
+import { execFile, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { constants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 
 import { renameExclusive } from "./exclusive-rename";
 import { readZipDirectory, topOfMembers } from "./zip-directory";
 
-/**
- * The extractor the computer ships, run with no window: how to call it and
- * which of its output lines says a file was written.
- */
-export type Extractor = {
-  args: (archive: string, into: string) => string[];
-  command: string;
-  /** Whether one line of its output says a file was written. */
-  wroteFile: (line: string) => boolean;
-  /** Whether it folds a Mac's `__MACOSX` resource forks back in, as Archive Utility does, rather than unpacking them as a folder. */
-  foldsResourceForks: boolean;
-};
-
-/** ditto, the engine under Archive Utility. */
-const DITTO: Extractor = {
-  args: (archive, into) => ["-x", "-k", "-V", archive, into],
-  command: "/usr/bin/ditto",
-  foldsResourceForks: true,
-  wroteFile: (line) => line.startsWith("copying file "),
-};
-
-/** A Linux's bsdtar, which reads zips. */
-function bsdtar(command: string): Extractor {
-  return {
-    args: (archive, into) => ["-x", "-v", "-f", archive, "-C", into],
-    command,
-    foldsResourceForks: false,
-    wroteFile: (line) => /^x .*[^/\\]$/.test(line),
-  };
-}
-
-function unzip(command: string): Extractor {
-  return {
-    args: (archive, into) => ["-o", archive, "-d", into],
-    command,
-    foldsResourceForks: false,
-    wroteFile: (line) => /^\s*(?:inflating|extracting):/.test(line),
-  };
-}
-
-async function isProgram(at: string) {
-  return fs.access(at, constants.X_OK).then(
-    () => true,
-    () => false,
-  );
-}
-
-async function onPath(name: string, searchPath = process.env.PATH ?? "") {
-  for (const dir of searchPath.split(path.delimiter)) {
-    if (dir && (await isProgram(path.join(dir, name)))) {
-      return path.join(dir, name);
-    }
-  }
-  return null;
-}
+const run = promisify(execFile);
 
 /**
- * The extractor this computer has. Null on Windows, whose `tar.exe` cannot
- * write a name outside the system code page and reads a zip's unflagged
- * UTF-8 names in it, and on a Linux with neither bsdtar nor unzip.
+ * 7-Zip's arguments for extracting `archive` into `into`, set so it never
+ * stops to ask: a member locked by a password fails at once, where without
+ * `-p` 7-Zip waits for one on a terminal it does not have, and a name taken
+ * in the folder (members differing only by case or Unicode normalization on
+ * a disk that folds them together) is counted on (`A_1.txt`) rather than
+ * replaced or asked about. A Mac's `__MACOSX` resource forks and its
+ * `.DS_Store` files stay out, as Archive Utility leaves them. On Windows the
+ * zip's Mark of the Web passes to what it holds. Progress comes as a
+ * percentage on stdout.
  */
-export async function findExtractor(
+function sevenZipArgs(
+  archive: string,
+  into: string,
   platform: NodeJS.Platform = process.platform,
-): Promise<Extractor | null> {
-  if (platform === "darwin") {
-    return DITTO;
-  }
-  if (platform === "win32") {
-    return null;
-  }
-  const bsdtarAt = await onPath("bsdtar");
-  if (bsdtarAt) {
-    return bsdtar(bsdtarAt);
-  }
-  const unzipAt = await onPath("unzip");
-  return unzipAt ? unzip(unzipAt) : null;
+) {
+  return [
+    "x",
+    "-p",
+    "-aou",
+    "-y",
+    "-bsp1",
+    "-x!__MACOSX",
+    "-xr!.DS_Store",
+    ...(platform === "win32" ? ["-snz"] : []),
+    `-o${into}`,
+    "--",
+    archive,
+  ];
 }
 
 /** Why an extraction stopped short, as `code` on the error it throws. */
@@ -139,32 +95,58 @@ async function expectedDestination(archive: string, names: string[]) {
   return { destination, isFolder };
 }
 
-/** Runs the extractor, counting the files it says it wrote. */
-function runExtractor(
-  extractor: Extractor,
+/** The last thing 7-Zip said about why it stopped, its `ERROR:` lines first. */
+function complaint(said: string[], code: null | number) {
+  return (
+    said.findLast((line) => line.startsWith("ERROR:")) ??
+    said.at(-1) ??
+    `7-Zip stopped (${String(code)})`
+  );
+}
+
+/** Runs 7-Zip, telling the percentage it has got to as it moves on. */
+function runSevenZip(
   archive: string,
   into: string,
-  { onFile, signal }: { onFile: () => void; signal: AbortSignal },
+  {
+    onPercent,
+    signal,
+  }: { onPercent: (percent: number) => void; signal: AbortSignal },
 ) {
   return new Promise<void>((resolve, reject) => {
     if (signal.aborted) {
       reject(failure("CANCELED", "Extraction canceled"));
       return;
     }
-    const child = spawn(extractor.command, extractor.args(archive, into), {
+    const child = spawn(SEVEN_ZIP_PATH, sevenZipArgs(archive, into), {
+      // A Linux with no locale set would have it read and write names in
+      // ASCII; it changes nothing on a Mac, whose 7-Zip always uses UTF-8.
+      env:
+        process.platform === "win32"
+          ? process.env
+          : { ...process.env, LC_ALL: "C.UTF-8" },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
     const said: string[] = [];
+    // 7-Zip says 0% as it starts, which is told too. Its first figure is
+    // how far it read the archive's directory, which it follows with 0%
+    // for the extracting itself, so each figure is told as it comes.
+    let percent = -1;
     const read = (stream: NodeJS.ReadableStream) => {
       let partial = "";
       stream.setEncoding("utf8");
       stream.on("data", (chunk: string) => {
-        const lines = (partial + chunk).split(/\r?\n/);
+        // The percentage is redrawn in place with backspaces.
+        const lines = (partial + chunk).split(/[\r\n\b]+/);
         partial = lines.pop() ?? "";
         for (const line of lines) {
-          if (extractor.wroteFile(line)) {
-            onFile();
+          const at = /^\s*(\d{1,3})%/.exec(line)?.[1];
+          if (at !== undefined) {
+            if (Number(at) !== percent) {
+              percent = Number(at);
+              onPercent(percent);
+            }
           } else if (line.trim()) {
             said.push(line.trim());
           }
@@ -185,58 +167,101 @@ function runExtractor(
       signal.removeEventListener("abort", cancel);
       if (signal.aborted) {
         reject(failure("CANCELED", "Extraction canceled"));
-      } else if (code === 0) {
+      } else if (code === 0 || code === 1) {
+        // 1 is 7-Zip's warning, with every member written.
         resolve();
+      } else if (said.some((line) => /\bWrong password\b/i.test(line))) {
+        reject(failure("ENCRYPTED", "The archive is password-protected"));
       } else {
-        reject(
-          failure(
-            "FAILED",
-            said.at(-1) ?? `The extractor stopped (${String(code)})`,
-          ),
-        );
+        reject(failure("FAILED", complaint(said, code)));
       }
     });
   });
 }
 
+/** The quarantine attribute a Mac's browser put on a download, or null for none. */
+async function quarantineOf(archive: string) {
+  try {
+    const { stdout } = await run(
+      "/usr/bin/xattr",
+      ["-p", "com.apple.quarantine", archive],
+      { timeout: 2000 },
+    );
+    return stdout.trim() || null;
+  } catch {
+    // A nonzero exit is no such attribute.
+    return null;
+  }
+}
+
+/**
+ * Sets or clears the Hidden attribute of a folder on Windows, which keeps
+ * the temporary folder out of File Explorer the way its leading dot keeps
+ * it out of Files and the Finder. Best effort: a folder left showing is no
+ * failure.
+ */
+async function setHidden(folder: string, hidden: boolean) {
+  const attrib = path.join(
+    process.env.SystemRoot ?? "C:\\Windows",
+    "System32",
+    "attrib.exe",
+  );
+  await run(attrib, [hidden ? "+h" : "-h", folder], {
+    timeout: 5000,
+    windowsHide: true,
+  }).catch(() => undefined);
+}
+
 /**
  * Unpacks a zip beside itself, the way Archive Utility does: its one item
  * comes out as itself, several come out in a folder named after the archive,
- * and a name that is taken is counted on (`name 2`). The extractor writes
- * into a hidden folder beside the archive, on the same disk, and the result
- * is renamed into place when it is whole, so nothing half-written is ever
- * listed. Canceling, or failing, deletes that folder. Resolves to the path of
- * what was made.
+ * and a name that is taken is counted on (`name 2`). 7-Zip writes into a
+ * hidden folder beside the archive, on the same disk, and the result is
+ * renamed into place when it is whole, so nothing half-written is ever
+ * listed. The result is named for what 7-Zip wrote, which on Windows may
+ * differ from the archive's own spelling of a name the disk can't hold. A
+ * Mac's quarantine on the zip goes onto everything in it, as Archive Utility
+ * puts it there. Canceling, or failing, deletes the folder. Resolves to the
+ * path of what was made.
  */
 export async function extractArchive({
   archive,
-  extractor,
-  onProgress,
+  onPercent,
   signal,
 }: {
   archive: string;
-  extractor: Extractor;
-  onProgress?: (written: number) => void;
+  onPercent?: (percent: number) => void;
   signal: AbortSignal;
 }): Promise<string> {
   const dir = path.dirname(archive);
   const temporary = await fs.mkdtemp(
     path.join(dir, `.${archiveStem(archive)}.extracting-`),
   );
+  const isWindows = process.platform === "win32";
   try {
-    let written = 0;
-    await runExtractor(extractor, archive, temporary, {
-      onFile: () => {
-        written += 1;
-        onProgress?.(written);
+    if (isWindows) {
+      await setHidden(temporary, true);
+    }
+    await runSevenZip(archive, temporary, {
+      onPercent: (percent) => {
+        onPercent?.(percent);
       },
       signal,
     });
-    if (!extractor.foldsResourceForks) {
-      await fs.rm(path.join(temporary, "__MACOSX"), {
-        force: true,
-        recursive: true,
-      });
+    if (process.platform === "darwin") {
+      const quarantine = await quarantineOf(archive);
+      if (quarantine) {
+        // xattr goes on past an item it can't mark (one the archive made
+        // read-only) and exits 1, which leaves the extraction standing.
+        await run("/usr/bin/xattr", [
+          "-w",
+          "-r",
+          "-s",
+          "com.apple.quarantine",
+          quarantine,
+          temporary,
+        ]).catch(() => undefined);
+      }
     }
     const made = await fs.readdir(temporary);
     const [only] = made;
@@ -246,9 +271,12 @@ export async function extractArchive({
       from === temporary ? archiveStem(archive) : path.basename(from);
     const isFile = from !== temporary && (await fs.lstat(from)).isFile();
     if (from === temporary) {
-      // Made private, as every temporary folder is; the folder of what the
-      // archive held is as open as any other the person makes.
+      // Made private and hidden, as the temporary folder is; the folder of
+      // what the archive held is as open as any other the person makes.
       await fs.chmod(temporary, 0o777 & ~process.umask());
+      if (isWindows) {
+        await setHidden(temporary, false);
+      }
     }
     if (signal.aborted) {
       throw failure("CANCELED", "Extraction canceled");
@@ -273,7 +301,14 @@ export async function extractArchive({
     }
     throw failure("FAILED", `No free name for ${name}`);
   } finally {
-    await fs.rm(temporary, { force: true, recursive: true });
+    // Windows Defender can hold a file it is scanning for a moment after
+    // 7-Zip is stopped, which fails a delete with EBUSY or EPERM.
+    await fs.rm(temporary, {
+      force: true,
+      maxRetries: 10,
+      recursive: true,
+      retryDelay: 100,
+    });
   }
 }
 
@@ -285,9 +320,8 @@ type Extraction = {
   isFolder: boolean;
   /** When it started, in ms since the epoch. */
   startedAt: number;
-  /** Files written so far, of `total`. */
-  written: number;
-  total: number;
+  /** How far 7-Zip has got, 0 to 100. */
+  percent: number;
 };
 
 type Job = Extraction & {
@@ -306,13 +340,12 @@ const changes = new EventEmitter();
 /** Every extraction running now. */
 export function runningExtractions(): Extraction[] {
   return [...jobs.values()].map(
-    ({ archive, destination, isFolder, startedAt, total, written }) => ({
+    ({ archive, destination, isFolder, percent, startedAt }) => ({
       archive,
       destination,
       isFolder,
+      percent,
       startedAt,
-      total,
-      written,
     }),
   );
 }
@@ -341,25 +374,24 @@ function tell({ now = false } = {}) {
 
 /**
  * Starts extracting an archive, or joins the extraction of it already
- * running, and resolves to what it made. Refuses an encrypted archive, which
- * the system extractors cannot ask a password for.
+ * running, and resolves to what it made. Refuses an encrypted archive, since
+ * extracting one would need a password the app does not ask for.
  */
 export function startExtraction(
   archive: string,
-  extractor: Extractor,
 ): Promise<{ done: Promise<string>; destination: string; isFolder: boolean }> {
   const running = jobs.get(archive) ?? starting.get(archive);
   if (running) {
     return Promise.resolve(running);
   }
-  const started = beginExtraction(archive, extractor).finally(() => {
+  const started = beginExtraction(archive).finally(() => {
     starting.delete(archive);
   });
   starting.set(archive, started);
   return started;
 }
 
-async function beginExtraction(archive: string, extractor: Extractor) {
+async function beginExtraction(archive: string) {
   const { encrypted, names } = await readZipDirectory(archive).catch(
     (error: unknown) => {
       throw failure(
@@ -379,16 +411,13 @@ async function beginExtraction(archive: string, extractor: Extractor) {
     destination,
     done: Promise.resolve(""),
     isFolder,
+    percent: 0,
     startedAt: Date.now(),
-    // The extractor counts the `__MACOSX` copies it writes, so they count here too.
-    total: names.filter((name) => !name.endsWith("/")).length,
-    written: 0,
   };
   job.done = extractArchive({
     archive,
-    extractor,
-    onProgress: (written) => {
-      job.written = written;
+    onPercent: (percent) => {
+      job.percent = percent;
       tell();
     },
     signal: controller.signal,

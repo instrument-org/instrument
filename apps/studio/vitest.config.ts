@@ -27,7 +27,8 @@ const require = createRequire(import.meta.url);
 //
 // `agent-browser` lives in `@instrument-org/workspace`'s deps (not studio's),
 // so resolve it relative to that package's `package.json` instead of
-// `apps/studio`. ffmpeg is the copy `ffmpeg:download` vendors here.
+// `apps/studio`. ffmpeg and 7-Zip are the copies `ffmpeg:download` and
+// `7zip:download` vendor here.
 const workspacePkgRequire = createRequire(
   require.resolve("@instrument-org/workspace/package.json"),
 );
@@ -37,6 +38,7 @@ const GLOBAL_DEFINES = {
     workspacePkgRequire.resolve("agent-browser/package.json"),
   ),
   __FFMPEG_DIR__: path.resolve(__dirname, "resources/ffmpeg"),
+  __SEVEN_ZIP_DIR__: path.resolve(__dirname, "resources/7zip"),
 } as const;
 
 // Tests read the app directory through the workspace package; assembled

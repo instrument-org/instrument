@@ -124,6 +124,30 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: () => `${FFMPEG_VERSION}, from ffmpeg-build ${FFMPEG_RELEASE}`,
   },
   {
+    // Vendored by scripts/download-7zip.ts with the release's own
+    // License.txt and readme.txt beside the program.
+    files: ["License.txt", "readme.txt"],
+    id: "7zip",
+    license: () =>
+      "LGPL-2.1-or-later, with the unRAR license restriction for some code; BSD-3-Clause and BSD-2-Clause for some code",
+    name: "7-Zip",
+    origin: { dir: path.join(STUDIO_DIR, "resources", "7zip") },
+    ships: ["resources/7zip/"],
+    source: () => {
+      const release = readFileSync(
+        path.join(STUDIO_DIR, "resources", "7zip", ".version"),
+        "utf8",
+      ).split(" ")[0];
+      return [
+        `Binaries: the official ip7z/7zip ${release} release, https://github.com/ip7z/7zip/releases/tag/${release}`,
+        `Source: the same release's 7z${release?.replace(".", "")}-src.tar.xz, and https://github.com/ip7z/7zip/tree/${release}`,
+      ];
+    },
+    version: (dir) =>
+      readFileSync(path.join(dir, ".version"), "utf8").trim().split(" ")[0] ??
+      "",
+  },
+  {
     checkedIn: ["COPYING"],
     files: [{ from: "LICENSE", to: "LICENSE.dugite" }],
     id: "git",

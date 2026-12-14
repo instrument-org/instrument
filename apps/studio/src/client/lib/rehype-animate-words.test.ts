@@ -144,22 +144,55 @@ describe("rehypeAnimateWords with the words it drew before", () => {
     vi.spyOn(performance, "now").mockImplementation(() => now);
     const firstDrawn = firstDrawnIn("a-reply:0");
     states(root(element("p", text("Open the feed"))), firstDrawn);
-    now = 100;
-    expect(
-      states(
-        root(element("p", text("Open "), element("a", text("the feed in")))),
-        firstDrawn,
-      ),
-    ).toEqual(["Open=", "the=", "feed=", "in="]);
     now = 1000;
     expect(
       states(
-        root(
-          element("p", text("Open "), element("a", text("the feed in Reeder"))),
-        ),
+        root(element("h2", element("strong", text("Open the feed now")))),
         firstDrawn,
       ),
-    ).toEqual(["Open=shown", "the=shown", "feed=shown", "in=shown", "Reeder="]);
+    ).toEqual(["Open=shown", "the=shown", "feed=shown", "now="]);
+    vi.restoreAllMocks();
+  });
+});
+
+describe("rehypeAnimateWords around a link", () => {
+  const link = (label: string) => element("a", text(label));
+  const anchorOf = (tree: Node) =>
+    tree.children?.[0]?.children?.find((node) => node.tagName === "a");
+
+  it("fades a link in whole, its label left one text node", () => {
+    const tree = root(element("p", text("Open "), link("the feed")));
+    expect(animate(tree)).toMatchInlineSnapshot(
+      `"<p>[Open] <a>the feed</a></p>"`,
+    );
+    expect(anchorOf(tree)?.properties?.dataStreamWord).toBe("");
+  });
+
+  it("leaves a link shown once every word of its label is, and counts its words for the text after it", () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const firstDrawn = firstDrawnIn("a-reply:1");
+    rehypeAnimateWords({ firstDrawn })(
+      root(element("p", text("Open the feed the"))),
+    );
+    now = 100;
+    const early = root(
+      element("p", text("Open "), link("the feed"), text(" the")),
+    );
+    rehypeAnimateWords({ firstDrawn })(early);
+    expect(anchorOf(early)?.properties?.dataStreamWord).toBe("");
+    now = 1000;
+    const late = root(
+      element("p", text("Open "), link("the feed"), text(" the end")),
+    );
+    rehypeAnimateWords({ firstDrawn })(late);
+    expect(anchorOf(late)?.properties?.dataStreamWord).toBe("shown");
+    expect(
+      late.children?.[0]?.children
+        ?.slice(3)
+        .filter((node) => node.tagName === "span")
+        .map((node) => node.properties?.dataStreamWord),
+    ).toEqual(["shown", ""]);
     vi.restoreAllMocks();
   });
 });

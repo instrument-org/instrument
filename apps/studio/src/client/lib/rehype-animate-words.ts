@@ -35,6 +35,14 @@ const OPAQUE_TAGS = new Set([
   "svg",
 ]);
 
+// Elements that draw a line through or under their text. A line propagated
+// into a span with an animation is drawn inside that span's layer, while the
+// one under the whitespace between two spans stays in the element's own, so a
+// link split into words wore a rule broken at every space that flickered with
+// every word arriving after it. These fade in whole instead, and keep their
+// text as the one text node a link's label is read from.
+const DECORATED_TAGS = new Set(["a", "del", "ins", "s", "u"]);
+
 // `@types/hast` is not a dependency here, and this reads three fields, so it
 // describes the nodes structurally rather than pulling the tree's full types in.
 interface HastNode {
@@ -128,6 +136,14 @@ function animateChildren(
       next.push(...splitIntoWords(child.value ?? "", state));
       continue;
     }
+    if (child.type === "element" && DECORATED_TAGS.has(child.tagName ?? "")) {
+      child.properties = {
+        ...child.properties,
+        dataStreamWord: wholeState(child, state),
+      };
+      next.push(child);
+      continue;
+    }
     if (child.type === "element" && !OPAQUE_TAGS.has(child.tagName ?? "")) {
       if (child.tagName === "code") {
         // A code span's frame fades with its first word, once.
@@ -141,6 +157,40 @@ function animateChildren(
     next.push(child);
   }
   node.children = next;
+}
+
+/**
+ * The state of an element faded in whole: shown once every word and code span
+ * in it is, so a link whose words were drawn as plain text before its address
+ * closed is not faded in a second time. Asks after each piece as the split
+ * would have, so the words after it are counted the same.
+ */
+function wholeState(
+  node: HastNode,
+  state: (piece: string) => "" | "shown",
+): "" | "shown" {
+  const states: ("" | "shown")[] = [];
+  const walk = (parent: HastNode) => {
+    for (const child of parent.children ?? []) {
+      if (child.type === "text") {
+        for (const piece of (child.value ?? "").split(/\s+/)) {
+          if (piece !== "") {
+            states.push(state(piece));
+          }
+        }
+      } else if (
+        child.type === "element" &&
+        !OPAQUE_TAGS.has(child.tagName ?? "")
+      ) {
+        if (child.tagName === "code") {
+          states.push(state("\u0000code"));
+        }
+        walk(child);
+      }
+    }
+  };
+  walk(node);
+  return states.includes("") ? "" : "shown";
 }
 
 function splitIntoWords(

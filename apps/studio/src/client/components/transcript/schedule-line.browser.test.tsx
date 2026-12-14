@@ -36,20 +36,48 @@ const GAME: Schedule = {
 const state = vi.hoisted(() => ({
   /** What the schedule's computer route answers. */
   computer: { here: true, name: "this computer" },
+  /** The mutations called, by route. */
+  called: [] as string[],
+  /** Whether the system opens the app at login. */
+  openAtLogin: true,
+  /** The machine preferences, as the live route has them. */
+  preferences: { openAtLoginOffered: false },
   schedule: undefined as unknown,
 }));
 
-/** Any `rpcClient` path: the computer route answers `state.computer`, the rest nothing. */
+/** What a query route answers: the computer, login and preferences from `state`, the rest nothing. */
+function answerOf(route: string): unknown {
+  switch (route) {
+    case "workspace.chats.scheduleComputer": {
+      return state.computer;
+    }
+    case "preferences.openAtLogin": {
+      return state.openAtLogin;
+    }
+    case "preferences.live.get": {
+      return state.preferences;
+    }
+    default: {
+      return null;
+    }
+  }
+}
+
+/** Any `rpcClient` path, answering with `answerOf` and recording mutations in `state.called`. */
 function rpcPath(path: string[]): unknown {
   const options = () => ({
-    queryFn: () =>
-      path.join(".") === "workspace.chats.scheduleComputer"
-        ? state.computer
-        : null,
+    queryFn: () => answerOf(path.join(".")),
     queryKey: path,
   });
   const end: Record<string, unknown> = {
-    mutationOptions: () => ({ mutationFn: () => Promise.resolve() }),
+    experimental_liveOptions: options,
+    mutationOptions: () => ({
+      mutationFn: () => {
+        state.called.push(path.join("."));
+        return Promise.resolve(true);
+      },
+    }),
+    queryKey: () => path,
     queryOptions: options,
   };
   return new Proxy(end, {
@@ -85,6 +113,9 @@ function showLine() {
 }
 
 beforeEach(() => {
+  state.called = [];
+  state.openAtLogin = true;
+  state.preferences = { openAtLoginOffered: false };
   state.schedule = GAME;
 });
 
@@ -152,5 +183,33 @@ describe("the waiting bubble", () => {
     await expect
       .element(page.getByRole("button", { name: "Resume" }))
       .toBeVisible();
+  });
+});
+
+describe("the offer to open at login", () => {
+  const OFFER = "Scheduled chats run only while Instrument is running.";
+
+  it("shows under a schedule here while the app doesn't open at login, and Open at login turns it on", async () => {
+    state.openAtLogin = false;
+    await showLine();
+    await expect.element(page.getByText(OFFER)).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Open at login" }));
+    await vi.waitFor(() => {
+      expect(state.called).toEqual([
+        "preferences.setOpenAtLogin",
+        "preferences.setOpenAtLoginOffered",
+      ]);
+    });
+  });
+
+  it.each([
+    ["the app opens at login", { openAtLogin: true, offered: false }],
+    ["the offer was answered", { openAtLogin: false, offered: true }],
+  ])("shows nothing once %s", async (_, { offered, openAtLogin }) => {
+    state.openAtLogin = openAtLogin;
+    state.preferences = { openAtLoginOffered: offered };
+    await showLine();
+    await expect.element(page.getByText("vs. Tampa Bay")).toBeVisible();
+    await expect.element(page.getByText(OFFER)).not.toBeInTheDocument();
   });
 });

@@ -218,6 +218,11 @@ const setOpenAtLogin = base
     return opensAtLogin();
   });
 
+/** Marks the offer to open the app at login as answered, so it shows no more. */
+const setOpenAtLoginOffered = base.handler(() => {
+  getMachinePreferences().set("openAtLoginOffered", true);
+});
+
 const setSuggestNextMessage = base
   .input(z.object({ enabled: z.boolean() }))
   .handler(({ input }) => {
@@ -444,6 +449,7 @@ export const preferences = {
   setDownloadUpdatesAutomatically,
   setKeepRunning,
   setOpenAtLogin,
+  setOpenAtLoginOffered,
   setPlatformApiServer,
   setReleaseChannel,
   setKeepHistory,

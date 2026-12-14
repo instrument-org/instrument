@@ -17,7 +17,13 @@ import {
   runTitle,
   scheduleWords,
 } from "@instrument-org/workspace/client";
-import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import { APP_NAME } from "@instrument-org/shared";
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { useEffect, useState } from "react";
 
@@ -206,6 +212,65 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {computer === undefined && !schedule.paused && <OpenAtLoginOffer />}
     </MessageScrollerItem>
+  );
+}
+
+/**
+ * Under a schedule that runs on this computer, while the app doesn't open at
+ * login: an offer to have it, since a schedule runs only while the app runs.
+ * Shown until the person answers it once, either way.
+ */
+function OpenAtLoginOffer() {
+  const queryClient = useQueryClient();
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  const openAtLogin = useQuery(
+    rpcClient.preferences.openAtLogin.queryOptions(),
+  );
+  const answer = useMutation(
+    rpcClient.preferences.setOpenAtLoginOffered.mutationOptions(),
+  );
+  const setOpenAtLogin = useMutation(
+    rpcClient.preferences.setOpenAtLogin.mutationOptions({
+      onSuccess: (opens) => {
+        queryClient.setQueryData(
+          rpcClient.preferences.openAtLogin.queryKey(),
+          opens,
+        );
+      },
+    }),
+  );
+  if (
+    preferences === undefined ||
+    preferences.openAtLoginOffered ||
+    openAtLogin.data !== false
+  ) {
+    return null;
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-x-2 pr-1 text-xs text-muted-foreground">
+      <span>Scheduled chats run only while {APP_NAME} is running.</span>
+      <Button
+        disabled={setOpenAtLogin.isPending}
+        onClick={() => {
+          setOpenAtLogin.mutate({ enabled: true });
+          answer.mutate(undefined);
+        }}
+        variant="inline-link"
+      >
+        Open at login
+      </Button>
+      <Button
+        onClick={() => {
+          answer.mutate(undefined);
+        }}
+        variant="inline-link"
+      >
+        Not now
+      </Button>
+    </div>
   );
 }

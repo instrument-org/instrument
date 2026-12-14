@@ -30,9 +30,14 @@ import {
   APP_REPO_URL,
   MANUAL_DOWNLOAD_URL,
 } from "@instrument-org/shared";
-import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { ArrowCircleDownIcon } from "@phosphor-icons/react/ArrowCircleDown";
+import { ArrowCircleUpIcon } from "@phosphor-icons/react/ArrowCircleUp";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
+import { WifiSlashIcon } from "@phosphor-icons/react/WifiSlash";
+import { WrenchIcon } from "@phosphor-icons/react/Wrench";
+import { XCircleIcon } from "@phosphor-icons/react/XCircle";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "@/client/lib/toast";
 import { type ReactNode } from "react";
@@ -133,12 +138,8 @@ export function About({
   };
 
   const lastChecked = preferences?.lastUpdateCheck
-    ? `Last checked ${whenChecked(new Date(preferences.lastUpdateCheck))}.`
+    ? new Date(preferences.lastUpdateCheck)
     : null;
-
-  const restartingNote =
-    (updateState?.type === "installing" && updateState.notice) ||
-    `${APP_NAME} is restarting to finish the update.`;
 
   // The version an update brings, from the check that found it until it is
   // installed.
@@ -161,76 +162,136 @@ export function About({
         ? 0
         : undefined;
 
-  /** Where updates stand, the line under the version and its buttons. */
-  const getUpdateStatus = (): ReactNode => {
-    if (showRestarting) {
-      return restartingNote;
+  /** Where updates stand, the line under the app and its version. */
+  const getUpdateStatus = (): UpdateStatus => {
+    if (showRestarting || updateState?.type === "installing") {
+      return {
+        icon: <Spinner className="size-4" delay={0} />,
+        note: updateState?.type === "installing" && updateState.notice,
+        title: "Restarting to finish the update…",
+      };
     }
     switch (updateState?.type) {
       case "available": {
-        return "Downloading…";
+        return {
+          icon: <ArrowCircleDownIcon weight="fill" />,
+          title: updateVersion
+            ? `Downloading ${updateVersion}`
+            : "Downloading update",
+          wide: "Starting…",
+        };
       }
       case "canceled": {
-        return "Download canceled";
+        return {
+          icon: <XCircleIcon weight="fill" />,
+          title: "Download canceled",
+        };
       }
       case "found": {
         const size = updateSize(updateState.updateInfo);
-        return size ? (
-          <span className="tabular-nums">An update is available ({size}).</span>
-        ) : (
-          "An update is available."
-        );
+        return {
+          icon: <ArrowCircleDownIcon weight="fill" />,
+          narrow: size,
+          title: updateVersion
+            ? `${updateVersion} is available`
+            : "An update is available",
+          wide: size,
+        };
       }
       case "checking": {
-        return "Checking for updates…";
+        return {
+          icon: <Spinner className="size-4" delay={0} />,
+          title: "Checking for updates…",
+        };
       }
       case "downloaded": {
-        // Restart to update says the rest.
-        if (!isLinux() && !asksForPassword) {
-          return null;
-        }
-        return (
-          <>
-            {isLinux() && "Installing takes a few minutes."}
-            {isLinux() && asksForPassword && " "}
-            {asksForPassword &&
-              "Your computer will ask for your password first."}
-          </>
-        );
+        return {
+          icon: <ArrowCircleUpIcon weight="fill" />,
+          // Restart to update says the rest.
+          note: (isLinux() || asksForPassword) && (
+            <>
+              {isLinux() && "Installing takes a few minutes."}
+              {isLinux() && asksForPassword && " "}
+              {asksForPassword &&
+                "Your computer will ask for your password first."}
+            </>
+          ),
+          title: updateVersion
+            ? `${updateVersion} is ready`
+            : "The update is ready",
+        };
       }
       case "downloading": {
-        return (
-          <span className="tabular-nums">{downloadLine(updateState)}</span>
-        );
+        const percent = `${Math.round(updateState.progress.percent)}%`;
+        const downloading = updateVersion
+          ? `Downloading ${updateVersion}`
+          : "Downloading update";
+        return updateState.waiting
+          ? {
+              icon: <WifiSlashIcon weight="fill" />,
+              narrow: percent,
+              title: "Waiting for network",
+              wide: downloading,
+            }
+          : {
+              icon: <ArrowCircleDownIcon weight="fill" />,
+              narrow: percent,
+              title: downloading,
+              wide: downloadLine(updateState),
+            };
       }
       case "error": {
-        return (
-          <span className="flex items-start gap-1.5 text-destructive">
-            <WarningCircleIcon
-              className="mt-0.5 size-3.5 shrink-0"
-              weight="fill"
-            />
-            {/* An address or an error code has no place to break. */}
-            <span className="min-w-0 wrap-anywhere">
-              Update failed: {updateState.message.slice(0, 100)}
-              {updateState.message.length > 100 ? "…" : ""}
-            </span>
-          </span>
-        );
+        return {
+          icon: (
+            <WarningCircleIcon className="text-destructive" weight="fill" />
+          ),
+          note: (
+            <>
+              {/* An address or an error code has no place to break. */}
+              <span className="block wrap-anywhere">
+                {updateState.message.slice(0, 100)}
+                {updateState.message.length > 100 ? "…" : ""}
+              </span>
+            </>
+          ),
+          noteLink: (
+            <Button asChild variant="inline-link">
+              <ExternalLink
+                href={`${MANUAL_DOWNLOAD_URL}?ref=studio-settings-error`}
+                target="_blank"
+              >
+                Download manually
+              </ExternalLink>
+            </Button>
+          ),
+          title: "Update failed",
+          tone: "bad",
+        };
       }
       case "inactive": {
-        return "The app is running in development mode. Updates are not available.";
-      }
-      case "installing": {
-        return restartingNote;
+        return {
+          icon: <WrenchIcon weight="fill" />,
+          title: "Updates are off",
+          wide: "Development mode",
+        };
       }
       case "not-available": {
-        return lastChecked
-          ? `You’re up to date. ${lastChecked}`
-          : "You’re up to date.";
+        return {
+          icon: <CheckCircleIcon weight="fill" />,
+          middle: lastChecked ? checkedTime(lastChecked) : undefined,
+          title: "Up to date",
+          wide: lastChecked ? checkedAt(lastChecked) : undefined,
+        };
       }
       default: {
-        return lastChecked;
+        // Before the first check there is nothing to say: the button alone.
+        return lastChecked
+          ? {
+              quiet: true,
+              title: checkedAt(lastChecked, "Checked for updates"),
+              titleShort: checkedAt(lastChecked),
+            }
+          : {};
       }
     }
   };
@@ -239,22 +300,16 @@ export function About({
     <Button
       disabled={checkForUpdatesMutation.isPending}
       onClick={handleCheckForUpdates}
+      className={statusButton}
       size="sm"
     >
-      {checkForUpdatesMutation.isPending ? "Checking…" : "Check for updates"}
-    </Button>
-  );
-
-  const restartingButton = (
-    <Button disabled size="sm">
-      <Spinner className="size-3.5" delay={0} />
-      Restarting…
+      {updateState || lastChecked ? "Check now" : "Check for updates"}
     </Button>
   );
 
   const getActionButton = () => {
-    if (showRestarting) {
-      return restartingButton;
+    if (showRestarting || updateState?.type === "checking") {
+      return null;
     }
     switch (updateState?.type) {
       case "available":
@@ -264,18 +319,12 @@ export function About({
             onClick={() => {
               cancelDownloadMutation.mutate(undefined);
             }}
+            className={statusButton}
             size="sm"
           >
             Cancel
           </Button>
         ) : null;
-      }
-      case "checking": {
-        return (
-          <Button disabled size="sm">
-            Checking…
-          </Button>
-        );
       }
       case "canceled":
       case "found": {
@@ -285,6 +334,7 @@ export function About({
             onClick={() => {
               downloadUpdateMutation.mutate(undefined);
             }}
+            className={statusButton}
             size="sm"
           >
             Download
@@ -297,6 +347,7 @@ export function About({
             onClick={() => {
               void install();
             }}
+            className={statusButton}
             size="sm"
             variant="brand"
           >
@@ -306,26 +357,20 @@ export function About({
       }
       case "error": {
         return (
-          <>
-            <Button asChild size="sm">
-              <ExternalLink
-                href={`${MANUAL_DOWNLOAD_URL}?ref=studio-settings-error`}
-                target="_blank"
-              >
-                Download manually
-              </ExternalLink>
-            </Button>
-            <Button onClick={handleCheckForUpdates} size="sm">
-              Try again
-            </Button>
-          </>
+          <Button
+            className={statusButton}
+            onClick={handleCheckForUpdates}
+            size="sm"
+          >
+            Try again
+          </Button>
         );
       }
       case "inactive": {
         if (developerMode && isUnpacked) {
           return (
             <Button
-              className="text-dev-700 dark:text-dev-300"
+              className={cn(statusButton, "text-dev-700 dark:text-dev-300")}
               disabled={testDownloadNotification.isPending}
               onClick={() => {
                 testDownloadNotification.mutate(undefined);
@@ -339,7 +384,7 @@ export function About({
         return checkForUpdatesButton;
       }
       case "installing": {
-        return restartingButton;
+        return null;
       }
       default: {
         return checkForUpdatesButton;
@@ -347,147 +392,184 @@ export function About({
     }
   };
 
-  const updateStatus = getUpdateStatus();
-  // How wide the card is before its buttons stand beside the words rather
-  // than under them: wide enough that the version line, What's new included,
-  // still fits on one line beside them. That is widest for a failed update's
-  // two buttons, then for a line with both versions on it.
-  const beside =
-    !showRestarting && updateState?.type === "error"
-      ? {
-          buttons:
-            "@[34rem]/version-card:col-start-3 @[34rem]/version-card:col-end-4 @[34rem]/version-card:row-start-1 @[34rem]/version-card:mt-0",
-          row: "@[34rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]",
-          status:
-            "@[34rem]/version-card:col-start-2 @[34rem]/version-card:col-end-4 @[34rem]/version-card:mt-1.5",
-        }
-      : updateVersion
-        ? {
-            buttons:
-              "@[33rem]/version-card:col-start-3 @[33rem]/version-card:col-end-4 @[33rem]/version-card:row-start-1 @[33rem]/version-card:mt-0",
-            row: "@[33rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]",
-            status:
-              "@[33rem]/version-card:col-start-2 @[33rem]/version-card:col-end-4 @[33rem]/version-card:mt-1.5",
-          }
-        : {
-            buttons:
-              "@[28rem]/version-card:col-start-3 @[28rem]/version-card:col-end-4 @[28rem]/version-card:row-start-1 @[28rem]/version-card:mt-0",
-            row: "@[28rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]",
-            status:
-              "@[28rem]/version-card:col-start-2 @[28rem]/version-card:col-end-4 @[28rem]/version-card:mt-1.5",
-          };
+  const status = getUpdateStatus();
+  const detailed = Boolean(status.wide || status.middle || status.narrow);
+  const button = getActionButton();
 
   return (
     <SettingsPageBody>
       {head}
-      <SettingsCard className="@container/version-card">
-        {/* The app and its version, then where updates stand, then what
-          can be done about it. In a wide card the buttons stand beside the
-          words and the status runs under both, so a long one never wraps
-          in the words' column; in a narrow one the three stack, the status
-          and the buttons from the card's edge. */}
-        <div
-          className={cn(
-            "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 p-4",
-            beside.row,
-          )}
-          {...settingAnchor("version")}
-        >
-          <BrandMark className="row-start-1 size-12 shrink-0 drop-shadow-sm" />
-          <div className="@container row-start-1 min-w-0">
-            <div className="text-[15px] leading-5 font-medium">{APP_NAME}</div>
-            {/* The version and What's new share a line, a dot between them.
-              Only a card too narrow for both, with the buttons already under
-              the words, stacks them, with no dot left at a line's end. */}
-            <div
-              className={cn(
-                "mt-0.5 flex flex-col items-start gap-x-1.5 text-caption text-muted-foreground",
-                updateVersion
-                  ? "@[15.5rem]:flex-row @[15.5rem]:items-center"
-                  : "@[11.5rem]:flex-row @[11.5rem]:items-center",
-              )}
-            >
-              {updateVersion && appVersion?.version ? (
-                <span className="flex items-center gap-1.5 select-text">
-                  Version {appVersion.version}
-                  <ArrowRightIcon aria-label="to" className="size-3" />
-                  <span className="text-foreground">{updateVersion}</span>
-                </span>
-              ) : (
+      <div className="flex flex-col gap-3">
+        {/* The app and its version, then where updates stand. */}
+        <SettingsCard className="@container/version-card">
+          <div
+            className="flex items-center gap-3.5 p-4"
+            {...settingAnchor("version")}
+          >
+            <BrandMark className="size-12 shrink-0 drop-shadow-sm" />
+            <div className="@container min-w-0 flex-1">
+              <div className="text-[15px] leading-5 font-medium">
+                {APP_NAME}
+              </div>
+              {/* The version and What's new share a line, a dot between
+                them. Only a card too narrow for both stacks them, with no
+                dot left at a line's end. */}
+              <div className="mt-0.5 flex flex-col items-start gap-x-1.5 text-caption text-muted-foreground @[11.5rem]:flex-row @[11.5rem]:items-center">
                 <span className="select-text">
                   {isLoadingVersion
                     ? "Loading…"
                     : `Version ${appVersion?.version || "Unknown"}`}
                 </span>
-              )}
-              <span
-                aria-hidden
-                className={cn(
-                  "hidden",
-                  updateVersion ? "@[15.5rem]:inline" : "@[11.5rem]:inline",
-                )}
-              >
-                ·
-              </span>
-              <Button
-                onAuxClick={releaseNotes.onAuxClick}
-                onClick={releaseNotes.onClick}
-                onContextMenu={releaseNotes.onContextMenu}
-                variant="inline-link"
-              >
-                What’s new
-              </Button>
+                <span aria-hidden className="hidden @[11.5rem]:inline">
+                  ·
+                </span>
+                <Button
+                  onAuxClick={releaseNotes.onAuxClick}
+                  onClick={releaseNotes.onClick}
+                  onContextMenu={releaseNotes.onContextMenu}
+                  variant="inline-link"
+                >
+                  What’s new
+                </Button>
+              </div>
             </div>
           </div>
-          {(updateStatus || downloadPercent !== undefined) && (
+          {/* One short line and one button, which never share a line with
+            anything long: a note or an error goes under both. The detail
+            after the dot gets shorter as the card narrows, then goes. */}
+          <div className="px-4 py-3 text-caption">
+            {downloadPercent !== undefined && (
+              <div
+                aria-label="Download progress"
+                aria-valuemax={100}
+                aria-valuemin={0}
+                aria-valuenow={Math.round(downloadPercent)}
+                className="mt-1 mb-2 h-1.5 overflow-hidden rounded-full bg-foreground/8"
+                role="progressbar"
+              >
+                <div
+                  className={cn(
+                    "h-full rounded-full bg-brand-500 transition-[width]",
+                    updateState?.type === "downloading" &&
+                      updateState.waiting &&
+                      "bg-muted-foreground/40",
+                  )}
+                  style={{ width: `${downloadPercent}%` }}
+                />
+              </div>
+            )}
+            {/* The words, with the button beside them. A status with a note
+              puts its button under the note on a card under 400px, where a
+              note beside a button has no room. */}
             <div
               className={cn(
-                "col-span-2 row-start-2 mt-3 flex flex-col gap-2 text-caption text-muted-foreground",
-                beside.status,
+                "flex",
+                status.note
+                  ? "flex-col @[25rem]/version-card:flex-row @[25rem]/version-card:items-start @[25rem]/version-card:gap-2"
+                  : "items-center gap-2",
               )}
             >
-              {downloadPercent !== undefined && (
-                <div
-                  aria-label="Download progress"
-                  aria-valuemax={100}
-                  aria-valuemin={0}
-                  aria-valuenow={Math.round(downloadPercent)}
-                  className="mt-1 h-1.5 overflow-hidden rounded-full bg-foreground/8"
-                  role="progressbar"
-                >
-                  <div
-                    className={cn(
-                      "h-full rounded-full bg-brand-500 transition-[width]",
-                      updateState?.type === "downloading" &&
-                        updateState.waiting &&
-                        "bg-muted-foreground/40",
+              {status.title && (
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-h-8 items-center gap-2">
+                    {status.icon && (
+                      <span className="flex shrink-0 text-muted-foreground [&_svg]:size-4">
+                        {status.icon}
+                      </span>
                     )}
-                    style={{ width: `${downloadPercent}%` }}
-                  />
+                    <span className="flex min-w-0 flex-1 items-baseline tabular-nums">
+                      <span
+                        className={cn(
+                          status.quiet
+                            ? "text-muted-foreground"
+                            : "font-medium",
+                          status.tone === "bad" && "text-destructive",
+                          detailed ? "shrink-0" : "truncate",
+                          status.titleShort &&
+                            "hidden @[25rem]/version-card:inline",
+                        )}
+                      >
+                        {status.title}
+                      </span>
+                      {status.titleShort && (
+                        <span className="truncate text-muted-foreground @[25rem]/version-card:hidden">
+                          {status.titleShort}
+                        </span>
+                      )}
+                      {status.wide && (
+                        <StatusDetail className="hidden @[25rem]/version-card:inline">
+                          {status.wide}
+                        </StatusDetail>
+                      )}
+                      {status.middle && (
+                        <StatusDetail className="hidden @[22.5rem]/version-card:inline @[25rem]/version-card:hidden">
+                          {status.middle}
+                        </StatusDetail>
+                      )}
+                      {status.narrow && (
+                        <StatusDetail
+                          className={
+                            status.middle
+                              ? "@[22.5rem]/version-card:hidden"
+                              : "@[25rem]/version-card:hidden"
+                          }
+                        >
+                          {status.narrow}
+                        </StatusDetail>
+                      )}
+                    </span>
+                  </div>
+                  {status.note && (
+                    <div
+                      className={cn(
+                        "-mt-1 text-pretty text-muted-foreground @[25rem]/version-card:pb-1",
+                        status.icon && "pl-6",
+                      )}
+                    >
+                      {status.note}
+                      {status.noteLink && (
+                        <span className="mt-2 hidden @[25rem]/version-card:block">
+                          {status.noteLink}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
-              {updateStatus && <div>{updateStatus}</div>}
+              {button && (
+                <div
+                  className={cn(
+                    "flex min-h-8 shrink-0 items-center gap-3",
+                    status.note &&
+                      "@max-[25rem]/version-card:mt-3.5 @max-[25rem]/version-card:pb-1",
+                    status.note &&
+                      status.icon &&
+                      "@max-[25rem]/version-card:pl-6",
+                  )}
+                >
+                  {button}
+                  {status.noteLink && (
+                    <span className="@[25rem]/version-card:hidden">
+                      {status.noteLink}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
-          )}
-          <div
-            className={cn(
-              "col-span-2 row-start-3 mt-3 flex flex-wrap items-center gap-2 empty:hidden",
-              beside.buttons,
-            )}
-          >
-            {getActionButton()}
           </div>
-        </div>
-        <SettingsSwitchRow title="Download updates automatically">
-          <Switch
-            checked={preferences?.downloadUpdatesAutomatically !== false}
-            disabled={setDownloadUpdatesAutomatically.isPending}
-            onCheckedChange={(on) => {
-              setDownloadUpdatesAutomatically.mutate({ on });
-            }}
-          />
-        </SettingsSwitchRow>
-      </SettingsCard>
+        </SettingsCard>
+        <SettingsCard>
+          <SettingsSwitchRow title="Download updates automatically">
+            <Switch
+              checked={preferences?.downloadUpdatesAutomatically !== false}
+              disabled={setDownloadUpdatesAutomatically.isPending}
+              onCheckedChange={(on) => {
+                setDownloadUpdatesAutomatically.mutate({ on });
+              }}
+            />
+          </SettingsSwitchRow>
+        </SettingsCard>
+      </div>
       {children}
       <div {...settingAnchor("open-source")}>
         <SettingsSection
@@ -517,29 +599,94 @@ export function About({
   );
 }
 
-/** When the app last checked for updates, as a person says it: today at 9:41 PM, or on the day's date at the time. */
-function whenChecked(date: Date, now = new Date()) {
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  const time = date.toLocaleTimeString(displayLocale, {
+/**
+ * A status line button on a card under 400px: a step smaller, its words the
+ * size of the status beside it.
+ */
+const statusButton =
+  "@max-[25rem]/version-card:h-7 @max-[25rem]/version-card:px-2.5 @max-[25rem]/version-card:text-caption";
+
+/**
+ * What the status line says. `wide`, `middle` and `narrow` are the detail
+ * after the title at each width of the card, each left out where there is
+ * nothing short enough to say; `note` is a line of its own under both.
+ */
+type UpdateStatus = {
+  icon?: ReactNode;
+  middle?: string;
+  narrow?: string;
+  note?: ReactNode;
+  /** A link that goes with the note: under it, or beside the button on a narrow card. */
+  noteLink?: ReactNode;
+  /** A status that is only when updates were last checked, in gray. */
+  quiet?: boolean;
+  title?: string;
+  /** The title on a card too narrow for it. */
+  titleShort?: string;
+  /** A failure, its title in red. */
+  tone?: "bad";
+  wide?: string;
+};
+
+function StatusDetail({
+  children,
+  className,
+}: {
+  children: string;
+  className: string;
+}) {
+  return (
+    <span className={cn("truncate text-muted-foreground", className)}>
+      <span aria-hidden className="px-1">
+        ·
+      </span>
+      {children}
+    </span>
+  );
+}
+
+function timeOfDay(date: Date) {
+  return date.toLocaleTimeString(displayLocale, {
     hour: "numeric",
     hour12: true,
     minute: "2-digit",
   });
+}
+
+function startOfToday(now: Date) {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  return today;
+}
+
+/** The time alone for a check made today, and nothing for an older one. */
+function checkedTime(date: Date, now = new Date()) {
+  return date.getTime() >= startOfToday(now).getTime()
+    ? `Checked ${timeOfDay(date)}`
+    : undefined;
+}
+
+/**
+ * When the app last checked for updates, as a person says it: Checked today
+ * at 9:41 PM, or on the day's date at the time.
+ */
+function checkedAt(date: Date, checked = "Checked", now = new Date()) {
+  const today = startOfToday(now);
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const time = timeOfDay(date);
   if (date.getTime() >= today.getTime()) {
-    return `today at ${time}`;
+    return `${checked} today at ${time}`;
   }
   if (date.getTime() >= yesterday.getTime()) {
-    return `yesterday at ${time}`;
+    return `${checked} yesterday at ${time}`;
   }
   const day = date.toLocaleDateString(displayLocale, {
     day: "numeric",
-    month: "long",
-    year: "numeric",
+    month: "short",
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
   });
-  return `on ${day} at ${time}`;
+  return `${checked} on ${day} at ${time}`;
 }
 
 /** The download's size, from the feed's files, where it names one. */

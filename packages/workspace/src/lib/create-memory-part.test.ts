@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ChatReads } from "./chat-reads";
+import { ChatWrites } from "./chat-writes";
 import { TASKS_DIR_NAME } from "../constants";
 import { WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
@@ -52,6 +53,28 @@ async function build() {
   });
   await writeMessage(chatId, sessionId, "user", [part]);
   return part;
+}
+
+/**
+ * A rollover at a new step of the chat's, written as a turn writes one:
+ * the boundary on the session and the mark on the step.
+ */
+async function rollOver(retainedUserMessages: number) {
+  const after = await writeMessage(chatId, sessionId, "assistant", [
+    {
+      data: { droppedMessages: 2, retainedUserMessages },
+      type: "data-contextRollover",
+    },
+  ]);
+  (
+    await ChatWrites.rollover({
+      after,
+      chatId,
+      sessionId,
+      usableTokens: undefined,
+      windows: undefined,
+    })
+  )._unsafeUnwrap();
 }
 
 /** A turn of the chat's own that changed memory, told as a turn tells it. */
@@ -201,6 +224,19 @@ describe("createMemoryPart", () => {
     await saveMemory(memoryDir(), { name: "one", text: "One." });
     await build();
 
+    await rollOver(0);
+
+    expect(await build()).toMatchObject({
+      data: { memories: [{ name: "one" }], tells: "whole" },
+    });
+  });
+
+  // A branch copies its chat's messages, marks and all, and the chat's
+  // boundary only when the copy reaches it, so a branch taken between two
+  // rollovers has a mark and no boundary: its model is sent the whole copy.
+  it("tells nothing again past a mark with no boundary stored", async () => {
+    await saveMemory(memoryDir(), { name: "one", text: "One." });
+    await build();
     await writeMessage(chatId, sessionId, "assistant", [
       {
         data: { droppedMessages: 2, retainedUserMessages: 0 },
@@ -208,20 +244,13 @@ describe("createMemoryPart", () => {
       },
     ]);
 
-    expect(await build()).toMatchObject({
-      data: { memories: [{ name: "one" }], tells: "whole" },
-    });
+    expect(await build()).toBeUndefined();
   });
 
   it("tells the whole again once a rollover cut the whole, though a change since is in the window", async () => {
     await saveMemory(memoryDir(), { name: "one", text: "One." });
     await build();
-    await writeMessage(chatId, sessionId, "assistant", [
-      {
-        data: { droppedMessages: 2, retainedUserMessages: 1 },
-        type: "data-contextRollover",
-      },
-    ]);
+    await rollOver(1);
     await saveMemory(memoryDir(), { name: "two", text: "Two." });
     // Measured from a window holding no whole note, so it tells the whole.
     expect(await build()).toMatchObject({

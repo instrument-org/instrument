@@ -22,8 +22,8 @@ The app was built three times: the 1.x app (tasks), the 2.0 orchestrator prototy
 
 ### C. A task reads its chat's history as its own
 
-- Status: fixed (partly)
-- Note: `historyOf` returns `SessionHistory` (`inherited`, `own`, the stored `rollover`) and each reader picks a part; where a told window starts is still a mark of the session's own before the stored rollover.
+- Status: fixed
+- Note: `historyOf` returns `SessionHistory` (`inherited`, `own`, the stored `rollover`), and `ChatReads.history` hands it out, so each reader picks a part; where a window starts is the stored rollover alone. Two readers still key on a part's session: rendering a state note (`state-notes.ts`, which sees only the flat list it converts) and `retractKeepingRollover` finding the mark to move.
 - Where: [fold.ts:586](/packages/workspace/src/lib/records/fold.ts#L586) (`historyOf`), `lib/last-told.ts`, `prepare-model-messages.ts`
 - Origin: rollover marks from 1.x (`63244d96b`), when a task's log was its own; `b834385c7` (2026-10-10) made a task read its chat's prefix.
 - What: each "what was this session told" reader decides by hand which inherited parts are its own; ten fixes (`21b21b095` through `273c9a98b`), one where a task wrote over the chat's handoff notes. Risk only now.

@@ -68,17 +68,12 @@ export function partsAfter<T extends SessionMessagePart.DataPart["type"]>(
 }
 
 /**
- * The last message before the session's newest rollover, from the mark the
- * rollover left on one of its own messages, or the boundary stored on the
- * session (`SessionHistory.rollover`) when it has no mark of its own: a task
- * begins at its chat's boundary, whose mark is the chat's. The model is sent
- * nothing before it but the person's words.
+ * The last message before the session's rollover boundary, as stored on the
+ * session (`SessionHistory.rollover`), which a task starts with its chat's.
+ * The model is sent nothing before it but the person's words.
  */
 export function rolledOverAfter(
   history: SessionHistory,
 ): StoreId.Message | undefined {
-  return (
-    partsAfter(history.own, ["data-contextRollover"]).at(-1)?.metadata
-      .messageId ?? history.rollover?.after
-  );
+  return history.rollover?.after;
 }

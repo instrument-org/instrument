@@ -1136,6 +1136,13 @@ const startOAuth = base
     ]),
   )
   .handler(async ({ errors, input, signal }) => {
+    // An app already set up on its site, by a press on another control drawn
+    // before the window saw the change, signs in there too, whatever origin
+    // the control still showed.
+    const loaded = await loadApp(input.slug);
+    if (loaded.isOk() && loaded.value.manifest.type === "web") {
+      return { status: "set-up-again" as const };
+    }
     await requireShownOrigin({
       errors,
       origin: input.origin,

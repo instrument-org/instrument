@@ -1,4 +1,4 @@
-import { type SessionMessage } from "../schemas/session/message";
+import { type SessionHistory } from "./records/fold";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
@@ -14,16 +14,13 @@ import { getWorkspaceConfig } from "./workspace-config";
  * baseline listed, with each folder note since laid over it. Undefined where
  * the session has no baseline that recorded them.
  */
-function lastToldFolders(
-  messages: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
-): ToldFolders | undefined {
-  const recorded = baselineRecorded(messages, sessionId, "folders");
+function lastToldFolders(history: SessionHistory): ToldFolders | undefined {
+  const recorded = baselineRecorded(history, "folders");
   if (recorded === undefined) {
     return undefined;
   }
   return partsAfter(
-    messages,
+    history.messages,
     ["data-folderChanges"],
     recorded.writtenAt,
   ).reduce<ToldFolders>((told, note) => {
@@ -72,13 +69,13 @@ export async function detectFolderChanges({
   messageId,
   sessionId,
 }: {
-  /** The session's messages the note is worked out from; see `newMessage`. */
-  history: SessionMessage.WithParts[];
+  /** The session's history the note is worked out from; see `newMessage`. */
+  history: SessionHistory;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
   chatId: ChatId;
 }): Promise<SessionMessagePart.Type | undefined> {
-  const told = lastToldFolders(history, sessionId);
+  const told = lastToldFolders(history);
   if (!told) {
     return undefined;
   }

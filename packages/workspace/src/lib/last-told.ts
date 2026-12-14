@@ -3,6 +3,7 @@ import { alphabetical } from "radashi";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { type StoreId } from "../schemas/store-id";
+import { type SessionHistory } from "./records/fold";
 import { baselineInForce } from "./session-baseline";
 
 /**
@@ -12,7 +13,8 @@ import { baselineInForce } from "./session-baseline";
  * what it brought the model up to. A note is written with the message it
  * rides on or not at all, so the telling and the record of it cannot part.
  * A task reads its chat's history up to where it forked, so it starts from
- * what the chat had been told by then.
+ * what the chat had been told by then; what was said to the session itself
+ * is read from its own messages (`SessionHistory`).
  */
 
 type DataPartNamed<T extends SessionMessagePart.DataPart["type"]> = Extract<
@@ -21,32 +23,14 @@ type DataPartNamed<T extends SessionMessagePart.DataPart["type"]> = Extract<
 >;
 
 /**
- * The session's baseline in force, from its history: its own once it wrote
- * one, else the one it inherited.
- */
-function baselineIn(
-  messages: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
-): SessionMessage.ContextWithParts[] {
-  return baselineInForce(
-    messages.filter(
-      (message): message is SessionMessage.ContextWithParts =>
-        message.role === "session-context",
-    ),
-    sessionId,
-  );
-}
-
-/**
- * One value the baseline recorded on its metadata, with the id of its last
- * message, which every note that changed it since comes after. Undefined
- * where there is no baseline or it recorded none.
+ * One value the baseline in force recorded on its metadata, with the id of
+ * its last message, which every note that changed it since comes after.
+ * Undefined where there is no baseline or it recorded none.
  */
 export function baselineRecorded<
   K extends "apps" | "environment" | "folders" | "skills",
 >(
-  messages: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
+  history: SessionHistory,
   key: K,
 ):
   | {
@@ -54,7 +38,7 @@ export function baselineRecorded<
       writtenAt: StoreId.Message;
     }
   | undefined {
-  const baseline = baselineIn(messages, sessionId);
+  const baseline = baselineInForce(history);
   const value = baseline.find((message) => message.metadata[key] !== undefined)
     ?.metadata[key];
   const writtenAt = baseline.at(-1)?.id;
@@ -69,7 +53,7 @@ export function baselineRecorded<
  * baseline already holds, so a reader measuring from one starts after it.
  */
 export function partsAfter<T extends SessionMessagePart.DataPart["type"]>(
-  messages: SessionMessage.WithParts[],
+  messages: readonly SessionMessage.WithParts[],
   types: readonly T[],
   after?: StoreId.Message,
 ): DataPartNamed<T>[] {
@@ -85,19 +69,16 @@ export function partsAfter<T extends SessionMessagePart.DataPart["type"]>(
 
 /**
  * The last message before the session's newest rollover, from the mark the
- * rollover left on it, or the boundary the session started with when it has
- * no mark of its own: a task begins at its chat's boundary, whose mark is
- * the chat's. The model is sent nothing before it.
+ * rollover left on one of its own messages, or the boundary stored on the
+ * session (`SessionHistory.rollover`) when it has no mark of its own: a task
+ * begins at its chat's boundary, whose mark is the chat's. The model is sent
+ * nothing before it but the person's words.
  */
 export function rolledOverAfter(
-  messages: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
-  /** The boundary stored on the session, `rolledOverAfterMessageId`. */
-  stored?: StoreId.Message,
+  history: SessionHistory,
 ): StoreId.Message | undefined {
   return (
-    partsAfter(messages, ["data-contextRollover"])
-      .filter((part) => part.metadata.sessionId === sessionId)
-      .at(-1)?.metadata.messageId ?? stored
+    partsAfter(history.own, ["data-contextRollover"]).at(-1)?.metadata
+      .messageId ?? history.rollover?.after
   );
 }

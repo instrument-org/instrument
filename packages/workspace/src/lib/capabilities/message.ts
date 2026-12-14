@@ -56,7 +56,7 @@ export const messageSent = defineCapability({
     if (history.isErr()) {
       throw history.error;
     }
-    const reply = history.value.find((message) =>
+    const reply = history.value.messages.find((message) =>
       message.parts.some((part) => part.metadata.id === partId),
     );
     const part = reply?.parts.find((each) => each.metadata.id === partId);
@@ -69,7 +69,7 @@ export const messageSent = defineCapability({
         `sent: ${card} is no card you can send in your reply. ${NAME} sent marks only a message the user pressed Send on.`,
       );
     }
-    const asked = history.value.findLast((each) =>
+    const asked = history.value.messages.findLast((each) =>
       each.parts.some(
         (one) =>
           one.type === "data-messageSend" && isCard(one.data, partId, fence),

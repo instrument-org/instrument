@@ -238,7 +238,7 @@ async function chatAtWork(
 async function wordsIn(chatId: ChatId, sessionId: StoreId.Session) {
   const history = (
     await ChatReads.history({ chatId, sessionId })
-  )._unsafeUnwrap();
+  )._unsafeUnwrap().messages;
   return history.flatMap(({ parts }) =>
     parts.flatMap((part) => (part.type === "text" ? [part.text] : [])),
   );

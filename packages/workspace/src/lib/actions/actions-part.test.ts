@@ -352,7 +352,7 @@ describe("createActionsPart", () => {
       const part = await createActionsPart({
         history: (
           await ChatReads.history({ chatId, sessionId })
-        )._unsafeUnwrap(),
+        )._unsafeUnwrap().messages,
         chatId,
         createdAt: SENT,
         messageId: StoreId.newMessageId(),

@@ -46,7 +46,8 @@ async function setup(name = "layout-parts") {
     const createdAt = new Date();
     const messageId = StoreId.newMessageId();
     const parts = layoutParts({
-      history: (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap(),
+      history: (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap()
+        .messages,
       chatId,
       createdAt,
       messageId,
@@ -107,7 +108,7 @@ describe("layoutParts", () => {
     const history = await ChatReads.history({ chatId, sessionId });
     const kept = history
       ._unsafeUnwrap()
-      .flatMap((message) => message.parts)
+      .messages.flatMap((message) => message.parts)
       .find((part) => part.type === "data-groupLayout");
     expect(
       kept?.type === "data-groupLayout" && Object.keys(kept.data).toSorted(),

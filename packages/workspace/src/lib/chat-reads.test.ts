@@ -228,7 +228,7 @@ describe("the reads that build a model request", () => {
     (await ChatWrites.saveMessageWithParts(reported, chatId))._unsafeUnwrap();
 
     const history = (
-      await ChatReads.history({ chatId, sessionId }).andThen((messages) =>
+      await ChatReads.history({ chatId, sessionId }).andThen(({ messages }) =>
         ChatReads.withBytes({ chatId, messages }),
       )
     )._unsafeUnwrap();
@@ -241,17 +241,14 @@ describe("the reads that build a model request", () => {
 
     // A task reads its chat's messages up to the fork, then its own.
     expect(
-      (await ChatReads.history({ chatId, sessionId: task.id }))._unsafeUnwrap(),
+      (await ChatReads.history({ chatId, sessionId: task.id }))._unsafeUnwrap()
+        .messages,
     ).toEqual([asked, reported]);
-    expect(
-      (
-        await ChatReads.history({
-          chatId,
-          inherited: false,
-          sessionId: task.id,
-        })
-      )._unsafeUnwrap(),
-    ).toEqual([reported]);
+    const { inherited, own } = (
+      await ChatReads.history({ chatId, sessionId: task.id })
+    )._unsafeUnwrap();
+    expect(inherited).toEqual([asked]);
+    expect(own).toEqual([reported]);
 
     expect(
       (await ChatReads.messageIds({ chatId, sessionId }))._unsafeUnwrap(),
@@ -279,7 +276,7 @@ describe("the reads that build a model request", () => {
     }
 
     const history = (
-      await ChatReads.history({ chatId, sessionId }).andThen((messages) =>
+      await ChatReads.history({ chatId, sessionId }).andThen(({ messages }) =>
         ChatReads.withBytes({ chatId, messages }),
       )
     )._unsafeUnwrap();

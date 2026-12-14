@@ -56,6 +56,7 @@ import { normalizeModelImages } from "./normalize-model-images";
 import { normalizeToolCallIds } from "./normalize-tool-call-ids";
 import { dropRefusedMedia, standingRefusals } from "./refused-media";
 import { chatDir, shellChatsCopy } from "./record-folders";
+import { ownHistory } from "./records/fold";
 import { removeCrossModelReasoningDetails } from "./remove-cross-model-reasoning-details";
 import { searchesAsOurOwn } from "./searches-as-our-own";
 import { sanitizeModelText } from "./sanitize-model-text";
@@ -199,22 +200,20 @@ async function withRequestNotes({
 }
 
 /**
- * The last note of a kind the window says again to `sessionId`, if any. A
- * task's window holds its chat's notes up to where it forked, which name the
- * chat's notes file, so only the session's own count.
+ * The last note of a kind the window says again on the session's own
+ * messages, if any. A task's window holds its chat's notes up to where it
+ * forked, which were said to the chat and name the chat's notes file.
  */
 function lastSaid(
   messages: readonly SessionMessage.WithParts[],
   kind: SessionMessageDataPart.RequestNoteDataPart["kind"],
-  sessionId: StoreId.Session,
+  own: ReadonlySet<StoreId.Message>,
 ): SessionMessageDataPart.RequestNoteDataPart | undefined {
   const part = messages
+    .filter((message) => own.has(message.id))
     .flatMap(({ parts }) => parts)
     .findLast(
-      (one) =>
-        one.type === "data-requestNote" &&
-        one.data.kind === kind &&
-        one.metadata.sessionId === sessionId,
+      (one) => one.type === "data-requestNote" && one.data.kind === kind,
     );
   return part?.type === "data-requestNote" ? part.data : undefined;
 }
@@ -403,7 +402,7 @@ async function withMemoryToldWhole({
   // a memory that is empty.
   const part = await createMemoryPart({
     createdAt: new Date(),
-    history: [],
+    history: ownHistory([]),
     messageId: newestUser.id,
     sessionId,
   });
@@ -485,23 +484,14 @@ export async function prepareModelMessages({
   if (messageResults.isErr()) {
     return err(messageResults.error);
   }
-  const messages = messageResults.value;
+  const history = messageResults.value;
+  const { messages } = history;
   // Read before failed replies are dropped below, since a refusal is recorded
   // on the reply that failed.
   const refusedMedia = standingRefusals(messages);
 
-  function isSessionContextMessage(
-    message: SessionMessage.WithParts,
-  ): message is SessionMessage.ContextWithParts {
-    return message.role === "session-context";
-  }
-
-  const existingSessionContextMessages = messages.filter(
-    isSessionContextMessage,
-  );
-
   const storedNonContextMessages = messages.filter(
-    (message) => !isSessionContextMessage(message),
+    (message) => message.role !== "session-context",
   );
 
   // Recorded before anything is measured or reset, so the transcript says the
@@ -698,7 +688,7 @@ export async function prepareModelMessages({
   const baselineResult = await sessionBaseline({
     agent,
     chatId,
-    contextMessages: existingSessionContextMessages,
+    history,
     model,
     rolledOverAfterMessageId,
     sessionId,
@@ -707,6 +697,7 @@ export async function prepareModelMessages({
     return err(baselineResult.error);
   }
   const contextMessages = baselineResult.value;
+  const ownIds = new Set(history.own.map((message) => message.id));
 
   const orderedMessages = dropTrailingFailedMessages(
     dropRetriedFailedMessages(
@@ -851,7 +842,7 @@ export async function prepareModelMessages({
   // window, so one per edit would fill it again.
   if (
     nonContextMessages.length < allNonContextMessages.length &&
-    lastSaid(orderedMessages, "rollover", sessionId) === undefined
+    lastSaid(orderedMessages, "rollover", ownIds) === undefined
   ) {
     await makeHandoffNotesFolder(chatId);
     preparedMessages.push(
@@ -926,7 +917,7 @@ export async function prepareModelMessages({
 
   if (
     notice !== undefined &&
-    lastSaid(orderedMessages, "budget", sessionId)?.status !== budget.status
+    lastSaid(orderedMessages, "budget", ownIds)?.status !== budget.status
   ) {
     await makeHandoffNotesFolder(chatId);
     preparedMessages.push(requestNote("budget", notice, budget.status));

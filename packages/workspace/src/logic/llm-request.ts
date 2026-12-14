@@ -1273,7 +1273,9 @@ export const llmRequestLogic = fromPromise<
         history: await ChatReads.history({
           chatId: input.chatId,
           sessionId: input.sessionId,
-        }).unwrapOr([]),
+        })
+          .map(({ messages }) => messages)
+          .unwrapOr([]),
         model: input.model,
       })
     ) {

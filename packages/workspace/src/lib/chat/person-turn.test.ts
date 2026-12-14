@@ -5,6 +5,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
+import { ownHistory } from "../records/fold";
 import { isPersonsTurn } from "./person-turn";
 
 const working = vi.hoisted(() => ({ value: true }));
@@ -43,7 +44,9 @@ describe("isPersonsTurn", () => {
     ["nothing said", [], true, false],
   ])("%s", async (_case, history, isAtWork, expected) => {
     working.value = isAtWork;
-    vi.spyOn(ChatReads, "history").mockReturnValue(okAsync(history));
+    vi.spyOn(ChatReads, "history").mockReturnValue(
+      okAsync(ownHistory(history)),
+    );
     expect(await isPersonsTurn(chatId, sessionId)).toBe(expected);
   });
 });

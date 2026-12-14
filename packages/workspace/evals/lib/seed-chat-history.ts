@@ -118,7 +118,7 @@ async function drawRollover({
 }) {
   const history = (
     await ChatReads.history({ chatId, sessionId })
-  )._unsafeUnwrap();
+  )._unsafeUnwrap().messages;
   const users = history.filter((message) => message.role === "user").length;
   (
     await ChatWrites.savePart(

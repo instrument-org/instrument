@@ -52,7 +52,7 @@ async function send(free: number) {
   const history = (
     await ChatReads.history({ chatId, sessionId })
   )._unsafeUnwrap();
-  const disks = diskSpaceChanges(history, sessionId, [disk(free)]);
+  const disks = diskSpaceChanges(history, [disk(free)]);
   if (disks.length === 0) {
     await writeMessage(chatId, sessionId, "user", []);
     return undefined;
@@ -84,22 +84,31 @@ describe("diskSpaceChanges", () => {
       await ChatReads.history({ chatId, sessionId })
     )._unsafeUnwrap();
     const small = { folder: "/work", total: 64 * GB };
+    expect(diskSpaceChanges(history, [{ ...small, free: 3.3 * GB }])).toEqual(
+      [],
+    );
     expect(
-      diskSpaceChanges(history, sessionId, [{ ...small, free: 3.3 * GB }]),
-    ).toEqual([]);
-    expect(
-      diskSpaceChanges(history, sessionId, [{ ...small, free: 3.1 * GB }]),
+      diskSpaceChanges(history, [{ ...small, free: 3.1 * GB }]),
     ).toMatchObject([{ low: true }]);
   });
 
   it("tells a low disk again once a rollover cut the note that told it", async () => {
     expect(await send(4)).toBe("low");
-    await writeMessage(chatId, sessionId, "assistant", [
+    const boundary = await writeMessage(chatId, sessionId, "assistant", [
       {
         data: { droppedMessages: 2, retainedUserMessages: 0 },
         type: "data-contextRollover",
       },
     ]);
+    (
+      await ChatWrites.rollover({
+        after: boundary,
+        chatId,
+        sessionId,
+        usableTokens: undefined,
+        windows: undefined,
+      })
+    )._unsafeUnwrap();
     expect(await send(4)).toBe("low");
   });
 
@@ -144,9 +153,7 @@ describe("diskSpaceChanges", () => {
       await ChatReads.history({ chatId, sessionId: taskSessionId })
     )._unsafeUnwrap();
 
-    expect(
-      diskSpaceChanges(history, taskSessionId, [disk(4)], boundary),
-    ).toMatchObject([{ low: true }]);
+    expect(diskSpaceChanges(history, [disk(4)])).toMatchObject([{ low: true }]);
   });
 
   // What the task is sent holds no note of it, which is why it is news.

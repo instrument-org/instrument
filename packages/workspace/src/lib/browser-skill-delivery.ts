@@ -66,7 +66,7 @@ export async function browserSkillToDeliver({
     if (history.isErr()) {
       return undefined;
     }
-    const messages = history.value.filter(
+    const messages = history.value.messages.filter(
       (message) => message.role !== "session-context",
     );
     const window = modelWindow({

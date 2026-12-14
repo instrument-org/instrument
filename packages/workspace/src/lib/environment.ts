@@ -2,6 +2,7 @@ import {
   AIGatewayModelURI,
   imageParametersDescription,
 } from "@instrument-org/ai-gateway";
+import { type SessionHistory } from "./records/fold";
 import os from "node:os";
 
 import {
@@ -9,7 +10,6 @@ import {
   type EnvironmentChange,
   EnvironmentSchema,
 } from "../schemas/environment";
-import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
@@ -107,7 +107,7 @@ export async function toldEnvironments(chatId: ChatId): Promise<{
     }
     let current: EnvironmentChange = {};
     let mine: EnvironmentChange[] = [];
-    for (const message of history.value) {
+    for (const message of history.value.messages) {
       if (
         message.role === "session-context" &&
         message.metadata.environment !== undefined
@@ -153,15 +153,14 @@ export function environmentChange(
  * no baseline yet, or one from before baselines recorded it.
  */
 export function lastToldEnvironment(
-  messages: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
+  history: SessionHistory,
 ): Environment | undefined {
-  const recorded = baselineRecorded(messages, sessionId, "environment");
+  const recorded = baselineRecorded(history, "environment");
   if (recorded === undefined) {
     return undefined;
   }
   return partsAfter(
-    messages,
+    history.messages,
     ["data-environmentChange"],
     recorded.writtenAt,
   ).reduce<Environment>(
@@ -184,14 +183,14 @@ export async function detectEnvironmentChange({
   sessionId,
 }: {
   chatId: ChatId;
-  /** The session's messages the note is worked out from; see `newMessage`. */
-  history: SessionMessage.WithParts[];
+  /** The session's history the note is worked out from; see `newMessage`. */
+  history: SessionHistory;
   messageId: StoreId.Message;
   /** The model the chat runs on as of this message. */
   runsOn: AIGatewayModelURI.Type | undefined;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
-  const told = lastToldEnvironment(history, sessionId);
+  const told = lastToldEnvironment(history);
   const change =
     told === undefined
       ? undefined

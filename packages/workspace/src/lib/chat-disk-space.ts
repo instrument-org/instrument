@@ -1,10 +1,9 @@
 import { type ChatId } from "../schemas/chat-id";
 import { type DiskSpace } from "../schemas/disk-space";
-import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
-import { ChatReads } from "./chat-reads";
+import { type SessionHistory } from "./records/fold";
 import { filesFolderPath } from "./chat/output-folder";
 import { diskSpaceOf, isLowOnSpace } from "./disk-space";
 import { getCurrentDate } from "./get-current-date";
@@ -47,17 +46,14 @@ export async function disksAfterFailure(
  * room, so a disk with room is never mentioned.
  */
 export function diskSpaceChanges(
-  history: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
+  history: SessionHistory,
   measured: readonly DiskSpace[],
-  /** The boundary stored on the session (`rolledOverAfter`). */
-  boundary?: StoreId.Message,
 ): SessionMessageDataPart.DiskSpaceDataPart["disks"] {
   const toldLow = new Map<string, boolean>();
   for (const part of partsAfter(
-    history,
+    history.messages,
     ["data-diskSpace"],
-    rolledOverAfter(history, sessionId, boundary),
+    rolledOverAfter(history),
   )) {
     for (const disk of part.data.disks) {
       toldLow.set(disk.folder, disk.low);
@@ -84,19 +80,13 @@ export async function detectDiskSpaceChange({
   sessionId,
 }: {
   chatId: ChatId;
-  /** The session's messages the note is worked out from; see `newMessage`. */
-  history: SessionMessage.WithParts[];
+  /** The session's history the note is worked out from; see `newMessage`. */
+  history: SessionHistory;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
   const measured = await diskSpaceOf(chatFolders(chatId)).catch(() => []);
-  const session = await ChatReads.session({ chatId, sessionId });
-  const disks = diskSpaceChanges(
-    history,
-    sessionId,
-    measured,
-    session.isOk() ? session.value.rolledOverAfterMessageId : undefined,
-  );
+  const disks = diskSpaceChanges(history, measured);
   if (disks.length === 0) {
     return undefined;
   }

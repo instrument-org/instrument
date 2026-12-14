@@ -113,7 +113,7 @@ export async function readWorkspace({
         )._unsafeUnwrap();
         tasks.push({
           handle: task.handle,
-          inherited: history.length - own.length,
+          inherited: history.messages.length - own.length,
           own: own.length,
           title: task.title,
         });

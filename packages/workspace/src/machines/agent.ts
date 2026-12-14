@@ -397,7 +397,7 @@ export const agentMachine = setup({
         );
       }
 
-      const run = outputLimitRun(messageResults.value);
+      const run = outputLimitRun(messageResults.value.messages);
       if (run >= MAX_OUTPUT_LIMIT_REPLIES) {
         return { continue: false, outputLimitContinuations: run - 1 };
       }
@@ -408,7 +408,7 @@ export const agentMachine = setup({
       return {
         continue: await input.agent.shouldContinue({
           chatId: input.chatId,
-          messages: messageResults.value,
+          messages: messageResults.value.messages,
           sessionId: input.sessionId,
         }),
         outputLimitContinuations: 0,

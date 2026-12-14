@@ -1166,12 +1166,11 @@ const feedbackPictureRoute = base
   .handler(async ({ errors, input }) => {
     const read = await ChatReads.history({
       chatId: input.id,
-      inherited: false,
       sessionId: input.sessionId,
-    }).andThen((messages) =>
+    }).andThen(({ own }) =>
       ChatReads.withBytes({
         chatId: input.id,
-        messages: messages.flatMap((offer) =>
+        messages: own.flatMap((offer) =>
           offer.id === input.messageId
             ? [
                 {

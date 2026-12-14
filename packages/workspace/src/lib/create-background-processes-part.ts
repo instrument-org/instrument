@@ -1,4 +1,4 @@
-import { type SessionMessage } from "../schemas/session/message";
+import { type SessionHistory } from "./records/fold";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { jobHandedTo, listBackgroundProcesses } from "./background-processes";
@@ -15,21 +15,20 @@ import { awakeMs } from "./awake-clock";
  * chat's.
  */
 function lastToldProcesses(
-  messages: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
+  history: SessionHistory,
 ): { command: string; id: string }[] {
-  return partsAfter(messages, ["data-backgroundProcesses"])
-    .filter((part) => part.metadata.sessionId === sessionId)
-    .reduce<{ command: string; id: string }[]>((told, note) => {
-      const gone = new Set([
-        ...note.data.ended.map(({ id }) => id),
-        ...note.data.running.map(({ id }) => id),
-      ]);
-      return [
-        ...told.filter(({ id }) => !gone.has(id)),
-        ...note.data.running.map(({ command, id }) => ({ command, id })),
-      ];
-    }, []);
+  return partsAfter(history.own, ["data-backgroundProcesses"]).reduce<
+    { command: string; id: string }[]
+  >((told, note) => {
+    const gone = new Set([
+      ...note.data.ended.map(({ id }) => id),
+      ...note.data.running.map(({ id }) => id),
+    ]);
+    return [
+      ...told.filter(({ id }) => !gone.has(id)),
+      ...note.data.running.map(({ command, id }) => ({ command, id })),
+    ];
+  }, []);
 }
 
 /**
@@ -57,13 +56,13 @@ export async function createBackgroundProcessesPart({
   sessionId,
 }: {
   createdAt: Date;
-  /** The session's messages the note is worked out from; see `newMessage`. */
-  history: SessionMessage.WithParts[];
+  /** The session's history the note is worked out from; see `newMessage`. */
+  history: SessionHistory;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
   try {
-    const previous = lastToldProcesses(history, sessionId);
+    const previous = lastToldProcesses(history);
 
     const now = getCurrentDate().getTime();
     const processes = listBackgroundProcesses(sessionId);

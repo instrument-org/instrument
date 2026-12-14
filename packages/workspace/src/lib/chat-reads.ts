@@ -10,7 +10,11 @@ import { TypedError } from "./errors";
 import { readWithin } from "./workspace-files";
 import { type ChatRead, writingChatRecords } from "./records/chat-records";
 import { type DeviceId } from "./records/device-id";
-import { type FoldedSession, type FoldedSettings } from "./records/fold";
+import {
+  type FoldedSession,
+  type FoldedSettings,
+  type SessionHistory,
+} from "./records/fold";
 import {
   asEarlierVersion,
   withEarlierVersions,
@@ -45,22 +49,18 @@ export namespace ChatReads {
   /**
    * The session's history as it is stored, with no blob read back: where a
    * reader finds what the session was last told (`last-told.ts`), and what a
-   * model request narrows to its window. `inherited: false` reads the
-   * session's own messages alone, without those a task carries on from its
-   * chat.
+   * model request narrows to its window. A task's tells what it carries on
+   * from its chat apart from its own (`SessionHistory`), so each reader says
+   * which it reads.
    */
   export function history({
     chatId,
-    inherited,
     sessionId,
   }: {
     chatId: ChatId;
-    inherited?: boolean;
     sessionId: StoreId.Session;
-  }): ResultAsync<SessionMessage.WithParts[], Failure> {
-    return read(chatId).map((chat) =>
-      historyView(chat, sessionId, { inherited }),
-    );
+  }): ResultAsync<SessionHistory, Failure> {
+    return read(chatId).map((chat) => historyView(chat, sessionId));
   }
 
   /**

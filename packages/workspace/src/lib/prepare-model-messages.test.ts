@@ -2076,7 +2076,7 @@ describe("prepareModelMessages", () => {
         // What `takeBackUnanswered` does once the stopped turn wound down.
         const history = (
           await ChatReads.history({ chatId, sessionId })
-        )._unsafeUnwrap();
+        )._unsafeUnwrap().messages;
         const found = unansweredMessages(history, sessionId);
         (
           await retractKeepingRollover({

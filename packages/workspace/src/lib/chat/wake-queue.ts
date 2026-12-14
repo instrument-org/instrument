@@ -383,7 +383,7 @@ export async function saveNote(
             chatId,
             createdAt,
             history: await ChatReads.history({ chatId, sessionId }).match(
-              (messages) => messages,
+              ({ messages }) => messages,
               (error) => {
                 getWorkspaceConfig().captureException(error);
                 return [];
@@ -512,7 +512,7 @@ async function lastModelOf(
   if (history.isErr()) {
     return undefined;
   }
-  for (const message of history.value.toReversed()) {
+  for (const message of history.value.messages.toReversed()) {
     if (message.role === "assistant" && message.metadata.aiGatewayModel) {
       return message.metadata.aiGatewayModel.uri;
     }

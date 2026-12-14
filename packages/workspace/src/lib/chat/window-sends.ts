@@ -53,6 +53,7 @@ export async function windowJustSentFrom({
   }
   const history = await ChatReads.history({ chatId, sessionId });
   const newest = history
+    .map(({ messages }) => messages)
     .unwrapOr([] as SessionMessage.WithParts[])
     .findLast((message) => message.role === "user");
   return newest?.id === send.messageId ? send.window : undefined;

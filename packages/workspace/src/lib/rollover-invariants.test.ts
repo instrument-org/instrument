@@ -484,7 +484,7 @@ class Driver {
       await ChatReads.history({ chatId: this.chatId, sessionId: track.id })
     )
       ._unsafeUnwrap()
-      .filter((message) => message.role !== "session-context");
+      .messages.filter((message) => message.role !== "session-context");
   }
 
   async session(track: Track): Promise<Session.Type> {

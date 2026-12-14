@@ -52,7 +52,7 @@ const run = base
     // in it to answer, and a provider handed a conversation ending on its own
     // turn refuses it, so the run is a no-op there.
     const history = await ChatReads.history({ chatId: id, sessionId });
-    if (history.isOk() && endsOnFinishedReply(history.value)) {
+    if (history.isOk() && endsOnFinishedReply(history.value.messages)) {
       return;
     }
 

@@ -1299,7 +1299,7 @@ async function holdsNote(
   const history = await ChatReads.history({ chatId, sessionId });
   return (
     history.isOk() &&
-    history.value.some(
+    history.value.messages.some(
       (message) =>
         message.role === "user" &&
         message.parts.some(

@@ -146,7 +146,7 @@ describe("workspace AGENTS.md", () => {
       (await ChatWrites.saveMessageWithParts(message, chatId))._unsafeUnwrap();
       const stored = (
         await ChatReads.history({ chatId, sessionId })
-      )._unsafeUnwrap();
+      )._unsafeUnwrap().messages;
       expect(texts(stored).join()).toContain("Cut off here");
     },
   );
@@ -186,7 +186,7 @@ describe("workspace AGENTS.md", () => {
     });
     const inherited = (
       await ChatReads.history({ chatId, sessionId: taskId })
-    )._unsafeUnwrap();
+    )._unsafeUnwrap().messages;
     expect(texts(inherited).join()).toContain("Use metric units.");
     await fs.writeFile(file, "Use imperial units.");
     const next = await send(taskId);

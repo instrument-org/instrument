@@ -122,12 +122,13 @@ async function editedIn(
   sessionId: StoreId.Session,
   messageId: StoreId.Message,
 ): Promise<Omit<MessageEdit, "tasks">> {
-  const history = await ChatReads.history({ chatId, sessionId });
-  if (history.isErr()) {
-    throw history.error;
+  const read = await ChatReads.history({ chatId, sessionId });
+  if (read.isErr()) {
+    throw read.error;
   }
-  const at = history.value.findIndex(({ id }) => id === messageId);
-  const edited = history.value[at];
+  const history = read.value.messages;
+  const at = history.findIndex(({ id }) => id === messageId);
+  const edited = history[at];
   if (
     edited?.role !== "user" ||
     edited.metadata.sessionId !== sessionId ||
@@ -139,7 +140,7 @@ async function editedIn(
   }
   return {
     edited,
-    takesOut: history.value
+    takesOut: history
       .slice(at)
       // What the app told the agent as the chat began stands, wherever in
       // the conversation it was last written.

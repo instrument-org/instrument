@@ -19,7 +19,7 @@ export async function isPersonsTurn(
   }
   const history = await ChatReads.history({ chatId, sessionId });
   const last = history.isOk()
-    ? history.value.findLast((message) => message.role === "user")
+    ? history.value.messages.findLast((message) => message.role === "user")
     : undefined;
   return last !== undefined && opensTurn(last);
 }

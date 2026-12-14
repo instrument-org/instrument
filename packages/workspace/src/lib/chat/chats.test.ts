@@ -2730,7 +2730,7 @@ describe.skipIf(process.platform === "win32")(
         expect(
           history
             ._unsafeUnwrap()
-            .flatMap((message) =>
+            .messages.flatMap((message) =>
               message.parts.flatMap((part) =>
                 part.type === "text" ? [part.text] : [],
               ),

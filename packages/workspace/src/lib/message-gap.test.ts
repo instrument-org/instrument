@@ -75,7 +75,7 @@ describe("detectMessageGap", () => {
         detectMessageGap({
           history: (
             await ChatReads.history({ chatId, sessionId })
-          )._unsafeUnwrap(),
+          )._unsafeUnwrap().messages,
           messageId: StoreId.newMessageId(),
           sentAt,
           sessionId,

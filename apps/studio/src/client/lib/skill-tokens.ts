@@ -4,8 +4,12 @@
  * lets the caret sit beside it. The parse itself lives in
  * `@instrument-org/shared/skill-mention`, shared with the workspace.
  */
-export const SKILL_TOKEN_CLASS_NAME =
-  "font-medium text-brown-700 dark:text-brown-500";
+export const SKILL_TOKEN_CLASS_NAME = [
+  "font-medium text-brown-700 dark:text-brown-500",
+  // A sent message's tinted bubble is darker than the composer's white, so in
+  // light mode the token takes a darker brown there to keep its contrast.
+  "in-data-[slot=user-message-content]:text-brown-900 dark:in-data-[slot=user-message-content]:text-brown-500",
+].join(" ");
 
 /**
  * How a search highlights the run of characters it matched in a skill name.

@@ -24,14 +24,21 @@ type Row = SessionMessageDataPart.ActionsDataPart["rows"][number];
 function noteKindOf(action: Action): Row["kind"] | undefined {
   switch (action.kind) {
     case "app": {
-      return action.did === "signed in"
-        ? "app-signed-in"
-        : action.did === "disconnected"
-          ? "app-disconnected"
-          : "app-sign-in-failed";
+      return APP_NOTE_KINDS[action.did];
     }
     case "permission": {
-      return `permission-${action.did}-${action.path === undefined ? "app" : "folder"}`;
+      // A rule every chat meets is a setting of Settings › Permissions.
+      return action.id === undefined
+        ? "setting"
+        : `permission-${action.did === "allowed" ? "allowed" : "refused"}-${action.path === undefined ? "app" : "folder"}`;
+    }
+    case "change": {
+      return CHANGE_NOTE_KINDS[action.thing];
+    }
+    // What the app changed on its own is not something the user did.
+    case "account":
+    case "setting": {
+      return action.by === "app" ? undefined : action.kind;
     }
     // Which of the app's own screens was in front says nothing a message
     // leans on; it stays in the log and the command.
@@ -45,6 +52,31 @@ function noteKindOf(action: Action): Row["kind"] | undefined {
   }
 }
 
+const APP_NOTE_KINDS = {
+  disconnected: "app-disconnected",
+  removed: "app-removed",
+  "sign-in failed": "app-sign-in-failed",
+  "signed in": "app-signed-in",
+} as const satisfies Record<
+  Extract<Action, { kind: "app" }>["did"],
+  Row["kind"]
+>;
+
+const CHANGE_NOTE_KINDS = {
+  bookmarks: "change-bookmarks",
+  "browsing data": "change-browsing-data",
+  chat: "change-chat",
+  extension: "change-extension",
+  // An empty folder Undo took away again: nothing a message leans on.
+  folder: undefined,
+  memory: "change-memory",
+  project: "change-project",
+  workspace: "change-workspace",
+} as const satisfies Record<
+  Extract<Action, { kind: "change" }>["thing"],
+  Row["kind"] | undefined
+>;
+
 /** How many things one action did: the files of a move, copy or trash, else one. */
 function countOf(action: Action): number {
   switch (action.kind) {
@@ -52,7 +84,8 @@ function countOf(action: Action): number {
     case "move": {
       return action.names.length;
     }
-    case "trash": {
+    case "trash":
+    case "put-back": {
       return action.paths.length;
     }
     default: {

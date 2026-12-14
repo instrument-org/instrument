@@ -1,12 +1,19 @@
+import { DICTATION_LANGUAGES } from "@/shared/dictation";
+import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
 import { SEARCH_ENGINES, SearchEngineIdSchema } from "@/shared/search-engines";
-import { type ActionInput } from "@instrument-org/workspace/electron";
+import { APP_NAME } from "@instrument-org/shared";
+import {
+  type ActionInput,
+  modelWords,
+} from "@instrument-org/workspace/electron";
 import path from "node:path";
 import { z } from "zod";
 
 /**
  * The calls a window makes for the person that the action log keeps, by
  * route, each turned into what they did once the call succeeded: the file
- * actions taken in Files and the editors, and the settings changed. A file
+ * actions taken in Files and the editors, the settings changed, and the
+ * accounts the app runs on signed in to and out of. A file
  * opened, here or in another app, is the history's (`history-store.ts`). Only
  * these: every other call is the app reading, or something the person's
  * typing or scrolling drives. A route's input arrives as the window sent it,
@@ -65,6 +72,26 @@ function setting<I extends z.ZodType>(
   ]);
 }
 
+/** An account signed in to or out of, by the provider's name, as a call's output says it went. */
+function signIn(name: string): Mapper {
+  return mapper(
+    z.unknown(),
+    z.object({ outcome: z.string() }),
+    (_input, { outcome }) =>
+      outcome === "signed-in" || outcome === "on-web"
+        ? [{ did: "signed in", kind: "account", name }]
+        : outcome === "failed"
+          ? [{ did: "sign-in failed", kind: "account", name }]
+          : [],
+  );
+}
+
+function signOut(name: string): Mapper {
+  return mapper(z.unknown(), z.unknown(), () => [
+    { did: "signed out", kind: "account", name },
+  ]);
+}
+
 const Enabled = z.object({ enabled: z.boolean() });
 const onOff = (on: boolean) => (on ? "On" : "Off");
 
@@ -87,10 +114,40 @@ const RELEASE_CHANNELS: Record<string, string> = {
 };
 
 const ROUTES: Record<string, Mapper> = {
+  // A sign-in that went on to the website is signed in all the same.
+  "auth.signInSocial": mapper(z.unknown(), z.string(), (_input, outcome) =>
+    outcome === "signed-in" || outcome === "on-web"
+      ? [{ did: "signed in", kind: "account", name: APP_NAME }]
+      : [],
+  ),
+  "auth.signOut": signOut(APP_NAME),
+  "chatgptAccount.signIn": signIn("ChatGPT"),
+  "chatgptAccount.signOut": signOut("ChatGPT"),
+  "claudeAccount.signOut": signOut("Claude"),
+  "dictation.setLanguage": setting(
+    "Dictation language",
+    z.object({ language: z.string().optional() }),
+    ({ language }) =>
+      language === undefined
+        ? "Detect"
+        : (DICTATION_LANGUAGES.find((each) => each.code === language)?.name ??
+          language),
+  ),
+  "dictation.setMicrophone": setting(
+    "Dictation microphone",
+    z.object({ microphone: z.object({ label: z.string() }).optional() }),
+    ({ microphone }) => microphone?.label ?? "System default",
+  ),
   "dictation.setSounds": setting(
     "Dictation sounds",
     z.object({ on: z.boolean() }),
     ({ on }) => onOff(on),
+  ),
+  "features.setEnabled": setting(
+    "Experimental features",
+    z.object({ enabled: z.boolean(), feature: FeatureNameSchema }),
+    ({ enabled, feature }) =>
+      `${FEATURE_METADATA[feature].title} ${onOff(enabled)}`,
   ),
   "files.copyInto": placing("copy"),
   // Named the way the file manager names a copy, beside the original.
@@ -119,6 +176,35 @@ const ROUTES: Record<string, Mapper> = {
   "files.write": mapper(OnePath, z.object({ ok: z.literal(true) }), (input) => [
     { kind: "edit", path: input.path },
   ]),
+  "grokAccount.signIn": signIn("Grok"),
+  "grokAccount.signOut": signOut("Grok"),
+  "preferences.setAppIconBadge": setting(
+    "Badge the app icon",
+    Enabled,
+    ({ enabled }) => onOff(enabled),
+  ),
+  "preferences.setAppIconBounce": setting(
+    "Alert when a chat needs you",
+    Enabled,
+    ({ enabled }) => onOff(enabled),
+  ),
+  "preferences.setCountActiveUsers": setting(
+    "Help count active users",
+    Enabled,
+    ({ enabled }) => onOff(enabled),
+  ),
+  "preferences.setDownloadUpdatesAutomatically": setting(
+    "Download updates automatically",
+    z.object({ on: z.boolean() }),
+    ({ on }) => onOff(on),
+  ),
+  // Turned off, the log stops before the call is through, so only an On is
+  // kept: the gap before it reads as the history being off.
+  "preferences.setKeepHistory": setting(
+    "Save history",
+    Enabled,
+    ({ enabled }) => onOff(enabled),
+  ),
   "preferences.setAgentCompletionNotifications": setting(
     "Notify when tasks finish",
     z.object({ mode: z.string() }),
@@ -132,18 +218,13 @@ const ROUTES: Record<string, Mapper> = {
     z.object({ enabled: z.boolean(), site: z.string() }),
     ({ enabled, site }) => `${onOff(enabled)} on ${site}`,
   ),
-  // The model by its name alone: the rest of its address names the
-  // provider's setup on this computer. Sending from a new chat saves the
-  // model it sent with, so only a save that changed it is kept.
+  // Sending from a new chat saves the model it sent with, so only a save
+  // that changed it is kept.
   "preferences.setDefaultModelURI": mapper(
     z.object({ modelURI: z.string() }),
     z.object({ changed: z.literal(true) }),
     ({ modelURI }) => [
-      {
-        kind: "setting",
-        name: "Default model",
-        value: modelURI.split("?")[0] ?? modelURI,
-      },
+      { kind: "setting", name: "Default model", value: modelWords(modelURI) },
     ],
   ),
   "preferences.setDeveloperMode": setting(
@@ -165,7 +246,7 @@ const ROUTES: Record<string, Mapper> = {
     ({ enabled }) => onOff(enabled),
   ),
   "preferences.setShareActionsWithChats": setting(
-    "Share what you do in the app with chats",
+    "Share recent activity with chats",
     Enabled,
     ({ enabled }) => onOff(enabled),
   ),
@@ -181,6 +262,11 @@ const ROUTES: Record<string, Mapper> = {
   ),
   "preferences.setSuggestSearches": setting(
     "Suggest searches",
+    Enabled,
+    ({ enabled }) => onOff(enabled),
+  ),
+  "preferences.setSuggestApps": setting(
+    "Suggest apps",
     Enabled,
     ({ enabled }) => onOff(enabled),
   ),
@@ -203,6 +289,11 @@ const ROUTES: Record<string, Mapper> = {
     "Send error reports automatically",
     Enabled,
     ({ enabled }) => onOff(enabled),
+  ),
+  "utils.forgetAlwaysOpenAppLinks": setting(
+    "Open links without asking",
+    z.object({ scheme: z.string() }),
+    ({ scheme }) => `Ask first for ${scheme} links`,
   ),
 };
 

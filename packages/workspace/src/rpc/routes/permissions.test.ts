@@ -53,6 +53,8 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { type WorkspaceRPCContext } from "../base";
+import { readActions } from "../../lib/actions/read";
+import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { message } from "./message";
 import { permissions } from "./permissions";
 
@@ -196,6 +198,35 @@ it("resets every rule, and what every chat was allowed, to a new install's", asy
     folders: [],
     places: {},
   });
+});
+
+it("keeps in History each rule changed, and what a chat was refused before a reset took it", async () => {
+  forgetRecordedActions();
+  const context = { context: createContext() };
+  const start = Date.now();
+  const pantry = await chatFor();
+  await call(permissions.setPlace, { id: "desktop", level: "allow" }, context);
+  await call(permissions.setApp, { level: "never", name: "Notes" }, context);
+  await updateChatPermissions(pantry, (held) => ({
+    ...held,
+    denials: [
+      { deniedAt: new Date(), kind: "folder", target: "/Users/me/Pantry" },
+    ],
+  }));
+  await call(permissions.reset, undefined, context);
+
+  expect(
+    (await readActions({ since: start - 1000 })).map((action) =>
+      action.kind === "permission"
+        ? [action.did, action.id ?? "every chat", action.path ?? action.app]
+        : action.kind,
+    ),
+  ).toEqual([
+    ["allowed", "every chat", path.join(os.homedir(), "Desktop")],
+    ["refused", "every chat", "Notes"],
+    ["refused", pantry, "/Users/me/Pantry"],
+    ["reset", "every chat", undefined],
+  ]);
 });
 
 it("says the rules are untouched until one differs from a new install's", async () => {

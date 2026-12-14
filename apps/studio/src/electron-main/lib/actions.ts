@@ -13,11 +13,12 @@ import { writeDevLogEntry } from "./dev-file-logger";
  * Records one thing the person did in the app in the running workspace's
  * action log. A development run also writes it to the dev log under scope
  * `Actions`, so a reader of that log sees what the person did between the
- * main process's own lines. Never throws.
+ * main process's own lines. Answers whether a workspace was running to
+ * take it (`recordAction`). Never throws.
  */
-export function recordPersonAction(action: ActionInput) {
-  recordAction(action);
+export function recordPersonAction(action: ActionInput): boolean {
   writeDevLogEntry("info", [action], { scope: "Actions" });
+  return recordAction(action);
 }
 
 /** An update installed since this computer last ran the app, until a workspace's log takes it. */
@@ -31,10 +32,12 @@ export function noteInstalledUpdate(update: { from: string; to: string }) {
   installedUpdate = update;
 }
 
-/** Records the update the launch found, once, in the first workspace to start. */
+/** Records the update the launch found, once, in the first workspace to start; held while none has. */
 export function recordInstalledUpdate() {
-  if (installedUpdate) {
-    recordPersonAction({ kind: "update", ...installedUpdate });
+  if (
+    installedUpdate &&
+    recordPersonAction({ kind: "update", ...installedUpdate })
+  ) {
     installedUpdate = undefined;
   }
 }

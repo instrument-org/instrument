@@ -5,6 +5,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { recordAction } from "../actions/log";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
@@ -268,6 +269,8 @@ export async function restoreFileVersion({
     VERSIONS_FOLDERS.map((name) => path.join(workDir(chatId), name)),
     { within: workFoldersRoot() },
   );
+  // Only the person restores a version, from a chat's card.
+  recordAction({ kind: "edit", path: file });
   return before?.copy === undefined
     ? { modifiedAt }
     : { modifiedAt, replaced: before.copy };

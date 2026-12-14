@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { recordAction } from "../../lib/actions/log";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
 import { base } from "../base";
 
@@ -18,6 +19,14 @@ const markUndone = base
   .output(z.void())
   .handler(async ({ input: { card, ...outcome } }) => {
     await markCardUndone(card, outcome);
+    if (outcome.undone > 0) {
+      recordAction({
+        did: "undone",
+        kind: "change",
+        name: `${outcome.undone} ${outcome.undone === 1 ? "bookmark" : "bookmarks"}`,
+        thing: "bookmarks",
+      });
+    }
   });
 
 export const bookmarks = { markUndone };

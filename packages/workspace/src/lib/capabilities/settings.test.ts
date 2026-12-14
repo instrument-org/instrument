@@ -153,12 +153,14 @@ describe("instrument settings", () => {
     expect(await undoSettingChanges(changes)).toEqual({
       skipped: 0,
       undone: 1,
+      undoneChanges: changes,
     });
     expect(theme).toBe("system");
     theme = "light";
     expect(await undoSettingChanges(changes)).toEqual({
       skipped: 1,
       undone: 0,
+      undoneChanges: [],
     });
     expect(theme).toBe("light");
   });

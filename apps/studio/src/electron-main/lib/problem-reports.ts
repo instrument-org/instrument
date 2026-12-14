@@ -1045,8 +1045,12 @@ export function redactedAction(action: Action): Action {
         to: pathKind(action.to),
       };
     }
-    case "trash": {
+    case "trash":
+    case "put-back": {
       return { ...action, paths: action.paths.map(pathKind) };
+    }
+    case "change": {
+      return redactedChange(action);
     }
     case "page": {
       return { at: action.at, kind: "page", url: siteAddress(action.url) };
@@ -1057,9 +1061,8 @@ export function redactedAction(action: Action): Action {
     case "permission": {
       return {
         ...action,
-        id: "",
+        ...(action.id === undefined ? {} : { id: "", title: "a chat" }),
         ...(action.path === undefined ? {} : { path: "a folder" }),
-        title: "a chat",
       };
     }
     case "error": {
@@ -1073,6 +1076,37 @@ export function redactedAction(action: Action): Action {
       return action.name.startsWith("Tasks ›")
         ? { ...action, name: "Tasks" }
         : action;
+    }
+    default: {
+      return action;
+    }
+  }
+}
+
+/**
+ * A change to one of the app's own things without the person's names for
+ * them: a chat's, project's, memory's or workspace's name becomes its kind.
+ * An extension, what browsing data was cleared and a model are no one's own
+ * words and stay.
+ */
+function redactedChange(action: Extract<Action, { kind: "change" }>): Action {
+  switch (action.thing) {
+    case "chat": {
+      const { from: _from, ...rest } = action;
+      return {
+        ...rest,
+        ...(action.id === undefined ? {} : { id: "" }),
+        name: "a chat",
+        ...(action.to === undefined || action.did !== "moved"
+          ? {}
+          : { to: "a project" }),
+      };
+    }
+    case "project":
+    case "memory":
+    case "workspace":
+    case "folder": {
+      return { ...action, name: `a ${action.thing}` };
     }
     default: {
       return action;

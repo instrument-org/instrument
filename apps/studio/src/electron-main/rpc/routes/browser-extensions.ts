@@ -17,6 +17,7 @@ import {
   closeExtensionSidePanel,
   listExtensionSidePanels,
 } from "@/electron-main/browser-view/extension-side-panels";
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
 import {
@@ -157,10 +158,26 @@ const pressKey = base
     }
   });
 
+/** An installed extension's name, for the action log. */
+async function extensionName(id: string): Promise<string | undefined> {
+  return (await listBrowserExtensions()).find(
+    (extension) => extension.id === id,
+  )?.name;
+}
+
 const remove = base
   .input(z.object({ id: z.string() }))
   .handler(async ({ input }) => {
+    const name = await extensionName(input.id);
     await removeBrowserExtension(input.id);
+    if (name !== undefined) {
+      recordPersonAction({
+        did: "removed",
+        kind: "change",
+        name,
+        thing: "extension",
+      });
+    }
   });
 
 /** Takes an update that asks for more than the version that runs. */
@@ -174,6 +191,15 @@ const setEnabled = base
   .input(z.object({ enabled: z.boolean(), id: z.string() }))
   .handler(async ({ input }) => {
     await setBrowserExtensionEnabled(input.id, input.enabled);
+    const name = await extensionName(input.id);
+    if (name !== undefined) {
+      recordPersonAction({
+        did: input.enabled ? "turned on" : "turned off",
+        kind: "change",
+        name,
+        thing: "extension",
+      });
+    }
   });
 
 const setPinned = base

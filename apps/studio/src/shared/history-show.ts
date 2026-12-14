@@ -37,9 +37,13 @@ export function showOfAction(
   }
 }
 
-/** Whether an action is a row of History: not one saying where the log stopped writing, nor a visit to one of the app's own screens, which is only the way to something else. */
+/**
+ * Whether an action is a row of History: not a visit to one of the app's
+ * own screens, which is only the way to something else. A line saying where
+ * the log stopped writing is one, so a gap reads as what it is.
+ */
 export function isListedAction<A extends { kind: string }>(
   action: A,
-): action is Exclude<A, { kind: "capped" | "screen" }> {
-  return action.kind !== "capped" && action.kind !== "screen";
+): action is Exclude<A, { kind: "screen" }> {
+  return action.kind !== "screen";
 }

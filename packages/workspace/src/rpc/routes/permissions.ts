@@ -2,11 +2,15 @@ import os from "node:os";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
+import { recordAction } from "../../lib/actions/log";
+import { keepAnswersOf } from "../../lib/actions/read";
 import { getCurrentDate } from "../../lib/get-current-date";
+import { PERMISSION_LEVEL_WORDS } from "../../lib/screen-words";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { homeDataLayout } from "../../lib/workspace-layout";
 import { nativeSandboxOff, type SandboxOff } from "../../lib/native-sandbox";
 import {
+  type Level,
   LevelSchema,
   PLACE_DEFAULTS,
   PlaceIdSchema,
@@ -137,6 +141,13 @@ async function view(
   };
 }
 
+/** What a rule's level says it does, as the action log keeps a rule set for every chat. */
+const DID_OF_LEVEL = {
+  allow: "allowed",
+  ask: "ask first",
+  never: "refused",
+} as const satisfies Record<Level, string>;
+
 /** Settings › Permissions as the page draws it. */
 const get = base
   .output(PermissionsViewSchema)
@@ -182,85 +193,109 @@ const setPlace = base
     }),
   )
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) =>
-    view(
-      await updatePermissionSettings((settings) => ({
-        ...settings,
-        places: { ...settings.places, [input.id]: input.level },
-      })),
-    ),
-  );
+  .handler(async ({ input }) => {
+    const updated = await updatePermissionSettings((settings) => ({
+      ...settings,
+      places: { ...settings.places, [input.id]: input.level },
+    }));
+    for (const path of placePaths(os.homedir()).find(
+      (place) => place.id === input.id,
+    )?.paths ?? []) {
+      recordAction({
+        did: DID_OF_LEVEL[input.level],
+        kind: "permission",
+        path,
+      });
+    }
+    return view(updated);
+  });
 
 /** Adds or changes a folder's own rule. */
 const setFolder = base
   .input(z.object({ level: LevelSchema, path: AbsolutePathSchema }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) =>
-    view(
-      await updatePermissionSettings((settings) =>
-        withFolderLevel(settings, input.path, input.level),
-      ),
-    ),
-  );
+  .handler(async ({ input }) => {
+    const updated = await updatePermissionSettings((settings) =>
+      withFolderLevel(settings, input.path, input.level),
+    );
+    recordAction({
+      did: DID_OF_LEVEL[input.level],
+      kind: "permission",
+      path: input.path,
+    });
+    return view(updated);
+  });
 
 /** Removes a folder's rule, so it falls back to the rule around it. */
 const removeFolder = base
   .input(z.object({ path: AbsolutePathSchema }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) =>
-    view(
-      await updatePermissionSettings((settings) => ({
-        ...settings,
-        folders: settings.folders.filter((f) => f.path !== input.path),
-      })),
-    ),
-  );
+  .handler(async ({ input }) => {
+    const updated = await updatePermissionSettings((settings) => ({
+      ...settings,
+      folders: settings.folders.filter((f) => f.path !== input.path),
+    }));
+    recordAction({ did: "removed", kind: "permission", path: input.path });
+    return view(updated);
+  });
 
 /** Puts every rule back as a new install has it, in Settings and in every chat. */
-const reset = base
-  .output(PermissionsViewSchema)
-  .handler(async () => view(await resetPermissionSettings()));
+const reset = base.output(PermissionsViewSchema).handler(async () => {
+  // What the chats answered goes with their rules; History keeps it.
+  await keepAnswersOf(Object.keys((await readPermissionSettings()).chats));
+  const updated = await resetPermissionSettings();
+  recordAction({ did: "reset", kind: "permission" });
+  return view(updated);
+});
 
 /** "Use folders without asking": every Ask first becomes a yes. */
 const setDangerouslyAllowEveryFolder = base
   .input(z.object({ dangerouslyAllowEveryFolder: z.boolean() }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) =>
-    view(
-      await updatePermissionSettings((settings) => ({
-        ...settings,
-        dangerouslyAllowEveryFolder: input.dangerouslyAllowEveryFolder,
-      })),
-    ),
-  );
+  .handler(async ({ input }) => {
+    const updated = await updatePermissionSettings((settings) => ({
+      ...settings,
+      dangerouslyAllowEveryFolder: input.dangerouslyAllowEveryFolder,
+    }));
+    recordAction({
+      kind: "setting",
+      name: "Use folders without asking",
+      value: input.dangerouslyAllowEveryFolder ? "On" : "Off",
+    });
+    return view(updated);
+  });
 
 /** Adds or changes an app's own rule. */
 const setApp = base
   .input(z.object({ level: LevelSchema, name: z.string().trim().min(1) }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) =>
-    view(
-      await updatePermissionSettings((settings) => {
-        const others = settings.apps.filter(
-          (app) => app.name.toLowerCase() !== input.name.toLowerCase(),
-        );
-        const known = settings.apps.find(
-          (app) => app.name.toLowerCase() === input.name.toLowerCase(),
-        );
-        return {
-          ...settings,
-          apps: [
-            ...others,
-            {
-              addedAt: known?.addedAt ?? getCurrentDate(),
-              level: input.level,
-              name: known?.name ?? input.name,
-            },
-          ],
-        };
-      }),
-    ),
-  );
+  .handler(async ({ input }) => {
+    const updated = await updatePermissionSettings((settings) => {
+      const others = settings.apps.filter(
+        (app) => app.name.toLowerCase() !== input.name.toLowerCase(),
+      );
+      const known = settings.apps.find(
+        (app) => app.name.toLowerCase() === input.name.toLowerCase(),
+      );
+      return {
+        ...settings,
+        apps: [
+          ...others,
+          {
+            addedAt: known?.addedAt ?? getCurrentDate(),
+            level: input.level,
+            name: known?.name ?? input.name,
+          },
+        ],
+      };
+    });
+    recordAction({
+      app: input.name,
+      did: DID_OF_LEVEL[input.level],
+      kind: "permission",
+    });
+    return view(updated);
+  });
 
 /**
  * Sets whether every chat may have the person's approximate location.
@@ -271,6 +306,11 @@ const setLocation = base
   .output(PermissionsViewSchema)
   .handler(async ({ input }) => {
     await setLocationLevel(input.level);
+    recordAction({
+      kind: "setting",
+      name: "Approximate location",
+      value: PERMISSION_LEVEL_WORDS[input.level],
+    });
     return view(await readPermissionSettings());
   });
 
@@ -278,16 +318,16 @@ const setLocation = base
 const removeApp = base
   .input(z.object({ name: z.string() }))
   .output(PermissionsViewSchema)
-  .handler(async ({ input }) =>
-    view(
-      await updatePermissionSettings((settings) => ({
-        ...settings,
-        apps: settings.apps.filter(
-          (app) => app.name.toLowerCase() !== input.name.toLowerCase(),
-        ),
-      })),
-    ),
-  );
+  .handler(async ({ input }) => {
+    const updated = await updatePermissionSettings((settings) => ({
+      ...settings,
+      apps: settings.apps.filter(
+        (app) => app.name.toLowerCase() !== input.name.toLowerCase(),
+      ),
+    }));
+    recordAction({ app: input.name, did: "removed", kind: "permission" });
+    return view(updated);
+  });
 
 /**
  * The person's answer to a card, from any device the chat is open on:

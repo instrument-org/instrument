@@ -14,7 +14,7 @@ import { ChatWrites } from "../chat-writes";
 import { updatePermissionSettings } from "../permissions/rules";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { actionLog, actionsDir } from "./log";
-import { readActions, readActionsNewestFirst } from "./read";
+import { keepAnswersOf, readActions, readActionsNewestFirst } from "./read";
 
 const MIN = 60_000;
 const NOW = new Date(2026, 10, 5, 14, 30).getTime();
@@ -190,6 +190,67 @@ describe("the permissions the person answered", () => {
         "allowed Kitchen remodel quotes: Mail",
         "refused Kitchen remodel quotes: /Users/mac-user",
         "refused Kitchen remodel quotes: Music",
+      ]);
+    } finally {
+      await updatePermissionSettings((settings) => ({
+        ...settings,
+        chats: {},
+      }));
+      setWorkspaceConfig(original);
+    }
+  });
+});
+
+describe("the permissions the log keeps", () => {
+  it("keeps a chat's answer once its grant is gone, and lists an answer both keep once", async () => {
+    const original = getWorkspaceConfig();
+    const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
+    createMockChatConfig(kitchen);
+    try {
+      await ChatWrites.saveSession(
+        {
+          createdAt: new Date(0),
+          id: StoreId.newSessionId(),
+          title: "Kitchen remodel quotes",
+        },
+        kitchen,
+      );
+      await updatePermissionSettings((settings) => ({
+        ...settings,
+        chats: {
+          [kitchen]: {
+            appGrants: [],
+            denials: [],
+            grants: [
+              {
+                grantedAt: new Date(NOW - 6 * MIN),
+                path: AbsolutePathSchema.parse("/Users/mac-user/Downloads"),
+                source: "card",
+              },
+            ],
+          },
+        },
+      }));
+      const answers = async () =>
+        (await readActions({ since: NOW - 10 * MIN, until: NOW })).map(
+          (action) =>
+            action.kind === "permission"
+              ? `${action.did} ${action.title ?? ""}: ${action.path ?? ""}`
+              : action.kind,
+        );
+
+      // What a trash or a reset does before the chat's rules go.
+      await keepAnswersOf([kitchen]);
+      expect(await answers()).toEqual([
+        "allowed Kitchen remodel quotes: /Users/mac-user/Downloads",
+      ]);
+
+      await updatePermissionSettings((settings) => ({
+        ...settings,
+        chats: {},
+      }));
+      expect(await answers()).toEqual([
+        "allowed Kitchen remodel quotes: /Users/mac-user/Downloads",
       ]);
     } finally {
       await updatePermissionSettings((settings) => ({

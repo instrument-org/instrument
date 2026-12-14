@@ -67,7 +67,7 @@ describe("actionsOfCall", () => {
       [
         {
           kind: "setting",
-          name: "Share what you do in the app with chats",
+          name: "Share recent activity with chats",
           value: "Off",
         },
       ],
@@ -83,7 +83,7 @@ describe("actionsOfCall", () => {
         {
           kind: "setting",
           name: "Default model",
-          value: "anthropic/claude-sonnet-5",
+          value: "anthropic/claude-sonnet-5 via Anthropic",
         },
       ],
     ],
@@ -93,6 +93,19 @@ describe("actionsOfCall", () => {
       { changed: false },
       [],
     ],
+    [
+      "auth.signInSocial",
+      undefined,
+      "on-web",
+      [{ did: "signed in", kind: "account", name: "Instrument" }],
+    ],
+    [
+      "grokAccount.signIn",
+      {},
+      { error: "denied", outcome: "failed" },
+      [{ did: "sign-in failed", kind: "account", name: "Grok" }],
+    ],
+    ["chatgptAccount.signIn", {}, { outcome: "canceled" }, []],
     [
       "preferences.setReleaseChannel",
       {},

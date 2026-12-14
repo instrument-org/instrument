@@ -7,6 +7,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { type AbsolutePath } from "../schemas/paths";
 import { type WorkspaceConfig } from "../types";
 import { absolutePathJoin } from "./absolute-path-join";
+import { keepAnswersOf } from "./actions/read";
 import { killChatBackgroundProcesses } from "./background-processes";
 import { TypedError } from "./errors";
 import { pathExists } from "./path-exists";
@@ -145,6 +146,12 @@ export async function trashChat({
             workspaceConfig.captureException(error);
           });
         }
+
+        // What it was allowed and refused is let go with it below; the
+        // answers go into the action log first, read while its title is.
+        await keepAnswersOf([chatId]).catch((error: unknown) => {
+          workspaceConfig.captureException(error);
+        });
 
         // Its records let go once every session of it has stopped, and take
         // nothing more until the index has forgotten the chat: an append

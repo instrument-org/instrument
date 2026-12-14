@@ -130,6 +130,40 @@ describe("actionsNoteRows", () => {
     ]);
   });
 
+  it("leaves out what the app changed on its own, and reads a rule for every chat as a setting", () => {
+    expect(
+      actionsNoteRows(
+        [
+          at(4, {
+            by: "app",
+            did: "signed out",
+            kind: "account",
+            name: "Instrument",
+          }),
+          at(3, {
+            by: "app",
+            kind: "setting",
+            name: "Default model",
+            value: "openai/gpt-6 via ChatGPT",
+          }),
+          at(2, {
+            did: "allowed",
+            kind: "permission",
+            path: "/Users/mac-user/Documents",
+          }),
+          at(1, {
+            did: "archived",
+            id: "kitchen",
+            kind: "change",
+            name: "Kitchen remodel quotes",
+            thing: "chat",
+          }),
+        ],
+        { chatId, sentAt: SENT },
+      ).map((row) => row.kind),
+    ).toEqual(["setting", "change-chat"]);
+  });
+
   it("names each app of a run of app rows once", () => {
     expect(
       actionsNoteRows(

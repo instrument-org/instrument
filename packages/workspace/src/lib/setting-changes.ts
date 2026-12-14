@@ -53,23 +53,32 @@ export function appSettings(): AppSettings {
  */
 export async function undoSettingChanges(
   changes: readonly SettingChange[],
-): Promise<{ skipped: number; undone: number }> {
+): Promise<{
+  skipped: number;
+  undone: number;
+  /** The changes taken back, each now at its value from before. */
+  undoneChanges: SettingChange[];
+}> {
   const settings = appSettings();
   const now = new Map(
     (await settings.list()).map((each) => [each.id, each.value.value]),
   );
-  let undone = 0;
+  const undoneChanges: SettingChange[] = [];
   for (const change of changes) {
     if (now.get(change.id) !== change.after.value) {
       continue;
     }
     try {
       await settings.set(change.id, change.before.value);
-      undone += 1;
+      undoneChanges.push(change);
     } catch {
       // A value that is gone, such as a microphone since unplugged. Not
       // captured: the error names the computer's microphones.
     }
   }
-  return { skipped: changes.length - undone, undone };
+  return {
+    skipped: changes.length - undoneChanges.length,
+    undone: undoneChanges.length,
+    undoneChanges,
+  };
 }

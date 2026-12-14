@@ -1731,6 +1731,11 @@ const remove = base
     await removeApp(input.slug);
     await removeLocalServer(input.slug);
     await appChanged(input.slug);
+    recordPersonAction({
+      did: "removed",
+      kind: "app",
+      name: loaded.isOk() ? loaded.value.name : input.slug,
+    });
     if (entry !== undefined) {
       forgetConnectBannerHosts(
         connectBannerHostsOffering({ entry, hosts: readConnectBannerHosts() }),

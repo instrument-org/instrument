@@ -198,7 +198,7 @@ describe("timelineOf", () => {
     expect(waitingOn).toEqual([]);
   });
 
-  it("leaves out where the log stopped writing and visits to the app's own screens", () => {
+  it("lists where the log stopped writing and leaves out visits to the app's own screens", () => {
     const { entries } = timelineOf({
       actions: done([
         {
@@ -216,7 +216,9 @@ describe("timelineOf", () => {
       requests: done([]),
       view: "all",
     });
-    expect(entries).toEqual([]);
+    expect(
+      entries.map((entry) => entry.kind === "action" && entry.action.kind),
+    ).toEqual(["capped"]);
   });
 });
 

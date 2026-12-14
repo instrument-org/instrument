@@ -7,8 +7,10 @@ import {
   type NewJournalEntry,
   trashedNotBack,
   undoEntry,
+  undoneActions,
   UndoRefusedError,
 } from "@/electron-main/lib/file-journal";
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { isFromInternet } from "@/electron-main/lib/download-mark";
 import {
@@ -952,6 +954,9 @@ const undo = base
         fileJournal.remove(entry.id);
         if (undone.already && input?.journalId === undefined) {
           continue;
+        }
+        for (const action of undoneActions(entry)) {
+          recordPersonAction(action);
         }
         if (entry.kind === "rename") {
           followMove(entry.to, entry.from);

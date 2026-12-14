@@ -29,10 +29,10 @@ export type ActivityRequest =
 export type PersonAction = RPCOutput["actions"]["list"]["actions"][number];
 
 /**
- * An action a row can say. A `capped` line says where the log stopped
- * writing, which is not something the person did.
+ * An action a row can say: anything the person did, and a `capped` line,
+ * which says where the log stopped writing so a gap reads as one.
  */
-export type ShownAction = Exclude<PersonAction, { kind: "capped" }>;
+export type ShownAction = PersonAction;
 
 /** An action History lists (`isListedAction`). */
 export type ListedAction = Exclude<ShownAction, { kind: "screen" }>;
@@ -315,24 +315,46 @@ export function actionText(action: ShownAction, words: Words): RowText {
       };
     }
     case "app": {
+      return { context: APP_CONTEXT[action.did], title: action.name };
+    }
+    case "account": {
       return {
-        context:
-          action.did === "signed in"
-            ? "Signed in"
-            : action.did === "disconnected"
-              ? "Disconnected"
-              : "Couldn’t sign in",
-        title: action.name,
+        context: `${ACCOUNT_CONTEXT[action.did]}${action.by === "app" ? ` by ${APP_NAME}` : ""}`,
+        title: `${action.name} account`,
       };
+    }
+    case "put-back": {
+      return {
+        context: `Put back from the ${words.trash}`,
+        title: namesOf(action.paths),
+      };
+    }
+    case "change": {
+      return {
+        context: changeContext(action, words),
+        title: action.thing === "folder" ? nameOf(action.name) : action.name,
+      };
+    }
+    case "capped": {
+      return action.of === "day"
+        ? { context: "Not recorded", title: "The rest of the day" }
+        : {
+            context: "Not recorded",
+            title: `${action.dropped} more ${action.dropped === 1 ? "action" : "actions"}`,
+          };
     }
     case "update": {
       return { context: "Updated", title: `${APP_NAME} ${action.to}` };
     }
     case "permission": {
       return {
-        context: `${action.did === "allowed" ? "Allowed" : "Didn’t allow"} ${action.title} to use it`,
+        context: permissionContext(action),
         title:
-          action.path === undefined ? (action.app ?? "") : nameOf(action.path),
+          action.did === "reset"
+            ? "Permissions"
+            : action.path === undefined
+              ? (action.app ?? "")
+              : nameOf(action.path),
       };
     }
     case "error": {
@@ -345,7 +367,116 @@ export function actionText(action: ShownAction, words: Words): RowText {
       return { context: "", title: action.name };
     }
     case "setting": {
-      return { context: `Changed to ${action.value}`, title: action.name };
+      return {
+        context:
+          action.by === "app"
+            ? `Changed by ${APP_NAME} to ${action.value}`
+            : `Changed to ${action.value}`,
+        title: action.name,
+      };
+    }
+  }
+}
+
+const APP_CONTEXT = {
+  disconnected: "Disconnected",
+  removed: "Removed",
+  "sign-in failed": "Couldn’t sign in",
+  "signed in": "Signed in",
+} as const satisfies Record<
+  Extract<ShownAction, { kind: "app" }>["did"],
+  string
+>;
+
+const ACCOUNT_CONTEXT = {
+  added: "API key added",
+  removed: "Removed",
+  "sign-in failed": "Couldn’t sign in",
+  "signed in": "Signed in",
+  "signed out": "Signed out",
+  "turned off": "Turned off",
+  "turned on": "Turned on",
+} as const satisfies Record<
+  Extract<ShownAction, { kind: "account" }>["did"],
+  string
+>;
+
+/** What a permission row says was done: a chat's answer, or a rule every chat meets. */
+function permissionContext(
+  action: Extract<ShownAction, { kind: "permission" }>,
+) {
+  if (action.id !== undefined) {
+    return `${action.did === "allowed" ? "Allowed" : "Didn’t allow"} ${action.title ?? "a chat"} to use it`;
+  }
+  switch (action.did) {
+    case "allowed": {
+      return "Allowed in every chat";
+    }
+    case "ask first": {
+      return "Ask first in every chat";
+    }
+    case "refused": {
+      return "Not allowed in any chat";
+    }
+    case "removed": {
+      return "Rule removed";
+    }
+    case "reset": {
+      return "Reset";
+    }
+  }
+}
+
+const THING_WORDS = {
+  bookmarks: "Bookmarks",
+  "browsing data": "Browsing data",
+  chat: "Chat",
+  extension: "Extension",
+  folder: "Folder",
+  memory: "Memory",
+  project: "Project",
+  workspace: "Workspace",
+} as const satisfies Record<
+  Extract<ShownAction, { kind: "change" }>["thing"],
+  string
+>;
+
+/** What a row of a change to one of the app's own things says was done: `Chat archived`. */
+function changeContext(
+  action: Extract<ShownAction, { kind: "change" }>,
+  words: Words,
+): string {
+  const thing = THING_WORDS[action.thing];
+  switch (action.did) {
+    case "trashed": {
+      return `${thing} moved to the ${words.trash}`;
+    }
+    case "moved": {
+      return action.to === undefined
+        ? `${thing} taken out of its project`
+        : `${thing} moved to ${action.to}`;
+    }
+    case "model changed": {
+      return `${thing} model changed to ${action.to ?? "another"}`;
+    }
+    case "renamed": {
+      return action.from === undefined
+        ? `${thing} renamed`
+        : `${thing} renamed from ${action.from}`;
+    }
+    case "cleared": {
+      return action.to === undefined ? "Cleared" : `Cleared · ${action.to}`;
+    }
+    case "undone": {
+      return `${thing} changes undone`;
+    }
+    case "removed": {
+      return action.thing === "project" || action.thing === "workspace"
+        ? `${thing} deleted`
+        : `${thing} removed`;
+    }
+    default: {
+      return `${thing} ${action.did}`;
     }
   }
 }
@@ -451,7 +582,15 @@ function actionHaystack(action: ListedAction, words: Words): string[] {
       break;
     }
     case "permission": {
-      found.push(action.path ?? "", action.title);
+      found.push(action.path ?? "", action.title ?? "");
+      break;
+    }
+    case "put-back": {
+      found.push(...action.paths);
+      break;
+    }
+    case "change": {
+      found.push(action.from ?? "", action.to ?? "");
       break;
     }
     default: {
@@ -547,9 +686,13 @@ export function moreFromOf(
       const folder = folderOf(action.to);
       return { label: nameOf(folder), q: folder };
     }
-    case "chat":
-    case "permission": {
+    case "chat": {
       return { label: action.title, q: action.title };
+    }
+    case "permission": {
+      return action.title === undefined
+        ? undefined
+        : { label: action.title, q: action.title };
     }
     default: {
       return undefined;
@@ -593,11 +736,37 @@ export function placeOf(action: ListedAction): OpenTarget | undefined {
       };
     }
     case "chat":
-    case "permission": {
+    case "permission":
+    case "change": {
+      if (action.kind === "permission" && action.id === undefined) {
+        return {
+          href: pathOf(LINK_ADDRESSES.setting, {
+            name: action.did === "reset" ? "Reset permissions" : "Permissions",
+          }),
+          kind: "screen",
+        };
+      }
       const id = ChatIdSchema.safeParse(action.id);
       return id.success
         ? { href: chatHref(id.data), kind: "screen" }
         : undefined;
+    }
+    case "account": {
+      return {
+        href: pathOf(LINK_ADDRESSES.setting, {
+          name: `${action.name} account`,
+        }),
+        kind: "screen",
+      };
+    }
+    case "put-back": {
+      const first = action.paths[0];
+      return first === undefined
+        ? undefined
+        : {
+            href: folderHref(folderOf(first), { select: nameOf(first) }),
+            kind: "screen",
+          };
     }
     case "page": {
       return isWebPage(action.url)
@@ -617,7 +786,8 @@ export function placeOf(action: ListedAction): OpenTarget | undefined {
       return { href: SCREEN_ROUTES.whatsNew, kind: "screen" };
     }
     case "error":
-    case "trash": {
+    case "trash":
+    case "capped": {
       return undefined;
     }
   }

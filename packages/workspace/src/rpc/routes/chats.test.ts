@@ -24,6 +24,8 @@ import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { type WorkspaceRPCContext } from "../base";
 import { chats } from "./chats";
+import { readActions } from "../../lib/actions/read";
+import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { ChatIdSchema } from "../../schemas/chat-id";
 
 // A chat, and a record that is not one. The chat is a folder under a
@@ -227,6 +229,41 @@ describe("chats.live.info", () => {
     expect(title(await live.next())).toBe("Lisbon trip");
     controller.abort();
     await live.return?.(undefined).catch(() => undefined);
+  });
+});
+
+describe("chats.rename", () => {
+  it("keeps the rename in History, under the new title with the old one beside it, and only once", async () => {
+    forgetRecordedActions();
+    const context: WorkspaceRPCContext = {
+      workspaceConfig: getWorkspaceConfig(),
+      workspaceRef: undefined as never,
+    };
+    const start = Date.now();
+    await renameChat(chatId, "Pantry restock");
+    await call(
+      chats.rename,
+      { id: chatId, title: "Garden plans" },
+      { context },
+    );
+    await call(
+      chats.rename,
+      { id: chatId, title: "Garden plans" },
+      { context },
+    );
+    expect(
+      (await readActions({ since: start - 1000 })).filter(
+        (action) => action.kind === "change",
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        did: "renamed",
+        from: "Pantry restock",
+        id: chatId,
+        name: "Garden plans",
+        thing: "chat",
+      }),
+    ]);
   });
 });
 

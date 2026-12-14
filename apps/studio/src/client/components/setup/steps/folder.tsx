@@ -113,11 +113,10 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
    */
   const choose = async (startingAt: string) => {
     setBusy(true);
-    try {
-      await pick.choose(startingAt);
-    } finally {
-      setBusy(false);
-    }
+    await pick.choose(startingAt).catch((error: unknown) => {
+      toast.error(`${APP_NAME} couldn’t check that folder`, { cause: error });
+    });
+    setBusy(false);
   };
 
   const { data: iCloud, refetch: refetchICloud } = useQuery(

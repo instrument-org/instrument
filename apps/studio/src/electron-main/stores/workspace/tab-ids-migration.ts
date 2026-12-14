@@ -51,13 +51,16 @@ function movedVisit(visit: unknown): unknown {
   return { ...rest, visitId: id };
 }
 
-/** A group's name, a page's group named for its tab's new id. */
-function movedGroupName(group: string, newIds: ReadonlyMap<string, string>) {
+/**
+ * A group's name, a page's group named for its tab's new id. `owners` gives
+ * the tab's new id for a group named for one of its visits.
+ */
+function movedGroupName(group: string, owners: ReadonlyMap<string, string>) {
   if (!group.startsWith(HOST_GROUP_PREFIX)) {
     return group;
   }
   const owner = group.slice(HOST_GROUP_PREFIX.length);
-  return HOST_GROUP_PREFIX + (newIds.get(owner) ?? owner);
+  return HOST_GROUP_PREFIX + (owners.get(owner) ?? owner);
 }
 
 /**
@@ -68,6 +71,7 @@ function movedTab(
   tab: unknown,
   newIds: ReadonlyMap<string, string>,
   renames: ReadonlyMap<string, string> = newIds,
+  owners: ReadonlyMap<string, string> = newIds,
 ): unknown {
   if (!isObject(tab) || typeof tab.id !== "string") {
     return tab;
@@ -77,7 +81,7 @@ function movedTab(
   return {
     ...rest,
     ...(typeof rest.group === "string"
-      ? { group: movedGroupName(rest.group, newIds) }
+      ? { group: movedGroupName(rest.group, owners) }
       : {}),
     id: tabId,
     ...(tabId === id ? {} : { visitId: id }),
@@ -109,17 +113,14 @@ function tabsOfMember(member: unknown): unknown[] {
     : [];
 }
 
-/**
- * The id each tab in a kept file had, to the one it has now, for those whose
- * id changes: the tabs of its groups' members and of its closed lists.
- */
-export function newTabIdsIn(keys: Json): Map<string, string> {
+/** The tabs a kept file has: its groups' members' and its closed lists'. */
+function keptTabsIn(keys: Json): unknown[] {
   const strip = keys[MOVED_KEYS.strip[0]];
   const closed = [
     keys[MOVED_KEYS.closesWaiting[0]],
     isObject(strip) ? strip.recentlyClosed : undefined,
   ].flatMap((entries) => listOf(entries));
-  const tabs = [
+  return [
     ...Object.entries(keys).flatMap(([key, value]) =>
       key.startsWith(GROUP_PREFIXES[0]) ? tabsOfMember(value) : [],
     ),
@@ -127,8 +128,15 @@ export function newTabIdsIn(keys: Json): Map<string, string> {
       isObject(entry) ? [entry.groupTab, ...listOf(entry.groupTabs)] : [],
     ),
   ];
+}
+
+/**
+ * The id each tab in a kept file had, to the one it has now, for those whose
+ * id changes (`keptTabsIn`).
+ */
+export function newTabIdsIn(keys: Json): Map<string, string> {
   return new Map(
-    tabs.flatMap((tab) =>
+    keptTabsIn(keys).flatMap((tab) =>
       isObject(tab) &&
       typeof tab.id === "string" &&
       typeof tab.agentId === "string" &&
@@ -140,6 +148,28 @@ export function newTabIdsIn(keys: Json): Map<string, string> {
 }
 
 /**
+ * The id each visit behind or ahead of a tab in a kept file had, to the id
+ * the tab has now. An earlier build kept the page a file draws in a group
+ * named for the file screen's id, and left it there as the tab stepped away
+ * from the file; the tab has that page now.
+ */
+export function visitOwnersIn(keys: Json): Map<string, string> {
+  return new Map(
+    keptTabsIn(keys).flatMap((tab) => {
+      if (!isObject(tab) || typeof tab.id !== "string") {
+        return [];
+      }
+      const owner = typeof tab.agentId === "string" ? tab.agentId : tab.id;
+      return [...listOf(tab.past), ...listOf(tab.future)].flatMap((visit) =>
+        isObject(visit) && typeof visit.id === "string"
+          ? [[visit.id, owner] as const]
+          : [],
+      );
+    }),
+  );
+}
+
+/**
  * A tab group's member, its tabs moved and the tabs it names by id named by
  * their new ones, which `renames` gives.
  */
@@ -147,6 +177,7 @@ function movedGroupMember(
   member: unknown,
   newIds: ReadonlyMap<string, string>,
   renames: ReadonlyMap<string, string>,
+  owners: ReadonlyMap<string, string>,
 ): unknown {
   if (!isObject(member) || !Array.isArray(member.sides)) {
     return member;
@@ -167,7 +198,7 @@ function movedGroupMember(
       return {
         ...kept,
         tabs: (kept.tabs as unknown[]).map((tab) =>
-          movedTab(tab, newIds, renames),
+          movedTab(tab, newIds, renames, owners),
         ),
         ...(kept.up === undefined ? {} : { up: renamed(kept.up) }),
       };
@@ -179,6 +210,7 @@ function movedGroupMember(
 function movedClosedEntries(
   entries: unknown,
   newIds: ReadonlyMap<string, string>,
+  owners: ReadonlyMap<string, string>,
 ): unknown {
   if (!Array.isArray(entries)) {
     return entries;
@@ -189,11 +221,11 @@ function movedClosedEntries(
           ...entry,
           ...(entry.groupTab === undefined
             ? {}
-            : { groupTab: movedTab(entry.groupTab, newIds) }),
+            : { groupTab: movedTab(entry.groupTab, newIds, newIds, owners) }),
           ...(Array.isArray(entry.groupTabs)
             ? {
                 groupTabs: entry.groupTabs.map((tab: unknown) =>
-                  movedTab(tab, newIds),
+                  movedTab(tab, newIds, newIds, owners),
                 ),
               }
             : {}),
@@ -216,30 +248,49 @@ function hasMovedKeys(keys: Json): boolean {
  * each under its new key: none for a file that has any of the new keys
  * already, which has moved, or that kept no tabs. `newIds` is every kept
  * file's (`newTabIdsIn`), since a file tab's page can be kept in another
- * file than the tab. Deterministic, and nothing for a second run.
+ * file than the tab, and so is `visitOwners` (`visitOwnersIn`). Where a tab
+ * kept pages for more than one of its files, the one for the file it shows
+ * stays. Deterministic, and nothing for a second run.
  */
 export function movedTabKeys(
   keys: Json,
   newIds: ReadonlyMap<string, string> = newTabIdsIn(keys),
+  visitOwners: ReadonlyMap<string, string> = visitOwnersIn(keys),
 ): Json {
   if (hasMovedKeys(keys)) {
     return {};
   }
+  const owners = new Map([...visitOwners, ...newIds]);
   const moved: Json = {};
+  // The page groups named for a visit the tab does not show, for each one's
+  // new key, which a page group named for what the tab shows takes over.
+  const ofVisits = new Set<string>();
   for (const [key, value] of Object.entries(keys)) {
     if (key.startsWith(GROUP_PREFIXES[0])) {
       const before = key.slice(GROUP_PREFIXES[0].length);
-      const group = movedGroupName(before, newIds);
-      moved[GROUP_PREFIXES[1] + group] = movedGroupMember(
+      const group = movedGroupName(before, owners);
+      const movedKey = GROUP_PREFIXES[1] + group;
+      const isOfVisit =
+        group !== before && !newIds.has(before.slice(HOST_GROUP_PREFIX.length));
+      if (movedKey in moved && (isOfVisit || !ofVisits.has(movedKey))) {
+        continue;
+      }
+      if (isOfVisit) {
+        ofVisits.add(movedKey);
+      } else {
+        ofVisits.delete(movedKey);
+      }
+      moved[movedKey] = movedGroupMember(
         value,
         newIds,
         group === before ? newIds : hostedRenames(before, group),
+        owners,
       );
     }
   }
   const [closesBefore, closesNow] = MOVED_KEYS.closesWaiting;
   if (keys[closesBefore] !== undefined) {
-    moved[closesNow] = movedClosedEntries(keys[closesBefore], newIds);
+    moved[closesNow] = movedClosedEntries(keys[closesBefore], newIds, owners);
   }
   const [listBefore, listNow] = MOVED_KEYS.groupList;
   if (keys[listBefore] !== undefined) {
@@ -251,7 +302,11 @@ export function movedTabKeys(
     moved[stripNow] = isObject(strip)
       ? {
           ...strip,
-          recentlyClosed: movedClosedEntries(strip.recentlyClosed, newIds),
+          recentlyClosed: movedClosedEntries(
+            strip.recentlyClosed,
+            newIds,
+            owners,
+          ),
         }
       : strip;
   }

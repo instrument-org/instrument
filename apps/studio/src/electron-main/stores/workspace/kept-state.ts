@@ -58,7 +58,7 @@ import { z } from "zod";
 
 import { logger } from "../../lib/electron-logger";
 import { type ClosedEntry, closedListOf } from "./closed-list";
-import { movedTabKeys, newTabIdsIn } from "./tab-ids-migration";
+import { movedTabKeys, newTabIdsIn, visitOwnersIn } from "./tab-ids-migration";
 
 /** The key the closes no window lists are kept under, in `layout`, until the next window to open takes them onto its closed list. */
 const CLOSES_WAITING_KEY = "closes-waiting.v2";
@@ -822,10 +822,13 @@ function keptTabMoves(store: ReturnType<typeof createKeptStateStore>) {
     }),
   ];
   const newIds = new Map(kept.flatMap(({ keys }) => [...newTabIdsIn(keys)]));
+  const visitOwners = new Map(
+    kept.flatMap(({ keys }) => [...visitOwnersIn(keys)]),
+  );
   return kept.map(
     ({ file, keys, store: own }): Kept => ({
       file,
-      keys: movedTabKeys(keys, newIds),
+      keys: movedTabKeys(keys, newIds, visitOwners),
       store: own,
     }),
   );

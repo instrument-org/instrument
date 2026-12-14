@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { movedTabKeys, newTabIdsIn } from "./tab-ids-migration";
+import { movedTabKeys, newTabIdsIn, visitOwnersIn } from "./tab-ids-migration";
 
 /**
  * A group as an earlier build kept it: a page an agent opened that became
@@ -153,6 +153,119 @@ describe("moving the kept tabs to their own ids", () => {
         ],
       },
     });
+  });
+
+  // A file tab stepped back to the page it was: the file is a visit ahead,
+  // its page still kept in the group named for the file screen.
+  it("gives the page of a file a step ahead to the tab", () => {
+    const groups = {
+      "tab-groups.v3/group_a": {
+        focused: 0,
+        sides: [
+          {
+            tabs: [
+              {
+                future: [
+                  {
+                    href: "/files?file=%2Freport.html",
+                    id: "tab_file",
+                    kind: "screen",
+                  },
+                ],
+                id: "tab_page",
+                kind: "page",
+                openedAt: 1,
+                url: "https://a.example",
+              },
+            ],
+            up: "tab_page",
+          },
+        ],
+      },
+    };
+    const window = {
+      "tab-groups.v3/page:tab_file": {
+        focused: 0,
+        sides: [
+          {
+            tabs: [{ id: "tab_page", kind: "page", openedAt: 2 }],
+            up: "tab_page",
+          },
+        ],
+      },
+    };
+    const visitOwners = new Map([
+      ...visitOwnersIn(groups),
+      ...visitOwnersIn(window),
+    ]);
+    expect(movedTabKeys(window, new Map(), visitOwners)).toEqual({
+      "tab-groups.v4/page:tab_page": {
+        focused: 0,
+        sides: [
+          {
+            tabs: [
+              {
+                id: "tab_file",
+                kind: "page",
+                openedAt: 2,
+                visitId: "tab_page",
+              },
+            ],
+            up: "tab_file",
+          },
+        ],
+      },
+    });
+  });
+
+  // An earlier build could keep a page for the file a tab shows and one for
+  // a file a step back; the tab has one now, the one it shows.
+  it("keeps the page of the file a tab shows over one a step back", () => {
+    const groups = {
+      "tab-groups.v3/group_a": {
+        focused: 0,
+        sides: [
+          {
+            tabs: [
+              {
+                href: "/files?file=%2Fb.html",
+                id: "tab_b",
+                kind: "screen",
+                past: [
+                  {
+                    href: "/files?file=%2Fa.html",
+                    id: "tab_a",
+                    kind: "screen",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const pageOf = (id: string) => ({
+      focused: 0,
+      sides: [{ tabs: [{ id, kind: "page", openedAt: 2 }] }],
+    });
+    const window = {
+      "tab-groups.v3/page:tab_a": pageOf("page_a"),
+      "tab-groups.v3/page:tab_b": pageOf("page_b"),
+    };
+    const visitOwners = visitOwnersIn(groups);
+    expect(movedTabKeys(window, new Map(), visitOwners)).toEqual({
+      "tab-groups.v4/page:tab_b": pageOf("page_b"),
+    });
+    expect(
+      movedTabKeys(
+        {
+          "tab-groups.v3/page:tab_b": pageOf("page_b"),
+          "tab-groups.v3/page:tab_a": pageOf("page_a"),
+        },
+        new Map(),
+        visitOwners,
+      ),
+    ).toEqual({ "tab-groups.v4/page:tab_b": pageOf("page_b") });
   });
 
   it("moves a file once: one with any of the new keys has moved", () => {

@@ -7,7 +7,7 @@ const GROUPS = [
   { name: "Set up my apps", when: "toSetUp", words: "" },
   { name: "Tour", words: "" },
   { name: "Page", words: "" },
-  { name: "Recap", when: "scheduledChats", words: "" },
+  { name: "Watch", when: "scheduledChats", words: "" },
 ] as const;
 
 const namesFor = (toSetUp: string[], scheduledChats = false) =>
@@ -25,7 +25,7 @@ describe("Getting started's groups for the picks", () => {
   });
 
   it("adds the scheduled group while scheduled chats are on", () => {
-    expect(namesFor([], true)).toEqual(["Tour", "Page", "Recap"]);
+    expect(namesFor([], true)).toEqual(["Tour", "Page", "Watch"]);
   });
 
   it("makes every group the content has at once", () => {

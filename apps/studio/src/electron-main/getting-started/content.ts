@@ -52,10 +52,10 @@ export const GETTING_STARTED = {
         "Tidy my Downloads folder, and tell me about the oldest thing in there I forgot about.",
     },
     {
-      name: "Recap my week",
+      name: "Watch a web page",
       when: "scheduledChats",
       words:
-        "Every Friday at 4 PM, make me a page of the files I made or changed that week, grouped by project, with a line on what each one is. Make this week’s now.",
+        "Every morning at 9 AM, check a web page for me and tell me only when something I care about changes on it. First ask me which page and what to look for.",
     },
   ],
   /** A Phosphor icon from the projects' set (`project-marks.ts`). */

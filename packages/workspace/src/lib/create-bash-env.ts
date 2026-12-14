@@ -72,6 +72,11 @@ import { ACTIVITY_COMMAND } from "../model-text/commands/activity-command";
 import { createDuCommand } from "./shell-commands/du";
 import { createFfmpegCommand, FFMPEG_COMMAND } from "./shell-commands/ffmpeg";
 import {
+  createSevenZipCommand,
+  SEVEN_ZIP_ALIASES,
+  SEVEN_ZIP_COMMAND,
+} from "./shell-commands/seven-zip";
+import {
   createOfficeCommand,
   createSofficeCommand,
 } from "./shell-commands/office";
@@ -166,6 +171,7 @@ import { createPathProgramResolver } from "./shell-commands/path-program";
 import { createWhichCommand } from "./shell-commands/which";
 import { agentBrowserPath } from "./agent-browser";
 import { FFMPEG_PATH, FFPROBE_PATH } from "./ffmpeg";
+import { SEVEN_ZIP_PATH } from "./seven-zip";
 import { gitBinaryPath } from "./git";
 import { RG_DISK_PATH } from "./ripgrep";
 import { filesFolderPath } from "./chat/output-folder";
@@ -520,6 +526,23 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
     name: FFPROBE_COMMAND.name,
   },
   {
+    description: SEVEN_ZIP_COMMAND.description,
+    factory: ({ chatId }) =>
+      createSevenZipCommand(chatId, SEVEN_ZIP_COMMAND.name),
+    listInDescription: true,
+    name: SEVEN_ZIP_COMMAND.name,
+  },
+  // The names 7-Zip's own programs go by; omitted from the description, as
+  // `python3` is.
+  ...SEVEN_ZIP_ALIASES.map(
+    (name): CustomCommandDef => ({
+      description: SEVEN_ZIP_COMMAND.description,
+      factory: ({ chatId }) => createSevenZipCommand(chatId, name),
+      listInDescription: false,
+      name,
+    }),
+  ),
+  {
     description: GIT_COMMAND.description,
     factory: createGitCommand,
     listInDescription: true,
@@ -664,6 +687,12 @@ const COMMAND_PROGRAMS: Record<string, (chatId: ChatId) => string | undefined> =
     [PYTHON3_COMMAND.name]: pythonProgram,
     [RG_COMMAND.name]: () => RG_DISK_PATH,
     [SOFFICE_COMMAND.name]: () => downloadedOffice()?.soffice,
+    ...Object.fromEntries(
+      [SEVEN_ZIP_COMMAND.name, ...SEVEN_ZIP_ALIASES].map((name) => [
+        name,
+        () => SEVEN_ZIP_PATH,
+      ]),
+    ),
     [UV_COMMAND.name]: () => getUvBinPath(),
   };
 

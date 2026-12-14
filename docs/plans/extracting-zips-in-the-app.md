@@ -1,6 +1,6 @@
 # Extracting zips in the app
 
-Status: open. Accepted: extraction runs in the app with a bundled 7-Zip, the one extractor on all three platforms, and the agent's shell has it as `7z`. Built (`extract-archive.ts`, `use-zip-extractions.ts`, the archive viewer's Extract, `download-7zip.ts`), checked on macOS. Left: the agent's `7z` command, checking extraction on the Windows and Linux test hosts, and a signed Windows build's `7z.exe` and `7z.dll`.
+Status: open. Accepted: extraction runs in the app with a bundled 7-Zip, the one extractor on all three platforms, and the agent's shell has it as `7z`. Built (`extract-archive.ts`, `use-zip-extractions.ts`, the archive viewer's Extract, `download-7zip.ts`, the agent's `7z` in `shell-commands/seven-zip.ts`), checked on macOS. Left: checking both on the Windows and Linux test hosts, and a signed Windows build's `7z.exe` and `7z.dll`.
 
 ## Problem
 
@@ -51,6 +51,10 @@ How it is run (`sevenZipArgs`):
 A zip whose names are in a Windows code page with no flag (an older File Explorer's) comes out with those bytes kept as private-use characters on macOS and Linux, where 7-Zip ignores `-mcp`; `ditto` read them as Mac Roman, no better.
 
 The renderer never inflates: zip.js there is slow on a large archive (`b1c65b391`). A process also cancels cleanly by being killed.
+
+### The agent's `7z`
+
+The agent's shell runs the same 7-Zip as `7z`, also by the names `7zz` and `7za`, launched as `ffmpeg` is (`execShim`, held by the same sandbox). It puts `-y` ahead of the agent's switches, and `-p` ahead of a command that reads an archive when the agent gave none, so no bash call waits at an overwrite or password prompt; a bare `-p` on a command that writes one would itself ask, so those keep the agent's switches alone.
 
 ### Where the result goes
 

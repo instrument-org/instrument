@@ -294,7 +294,8 @@ const config: Configuration = {
   generateUpdatesFilesForAllChannels: true,
   linux: {
     artifactName: "${productName}-${os}-${version}-${arch}.${ext}",
-    category: "Office",
+    // The desktop entry's Categories, so menus list the app under each.
+    category: "Office;Network;Utility;",
     executableName: previewPackageName ?? APP_EXECUTABLE,
     // What deb and rpm name as the package's maintainer, `Name <email>`.
     maintainer: `${APP_NAME} <${SUPPORT_EMAIL}>`,

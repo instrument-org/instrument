@@ -62,3 +62,27 @@ describe("the command key with Enter", () => {
     expect(onCommandEnter).not.toHaveBeenCalled();
   });
 });
+
+describe("Shift with the command key and Enter", () => {
+  it("does what the box was given for it, and nothing else", () => {
+    const onCommandEnter = vi.fn();
+    const onShiftCommandEnter = vi.fn();
+    const { dom, onSubmit } = renderEditor({
+      onCommandEnter,
+      onShiftCommandEnter,
+    });
+    fireEvent.keyDown(dom, { key: "Enter", shiftKey: true, ...withCommand() });
+    expect(onShiftCommandEnter).toHaveBeenCalledOnce();
+    expect(onCommandEnter).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("leaves the command key with Enter to its own", () => {
+    const onCommandEnter = vi.fn();
+    const onShiftCommandEnter = vi.fn();
+    const { dom } = renderEditor({ onCommandEnter, onShiftCommandEnter });
+    fireEvent.keyDown(dom, { key: "Enter", ...withCommand() });
+    expect(onCommandEnter).toHaveBeenCalledOnce();
+    expect(onShiftCommandEnter).not.toHaveBeenCalled();
+  });
+});

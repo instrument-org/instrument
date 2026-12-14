@@ -80,7 +80,7 @@ import {
   isBorrowedPath,
   splitTransferItems,
 } from "@/client/lib/transfer-items";
-import { cn, currentOs } from "@/client/lib/utils";
+import { cn, commandKeyHeld, currentOs } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type AIGatewayModelURI,
@@ -103,6 +103,7 @@ import { BugIcon } from "@phosphor-icons/react/Bug";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { ArrowUpIcon } from "@phosphor-icons/react/ArrowUp";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
@@ -313,6 +314,8 @@ interface PromptInputProps {
     folders?: { path: string }[];
     /** Sent with the command key: the agent stops the step it is on and reads this next. */
     interrupt?: boolean;
+    /** Sent with Shift and the command key: it waits for the agent to be done, and goes then. */
+    whenDone?: boolean;
     modelChoice: ModelChoice | undefined;
     modelURI: AIGatewayModelURI.Type;
     prompt: string;
@@ -333,8 +336,9 @@ interface PromptInputProps {
    */
   onCommandEnterWhenEmpty?: () => void;
   /**
-   * While the agent works, the command key with Enter sends at once: the
-   * agent stops the step it is on and reads the message next.
+   * While the agent works, the command key with Enter stops the step it is
+   * on and sends, so the agent reads the message next, and Shift with them
+   * sends the message once the agent is done.
    */
   canSendNow?: boolean;
   /** Whether the box has nothing in it, as it opens and each time that changes. */
@@ -344,6 +348,9 @@ interface PromptInputProps {
   /** Shows where a quote's words are, when its card is pressed. */
   onShowQuote?: (words: string) => void;
 }
+
+/** Shift with the command key and Return: sends once the agent is done. */
+const SEND_WHEN_DONE_KEYS = "CmdOrCtrl+Shift+Enter";
 
 /**
  * A file or folder in the box's row, growing in and shrinking away. On its way
@@ -1083,6 +1090,32 @@ export const PromptInput = ({
   };
 
   const goLabel = goSearches ? "Search" : onGo ? "Go" : "Send";
+  // Shift and the command key held while the agent works and the box has
+  // something: Return would wait for the agent rather than send, so Send
+  // wears a clock and a row under the box says so before it is pressed.
+  const sendsWhenDone = Boolean(canSendNow) && !onGo && !hasNothing;
+  const [isWhenDoneHeld, setWhenDoneHeld] = useState(false);
+  useEffect(() => {
+    if (!sendsWhenDone) {
+      setWhenDoneHeld(false);
+      return;
+    }
+    const noteKeys = (event: KeyboardEvent) => {
+      setWhenDoneHeld(event.shiftKey && commandKeyHeld(event));
+    };
+    const letGo = () => {
+      setWhenDoneHeld(false);
+    };
+    window.addEventListener("keydown", noteKeys, true);
+    window.addEventListener("keyup", noteKeys, true);
+    window.addEventListener("blur", letGo);
+    return () => {
+      window.removeEventListener("keydown", noteKeys, true);
+      window.removeEventListener("keyup", noteKeys, true);
+      window.removeEventListener("blur", letGo);
+    };
+  }, [sendsWhenDone]);
+  const showsWhenDone = sendsWhenDone && isWhenDoneHeld && isActiveTab;
   const hasSomethingToSend = Boolean(
     value.trim() || attachedItems.length > 0 || hasAttachmentsLead,
   );
@@ -1109,7 +1142,10 @@ export const PromptInput = ({
     return Boolean(canSubmit);
   };
 
-  const handleSubmit = (now: boolean) => {
+  /** How a send goes while the agent works; left out, as Return sends. */
+  type SendHow = "interrupt" | "whenDone" | undefined;
+
+  const handleSubmit = (how: SendHow) => {
     if (!validateSubmission() || !modelURI) {
       return;
     }
@@ -1140,7 +1176,8 @@ export const PromptInput = ({
         attachedFolders.length > 0
           ? attachedFolders.map((folder) => ({ path: folder.path }))
           : undefined,
-      ...(now && { interrupt: true }),
+      ...(how === "interrupt" && { interrupt: true }),
+      ...(how === "whenDone" && { whenDone: true }),
       modelChoice: readModelChoice.kept,
       modelURI,
       prompt,
@@ -1154,30 +1191,30 @@ export const PromptInput = ({
   // Enter pressed while recording waits for the words, then sends them with
   // whatever else is in the box. It goes on the render that has them, since
   // the send reads the draft as rendered.
-  const sendWhenLanded = useRef<{ now: boolean }>(undefined);
-  const submitLanded = useEffectEvent((now: boolean) => {
-    handleSubmit(now);
+  const sendWhenLanded = useRef<{ how: SendHow }>(undefined);
+  const submitLanded = useEffectEvent((how: SendHow) => {
+    handleSubmit(how);
   });
   useEffect(() => {
     const landed = sendWhenLanded.current;
     if (landed) {
       sendWhenLanded.current = undefined;
-      submitLanded(landed.now);
+      submitLanded(landed.how);
     }
   }, [value]);
   // The Send button and Enter alike. While recording, the words are
   // transcribed and appended first; while the mic opens or the words are on
   // their way, nothing goes, so a send never leaves them behind.
-  const send = (now = false) => {
+  const send = (how?: SendHow) => {
     switch (sendDuringDictation(dictation.phase)) {
       case "send": {
-        handleSubmit(now);
+        handleSubmit(how);
         break;
       }
       case "stop-then-send": {
         dictation.stop({
           onLanded: () => {
-            sendWhenLanded.current = { now };
+            sendWhenLanded.current = { how };
           },
         });
         break;
@@ -1548,6 +1585,11 @@ export const PromptInput = ({
                             <MagnifyingGlassIcon className="size-5" />
                           ) : onGo ? (
                             <ArrowRightIcon className="size-5" />
+                          ) : showsWhenDone ? (
+                            <ClockIcon
+                              aria-label="Sends when done"
+                              className="size-5"
+                            />
                           ) : (
                             <ArrowUpIcon className="size-5" />
                           )}
@@ -1562,7 +1604,9 @@ export const PromptInput = ({
                         <TooltipContent className="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-1">
                           {goLabel}
                           <ShortcutKeys accelerator="Enter" />
-                          Send now
+                          Send when done
+                          <ShortcutKeys accelerator={SEND_WHEN_DONE_KEYS} />
+                          Stop and send
                           <ShortcutKeys accelerator="CmdOrCtrl+Enter" />
                         </TooltipContent>
                       ) : (
@@ -1685,9 +1729,16 @@ export const PromptInput = ({
                 ? onCommandEnterWhenEmpty
                 : canSendNow
                   ? () => {
-                      send(true);
+                      send("interrupt");
                     }
                   : undefined
+            }
+            onShiftCommandEnter={
+              canSendNow && !hasNothing && !onGo
+                ? () => {
+                    send("whenDone");
+                  }
+                : undefined
             }
             onPaste={handlePaste}
             onShowQuote={onShowQuote}
@@ -1700,6 +1751,16 @@ export const PromptInput = ({
             skills={userInvocableSkills}
           />
         </ComposerFrame>
+        {showsWhenDone && (
+          <div
+            className="flex items-center gap-1.5 px-3 pt-2 text-xs text-muted-foreground"
+            data-slot="sends-when-done"
+          >
+            <ClockIcon className="size-3.5" />
+            <ShortcutKeys accelerator={SEND_WHEN_DONE_KEYS} isHeld />
+            sends this when Instrument is done
+          </div>
+        )}
       </FileDropRegion>
 
       <input

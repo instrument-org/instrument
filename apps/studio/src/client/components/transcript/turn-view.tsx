@@ -221,10 +221,21 @@ export const TurnView = memo(function TurnView({
             isWaiting={turn.queued || turn.inherited === true}
             opener={turn.opener}
           />
-          {/* One label under the last of the messages that wait. */}
+          {/* Sent with it as one turn, so neither can be edited alone. */}
+          {turn.alsoSent?.map((opener) => (
+            <OpenerView
+              chatId={chatId}
+              isQueued={false}
+              isWaiting
+              key={opener.message.id}
+              opener={opener}
+            />
+          ))}
+          {/* One label under the last of the messages that wait for the
+            agent's next step. */}
           {turn.queued && isLast && (
             <p className="pr-1 text-right text-xs text-muted-foreground select-none">
-              Queued
+              Delivered
             </p>
           )}
           {changes && <InstructionsChangesNote changes={changes} />}

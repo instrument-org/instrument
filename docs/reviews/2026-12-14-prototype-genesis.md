@@ -49,7 +49,7 @@ The app was built three times: the 1.x app (tasks), the 2.0 orchestrator prototy
 
 ### G. A draft's chosen project is a flag only this run knows
 
-- Status: open
+- Status: fixed
 - Where: [drafts.ts:488](/apps/studio/src/shared/drafts.ts#L488) (`projectSource`)
 - What: a vestige of project suggestions (removed `b354b0c2b`), never written to disk. Verified: a new chat left with only a picked project is kept, but after a relaunch the same draft is thrown away on close.
 

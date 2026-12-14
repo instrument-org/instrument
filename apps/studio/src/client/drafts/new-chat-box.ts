@@ -211,9 +211,7 @@ export const makeNewChatDraftAtom = atom(
     const draft: Draft = {
       createdAt: now,
       id: ulid(),
-      ...(filed === undefined
-        ? {}
-        : { projectId: filed, projectSource: "chosen" }),
+      ...(filed === undefined ? {} : { projectId: filed }),
       updatedAt: now,
       words,
     };

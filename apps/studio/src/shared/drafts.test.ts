@@ -226,18 +226,14 @@ describe("a chat's replies", () => {
 
 describe("the update between two drafts", () => {
   it("names only the fields that changed, and the ones cleared", () => {
-    const from = draft("a", {
-      projectId: "house",
-      projectSource: "chosen",
-      words: "a",
-    });
+    const from = draft("a", { chatId: CHAT, projectId: "house", words: "a" });
     const to = draft("a", { projectId: "money", words: "a" });
     expect(draftUpdateOf(from, to, 9)).toEqual({
       at: 9,
       id: "a",
       set: { projectId: "money" },
       type: "update",
-      unset: ["projectSource"],
+      unset: ["chatId"],
     });
   });
 

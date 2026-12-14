@@ -1,4 +1,9 @@
-import { type Draft, type DraftOp, type DraftsSnapshot } from "@/shared/drafts";
+import {
+  type Draft,
+  type DraftOp,
+  type DraftsSnapshot,
+  isLeftEmpty,
+} from "@/shared/drafts";
 import { type ChatId } from "@instrument-org/workspace/electron";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -196,6 +201,18 @@ describe("a window's ops", () => {
         target: "line 3",
       },
     ]);
+  });
+
+  it("read a draft holding only a project back as one left with something", async () => {
+    const { apply } = await open();
+    apply({
+      draft: draft("a", { projectId: "house", words: "Plan" }),
+      type: "create",
+    });
+    apply({ at: DAY, id: "a", set: { words: "" }, type: "update" });
+    const [readBack] = (await open()).store.snapshot().drafts;
+    expect(readBack?.projectId).toBe("house");
+    expect(readBack && isLeftEmpty(readBack, { hasTabs: false })).toBe(false);
   });
 
   it("write what goes with the message as context, and read it back as chips and the composer's", async () => {

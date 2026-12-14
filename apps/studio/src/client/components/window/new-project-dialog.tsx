@@ -70,7 +70,6 @@ export function NewProjectDialog({
             update: (draft) => ({
               ...draft,
               projectId: created.id,
-              projectSource: "chosen",
             }),
           });
         }

@@ -462,6 +462,59 @@ describe("MessageError", () => {
     `);
   });
 
+  // A saved key's own account: its balance never resets by itself, and a 402
+  // is billing, not the key, so both read beside the provider's own line.
+  it.each([
+    {
+      error: {
+        classification: "usage-limit",
+        kind: "api-call",
+        message: "You have no credits remaining.",
+        name: "AI_APICallError",
+        responseBody: JSON.stringify({
+          error: {
+            code: "credit_balance_exhausted",
+            message: "You have no credits remaining.",
+            type: "insufficient_quota",
+          },
+        }),
+        statusCode: 429,
+        url: "http://localhost/ai-gateway/providers/k1/responses",
+      },
+      line: "You have no credits remaining.",
+      summary: "Usage limit reached",
+    },
+    {
+      error: {
+        classification: "auth",
+        kind: "api-call",
+        message:
+          "Payment required to access this resource. Visit your billing tab.",
+        name: "AI_APICallError",
+        responseBody: JSON.stringify({
+          code: "payment_required",
+          message:
+            "Payment required to access this resource. Visit your billing tab.",
+          type: "payment_required_error",
+        }),
+        statusCode: 402,
+        url: "http://localhost/ai-gateway/providers/k1/chat/completions",
+      },
+      line: "Payment required to access this resource. Visit your billing tab.",
+      summary: "Payment required",
+    },
+  ] satisfies { error: MessageErrorData; line: string; summary: string }[])(
+    "reads a saved key's $summary as its account's",
+    ({ error, line, summary }) => {
+      const { container } = renderError({ error, provider: "openai" });
+
+      expect(screen.getByText(summary)).not.toBeNull();
+      expect(container.textContent).toContain(line);
+      expect(container.textContent).not.toContain("resets");
+      expect(container.textContent).not.toContain("rejected");
+    },
+  );
+
   describe("Change model", () => {
     const apiCall = (
       classification: Extract<

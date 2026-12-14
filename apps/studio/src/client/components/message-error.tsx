@@ -231,6 +231,7 @@ export function MessageError({
     describeForProvider(describeMessageError(error), {
       classification,
       provider,
+      statusCode: error.kind === "api-call" ? error.statusCode : undefined,
     });
   const modelName = message.metadata.aiGatewayModel?.name.trim();
   const needsAutoRecovery =
@@ -261,7 +262,8 @@ export function MessageError({
     canReadProviderText &&
     (classification === undefined ||
       classification === "unknown" ||
-      classification === "usage-limit")
+      classification === "usage-limit" ||
+      (error.kind === "api-call" && error.statusCode === 402))
       ? providerSentence(error)
       : undefined;
 
@@ -595,11 +597,37 @@ function describeForProvider(
   {
     classification,
     provider,
+    statusCode,
   }: {
     classification: string | undefined;
     provider: string | undefined;
+    statusCode: number | undefined;
   },
 ): { detail: string; summary: string } {
+  // A saved key's own account: a spent balance there never resets by itself
+  // and a 402 is its billing rather than the key, and the provider's own line
+  // shown under this one says which.
+  if (
+    provider !== undefined &&
+    provider !== OUR_MODELS.providerType &&
+    !isSignInAccount(provider)
+  ) {
+    if (statusCode === 402) {
+      return {
+        detail:
+          "Check the billing on your account with the provider, or switch to another model.",
+        summary: "Payment required",
+      };
+    }
+    if (classification === "usage-limit") {
+      return {
+        detail:
+          "Check your account with the provider, or switch to another model.",
+        summary: "Usage limit reached",
+      };
+    }
+    return described;
+  }
   if (provider === "claude-account") {
     if (classification === "auth") {
       return {

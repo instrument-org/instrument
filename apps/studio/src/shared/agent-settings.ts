@@ -100,7 +100,7 @@ export const AGENT_SETTINGS = {
   "keep-history": {
     changeable: false,
     detail: `${APP_NAME} keeps the pages, files and chats the user opens.`,
-    title: "Keep a history",
+    title: "Save history",
   },
   "share-activity": {
     changeable: false,

@@ -288,9 +288,7 @@ describe("ActivityPage", () => {
   it("says the history is off", async () => {
     data.set("preferences.live.get", { keepHistory: false });
     page();
-    expect(
-      await screen.findByText("Instrument isn’t keeping a history right now."),
-    ).toBeTruthy();
+    expect(await screen.findByText("History is turned off.")).toBeTruthy();
   });
 
   it("drags a row as what it names, a folder as its place, and the rest not at all", async () => {

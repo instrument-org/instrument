@@ -74,9 +74,9 @@ Which folders and places on this computer Instrument may use.
 
 Whether Instrument keeps a history of what you do in it, whether chats can use it, and clearing it.
 
-- **Keep a history** (`keep-history`): Whether Instrument keeps the pages, files and chats you open, so you can find them again and a chat can tell which file you mean.
+- **Save history** (`keep-history`): Whether Instrument keeps the pages, files and chats you open, so you can find them again and a chat can tell which file you mean.
 - **Share recent activity with chats** (`share-activity`): Whether chats see what you just did in Instrument, like a folder you opened or files you moved, so they can tell what you mean.
-- **Your history** (`activity-history`): The history of what you did in Instrument and when, with the AI your chats used, which you can search, export, or clear.
+- **Show history** (`activity-history`): The history of what you did in Instrument and when, with the AI your chats used, which you can search, export, or clear.
 - **Clear history** (`clear-activity`): Delete the files and chats you opened, the changes you made, or your AI usage in Instrument, from a time range.
 
 ### Storage (`storage`)

@@ -8,7 +8,6 @@ import {
   SettingsCard,
   SettingsPageBody,
   SettingsPageHead,
-  SettingsRow,
   SettingsSwitchRow,
 } from "@/client/components/settings/settings-layout";
 import { Alert } from "@/client/components/ui/alert";
@@ -68,10 +67,35 @@ export function ActivitySection() {
 
   return (
     <SettingsPageBody>
-      <SettingsPageHead title="History">
-        {`History is the pages, files and chats you open in ${APP_NAME}. It’s stored only on this computer.`}
+      <SettingsPageHead
+        actions={
+          <>
+            <Button
+              onClick={() => {
+                setClearing(true);
+              }}
+              size="sm"
+              {...settingAnchor("clear-activity")}
+            >
+              Clear history…
+            </Button>
+            <Button
+              onAuxClick={history.onAuxClick}
+              onClick={history.onClick}
+              onContextMenu={history.onContextMenu}
+              size="sm"
+              {...settingAnchor("activity-history")}
+            >
+              Show history
+            </Button>
+          </>
+        }
+        title="History"
+      >
+        The pages, files and chats you open are saved to your history. Your
+        history is private and is stored only on this computer.
       </SettingsPageHead>
-      {/* The page's cards are one group, 16px apart, with no labels. */}
+      {/* The note and the card are one group, 16px apart, with no labels. */}
       <div className="flex flex-col gap-4">
         {isKeeping ? null : (
           // Centered across its button, where a note's icon stands on its
@@ -83,7 +107,7 @@ export function ActivitySection() {
           >
             <PauseCircleIcon />
             <div className="flex items-center gap-3">
-              <span className="min-w-0 flex-1">{`${APP_NAME} isn’t keeping a history right now.`}</span>
+              <span className="min-w-0 flex-1">History is turned off.</span>
               <Button
                 disabled={setKeep.isPending}
                 onClick={() => {
@@ -98,12 +122,12 @@ export function ActivitySection() {
         )}
         <SettingsCard>
           <SettingsSwitchRow
-            description="History lets you find things again and helps a chat tell which file you mean."
-            title="Keep a history"
+            description="History makes it easy to get back to anything you’ve opened and gives chats context for your work."
+            title="Save history"
             {...settingAnchor("keep-history")}
           >
             <Switch
-              aria-label="Keep a history"
+              aria-label="Save history"
               checked={isKeeping}
               disabled={setKeep.isPending}
               onCheckedChange={(enabled) => {
@@ -116,7 +140,7 @@ export function ActivitySection() {
             />
           </SettingsSwitchRow>
           <SettingsSwitchRow
-            description="Each message you send includes a short list of what you just did here, without names."
+            description={`Each message you send includes a short list of what you just did in ${APP_NAME}.`}
             title="Share recent activity with chats"
             {...settingAnchor("share-activity")}
           >
@@ -129,36 +153,6 @@ export function ActivitySection() {
               }}
             />
           </SettingsSwitchRow>
-        </SettingsCard>
-        <SettingsCard>
-          <SettingsRow
-            description="Search what you did and which AI your chats used."
-            title="Your history"
-            {...settingAnchor("activity-history")}
-          >
-            <Button
-              onAuxClick={history.onAuxClick}
-              onClick={history.onClick}
-              onContextMenu={history.onContextMenu}
-              size="sm"
-            >
-              Show history
-            </Button>
-          </SettingsRow>
-          <SettingsRow
-            description="Clear the files and chats you opened, the changes you made, or your AI usage."
-            title="Clear history"
-            {...settingAnchor("clear-activity")}
-          >
-            <Button
-              onClick={() => {
-                setClearing(true);
-              }}
-              size="sm"
-            >
-              Clear…
-            </Button>
-          </SettingsRow>
         </SettingsCard>
       </div>
       <StopKeepingDialog
@@ -215,7 +209,7 @@ function StopKeepingDialog({
       open={open}
     >
       <DialogContent maxWidth="28rem">
-        <DialogTitle>Stop keeping a history?</DialogTitle>
+        <DialogTitle>Stop saving history?</DialogTitle>
         <DialogDescription>
           New activity won’t be saved. Chats won’t have it for context, and the
           address bar won’t suggest pages you visit.
@@ -249,7 +243,7 @@ function StopKeepingDialog({
                   onOpenChange(false);
                 })
                 .catch((error: unknown) => {
-                  toast.error("Couldn’t stop keeping a history", {
+                  toast.error("Couldn’t stop saving history", {
                     cause: error,
                   });
                 })

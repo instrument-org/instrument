@@ -319,7 +319,7 @@ export const SETTINGS_INDEX = [
     detail: `Whether ${APP_NAME} keeps the pages, files and chats you open, so you can find them again and a chat can tell which file you mean.`,
     id: "keep-history",
     tab: "Activity",
-    title: "Keep a history",
+    title: "Save history",
   },
   {
     detail: `Whether chats see what you just did in ${APP_NAME}, like a folder you opened or files you moved, so they can tell what you mean.`,
@@ -331,7 +331,7 @@ export const SETTINGS_INDEX = [
     detail: `The history of what you did in ${APP_NAME} and when, with the AI your chats used, which you can search, export, or clear.`,
     id: "activity-history",
     tab: "Activity",
-    title: "Your history",
+    title: "Show history",
   },
   {
     detail: `Delete the files and chats you opened, the changes you made, or your AI usage in ${APP_NAME}, from a time range.`,

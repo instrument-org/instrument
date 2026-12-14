@@ -80,13 +80,13 @@ describe("ActivitySection", () => {
     calls.set("activity.clear", clear);
     renderWithProviders(<ActivitySection />);
     const toggle = await screen.findByRole("switch", {
-      name: "Keep a history",
+      name: "Save history",
     });
     await waitFor(() => {
       expect(toggle.getAttribute("aria-checked")).toBe("true");
     });
     fireEvent.click(toggle);
-    expect(await screen.findByText("Stop keeping a history?")).toBeTruthy();
+    expect(await screen.findByText("Stop saving history?")).toBeTruthy();
     expect(setKeep).not.toHaveBeenCalled();
     fireEvent.click(
       screen.getByRole("checkbox", { name: "Also clear the history you have" }),
@@ -108,9 +108,7 @@ describe("ActivitySection", () => {
     calls.set("preferences.setKeepHistory", setKeep);
     data.set("preferences.live.get", { keepHistory: false });
     renderWithProviders(<ActivitySection />);
-    expect(
-      await screen.findByText("Instrument isn’t keeping a history right now."),
-    ).toBeTruthy();
+    expect(await screen.findByText("History is turned off.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
     await waitFor(() => {
       expect(setKeep).toHaveBeenCalledWith({ enabled: true });
@@ -122,7 +120,9 @@ describe("ActivitySection", () => {
     calls.set("activity.clear", clear);
     data.set("activity.summary", { changes: 3, opened: 14, requests: 1 });
     renderWithProviders(<ActivitySection />);
-    fireEvent.click(await screen.findByRole("button", { name: "Clear…" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Clear history…" }),
+    );
     expect(await screen.findByText("14 things")).toBeTruthy();
     fireEvent.click(screen.getByRole("checkbox", { name: "AI usage" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Changes you made" }));

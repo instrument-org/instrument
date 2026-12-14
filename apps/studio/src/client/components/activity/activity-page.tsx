@@ -537,9 +537,7 @@ export function ActivityPage({
       {isKeeping ? null : (
         <div className="mx-4 mt-4 flex shrink-0 items-center gap-3 rounded-xl bg-foreground/5 px-4 py-2.5 text-sm @min-[640px]/activity:mx-6">
           <PauseCircleIcon className="size-4.5 shrink-0 text-foreground/70" />
-          <span className="flex-1">
-            {`${APP_NAME} isn’t keeping a history right now.`}
-          </span>
+          <span className="flex-1">History is turned off.</span>
           <Button
             disabled={turnOn.isPending}
             onClick={() => {

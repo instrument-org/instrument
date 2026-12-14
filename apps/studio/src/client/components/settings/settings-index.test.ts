@@ -91,9 +91,9 @@ describe("matchSettings", () => {
           "Clear history",
         ],
         "history": [
-          "Your history",
+          "Save history",
+          "Show history",
           "Clear history",
-          "Keep a history",
           "Share recent activity with chats",
         ],
       }

@@ -4,6 +4,7 @@ import { SETTINGS_SECTIONS, screenOfHref } from "@/shared/instrument-screens";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useEffect, useState } from "react";
 
+import { seeInView } from "./agent-in-view";
 import { matchScreen } from "./window-href";
 
 /**
@@ -157,17 +158,24 @@ export function createScreenSettler<T>({
   };
 }
 
-/** Tells the action log the screen in front, once it has settled. */
-export function useRecordScreen(action: null | WindowAction) {
+/**
+ * Tells the action log the screen in front, once it has settled, unless an
+ * agent put its tab in view (`seeInView`).
+ */
+export function useRecordScreen(
+  action: null | WindowAction,
+  inView: { href: string | undefined; tabId: string | undefined },
+) {
   const [settler] = useState(() =>
     createScreenSettler<WindowAction>({
       delayMs: SCREEN_SETTLE_MS,
       onSettled: recordWindowAction,
     }),
   );
+  const { href, tabId } = inView;
   useEffect(() => {
-    settler.see(action);
-  }, [action, settler]);
+    settler.see(seeInView({ href, tabId }) ? null : action);
+  }, [action, href, settler, tabId]);
   useEffect(
     () => () => {
       settler.stop();

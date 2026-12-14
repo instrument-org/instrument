@@ -47,6 +47,10 @@ export function useScreenInView({
       ...(hrefInView === undefined ? {} : { href: hrefInView }),
       view: screenView,
     }),
+    {
+      href: tabInView?.kind === "screen" ? tabInView.href : undefined,
+      tabId: tabInView?.id,
+    },
   );
   return screenView;
 }

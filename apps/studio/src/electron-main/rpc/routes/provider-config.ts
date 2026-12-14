@@ -21,7 +21,9 @@ import { ClientAIProviderConfigSchema } from "@/shared/schemas/provider";
 import {
   AIGatewayProviderConfig,
   baseURLWithDefault,
+  CHAT_CONTEXT_LENGTH_FLOOR,
   fetchCredits,
+  fetchLocalContextLength,
   getAllProviderMetadata,
   getProviderMetadata,
   ProviderMetadataSchema,
@@ -240,6 +242,19 @@ const create = base
       name: providerMetadata.name,
     });
     void setDefaultModel({ replacing: "nothing" });
+
+    // A server on this computer runs a model with whatever window it was
+    // loaded with, often far smaller than a chat's first request.
+    const contextLength =
+      !providerMetadata.requiresAPIKey || newConfig.type === "openai-compatible"
+        ? await fetchLocalContextLength(newConfig)
+        : undefined;
+    return {
+      contextTooSmall:
+        contextLength !== undefined && contextLength < CHAT_CONTEXT_LENGTH_FLOOR
+          ? { needed: CHAT_CONTEXT_LENGTH_FLOOR, reported: contextLength }
+          : undefined,
+    };
   });
 
 /**
@@ -288,15 +303,16 @@ const connectOpenRouterProvider = base
               : input.displayName,
           // The key was just created for this, so checking it again would only
           // race OpenRouter's own propagation.
-          save: (apiKey) =>
-            call(
+          save: async (apiKey) => {
+            await call(
               create,
               {
                 config: { ...input, apiKey, type: "openrouter" },
                 skipValidation: true,
               },
               { context },
-            ),
+            );
+          },
         });
       } catch (error) {
         captureServerException(

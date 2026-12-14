@@ -3,6 +3,7 @@ import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
 import { fixURL } from "@/client/lib/fix-url";
+import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { type ClientAIProviderConfig } from "@/shared/schemas/provider";
 import {
@@ -249,7 +250,7 @@ export function AddProviderForm({
       type: state.selectedProviderType,
     };
     try {
-      await createMutation.mutateAsync(
+      const { contextTooSmall } = await createMutation.mutateAsync(
         { config, skipValidation },
         {
           onError: (error) => {
@@ -272,6 +273,14 @@ export function AddProviderForm({
           },
         },
       );
+      if (contextTooSmall) {
+        toast.warning(
+          `Context length is ${contextTooSmall.reported.toLocaleString()} tokens`,
+          {
+            description: `Chats need at least ${contextTooSmall.needed.toLocaleString()}. Raise the context length in the server’s model settings.`,
+          },
+        );
+      }
       onSuccess();
     } catch {
       // Handled in onError

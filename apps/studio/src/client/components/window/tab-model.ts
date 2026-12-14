@@ -987,17 +987,35 @@ export function isChatTab(tab: WindowTab): boolean {
 
 /** The chat a group has up: on the side with the keyboard, else on the other. */
 export function chatUpIn(state: WindowTabs, group: string): ChatId | undefined {
-  const layout = groupLayoutOf(state, group);
-  const ups = [layout.focused, layout.focused === 0 ? 1 : 0].map((at) =>
-    state.tabs.find((tab) => tab.id === layout.sides[at]?.up),
-  );
-  for (const tab of ups) {
-    const chat = tab === undefined ? undefined : chatOfTab(tab);
+  for (const tab of tabsUpIn(state, group)) {
+    const chat = chatOfTab(tab);
     if (chat !== undefined) {
       return chat;
     }
   }
   return undefined;
+}
+
+/** The new chat written in that a group has up, with the side order of `chatUpIn`: its tab and its draft. */
+export function draftUpIn(
+  state: WindowTabs,
+  group: string,
+): undefined | { draftId: string; tabId: string } {
+  for (const tab of tabsUpIn(state, group)) {
+    const draftId = draftOfTab(tab);
+    if (draftId !== undefined) {
+      return { draftId, tabId: tab.id };
+    }
+  }
+  return undefined;
+}
+
+/** The tabs a group has up: the side with the keyboard's first. */
+function tabsUpIn(state: WindowTabs, group: string): WindowTab[] {
+  const layout = groupLayoutOf(state, group);
+  return [layout.focused, layout.focused === 0 ? 1 : 0].flatMap(
+    (at) => state.tabs.find((tab) => tab.id === layout.sides[at]?.up) ?? [],
+  );
 }
 
 /**

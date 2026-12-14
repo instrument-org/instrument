@@ -25,6 +25,7 @@ import {
   besideOf,
   chatOfTab,
   chatUpIn,
+  draftUpIn,
   isNewChatTab,
   type WindowTabs,
 } from "./tab-model";
@@ -251,44 +252,62 @@ export function useAskRevealer(
 
 /**
  * Moving a file's waiting asks into a composer, as pills: the chat beside
- * the file when one is up, otherwise a new draft (or, inside a draft window,
- * that draft), opened beside the file's tab (`from`). What the button that
- * does it says, and whether there is anywhere to move them at all.
+ * the file when one is up, else the new chat written in beside it, otherwise
+ * a new draft (or, inside a draft window, that draft), opened beside the
+ * file's tab (`from`). What the button that does it says, and whether there
+ * is anywhere to move them at all.
  */
 export function useMoveAsks(from?: string) {
   const appWindow = useContext(WindowContext);
   const store = useStore();
-  const chat = useChatBeside();
+  const beside = useComposerBeside();
   const { moveTo } = useStagedAskActions();
-  const canMove = chat !== undefined || appWindow?.moveAsksToDraft;
+  const canMove = beside !== undefined || appWindow?.moveAsksToDraft;
   return {
     canMove: Boolean(canMove),
     /** The button's words for `count` comments: "Add 3 comments to chat". */
     label: (count: number) =>
-      `Add ${commentCount(count)} to ${chat === undefined ? "new chat" : "chat"}`,
+      `Add ${commentCount(count)} to ${beside?.destination.kind === "chat" ? "chat" : "new chat"}`,
     move: (ids: string[]) => {
-      if (chat === undefined) {
+      if (beside === undefined) {
         appWindow?.moveAsksToDraft?.(ids, { from });
-      } else {
-        moveTo(ids, { chatId: chat, kind: "chat" });
-        const editor = store.get(
-          promptDraftRefAtom({ chatId: chat, scope: "chat" }),
-        );
-        editor?.focus();
-        editor?.moveCaretToEnd();
+        return;
       }
+      moveTo(ids, beside.destination);
+      const editor = store.get(promptDraftRefAtom(beside.box));
+      editor?.focus();
+      editor?.moveCaretToEnd();
     },
   };
 }
 
 /**
- * The chat up in the group on screen, whose composer takes what a file's
- * Ask moves; with none, a new draft takes it.
+ * The composer up in the group on screen that takes what a file's Ask
+ * moves: a chat's, else a new chat's written in. With neither, a new draft
+ * takes it.
  */
-function useChatBeside(): ChatId | undefined {
+function useComposerBeside():
+  | undefined
+  | { box: PromptDraftKey; destination: AskDestination } {
   const group = useAtomValue(groupOnScreenAtom);
   const state = useAtomValue(useTabsAtom());
-  return group === undefined ? undefined : chatUpIn(state, group);
+  if (group === undefined) {
+    return undefined;
+  }
+  const chatId = chatUpIn(state, group);
+  if (chatId !== undefined) {
+    return {
+      box: { chatId, scope: "chat" },
+      destination: { chatId, kind: "chat" },
+    };
+  }
+  const draft = draftUpIn(state, group);
+  return draft === undefined
+    ? undefined
+    : {
+        box: { scope: "newChat", tabId: draft.tabId },
+        destination: { draftId: draft.draftId, kind: "draft" },
+      };
 }
 
 /**

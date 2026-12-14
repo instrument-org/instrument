@@ -10,6 +10,7 @@ import {
 import { historyVisits } from "@/client/components/window/history-visits";
 import {
   groupLayoutOf,
+  tabNamed,
   type WindowTabs,
 } from "@/client/components/window/tab-model";
 import { matchScreen } from "@/client/components/window/window-href";
@@ -108,7 +109,7 @@ export async function readInMain(
           ? [
               {
                 id: tab.id,
-                targetId: tab.id,
+                targetId: visitIdOf(tab),
                 title: tab.title ?? "",
                 url: tab.url ?? "about:blank",
               },
@@ -123,9 +124,7 @@ export async function readInMain(
     };
   }
   if (action.kind === "read") {
-    const tab =
-      state.tabs.find((each) => each.id === action.tabId) ??
-      state.tabs.find((each) => each.id === action.tabId);
+    const tab = tabNamed(state.tabs, action.tabId);
     // A page of the chat's with no tab is read from its guest as it is.
     const tabless = tablessPageNamed(action.tabId);
     if (tab === undefined && tabless !== undefined && tabless.chatId === chat) {

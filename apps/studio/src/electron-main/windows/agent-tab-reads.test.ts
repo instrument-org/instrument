@@ -133,4 +133,59 @@ describe("an agent's list with no window open", () => {
     );
     expect(answer?.read?.layout.outOfSight).toBe("noWindow");
   });
+
+  // A page typed into a new tab goes on under the tab's id, with a guest of
+  // its own, which is what the agent's browser drives.
+  it("pairs each page tab with its page's guest", async () => {
+    const visit = StoreId.newTabId();
+    const answer = await readInMain(
+      {
+        ...state,
+        tabs: [
+          {
+            group: "group:a",
+            id: page,
+            kind: "page",
+            openedAt: 0,
+            url: "https://example.com/",
+            visitId: visit,
+          },
+        ],
+      },
+      () => true,
+      { action: { group: "group:a", kind: "list" } },
+      { isWindowOpen: false },
+    );
+    expect(answer?.pages).toEqual([
+      expect.objectContaining({ id: page, targetId: visit }),
+    ]);
+  });
+});
+
+describe("an agent's read by an id an earlier build gave", () => {
+  it("reads the tab now showing that visit", async () => {
+    const visit = StoreId.newTabId();
+    readPageText.mockResolvedValue("Hello");
+
+    await expect(
+      readInMain(
+        {
+          ...state,
+          tabs: [
+            {
+              group: "group:a",
+              id: page,
+              kind: "page",
+              openedAt: 0,
+              url: "https://example.com/",
+              visitId: visit,
+            },
+          ],
+        },
+        () => true,
+        { action: { kind: "read", tabId: visit } },
+        { isWindowOpen: true },
+      ),
+    ).resolves.toMatchObject({ tabId: page, text: "Hello" });
+  });
 });

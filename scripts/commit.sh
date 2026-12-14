@@ -143,6 +143,9 @@ for attempt in 1 2 3 4 5; do
   if git update-ref -m "commit: $subject" HEAD "$commit" "$base" 2> /dev/null; then
     tr '\n' '\0' <<< "$paths" | xargs -0 git reset -q --
     git log -1 --format='commit: %h %s' "$commit"
+    # The Commits-to contracts of the commits that wrote the lines this one
+    # changes, as a landing shows them. Shown, never enforced.
+    node "$top/scripts/commits-to.ts" "$base" "$commit" | sed 's/^commits whose/commit: commits whose/' || true
     exit 0
   fi
   echo "commit: the branch moved while committing; building on the new tip (attempt $attempt)"

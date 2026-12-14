@@ -80,6 +80,8 @@ A line that works: "The pages, files and chats you open are saved to your histor
 
 Warm words are welcome. "Create an account to enjoy free AI usage" says "enjoy" on purpose, so a cleanup pass leaves a word like that alone.
 
+Copy a teammate rewrote by hand is theirs. A line that reads weaker to you, or that differs from an example here, is raised with the person you work for before you change it.
+
 ## Comments
 
 When you prove a comment wrong, fix it in the same commit.

@@ -6,7 +6,7 @@ import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../ui/button";
 import {
@@ -197,10 +197,16 @@ function EditWhenDone({
   prompt: string;
 }) {
   const [words, setWords] = useState(prompt);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  // Opens with the caret after the words, to add to them.
+  useEffect(() => {
+    const box = boxRef.current;
+    box?.focus();
+    box?.setSelectionRange(box.value.length, box.value.length);
+  }, []);
   return (
     <div className="flex w-full flex-col items-end gap-2 pb-2">
       <Textarea
-        autoFocus
         className="max-w-[80%]"
         onChange={(event) => {
           setWords(event.target.value);
@@ -219,6 +225,7 @@ function EditWhenDone({
             onSave(words);
           }
         }}
+        ref={boxRef}
         value={words}
       />
       <div className="flex gap-2">

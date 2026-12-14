@@ -71,7 +71,11 @@ export function takeWhenDone({
   });
 }
 
-/** New words for a message waiting for its turn to end; false once it has gone. */
+/**
+ * New words for a message waiting for its turn to end, answering with the
+ * message as it was, whose draft is the caller's to give the same words;
+ * undefined once it has gone.
+ */
 export function editWhenDone({
   chatId,
   id,
@@ -82,12 +86,17 @@ export function editWhenDone({
   id: string;
   prompt: string;
   workspaceRef: WorkspaceActorRef;
-}): boolean {
-  const sessionRef = liveSessions(workspaceRef, chatId).find((ref) =>
-    ref.getSnapshot().context.whenDone.some((send) => send.id === id),
-  );
-  sessionRef?.send({ id, prompt, type: "editWhenDone" });
-  return sessionRef !== undefined;
+}): undefined | WhenDoneSend {
+  for (const sessionRef of liveSessions(workspaceRef, chatId)) {
+    const send = sessionRef
+      .getSnapshot()
+      .context.whenDone.find((each) => each.id === id);
+    if (send !== undefined) {
+      sessionRef.send({ id, prompt, type: "editWhenDone" });
+      return send;
+    }
+  }
+  return undefined;
 }
 
 /**

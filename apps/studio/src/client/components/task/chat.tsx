@@ -1248,8 +1248,13 @@ export function ChatConversation({
       editWhenDone(
         { id, prompt, whenDone: whenDoneId },
         {
-          onSuccess: ({ sent }) => {
-            if (sent) {
+          onSuccess: ({ draftId, sent }) => {
+            // Its draft takes the new words, which a Stop gives back.
+            if (draftId !== undefined) {
+              void applyDraftOps([
+                { id: draftId, set: { words: prompt }, type: "update" },
+              ]);
+            } else if (sent) {
               toast("Already sent");
             }
           },

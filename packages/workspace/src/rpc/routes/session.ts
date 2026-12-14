@@ -162,22 +162,26 @@ const WhenDoneInputSchema = z.object({
 });
 
 /**
- * New words for a message waiting for the turn to end. `sent` once it has
- * gone, which leaves it as it went.
+ * New words for a message waiting for the turn to end, answered with the
+ * draft it was sent from for the window to give the same words, so a Stop
+ * that takes it back gives back what it says now. `sent` once it has gone,
+ * which leaves it as it went.
  */
 const editWhenDoneMessage = base
   .input(WhenDoneInputSchema.extend({ prompt: z.string() }))
-  .output(type<{ sent?: true }>())
-  .handler(({ context, input }) =>
-    editWhenDone({
+  .output(type<{ draftId?: string; sent?: true }>())
+  .handler(({ context, input }) => {
+    const edited = editWhenDone({
       chatId: input.id,
       id: input.whenDone,
       prompt: input.prompt,
       workspaceRef: context.workspaceRef,
-    })
-      ? {}
-      : { sent: true },
-  );
+    });
+    if (edited === undefined) {
+      return { sent: true };
+    }
+    return edited.fromDraft === undefined ? {} : { draftId: edited.fromDraft };
+  });
 
 /**
  * Remove on a message waiting for the turn to end: it never goes, and the

@@ -39,6 +39,18 @@ describe("WhenDoneCluster", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
+  it("opens an edit with the caret after the words", () => {
+    renderWithProviders(
+      <WhenDoneCluster actions={actions()} messages={MESSAGES} />,
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[1]!);
+
+    const box = screen.getByRole<HTMLTextAreaElement>("textbox");
+    expect(document.activeElement).toBe(box);
+    expect([box.selectionStart, box.selectionEnd]).toEqual([18, 18]);
+  });
+
   it("sends the bubble its menu was opened on", () => {
     const given = actions();
     renderWithProviders(

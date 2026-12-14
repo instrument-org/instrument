@@ -560,6 +560,45 @@ describe("session.stop", () => {
   });
 });
 
+// The window owns a waiting message's draft and gives it the edited words,
+// so a Stop that takes the message back hands back what it says now.
+describe("session.editWhenDone", () => {
+  it("answers an edit with the draft the waiting message was sent from", async () => {
+    const chatId = await chatFor();
+    const sessionSent = vi.fn();
+    const sessionRef = {
+      getSnapshot: () => ({
+        context: {
+          whenDone: [
+            { fromDraft: "draft-1", id: "when-done-1", prompt: "beta" },
+          ],
+        },
+        status: "active",
+      }),
+      send: sessionSent,
+    };
+    const holding = {
+      ...workspaceRef,
+      getSnapshot: () => ({
+        context: { sessionRefsByChatId: new Map([[chatId, [sessionRef]]]) },
+      }),
+    } as unknown as WorkspaceActorRef;
+
+    const answer = await call(
+      session.editWhenDone,
+      { id: chatId, prompt: "beta edited", whenDone: "when-done-1" },
+      { context: { ...context(), workspaceRef: holding } },
+    );
+
+    expect(answer).toEqual({ draftId: "draft-1" });
+    expect(sessionSent).toHaveBeenCalledWith({
+      id: "when-done-1",
+      prompt: "beta edited",
+      type: "editWhenDone",
+    });
+  });
+});
+
 describe("session.run", () => {
   const modelURI = AIGatewayModelURI.Schema.parse(
     "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",

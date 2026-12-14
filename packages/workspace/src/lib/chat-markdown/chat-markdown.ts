@@ -479,6 +479,12 @@ const DATA_BLOCKS: {
     leftOut:
       "it asks the person how the chat went, which is no part of the chat",
   },
+  // As the chat shows it: the run's name where the person's message would
+  // be, and nothing for a nudge of a run that stopped.
+  scheduledRun: (part) =>
+    part.data.nudge === undefined
+      ? `Scheduled run: ${part.data.name}`
+      : undefined,
   settingChanges: (part) =>
     part.data.changes
       .map(
@@ -560,6 +566,19 @@ function chatChangeWords(change: SessionMessageDataPart.ChatChange): string {
       return change.after === null
         ? "removed from its project"
         : "moved to a project";
+    }
+    case "schedule": {
+      if (change.after === null) {
+        return "stopped scheduling";
+      }
+      if (change.before && change.before.paused !== change.after.paused) {
+        return change.after.paused
+          ? "paused its schedule"
+          : "resumed its schedule";
+      }
+      return change.before === null
+        ? `scheduled “${change.after.name}”`
+        : `changed schedule to “${change.after.name}”`;
     }
   }
 }

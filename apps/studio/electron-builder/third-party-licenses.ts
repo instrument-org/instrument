@@ -134,13 +134,14 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     origin: { dir: path.join(STUDIO_DIR, "resources", "7zip") },
     ships: ["resources/7zip/"],
     source: () => {
-      const release = readFileSync(
-        path.join(STUDIO_DIR, "resources", "7zip", ".version"),
-        "utf8",
-      ).split(" ")[0];
+      const release =
+        readFileSync(
+          path.join(STUDIO_DIR, "resources", "7zip", ".version"),
+          "utf8",
+        ).split(" ")[0] ?? "";
       return [
         `Binaries: the official ip7z/7zip ${release} release, https://github.com/ip7z/7zip/releases/tag/${release}`,
-        `Source: the same release's 7z${release?.replace(".", "")}-src.tar.xz, and https://github.com/ip7z/7zip/tree/${release}`,
+        `Source: the same release's 7z${release.replace(".", "")}-src.tar.xz, and https://github.com/ip7z/7zip/tree/${release}`,
       ];
     },
     version: (dir) =>

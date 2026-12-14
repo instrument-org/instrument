@@ -81,6 +81,9 @@ export type TabVisit =
 
 export type WindowTab = TabHistory & TabVisit;
 
+/** What describes the tab whatever it shows, which every visit keeps (`lifeOf`). */
+export type TabLife = Omit<TabHistory, "future" | "past">;
+
 /**
  * Where a tab has been.
  *

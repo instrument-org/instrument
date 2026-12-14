@@ -7,7 +7,6 @@ import {
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { isSameGroupName } from "@instrument-org/shared";
-import { omit } from "radashi";
 import { ownerOfHostGroup } from "@/shared/kept-state";
 
 import { type SideWidth } from "./side-widths";
@@ -18,7 +17,14 @@ import {
   closedTabGroupOf,
 } from "./closed-entry";
 import { computerTabOf } from "./file-tabs";
-import { agentIdOf, historyOf, stepTabVisit, visitInTab } from "./tab-history";
+import {
+  agentIdOf,
+  historyOf,
+  lifeOf,
+  stepTabVisit,
+  visitInTab,
+  visitOf,
+} from "./tab-history";
 import {
   addressOfTab,
   forgetOpeners,
@@ -1745,16 +1751,13 @@ export function pageTakesOver(
     ...state,
     tabs: state.tabs.filter((entry) => entry.id !== pageId),
   };
+  const next = visitInTab(tab, { ...visit, url });
   // The same page going on, so the tab keeps the chat whose agent opened it.
   const openedBy = tab.openedBy ?? visit.openedBy;
   return replaceTab(
     without,
     tabId,
-    visitInTab(tab, {
-      ...visit,
-      ...(openedBy === undefined ? {} : { openedBy }),
-      url,
-    }),
+    openedBy === undefined ? next : { ...next, openedBy },
   );
 }
 
@@ -1792,29 +1795,28 @@ export function pageBecomesFile(
     stripKey,
     ...hosted
   } = page;
-  const { group: _group, ...visit } = hosted;
+  const { favicon: _favicon, title: _title, ...shown } = hosted;
   const behind = [
     ...(past ?? []),
     ...(left === undefined
       ? []
       : [
-          {
-            ...omit(visit, ["favicon", "side", "title"]),
+          visitOf({
+            ...shown,
             id: left.id,
             url: left.url,
             ...(left.title === undefined ? {} : { title: left.title }),
-          },
+          }),
         ]),
   ];
+  // The same tab going on, with everything it was, under the id agents
+  // already know it by.
   const replaced = replaceTab(state, pageId, {
-    group: page.group,
+    ...lifeOf(page),
     href: file.href,
     id: file.id,
     kind: "screen",
-    // The same tab going on, under the id agents already know it by.
     agentId: agentIdOf(page),
-    // The same page going on, so the tab keeps the chat whose agent opened it.
-    ...(page.openedBy === undefined ? {} : { openedBy: page.openedBy }),
     ...(behind.length === 0 ? {} : { past: behind }),
     stripKey: stripKey ?? page.id,
   });

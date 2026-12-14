@@ -303,7 +303,13 @@ function windowOnTwoSides({
   /** The tab the person is in, on the left. */
   up?:
     | { href: string; id: string; kind: "screen" }
-    | { id: string; kind: "page"; openedAt: number; openedBy?: ChatId };
+    | {
+        id: string;
+        kind: "page";
+        openedAt: number;
+        openedBy?: ChatId;
+        shownToPerson?: true;
+      };
 } = {}) {
   const store = createStore();
   const queryClient = new QueryClient();
@@ -2225,7 +2231,9 @@ describe("an agent naming a tab on an HTML file", () => {
   const REPORT = "/Users/mac-user/site/report.html";
 
   /** A window whose browser opens a file tab's page as the window does, and reads each page's text by its id. */
-  function windowWithPages() {
+  function windowWithPages({
+    up,
+  }: Pick<NonNullable<Parameters<typeof windowOnTwoSides>[0]>, "up"> = {}) {
     const opened: string[] = [];
     const window: { current?: ReturnType<typeof windowOnTwoSides> } = {};
     const readPageText = vi.fn(async (id: string) => `text of ${id}`);
@@ -2245,7 +2253,10 @@ describe("an agent naming a tab on an HTML file", () => {
       readPageText,
       restore: () => true,
     } as Partial<BrowserTabsHandle> as BrowserTabsHandle;
-    window.current = windowOnTwoSides({ browser });
+    window.current = windowOnTwoSides({
+      browser,
+      ...(up === undefined ? {} : { up }),
+    });
     return { opened, readPageText, ...window.current };
   }
 
@@ -2332,6 +2343,35 @@ describe("an agent naming a tab on an HTML file", () => {
         side.tabs.map((tab) => tab.id),
       ),
     ).toContain(OTHER_BEHIND);
+  });
+
+  it("keeps what the chat's own page was as its agent shows a file's screen in its place", async () => {
+    const CHAT = ChatIdSchema.parse("2026-12-14-report");
+    const NOTES = "/Users/mac-user/site/notes.md";
+    const own = "tab_own_page";
+    const { result } = windowWithPages({
+      up: {
+        id: own,
+        kind: "page",
+        openedAt: 1,
+        openedBy: CHAT,
+        shownToPerson: true,
+      },
+    });
+    const answer = await answerTo(
+      { kind: "replace", tabId: own, target: { kind: "path", path: NOTES } },
+      "r1",
+      CHAT,
+    );
+    expect(answer).toMatchObject({ tabId: own });
+    const shown = result.current.windowTabs.allTabs.find(
+      (tab) => tab.kind === "screen" && tab.href === fileHref(NOTES),
+    );
+    expect(shown).toMatchObject({
+      group: GROUP,
+      openedBy: CHAT,
+      shownToPerson: true,
+    });
   });
 
   // `agent-browser open ./report.html` in a page tab turns it into the

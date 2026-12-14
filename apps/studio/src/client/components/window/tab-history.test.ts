@@ -1,6 +1,7 @@
 import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
 import { fileUrlOf } from "@/client/lib/file-url";
 import { fileHref } from "@/shared/computer-href";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
 import { stepTabVisit, visitInTab } from "./tab-history";
@@ -175,5 +176,46 @@ describe("a file screen handing its page to the browser", () => {
       history: { entries: [folder.href, sourceHref], index: 1 },
     };
     expect(visitInTab(sourceScreen, filePage).past).toEqual([sourceScreen]);
+  });
+});
+
+describe("what a tab is, through its visits", () => {
+  const own: WindowTab = {
+    ...page,
+    group: "group_a",
+    movedFrom: "group_b",
+    openedBy: ChatIdSchema.parse("2026-12-14-scratch"),
+    promptedAt: 3,
+    shownToPerson: true,
+    side: 1,
+    signIn: { slug: "linear" },
+  };
+  const life = {
+    group: own.group,
+    movedFrom: own.movedFrom,
+    openedBy: own.openedBy,
+    promptedAt: own.promptedAt,
+    shownToPerson: own.shownToPerson,
+    side: own.side,
+    signIn: own.signIn,
+  };
+
+  it("keeps the tab's own fields through a visit and back", () => {
+    const screen = visitInTab(own, folder);
+    expect(screen).toMatchObject({ ...life, href: folder.href });
+    expect(stepped(screen, -1)).toMatchObject({ ...life, url: page.url });
+  });
+
+  it("brings back none of them with a visit stepped back to", () => {
+    const screen = visitInTab(own, folder);
+    const changed = {
+      ...screen,
+      openedBy: undefined,
+      shownToPerson: undefined,
+    };
+    const back = stepped(changed, -1);
+    expect(back.openedBy).toBeUndefined();
+    expect(back.shownToPerson).toBeUndefined();
+    expect(screen.past?.[0]).not.toHaveProperty("openedBy");
   });
 });

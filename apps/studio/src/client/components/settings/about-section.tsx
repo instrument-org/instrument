@@ -471,7 +471,7 @@ export function About({
             >
               {status.title && (
                 <div className="min-w-0 flex-1">
-                  <div className="flex min-h-8 items-center gap-2">
+                  <div className="flex min-h-8 items-center gap-1.5">
                     {status.icon && (
                       <span className="flex shrink-0 text-muted-foreground [&_svg]:size-4">
                         {status.icon}
@@ -520,12 +520,7 @@ export function About({
                     </span>
                   </div>
                   {status.note && (
-                    <div
-                      className={cn(
-                        "-mt-1 text-pretty text-muted-foreground @[25rem]/version-card:pb-1",
-                        status.icon && "pl-6",
-                      )}
-                    >
+                    <div className="-mt-0.5 text-pretty text-muted-foreground @[25rem]/version-card:pb-1">
                       {status.note}
                       {status.noteLink && (
                         <span className="mt-2 hidden @[25rem]/version-card:block">
@@ -542,9 +537,6 @@ export function About({
                     "flex min-h-8 shrink-0 items-center gap-3",
                     status.note &&
                       "@max-[25rem]/version-card:mt-3.5 @max-[25rem]/version-card:pb-1",
-                    status.note &&
-                      status.icon &&
-                      "@max-[25rem]/version-card:pl-6",
                   )}
                 >
                   {button}

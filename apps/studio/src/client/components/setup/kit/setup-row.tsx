@@ -9,8 +9,8 @@ import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { Children, Fragment, type ReactNode } from "react";
 
 /**
- * A row in a white card: an icon in its well, two lines, and what the row
- * offers at its end. `muted` is the warm well for a state that is fine but
+ * A row in a white card: an icon in its gray well, two lines, and what the
+ * row offers at its end. `muted` is the warm well for a state that is fine but
  * not what was hoped for, such as notifications turned off. In a
  * `SetupRowList` the row is one of the list's, with no card of its own, and
  * `icon` is drawn as given (a `BrandTile`, the app icon).
@@ -51,7 +51,7 @@ export function SetupRow({
             "flex size-9 shrink-0 items-center justify-center rounded-[11px] [&_svg]:size-5",
             muted
               ? "bg-brown-100 text-brown-700 dark:bg-white/5 dark:text-brown-300"
-              : "bg-brand-25 text-brand-700 dark:bg-white/5 dark:text-brand-300",
+              : "bg-foreground/5 text-foreground/70",
           )}
         >
           {icon}

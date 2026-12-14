@@ -84,6 +84,11 @@ const MoveRefusalSchema = z.enum([
   "taken",
   /** The workspace's layout upgrades have not finished in the app's data. */
   "unfinished",
+  /**
+   * What is in it didn't read in time: still downloading from a cloud
+   * service, say (`reachPickedFolder`).
+   */
+  "unreachable",
   /** The app cannot write there. */
   "unwritable",
 ]);

@@ -107,6 +107,18 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
   const pick = useFolderPick((destination) => {
     dispatch({ destination, lost: lostFolder !== null, type: "picked" });
   });
+  /**
+   * Picks another folder, busy until its check is answered: what the check
+   * reads may still be downloading, or macOS may be asking about it.
+   */
+  const choose = async (startingAt: string) => {
+    setBusy(true);
+    try {
+      await pick.choose(startingAt);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const { data: iCloud, refetch: refetchICloud } = useQuery(
     rpcClient.workspaces.iCloudDrive.queryOptions(),
@@ -388,7 +400,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
             autoReach={!triedOpen}
             lost={lostFolder}
             onFind={() => {
-              void pick.choose(folderOf(lostFolder.path));
+              void choose(folderOf(lostFolder.path));
             }}
             onOpen={() => {
               dispatch({ type: "openedLost" });
@@ -444,7 +456,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
               isDenied={note === "iCloudDenied"}
               onChooseAnother={() => {
                 if (target !== undefined) {
-                  void pick.choose(folderOf(target));
+                  void choose(folderOf(target));
                 }
               }}
               onPlace={(chosen) => {
@@ -468,7 +480,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
                   target === undefined
                     ? undefined
                     : () => {
-                        void pick.choose(folderOf(target));
+                        void choose(folderOf(target));
                       }
                 }
                 path={target}
@@ -497,7 +509,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
                       label: "Fix",
                       onClick: () => {
                         if (offered) {
-                          void pick.choose(folderOf(offered.inDocuments));
+                          void choose(folderOf(offered.inDocuments));
                         }
                       },
                     }}

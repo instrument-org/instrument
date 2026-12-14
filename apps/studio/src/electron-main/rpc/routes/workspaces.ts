@@ -15,7 +15,10 @@ import {
   relaunchApp,
   restartNow,
 } from "@/electron-main/lib/relaunch";
-import { reachWorkspaceRecord } from "@/electron-main/lib/reach-workspace-record";
+import {
+  reachPickedFolder,
+  reachWorkspaceRecord,
+} from "@/electron-main/lib/reach-workspace-record";
 import { refreshSetupFacts } from "@/electron-main/lib/setup-facts";
 import {
   answerSetupByPlacing,
@@ -533,20 +536,44 @@ const checkFolder = base
 /**
  * Where a folder the person picked puts their Instrument folder
  * (`checkFolderPick`): in a folder named for the build inside it, unless it
- * already has that name or already is an Instrument folder.
+ * already has that name or already is an Instrument folder. What the check
+ * reads is brought onto this computer off the main thread first
+ * (`reachPickedFolder`), so a folder in iCloud Drive another Mac made, or
+ * one macOS asks about, never holds the window up; one that doesn't read
+ * in time is refused as `unreachable`, and one macOS refused as
+ * `unwritable`.
  */
 const checkPick = base
   .input(z.object({ path: z.string() }))
   .output(FolderPickSchema)
-  .handler(({ input }) =>
-    checkFolderPick({
+  .handler(async ({ input }) => {
+    const reached = await reachPickedFolder(
+      input.path,
+      HOME_FOLDERS.instrument,
+    );
+    if (reached.kind === "lost") {
+      return {
+        folder: {
+          contents: "empty" as const,
+          path: input.path,
+          verdict: {
+            kind: "refused" as const,
+            reason:
+              reached.reason === "denied"
+                ? ("unwritable" as const)
+                : ("unreachable" as const),
+          },
+        },
+      };
+    }
+    return checkFolderPick({
       name: HOME_FOLDERS.instrument,
       picked: input.path,
       home: setupHome(),
       userDataDir: getUserDataDir(),
       workspace: workspaceToPlace(),
-    }),
-  );
+    });
+  });
 
 /**
  * Reads the record of the folder the launch couldn't open, for setup's

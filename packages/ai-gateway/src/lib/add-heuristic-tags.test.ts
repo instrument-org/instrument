@@ -17,7 +17,7 @@ const mockConfig: AIGatewayProviderConfig.Type = {
   cacheIdentifier: OUR_MODELS.cacheIdentifier,
   id: OUR_PROVIDER_CONFIG.id,
   // A provider no default pattern names, so only the id's own tags show.
-  type: "vercel",
+  type: "together",
 };
 
 function createMockModel(
@@ -263,7 +263,7 @@ describe("addHeuristicTags", () => {
     expect(tagsOf("anthropic/claude-fable-5.1")).not.toContain("default");
   });
 
-  it("should add default tag to GLM Flash on Workers AI", () => {
+  it("should add default tag to every numbered GLM on Workers AI", () => {
     const workersAiConfig: AIGatewayProviderConfig.Type = {
       apiKey: "NOT_NEEDED",
       baseURL: "https://api.cloudflare.com/client/v4/accounts/abc/ai/v1",
@@ -273,8 +273,8 @@ describe("addHeuristicTags", () => {
     };
     const tagsOf = (id: string) =>
       addHeuristicTags(createMockModel(id), workersAiConfig).tags;
-    expect(tagsOf("z-ai/glm-5.3-flash")).toContain("default");
-    expect(tagsOf("z-ai/glm-5.3")).not.toContain("default");
+    expect(tagsOf("z-ai/glm-5.3")).toContain("default");
+    expect(tagsOf("z-ai/glm-5.3-flash")).not.toContain("default");
   });
 
   it("should add default tag for google provider defaults", () => {
@@ -432,6 +432,23 @@ describe("the default a provider's list leads with", () => {
       expected: "gemini-4-neon",
       type: "google",
     },
+    {
+      ids: [
+        "glm-4.7",
+        "glm-5",
+        "glm-5.3",
+        "glm-5.3-flash",
+        "glm-5.3-flashx",
+        "glm-5.4",
+      ],
+      expected: "glm-5.4",
+      type: "z-ai",
+    },
+    {
+      ids: ["inkling-2-small", "oss-120b", "3.8-27b"],
+      expected: "oss-120b",
+      type: "cerebras",
+    },
   ] as const)("on $type is $expected alone", ({ expected, ids, type }) => {
     const config: AIGatewayProviderConfig.Type = {
       apiKey: "NOT_NEEDED",
@@ -451,34 +468,37 @@ describe("the default a provider's list leads with", () => {
     ).toEqual([expected]);
   });
 
-  it("on openrouter is the newest Sonnet and the newest GPT Sol", () => {
-    const config: AIGatewayProviderConfig.Type = {
-      apiKey: "NOT_NEEDED",
-      cacheIdentifier: "openrouter",
-      id: AIProviderConfigIdSchema.parse("openrouter"),
-      type: "openrouter",
-    };
-    const ids = [
-      "glm-5.3-flashx-legal",
-      "glm-5.3-flashx",
-      "gpt-6.1-terra",
-      "gpt-6.1-sol-pro",
-      "gpt-6.1-sol",
-      "claude-sonnet-5.5",
-      "gpt-6-sol",
-      "claude-sonnet-5",
-      "claude-sonnet-latest",
-      "gpt-sol-latest",
-    ];
-    const models = demoteSupersededModels(
-      demoteVariantsOfListedModels(
-        ids.map((id) => addHeuristicTags(createMockModel(id), config)),
-      ),
-    );
-    expect(
-      models
-        .filter((model) => model.tags.includes("default"))
-        .map((model) => model.canonicalId),
-    ).toEqual(["gpt-6.1-sol", "claude-sonnet-5.5"]);
-  });
+  it.each(["openrouter", "vercel"] as const)(
+    "on %s is the newest Sonnet and the newest GPT Sol",
+    (type) => {
+      const config: AIGatewayProviderConfig.Type = {
+        apiKey: "NOT_NEEDED",
+        cacheIdentifier: type,
+        id: AIProviderConfigIdSchema.parse(type),
+        type,
+      };
+      const ids = [
+        "glm-5.3-flashx-legal",
+        "glm-5.3-flashx",
+        "gpt-6.1-terra",
+        "gpt-6.1-sol-pro",
+        "gpt-6.1-sol",
+        "claude-sonnet-5.5",
+        "gpt-6-sol",
+        "claude-sonnet-5",
+        "claude-sonnet-latest",
+        "gpt-sol-latest",
+      ];
+      const models = demoteSupersededModels(
+        demoteVariantsOfListedModels(
+          ids.map((id) => addHeuristicTags(createMockModel(id), config)),
+        ),
+      );
+      expect(
+        models
+          .filter((model) => model.tags.includes("default"))
+          .map((model) => model.canonicalId),
+      ).toEqual(["gpt-6.1-sol", "claude-sonnet-5.5"]);
+    },
+  );
 });

@@ -10,14 +10,18 @@ import { type AIGatewayModel } from "../schemas/model";
 const VARIANT_SUFFIXES = [
   "customtools",
   "fast",
+  "healthcare",
   "high",
+  "highspeed",
   "legal",
   "max",
   "multi-agent",
+  "prime",
   "pro",
   "reasoning",
   "thinking",
   "turbo",
+  "ultrafast",
 ];
 
 /**

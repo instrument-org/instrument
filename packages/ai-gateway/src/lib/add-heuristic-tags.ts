@@ -20,11 +20,14 @@ const GROK_RELEASE = /^grok-(?:4\.[5-9]|[5-9](?:\.\d+)?)$/;
 const GPT_SOL = /^gpt-\d+(?:\.\d+)?-sol$/;
 
 /**
- * An OpenRouter key reaches every maker, so it leads with the middle tiers
- * of the two whose models are the state of the art: each numbered Claude
- * Sonnet and GPT Sol, never the `-latest` aliases beside them.
+ * An OpenRouter or Vercel AI Gateway key reaches every maker, so it leads with
+ * the middle tiers of the two whose models are the state of the art: each
+ * numbered Claude Sonnet and GPT Sol, never the `-latest` aliases beside them.
  */
-const OPENROUTER_DEFAULT = /^(?:claude-sonnet-\d|gpt-\d+(?:\.\d+)?-sol$)/;
+const EVERY_MAKER_DEFAULT = /^(?:claude-sonnet-\d|gpt-\d+(?:\.\d+)?-sol$)/;
+
+/** Every numbered GLM with nothing after the number. */
+const GLM_RELEASE = /^glm-\d+(?:\.\d+)?$/;
 
 /**
  * The model each kind of provider leads its list with. A pattern rather than
@@ -35,7 +38,9 @@ const DEFAULT_MODELS_BY_CONFIG_TYPE: Partial<
   Record<AIGatewayProviderConfig.Type["type"], RegExp>
 > = {
   anthropic: /^claude-sonnet-/,
-  cerebras: /^gpt-oss-120b$/,
+  // Cerebras ids name their maker by prefix, which the canonical id drops:
+  // `gpt-oss-120b` lists as `oss-120b`.
+  cerebras: /^oss-120b$/,
   "chatgpt-account": GPT_SOL,
   "claude-account": /^claude-sonnet-/,
   // Gemini 3 led with Flash; Gemini 4 names its models for elements, and Neon
@@ -44,13 +49,14 @@ const DEFAULT_MODELS_BY_CONFIG_TYPE: Partial<
   "grok-account": GROK_RELEASE,
   groq: /^gpt-oss-120b$/,
   openai: GPT_SOL,
-  openrouter: OPENROUTER_DEFAULT,
+  openrouter: EVERY_MAKER_DEFAULT,
+  vercel: EVERY_MAKER_DEFAULT,
   "x-ai": GROK_RELEASE,
-  "z-ai": /^glm-5\.3$/,
+  "z-ai": GLM_RELEASE,
 };
 
 /** Workers AI is an OpenAI-compatible key, so it is told apart by its address. */
-const WORKERS_AI_DEFAULT_MODEL = /^glm-[\d.]+-flash$/;
+const WORKERS_AI_DEFAULT_MODEL = GLM_RELEASE;
 
 /**
  * Suffixes that name a modality this app cannot drive a coding turn with, even

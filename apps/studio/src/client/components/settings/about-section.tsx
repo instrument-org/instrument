@@ -210,7 +210,8 @@ export function About({
               className="mt-0.5 size-3.5 shrink-0"
               weight="fill"
             />
-            <span>
+            {/* An address or an error code has no place to break. */}
+            <span className="min-w-0 wrap-anywhere">
               Update failed: {updateState.message.slice(0, 100)}
               {updateState.message.length > 100 ? "…" : ""}
             </span>
@@ -348,29 +349,43 @@ export function About({
 
   const updateStatus = getUpdateStatus();
   // How wide the card is before its buttons stand beside the words rather
-  // than under them: wider for a failed update's two buttons than for one.
+  // than under them: wide enough that the version line, What's new included,
+  // still fits on one line beside them. That is widest for a failed update's
+  // two buttons, then for a line with both versions on it.
   const beside =
     !showRestarting && updateState?.type === "error"
       ? {
           buttons:
-            "@[30rem]/version-card:col-start-3 @[30rem]/version-card:row-start-1 @[30rem]/version-card:mt-0",
-          row: "@[30rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]",
-          status: "@[30rem]/version-card:col-end-4",
+            "@[34rem]/version-card:col-start-3 @[34rem]/version-card:col-end-4 @[34rem]/version-card:row-start-1 @[34rem]/version-card:mt-0",
+          row: "@[34rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]",
+          status:
+            "@[34rem]/version-card:col-start-2 @[34rem]/version-card:col-end-4 @[34rem]/version-card:mt-1.5",
         }
-      : {
-          buttons:
-            "@[24rem]/version-card:col-start-3 @[24rem]/version-card:row-start-1 @[24rem]/version-card:mt-0",
-          row: "@[24rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]",
-          status: "@[24rem]/version-card:col-end-4",
-        };
+      : updateVersion
+        ? {
+            buttons:
+              "@[33rem]/version-card:col-start-3 @[33rem]/version-card:col-end-4 @[33rem]/version-card:row-start-1 @[33rem]/version-card:mt-0",
+            row: "@[33rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]",
+            status:
+              "@[33rem]/version-card:col-start-2 @[33rem]/version-card:col-end-4 @[33rem]/version-card:mt-1.5",
+          }
+        : {
+            buttons:
+              "@[28rem]/version-card:col-start-3 @[28rem]/version-card:col-end-4 @[28rem]/version-card:row-start-1 @[28rem]/version-card:mt-0",
+            row: "@[28rem]/version-card:grid-cols-[auto_minmax(0,1fr)_auto]",
+            status:
+              "@[28rem]/version-card:col-start-2 @[28rem]/version-card:col-end-4 @[28rem]/version-card:mt-1.5",
+          };
 
   return (
     <SettingsPageBody>
       {head}
       <SettingsCard className="@container/version-card">
-        {/* The buttons stand beside the words where the card is wide
-          enough, and under them where it isn't. The status takes the row
-          under both, so a long one never wraps in the words' column. */}
+        {/* The app and its version, then where updates stand, then what
+          can be done about it. In a wide card the buttons stand beside the
+          words and the status runs under both, so a long one never wraps
+          in the words' column; in a narrow one the three stack, the status
+          and the buttons from the card's edge. */}
         <div
           className={cn(
             "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 p-4",
@@ -379,11 +394,11 @@ export function About({
           {...settingAnchor("version")}
         >
           <BrandMark className="row-start-1 size-12 shrink-0 drop-shadow-sm" />
-          <div className="@container min-w-0">
+          <div className="@container row-start-1 min-w-0">
             <div className="text-[15px] leading-5 font-medium">{APP_NAME}</div>
-            {/* The version and What's new share a line, a dot between them,
-              where the column fits both (wider with an update's version);
-              narrower, they stack with no dot left at a line's end. */}
+            {/* The version and What's new share a line, a dot between them.
+              Only a card too narrow for both, with the buttons already under
+              the words, stacks them, with no dot left at a line's end. */}
             <div
               className={cn(
                 "mt-0.5 flex flex-col items-start gap-x-1.5 text-caption text-muted-foreground",
@@ -424,18 +439,10 @@ export function About({
               </Button>
             </div>
           </div>
-          <div
-            className={cn(
-              "col-start-2 mt-3 flex flex-wrap items-center gap-2",
-              beside.buttons,
-            )}
-          >
-            {getActionButton()}
-          </div>
           {(updateStatus || downloadPercent !== undefined) && (
             <div
               className={cn(
-                "col-start-2 mt-2.5 flex flex-col gap-2 text-caption text-muted-foreground",
+                "col-span-2 row-start-2 mt-3 flex flex-col gap-2 text-caption text-muted-foreground",
                 beside.status,
               )}
             >
@@ -445,7 +452,7 @@ export function About({
                   aria-valuemax={100}
                   aria-valuemin={0}
                   aria-valuenow={Math.round(downloadPercent)}
-                  className="h-1.5 overflow-hidden rounded-full bg-foreground/8"
+                  className="mt-1 h-1.5 overflow-hidden rounded-full bg-foreground/8"
                   role="progressbar"
                 >
                   <div
@@ -462,6 +469,14 @@ export function About({
               {updateStatus && <div>{updateStatus}</div>}
             </div>
           )}
+          <div
+            className={cn(
+              "col-span-2 row-start-3 mt-3 flex flex-wrap items-center gap-2 empty:hidden",
+              beside.buttons,
+            )}
+          >
+            {getActionButton()}
+          </div>
         </div>
         <SettingsSwitchRow title="Download updates automatically">
           <Switch

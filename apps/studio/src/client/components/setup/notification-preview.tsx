@@ -34,8 +34,8 @@ function notificationLook(): NotificationLook {
 /**
  * The screen's edge around each look's notification, as Figma's frame 10
  * draws the Mac's: a small piece of the screen at the corner the
- * notification shows up in, its outline fading out away from it before any
- * other corner rounds. Each crosses two masks (`intersect`): the Mac's top
+ * notification shows up in, its outline and a light shade inside it fading
+ * out away from it before any other corner rounds. Each crosses two masks (`intersect`): the Mac's top
  * right and Windows' bottom right fade on the diagonal and out to the left;
  * GNOME's top middle fades out to both sides and down.
  */
@@ -63,8 +63,8 @@ export function NotificationPreview() {
         <div
           className={
             look === "windows"
-              ? "absolute inset-x-0 bottom-0 h-49 rounded-[20px] border border-gray-400"
-              : "absolute inset-x-0 top-0 h-49 rounded-[20px] border border-gray-400"
+              ? "absolute inset-x-0 bottom-0 h-49 rounded-[20px] border border-gray-300 bg-black/4 dark:border-gray-600 dark:bg-white/4"
+              : "absolute inset-x-0 top-0 h-49 rounded-[20px] border border-gray-300 bg-black/4 dark:border-gray-600 dark:bg-white/4"
           }
         />
       </div>

@@ -20,6 +20,11 @@ import {
   type FoldedTick,
   tickKey,
 } from "../../schemas/checklist-tick";
+import {
+  cardEditKey,
+  type FoldedCardEdit,
+  type MessageCardEdit,
+} from "../../schemas/message-card-edit";
 import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
@@ -218,6 +223,8 @@ interface PendingSession {
   answers: Map<number, AskAnswer>;
   /** By item (`tickKey`), the newest standing. */
   ticks: Map<string, Queued<FoldedTick>>;
+  /** By card (`cardEditKey`), the newest standing. */
+  cardEdits: Map<string, Queued<FoldedCardEdit>>;
 }
 
 /** One file this process appends to, and how far its writes reach. */
@@ -903,6 +910,31 @@ export class ChatRecords {
           };
         },
         record: () => ({ t: "tick", at, ...tick }),
+      });
+    });
+  }
+
+  /** The person editing a message card in a reply, or reverting it. */
+  async cardEdit(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    edit: MessageCardEdit,
+  ): Promise<void> {
+    await this.#with(chatId, (chat) => {
+      const at = this.#now();
+      const key = cardEditKey(edit);
+      return this.#log(chat, sessionId, {
+        at,
+        changed: () => recordChanged(chat.id, "session"),
+        hold: (session, ticket) => {
+          session.cardEdits.set(key, { ticket, value: { ...edit, at } });
+          return (held) => {
+            if (held.cardEdits.get(key)?.ticket === ticket) {
+              held.cardEdits.delete(key);
+            }
+          };
+        },
+        record: () => ({ t: "cardEdit", at, ...edit }),
       });
     });
   }
@@ -1705,6 +1737,7 @@ function pendingOf(chat: OpenChat, sessionId: StoreId.Session): PendingSession {
     answers: new Map(),
     asks: new Map(),
     at: 0,
+    cardEdits: new Map(),
     settings: new Map(),
     messages: new Map(),
     parts: new Map(),
@@ -1739,6 +1772,7 @@ function isQueued(session: PendingSession): boolean {
   const queued = {
     answers: session.answers.size > 0,
     asks: session.asks.size > 0,
+    cardEdits: session.cardEdits.size > 0,
     header: session.header !== undefined,
     messages: session.messages.size > 0,
     parts: session.parts.size > 0,
@@ -2160,6 +2194,7 @@ function overlaid(
     ...(queued.stopped && { stopped: queued.stopped.value }),
     ...asksOverlaid(session, queued),
     ...ticksOverlaid(session, queued),
+    ...cardEditsOverlaid(session, queued),
     updatedAt: new Date(Math.max(session.updatedAt.getTime(), queued.at)),
     writtenBy,
   };
@@ -2199,6 +2234,24 @@ function ticksOverlaid(
     ticks.set(key, value);
   }
   return { ticks: [...ticks.values()] };
+}
+
+/** A session's card edits with this device's queued ones over them. */
+function cardEditsOverlaid(
+  session: FoldedSession,
+  queued: PendingSession,
+): Pick<FoldedSession, "cardEdits"> {
+  if (queued.cardEdits.size === 0) {
+    return {};
+  }
+  const edits = new Map(
+    (session.cardEdits ?? []).map((edit) => [cardEditKey(edit), edit]),
+  );
+  for (const [key, { value }] of queued.cardEdits) {
+    edits.delete(key);
+    edits.set(key, value);
+  }
+  return { cardEdits: [...edits.values()] };
 }
 
 function withSetting(

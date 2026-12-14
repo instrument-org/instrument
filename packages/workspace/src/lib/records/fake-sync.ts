@@ -558,10 +558,11 @@ export function simulateChat(random: Random): SimulatedChat {
       case "sites":
         model.sites = record.visited;
         break;
-      // The fake devices raise no asks and tick nothing.
+      // The fake devices raise no asks, tick nothing and edit no cards.
       case "ask":
       case "answer":
       case "tick":
+      case "cardEdit":
         break;
     }
   }

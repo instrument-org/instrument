@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AnswerGivenSchema, AskRecordSchema } from "../../schemas/ask";
 import { ChecklistTickSchema } from "../../schemas/checklist-tick";
+import { MessageCardEditSchema } from "../../schemas/message-card-edit";
 import { Session } from "../../schemas/session";
 import { SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
@@ -198,6 +199,15 @@ const LogRecordSchema = z.discriminatedUnion("t", [
      * unticked, from any device; the newest of an item stands.
      */
     ...ChecklistTickSchema.shape,
+  }),
+  z.object({
+    t: z.literal("cardEdit"),
+    ...envelope,
+    /**
+     * A message card in one of the session's replies edited or reverted by
+     * the person, from any device; the newest of a card stands.
+     */
+    ...MessageCardEditSchema.shape,
   }),
 ]);
 

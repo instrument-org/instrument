@@ -28,6 +28,8 @@ const LOG_RECORDS = {
   answer:
     "a device's answer to the ask `ask` names, the device being the log's, in `given`: a permission's `allowed`, `always` or `declined`, a question's replies, a sign-in's Not now, the first fresh one in the logs winning, or `stopped`, a Stop that took the `askers` entries it names (each a `sessionId` and the `at` the ask gave it) off it",
   tick: "the user ticked (`checked`) or unticked an item of a task list in a reply: the reply's text part in `part`, the item's words in `item`, and `written`, how the reply wrote it; the newest record of a `part` and `item` stands",
+  cardEdit:
+    "the user edited a message card in a reply before sending it: the card in `card` (the reply's text part in `partId`, its place among that part's message fences in `fence`), and its words and recipients as edited in `words`, or no `words` when they put it back as written; the newest record of a card stands",
 } satisfies Record<LogRecord["t"], string>;
 
 /** Every role a message record has. */

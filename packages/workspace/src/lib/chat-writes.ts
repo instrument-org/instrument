@@ -3,6 +3,7 @@ import { type Stopper } from "../schemas/stop-notice";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type ChecklistTick } from "../schemas/checklist-tick";
+import { type MessageCardEdit } from "../schemas/message-card-edit";
 import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -160,6 +161,17 @@ export namespace ChatWrites {
   ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
       wrote(writing.tick(chatId, sessionId, ticked), undefined),
+    );
+  }
+
+  /** The person editing a message card in a reply, or reverting it. */
+  export function cardEdit(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    edit: MessageCardEdit,
+  ): ResultAsync<void, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(writing.cardEdit(chatId, sessionId, edit), undefined),
     );
   }
 

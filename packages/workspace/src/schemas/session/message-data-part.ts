@@ -991,6 +991,26 @@ export namespace SessionMessageDataPart {
   export type MessageSendDataPart = z.output<typeof MessageSendDataPartSchema>;
 
   /**
+   * A message card in a reply as the person edited it: the card by its
+   * reply's part and its place among that part's message fences, its kind
+   * (a prompt card's included), and its words and recipients as it now reads.
+   */
+  export const EditedMessageSchema = z.object({
+    bcc: z.string().optional(),
+    body: z.string(),
+    card: z.object({
+      fence: z.number().int().nonnegative(),
+      partId: StoreId.PartSchema,
+    }),
+    cc: z.string().optional(),
+    kind: z.enum([...MessageSendDataPartSchema.shape.kind.options, "prompt"]),
+    subject: z.string().optional(),
+    to: z.string().optional(),
+  });
+
+  export type EditedMessage = z.output<typeof EditedMessageSchema>;
+
+  /**
    * The guide step a message's request came from, as the app read the
    * guide's file on disk when it was sent: the guide's title and `file://`
    * address, the step by its id, and every step of the guide in order, each
@@ -2010,25 +2030,7 @@ export namespace SessionMessageDataPart {
      * and has not sent, each by its reply part and its place among that
      * part's message fences, as it now reads.
      */
-    editedMessages: z
-      .array(
-        z.object({
-          bcc: z.string().optional(),
-          body: z.string(),
-          card: z.object({
-            fence: z.number().int().nonnegative(),
-            partId: StoreId.PartSchema,
-          }),
-          cc: z.string().optional(),
-          kind: z.enum([
-            ...MessageSendDataPartSchema.shape.kind.options,
-            "prompt",
-          ]),
-          subject: z.string().optional(),
-          to: z.string().optional(),
-        }),
-      )
-      .optional(),
+    editedMessages: z.array(EditedMessageSchema).optional(),
     page: ViewedPageSchema.optional(),
     /**
      * The question on show on the chat's card over the reply box, which the

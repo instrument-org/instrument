@@ -70,6 +70,7 @@ import {
 } from "../../lib/chat/file-version-history";
 import { StoreId } from "../../schemas/store-id";
 import { ChecklistTickSchema } from "../../schemas/checklist-tick";
+import { MessageCardEditSchema } from "../../schemas/message-card-edit";
 import { ChatIdSchema, type ChatId } from "../../schemas/chat-id";
 import { type ListedAt } from "../../lib/chat/chat-list-events";
 import { chatRoutes } from "./chat";
@@ -857,6 +858,63 @@ const tickRoute = base
   });
 
 /**
+ * The message cards in the chat's replies that stand edited, from any device,
+ * each as it now reads, read again whenever the chat's records move. A card
+ * put back as the agent wrote it is not among them.
+ */
+const liveCardEditsRoute = base
+  .input(z.object({ id: ChatIdSchema }))
+  .output(eventIterator(SessionMessageDataPart.EditedMessageSchema.array()))
+  .handler(async function* ({ input, signal }) {
+    yield* distinct(
+      liveRead({
+        changes: [
+          recordChanges(signal, {
+            keep: (change) =>
+              change.id === input.id && change.kind === "session",
+            live: false,
+          }),
+        ],
+        read: async () => {
+          const sessionId = sessionOfChat(input.id);
+          if (!sessionId) {
+            return [];
+          }
+          const edits = await ChatReads.cardEdits({
+            chatId: input.id,
+            sessionId,
+          });
+          return edits.isOk()
+            ? edits.value.flatMap(({ card, words }) =>
+                words ? [{ ...words, card }] : [],
+              )
+            : [];
+        },
+      }),
+    );
+  });
+
+/**
+ * A message card in one of the chat's replies edited by Done, or put back by
+ * Revert. Never wakes the chat: the next message the person sends carries
+ * the chat's edited cards for the agent to revise from.
+ */
+const cardEditRoute = base
+  .input(MessageCardEditSchema.extend({ id: ChatIdSchema }))
+  .output(z.void())
+  .handler(async ({ errors, input }) => {
+    const { id, ...edit } = input;
+    const sessionId = sessionOfChat(id);
+    if (!sessionId) {
+      throw errors.NOT_FOUND({ message: "That chat is not there any more." });
+    }
+    const written = await ChatWrites.cardEdit(id, sessionId, edit);
+    if (written.isErr()) {
+      throw toORPCError(written.error, errors);
+    }
+  });
+
+/**
  * The sign-in a `connect_app` call put up, read again as the chat's records
  * move: which computer asked it, where signing in happens, and its rows as
  * that computer last wrote them, still up or not. None for a call that
@@ -1092,11 +1150,13 @@ export const chats = {
   archive: archiveChatRoute,
   branch: branchChatRoute,
   byId: chatByIdRoute,
+  cardEdit: cardEditRoute,
   ensure: ensureChatRoute,
   fileVersions: fileVersionsRoute,
   live: {
     ...chatRoutes.live,
     asks: liveAsksRoute,
+    cardEdits: liveCardEditsRoute,
     nextMessages: liveNextMessagesRoute,
     signIn: liveSignInRoute,
     rows: liveChatRowsRoute,

@@ -836,6 +836,46 @@ describe("ChatRecords", () => {
     await queued;
   });
 
+  it("keeps the newest edit of each message card, from any device, a revert and one still on its way", async () => {
+    await replyUnderWay();
+    const card = { fence: 0, partId: partId(2) };
+    const words = (body: string) => ({ body, kind: "email" as const });
+    await records.service.cardEdit(CHAT, chatSession, {
+      card,
+      words: words("Hi Sam"),
+    });
+    const other = new ChatRecords({
+      app: "0.0.0-test",
+      device: DEVICE_B,
+      dirOf: records.dirOf,
+      fsync: false,
+    });
+    await other.read(CHAT);
+    await other.cardEdit(CHAT, chatSession, { card, words: words("Hi Sam!") });
+    await other.dispose();
+    await records.service.catchUp(CHAT);
+
+    const edited = (await foldedFromDisk()).sessions[0]?.cardEdits;
+    expect(edited?.map(({ words: each }) => each?.body)).toEqual(["Hi Sam!"]);
+
+    // A revert not yet in the file reads over the edit that is.
+    const part = records.service.appendPart(
+      CHAT,
+      bashCall(4, "input-available"),
+    );
+    const queued = records.service.cardEdit(CHAT, chatSession, { card });
+    const read = await part.then(() => records.service.read(CHAT));
+    expect(
+      read.chat.sessions[0]?.cardEdits?.map(({ words: each }) => each),
+    ).toEqual([undefined]);
+    await queued;
+    expect(
+      (await foldedFromDisk()).sessions[0]?.cardEdits?.map(
+        ({ words: each }) => each,
+      ),
+    ).toEqual([undefined]);
+  });
+
   it("is the process's records, made from the workspace's config when none stands in", () => {
     expect(chatRecords()).toBe(records.service);
     installChatRecords(undefined);

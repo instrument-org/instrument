@@ -51,7 +51,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns/format";
 import { isSameDay } from "date-fns/isSameDay";
 import { isSameYear } from "date-fns/isSameYear";
-import { useAtom } from "jotai";
 import {
   type ReactNode,
   type Ref,
@@ -62,10 +61,14 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 
+import {
+  useEditMessageCard,
+  useMessageCardEdits,
+} from "@/client/hooks/use-message-card-edits";
+
 import { MarkdownChatContext } from "./markdown-chat-context";
 import {
   isSameMessage,
-  messageCardEditsAtom,
   messageCardKey,
   MessageCardSendsContext,
   type MessageWords,
@@ -145,7 +148,7 @@ function MessageActions({
   const message = getMessage();
   if (kind !== "email" && fence === undefined) {
     return (
-      <>
+      <CardButtons>
         <CopyWholeButton getMessage={getMessage} />
         {canShare && (
           <Button onClick={shareIt} size="xs" variant="brand">
@@ -153,7 +156,7 @@ function MessageActions({
             Share
           </Button>
         )}
-      </>
+      </CardButtons>
     );
   }
 
@@ -196,7 +199,7 @@ function MessageActions({
 
   if (!part || !sends || fence === undefined) {
     return (
-      <>
+      <CardButtons>
         <CopyWholeButton getMessage={getMessage} />
         {/* Not modal: a modal menu takes focus and the page from under it,
         and a card drawn inside the Markdown editor is redrawn when the editor
@@ -210,7 +213,7 @@ function MessageActions({
           </DropdownMenuTrigger>
           {waysOut}
         </DropdownMenu>
-      </>
+      </CardButtons>
     );
   }
 
@@ -226,19 +229,21 @@ function MessageActions({
         >
           Sent {sentTime(at)}
         </span>
-        <CopyWholeButton getMessage={getMessage} />
-        {link && (
-          <Button
-            onClick={() => {
-              openExternal(link, { addReferral: false });
-            }}
-            size="xs"
-            variant="default"
-          >
-            <ArrowSquareOutIcon />
-            {openSentLabel(kind, link)}
-          </Button>
-        )}
+        <CardButtons>
+          <CopyWholeButton getMessage={getMessage} />
+          {link && (
+            <Button
+              onClick={() => {
+                openExternal(link, { addReferral: false });
+              }}
+              size="xs"
+              variant="default"
+            >
+              <ArrowSquareOutIcon />
+              {openSentLabel(kind, link)}
+            </Button>
+          )}
+        </CardButtons>
       </>
     );
   }
@@ -272,10 +277,35 @@ function MessageActions({
           Sending…
         </span>
       )}
-      {editButton}
-      <CopyWholeButton getMessage={getMessage} />
-      {waysOut ? (
-        <ButtonGroup aria-label="Send">
+      <CardButtons>
+        {editButton}
+        <CopyWholeButton getMessage={getMessage} />
+        {waysOut ? (
+          <ButtonGroup aria-label="Send">
+            <Button
+              disabled={isSending}
+              onClick={sendIt}
+              size="xs"
+              variant="brand"
+            >
+              Send
+            </Button>
+            {/* Not modal, for the same reason as the menu above. */}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  aria-label="More ways to send"
+                  className="has-[>svg]:px-1.5"
+                  size="xs"
+                  variant="brand"
+                >
+                  <CaretDownIcon />
+                </Button>
+              </DropdownMenuTrigger>
+              {waysOut}
+            </DropdownMenu>
+          </ButtonGroup>
+        ) : (
           <Button
             disabled={isSending}
             onClick={sendIt}
@@ -284,26 +314,8 @@ function MessageActions({
           >
             Send
           </Button>
-          {/* Not modal, for the same reason as the menu above. */}
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger asChild>
-              <Button
-                aria-label="More ways to send"
-                className="has-[>svg]:px-1.5"
-                size="xs"
-                variant="brand"
-              >
-                <CaretDownIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            {waysOut}
-          </DropdownMenu>
-        </ButtonGroup>
-      ) : (
-        <Button disabled={isSending} onClick={sendIt} size="xs" variant="brand">
-          Send
-        </Button>
-      )}
+        )}
+      </CardButtons>
     </>
   );
 }
@@ -348,8 +360,8 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * In a chat's own reply, until it is sent, Edit turns the card into a form
  * (who it goes to, an email's copies and subject, the body), and Done keeps
  * what was typed while Cancel drops it. Every way out takes the card as
- * edited. An edit is the window's alone (`messageCardEditsAtom`); once Send is
- * pressed, the card shows what Send took, from the person's message that
+ * edited. An edit is kept with the chat's records, on every device; once Send
+ * is pressed, the card shows what Send took, from the person's message that
  * carries it.
  *
  * A message that is a new version of earlier text (`edit`) tints its new
@@ -374,7 +386,7 @@ export function MessageCard({
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const { chatId } = useContext(MarkdownChatContext);
-  const [edits, setEdits] = useAtom(messageCardEditsAtom);
+  const edits = useMessageCardEdits(chatId);
   const isPrompt = isSendablePrompt(revised);
   // The card is named by the words the agent wrote, whatever it shows now.
   const fence = !part
@@ -399,7 +411,24 @@ export function MessageCard({
     lastSend ??
     (promptSent?.body === undefined ? undefined : { body: promptSent.body });
   const base = sentWords ? withWords(revised, sentWords) : revised;
-  const edited = key === undefined ? undefined : edits.get(key);
+  const stored =
+    key === undefined
+      ? undefined
+      : edits?.find((each) => messageCardKey(each.card) === key);
+  // Shown at once, and only while the records still hold what it was set
+  // over: an edit never flickers back while its write is on its way, and
+  // another device's edit after it still shows.
+  const [pending, setPending] = useState<{
+    over: typeof stored;
+    words: MessageWords | undefined;
+  }>();
+  const editCard = useEditMessageCard({
+    onError: () => {
+      setPending(undefined);
+      toast.error("Couldn’t save your edit");
+    },
+  });
+  const edited = pending && pending.over === stored ? pending.words : stored;
   const isEdited = edited !== undefined && !isSameMessage(edited, base);
   const message = isEdited ? withWords(base, edited) : base;
   const stretches = isSameMessage(message, revised)
@@ -422,20 +451,14 @@ export function MessageCard({
     if (key === undefined || !card || !chatId || !editKind) {
       return;
     }
-    setEdits((all) => {
-      const updated = new Map(all);
-      if (isSameMessage(next, base)) {
-        updated.delete(key);
-      } else {
-        updated.set(key, {
-          ...wordsOf(next),
-          card,
-          chatId,
-          kind: editKind,
-        });
-      }
-      return updated;
-    });
+    const words = isSameMessage(next, base)
+      ? undefined
+      : { ...wordsOf(next), kind: editKind };
+    if (words === undefined && edited === undefined) {
+      return;
+    }
+    setPending({ over: stored, words });
+    editCard({ card, id: chatId, ...(words && { words }) });
   };
   const editButton = editable && (
     <Button
@@ -579,9 +602,9 @@ export function MessageCard({
         </>
       )}
       {settled && (
-        <div className="flex flex-wrap items-center justify-end gap-1.5 px-3.5 pb-3">
+        <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2 px-3.5 pb-3">
           {isEditing ? (
-            <>
+            <CardButtons>
               <Button
                 onClick={() => {
                   setDraft(undefined);
@@ -595,7 +618,7 @@ export function MessageCard({
                 Done
                 <ShortcutKeys accelerator="CmdOrCtrl+Enter" aria-hidden />
               </Button>
-            </>
+            </CardButtons>
           ) : (
             <>
               {editable && isEdited && (
@@ -619,13 +642,7 @@ export function MessageCard({
                   message={message}
                   onSent={() => {
                     // The sent mark keeps the words from here on.
-                    if (key !== undefined) {
-                      setEdits((all) => {
-                        const updated = new Map(all);
-                        updated.delete(key);
-                        return updated;
-                      });
-                    }
+                    setEdited(base);
                   }}
                 />
               ) : (
@@ -1121,22 +1138,24 @@ function PromptActions({
         >
           Sent {sentTime(at)}
         </span>
-        <CopyWholeButton getMessage={getMessage} />
-        <Button
-          onClick={(event) => {
-            openChat(sent.chat, modifiersOf(event));
-          }}
-          size="xs"
-          variant="default"
-        >
-          <ChatCircleIcon />
-          Open chat
-        </Button>
+        <CardButtons>
+          <CopyWholeButton getMessage={getMessage} />
+          <Button
+            onClick={(event) => {
+              openChat(sent.chat, modifiersOf(event));
+            }}
+            size="xs"
+            variant="default"
+          >
+            <ChatCircleIcon />
+            Open chat
+          </Button>
+        </CardButtons>
       </>
     );
   }
   return (
-    <>
+    <CardButtons>
       {editButton}
       <CopyWholeButton getMessage={getMessage} />
       <Button
@@ -1147,7 +1166,19 @@ function PromptActions({
       >
         Send
       </Button>
-    </>
+    </CardButtons>
+  );
+}
+
+/**
+ * A card's buttons, kept together at its foot's end: on a narrow card they
+ * go under a status line as one row rather than one at a time.
+ */
+function CardButtons({ children }: { children: ReactNode }) {
+  return (
+    <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+      {children}
+    </span>
   );
 }
 

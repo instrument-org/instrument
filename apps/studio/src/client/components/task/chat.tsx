@@ -131,13 +131,13 @@ import {
 import { Spinner } from "../ui/spinner";
 import { LiveTranscriptSurface } from "../transcript/live-surface";
 import { useRunningWork } from "../transcript/transcript-data";
+import { useMessageCardEdits } from "@/client/hooks/use-message-card-edits";
 import {
   MessageKeys,
   type MessageKeysHandle,
 } from "../transcript/message-keys";
 import {
   isSameMessage,
-  messageCardEditsAtom,
   MessageCardSendsContext,
   messageCardKey,
 } from "../message-card-sends";
@@ -734,6 +734,7 @@ export function ChatConversation({
   // the message says which draft it came from, and the draft goes once that
   // message is written.
   const store = useStore();
+  const cardEdits = useMessageCardEdits(id);
   const drafts = useAtomValue(draftsAtom);
   const boxes = useAtomValue(chatBoxesAtom);
   const makeReply = useSetAtom(makeReplyAtom);
@@ -985,17 +986,14 @@ export function ChatConversation({
   ) => {
     const question = questionDock.questionOnScreen();
     // An edit Send already took is in the message that sent it.
-    const editedMessages = [...store.get(messageCardEditsAtom).values()]
-      .filter((edited) => {
-        const sent = lastSends.get(messageCardKey(edited.card));
-        return (
-          edited.chatId === id &&
-          !(sent && isSameMessage(sent, edited)) &&
-          messageCardKey(edited.card) !==
-            (sending && messageCardKey(sending.card))
-        );
-      })
-      .map(({ chatId: _, ...edited }) => edited);
+    const editedMessages = (cardEdits ?? []).filter((edited) => {
+      const sent = lastSends.get(messageCardKey(edited.card));
+      return (
+        !(sent && isSameMessage(sent, edited)) &&
+        messageCardKey(edited.card) !==
+          (sending && messageCardKey(sending.card))
+      );
+    });
     if (question === undefined && editedMessages.length === 0) {
       return viewing;
     }

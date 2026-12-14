@@ -2,6 +2,7 @@ import { errAsync, okAsync, ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type FoldedTick } from "../schemas/checklist-tick";
+import { type FoldedCardEdit } from "../schemas/message-card-edit";
 import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
@@ -380,6 +381,22 @@ export namespace ChatReads {
       const found = chat.chat.sessions.find(({ id }) => id === sessionId);
       return found
         ? okAsync(found.ticks ?? [])
+        : errAsync(missingSession(chatId, sessionId));
+    });
+  }
+
+  /** Each message card edited or reverted in the session's replies, as it stands. */
+  export function cardEdits({
+    chatId,
+    sessionId,
+  }: {
+    chatId: ChatId;
+    sessionId: StoreId.Session;
+  }): ResultAsync<FoldedCardEdit[], Failure> {
+    return read(chatId).andThen((chat) => {
+      const found = chat.chat.sessions.find(({ id }) => id === sessionId);
+      return found
+        ? okAsync(found.cardEdits ?? [])
         : errAsync(missingSession(chatId, sessionId));
     });
   }

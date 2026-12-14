@@ -16,6 +16,48 @@ import { MessageEditSourcesContext } from "./transcript/message-edit-sources";
 
 const chatId = ChatIdSchema.parse("dishwasher");
 
+// The chat's records as the live card edits read them: what an edit writes
+// is read back, by this card or one drawn again after it.
+const records = vi.hoisted(() => {
+  type Edit = SessionMessageDataPart.EditedMessage;
+  let edits: Edit[] = [];
+  const listeners = new Set<() => void>();
+  return {
+    edit: ({
+      card,
+      words,
+    }: {
+      card: Edit["card"];
+      words?: Omit<Edit, "card">;
+    }) => {
+      const others = edits.filter(
+        (each) =>
+          each.card.partId !== card.partId || each.card.fence !== card.fence,
+      );
+      edits = words ? [...others, { ...words, card }] : others;
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+    read: () => edits,
+    reset: () => {
+      edits = [];
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+});
+vi.mock("@/client/hooks/use-message-card-edits", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    useEditMessageCard: () => records.edit,
+    useMessageCardEdits: () =>
+      useSyncExternalStore(records.subscribe, records.read),
+  };
+});
+
 const EMAIL = [
   "Here's a note for Marcy.",
   "",
@@ -50,6 +92,7 @@ function textPart(text: string): SessionMessagePart.TextPart {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  records.reset();
 });
 
 test("a reply's message fence stands in its words as a card", async () => {
@@ -354,6 +397,36 @@ describe("an email card in a chat's own reply", () => {
       .element(screen.getByText("Dishwasher still broken"))
       .toBeVisible();
     expect(screen.getByRole("button", { name: "Revert" }).all()).toEqual([]);
+  });
+
+  test("an edit kept by Done is there when the card is drawn again", async () => {
+    const part = textPart(EMAIL);
+    const reply = (
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={sends()}>
+          <AssistantMessage part={part} chatId={chatId} />
+        </MessageCardSendsContext>
+      </div>
+    );
+    const first = await renderInBrowser(reply);
+    await userEvent.click(first.getByRole("button", { name: "Edit" }));
+    await userEvent.fill(
+      first.getByRole("textbox", { name: "Body" }),
+      "Hi Marcy, does Thursday work?",
+    );
+    await userEvent.click(first.getByRole("button", { name: /^Done/ }));
+    await expect
+      .element(first.getByText("Hi Marcy, does Thursday work?"))
+      .toBeVisible();
+    await first.unmount();
+
+    const again = await renderInBrowser(reply);
+    await expect
+      .element(again.getByText("Hi Marcy, does Thursday work?"))
+      .toBeVisible();
+    await expect
+      .element(again.getByRole("button", { name: "Revert" }))
+      .toBeVisible();
   });
 
   test("Escape leaves the form with nothing it typed kept", async () => {

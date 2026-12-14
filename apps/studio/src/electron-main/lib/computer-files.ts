@@ -237,8 +237,8 @@ app.all("/*", async (c) => {
   }
   // A folder is there but is not a file this serves. A 404 would tell a file
   // card or a path chip it is gone, so it gets a 409 of its own.
-  const stats = await fs.stat(hostPath).catch(() => null);
-  if (stats?.isDirectory() === true) {
+  const found = await fs.stat(hostPath).catch(() => null);
+  if (found?.isDirectory() === true) {
     return c.body(null, 409);
   }
   // A file's stat answers where opening it is refused (macOS in a folder it

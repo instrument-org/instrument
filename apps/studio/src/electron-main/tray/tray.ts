@@ -185,8 +185,12 @@ function sectionRows(section: TraySection): MenuItemConstructorOptions[] {
           reveal?.(chat.id);
           comeForward();
         },
-        label: chat.title,
-        // Only the Mac draws a second line under a menu row.
+        // Only the Mac draws a second line under a menu row; elsewhere a
+        // scheduled chat's next run follows its title on the row itself.
+        label:
+          !IS_MAC && section.label === "Scheduled" && chat.line !== undefined
+            ? `${chat.title} · ${chat.line}`
+            : chat.title,
         ...(IS_MAC && chat.line !== undefined && { sublabel: chat.line }),
         ...(section.label === "Scheduled" && { icon: clockIcon() }),
       }),

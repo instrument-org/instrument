@@ -72,6 +72,7 @@ import {
 import { APP_NAME } from "@instrument-org/shared";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useQuery } from "@tanstack/react-query";
@@ -578,6 +579,8 @@ export function AppsHome({
   const partPage =
     part === undefined ? null : part === "ready" && ready === undefined ? (
       <RowSkeletons columns={columns} count={Math.max(readyCount, 1)} />
+    ) : part === "ready" && ready?.length === 0 ? (
+      <ReadyEmpty />
     ) : part === "ready" ? (
       <div className="space-y-8 [&>*+*]:border-t [&>*+*]:border-border [&>*+*]:pt-7">
         {READY_FROM.map((where) => {
@@ -1142,6 +1145,20 @@ function OpenPill({
     <RowPill aria-label={`Open ${app.name}`} {...press.clicks}>
       Open
     </RowPill>
+  );
+}
+
+/** Ready to set up's page once every service on it is set up or closed. */
+function ReadyEmpty() {
+  return (
+    <div className="flex flex-col items-center px-6 pt-20 pb-10 text-center">
+      <CheckCircleIcon className="size-9 text-muted-foreground/70" />
+      <p className="mt-3 text-[15px] font-medium">You’re all set</p>
+      <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-muted-foreground">
+        Apps on your {osConventions().computerKind} and sites you visit in{" "}
+        {APP_NAME} will show up here when they’re ready to set up.
+      </p>
+    </div>
   );
 }
 

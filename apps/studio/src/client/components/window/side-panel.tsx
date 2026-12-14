@@ -846,8 +846,10 @@ function AppsSection({
 
 /**
  * The services picked in setup and not set up yet, as one row: how many
- * there are, then a few of their icons at its end, drawn as a secondary
- * button. It opens the Apps page's Ready to set up, where they come first.
+ * there are, its words in line with the Apps heading over it, then a few
+ * of their icons at its end, drawn as a secondary
+ * button. It opens the Apps page's Ready to set up, where they come first,
+ * in a new tab group.
  */
 function ToSetUpRow({
   openAppsPage,
@@ -866,12 +868,14 @@ function ToSetUpRow({
         size: "sm",
         variant: "secondary",
       })}
-      {...bookmarkClicks(`${APPS_HREF}?show=ready`, openAppsPage)}
+      // A plain click opens Ready to set up in a tab group of its own, so it
+      // never lands among the tabs of the group up (Getting started on a
+      // first launch); a Cmd- or Shift-click still opens a tab here.
+      {...bookmarkClicks(`${APPS_HREF}?show=ready`, (href, asked) => {
+        openAppsPage(href, asked ?? { gesture: "newGroup" });
+      })}
       type="button"
     >
-      <span className="grid size-4 shrink-0 place-items-center">
-        <PlusIcon className="size-4" />
-      </span>
       <span className="min-w-0 truncate">{label}</span>
       <span className="ml-auto flex shrink-0 gap-1">
         {picked.slice(0, 3).map((entry) => (

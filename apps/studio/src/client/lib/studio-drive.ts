@@ -1,4 +1,4 @@
-import { visitIdOf } from "../components/window/tab-history";
+import { visitIdOf } from "@/client/components/window/tab-history";
 import { openLogin } from "@/client/atoms/login-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { resetStudioModals } from "@/client/atoms/studio-modal";
@@ -12,6 +12,7 @@ import { sidebarRowOrderAtom } from "@/client/components/window/held-chord-hints
 import { windowTabGroupsAtom } from "@/client/components/window/open-groups";
 import {
   groupLayoutOf,
+  tabNamed,
   type WindowTabs,
 } from "@/client/components/window/tab-model";
 import {
@@ -387,13 +388,15 @@ export function initStudioDrive() {
       MODAL_OPENERS[name]();
     },
     pageOf: (tabId) => {
-      const hosted = store
-        .get(windowTabsAtom)
-        .tabs.find(
+      const { tabs } = store.get(windowTabsAtom);
+      const page =
+        tabs.find(
           (tab) => tab.group === hostGroupOf(tabId) && tab.kind === "page",
-        );
+        ) ?? tabNamed(tabs, tabId);
       return (
-        getGuest(browserTargetOf(hosted?.id ?? tabId))?.webContentsId ?? null
+        getGuest(
+          browserTargetOf(page?.kind === "page" ? visitIdOf(page) : tabId),
+        )?.webContentsId ?? null
       );
     },
     openPage: (url) => {

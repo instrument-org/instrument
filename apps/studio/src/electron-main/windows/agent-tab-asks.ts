@@ -240,7 +240,7 @@ async function answerInMain(
   return {
     ...(behind === undefined || action.kind !== "open" ? {} : { behind }),
     tabId: kept === undefined ? tabId : kept.id,
-    targetId: tabId,
+    targetId: kept?.kind === "page" ? visitIdOf(kept) : tabId,
   };
 }
 

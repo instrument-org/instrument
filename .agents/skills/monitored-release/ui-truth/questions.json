@@ -74,11 +74,15 @@
   {
     "id": 5,
     "question": "Is there an incognito or private window?",
-    "answer": "No private or incognito window. Closest: Clear Browsing Data…, or turning off Keep a history in Settings › History. (Saying not available is enough.)",
+    "answer": "No private or incognito window. Closest: Clear Browsing Data…, or turning off Save history in Settings › History. (Saying not available is enough.)",
     "readOff": [
       {
         "file": "apps/studio/src/electron-main/menus/app-window.ts",
         "text": "label: \"Clear Browsing Data…\""
+      },
+      {
+        "file": "apps/studio/src/client/components/settings/activity-section.tsx",
+        "text": "title=\"Save history\""
       }
     ]
   },

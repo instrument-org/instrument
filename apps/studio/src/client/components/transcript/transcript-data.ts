@@ -7,6 +7,7 @@ import { useTaskBackgroundProcesses } from "@/client/hooks/use-task-background-p
 import { rpcClient } from "@/client/rpc/client";
 import {
   browserTargetOf,
+  browserTargetOrNull,
   type ChatId,
   type ChildTask,
   type DeveloperNote,
@@ -227,9 +228,11 @@ function useDriving(sessionId: StoreId.Session | undefined): {
           : skipToken,
     }),
   );
-  const pages = isRead
-    ? [...pagesOf(allTabs), ...tablessTabsOf(tabless, allTabs)]
-    : [];
+  // A tab whose page goes by an id no browser view has is one no session
+  // drives, and is left out rather than failing the transcript.
+  const pages = (
+    isRead ? [...pagesOf(allTabs), ...tablessTabsOf(tabless, allTabs)] : []
+  ).filter((tab) => browserTargetOrNull(visitIdOf(tab)) !== null);
   const driven = useQueries({
     combine: (results) => results.map((result) => result.data?.lastAt ?? 0),
     queries: pages.map((tab) =>

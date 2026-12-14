@@ -19,6 +19,7 @@ import {
   recordPick,
 } from "../../lib/chat/asks";
 import { driveAsks, driveOwedAsks } from "../../lib/chat/drive-asks";
+import { thisDevice } from "../../lib/chat/asks";
 import { chatGrants } from "../../lib/chat/grants";
 import { openAsks } from "../../lib/chat/open-asks";
 import {
@@ -277,6 +278,20 @@ describe("permissions.answer", () => {
       }));
   }
 
+  /** The folders each wake since the `before`th event told its session it was granted. */
+  function foldersToldSince(before: number) {
+    return sent
+      .slice(before)
+      .filter((event) => event.type === "addMessage")
+      .flatMap((event) =>
+        (event.value.message?.parts ?? []).flatMap((part) =>
+          part.type === "data-permissionAnswer"
+            ? [part.data.folders ?? []]
+            : [],
+        ),
+      );
+  }
+
   /** A chat someone has written in, with one task. */
   async function chatWithTask() {
     const chatId = await chatFor(StoreId.newSessionId());
@@ -319,6 +334,10 @@ describe("permissions.answer", () => {
         { answer: ["allowed"], sessionId: task },
       ]),
     );
+    // Each note records the folder as told, so the next message's folder
+    // diff does not tell it again.
+    const pantry = { device: thisDevice(), path: "/Users/me/Pantry" };
+    expect(foldersToldSince(sentBefore)).toEqual([[pantry], [pantry]]);
     expect(await openAsks(chatId)).toEqual([]);
   });
 
@@ -504,10 +523,12 @@ describe("permissions.answer", () => {
       expect(wokenSince(sentBefore)).toEqual([
         { answer: ["allowed"], sessionId: own },
       ]);
+      expect(foldersToldSince(sentBefore)).toEqual([[]]);
     });
 
     it("opens the whole home folder too on the home folder's choice", async () => {
       const { card, chatId } = await fileCard();
+      const sentBefore = sent.length;
 
       await call(
         permissions.answer,
@@ -522,6 +543,9 @@ describe("permissions.answer", () => {
       ]);
       expect(grants[1]?.kind).toBeUndefined();
       expect((await readPermissionSettings()).folders).toEqual([]);
+      expect(foldersToldSince(sentBefore)).toEqual([
+        [{ device: thisDevice(), path: home }],
+      ]);
     });
 
     it("refuses Always allow for a file", async () => {

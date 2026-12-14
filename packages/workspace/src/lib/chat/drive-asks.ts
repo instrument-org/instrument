@@ -602,6 +602,16 @@ function startLook(
   }
   const from: SystemWait | undefined =
     ask.stage.is === "waiting" ? ask.stage.on : undefined;
+  // The folder `grant` gave the chat: the one asked for, or for a file in
+  // the home folder, the home folder when the yes was to it whole.
+  const grantedFolder =
+    ask.on !== "folder"
+      ? undefined
+      : !ask.file
+        ? ask.target
+        : home
+          ? nodePath.dirname(ask.target)
+          : undefined;
   const answer =
     ask.stage.is === "taken" || ask.stage.is === "waiting"
       ? ask.stage.answer
@@ -645,6 +655,9 @@ function startLook(
               permissionOutcome({
                 answer: decision,
                 ...(ask.file && { file: true }),
+                ...(grantedFolder && {
+                  folders: [{ device: ask.device, path: grantedFolder }],
+                }),
                 ...(home && { home: true }),
                 kind: ask.on,
                 target: ask.target,

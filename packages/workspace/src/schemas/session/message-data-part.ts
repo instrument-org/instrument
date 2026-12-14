@@ -15,7 +15,7 @@ import {
 } from "../paths";
 import { StopperSchema } from "../stop-notice";
 import { StoreId } from "../store-id";
-import { ToldAppsSchema, ToldDigestsSchema } from "../told";
+import { ToldAppsSchema, ToldDigestsSchema, ToldFoldersSchema } from "../told";
 
 /** A site that set cookies in the window's browser while a sign-in was under way, and how many: the site alone, never a cookie. */
 export const SignInCookieSiteSchema = z.object({
@@ -1674,6 +1674,12 @@ export namespace SessionMessageDataPart {
     ]),
     /** The folder ask was for one file directly in the home folder, which `target` names. */
     file: z.literal(true).optional(),
+    /**
+     * The folders the yes granted the chat, each with the computer that
+     * granted it. This note tells the agent of them, so the next message's
+     * folder diff counts them as told (`lastToldFolders`).
+     */
+    folders: ToldFoldersSchema.optional(),
     /** The yes was to the whole home folder, the file asked for included. */
     home: z.literal(true).optional(),
     kind: PermissionOnSchema,

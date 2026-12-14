@@ -11,8 +11,9 @@ import { getWorkspaceConfig } from "./workspace-config";
 
 /**
  * The granted folders the session's model was last told it reaches: what its
- * baseline listed, with each folder note since laid over it. Undefined where
- * the session has no baseline that recorded them.
+ * baseline listed, with each folder note since laid over it, a permission
+ * answer's folders among them. Undefined where the session has no baseline
+ * that recorded them.
  */
 function lastToldFolders(history: SessionHistory): ToldFolders | undefined {
   const recorded = baselineRecorded(history, "folders");
@@ -21,15 +22,19 @@ function lastToldFolders(history: SessionHistory): ToldFolders | undefined {
   }
   return partsAfter(
     history.messages,
-    ["data-folderChanges"],
+    ["data-folderChanges", "data-permissionAnswer"],
     recorded.writtenAt,
   ).reduce<ToldFolders>((told, note) => {
-    const removed = new Set(note.data.removed.map(({ path }) => path));
-    const kept = told.filter(({ path }) => !removed.has(path));
+    const { added, removed } =
+      note.type === "data-folderChanges"
+        ? note.data
+        : { added: note.data.folders ?? [], removed: [] };
+    const gone = new Set(removed.map(({ path }) => path));
+    const kept = told.filter(({ path }) => !gone.has(path));
     const known = new Set(kept.map(({ path }) => path));
     return [
       ...kept,
-      ...note.data.added
+      ...added
         .filter(({ path }) => !known.has(path))
         .map(({ device, path }) => ({ ...(device && { device }), path })),
     ];

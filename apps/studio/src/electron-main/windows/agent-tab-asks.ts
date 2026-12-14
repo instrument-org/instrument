@@ -57,8 +57,8 @@ import { pageHostId } from "@/electron-main/windows/page-host";
 import { workingTabOf } from "@/shared/working-tab";
 import {
   BOOKMARKS_NOT_READ,
+  browserTargetOrNull,
   type ChatId,
-  parseBrowserTargetId,
   StoreId,
   type WindowTabAnswer,
   type WindowTabRequest,
@@ -377,8 +377,8 @@ function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
     hostedPagesOf: hostedPagesOfTab,
     isOnScreen: isGroupOnScreen,
     newTabId: StoreId.newTabId(),
-    personUsed: (targetId) => {
-      const target = parseBrowserTargetId(targetId);
+    personUsed: (page) => {
+      const target = browserTargetOrNull(page);
       return (
         target !== null &&
         getBrowserViewManager().browser.personInputAt(target) !== undefined

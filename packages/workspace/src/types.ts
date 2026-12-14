@@ -277,6 +277,7 @@ export {
   type BrowserTargetId,
   BrowserTargetIdSchema,
   type VisitId,
+  VisitIdSchema,
 } from "./schemas/browser-target-id";
 
 /**
@@ -783,6 +784,16 @@ type CdpSendArgs<M extends CdpMethod> =
  */
 export function browserTargetOf(page: StoreId.Tab | VisitId): BrowserTargetId {
   return BrowserTargetIdSchema.parse(page);
+}
+
+/**
+ * {@link browserTargetOf}, or null for an id that names no browser view, as a
+ * visit kept by a build whose ids were of another shape does.
+ */
+export function browserTargetOrNull(
+  page: StoreId.Tab | VisitId,
+): BrowserTargetId | null {
+  return parseBrowserTargetId(page);
 }
 
 /** A browser view's id from a string that may not be one, or null. */

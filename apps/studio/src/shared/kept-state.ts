@@ -1,3 +1,4 @@
+import { type VisitId } from "@instrument-org/workspace/client";
 import { z } from "zod";
 
 import { type TabsModel } from "./tabs";
@@ -141,8 +142,8 @@ export interface TabsAsk {
  */
 export interface TabGuestOpen {
   allowSound?: boolean;
-  /** The id the page's guest goes by, which its target is named by: the visit's (`visitIdOf`). */
-  id: string;
+  /** The id the page's guest goes by, which its target is named by: the visit's (`visitIdOf`), or one made for a page as it opens. */
+  id: VisitId;
   isLoaded?: boolean;
   restoreUrl?: string;
   url?: string;

@@ -1,3 +1,4 @@
+import { type VisitId } from "@instrument-org/workspace/electron";
 import { visitIdOf } from "@/client/components/window/tab-history";
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -1062,7 +1063,7 @@ export function hostedPageOwner(tabId: string): string | undefined {
 }
 
 /** The guests of the pages drawn inside a tab, by the tab's id, from every window that keeps one. */
-export function hostedPagesOfTab(tabId: string): string[] {
+export function hostedPagesOfTab(tabId: string): VisitId[] {
   const key = `${WINDOW_TABS_KEY}/${hostGroupOf(tabId)}`;
   return everyKeptTabs().flatMap(
     ({ keys }) =>

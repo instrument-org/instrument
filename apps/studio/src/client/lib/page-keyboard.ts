@@ -17,7 +17,8 @@ import {
 import { rpcClient } from "@/client/rpc/client";
 import {
   type BrowserTargetId,
-  parseBrowserTargetId,
+  browserTargetOrNull,
+  type VisitId,
 } from "@instrument-org/workspace/client";
 
 /**
@@ -347,8 +348,8 @@ export function onPagePress(listener: (targetId: BrowserTargetId) => void) {
 }
 
 /** Whether the person has pressed the pointer in a tab's page since launch. */
-export function wasPagePressed(tabId: string): boolean {
-  const targetId = parseBrowserTargetId(tabId);
+export function wasPagePressed(page: VisitId): boolean {
+  const targetId = browserTargetOrNull(page);
   return targetId !== null && pagePressedAt.has(targetId);
 }
 

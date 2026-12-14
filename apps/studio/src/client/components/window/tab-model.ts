@@ -6,7 +6,7 @@ import {
   type WindowTab,
 } from "@/client/atoms/window";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
-import { type ChatId } from "@instrument-org/workspace/client";
+import { type ChatId, type VisitId } from "@instrument-org/workspace/client";
 import { isSameGroupName } from "@instrument-org/shared";
 import { hostGroupOf, ownerOfHostGroup } from "@/shared/kept-state";
 
@@ -1020,15 +1020,15 @@ export function isBlankNewTab(tab: WindowTab): boolean {
  */
 export function pagesOfTab(
   tab: WindowTab,
-  drawnIn: (tabId: string) => readonly string[],
-): readonly string[] {
+  drawnIn: (tabId: string) => readonly VisitId[],
+): readonly VisitId[] {
   return tab.kind === "page" ? [visitIdOf(tab)] : drawnIn(tab.id);
 }
 
 /** {@link pagesOfTab}'s `drawnIn` read from a window's tabs, the pages drawn inside tabs among them. */
 export function pagesDrawnIn(
   tabs: readonly WindowTab[],
-): (tabId: string) => readonly string[] {
+): (tabId: string) => readonly VisitId[] {
   return (tabId) =>
     tabs
       .filter((tab) => tab.group === hostGroupOf(tabId))

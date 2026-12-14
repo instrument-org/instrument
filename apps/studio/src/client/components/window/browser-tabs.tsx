@@ -36,6 +36,7 @@ import {
   type ChatId,
   browserTargetOf,
   StoreId,
+  type VisitId,
 } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { noop } from "radashi";
@@ -68,7 +69,7 @@ import {
   undrawnHostedStep,
 } from "./hosted-page";
 import { sameAddress } from "./tab-address";
-import { visitIdOf, visitInTab } from "./tab-history";
+import { firstVisitOf, newVisitId, visitIdOf, visitInTab } from "./tab-history";
 import { type Opening } from "./tab-openers";
 import {
   blankUpIn,
@@ -158,7 +159,7 @@ export interface BrowserTabsHandle {
    * sits in the strip, whether it was up and its id. Returns the page's
    * own id, its guest's.
    */
-  pageInPlaceOf: (tab: WindowTab, url: string) => StoreId.Tab;
+  pageInPlaceOf: (tab: WindowTab, url: string) => VisitId;
   /**
    * Reads the page on screen as it is at that moment, or the page in the tab
    * named, for a host drawing a tab of its own; undefined while there is
@@ -263,7 +264,7 @@ function openTab(
   // to whatever the page opened.
   const guest = {
     ...(url !== undefined && document.hasFocus() ? { allowSound: true } : {}),
-    id,
+    id: firstVisitOf(id),
     ...(isLoaded ? { isLoaded: true } : {}),
     ...(url && !isLoaded ? (returnAs ? { restoreUrl: url } : { url }) : {}),
   };
@@ -632,7 +633,7 @@ export function BrowserTabs({
         const id = given ?? StoreId.newTabId();
         openWithGuest(
           {
-            id,
+            id: firstVisitOf(id),
             ...(isLoaded ? { isLoaded: true } : {}),
             ...(url && !isLoaded ? { url } : {}),
           },
@@ -675,7 +676,7 @@ export function BrowserTabs({
           document.hasFocus()
             ? { allowSound: true }
             : {}),
-          id,
+          id: firstVisitOf(id),
           ...(isLoaded ? { isLoaded: true } : {}),
           ...(url && !isLoaded ? { url } : {}),
         };
@@ -753,7 +754,7 @@ export function BrowserTabs({
         );
       },
       pageInPlaceOf: (tab, url) => {
-        const visitId = StoreId.newTabId();
+        const visitId = newVisitId();
         const page = visitInTab(tab, {
           kind: "page",
           openedAt: Date.now(),

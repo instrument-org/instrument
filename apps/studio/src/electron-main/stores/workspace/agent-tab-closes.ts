@@ -18,7 +18,10 @@ import { groupHref } from "@/client/components/window/window-href";
 import { type TabId, type TabsModel } from "@/shared/tabs";
 import { type TabCommand } from "@/client/components/window/tab-ops";
 import { type AgentClosed } from "@/shared/kept-state";
-import { type WindowTabRequest } from "@instrument-org/workspace/electron";
+import {
+  type VisitId,
+  type WindowTabRequest,
+} from "@instrument-org/workspace/electron";
 
 /**
  * An agent's close of a tab or a whole tab group, read from the tabs main
@@ -48,13 +51,13 @@ export function agentTabClose(
     /** The tab a page drawn inside a tab is drawn for, by the page's id. */
     hostedPageOwner: (tabId: string) => string | undefined;
     /** The guests of the pages drawn inside a tab, by the tab's id. */
-    hostedPagesOf: (tabId: string) => readonly string[];
+    hostedPagesOf: (tabId: string) => readonly VisitId[];
     /** Whether some window shows a tab group. */
     isOnScreen: (group: string) => boolean;
     /** The id a pinned group's new tab takes. */
     newTabId: string;
     /** Whether the person has used a page, by its guest's id. */
-    personUsed: (targetId: string) => boolean;
+    personUsed: (page: VisitId) => boolean;
   },
 ):
   | undefined

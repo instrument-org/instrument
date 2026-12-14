@@ -1,7 +1,11 @@
 import { type WindowTabs } from "@/client/components/window/tab-model";
 import { groupHref } from "@/client/components/window/window-href";
 import { type TabId } from "@/shared/tabs";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import {
+  type ChatId,
+  type VisitId,
+  VisitIdSchema,
+} from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 
 import { agentCloseOnList, agentTabClose } from "./agent-tab-closes";
@@ -31,7 +35,7 @@ const state: WindowTabs = {
 };
 const made = {
   hostedPageOwner: (id: string) => (id === "file-page" ? "b1" : undefined),
-  hostedPagesOf: (): string[] => [],
+  hostedPagesOf: (): VisitId[] => [],
   isOnScreen: () => false,
   newTabId: "new-tab",
   personUsed: () => false,
@@ -81,7 +85,8 @@ describe("an agent's close as main makes it", () => {
         { action: { kind: "close", tabId: "file" } },
         {
           ...made,
-          hostedPagesOf: (id) => (id === "file" ? ["file-guest"] : []),
+          hostedPagesOf: (id) =>
+            id === "file" ? [VisitIdSchema.parse("file-guest")] : [],
           personUsed: (id) => id === "file-guest",
         },
       ),

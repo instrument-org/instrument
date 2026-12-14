@@ -17,6 +17,7 @@ import {
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
 import os from "node:os";
+import { VisitIdSchema } from "@instrument-org/workspace/electron";
 import { z } from "zod";
 
 /**
@@ -44,7 +45,7 @@ export const TabsAskSchema = z.object({
   guest: z
     .object({
       allowSound: z.boolean().optional(),
-      id: z.string(),
+      id: VisitIdSchema,
       isLoaded: z.boolean().optional(),
       restoreUrl: z.string().min(1).optional(),
       url: z.string().min(1).optional(),

@@ -4,6 +4,7 @@ import {
   groupLayoutOf,
   type WindowTabs,
 } from "@/client/components/window/tab-model";
+import { firstVisitOf } from "@/client/components/window/tab-history";
 import { type TabCommand } from "@/client/components/window/tab-ops";
 import { chatHref } from "@/client/components/window/window-href";
 import { chatOfAddress } from "@/shared/tab-identity";
@@ -76,7 +77,7 @@ export function agentPageOpen(
             ...(url ? { url } : {}),
           },
         ],
-        guest: { id: made.id, ...(url ? { url } : {}) },
+        guest: { id: firstVisitOf(made.id), ...(url ? { url } : {}) },
         op: "openPageBesideChat",
       },
       group: place.group,
@@ -107,7 +108,7 @@ export function agentPageOpen(
                   url: action.url,
                 },
               ],
-              guest: { id: id.data, isLoaded: true },
+              guest: { id: firstVisitOf(id.data), isLoaded: true },
               op: "openPageBesideChat",
             },
           }),
@@ -220,7 +221,7 @@ export function agentPageInNamedGroup(
           select: !behind,
         },
       ],
-      guest: { id: made.id, url },
+      guest: { id: firstVisitOf(made.id), url },
       op: "openInGroup",
     },
   };

@@ -270,7 +270,9 @@ export {
   type BrowserTargetId,
   BrowserTargetIdSchema,
   browserTargetOf,
+  browserTargetOrNull,
   type VisitId,
+  VisitIdSchema,
   parseBrowserTargetId,
 } from "./types";
 export type { ChildTask } from "./rpc/routes/chats";

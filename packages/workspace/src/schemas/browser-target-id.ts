@@ -1,4 +1,4 @@
-import { type z } from "zod";
+import { z } from "zod";
 
 import { StoreId } from "./store-id";
 
@@ -9,10 +9,10 @@ export const BrowserTargetIdSchema = StoreId.TabSchema.brand("BrowserTargetId");
 
 export type BrowserTargetId = z.output<typeof BrowserTargetIdSchema>;
 
-declare const visitBrand: unique symbol;
-
 // The id one of a window tab's visits goes by, which the page it shows opens
 // under (studio's `visitIdOf`). A tab keeps its own id through every visit,
 // so its id names its page's view only on its first; branded apart, so a tab
 // id is not taken for one.
-export type VisitId = string & { readonly [visitBrand]: true };
+export const VisitIdSchema = z.string().brand("VisitId");
+
+export type VisitId = z.output<typeof VisitIdSchema>;

@@ -58,8 +58,6 @@ export interface ViewerInfo {
   description?: string;
   /** Whether its manifest says it changes the files it opens. */
   edits: boolean;
-  /** Whether it is on here: every viewer is, until the person turns it off. */
-  enabled: boolean;
   extensions: string[];
   /** Its folder, from the workspace's top: `Skills/pixquare/viewer`. */
   folder: string;
@@ -72,6 +70,27 @@ export interface ViewerInfo {
   sample?: string;
   /** When its HTML was last written, so a frame of an older one loads again. */
   version: number;
+}
+
+/** A type's pick in View With that shows its files without a viewer. */
+export const BUILT_IN_VIEW = "built-in";
+
+/**
+ * The viewer a file of `extension` is shown with: the one picked for the
+ * type in View With (`choice`, a viewer's id or {@link BUILT_IN_VIEW}), or
+ * the first by id that opens it. The window and the main process both
+ * pick with this, so a file's tab, icon and picture agree.
+ */
+export function shownViewer<V extends Pick<ViewerInfo, "extensions" | "id">>(
+  viewers: readonly V[],
+  extension: string,
+  choice: string | undefined,
+): undefined | V {
+  if (extension === "" || choice === BUILT_IN_VIEW) {
+    return undefined;
+  }
+  const on = viewers.filter((viewer) => viewer.extensions.includes(extension));
+  return on.find((viewer) => viewer.id === choice) ?? on[0];
 }
 
 /** The host on the app's scheme a viewer's HTML is served from. */
@@ -115,11 +134,7 @@ export function viewerIconUrl({
 /** Whether the viewer is drawing a file tab or a card's picture. */
 type ViewerMode = "tab" | "thumbnail";
 
-/**
- * The theme a viewer is drawn in: the app's tokens, under their own names
- * and under the names MCP Apps gives a view (`--color-background-primary`
- * and the rest), so a view written for either reads them.
- */
+/** The theme a viewer is drawn in: the app's tokens, under their own names. */
 export const VIEWER_THEME_TOKENS = {
   "--accent": "--accent",
   "--accent-foreground": "--accent-foreground",
@@ -127,11 +142,6 @@ export const VIEWER_THEME_TOKENS = {
   "--border": "--border",
   "--card": "--card",
   "--card-foreground": "--card-foreground",
-  "--color-background-primary": "--card",
-  "--color-background-secondary": "--muted",
-  "--color-border-primary": "--border",
-  "--color-text-primary": "--foreground",
-  "--color-text-secondary": "--muted-foreground",
   "--destructive": "--destructive",
   "--font-mono": "--font-mono",
   "--font-sans": "--font-sans",

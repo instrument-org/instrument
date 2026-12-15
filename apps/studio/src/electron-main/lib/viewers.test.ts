@@ -21,14 +21,14 @@ vi.mock("@/electron-main/stores/workspace/preferences", () => ({
     viewers: state.viewersFlag,
   }),
   getWorkspacePreferences: () => ({
-    get: (key: string) => state.preferences[key] ?? [],
+    get: (key: string) => state.preferences[key] ?? {},
     set: (key: string, value: unknown) => {
       state.preferences[key] = value;
     },
   }),
 }));
 
-const { handleViewerRequest, listViewers, setViewerEnabled } =
+const { chooseViewer, handleViewerRequest, listViewers, viewerFor } =
   await import("./viewers");
 
 beforeEach(async () => {
@@ -57,46 +57,39 @@ const served = async () =>
   ).status;
 
 describe("the Viewers flag", () => {
-  it("lists and serves a viewer the person never turned off", async () => {
-    expect((await listViewers()).map(({ enabled, id }) => ({ enabled, id })))
-      .toMatchInlineSnapshot(`
-        [
-          {
-            "enabled": true,
-            "id": "pixquare",
-          },
-        ]
-      `);
+  it("lists and serves a viewer while it is on", async () => {
+    expect((await listViewers()).map(({ id }) => id)).toEqual(["pixquare"]);
     expect(await served()).toBe(200);
   });
 
-  it("leaves the workspace with no viewers while it is off, keeping which were turned off", async () => {
-    setViewerEnabled("pixquare", false);
+  it("leaves the workspace with no viewers while it is off", async () => {
     state.viewersFlag = false;
     expect(await listViewers()).toEqual([]);
     expect(await served()).toBe(404);
-    expect(state.preferences.viewersOff).toEqual(["pixquare"]);
   });
 });
 
-describe("turning a viewer off", () => {
-  it("stops serving it until it is turned on again", async () => {
-    setViewerEnabled("pixquare", false);
-    expect(await served()).toBe(404);
-    expect((await listViewers())[0]?.enabled).toBe(false);
-    setViewerEnabled("pixquare", true);
-    expect(await served()).toBe(200);
+describe("the viewer a file is shown with", () => {
+  it("follows what the person picked for its type in View With", async () => {
+    const file = path.join(state.dir, "art.px");
+    expect((await viewerFor(file))?.id).toBe("pixquare");
+    chooseViewer("px", "built-in");
+    expect(await viewerFor(file)).toBeUndefined();
+    chooseViewer("px", "pixquare");
+    expect((await viewerFor(file))?.id).toBe("pixquare");
   });
 });
 
 describe("a viewer's folder", () => {
-  const get = (rest: string) =>
+  const get = (rest: string, origin?: string) =>
     handleViewerRequest({
-      request: new Request(`instrument-local://viewer/pixquare/${rest}`),
+      request: new Request(`instrument-local://viewer/pixquare/${rest}`, {
+        headers: origin === undefined ? {} : { Origin: origin },
+      }),
       url: new URL(`instrument-local://viewer/pixquare/${rest}`),
     });
 
-  it("serves the files in it to any origin, and nothing above it or hidden", async () => {
+  it("serves the files in it to the viewer's opaque origin, and nothing above it or hidden", async () => {
     const folder = path.join(state.dir, "Skills", "pixquare", "viewer");
     await fs.mkdir(path.join(folder, "lib"));
     await fs.writeFile(path.join(folder, "lib", "decode.js"), "postMessage(1)");
@@ -105,12 +98,17 @@ describe("a viewer's folder", () => {
       path.join(state.dir, "Skills", "pixquare", "SKILL.md"),
       "x",
     );
-    const script = await get("lib/decode.js");
+    const script = await get("lib/decode.js", "null");
     expect(script.status).toBe(200);
     expect(script.headers.get("Content-Type")).toBe(
       "text/javascript; charset=utf-8",
     );
-    expect(script.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(script.headers.get("Access-Control-Allow-Origin")).toBe("null");
+    expect(
+      (await get("lib/decode.js", "instrument-local://app")).headers.get(
+        "Access-Control-Allow-Origin",
+      ),
+    ).toBeNull();
     expect(await script.text()).toBe("postMessage(1)");
     for (const rest of [".secret", "..%2FSKILL.md", "lib/..%2F..%2FSKILL.md"]) {
       expect((await get(rest)).status).toBe(404);

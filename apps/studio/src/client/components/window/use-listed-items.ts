@@ -2,7 +2,7 @@ import type {
   FileSystemFileItem,
   FileSystemItem,
 } from "@/client/components/extend/file-system-types";
-import { useViewerVersions } from "@/client/components/extension-viewer";
+import { useViewerVersions } from "@/client/hooks/use-viewers";
 import { instrumentFolderGlyphUrl } from "@/client/components/icons/folder-glyph";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import {

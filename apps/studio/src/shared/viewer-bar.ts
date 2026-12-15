@@ -23,9 +23,6 @@ import { z } from "zod";
 /** The most controls a bar takes; past it the call is refused. */
 const MAX_BAR_CONTROLS = 8;
 
-/** Labels the bar's own menu uses, which a control can't take. */
-const RESERVED_LABELS = new Set(["default", "details", "improve", "no viewer"]);
-
 const KeySchema = z.string().max(32);
 const LabelSchema = z.string().trim().min(1).max(24);
 
@@ -81,7 +78,7 @@ export interface ViewerBarKey {
 /** What `bar.set` answers: what was refused, and the keys the viewer's frame listens for. */
 export interface ViewerBarAnswer {
   keys: ViewerBarKey[];
-  refused: { id: string; key?: string; reason: string }[];
+  refused: { id: string; key: string; reason: string }[];
 }
 
 const MODIFIER_ORDER = ["alt", "ctrl", "mod", "shift"] as const;
@@ -224,9 +221,8 @@ function reservedChords(os: Os): Set<string> {
 }
 
 /**
- * Checks a viewer's bar: a control whose label the bar's own menu uses is
- * left out, and a key that doesn't read, that the app or system keeps, or
- * that an earlier control took, is dropped from its control. Answers the
+ * Checks a viewer's bar: a key that doesn't read, that the app or system
+ * keeps, or that an earlier control took, is dropped from its control. Answers the
  * controls to draw and what the viewer is told.
  */
 export function checkBarControls(
@@ -255,33 +251,27 @@ export function checkBarControls(
     keys.push({ chord, id, ...(value === undefined ? {} : { value }) });
     return true;
   };
-  const kept = controls.flatMap((control): ViewerBarControl[] => {
-    if (RESERVED_LABELS.has(control.label.toLowerCase())) {
-      refused.push({ id: control.id, reason: "label used by the bar" });
-      return [];
-    }
+  const kept = controls.map((control): ViewerBarControl => {
     if (control.kind === "segmented") {
-      return [
-        {
-          ...control,
-          options: control.options.map((option) => {
-            if (option.key === undefined) {
-              return option;
-            }
-            if (claim(control.id, option.key, option.value)) {
-              return option;
-            }
-            const { key: _key, ...rest } = option;
-            return rest;
-          }),
-        },
-      ];
+      return {
+        ...control,
+        options: control.options.map((option) => {
+          if (option.key === undefined) {
+            return option;
+          }
+          if (claim(control.id, option.key, option.value)) {
+            return option;
+          }
+          const { key: _key, ...rest } = option;
+          return rest;
+        }),
+      };
     }
     if (control.key === undefined || claim(control.id, control.key)) {
-      return [control];
+      return control;
     }
     const { key: _key, ...rest } = control;
-    return [rest];
+    return rest;
   });
   return { controls: kept, keys, refused };
 }

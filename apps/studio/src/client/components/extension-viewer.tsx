@@ -3,6 +3,7 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useTheme } from "@/client/components/theme-provider";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
+import { useViewersFor } from "@/client/hooks/use-viewers";
 import { rpcClient } from "@/client/rpc/client";
 import { currentOs } from "@/client/lib/utils";
 import { extensionOf } from "@/shared/rendered-kinds";
@@ -23,9 +24,7 @@ import {
   type ViewerSaveResult,
 } from "@/shared/viewers";
 import { ORPCError } from "@orpc/client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAtom, useAtomValue } from "jotai";
-import { atomWithStorage } from "jotai/utils";
+import { useAtomValue } from "jotai";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import { Button } from "./ui/button";
@@ -44,91 +43,20 @@ import { InstrumentGlyph } from "./wordmark";
  * only ever over the file it was handed, quietly: undo is the viewer's own.
  */
 
-const VIEWERS_POLL_MS = 3000;
-
 /**
- * What each file type is shown with, where the person picked from View
- * With: a viewer's id, or {@link BUILT_IN_VIEW}. A type with no pick shows
- * in its first viewer that is on.
+ * What a chat is asked to change a viewer: the viewer and where it is, then
+ * the problem where there is one, or room for the person to say what.
  */
-const viewWithAtom = atomWithStorage<Partial<Record<string, string>>>(
-  "studio.viewer-choices.v1",
-  {},
-);
-export const BUILT_IN_VIEW = "built-in";
+export function viewerChangeRequest(
+  viewer: Pick<ViewerInfo, "folder" | "name">,
+  problem = "",
+) {
+  return `Change the ${viewer.name} viewer in ${viewer.folder}/: ${problem}`;
+}
 
 /** Where a viewer's page is. */
 export function viewerPageHref(id: string) {
   return `/viewers/${encodeURIComponent(id)}`;
-}
-
-/**
- * The viewers that are on for a file's type, the one it is shown with
- * (`shown`, none where the person picked the app's own view), and a way to
- * pick, which every file of the type follows.
- */
-export function useViewersFor(
-  filename: string,
-  { skip = false }: { skip?: boolean } = {},
-) {
-  const extension = extensionOf(filename);
-  const [choices, setChoices] = useAtom(viewWithAtom);
-  const query = useQuery({
-    ...rpcClient.viewers.list.queryOptions(),
-    enabled: !skip && extension !== "",
-    // A viewer an agent is writing shows its new version without a reload,
-    // and one just made shows the files of its type.
-    refetchInterval: VIEWERS_POLL_MS,
-  });
-  const on =
-    skip || extension === ""
-      ? []
-      : (query.data ?? []).filter(
-          (viewer) => viewer.enabled && viewer.extensions.includes(extension),
-        );
-  const choice = choices[extension];
-  return {
-    choose: (next: string) => {
-      setChoices((current) => ({ ...current, [extension]: next }));
-    },
-    on,
-    shown:
-      choice === BUILT_IN_VIEW
-        ? undefined
-        : (on.find((viewer) => viewer.id === choice) ?? on[0]),
-  };
-}
-
-/**
- * The extensions an on viewer opens, each with that viewer's version,
- * for the listings that ask for a file's picture only where there is one.
- */
-export function useViewerVersions(): Partial<Record<string, number>> {
-  const { data } = useQuery({
-    ...rpcClient.viewers.list.queryOptions(),
-    refetchInterval: VIEWERS_POLL_MS,
-    select: (viewers) =>
-      Object.fromEntries(
-        viewers
-          .filter((viewer) => viewer.enabled)
-          .toReversed()
-          .flatMap((viewer) =>
-            viewer.extensions.map((extension) => [extension, viewer.version]),
-          ),
-      ),
-  });
-  return data ?? {};
-}
-
-/** Turns a viewer on or off. */
-export function useSetViewerEnabled() {
-  const queryClient = useQueryClient();
-  return async ({ id }: Pick<ViewerInfo, "id">, enabled: boolean) => {
-    await rpcClient.viewers.setEnabled.call({ enabled, id });
-    await queryClient.invalidateQueries({
-      queryKey: rpcClient.viewers.list.key(),
-    });
-  };
 }
 
 /** The app's theme as a viewer reads it: its tokens' values, as the window has them now. */
@@ -337,8 +265,7 @@ export function ExtensionViewerFrame({
           case "ui/initialize": {
             const { viewer: shown } = latest.current;
             answer(id, {
-              hostCapabilities:
-                shown.edits && shown.enabled ? { save: {} } : {},
+              hostCapabilities: shown.edits ? { save: {} } : {},
               hostContext: hostContext(latest.current.theme),
               hostInfo: { name: "Instrument" },
               protocolVersion: "2026-01-26",
@@ -391,7 +318,7 @@ export function ExtensionViewerFrame({
               bytes?: unknown;
             };
             const { file: shownFile, viewer: shown } = latest.current;
-            if (!shown.edits || !shown.enabled) {
+            if (!shown.edits) {
               refuse(id, "This viewer can’t change files", "not-allowed");
               return;
             }
@@ -513,7 +440,7 @@ export function ExtensionViewerFrame({
       onImprove={
         ask &&
         (() => {
-          ask(`Improve the ${viewer.name} viewer in ${viewer.folder}/: `);
+          ask(viewerChangeRequest(viewer));
         })
       }
       onPress={(press) => {
@@ -535,7 +462,8 @@ export function ExtensionViewerFrame({
           failure={failure}
           fallback={fallback}
           file={file}
-          onShowWithout={hasOwnView ? onShowWithout : undefined}
+          hasOwnView={hasOwnView}
+          onShowWithout={onShowWithout}
           viewer={viewer}
         />
       </div>
@@ -574,14 +502,16 @@ function ViewerFailed({
   failure,
   fallback,
   file,
+  hasOwnView,
   onShowWithout,
   viewer,
 }: {
   failure: Failure;
   fallback: ReactNode;
   file: ViewerFile;
-  /** Switches the file to the app's own view; left out where the app has none. */
-  onShowWithout?: (() => void) | undefined;
+  hasOwnView: boolean;
+  /** Shows every file of the type without the viewer, as View With's Default or No Viewer does. */
+  onShowWithout: () => void;
   viewer: ViewerInfo;
 }) {
   const ask = useAskInNewChat();
@@ -589,13 +519,15 @@ function ViewerFailed({
     failure.reason === "slow"
       ? `It didn’t finish drawing within ${String(VIEWER_READY_MS / 1000)} seconds.`
       : "It stopped with this error:";
-  const words = [
-    `The ${viewer.name} viewer in ${viewer.folder}/ couldn’t show ${file.hostPath}.`,
-    failure.reason === "slow"
-      ? `It didn’t call instrument.ready() within ${String(VIEWER_READY_MS / 1000)} seconds.`
-      : `It threw:\n${failure.stack ?? failure.message ?? "(no message)"}`,
-    "Fix the viewer so it shows this file.",
-  ].join("\n\n");
+  const words = viewerChangeRequest(
+    viewer,
+    [
+      `make it show ${file.hostPath}.`,
+      failure.reason === "slow"
+        ? `It didn’t call instrument.ready() within ${String(VIEWER_READY_MS / 1000)} seconds.`
+        : `It threw:\n${failure.stack ?? failure.message ?? "(no message)"}`,
+    ].join("\n\n"),
+  );
   return (
     <div className="flex size-full flex-col items-center justify-center gap-2 overflow-auto scroll-fade-y p-6">
       <div className="w-full max-w-md rounded-xl border border-border bg-muted/40 p-4">
@@ -619,11 +551,9 @@ function ViewerFailed({
               Fix the viewer
             </Button>
           )}
-          {onShowWithout && (
-            <Button onClick={onShowWithout} size="sm" variant="ghost">
-              View without it
-            </Button>
-          )}
+          <Button onClick={onShowWithout} size="sm" variant="ghost">
+            {hasOwnView ? "Default" : "No Viewer"}
+          </Button>
         </div>
       </div>
       {fallback}

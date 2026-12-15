@@ -17,7 +17,7 @@ Skills/<id>/
     ...            any other files index.html loads
 ```
 
-`<id>` is the skill's folder name, which names the viewer everywhere. A viewer in Skills is on for its types unless the person turns it off on its page. When several are on for one type, the first by id shows the file until the person picks another from View With.
+`<id>` is the skill's folder name, which names the viewer everywhere. A viewer in Skills shows the files of its types. When several open one type, the first by id shows it until the person picks another from View With in the file's menu, or Default (No Viewer for a type only a viewer shows); the pick applies to every file of the type, its icon and picture included.
 
 ## `viewer.json`
 
@@ -70,7 +70,7 @@ instrument.on("file", (file) => draw(file.bytes)); // the file was written
 | `worker(path, options)` | Starts a `Worker` from a script in the folder. |
 | `folder` | The folder's URL, for a worker's own imports. |
 
-The page reads the app's colors as CSS variables: `--background`, `--foreground`, `--card`, `--muted`, `--muted-foreground`, `--border`, `--primary`, `--accent`, `--destructive`, `--ring`, `--font-sans`, `--font-mono` and the rest, also under the names MCP Apps uses (`--color-background-primary`, `--color-text-primary`, ...).
+The page reads the app's colors as CSS variables: `--background`, `--foreground`, `--card`, `--muted`, `--muted-foreground`, `--border`, `--primary`, `--accent`, `--destructive`, `--ring`, `--font-sans`, `--font-mono` and the rest.
 
 ### Saving
 
@@ -88,6 +88,8 @@ A save writes only the file the viewer was handed, and only while it is still th
 ### The bar
 
 The app draws a bar over the viewer: its name first, whose menu picks the viewer, Default (No Viewer for a type only a viewer shows), Improve, and Details for its page. After the name come the controls the viewer sets.
+
+A viewer draws no toolbar of its own: every button, toggle and choice of tool goes through `bar.set`, and the page itself is the file and its panels (layers, frames, colors).
 
 ```js
 const { refused } = await instrument.bar.set([
@@ -116,7 +118,6 @@ instrument.on("bar", ({ id, value }) => {
 
 - Kinds: `button`, `toggle` (`pressed`), `segmented` (2 to 6 `options`, `value`). Every control has `id` and `label` (text, 24 characters at most) and may be `disabled`.
 - At most 8 controls; a longer list is refused. `bar.set` replaces the last set; call it again whenever what a control shows changes.
-- Labels the bar's menu uses (Default, No Viewer, Improve, Details) are refused.
 - `key` is a chord: modifiers `mod` (⌘ on a Mac, Ctrl elsewhere), `ctrl` (Control on a Mac), `alt`, `shift`, then one character or a named key (`space`, `enter`, `escape`, `tab`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown`, `f1` to `f12`). Keys work while the viewer has the keyboard. A key with no modifier is left alone while a field in the viewer has the caret.
 - A key the app or the system uses (⌘T, ⌘S, ⌘W, ⌘1 to ⌘9, ⌘Q, ⌘H, ...) is refused: the control is kept without it, and the answer says so. The person never sees a refusal.
 
@@ -156,4 +157,4 @@ A worker script runs from a `blob:` URL, so it imports other files by full URL: 
 - No frames, forms, popups or navigation.
 - It reaches the file it was handed, and only through the bridge; it writes only that file, and only with `edits`.
 - In a card's picture (`mode` `"thumbnail"`) it can't save, ask, set the bar, start a worker, or load files from its folder: everything it needs has to be in `index.html`.
-- The person can turn it off on its page, and switch any type back with View With in the file's menu.
+- The person can switch any type back to Default or No Viewer with View With in the file's menu.

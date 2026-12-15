@@ -122,7 +122,7 @@ export function fileThumbnailDeps(): Deps {
     // Loaded with the first thumbnail, so the store behind it is not read
     // with this module.
     viewerFor: async (hostPath) =>
-      (await import("./viewers")).enabledViewerFor(hostPath),
+      (await import("./viewers")).viewerFor(hostPath),
   };
 }
 

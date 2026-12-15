@@ -1,6 +1,8 @@
 import { withoutWww, APP_PROTOCOL } from "@instrument-org/shared";
 import { useSyncExternalStore } from "react";
 
+import { isPrivateWindow } from "./window-api";
+
 /**
  * A favicon for any URL, as the app keeps it: the main process answers from a
  * copy on disk, fetched once per site and theme from the icon service (see
@@ -21,7 +23,7 @@ export function getFaviconUrl(
   retry = 0,
   theme: SiteIconTheme = themeNow(),
 ): string {
-  const src = `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}`;
+  const src = `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}${privateParam()}`;
   // The main process reads the host and theme alone, so the count only changes
   // the address the page sees, not what it is answered with.
   return retry > 0 ? `${src}&retry=${retry}` : src;
@@ -33,7 +35,7 @@ export function getFaviconUrl(
  * answers 404, and the site's icon is drawn instead.
  */
 export function siteMarkUrl(url: string, theme: SiteIconTheme): string {
-  return `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}&variant=mark`;
+  return `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}&variant=mark${privateParam()}`;
 }
 
 /**
@@ -42,7 +44,7 @@ export function siteMarkUrl(url: string, theme: SiteIconTheme): string {
  * answers 404.
  */
 export function siteServedIconUrl(url: string, theme: SiteIconTheme): string {
-  return `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}&variant=served`;
+  return `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}&variant=served${privateParam()}`;
 }
 
 /**
@@ -52,6 +54,14 @@ export function siteServedIconUrl(url: string, theme: SiteIconTheme): string {
  */
 export function pageIconUrl(iconUrl: string, pageUrl: string): string {
   return `${APP_PROTOCOL}://page-icon/?${new URLSearchParams({ icon: iconUrl, page: pageUrl })}`;
+}
+
+/**
+ * What a private window adds to a site icon's address, so main reads the
+ * kept copies and keeps no host the window asked about.
+ */
+function privateParam(): string {
+  return isPrivateWindow() ? "&private" : "";
 }
 
 /** The theme a site's icon is drawn for: the one on screen, or one fixed by what it sits on. */

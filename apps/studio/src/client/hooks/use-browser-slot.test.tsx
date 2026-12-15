@@ -172,6 +172,25 @@ it("lets presses through to the page only while its slot takes them", async () =
   });
 });
 
+it("lets presses through again once a held tab is let go", async () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(377, 0, 855, 752),
+  );
+  // What a tab or gutter held by the pointer does to the window's pages.
+  const style = document.createElement("style");
+  style.textContent = "[data-tab-held] body { pointer-events: none; }";
+  document.head.append(style);
+  document.documentElement.toggleAttribute("data-tab-held", true);
+  render(<Slot />);
+  const takesPointer = () => vi.mocked(showOverSlot).mock.lastCall?.[8];
+  expect(takesPointer()).toBe(false);
+  document.documentElement.removeAttribute("data-tab-held");
+  await vi.waitFor(() => {
+    expect(takesPointer()).toBe(true);
+  });
+  style.remove();
+});
+
 it("keeps showing the page while its slot is placed again on every frame of a slide", () => {
   let x = 377;
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(

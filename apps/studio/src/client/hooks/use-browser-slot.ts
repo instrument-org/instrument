@@ -252,7 +252,10 @@ export function useBrowserSlot({
     });
     // A modal layer opening or closing turns presses off or on for what is
     // beneath it through an inline style, on the body or on the layers
-    // under it, which the guest follows (see showOverSlot).
+    // under it, and a tab or gutter held by the pointer through
+    // `data-tab-held` on the root, all of which the guest follows (see
+    // showOverSlot). A slot measured while one is on keeps the guest off
+    // presses until one goes.
     const styles = new MutationObserver((records) => {
       if (
         records.some(({ target }) => target.contains(slot)) &&
@@ -261,8 +264,8 @@ export function useBrowserSlot({
         measure();
       }
     });
-    styles.observe(document.body, {
-      attributeFilter: ["style"],
+    styles.observe(document.documentElement, {
+      attributeFilter: ["style", "data-tab-held"],
       subtree: true,
     });
     placeAgainRef.current = () => {

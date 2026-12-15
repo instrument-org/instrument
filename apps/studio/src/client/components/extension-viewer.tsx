@@ -174,6 +174,7 @@ export function ExtensionViewerFrame({
 }) {
   const ask = useAskInNewChat();
   const appWindow = useContext(WindowContext);
+  const viewers = useViewersFor(file.filename);
   const [barControls, setBarControls] = useState<ViewerBarControl[]>([]);
   const { resolvedTheme } = useTheme();
   const [src] = useState(() =>
@@ -399,6 +400,7 @@ export function ExtensionViewerFrame({
     <ViewerBar
       controls={failure ? [] : barControls}
       hasOwnView={hasOwnView}
+      onChoose={viewers.choose}
       onDetails={
         appWindow === null
           ? undefined
@@ -421,8 +423,8 @@ export function ExtensionViewerFrame({
           params: press,
         });
       }}
-      onShowWithout={onShowWithout}
       viewer={viewer}
+      viewers={viewers.on.length > 0 ? viewers.on : [viewer]}
     />
   );
   if (failure) {

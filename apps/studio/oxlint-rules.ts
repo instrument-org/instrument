@@ -341,6 +341,138 @@ const noRawWebview = defineRule({
   },
 });
 
+/** The root's attributes that let the pointer pass through every page, which `page-pointer.ts` owns. */
+const POINTER_HOLD_ATTRIBUTES = new Set(["data-pressing", "data-tab-held"]);
+const ATTRIBUTE_WRITES = new Set([
+  "removeAttribute",
+  "setAttribute",
+  "toggleAttribute",
+]);
+
+const noPointerHoldAttribute = defineRule({
+  create(context) {
+    return {
+      CallExpression(node) {
+        const { arguments: args, callee } = node;
+        const first = args[0];
+        if (
+          callee.type === "MemberExpression" &&
+          callee.property.type === "Identifier" &&
+          ATTRIBUTE_WRITES.has(callee.property.name) &&
+          first?.type === "Literal" &&
+          typeof first.value === "string" &&
+          POINTER_HOLD_ATTRIBUTES.has(first.value)
+        ) {
+          context.report({ messageId: "pointerHoldAttribute", node });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      pointerHoldAttribute:
+        "Pages let the pointer pass through holdPointerFromPages (client/lib/page-pointer.ts), which also tells the pages drawn on the body. Written here, a page shown over its slot keeps the state it last read.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+/** Whether an expression names a `<webview>`, by the name it is held under. */
+const namesWebview = (node: ESTree.Expression | ESTree.Super): boolean =>
+  (node.type === "Identifier" && /webview/i.test(node.name)) ||
+  (node.type === "MemberExpression" &&
+    node.property.type === "Identifier" &&
+    /webview/i.test(node.property.name));
+
+/** Whether an expression is `<webview>.style`. */
+const isWebviewStyle = (node: ESTree.Node): boolean =>
+  node.type === "MemberExpression" &&
+  node.property.type === "Identifier" &&
+  node.property.name === "style" &&
+  namesWebview(node.object);
+
+/** A value that leaves presses to the stylesheet (`""`) or turns them off. */
+const leavesPressesOff = (node: ESTree.Node | null | undefined): boolean =>
+  node?.type === "Literal" && (node.value === "" || node.value === "none");
+
+const noWebviewPointerEvents = defineRule({
+  create(context) {
+    const report = (node: ESTree.Node) => {
+      context.report({ messageId: "webviewPointerEvents", node });
+    };
+    return {
+      AssignmentExpression(node) {
+        const { left, right } = node;
+        if (
+          left.type === "MemberExpression" &&
+          left.property.type === "Identifier" &&
+          left.property.name === "pointerEvents" &&
+          isWebviewStyle(left.object) &&
+          !leavesPressesOff(right)
+        ) {
+          report(node);
+        }
+      },
+      CallExpression(node) {
+        const { arguments: args, callee } = node;
+        if (callee.type !== "MemberExpression") {
+          return;
+        }
+        const [first, second] = args;
+        // `Object.assign(webview.style, { pointerEvents })`
+        if (
+          callee.object.type === "Identifier" &&
+          callee.object.name === "Object" &&
+          callee.property.type === "Identifier" &&
+          callee.property.name === "assign" &&
+          first !== undefined &&
+          isWebviewStyle(first)
+        ) {
+          for (const arg of args.slice(1)) {
+            // `{ … } satisfies Partial<CSSStyleDeclaration>`
+            const source =
+              arg.type === "TSSatisfiesExpression" ? arg.expression : arg;
+            if (source.type !== "ObjectExpression") {
+              continue;
+            }
+            for (const property of source.properties) {
+              if (
+                property.type === "Property" &&
+                property.key.type === "Identifier" &&
+                property.key.name === "pointerEvents" &&
+                !leavesPressesOff(property.value)
+              ) {
+                report(property);
+              }
+            }
+          }
+          return;
+        }
+        // `webview.style.setProperty("pointer-events", …)`
+        if (
+          callee.property.type === "Identifier" &&
+          callee.property.name === "setProperty" &&
+          isWebviewStyle(callee.object) &&
+          first?.type === "Literal" &&
+          first.value === "pointer-events" &&
+          !leavesPressesOff(second)
+        ) {
+          report(node);
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      webviewPointerEvents:
+        'An inline pointer-events on a <webview> overrides the stylesheet that turns presses off while a tab is held or a press may become a drag, and the inherited none a modal layer sets on the body. Leave it to the stylesheet (""), turn presses off ("none"), or show a guest through the pool (showOverSlot), which follows its slot.',
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 const transitionColors = /(?:^|\s)transition-colors(?:\s|$)/;
 
 const noTransitionColors = defineRule({
@@ -2208,6 +2340,7 @@ export default definePlugin({
     "no-import-meta-url-pathname": noImportMetaUrlPathname,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,
+    "no-pointer-hold-attribute": noPointerHoldAttribute,
     "no-raw-anchor": noRawAnchor,
     "no-read-error-as-missing": noReadErrorAsMissing,
     "no-raw-webview": noRawWebview,
@@ -2220,6 +2353,7 @@ export default definePlugin({
     "no-sync-write": noSyncWrite,
     "no-title-under-tooltip": noTitleUnderTooltip,
     "no-transition-colors": noTransitionColors,
+    "no-webview-pointer-events": noWebviewPointerEvents,
     "no-whole-query-result": noWholeQueryResult,
     "one-tooltip-provider": oneTooltipProvider,
     "scroll-fade": scrollFade,

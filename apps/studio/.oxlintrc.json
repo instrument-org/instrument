@@ -35,6 +35,13 @@
       }
     },
     {
+      // The one writer of the root's pointer holds.
+      "files": ["src/client/lib/page-pointer.ts"],
+      "rules": {
+        "studio/no-pointer-hold-attribute": "off"
+      }
+    },
+    {
       "files": ["src/client/**"],
       "rules": {
         "studio/curly-apostrophes": "error",
@@ -573,6 +580,7 @@
     "react/rules-of-hooks": "error",
     "studio/bold-icons": "error",
     "studio/no-doubled-edge": "error",
+    "studio/no-pointer-hold-attribute": "error",
     "studio/no-raw-anchor": "error",
     "studio/no-raw-webview": "error",
     "studio/no-router-link": "error",
@@ -580,6 +588,7 @@
     "studio/no-shell-open-path": "error",
     "studio/no-stacked-doc-comments": "error",
     "studio/no-transition-colors": "error",
+    "studio/no-webview-pointer-events": "error",
     "studio/no-title-under-tooltip": "error",
     "studio/one-tooltip-provider": "error",
     "react/error-boundaries": "warn",

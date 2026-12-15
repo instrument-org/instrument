@@ -748,3 +748,46 @@ try { const b = readFileSync(two); } catch { b = ""; }`,
     index === 7 ? { code, options: [{ "file.ts": 1 }] } : code,
   ),
 });
+
+const pointerHoldRule = plugin.rules["no-pointer-hold-attribute"];
+if (!pointerHoldRule) {
+  throw new Error("The plugin has no studio/no-pointer-hold-attribute rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-pointer-hold-attribute", pointerHoldRule, {
+  invalid: [
+    `document.documentElement.toggleAttribute("data-tab-held", true);`,
+    `document.documentElement.removeAttribute("data-tab-held");`,
+    `root.setAttribute("data-pressing", "");`,
+  ].map((code) => ({ code, errors: [{ messageId: "pointerHoldAttribute" }] })),
+  valid: [
+    `document.documentElement.toggleAttribute("data-drop-refused", true);`,
+    `document.documentElement.hasAttribute("data-tab-held");`,
+    `document.documentElement.classList.add("dark");`,
+  ],
+});
+
+const webviewPointerRule = plugin.rules["no-webview-pointer-events"];
+if (!webviewPointerRule) {
+  throw new Error("The plugin has no studio/no-webview-pointer-events rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-webview-pointer-events", webviewPointerRule, {
+  invalid: [
+    `Object.assign(webview.style, { left: "0", pointerEvents: "auto" });`,
+    `Object.assign(webview.style, { pointerEvents: "auto" } satisfies Partial<CSSStyleDeclaration>);`,
+    `Object.assign(pooled.webview.style, { pointerEvents: takes ? "auto" : "none" });`,
+    `webview.style.pointerEvents = "auto";`,
+    `webview.style.setProperty("pointer-events", "auto");`,
+  ].map((code) => ({ code, errors: [{ messageId: "webviewPointerEvents" }] })),
+  valid: [
+    `Object.assign(webview.style, { pointerEvents: "" });`,
+    `Object.assign(webview.style, { pointerEvents: "none" });`,
+    `webview.style.pointerEvents = "none";`,
+    `Object.assign(container.style, { pointerEvents: "auto" });`,
+  ],
+});

@@ -38,6 +38,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { type WorkspaceConfig } from "../types";
+import { sessionNamedOutside } from "./session-id-header";
 import { recordActivity } from "./activity/record";
 import { classifyProviderError } from "./classify-provider-error";
 import { TypedError } from "./errors";
@@ -290,7 +291,8 @@ export async function generateBufferedImage({
   parameters?: ImageGenerationParameters;
   prompt: string;
   resolved: ResolvedImageModel;
-  sessionId: StoreId.Session;
+  /** The session the request is grouped under; none for a private chat's. */
+  sessionId: StoreId.Session | undefined;
   signal: AbortSignal;
   sourceImages?: Buffer[];
   workspaceConfig: WorkspaceConfig;
@@ -316,7 +318,8 @@ export async function generateBufferedImage({
 
   // An image is made inside a turn, so every request here groups with the turn
   // that asked for it.
-  const headers = { [CLIENT_SESSION_ID_HEADER]: sessionId };
+  const headers: Record<string, string> =
+    sessionId === undefined ? {} : { [CLIENT_SESSION_ID_HEADER]: sessionId };
 
   return ResultAsync.fromPromise(
     (async () => {
@@ -550,7 +553,7 @@ async function* imagesFrom(
     parameters: args.parameters,
     prompt: args.prompt,
     resolved,
-    sessionId: args.sessionId,
+    sessionId: sessionNamedOutside(args.chatId, args.sessionId),
     signal: args.signal,
     sourceImages: args.sourceImages,
     workspaceConfig: args.workspaceConfig,
@@ -580,6 +583,7 @@ async function* imagesFrom(
 }
 
 async function* streamViaOpenRouter(args: {
+  chatId: ChatId;
   config: ImageProviderConfig;
   count: number;
   model: AIGatewayImageModel.Type;
@@ -617,7 +621,7 @@ async function* streamViaOpenRouter(args: {
       modelId,
       parameters: providerParams,
       prompt: args.prompt,
-      sessionId: args.sessionId,
+      sessionId: sessionNamedOutside(args.chatId, args.sessionId),
       signal: args.signal,
       workspaceServerURL: args.workspaceServerURL,
     })) {

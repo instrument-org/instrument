@@ -34,9 +34,9 @@ export type WebSearchClient = ({
   /**
    * The session the platform files the search's usage under, named as a
    * chat request names it, so a search and the turn that asked for it share
-   * one session in the usage records.
+   * one session in the usage records; none for a private chat's search.
    */
-  sessionId: string;
+  sessionId: string | undefined;
   signal: AbortSignal;
 }) => Promise<WebSearchClientResult>;
 export type WebSearchClientResult =

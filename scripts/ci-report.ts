@@ -217,34 +217,46 @@ async function slack(bot: string, method: string, body: object) {
   return parsed;
 }
 
-/** The newest breakage card for this repo in the channel's last 30 days, if it is still open. */
+/**
+ * The newest breakage card for this repo in the channel's last 30 days, if it
+ * is still open. Paged newest first from now: given `oldest` alone,
+ * conversations.history answers the page just after `oldest`, the window's
+ * earliest messages, so a busy channel would hide every recent card.
+ */
 async function openCard(bot: string, channel: string) {
-  const oldest = Math.floor(Date.now() / 1000) - 30 * 86_400;
-  const response = await fetch(
-    `https://slack.com/api/conversations.history?${new URLSearchParams({
-      channel,
-      include_all_metadata: "true",
-      limit: "200",
-      oldest: String(oldest),
-    })}`,
-    { headers: { authorization: `Bearer ${bot}` } },
-  );
-  // `as`: Slack's Web API answers untyped JSON; these are the fields read.
-  const answer = (await response.json()) as {
-    error?: string;
-    messages?: Message[];
-    ok: boolean;
-  };
-  if (!answer.ok)
-    throw new Error(
-      `Slack refused conversations.history: ${answer.error ?? "no reason"}`,
+  const oldest = Date.now() / 1000 - 30 * 86_400;
+  let cursor = "";
+  for (let page = 0; page < 10; page++) {
+    const response = await fetch(
+      `https://slack.com/api/conversations.history?${new URLSearchParams({
+        channel,
+        include_all_metadata: "true",
+        limit: "200",
+        ...(cursor ? { cursor } : {}),
+      })}`,
+      { headers: { authorization: `Bearer ${bot}` } },
     );
-  for (const message of answer.messages ?? []) {
-    if (message.metadata?.event_type !== "ci_breakage") continue;
-    // `as`: this script wrote the payload, in the Breakage shape.
-    const payload = message.metadata.event_payload as Breakage;
-    if (payload.repo !== repo) continue;
-    return payload.state === "open" ? { payload, ts: message.ts } : undefined;
+    // `as`: Slack's Web API answers untyped JSON; these are the fields read.
+    const answer = (await response.json()) as {
+      error?: string;
+      messages?: Message[];
+      ok: boolean;
+      response_metadata?: { next_cursor?: string };
+    };
+    if (!answer.ok)
+      throw new Error(
+        `Slack refused conversations.history: ${answer.error ?? "no reason"}`,
+      );
+    for (const message of answer.messages ?? []) {
+      if (Number(message.ts) < oldest) return undefined;
+      if (message.metadata?.event_type !== "ci_breakage") continue;
+      // `as`: this script wrote the payload, in the Breakage shape.
+      const payload = message.metadata.event_payload as Breakage;
+      if (payload.repo !== repo) continue;
+      return payload.state === "open" ? { payload, ts: message.ts } : undefined;
+    }
+    cursor = answer.response_metadata?.next_cursor ?? "";
+    if (!cursor) return undefined;
   }
   return undefined;
 }

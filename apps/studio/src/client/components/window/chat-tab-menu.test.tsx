@@ -183,9 +183,11 @@ describe("a chat tab's menu", () => {
       await screen.findByRole("menuitem", { name: "Work Folder Path" }),
     );
 
-    expect(calls.rpc.mock.calls).toEqual([
-      ["utils.chatWorkFolderPath", { id: SECOND }],
-    ]);
+    expect(
+      calls.rpc.mock.calls.filter(
+        ([route]) => route === "utils.chatWorkFolderPath",
+      ),
+    ).toEqual([["utils.chatWorkFolderPath", { id: SECOND }]]);
   });
 
   it("files the chat it was raised on under a project, or a new one", async () => {

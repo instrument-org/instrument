@@ -1,9 +1,9 @@
 import { featuresAtom } from "@/client/atoms/features";
 import { toast } from "@/client/lib/toast";
-import { rpcClient } from "@/client/rpc/client";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { extensionOf } from "@/shared/rendered-kinds";
 import { shownViewer } from "@/shared/viewers";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
 const VIEWERS_POLL_MS = 3000;
@@ -16,13 +16,20 @@ const VIEWERS_POLL_MS = 3000;
  */
 export function useViewerList() {
   const isOn = useAtomValue(featuresAtom).viewers;
-  const { data } = useQuery({
-    ...rpcClient.viewers.list.queryOptions(),
-    enabled: isOn,
-    refetchInterval: VIEWERS_POLL_MS,
-  });
+  // Off, the query names no route at all: every file icon reads this.
+  const { data } = useQuery<ViewerList>(
+    isOn
+      ? {
+          ...rpcClient.viewers.list.queryOptions(),
+          refetchInterval: VIEWERS_POLL_MS,
+        }
+      : { queryFn: skipToken, queryKey: VIEWERS_OFF_KEY },
+  );
   return isOn ? data : undefined;
 }
+
+type ViewerList = RPCOutput["viewers"]["list"];
+const VIEWERS_OFF_KEY = ["viewers-off"];
 
 /**
  * The viewers that open a file's type, the one it is shown with (`shown`,

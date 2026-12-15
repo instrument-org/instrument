@@ -267,6 +267,11 @@ export interface Where {
    * a line saying only the chat has it where absent.
    */
   roleRefusal?: string;
+  /**
+   * What a call from a private chat is told, which leaves the capability
+   * out there; a private chat has it where absent.
+   */
+  privateRefusal?: string;
 }
 
 interface CapabilityBase<In extends z.ZodObject> {

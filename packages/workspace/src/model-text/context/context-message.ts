@@ -21,6 +21,14 @@ export const FOLDERS_INTRO =
 /** What the context message says in place of the folders list, when there is none. */
 export const NO_FOLDERS_TEXT = `You reach none of the user's folders yet. Ask for one with ${TOOL_NAMES.askPermission}; folders allowed later are announced on the message they arrive with.`;
 
+/**
+ * What a private chat's context message says, and no other chat's: that it
+ * goes when the user's private windows close, what it may not keep, and where
+ * what the user wants kept goes.
+ */
+export const PRIVATE_CHAT_TEXT =
+  "This chat is private: it and its work folder are deleted when the user closes their private windows, and no other chat can see it. You can read memories and skills here but not save or change them. Save anything the user wants to keep in their own folders.";
+
 /** What reaches the network from the agent's shell and tools, for `getSystemInfoText`. */
 export function networkText(): string {
   return `\`curl\` and \`${TOOL_NAMES.webFetch}\` reach the internet and the local network. \`${NODE_COMMAND.name}\` and \`${PYTHON_COMMAND.name}\` are real programs on this computer, with its network.`;

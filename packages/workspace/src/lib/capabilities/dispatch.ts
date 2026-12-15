@@ -173,7 +173,7 @@ export async function dispatch(
       error: { kind: "failed", message: `there is no capability "${name}".` },
     };
   }
-  const unavailable = unavailableReason(capability, ctx.role);
+  const unavailable = unavailableReason(capability, ctx.role, ctx.chatId);
   if (unavailable !== undefined) {
     if (refusedForRole(capability, ctx.role)) {
       const words = capability.surfaces.cli?.words;
@@ -257,7 +257,7 @@ export function describeCapabilities(
     .filter(
       (capability) =>
         capability.surfaces.script !== undefined &&
-        unavailableReason(capability, ctx.role) === undefined,
+        unavailableReason(capability, ctx.role, ctx.chatId) === undefined,
     )
     .map((capability) => {
       let input = inputSchemas.get(capability);

@@ -5,7 +5,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { knowChat } from "../../test/helpers/mock-chat-config";
 import { createLocalBashEnv } from "../create-bash-env";
-import { chatDir } from "../record-folders";
+import { chatDir, forgetChat, placeChat } from "../record-folders";
 import { takeRoleRefusals } from "./role-refusals";
 
 const chatId = ChatIdSchema.parse("role-split");
@@ -15,9 +15,13 @@ beforeAll(async () => {
   await mkdir(chatDir(chatId), { recursive: true });
 });
 
-async function shell(role: "chat" | "task", command: string) {
+async function shell(
+  role: "chat" | "task",
+  command: string,
+  of: typeof chatId = chatId,
+) {
   const bash = await createLocalBashEnv({
-    chatId,
+    chatId: of,
     role,
     sessionId: StoreId.newSessionId(),
   });
@@ -96,5 +100,33 @@ EOF`,
       task.new there is no capability "task.new".
       "
     `);
+  });
+});
+
+describe("a private chat's instrument", () => {
+  it("refuses saving and forgetting a memory, and still lists them", async () => {
+    const privateChat = ChatIdSchema.parse("p-rolesplit01");
+    forgetChat(privateChat);
+    placeChat(privateChat, StoreId.newSessionId(), { private: true });
+    await mkdir(chatDir(privateChat), { recursive: true });
+
+    const listed = await shell("chat", "instrument memory list", privateChat);
+    expect(listed.exitCode).toBe(0);
+    const saved = await shell(
+      "chat",
+      "instrument memory save decaf 'Only decaf.'",
+      privateChat,
+    );
+    expect(saved.exitCode).toBe(1);
+    expect(saved.stderr).toMatchInlineSnapshot(`
+      "instrument memory: a private chat saves and forgets no memories. If the user wants this kept, they can ask in a chat that is not private.
+      "
+    `);
+    const forgot = await shell(
+      "chat",
+      "instrument memory forget decaf",
+      privateChat,
+    );
+    expect(forgot.exitCode).toBe(1);
   });
 });

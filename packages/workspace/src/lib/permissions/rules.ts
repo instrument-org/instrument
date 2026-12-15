@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { recordChanged } from "../record-changes";
+import { wasPrivateChat } from "../record-folders";
 import {
   hostPathWithin,
   namesStream,
@@ -260,10 +261,20 @@ export async function resetPermissionSettings(): Promise<PermissionSettings> {
   return reset;
 }
 
+/**
+ * What each private chat holds, kept in memory alone: a grant made in a
+ * private chat lasts only as long as the chat, and none is written into the
+ * file.
+ */
+const privateChatPermissions = new Map<string, ChatPermissions>();
+
 /** What one chat holds, or nothing held yet. */
 export async function readChatPermissions(
   chatId: string,
 ): Promise<ChatPermissions> {
+  if (wasPrivateChat(chatId)) {
+    return privateChatPermissions.get(chatId) ?? EMPTY_CHAT_PERMISSIONS;
+  }
   const settings = await readPermissionSettings();
   return settings.chats[chatId] ?? EMPTY_CHAT_PERMISSIONS;
 }
@@ -278,15 +289,24 @@ export async function updateChatPermissions(
   change: (held: ChatPermissions) => ChatPermissions,
 ): Promise<ChatPermissions> {
   let next = EMPTY_CHAT_PERMISSIONS;
-  await updatePermissionSettings((settings) => {
-    next = change(settings.chats[chatId] ?? EMPTY_CHAT_PERMISSIONS);
-    const empty =
-      next.appGrants.length === 0 &&
-      next.denials.length === 0 &&
-      next.grants.length === 0;
-    const { [chatId]: _taken, ...rest } = settings.chats;
-    return { ...settings, chats: empty ? rest : { ...rest, [chatId]: next } };
-  });
+  if (wasPrivateChat(chatId)) {
+    next = change(privateChatPermissions.get(chatId) ?? EMPTY_CHAT_PERMISSIONS);
+    if (next === EMPTY_CHAT_PERMISSIONS) {
+      privateChatPermissions.delete(chatId);
+    } else {
+      privateChatPermissions.set(chatId, next);
+    }
+  } else {
+    await updatePermissionSettings((settings) => {
+      next = change(settings.chats[chatId] ?? EMPTY_CHAT_PERMISSIONS);
+      const empty =
+        next.appGrants.length === 0 &&
+        next.denials.length === 0 &&
+        next.grants.length === 0;
+      const { [chatId]: _taken, ...rest } = settings.chats;
+      return { ...settings, chats: empty ? rest : { ...rest, [chatId]: next } };
+    });
+  }
   // Said as a change to the chat's settings, which is what these were until
   // they moved here: everything watching a chat's folders, its apps or its
   // open cards wakes on that and needs to know nothing about where they are

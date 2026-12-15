@@ -188,6 +188,13 @@ async function boot() {
   // Afresh, so a run never starts in what an earlier run or another
   // persona's files left there.
   if (existsSync(seed)) {
+    // An instance still running on this home would be reused by the boot
+    // below, with its folders deleted under it.
+    try {
+      drive(["stop"]);
+    } catch {
+      // Nothing was running.
+    }
     rmSync(SANDBOX_HOME, { force: true, recursive: true });
     cpSync(seed, SANDBOX_HOME, { recursive: true });
   }

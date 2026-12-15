@@ -7,6 +7,7 @@ export const FeatureNameSchema = z.enum([
   "other_computers",
   "workspace_process",
   "scheduled_chats",
+  "viewers",
 ]);
 export type FeatureName = z.output<typeof FeatureNameSchema>;
 
@@ -64,6 +65,11 @@ export const FEATURE_METADATA: Record<
     description:
       "Let a chat's agent put the chat on a schedule, and run scheduled chats on this computer. Adds the menu bar or tray icon that keeps the app running with its windows closed, and Open at login.",
     title: "Scheduled Chats",
+  },
+  viewers: {
+    description:
+      "Open files with viewers an agent writes in the workspace’s Skills folder.",
+    title: "Viewers",
   },
 };
 

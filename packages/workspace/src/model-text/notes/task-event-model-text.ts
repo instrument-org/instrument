@@ -30,11 +30,13 @@ export function taskEventModelNote(
             ? `stopped with an error${event.ended ? `, "${event.ended}"` : ""}`
             : event.status === "overdue"
               ? "has made no progress"
-              : event.needs && event.needs.length > 0
-                ? "is waiting on you"
-                : event.ended
-                  ? `was ${asClause(event.ended)}`
-                  : "finished a turn";
+              : event.status === "unstarted"
+                ? `has not started: ${asClause(event.ended ?? "The other computer has not started it")}`
+                : event.needs && event.needs.length > 0
+                  ? "is waiting on you"
+                  : event.ended
+                    ? `was ${asClause(event.ended)}`
+                    : "finished a turn";
     // Cache reads are named beside the total because they are most of a long
     // task's tokens and cost a fraction of the rest; the bare total reads as
     // money spent at full price, and a task stopped for its bill was measured
@@ -69,7 +71,9 @@ export function taskEventModelNote(
           ? ""
           : ` Its latest step: "${event.summary}"`
         : ` It said:\n${indent(event.summary, "      ")}`
-      : event.ended || event.status === "overdue"
+      : event.ended ||
+          event.status === "overdue" ||
+          event.status === "unstarted"
         ? ""
         : " It said nothing.";
     // What the step running now is doing, on its own line: the measure of a
@@ -133,6 +137,16 @@ export function taskEventModelNote(
       ${data.events.length === 1 ? "A task you created has stalled:" : "Tasks you created have stalled:"}
       ${lines.join("\n")}
       Nobody typed anything; this note is why you are awake. Steer it with \`${TASK_COMMAND.name} send <id> --now\`, or \`${TASK_COMMAND.name} stop <id>\` and do the work yourself or start it again with a tighter brief.
+    `;
+  }
+
+  // A task asked of another computer that has not started there: asleep,
+  // closed, or its flag off.
+  if (data.events.every((event) => event.status === "unstarted")) {
+    return systemNote`
+      ${data.events.length === 1 ? "A task you asked another computer to run has not started:" : "Tasks you asked other computers to run have not started:"}
+      ${lines.join("\n")}
+      Nobody typed anything; this note is why you are awake. Tell the user in a line, and offer to run it here instead with \`${TASK_COMMAND.name} new\` without --on when it does not need that computer. You will be told if it starts and finishes later, unless the ask was taken back.
     `;
   }
 

@@ -17,6 +17,10 @@ export const TaskAskSchema = z.object({
   id: StoreId.SessionSchema,
   /** The computer it runs on. */
   device: DeviceIdSchema,
+  /** The computer that asked, which reports the task to the chat. */
+  from: DeviceIdSchema,
+  /** When it was asked; one that has not started an hour on is taken back. */
+  at: z.coerce.date(),
   /** Its handle in the chat, `t2`, given when it was asked. */
   handle: z.string(),
   /** Its title, as the chat named it. */
@@ -25,6 +29,8 @@ export const TaskAskSchema = z.object({
   brief: z.string(),
   /** The chat's message it carries on from. */
   forkedAt: StoreId.MessageSchema,
+  /** The chat's `instrument task new` call that asked for it. */
+  call: StoreId.PartSchema.optional(),
   /** Taken back before the computer started it. */
   withdrawn: z.boolean().optional(),
 });

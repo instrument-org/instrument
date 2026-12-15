@@ -50,6 +50,21 @@ import { enqueueWake, holdWake, saveNote, type WakePart } from "./wake-queue";
 import { WAKE_SUMMARY_MAX_LENGTH } from "./wake-summary";
 import { type ChatId } from "../../schemas/chat-id";
 import { sleepsBetween } from "../awake-clock";
+import { startAskedTask } from "../capabilities/task/fork";
+import { onChatArrival } from "../records/take-arrivals";
+import { listComputers } from "../computers";
+import {
+  askedFromElsewhere,
+  askStep,
+  hasStarted,
+  startTasksAskedHere,
+  toldOf,
+  turnEndedAt,
+  unwatchAsks,
+  watchAsks,
+  watchedAsks,
+  withdrawAsk,
+} from "./tasks-elsewhere";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -121,6 +136,18 @@ export function startChatWake(
         getWorkspaceConfig().captureException(error);
       });
   });
+  // Another computer's files bring the tasks this one asked it to run, and
+  // the asks other computers made of this one.
+  onChatArrival((chatId) => {
+    previous = previous
+      .then(async () => {
+        await startTasksAskedHere(chatId, startAskedTask);
+        await checkTasksElsewhere(chatId, workspaceRef);
+      })
+      .catch((error: unknown) => {
+        getWorkspaceConfig().captureException(error);
+      });
+  });
   // A task that stops making progress wakes its chat with where it is, so
   // a hung model call or a task lost in the weeds is found by the agent
   // rather than by the person. One still calling tools never does.
@@ -128,6 +155,15 @@ export function startChatWake(
     checkStalls(workspaceRef, callWaitMs).catch((error: unknown) => {
       getWorkspaceConfig().captureException(error);
     });
+    // An ask another computer has not started is news only with time, so
+    // the clock checks the asks this process has seen.
+    for (const chatId of watchedAsks()) {
+      previous = previous
+        .then(() => checkTasksElsewhere(chatId, workspaceRef))
+        .catch((error: unknown) => {
+          getWorkspaceConfig().captureException(error);
+        });
+    }
   }, STALL_CHECK_MS);
   timer.unref();
 }
@@ -277,12 +313,14 @@ export async function noteTasksInterruptedByQuit(
       await Promise.all(
         chatTasks.map((task) => settleCutOffCalls(task, closedAt)),
       );
-      const events = await Promise.all(chatTasks.map(interruptedEvent));
+      const events = await Promise.all(
+        (await reportedHere(chatTasks)).map(interruptedEvent),
+      );
       await Promise.all(
         chatTasks.map((task) => markTaskStopped(chatId, task.id, "app")),
       );
       const sessionId = sessionOfChat(chatId);
-      if (sessionId !== undefined) {
+      if (sessionId !== undefined && events.length > 0) {
         await saveNote(chatId, sessionId, {
           data: { events },
           type: "data-taskEvent",
@@ -324,10 +362,15 @@ async function noteTasksCutOffByCrash(
   if (tasks.length === 0) {
     return;
   }
-  const events = await Promise.all(tasks.map(interruptedEvent));
+  const events = await Promise.all(
+    (await reportedHere(tasks)).map(interruptedEvent),
+  );
   await Promise.all(
     tasks.map((task) => markTaskStopped(chatId, task.id, "app")),
   );
+  if (events.length === 0) {
+    return;
+  }
   await saveNote(chatId, chatSessionId, {
     data: { events },
     type: "data-taskEvent",
@@ -394,6 +437,112 @@ async function interruptedEvent(task: ChatTask): Promise<TaskEvent> {
     title: task.title,
     tokens: usage.inputTokens + usage.outputTokens,
   };
+}
+
+/**
+ * The tasks among these that this computer tells their chat about: all
+ * but those another computer asked it to run, which that computer reports.
+ */
+async function reportedHere(tasks: ChatTask[]): Promise<ChatTask[]> {
+  const asked = await Promise.all(
+    tasks.map((task) => askedFromElsewhere(task.chatId, task.id)),
+  );
+  return tasks.filter((_, index) => asked[index] === undefined);
+}
+
+/**
+ * Tells a chat what came of the tasks this computer asked others to run,
+ * from their logs as they have arrived: a turn ended that the chat has not
+ * heard of, through the same note a task here wakes it with; an ask not
+ * started a few minutes on; and one not started within the hour, which is
+ * taken back. Stops checking the chat once none of its asks is open.
+ */
+export async function checkTasksElsewhere(
+  id: ChatId,
+  workspaceRef: WorkspaceActorRef,
+  now = getCurrentDate(),
+): Promise<void> {
+  const chatId = resolveChat(id);
+  const chatSessionId = chatId ? sessionOfChat(chatId) : undefined;
+  if (!chatId || chatSessionId === undefined) {
+    return;
+  }
+  const asks = await ChatReads.taskAsks({ chatId, sessionId: chatSessionId });
+  const here = getWorkspaceConfig().deviceId;
+  const ours = asks.isOk()
+    ? asks.value.filter(({ from }) => from === here)
+    : [];
+  if (ours.length === 0) {
+    unwatchAsks(chatId);
+    return;
+  }
+  watchAsks(chatId);
+  const chatMessages = await ownMessages({ chatId, sessionId: chatSessionId });
+  let open = false;
+  for (const ask of ours) {
+    const started = await hasStarted(chatId, ask.id);
+    const ref = { chatId, sessionId: ask.id };
+    const endedAt = started
+      ? turnEndedAt(
+          await ownMessages(ref),
+          (await ChatReads.session(ref))
+            .map((session) =>
+              session.stoppedBy
+                ? { at: session.updatedAt ?? session.createdAt }
+                : undefined,
+            )
+            .unwrapOr(undefined),
+        )
+      : undefined;
+    const step = askStep({
+      ask,
+      endedAt,
+      now,
+      started,
+      told: toldOf(chatMessages, ask.id),
+    });
+    open ||= !ask.withdrawn && (!started || endedAt === undefined);
+    if (step.kind === "ended") {
+      await onSessionDone({ id: chatId, sessionId: ask.id }, workspaceRef);
+    } else if (step.kind === "unstarted" || step.kind === "expired") {
+      if (step.kind === "expired") {
+        await withdrawAsk(chatId, chatSessionId, ask);
+      }
+      schedule(
+        chatId,
+        {
+          ended: await unstartedLine(ask, step.kind === "expired"),
+          handle: ask.handle,
+          sessionId: ask.id,
+          status: "unstarted",
+          title: ask.title,
+        },
+        workspaceRef,
+      );
+    }
+  }
+  if (!open) {
+    unwatchAsks(chatId);
+  }
+}
+
+/** Why an asked task has not started, in the line its note gives. */
+async function unstartedLine(
+  ask: { device: string; at: Date },
+  expired: boolean,
+): Promise<string> {
+  const computer = (await listComputers()).find(
+    ({ device }) => device === ask.device,
+  );
+  const name = computer?.name ?? "The other computer";
+  if (expired) {
+    return `${name} did not start it within an hour, so the ask was taken back`;
+  }
+  const state =
+    computer?.state.kind === "asleep" || computer?.state.kind === "closed"
+      ? `, and has been ${computer.state.kind === "asleep" ? "asleep" : "closed"} since ${computer.state.since.toISOString()}`
+      : "";
+  return `${name} has not started it yet${state}`;
 }
 
 async function checkStalls(
@@ -503,6 +652,10 @@ async function onSessionDone(
     getWorkspaceConfig().captureException,
   );
   if (stop && !stop.wakesChat) {
+    return;
+  }
+  // The computer that asked for it tells the chat, from its log.
+  if (await askedFromElsewhere(chatId, sessionId)) {
     return;
   }
   // A chat nobody has written in has no conversation to report to: the eval

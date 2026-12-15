@@ -31,7 +31,7 @@ export function TaskEventNote({
           >
             {event.stoppedBy ? (
               <StopCircleIcon className="size-3.5 shrink-0" />
-            ) : waiting ? (
+            ) : waiting || event.status === "unstarted" ? (
               <HourglassIcon className="size-3.5 shrink-0" />
             ) : (
               <CheckCircleIcon className="size-3.5 shrink-0" />
@@ -45,9 +45,11 @@ export function TaskEventNote({
                     ? "Stopped: "
                     : event.status === "overdue"
                       ? "Still working: "
-                      : waiting
-                        ? "Waiting on you: "
-                        : "Finished: "}
+                      : event.status === "unstarted"
+                        ? "Not started: "
+                        : waiting
+                          ? "Waiting on you: "
+                          : "Finished: "}
               {event.title}
               {/* Past tense on purpose: the note is written once, and what was
                 left running then may have been stopped since. */}

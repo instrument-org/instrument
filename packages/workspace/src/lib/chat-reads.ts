@@ -6,6 +6,7 @@ import { type FoldedCardEdit } from "../schemas/message-card-edit";
 import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
+import { type TaskAsk } from "../schemas/task-ask";
 import { TypedError } from "./errors";
 import { readWithin } from "./workspace-files";
 import { type ChatRead, writingChatRecords } from "./records/chat-records";
@@ -365,6 +366,22 @@ export namespace ChatReads {
       const found = chat.chat.sessions.find(({ id }) => id === sessionId);
       return found
         ? okAsync({ answers: found.answers ?? [], asks: found.asks ?? [] })
+        : errAsync(missingSession(chatId, sessionId));
+    });
+  }
+
+  /** The tasks the chat asked other computers to run, each as it was last written. */
+  export function taskAsks({
+    chatId,
+    sessionId,
+  }: {
+    chatId: ChatId;
+    sessionId: StoreId.Session;
+  }): ResultAsync<TaskAsk[], Failure> {
+    return read(chatId).andThen((chat) => {
+      const found = chat.chat.sessions.find(({ id }) => id === sessionId);
+      return found
+        ? okAsync(found.taskAsks ?? [])
         : errAsync(missingSession(chatId, sessionId));
     });
   }

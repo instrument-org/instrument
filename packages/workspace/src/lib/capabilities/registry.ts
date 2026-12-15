@@ -43,6 +43,7 @@ import {
   chatsStop,
   chatsUnarchive,
 } from "./chats";
+import { computersList } from "./computers";
 import { type Capability } from "./define";
 import { memoryForget, memoryList, memorySave, memoryShow } from "./memory";
 import {
@@ -142,6 +143,7 @@ export const CAPABILITIES: readonly Capability[] = [
   memoryShow,
   memoryForget,
   printersList,
+  computersList,
   printersShow,
   printersPreview,
   printersPrint,

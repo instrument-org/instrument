@@ -102,8 +102,10 @@ describe("a task started on another device", () => {
       userMessage(CHAT_SESSION, messageId(1), at(1)),
     );
     const ask = {
+      at: at(2),
       brief: "Turn off Slack sounds.",
       device: DEVICE_B,
+      from: DEVICE_A,
       forkedAt: messageId(1),
       handle: "t1",
       id: TASK,

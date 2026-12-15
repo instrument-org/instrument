@@ -29,6 +29,13 @@ const NAME = MEMORY_COMMAND.name;
 const MEMORY_IS_THE_CHATS =
   "only the chat saves and forgets memories. Say in your report what the chat should remember or forget.";
 
+/**
+ * Why a private chat's `memory save` and `memory forget` change nothing:
+ * nothing of a private chat outlives it.
+ */
+const NO_MEMORY_IN_PRIVATE =
+  "a private chat saves and forgets no memories. If the user wants this kept, they can ask in a chat that is not private.";
+
 /** One memory as a list or a read gives it back. */
 const MemoryOutput = z.object({
   name: z.string(),
@@ -208,7 +215,11 @@ so the shell leaves it alone, or as one quoted argument.`,
     },
   },
   text: (said) => said,
-  where: { roleRefusal: MEMORY_IS_THE_CHATS, roles: ["chat"] },
+  where: {
+    privateRefusal: NO_MEMORY_IN_PRIVATE,
+    roleRefusal: MEMORY_IS_THE_CHATS,
+    roles: ["chat"],
+  },
 });
 
 export const memoryForget = defineCapability({
@@ -232,5 +243,9 @@ export const memoryForget = defineCapability({
     cli: { help: "", positional: ["name"], words: ["memory", "forget"] },
   },
   text: (said) => said,
-  where: { roleRefusal: MEMORY_IS_THE_CHATS, roles: ["chat"] },
+  where: {
+    privateRefusal: NO_MEMORY_IN_PRIVATE,
+    roleRefusal: MEMORY_IS_THE_CHATS,
+    roles: ["chat"],
+  },
 });

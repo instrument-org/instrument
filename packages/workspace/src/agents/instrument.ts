@@ -60,7 +60,9 @@ import {
   getUserText,
   networkText,
   NO_FOLDERS_TEXT,
+  PRIVATE_CHAT_TEXT,
 } from "../model-text/context/context-message";
+import { isPrivateChat } from "../lib/record-folders";
 import { pythonBaseText, systemPrompt } from "../model-text/system-prompt";
 import { setupAgent } from "./create-agent";
 import {
@@ -136,6 +138,7 @@ export const instrumentAgent = setupAgent({
           network: networkText(),
         }),
         runningModelText(model),
+        isPrivateChat(chatId) ? PRIVATE_CHAT_TEXT : undefined,
         await getUserText(),
         pythonBaseText(),
         foldersText,

@@ -50,7 +50,7 @@ import {
   type PermissionSettings,
   updatePermissionSettings,
 } from "../permissions/rules";
-import { sessionOfChat } from "../record-folders";
+import { sessionOfChat, wasPrivateChat } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   cancelPrint,
@@ -418,7 +418,11 @@ async function carryOut(
       await answerLocationInChat(chatId, "declined").catch(
         getWorkspaceConfig().captureException,
       );
-      if ("never" in answer && answer.never === true) {
+      if (
+        "never" in answer &&
+        answer.never === true &&
+        !wasPrivateChat(chatId)
+      ) {
         await setLocationLevel("never").catch(
           getWorkspaceConfig().captureException,
         );
@@ -438,7 +442,12 @@ async function carryOut(
           ...(ask.on === "folder" ? { path: ask.target } : { app: ask.target }),
         });
       }
-      if ("never" in answer && answer.never === true) {
+      // Nothing a private chat answers is kept for every chat.
+      if (
+        "never" in answer &&
+        answer.never === true &&
+        !wasPrivateChat(chatId)
+      ) {
         await setEveryChatLevel(ask, "never").catch(
           getWorkspaceConfig().captureException,
         );
@@ -462,7 +471,7 @@ async function carryOut(
     // already, and the command reads it again.
     try {
       await answerLocationInChat(chatId, "allowed");
-      if (answer.decision === "always") {
+      if (answer.decision === "always" && !wasPrivateChat(chatId)) {
         await setLocationLevel("allow");
       }
     } catch (error) {
@@ -1565,7 +1574,7 @@ export function startAskDriver(workspaceRef: WorkspaceActorRef): void {
 export async function driveOwedAsks(
   workspaceRef: WorkspaceActorRef,
 ): Promise<void> {
-  for (const chatId of listChatIds()) {
+  for (const chatId of listChatIds({ withPrivate: true })) {
     try {
       const states = (await chatAskStatesOf(chatId)).filter(
         ({ ask }) => ask.device === thisDevice(),
@@ -1685,7 +1694,8 @@ export function withFolderLevel(
 }
 
 /**
- * Lets the chat use what the ask is for, and every chat with Always allow.
+ * Lets the chat use what the ask is for, and every chat with Always allow,
+ * but from a private chat, whose Always allow lasts as long as it does.
  * A card for one file directly in the home folder opens that file alone in
  * this chat, and with `home` the whole home folder too; the places in it
  * keep their own rules.
@@ -1725,7 +1735,7 @@ async function grant(
     await grantApp(chatId, target);
     await recordAnswer(chatId, { app: target, did: "allowed" });
   }
-  if (decision === "always") {
+  if (decision === "always" && !wasPrivateChat(chatId)) {
     await setEveryChatLevel(ask, "allow");
   }
 }

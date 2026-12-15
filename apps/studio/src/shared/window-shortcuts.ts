@@ -346,6 +346,13 @@ export const WINDOW_MENU_SHORTCUTS = {
     inPage: "app",
     label: "New Window",
   },
+  // Chrome's Incognito window is Shift+Cmd+N, which New Window takes here;
+  // P for private, as Firefox and Safari have it.
+  newPrivateWindow: {
+    accelerator: "Shift+CmdOrCtrl+P",
+    inPage: "app",
+    label: "New Private Window",
+  },
   // No chord on Windows, as Electron's quit role leaves it: Alt+F4 is how an
   // app closes there, and Ctrl+Q sits beside Ctrl+W and Tab.
   quit: {

@@ -96,11 +96,20 @@ import {
   tabHrefOfAsk,
 } from "@/electron-main/windows/app-window-asks";
 import {
+  anyPrivateAppWindow,
   FIRST_APP_WINDOW_ID,
   forgetAppWindowName,
+  isPrivateAppWindow,
+  isPrivateContents,
   noteSpareAppWindow,
+  notePrivateAppWindow,
   nameAppWindow,
 } from "@/electron-main/windows/app-window-ids";
+import {
+  endPrivateSession,
+  privateSessionReady,
+} from "@/electron-main/lib/private-session";
+import { askBeforeClosingLastPrivateWindow } from "@/electron-main/windows/private-window-close";
 import { closesWithoutAsking } from "@/electron-main/windows/close-agreement";
 import { askBeforeClosing } from "@/electron-main/windows/ask-before-closing";
 import { createPhoneChatGroups } from "@/electron-main/windows/phone-chat-groups";
@@ -161,6 +170,17 @@ const emptied = new Set<BrowserWindow>();
 const askingToClose = new Set<BrowserWindow>();
 /** Windows that answered to close, so the close that follows goes ahead. */
 const agreedToClose = new Set<BrowserWindow>();
+/** The last private window, while closing it waits on whether its downloads may go. */
+const askingToEndPrivateSession = new Set<BrowserWindow>();
+/** The last private window, once the person agreed its downloads go with it. */
+const agreedToEndPrivateSession = new Set<BrowserWindow>();
+
+/** Whether a private window other than this one is open, spares aside. */
+function otherPrivateWindowOpen(window: BrowserWindow) {
+  return getAppWindows().some(
+    (each) => each !== window && isPrivateWindow(each),
+  );
+}
 
 /**
  * A window out of sight, on none of the lists above, for a tab's drag to put
@@ -216,9 +236,12 @@ const asksForOpening = new Map<number, AppWindowAsk[]>();
  * While setup is up they wait for it, and go to the window when it is done.
  */
 const asks = createAppWindowAsks({
+  // What comes from outside is never a private window's.
   deliver: (ask) => {
     const window =
-      inFront.find((each) => listening.has(each.webContents.id)) ?? null;
+      inFront.find(
+        (each) => listening.has(each.webContents.id) && !isPrivateWindow(each),
+      ) ?? null;
     if (window) {
       commandWindow(window, ask);
     }
@@ -255,6 +278,37 @@ export function getAppWindows(): BrowserWindow[] {
   return inFront.filter((window) => !window.isDestroyed());
 }
 
+/** Whether a window is a private window (`isPrivateAppWindow`). */
+export function isPrivateWindow(window: BrowserWindow) {
+  return !window.isDestroyed() && isPrivateContents(window.webContents.id);
+}
+
+/**
+ * Every open app window but the private ones, the one last in front first:
+ * what something from outside the app (a link, a file, a notification, a
+ * phone's chat) is shown in.
+ */
+export function getNormalAppWindows(): BrowserWindow[] {
+  return getAppWindows().filter((window) => !isPrivateWindow(window));
+}
+
+/** The window last in front that is not a private window. */
+export function getNormalAppWindow(): BrowserWindow | null {
+  return getNormalAppWindows()[0] ?? null;
+}
+
+/**
+ * The open app windows of the same kind as the one of a web contents, the
+ * one last in front first: the private windows for a private window, the
+ * rest for the rest. Tabs and groups move only among these.
+ */
+function sameKindAppWindows(webContentsId: number): BrowserWindow[] {
+  const isPrivate = isPrivateContents(webContentsId);
+  return getAppWindows().filter(
+    (window) => isPrivateWindow(window) === isPrivate,
+  );
+}
+
 export function isAppWindow(window: BrowserWindow) {
   return inFront.includes(window);
 }
@@ -274,9 +328,9 @@ export function appWindowIdOfWindow(window: BrowserWindow) {
   return undefined;
 }
 
-/** The other windows, front to back, by what each is called now. */
+/** The other windows of the same kind, front to back, by what each is called now. */
 export function otherAppWindows(webContentsId: number) {
-  return getAppWindows()
+  return sameKindAppWindows(webContentsId)
     .filter((window) => window.webContents.id !== webContentsId)
     .flatMap((window) => {
       const id = appWindowIdOfWindow(window);
@@ -289,10 +343,10 @@ function keptTabGroupsOfWindow(id: string): string[] {
   return keptTabGroupsOf(getWindowKeptState(id, TAB_GROUPS_KEY)) ?? [];
 }
 
-/** The chats sent from a phone that wait for a window's sidebar; the window last in front that hears is asked. */
+/** The chats sent from a phone that wait for a window's sidebar; the window last in front that hears, never a private one, is asked. */
 const phoneChatGroups = createPhoneChatGroups({
   ask: (chat) => {
-    const window = getAppWindows().find((each) =>
+    const window = getNormalAppWindows().find((each) =>
       listening.has(each.webContents.id),
     );
     if (!window) {
@@ -340,13 +394,13 @@ function waitingGettingStarted(): GettingStartedGroups | undefined {
   ).data;
 }
 
-/** Asks the window last in front that hears to list Getting started's groups waiting. */
+/** Asks the window last in front that hears, never a private one, to list Getting started's groups waiting. */
 function offerGettingStarted() {
   const waiting = waitingGettingStarted();
   if (waiting === undefined || gettingStartedAskedOf !== undefined) {
     return;
   }
-  const window = getAppWindows().find((each) =>
+  const window = getNormalAppWindows().find((each) =>
     listening.has(each.webContents.id),
   );
   if (!window) {
@@ -458,9 +512,9 @@ function groupListsOf(among: readonly BrowserWindow[]) {
   });
 }
 
-/** The tab groups the open windows other than this one have open. */
+/** The tab groups the open windows of the same kind other than this one have open. */
 export function tabGroupsInOtherWindows(webContentsId: number): string[] {
-  return getAppWindows()
+  return sameKindAppWindows(webContentsId)
     .filter((window) => window.webContents.id !== webContentsId)
     .flatMap((window) => {
       const id = appWindowIdOfWindow(window);
@@ -469,14 +523,14 @@ export function tabGroupsInOtherWindows(webContentsId: number): string[] {
 }
 
 /**
- * Every open window's tab groups, the one in front first: each in its own
- * order, the group it shows, and which window asked. A window out of sight
- * (minimized, the app hidden: `outOfSightOf`) is listed too, saying so
- * (`outOfSight`): its groups are still the person's, and a chat names them
- * by id.
+ * Every open window's tab groups, of the same kind as the window asking, the
+ * one in front first: each in its own order, the group it shows, and which
+ * window asked. A window out of sight (minimized, the app hidden:
+ * `outOfSightOf`) is listed too, saying so (`outOfSight`): its groups are
+ * still the person's, and a chat names them by id.
  */
 export function tabGroupsByWindow(webContentsId: number) {
-  return getAppWindows().flatMap((window) => {
+  return sameKindAppWindows(webContentsId).flatMap((window) => {
     const id = appWindowIdOfWindow(window);
     if (id === undefined) {
       return [];
@@ -561,9 +615,10 @@ function stripsOf(among: readonly BrowserWindow[]) {
 /**
  * Which window answers what a chat asks of its tabs and mounts the guests it
  * makes: of the windows whose page can hear it, the one showing the chat, else
- * the one in front. Named once for each ask, so one opens one page, and named
- * with none hearing, or a spare, which hears everything named to no one, would
- * host it out of sight.
+ * the one in front that is not a private window, so a chat no private window
+ * shows never opens a page in the private session. Named once for each ask,
+ * so one opens one page, and named with none hearing, or a spare, which hears
+ * everything named to no one, would host it out of sight.
  */
 export function appWindowForChat(chatId: string | undefined) {
   const hearing = getAppWindows().filter((window) =>
@@ -573,8 +628,8 @@ export function appWindowForChat(chatId: string | undefined) {
     (chatId === undefined
       ? null
       : appWindowShowing(`/chats/${chatId}`, hearing)) ??
-    hearing[0] ??
-    getAppWindow();
+    hearing.find((each) => !isPrivateWindow(each)) ??
+    getNormalAppWindow();
   return window?.webContents.id;
 }
 
@@ -673,12 +728,14 @@ export function showFromOutside(
  * For a group a link names, the window listing the group a link gave that
  * name (`windowWithGroupNamed`).
  *
+ * A private window holds nothing asked from outside the app.
+ *
  * With no window up, none holds anything, and the kept state is left
  * unread: on a launch from outside, this runs before the workspace's
  * upgrade, which can rewrite those files (`peekWindowKeptState`).
  */
 function windowHolding(ask: AppWindowAsk) {
-  const among = getAppWindows();
+  const among = getNormalAppWindows();
   if (among.length === 0) {
     return null;
   }
@@ -713,14 +770,15 @@ function windowHolding(ask: AppWindowAsk) {
  * window in front comes forward as macOS brings an app's window from
  * another Space. Null where the window in front is the one, off macOS, and
  * while windows cannot open or setup is up, for the caller's own way with
- * the window in front.
+ * the window in front. With `orNew`, for something new to show, never a
+ * private window, which nothing from outside the app is shown in.
  */
 export function windowOnSpace({
   orNew,
 }: {
   orNew: boolean;
 }): BrowserWindow | null {
-  const among = getAppWindows();
+  const among = orNew ? getNormalAppWindows() : getAppWindows();
   if (
     process.platform !== "darwin" ||
     among.length === 0 ||
@@ -736,7 +794,7 @@ export function windowOnSpace({
     { orNew },
   );
   if (picked !== "new") {
-    return picked === among[0] ? null : picked;
+    return picked === getAppWindow() ? null : picked;
   }
   const opened = openNewAppWindow();
   if (opened) {
@@ -790,7 +848,7 @@ export async function showInOtherWindow(
   if (isSetupUp()) {
     return false;
   }
-  const hearing = getAppWindows().filter((window) =>
+  const hearing = sameKindAppWindows(asking).filter((window) =>
     listening.has(window.webContents.id),
   );
   const showing =
@@ -828,11 +886,12 @@ export function tabShown(requestId: string, shown: boolean) {
 }
 
 /**
- * The window last in front, or, with none open, the one last closed brought
- * back as it was. A launch brings back every window (`restoreAppWindows`).
+ * The window last in front that is not a private window, or, with none open,
+ * the one last closed brought back as it was. A launch brings back every
+ * window (`restoreAppWindows`).
  */
 export function openAppWindow(): BrowserWindow {
-  const front = getAppWindow();
+  const front = getNormalAppWindow();
   if (front) {
     if (!isHeldOffScreen(front)) {
       front.focus();
@@ -923,17 +982,21 @@ export function restoreAppWindows({
 
 /**
  * A window of its own, standing off the one in front unless given its place:
- * at these tabs, the first up, or at the inbox with none.
+ * at these tabs, the first up, or at the inbox with none. A private window
+ * (`isPrivate`) is made afresh, never taken from a spare, which booted as
+ * any other window and kept its state on disk.
  */
 export function openNewAppWindow(
   tabs: readonly Tab[] = [],
   {
     behindOtherApps = false,
     bounds = cascadedBounds(),
+    isPrivate = false,
   }: {
     /** Comes up behind the app the person is in, where that is another. */
     behindOtherApps?: boolean;
     bounds?: ReturnType<typeof cascadedBounds>;
+    isPrivate?: boolean;
   } = {},
 ): BrowserWindow | null {
   if (isSetupUp()) {
@@ -945,6 +1008,10 @@ export function openNewAppWindow(
     return null;
   }
   const id = newWindowId();
+  // Before anything is kept for it, so nothing of it reaches the disk.
+  if (isPrivate) {
+    notePrivateAppWindow(id);
+  }
   const [first] = tabs;
   if (first) {
     setWindowKeptState(id, APP_TABS_KEY, {
@@ -963,12 +1030,20 @@ export function openNewAppWindow(
       ),
     ]);
   }
-  return createAppWindow(id, { behindOtherApps, bounds });
+  return createAppWindow(id, { behindOtherApps, bounds, isPrivate });
 }
 
-function openSpareWindow(): SpareWindow {
+/**
+ * A spare window, out of sight for a drag. A private window's drag has one
+ * of its own, made afresh as a private window for that drag alone, so its
+ * tabs never land in a window that is not private.
+ */
+function openSpareWindow({ isPrivate = false } = {}): SpareWindow {
   const id = newWindowId();
-  const window = createAppWindow(id, { isSpare: true });
+  if (isPrivate) {
+    notePrivateAppWindow(id);
+  }
+  const window = createAppWindow(id, { isPrivate, isSpare: true });
   // Out of the Window menu and the Dock's list of windows while it is shown
   // for a drag, as nobody's window yet.
   window.excludedFromShownWindowsMenu = true;
@@ -993,11 +1068,17 @@ export function canTakeSpareWindow() {
 
 /**
  * The spare window, for a drag to use. Where none has finished starting one opens
- * now, which reads what the drag writes for it as it loads.
+ * now, which reads what the drag writes for it as it loads. A private
+ * window's drag (`isPrivate`) always opens one of its own.
  */
-export function takeSpareWindow(): SpareWindow | null {
+export function takeSpareWindow({
+  isPrivate = false,
+}: { isPrivate?: boolean } = {}): SpareWindow | null {
   if (!canTakeSpareWindow()) {
     return null;
+  }
+  if (isPrivate) {
+    return openSpareWindow({ isPrivate });
   }
   const taken = waitingSpare.take();
   if (!taken) {
@@ -1015,6 +1096,11 @@ export function takeSpareWindow(): SpareWindow | null {
  */
 export function returnSpareWindow(taken: SpareWindow) {
   if (taken.window.isDestroyed()) {
+    return;
+  }
+  // One made for a private window's drag waits for no other.
+  if (isPrivateAppWindow(taken.id)) {
+    taken.window.destroy();
     return;
   }
   if (!waitingSpare.takeBack(taken)) {
@@ -1093,6 +1179,11 @@ export function reopenClosedAppWindow({
   after,
   webContentsId,
 }: { after?: number; webContentsId?: number } = {}) {
+  // A private window brings nothing back, as an Incognito window has no
+  // tab restore.
+  if (webContentsId !== undefined && isPrivateContents(webContentsId)) {
+    return false;
+  }
   const id = rememberedWindowIds(FIRST_APP_WINDOW_ID).closed.find(
     (closed) => !openWindows.has(closed),
   );
@@ -1125,11 +1216,12 @@ export function reopenLastClosedWindow() {
   return true;
 }
 
-/** The closed lists of the open windows listening other than the one asking (`webContentsId`), which an agent's reopen reaches by entry (`windowWithClosed`). */
+/** The closed lists of the open windows listening of the same kind other than the one asking (`webContentsId`), which an agent's reopen reaches by entry (`windowWithClosed`). */
 export function closedInOtherWindows(webContentsId: number) {
   return [...openWindows].flatMap(([id, window]) =>
     window.isDestroyed() ||
     window.webContents.id === webContentsId ||
+    isPrivateWindow(window) !== isPrivateContents(webContentsId) ||
     !listening.has(window.webContents.id)
       ? []
       : keptTabsOf(id).recentlyClosed,
@@ -1154,8 +1246,8 @@ export function windowWithClosed(entry: string) {
 
 /**
  * The newest close holding tabs on the closed list of an open window other
- * than the one asking, one never timed as old as can be; none where no
- * other window listening has one.
+ * than the one asking and not a private one, one never timed as old as can
+ * be; none where no other window listening has one.
  */
 function newestClosedInOtherWindow(webContentsId: number | undefined) {
   let newest:
@@ -1165,6 +1257,7 @@ function newestClosedInOtherWindow(webContentsId: number | undefined) {
     if (
       window.isDestroyed() ||
       window.webContents.id === webContentsId ||
+      isPrivateWindow(window) ||
       !listening.has(window.webContents.id)
     ) {
       continue;
@@ -1236,9 +1329,15 @@ export function forgetClosedSince(since: number | undefined) {
   }
 }
 
+/** The window in front and the others of its kind, which merge: the private windows, or the rest. */
+function windowsToMerge() {
+  const [front] = getAppWindows();
+  return front ? sameKindAppWindows(front.webContents.id) : [];
+}
+
 /** Whether there is more than one window to merge. */
 export function canMergeWindows() {
-  return getAppWindows().length > 1;
+  return windowsToMerge().length > 1;
 }
 
 /**
@@ -1247,10 +1346,11 @@ export function canMergeWindows() {
  * join the end of the front one's list in their own order, less any it
  * lists already; a group's tabs are the group's wherever it is listed, so
  * they come with it. The front window keeps its one app tab, on the group
- * it shows.
+ * it shows. Only windows of its own kind merge into it: the private windows
+ * into a private one, and the rest into the rest.
  */
 export function mergeAllWindows() {
-  const [front, ...others] = getAppWindows();
+  const [front, ...others] = windowsToMerge();
   const to = front && appWindowIdOfWindow(front);
   if (!front || to === undefined || !listening.has(front.webContents.id)) {
     return;
@@ -1370,6 +1470,7 @@ function createAppWindow(
     behindOtherApps = false,
     bounds,
     early,
+    isPrivate = false,
     isSpare = false,
     onScreen,
   }: {
@@ -1377,6 +1478,8 @@ function createAppWindow(
     bounds?: ReturnType<typeof cascadedBounds>;
     /** The launch's front window, up already with its page yet to load (`early-window.ts`). */
     early?: BrowserWindow;
+    /** A window of the private session, which keeps nothing on disk (`lib/private-session.ts`). */
+    isPrivate?: boolean;
     isSpare?: boolean;
     /** Called once it is put on screen. */
     onScreen?: () => void;
@@ -1398,12 +1501,19 @@ function createAppWindow(
     );
   }
   watchSetup();
+  if (isPrivate) {
+    notePrivateAppWindow(id);
+  }
   const remembered = rememberedStateOf(id);
 
   const window =
     early ??
     new BrowserWindow(
-      appWindowOptions(id, { bounds: bounds ?? remembered.bounds, isSpare }),
+      appWindowOptions(id, {
+        bounds: bounds ?? remembered.bounds,
+        isPrivate,
+        isSpare,
+      }),
     );
   const webContentsId = window.webContents.id;
   // Named before it loads: its preload asks for what it kept as it does.
@@ -1417,18 +1527,21 @@ function createAppWindow(
     waitingSpare.keepReady();
   }
 
-  const tracked = trackWindowBounds(window, id, {
-    isHeld: () => spareOf(webContentsId) !== undefined,
-  });
+  // A private window's size and place are never kept.
+  const tracked = isPrivate
+    ? undefined
+    : trackWindowBounds(window, id, {
+        isHeld: () => spareOf(webContentsId) !== undefined,
+      });
   // Moved or resized, maybe, while boot ran.
   if (early) {
-    tracked.saveSoon();
+    tracked?.saveSoon();
   }
   // Every way this window changes shape. `will-resize` and `move` are here
   // because macOS does not report a resize the user did not drive (a tiling
   // manager) and Linux does not reliably report maximize on its own.
   const sized = () => {
-    tracked.saveSoon();
+    tracked?.saveSoon();
   };
   window.on("will-resize", sized);
   window.on("resize", sized);
@@ -1476,6 +1589,34 @@ function createAppWindow(
     });
   }
 
+  // Closing the last private window ends the private session, which cancels
+  // its downloads: asked first, as Chrome asks closing its last Incognito
+  // window, and only then. A quit has asked about every download already.
+  window.on("close", (event) => {
+    if (
+      !isPrivate ||
+      agreedToEndPrivateSession.has(window) ||
+      isQuitApproved() ||
+      (quitsWithLastWindow && !hasVisibleWindowOtherThan(window)) ||
+      Boolean(spareOf(webContentsId)) ||
+      emptied.has(window) ||
+      otherPrivateWindowOpen(window)
+    ) {
+      return;
+    }
+    event.preventDefault();
+    if (askingToEndPrivateSession.has(window)) {
+      return;
+    }
+    askingToEndPrivateSession.add(window);
+    void askBeforeClosingLastPrivateWindow(window).then((isClosing) => {
+      askingToEndPrivateSession.delete(window);
+      if (isClosing && !window.isDestroyed()) {
+        agreedToEndPrivateSession.add(window);
+        window.close();
+      }
+    });
+  });
   // Where closing the last window the user can see quits the app, the
   // running-work warning has to happen here, while the window still exists.
   // Asking after the fact would destroy the window first and leave a canceled
@@ -1590,10 +1731,18 @@ function createAppWindow(
     if (front && listening.has(front.webContents.id)) {
       asks.takeOver();
     }
+    agreedToEndPrivateSession.delete(window);
     // A quit closes windows too, and those are what the next launch brings
     // back. A window the person closed can come back on request instead.
-    // A spare has nothing of anyone's to come back to.
-    if (emptied.delete(window) || closedSpare) {
+    // A spare has nothing of anyone's to come back to, and a private window
+    // nothing that lasts past it; the last of them ends the private session.
+    if (isPrivate) {
+      emptied.delete(window);
+      forgetWindowKeptState(id);
+      if (!anyPrivateAppWindow()) {
+        void endPrivateSession();
+      }
+    } else if (emptied.delete(window) || closedSpare) {
       forgetWindow(id);
       forgetWindowKeptState(id);
     } else if (!isQuitApproved()) {
@@ -1670,7 +1819,17 @@ function createAppWindow(
     isSpare: () => !openWindows.has(id),
   });
 
-  loadWindowURL(window.webContents, studioURL("/chats/"));
+  // A private window's tabs load only once the private session is ready,
+  // its browser partition among it.
+  if (isPrivate) {
+    void privateSessionReady().then(() => {
+      if (!window.isDestroyed()) {
+        loadWindowURL(window.webContents, studioURL("/chats/"));
+      }
+    });
+  } else {
+    loadWindowURL(window.webContents, studioURL("/chats/"));
+  }
 
   createContextMenu({
     browserWindow: window,
@@ -1750,7 +1909,12 @@ let hasSweptLaunch = false;
  * the first window up can tell from what another window is using right now.
  */
 export function takeLaunchSweep(webContentsId: number) {
-  if (hasSweptLaunch || spareOf(webContentsId)) {
+  // A private window sees none of what a launch left over.
+  if (
+    hasSweptLaunch ||
+    spareOf(webContentsId) ||
+    isPrivateContents(webContentsId)
+  ) {
     return false;
   }
   hasSweptLaunch = true;
@@ -1791,10 +1955,10 @@ export function updateAppWindowBackgroundColor() {
 
 /**
  * Puts up what something outside the window asked for, in the window in front
- * or the one this opens, once it can show it.
+ * that is not a private window or the one this opens, once it can show it.
  */
 function askAppWindow(ask: AppWindowAsk) {
-  const window = getAppWindow();
+  const window = getNormalAppWindow();
   if (window) {
     if (!isHeldOffScreen(window)) {
       window.focus();

@@ -24,6 +24,7 @@ function createHarness({
   approve = () => Promise.resolve(true),
   closeBrowserSessions = () => Promise.resolve(),
   closePages = () => Promise.resolve(),
+  endPrivateSession = () => Promise.resolve(),
   finishWindows = () => Promise.resolve(),
   stopAgents = () => Promise.resolve(),
   stopServices = () => Promise.resolve(),
@@ -31,6 +32,7 @@ function createHarness({
   approve?: () => Promise<boolean>;
   closeBrowserSessions?: () => Promise<void>;
   closePages?: () => Promise<void>;
+  endPrivateSession?: () => Promise<void>;
   finishWindows?: () => Promise<void>;
   stopAgents?: () => Promise<void>;
   stopServices?: () => Promise<void>;
@@ -52,6 +54,7 @@ function createHarness({
         approve: fromPromise(approveSpy),
         closeBrowserSessions: fromPromise(closeBrowserSessions),
         closePages: fromPromise(closePages),
+        endPrivateSession: fromPromise(endPrivateSession),
         finishWindows: fromPromise(finishWindows),
         stopAgents: fromPromise(stopAgents),
         stopServices: fromPromise(stopServicesSpy),
@@ -328,6 +331,37 @@ describe("quit machine", () => {
 
     closing.resolve();
     await vi.runAllTimersAsync();
+    expect(h.calls).toEqual(["teardown browser views", "exit"]);
+  });
+
+  it("ends the private session after the pages close and before the services stop", async () => {
+    const calls: string[] = [];
+    const ending = deferred();
+    const h = createHarness({
+      closePages: () => {
+        calls.push("close pages");
+        return Promise.resolve();
+      },
+      endPrivateSession: () => {
+        calls.push("end private session");
+        return ending.promise;
+      },
+      stopServices: () => {
+        calls.push("stop services");
+        return Promise.resolve();
+      },
+    });
+    h.send("quitRequested");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual(["close pages", "end private session"]);
+
+    ending.resolve();
+    await vi.runAllTimersAsync();
+    expect(calls).toEqual([
+      "close pages",
+      "end private session",
+      "stop services",
+    ]);
     expect(h.calls).toEqual(["teardown browser views", "exit"]);
   });
 

@@ -67,6 +67,7 @@ const WINDOW_GROUPS: Record<
   newChat: "General",
   newTab: "Tabs",
   newTabInSplit: "Tabs",
+  newPrivateWindow: "General",
   newWindow: "General",
   nextChat: "Tab Groups",
   nextTab: "Tabs",

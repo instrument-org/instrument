@@ -9,12 +9,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import { featuresAtom } from "@/client/atoms/features";
 import { WindowContext } from "@/client/components/window/context";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useViewerList } from "@/client/hooks/use-viewers";
 import { extensionOf } from "@/shared/rendered-kinds";
 import { type ViewerInfo } from "@/shared/viewers";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
+import { useAtomValue } from "jotai";
 import { useContext } from "react";
 
 import { shortActivityLabel } from "./chats";
@@ -35,8 +37,17 @@ const RECENT_FILES_SHOWN = 5;
  * it, and the files of its types the person opened last.
  */
 export function ViewerPage({ id }: { id: string }) {
+  const isOn = useAtomValue(featuresAtom).viewers;
   const list = useViewerList();
   const viewer = list?.viewers.find((each) => each.id === id);
+  // A page left open when the Developer flag Viewers goes off.
+  if (!isOn) {
+    return (
+      <div className="grid h-full place-items-center p-8 text-sm text-muted-foreground">
+        Viewers are turned off in Developer settings.
+      </div>
+    );
+  }
   if (!list) {
     return null;
   }

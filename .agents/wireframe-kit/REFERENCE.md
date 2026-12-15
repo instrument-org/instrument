@@ -9,7 +9,7 @@ The shared scenario is the chat "Help desk pricing against competitors" (`PRICIN
 | File | Draws |
 | --- | --- |
 | `brands.js` | `BRAND_URI`: brand marks as data URIs (`openai`, `claude`, `anthropic`, `googlegemini`, `grok`, `gmail`, `notion`, `figma`, `instrumentglyph`, the Apps directory's `googledrive`, `slack`, `hubspot`, the browsers `googlechrome`, `microsoftedge`, `brave`, `safari`, `safari`, …) |
-| `marks.js` | The small pieces: `brand`, `letterMark`, `fileMark`, `tabMark`, `tabTitle`, `planningDot`, `pulse`, `bars2`, `openIn`, `askButton`, `kbd`, `projectTint` |
+| `marks.js` | The small pieces: `brand`, `letterMark`, `fileMark`, `tabMark`, `tabTitle`, `planningDot`, `pulse`, `bars2`, `askButton`, `kbd`, `projectTint` |
 | `controls.js` | Buttons and form controls as `components/ui` draws them |
 | `scenario.js` | The shared, invented data: `SITES`, `FILES`, `ROWS`, `GROUPS`, `PROJECTS`, `FOLDER_ROWS`, `PAGES`, `APP_ROWS`, `RELEASES`, `BAR_BOOKMARKS`, `BOOKMARK_ROWS`, `PRICING_TITLE` and `pricing()` |
 | `window.js` | The window: the ground, the sidebar with its Projects row, project wells and tab group rows, a row's picture, each side's card, the side panel (docked or floating) and its drill-ins, `appWindow`, `tooltip` |

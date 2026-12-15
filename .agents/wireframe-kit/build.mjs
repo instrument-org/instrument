@@ -98,6 +98,10 @@ const RETIRED = [
     /h-11 shrink-0 items-center[^"]*">\s*<div class="h-5 w-\[175px\] shrink-0 border-r/,
     "Files' own bar under the toolbar row; Files' view, sort and search are at the end of the tab's row (filesControls)",
   ],
+  [
+    /group\/open(?:in)|<span class="[^"]*\bitems-center\b[^"]*">\s*(?:<img\b[^>]*>|<span\b[^>]*>[^<]{0,2}<\/span>)\s*<i class="ph ph-caret-down\b[^"]*"><\/i>\s*<\/span>/,
+    "an app's icon and a caret, the open-in button a file's or folder's row no longer has: the row is the path, the star, the ⋮ (Files' ⋯), whose menu leads with Open in <app> and Open With, then a file's versions as words (placeWords' `note`)",
+  ],
 ];
 /** What a frame's body draws that the app has dropped. */
 const retiredLooks = (/** @type {string} */ body) =>

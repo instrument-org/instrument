@@ -27,6 +27,7 @@ import { studioURL } from "@/electron-main/lib/urls";
 import { bindAppWindowChords } from "@/electron-main/menus/app-window";
 import { bindShortcutAccelerators } from "@/electron-main/menus/shortcuts";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
 import {
   changeClosedList,
   chatGroupNoWindowLists,
@@ -621,6 +622,11 @@ export function openAppScreen(href: string) {
 /** Starts a new chat in the window in front, or in the one this opens. */
 export function openAppNewChat() {
   askAppWindow({ type: "openNewChat" });
+}
+
+/** A new chat with the start of a schedule in its box (`NEW_SCHEDULED_CHAT_WORDS`). */
+export function openAppNewScheduledChat() {
+  askAppWindow({ type: "newChat", words: NEW_SCHEDULED_CHAT_WORDS });
 }
 
 /**

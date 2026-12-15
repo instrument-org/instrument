@@ -1,3 +1,4 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { pastedAddressInField } from "@/client/lib/pasted-address";
 import { noResultsFor } from "@/client/lib/no-results";
 import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
@@ -137,6 +138,7 @@ import {
 } from "@/client/components/window/typed-address-row";
 import { rpcClient } from "@/client/rpc/client";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
+import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
 import { isProvidedSource, skillSourceLabel } from "@/client/lib/skill-source";
 import { WindowContext } from "@/client/components/window/context";
 import { SHORTCUTS, type ShortcutAccelerator } from "@/shared/shortcuts";
@@ -376,6 +378,7 @@ export function useCommandMenuRows({
     rpcClient.workspace.skill.list.queryOptions({ enabled: active }),
   );
   const appWindow = useContext(WindowContext);
+  const features = useAtomValue(featuresAtom);
   // Read only while the menu is up, which is mounted in every window.
   const sources = useSearchSources({ enabled: active });
   const { bookmarkPages, chats, chatTitles, recentPages } = sources;
@@ -495,6 +498,18 @@ export function useCommandMenuRows({
             label: "New Skill",
             run: () => {
               appWindow.ask(NEW_SKILL_ASK);
+            },
+          },
+        ]
+      : []),
+    ...(appWindow && features.scheduled_chats
+      ? [
+          {
+            icon: <ClockIcon />,
+            id: "new-scheduled-chat",
+            label: "New Scheduled Chat…",
+            run: () => {
+              appWindow.ask(NEW_SCHEDULED_CHAT_WORDS);
             },
           },
         ]

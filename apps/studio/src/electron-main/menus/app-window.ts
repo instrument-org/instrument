@@ -553,12 +553,16 @@ export function passCommandMenuChordToPage(pageId: number) {
 export interface WindowMenuActions {
   canMerge: boolean;
   canReopenClosed: boolean;
+  /** Whether scheduled chats are on, which adds New Scheduled Chat… under New Tab Group. */
+  hasScheduledChats: boolean;
   /** Whether the focused window has something to act on for a chord's item (`isMenuItemAnswered`); the rest are gray. */
   isAnswered: (id: WindowShortcutId | undefined) => boolean;
   mergeAll: () => void;
   openNew: () => void;
   /** A new window, with a new tab group up in it. */
   openNewWithChat: () => void;
+  /** A new tab group with the start of a schedule in its box. */
+  openNewScheduledChat: () => void;
   /** ⇧⌘T with no window focused: whatever closed last over every window. */
   reopenClosed: () => void;
   /** File › Reopen Closed Window: the window closed last. */
@@ -577,6 +581,16 @@ export function createAppWindowMenu(
     label: "File",
     submenu: [
       ...menuItems(FILE_CHORDS.slice(0, 1), windows),
+      ...(windows.hasScheduledChats
+        ? [
+            {
+              click: () => {
+                windows.openNewScheduledChat();
+              },
+              label: "New Scheduled Chat…",
+            },
+          ]
+        : []),
       { type: "separator" },
       // Save Page As… and Share between Search Chats and Print…, where
       // Chrome and Safari have them.

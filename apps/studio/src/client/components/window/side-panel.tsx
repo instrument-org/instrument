@@ -1,3 +1,4 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { displayLocale } from "@/client/lib/display-locale";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
@@ -37,6 +38,7 @@ import {
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
 import { useWindow } from "@/client/components/window/context";
+import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
 import { askedOfBookmark } from "@/client/components/window/open-ask";
 import { APPS_HREF, rowWidthAtom } from "@/client/atoms/window";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
@@ -1289,6 +1291,8 @@ function ScheduledSection({
   open: OpenAddress;
 }) {
   const { data } = useQuery(chatListOptions());
+  const isOn = useAtomValue(featuresAtom).scheduled_chats;
+  const appWindow = useWindow();
   const openChat = useOpenChat(group, open);
   const [isAll, setAll] = useAtom(sidePanelScheduledWholeAtom(group));
   const change = useMutation(
@@ -1329,7 +1333,24 @@ function ScheduledSection({
     return computer?.here === false ? computer.name : undefined;
   };
   if (scheduled.length === 0) {
-    return null;
+    return isOn ? (
+      <div className="flex shrink-0 flex-col not-first:mt-2">
+        <Heading>Scheduled</Heading>
+        <button
+          className={cn(
+            EMPTY_SLOT,
+            "hover:bg-foreground/6 hover:text-foreground",
+          )}
+          onClick={() => {
+            appWindow.ask(NEW_SCHEDULED_CHAT_WORDS);
+          }}
+          type="button"
+        >
+          <PlusIcon className="size-4 shrink-0" />
+          Schedule a chat
+        </button>
+      </div>
+    ) : null;
   }
   const shown = isAll ? scheduled : scheduled.slice(0, SCHEDULED_SHOWN);
   const toggle = () => {

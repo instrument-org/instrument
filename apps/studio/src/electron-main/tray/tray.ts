@@ -7,6 +7,7 @@ import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferenc
 import {
   getAppWindows,
   openAppNewChat,
+  openAppNewScheduledChat,
   openAppScreen,
 } from "@/electron-main/windows/app-window";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
@@ -232,6 +233,18 @@ function buildMenu(summary: string, sections: TraySection[]): Menu {
       },
       label: "New Chat",
     },
+    ...(getWorkspaceFeatures().scheduled_chats
+      ? [
+          {
+            click: () => {
+              comeBack();
+              openAppNewScheduledChat();
+              comeForward();
+            },
+            label: IS_MAC ? "New Scheduled Chat…" : "New Scheduled Chat",
+          },
+        ]
+      : []),
     { click: openInstrument, label: `Open ${APP_NAME}` },
     {
       click: () => {

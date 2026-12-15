@@ -217,7 +217,8 @@ const live = {
     )
     .handler(async function* ({ context, input, signal }) {
       const store = getHistoryStore();
-      // A private window shows no Most visited.
+      // A private window's start shows no history, as an Incognito new tab
+      // shows none.
       const isPrivate = isPrivateWindowContents(context.webContentsId);
       yield* distinct(
         liveRead({
@@ -228,7 +229,7 @@ const live = {
               Date.now(),
               input.appSites,
             );
-            return isPrivate ? { ...pages, frequent: [] } : pages;
+            return isPrivate ? { frequent: [], recent: [] } : pages;
           },
         }),
       );

@@ -2,7 +2,9 @@ import { copiedFile } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
 import { fileViewerWrapLinesAtom } from "@/client/atoms/file-viewer-wrap-lines";
+import { featuresAtom } from "@/client/atoms/features";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
+import { extensionOf } from "@/shared/rendered-kinds";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { SoftKey } from "@/client/components/soft-key";
@@ -59,7 +61,7 @@ import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOut
 import { PrinterIcon } from "@phosphor-icons/react/Printer";
 import { XIcon } from "@phosphor-icons/react/X";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { motion } from "motion/react";
 import {
   lazy,
@@ -86,8 +88,9 @@ import { ViewerSurface } from "./document-viewers/viewer-surface";
 import {
   BUILT_IN_VIEW,
   ExtensionViewerFrame,
-  useSetViewerEnabled,
-  useViewAs,
+  makeViewerRequest,
+  MakeViewerOffer,
+  useAskInNewChat,
   useViewersFor,
 } from "./extension-viewer";
 import { FileActionsMenuItems } from "./file-actions-menu";
@@ -116,9 +119,11 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import {
@@ -758,9 +763,10 @@ const VIEWERS = {
   },
   unknown: {
     hasToolbar: false,
-    render: ({ fallback }) => (
-      <div className="flex size-full items-center justify-center">
+    render: ({ fallback, file, silent }) => (
+      <div className="flex size-full flex-col items-center justify-center">
         {fallback}
+        {!silent && <MakeViewerOffer filename={file.filename} />}
       </div>
     ),
     scrolls: "container",
@@ -1033,10 +1039,10 @@ export function FileViewer({
   // A viewer an agent wrote for the file's type, drawn in place of the app's
   // own view unless the person turned it off. A thumbnail never runs one.
   const viewers = useViewersFor(filename, { skip: silent });
-  const [viewAs, setViewAs] = useViewAs(hostPath);
-  const setViewerEnabled = useSetViewerEnabled();
-  const extensionViewer =
-    viewers.enabled && viewAs !== BUILT_IN_VIEW ? viewers.enabled : undefined;
+  const extensionViewer = viewers.shown;
+  const canMakeViewer =
+    useAtomValue(featuresAtom).viewers && extensionOf(filename) !== "";
+  const askInNewChat = useAskInNewChat();
   // The source is where a file with a view of its own goes to be edited as
   // its text; it is out of the way, in the menu, because the view is how the
   // file is meant to be read and edited.
@@ -1110,7 +1116,8 @@ export function FileViewer({
     fileActions.showReveal ||
     richView !== undefined ||
     showsFileText ||
-    viewers.enabled !== undefined;
+    viewers.on.length > 0 ||
+    canMakeViewer;
 
   const handleDownload = async () => {
     await downloadFile(file);
@@ -1189,7 +1196,7 @@ export function FileViewer({
             hasOwnView={fileType !== "unknown"}
             key={`${extensionViewer.id}\0${String(extensionViewer.version)}`}
             onShowWithout={() => {
-              setViewAs(BUILT_IN_VIEW);
+              viewers.choose(BUILT_IN_VIEW);
             }}
             viewer={extensionViewer}
           />
@@ -1369,44 +1376,36 @@ export function FileViewer({
                 <span>{showsSource ? `Show ${richView}` : "Edit Source"}</span>
               </DropdownMenuItem>
             )}
-            {viewers.enabled && (
+            {viewers.on.length > 0 && (
               <>
                 <DropdownMenuSeparator />
-                {/* Two views to pick between only where the app has one of
-                    its own; a file it can't show has the viewer alone. */}
-                {fileType !== "unknown" && (
-                  <>
-                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                      View As
-                    </DropdownMenuLabel>
-                    <DropdownMenuCheckboxItem
-                      checked={extensionViewer !== undefined}
-                      onCheckedChange={() => {
-                        setViewAs(viewers.enabled?.id ?? BUILT_IN_VIEW);
-                      }}
-                    >
-                      <span>{viewers.enabled.name} Viewer</span>
-                    </DropdownMenuCheckboxItem>
+                {/* As Open With lists apps: the viewers that are on for the
+                    type, then the app's own view, or no viewer at all
+                    where the app can't show the type. */}
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger>View With</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {viewers.on.map((each) => (
+                      <DropdownMenuCheckboxItem
+                        checked={extensionViewer?.id === each.id}
+                        key={each.id}
+                        onCheckedChange={() => {
+                          viewers.choose(each.id);
+                        }}
+                      >
+                        {each.name}
+                      </DropdownMenuCheckboxItem>
+                    ))}
                     <DropdownMenuCheckboxItem
                       checked={extensionViewer === undefined}
                       onCheckedChange={() => {
-                        setViewAs(BUILT_IN_VIEW);
+                        viewers.choose(BUILT_IN_VIEW);
                       }}
                     >
-                      <span>Standard View</span>
+                      {fileType === "unknown" ? "No Viewer" : "Default"}
                     </DropdownMenuCheckboxItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
-                <DropdownMenuItem
-                  onClick={() => {
-                    if (viewers.enabled) {
-                      void setViewerEnabled(viewers.enabled, false);
-                    }
-                  }}
-                >
-                  <span>Turn Off {viewers.enabled.name} Viewer</span>
-                </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
               </>
             )}
             {showsFileText && (
@@ -1423,6 +1422,23 @@ export function FileViewer({
                 <span>Wrap Lines</span>
               </DropdownMenuCheckboxItem>
             )}
+            {canMakeViewer &&
+              askInNewChat &&
+              fileType !== "unknown" &&
+              viewers.on.length === 0 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => {
+                      askInNewChat(makeViewerRequest(filename));
+                    }}
+                  >
+                    <span>
+                      Make a Viewer for .{extensionOf(filename)} Files…
+                    </span>
+                  </DropdownMenuItem>
+                </>
+              )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

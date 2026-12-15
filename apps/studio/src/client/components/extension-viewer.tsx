@@ -1,3 +1,4 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useTheme } from "@/client/components/theme-provider";
 import { WindowContext } from "@/client/components/window/context";
@@ -23,11 +24,13 @@ import {
 } from "@/shared/viewers";
 import { ORPCError } from "@orpc/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { atom, useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
+import { atomWithStorage } from "jotai/utils";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import { Button } from "./ui/button";
 import { ViewerBar } from "./viewer-bar";
+import { InstrumentGlyph } from "./wordmark";
 
 /**
  * A file shown through a viewer an agent wrote (`shared/viewers.ts`): the
@@ -43,25 +46,52 @@ import { ViewerBar } from "./viewer-bar";
 
 const VIEWERS_POLL_MS = 3000;
 
-/** The viewers for a file's type: the one that is on, if one is. */
+/**
+ * What each file type is shown with, where the person picked from View
+ * With: a viewer's id, or {@link BUILT_IN_VIEW}. A type with no pick shows
+ * in its first viewer that is on.
+ */
+const viewWithAtom = atomWithStorage<Partial<Record<string, string>>>(
+  "studio.viewer-choices.v1",
+  {},
+);
+export const BUILT_IN_VIEW = "built-in";
+
+/**
+ * The viewers that are on for a file's type, the one it is shown with
+ * (`shown`, none where the person picked the app's own view), and a way to
+ * pick, which every file of the type follows.
+ */
 export function useViewersFor(
   filename: string,
   { skip = false }: { skip?: boolean } = {},
 ) {
   const extension = extensionOf(filename);
+  const [choices, setChoices] = useAtom(viewWithAtom);
   const query = useQuery({
     ...rpcClient.viewers.list.queryOptions(),
     enabled: !skip && extension !== "",
-    // A viewer an agent is writing shows its new version without a reload.
+    // A viewer an agent is writing shows its new version without a reload,
+    // and one just made shows the files of its type.
     refetchInterval: VIEWERS_POLL_MS,
   });
-  const matching =
+  const on =
     skip || extension === ""
       ? []
-      : (query.data ?? []).filter((viewer) =>
-          viewer.extensions.includes(extension),
+      : (query.data ?? []).filter(
+          (viewer) => viewer.enabled && viewer.extensions.includes(extension),
         );
-  return { enabled: matching.find((viewer) => viewer.enabled) };
+  const choice = choices[extension];
+  return {
+    choose: (next: string) => {
+      setChoices((current) => ({ ...current, [extension]: next }));
+    },
+    on,
+    shown:
+      choice === BUILT_IN_VIEW
+        ? undefined
+        : (on.find((viewer) => viewer.id === choice) ?? on[0]),
+  };
 }
 
 /**
@@ -85,44 +115,11 @@ export function useViewerVersions(): Partial<Record<string, number>> {
   return data ?? {};
 }
 
-/** What a file is shown as, where the person picked from View as: a viewer's id, or the app's own view. */
-const viewAsAtom = atom<Partial<Record<string, string>>>({});
-export const BUILT_IN_VIEW = "built-in";
-
-/** What `hostPath` is shown as, and a way to change it. */
-export function useViewAs(hostPath: string) {
-  const [chosen, setChosen] = useAtom(viewAsAtom);
-  return [
-    chosen[hostPath],
-    (next: string) => {
-      setChosen((current) => ({ ...current, [hostPath]: next }));
-    },
-  ] as const;
-}
-
-/**
- * Turns a viewer on or off. Turning one on drops any file of its types the
- * person had put on the app's own view, so its files show through it.
- */
+/** Turns a viewer on or off. */
 export function useSetViewerEnabled() {
   const queryClient = useQueryClient();
-  const setViewAs = useSetAtom(viewAsAtom);
-  return async (
-    { extensions, id }: Pick<ViewerInfo, "extensions" | "id">,
-    enabled: boolean,
-  ) => {
+  return async ({ id }: Pick<ViewerInfo, "id">, enabled: boolean) => {
     await rpcClient.viewers.setEnabled.call({ enabled, id });
-    if (enabled) {
-      setViewAs((current) =>
-        Object.fromEntries(
-          Object.entries(current).filter(
-            ([hostPath, view]) =>
-              view !== BUILT_IN_VIEW ||
-              !extensions.includes(extensionOf(hostPath)),
-          ),
-        ),
-      );
-    }
     await queryClient.invalidateQueries({
       queryKey: rpcClient.viewers.list.key(),
     });
@@ -580,7 +577,7 @@ function ViewerFailed({
 }
 
 /** Opens a draft with the words in it beside the tab, or `undefined` outside the app window. */
-function useAskInNewChat() {
+export function useAskInNewChat() {
   const appWindow = useContext(WindowContext);
   const from = useGroupTab()?.id;
   if (!appWindow) {
@@ -589,4 +586,44 @@ function useAskInNewChat() {
   return (words: string) => {
     appWindow.ask(words, { from });
   };
+}
+
+/** What a chat is asked when the person asks for a viewer of `filename`'s type. */
+export function makeViewerRequest(filename: string) {
+  return `Make a viewer for .${extensionOf(filename)} files like ${filename}.`;
+}
+
+/**
+ * Under the card of a file nothing in the app can show, where the Developer
+ * flag Viewers is on: a way to have a viewer made for its type, which opens
+ * a chat beside the file with the request typed in its box.
+ */
+export function MakeViewerOffer({ filename }: { filename: string }) {
+  const isOn = useAtomValue(featuresAtom).viewers;
+  const ask = useAskInNewChat();
+  // Where one is there and the person picked No Viewer, View With has it.
+  const hasViewer = useViewersFor(filename).on.length > 0;
+  if (!isOn || !ask || hasViewer || extensionOf(filename) === "") {
+    return null;
+  }
+  return (
+    <div className="flex max-w-xl flex-col items-center gap-3 px-8 pb-8 text-center">
+      <p className="text-sm text-muted-foreground">
+        Instrument can make a viewer so {filename} opens right here.
+      </p>
+      <Button
+        onClick={() => {
+          ask(makeViewerRequest(filename));
+        }}
+        size="sm"
+        variant="outline"
+      >
+        <InstrumentGlyph
+          className="text-brand-600 dark:text-brand-400"
+          size={14}
+        />
+        Make a viewer
+      </Button>
+    </div>
+  );
 }

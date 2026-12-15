@@ -202,9 +202,6 @@ export type ViewerSaveRefusalReason = "changed" | "failed" | "not-allowed";
  *   control or key the bar left out and why. A control's `key` works while
  *   the viewer has the keyboard; a key with no modifier is left to a field
  *   that has the caret.
- * - `ask(text, { quote })`: types `text` into the chat box beside the
- *   file, after `quote` as a quotation where one is given (a selection, a
- *   layer's name), for the person to send. Nothing is sent.
  * - `worker(path, options)`: a `Worker` running a script in the viewer's
  *   folder (`"decode.js"`), by way of a `blob:` URL, since a frame with an
  *   opaque origin can't start one from its folder's URL. Its own imports
@@ -221,8 +218,7 @@ export type ViewerSaveRefusalReason = "changed" | "failed" | "not-allowed";
  * `ui/notifications/initialized` for `ready()`. The file is this app's
  * addition: `ui/file` asks for it and `ui/notifications/file` brings a new
  * version, `ui/save` writes it (`{ bytes, base }`, `base` the hash it
- * changes; offered as `hostCapabilities.save`), `ui/ask` types into the
- * chat box beside (`{ text, quote }`), `ui/bar` sets the bar
+ * changes; offered as `hostCapabilities.save`), `ui/bar` sets the bar
  * (`{ controls }`, answered `{ keys, refused }`) and
  * `ui/notifications/bar` brings a press, and `ui/notifications/error`
  * reports an error the viewer threw.
@@ -375,12 +371,6 @@ const VIEWER_BRIDGE_SCRIPT = String.raw`(() => {
     },
     get theme() {
       return context ? context.theme : firstTheme;
-    },
-    ask: (text, options) => {
-      const quote = options && typeof options.quote === "string" ? options.quote : undefined;
-      if (typeof text !== "string") return Promise.reject(new TypeError("ask(text) takes a string"));
-      if (local) return Promise.reject(new Error("A thumbnail can't ask"));
-      return initialized.then(() => request("ui/ask", quote === undefined ? { text } : { quote, text })).then(() => undefined);
     },
     folder: local ? undefined : new URL(".", location.href).href,
     worker: (relative, options) => {

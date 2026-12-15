@@ -100,35 +100,6 @@ async function hashOf(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   );
 }
 
-/** The longest text or quote a viewer's ask types into the box. */
-const ASK_MAX_CHARS = 4000;
-
-/**
- * What a viewer's `ui/ask` types into the chat box beside: its quote as a
- * Markdown quotation, then its text. `undefined` for one that doesn't read.
- */
-export function askWords(params: unknown): string | undefined {
-  // What the frame sent, which may be anything.
-  const { quote, text } = (params ?? {}) as { quote?: unknown; text?: unknown };
-  if (
-    typeof text !== "string" ||
-    text.length > ASK_MAX_CHARS ||
-    (quote !== undefined &&
-      (typeof quote !== "string" || quote.length > ASK_MAX_CHARS))
-  ) {
-    return undefined;
-  }
-  if (quote === undefined || quote.trim() === "") {
-    return text;
-  }
-  const quoted = quote
-    .trim()
-    .split("\n")
-    .map((line) => `> ${line}`)
-    .join("\n");
-  return `${quoted}\n\n${text}`;
-}
-
 /** Why the route refused a save, as the viewer is told it. */
 function reasonOf(error: unknown): ViewerSaveRefusalReason {
   if (error instanceof ORPCError && error.code === "CHANGED") {
@@ -216,9 +187,9 @@ export function ExtensionViewerFrame({
   // Whether this opening has saved yet: only its first save keeps a copy.
   const hasSaved = useRef(false);
   // Read by the port's handler, which outlives renders.
-  const latest = useRef({ ask, file, isReady, theme: resolvedTheme, viewer });
+  const latest = useRef({ file, isReady, theme: resolvedTheme, viewer });
   useEffect(() => {
-    latest.current = { ask, file, isReady, theme: resolvedTheme, viewer };
+    latest.current = { file, isReady, theme: resolvedTheme, viewer };
   });
 
   useEffect(() => {
@@ -281,17 +252,6 @@ export function ExtensionViewerFrame({
                 refuse(id, String(error));
               },
             );
-            return;
-          }
-          case "ui/ask": {
-            const words = askWords(params);
-            const { ask: askBeside } = latest.current;
-            if (words === undefined || !askBeside) {
-              refuse(id, "ui/ask takes { text, quote? } in a file tab");
-              return;
-            }
-            askBeside(words);
-            answer(id, {});
             return;
           }
           case "ui/bar": {

@@ -24,6 +24,12 @@ Unaffected on macOS: https in `curl`, Python and Node, `git` over https, `xcodeb
 
 On Linux, loopback and the system bus answer, and `systemctl --user` fails saying it cannot reach the bus. On Windows nothing was run for this: Hex's check there is `OpenProcess`, and [windows-sandbox.md](../architecture/windows-sandbox.md) records that a held program sees only its own processes and an empty credential store.
 
+### A sign-in that is read and renewed, and not saved
+
+Some tools renew a sign-in by spending the one on disk. Where a command may read that file and not write it, the service accepts the old sign-in once, the new one is lost, and the person's own terminal is signed out. Render's command line did this against a stand-in service with made-up tokens: one command in the sandbox, then `render login` asked for in the terminal. Neon's and Railway's did the same. With the folder closed to reading as well, the terminal stayed signed in, so the three folders are sign-in places (`places.ts`) and ask first.
+
+Railway documents that it replaces the sign-in on each renewal. Neon's and Render's real services were not asked.
+
 ## How other agents' sandboxes compare
 
 - The macOS profiles of Codex, Grok Build (a copy of Codex's), Anthropic's sandbox-runtime and MXC all deny by default and allow `signal (target same-sandbox)`, so the same pid check fails in each. None lets signal 0 through.

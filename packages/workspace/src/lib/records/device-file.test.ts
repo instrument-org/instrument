@@ -181,8 +181,8 @@ describe("formFromBatteryCount", () => {
 describe("formFromPowerSupplies", () => {
   const supply = (name: string, files: Record<string, string>) => {
     fs.mkdirSync(path.join(devicesDir, name), { recursive: true });
-    for (const [file, text] of Object.entries(files)) {
-      fs.writeFileSync(path.join(devicesDir, name, file), `${text}\n`);
+    for (const [entry, text] of Object.entries(files)) {
+      fs.writeFileSync(path.join(devicesDir, name, entry), `${text}\n`);
     }
   };
 

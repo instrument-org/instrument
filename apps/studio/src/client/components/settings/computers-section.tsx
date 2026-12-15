@@ -81,10 +81,7 @@ function DeviceIcon({ form }: { form: WorkspaceDevice["form"] }) {
  * another computer's state from its status file, or when it last ran the app
  * where it writes none.
  */
-export function deviceLine(
-  device: WorkspaceDevice,
-  now: number,
-): string | undefined {
+function deviceLine(device: WorkspaceDevice, now: number): string | undefined {
   if (device.thisDevice) {
     return osConventions().computer;
   }

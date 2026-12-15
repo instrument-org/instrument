@@ -98,7 +98,7 @@ function statusFilePath(devicesDir: string, device: DeviceId): string {
  * How old a `writtenAt` gets before a reader takes the computer as asleep
  * since then, whatever the file says: a few missed heartbeats.
  */
-export const DEVICE_STATUS_STALE_MS = 12 * 60 * 1000;
+const DEVICE_STATUS_STALE_MS = 12 * 60 * 1000;
 
 /** What a reader takes from another computer's status file. */
 export type DeviceState = {

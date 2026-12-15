@@ -179,7 +179,7 @@ export async function workspaceHasPhone(devicesDir: string): Promise<boolean> {
  * since it writes no `seenAt`, and a computer while its `seenAt` is within
  * `DEVICE_IN_USE_MS`.
  */
-export function isDeviceInUse(file: DeviceFile, now = Date.now()): boolean {
+function isDeviceInUse(file: DeviceFile, now = Date.now()): boolean {
   if (file.platform === PHONE_PLATFORM) {
     return true;
   }

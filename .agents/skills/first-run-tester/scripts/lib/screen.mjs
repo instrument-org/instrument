@@ -70,7 +70,10 @@ export async function connect(wsUrl) {
           reject(new Error(`${method} timed out after ${timeoutMs}ms`));
         }, timeoutMs);
         pending.set(id, {
-          reject: (error) => (clearTimeout(timer), reject(error)),
+          reject: (error) => (
+            clearTimeout(timer),
+            reject(error instanceof Error ? error : new Error(String(error)))
+          ),
           resolve: (value) => (clearTimeout(timer), resolve(value)),
         });
         ws.send(JSON.stringify({ id, method, params }));
@@ -136,7 +139,7 @@ const MODIFIERS = { Alt: 1, Cmd: 4, Control: 2, Ctrl: 2, Meta: 4, Option: 1, Shi
  * window first, the app's once setup closes.
  */
 export function openScreen({ port }) {
-  let cdp;
+  let current;
   let pointer = { x: 0, y: 0 };
   let zoom = 1;
 
@@ -208,8 +211,8 @@ export function openScreen({ port }) {
         }
       }
     }
-    cdp = guarded.get(newestId);
-    if (!cdp) {
+    current = guarded.get(newestId);
+    if (!current) {
       throw new Error("The app's window is not answering.");
     }
     return { count: list.length };
@@ -217,10 +220,10 @@ export function openScreen({ port }) {
 
   /** The connection to the screen, made if this is the first use or it has gone. */
   async function page() {
-    if (!cdp || cdp.closed) {
+    if (!current || current.closed) {
       await refresh();
     }
-    return { cdp, count: 1 };
+    return { cdp: current, count: 1 };
   }
 
   /** PNG of the window, one image pixel per pointer unit. */
@@ -257,12 +260,12 @@ export function openScreen({ port }) {
     };
   }
 
-  async function mouse(type, x, y, extra = {}) {
+  async function mouse(eventType, x, y, extra = {}) {
     const { cdp } = await page();
     await cdp.send("Input.dispatchMouseEvent", {
       button: "none",
       pointerType: "mouse",
-      type,
+      type: eventType,
       x: x / zoom,
       y: y / zoom,
       ...extra,

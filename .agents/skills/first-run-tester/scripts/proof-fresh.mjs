@@ -24,7 +24,6 @@ const argv = process.argv.slice(2);
 const flag = (name) => argv[argv.indexOf(name) + 1];
 const run = path.resolve(flag("--run"));
 const chats = flag("--chats");
-const page = "";
 const inspect = flag("--inspect");
 const here = import.meta.dirname;
 const PER_CALL_LIMIT_MS = 240_000;
@@ -127,17 +126,6 @@ const windowText = () =>
     `${OWN} return own.executeJavaScript("document.body.innerText");`,
   );
 /**
- * Where on the screen the last thing reading `text` is, for a click whose
- * place depends on how a reply happened to wrap. Only the place comes from
- * here; the click itself goes through the tester's tools.
- */
-const locate = (text) =>
-  main(
-    `${OWN} return own.executeJavaScript(${JSON.stringify(
-      `(() => { const all = [...document.querySelectorAll("a, button, span, [role=button]")].filter((node) => node.textContent.includes(${JSON.stringify("__TEXT__")}) && node.getClientRects().length > 0); const node = all.at(-1); if (!node) return null; const box = node.getBoundingClientRect(); return { x: Math.round(box.x + Math.min(box.width / 2, 60)), y: Math.round(box.y + box.height / 2) }; })()`,
-    )}.replace("__TEXT__", ${JSON.stringify(text)}));`,
-  );
-/**
  * Where the visible control labeled `label` is (its text's first line, which
  * leaves out a key hint under it, its accessible name or its placeholder), or null. Only the place comes from here; the click
  * itself goes through the tester's tools.
@@ -148,12 +136,6 @@ const find = (label) =>
       `(() => { const want = __LABEL__; const all = [...document.querySelectorAll("button, a, [role=button], [role=menuitem], [role=tab], [role=option], textarea, input, [contenteditable=true]")].filter((node) => node.getClientRects().length > 0 && [(node.innerText ?? "").trim().split("\\n")[0].trim(), node.getAttribute("aria-label"), node.getAttribute("placeholder")].includes(want)); const node = all.at(-1); if (!node) return null; const box = node.getBoundingClientRect(); return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }; })()`,
     )}.replace("__LABEL__", ${JSON.stringify(JSON.stringify(label))}));`,
   );
-/** Clicks the control labeled `label`, failing the proof when there is none. */
-async function press(label) {
-  const at = await find(label);
-  check(`"${label}" is on screen`, at !== null);
-  return click(at.x, at.y);
-}
 /**
  * Setup, whatever its steps are in this build: presses the first of these
  * labels on each screen until none shows. Returns whether a step restarted
@@ -185,12 +167,6 @@ const messageBox = () =>
       `(() => { const node = [...document.querySelectorAll("[contenteditable=true], textarea")].filter((each) => each.getClientRects().length > 0).at(-1); if (!node) return null; const box = node.getBoundingClientRect(); return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }; })()`,
     )});`,
   );
-/** How far each open copy of the seeded page is scrolled, and how tall it is. */
-const pageScrolls = () =>
-  main(
-    `const out = []; for (const each of electron.webContents.getAllWebContents()) { if (each.getType() === "webview" && decodeURI(each.getURL()).endsWith(${JSON.stringify(path.basename(page))})) out.push(await each.executeJavaScript("({ height: document.documentElement.scrollHeight, view: innerHeight, y: Math.round(scrollY) })")); } return out;`,
-  );
-
 /** How many times `marker` is in the chats' records: once is the prompt, twice a reply. */
 function seen(marker) {
   let count = 0;
@@ -208,27 +184,6 @@ function seen(marker) {
     walk(chats);
   }
   return count;
-}
-
-/** Scrolls where a copy of the page is showing and checks the picture and the page both moved. */
-async function scrollsAndPaints(where, x, y, expectCopies) {
-  const before = lastPng;
-  const start = await pageScrolls();
-  check(`${where}: the page is open`, start.length >= expectCopies, `${start.length} open`);
-  check(
-    `${where}: the page is taller than its view`,
-    start.every((each) => each.height > each.view * 2),
-    JSON.stringify(start),
-  );
-  await call("scroll", { amount: 900, x, y });
-  const end = await pageScrolls();
-  check(
-    `${where}: scrolling moved the page`,
-    end.filter((each) => each.y >= 600).length >= expectCopies,
-    JSON.stringify(end),
-  );
-  check(`${where}: the screenshot changed with it`, lastPng !== before);
-  return calls.length;
 }
 
 const stamp = Date.now().toString(36).toUpperCase();
@@ -255,6 +210,8 @@ try {
   const box = await messageBox();
   check("the app lands with a message box", box !== null, (await windowText()).slice(-200).replaceAll("\n", " | "));
   await click(box.x, box.y);
+  // The box can open on a Getting started draft's words; the message replaces them.
+  await call("press_key", { key: "Cmd+A" });
   await call("type_text", { text: `Reply with exactly this one word and nothing else: ${marker}` });
   await call("press_key", { key: "Enter" });
   let replied = false;

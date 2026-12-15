@@ -464,11 +464,15 @@ function privateGroupsStore() {
   return PRIVATE_GROUPS;
 }
 
-/** The store of the tab groups a window shows: the private windows' own, or every other window's. */
-function groupsStoreOf(windowId: string | undefined) {
-  return windowId !== undefined && isPrivateAppWindow(windowId)
-    ? privateGroupsStore()
-    : getStore();
+/**
+ * The groups a window's tabs are in: the private windows' for a private
+ * window, or for main's own ask on a private chat's behalf (`isPrivate`).
+ */
+function groupsStoreOf(
+  windowId: string | undefined,
+  isPrivate = windowId !== undefined && isPrivateAppWindow(windowId),
+) {
+  return isPrivate ? privateGroupsStore() : getStore();
 }
 
 const windowStores = new Map<string, ReturnType<typeof createKeptStateStore>>();
@@ -1354,9 +1358,12 @@ export function flushKeptState() {
  * The tabs a window's ask applies to, as they are kept now: the groups it
  * shares with the windows of its kind (`groupsStoreOf`) and the window's own.
  */
-export function keptTabsOf(windowId: string | undefined) {
+export function keptTabsOf(
+  windowId: string | undefined,
+  { isPrivate }: { isPrivate?: boolean } = {},
+) {
   return {
-    groups: groupsStoreOf(windowId).snapshot().groups ?? {},
+    groups: groupsStoreOf(windowId, isPrivate).snapshot().groups ?? {},
     own:
       windowId === undefined
         ? {}
@@ -1392,10 +1399,11 @@ export function everyKeptTabs() {
 export function keepTabChanges(
   windowId: string | undefined,
   changes: TabsChanged["changes"],
+  { isPrivate }: { isPrivate?: boolean } = {},
 ) {
   for (const [file, key, value] of changes) {
     if (file === "groups") {
-      groupsStoreOf(windowId).set(file, key, value);
+      groupsStoreOf(windowId, isPrivate).set(file, key, value);
     } else if (file !== WINDOW_KEPT_FILE) {
       getStore().set(file, key, value);
     } else if (windowId !== undefined) {

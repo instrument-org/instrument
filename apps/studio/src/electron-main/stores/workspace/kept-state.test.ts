@@ -1060,6 +1060,24 @@ describe("a private window's kept state", () => {
     ).toEqual([]);
   });
 
+  it("takes main's own change for a private chat into the private windows' groups", async () => {
+    const kept = await launchWithPrivate();
+    kept.keepTabChanges(
+      undefined,
+      [["groups", `${WINDOW_TABS_KEY}/group:p`, group]],
+      { isPrivate: true },
+    );
+    kept.flushKeptState();
+
+    expect(Object.keys(read("groups.json") as object)).toEqual([
+      `${WINDOW_TABS_KEY}/group:a`,
+    ]);
+    expect(
+      Object.keys(kept.keptTabsOf(undefined, { isPrivate: true }).groups),
+    ).toEqual([`${WINDOW_TABS_KEY}/group:p`]);
+    expect(Object.keys(load(2))).toEqual([`${WINDOW_TABS_KEY}/group:p`]);
+  });
+
   it("lets its groups go with the last private window", async () => {
     const kept = await launchWithPrivate();
     kept.keepTabChanges("secret", [

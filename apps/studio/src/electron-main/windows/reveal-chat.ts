@@ -1,13 +1,16 @@
+import { type BrowserWindow } from "electron";
 import {
   appWindowShowing,
   askWindow,
+  getAppWindows,
   getNormalAppWindow,
   getNormalAppWindows,
   isOpeningForAsks,
+  isPrivateWindow,
   openAppScreen,
   windowOnSpace,
 } from "@/electron-main/windows/app-window";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import { type ChatId, isPrivateChat } from "@instrument-org/workspace/electron";
 
 /**
  * Bring a chat into view from outside the app: today, a completion
@@ -16,10 +19,20 @@ import { type ChatId } from "@instrument-org/workspace/electron";
  * private window first; with no such window it opens as a tab group in the
  * one last in front that is not private, on macOS the one on the Space the
  * person is looking at or a new window there (`windowOnSpace`), or in the
- * app window this opens when no such window is open.
+ * app window this opens when no such window is open. A private chat opens
+ * only in a private window, the one showing it or else the one last in
+ * front, and nowhere once none is open.
  */
 export function revealChat(id: ChatId) {
   const href = `/chats/${id}`;
+  if (isPrivateChat(id)) {
+    const privateWindows = getAppWindows().filter(isPrivateWindow);
+    const target = appWindowShowing(href, privateWindows) ?? privateWindows[0];
+    if (target !== undefined) {
+      bringForward(target, href);
+    }
+    return;
+  }
   const target =
     appWindowShowing(href, getNormalAppWindows()) ??
     appWindowShowing(href) ??
@@ -29,6 +42,10 @@ export function revealChat(id: ChatId) {
     openAppScreen(href);
     return;
   }
+  bringForward(target, href);
+}
+
+function bringForward(target: BrowserWindow, href: string) {
   if (isOpeningForAsks(target)) {
     askWindow(target, { href, type: "openScreen" });
     return;

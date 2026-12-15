@@ -35,19 +35,24 @@ function applyTabAsk(
   {
     asker,
     host,
+    isPrivate: privateAsk,
   }: {
     /** The window that asked; none for an ask of main's own. */
     asker?: WebContents;
     /** The window that mounts the guest the ask opens, by its web contents. */
     host: number | undefined;
+    /** For an ask of main's own, whether it is of the private windows' groups. */
+    isPrivate?: boolean;
   },
 ): unknown {
   const windowId = asker === undefined ? undefined : appWindowIdOf(asker.id);
+  const isPrivate =
+    windowId === undefined ? privateAsk === true : isPrivateAppWindow(windowId);
   if (ask.windowKey !== undefined) {
     answerWindowKeptAsk(ask, ask.windowKey, { asker, windowId });
     return undefined;
   }
-  const { groups, own } = keptTabsOf(windowId);
+  const { groups, own } = keptTabsOf(windowId, { isPrivate });
   const members = new Map([
     ...tabMembersIn("groups", groups),
     ...tabMembersIn(WINDOW_KEPT_FILE, own),
@@ -62,9 +67,9 @@ function applyTabAsk(
     logger.error(`Could not apply the tab change ${ask.command.op}`, error);
   }
   const { changes } = outcome;
-  keepTabChanges(windowId, changes);
+  keepTabChanges(windowId, changes, { isPrivate });
   if (ask.guest !== undefined) {
-    const kept = keptTabsOf(windowId);
+    const kept = keptTabsOf(windowId, { isPrivate });
     const { up } = keptTabIds([
       { file: "groups", keys: kept.groups },
       { file: WINDOW_KEPT_FILE, keys: kept.own },
@@ -74,7 +79,6 @@ function applyTabAsk(
     }
   }
   const shared = changes.filter(([file]) => file !== WINDOW_KEPT_FILE);
-  const isPrivate = windowId !== undefined && isPrivateAppWindow(windowId);
   if (shared.length > 0) {
     publisher.publish("window.tab-groups-changed", null);
   }
@@ -139,7 +143,14 @@ let ownAsks = 0;
  */
 export function askTabsInMain(
   command: TabCommand,
-  { host }: { host?: number | undefined } = {},
+  {
+    host,
+    isPrivate,
+  }: {
+    host?: number | undefined;
+    /** Whether it changes the private windows' groups: an ask for a private chat. */
+    isPrivate?: boolean;
+  } = {},
 ): unknown {
   ownAsks += 1;
   const { guest, ...change } = command;
@@ -149,7 +160,7 @@ export function askTabsInMain(
       ...(guest === undefined ? {} : { guest }),
       id: `main-${ownAsks.toString()}`,
     },
-    { host },
+    { host, isPrivate },
   );
 }
 

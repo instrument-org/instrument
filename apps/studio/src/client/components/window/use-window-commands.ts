@@ -46,6 +46,7 @@ import { commandKeyHeld, currentOs, isLinux } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { type GroupTabLanding, type Tab } from "@/shared/tabs";
 import { safe } from "@orpc/client";
+import { useQueryClient } from "@tanstack/react-query";
 import { getDefaultStore } from "jotai";
 import { useEffect, useRef } from "react";
 
@@ -209,6 +210,7 @@ export function useWindowCommands(
   useEffect(() => {
     latest.current = handlers;
   });
+  const queryClient = useQueryClient();
   useEffect(() => {
     const isThumb = (event: MouseEvent) =>
       event.button === 3 || event.button === 4;
@@ -561,11 +563,24 @@ export function useWindowCommands(
                 rpcClient.window.phoneChatListed.call({ chat: command.chat }),
               );
             } else if (command.type === "listGettingStarted") {
-              latest.current.listGettingStarted(command);
-              // Main keeps the ask until it hears this.
-              void safe(
-                rpcClient.window.gettingStartedListed.call({ id: command.id }),
-              );
+              // The projects are read again first: Make again can bring back
+              // a deleted project, and a new chat's box that mounts while
+              // the window still lists it as deleted takes it off its draft.
+              void (async () => {
+                await safe(
+                  queryClient.fetchQuery({
+                    ...rpcClient.workspace.projects.list.queryOptions(),
+                    staleTime: 0,
+                  }),
+                );
+                latest.current.listGettingStarted(command);
+                // Main keeps the ask until it hears this.
+                void safe(
+                  rpcClient.window.gettingStartedListed.call({
+                    id: command.id,
+                  }),
+                );
+              })();
             } else if (command.type === "showTab") {
               // Said back either way: main brings this window forward only
               // on a yes, and the asking window opens it itself on a no.
@@ -657,7 +672,7 @@ export function useWindowCommands(
       window.removeEventListener("mouseup", onMouseUp, { capture: true });
       window.removeEventListener("auxclick", swallow, { capture: true });
     };
-  }, []);
+  }, [queryClient]);
   // The menu bar grays Find, Print, Info and the rest where nothing on the
   // side with the keyboard acts on them: said whenever that may have
   // changed (a tab or side coming up, a surface mounting), never per key.

@@ -16,9 +16,19 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 
+// `sample` is the generated file copied into the viewer's folder as the
+// one its manifest's `sample` names, for its page's Open Sample.
 const FIXTURES = {
-  photoshop: { folder: "Photoshop files", extensions: [".psd", ".psb"] },
-  pixquare: { folder: "Pixel art", extensions: [".px"] },
+  photoshop: {
+    folder: "Photoshop files",
+    extensions: [".psd", ".psb"],
+    sample: ["Sunset poster.psd", "sample.psd"],
+  },
+  pixquare: {
+    folder: "Pixel art",
+    extensions: [".px"],
+    sample: ["Lantern.px", "sample.px"],
+  },
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -53,6 +63,11 @@ execFileSync(
   process.execPath,
   [path.join(here, id, "make-samples.mjs"), samples],
   { stdio: "inherit" },
+);
+const [made, sampleName] = fixture.sample;
+fs.copyFileSync(
+  path.join(samples, made),
+  path.join(skill, "viewer", sampleName),
 );
 const from = values["samples-from"];
 if (from) {

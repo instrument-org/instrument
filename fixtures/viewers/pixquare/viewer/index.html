@@ -277,11 +277,6 @@
   <body>
     <div id="app">
       <div id="bar">
-        <button id="prev" title="Previous frame" aria-label="Previous frame">
-          ‹
-        </button>
-        <button id="play" title="Play" aria-label="Play">▶</button>
-        <button id="next" title="Next frame" aria-label="Next frame">›</button>
         <span id="frameLabel"></span>
         <span>·</span>
         <span id="size"></span>
@@ -290,18 +285,11 @@
         <span class="num" id="zoomLabel"></span>
         <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
         <button id="fit">Fit</button>
-        <button id="edit" hidden>Edit</button>
       </div>
       <div id="tools" hidden>
-        <button id="pencil" class="on" title="Pencil (B)">Pencil</button>
-        <button id="eraser" title="Eraser (E)">Eraser</button>
         <input id="color" type="color" title="Any color" value="#ffffff" />
         <div id="swatches"></div>
         <span class="note" id="target"></span>
-        <span class="grow"></span>
-        <button id="undo" title="Undo (⌘Z)" disabled>Undo</button>
-        <button id="save" title="Save (⌘S)" disabled>Save</button>
-        <button id="done">Done</button>
       </div>
       <div id="notice" hidden>
         <span id="noticeText"></span>
@@ -972,14 +960,12 @@
       function stop() {
         state.playing = false;
         clearTimeout(state.timer);
-        $("play").textContent = "▶";
-        $("play").title = "Play";
+        syncBar();
       }
 
       function play() {
         state.playing = true;
-        $("play").textContent = "❚❚";
-        $("play").title = "Pause";
+        syncBar();
         const step = async () => {
           if (!state.playing) return;
           state.frame = (state.frame + 1) % state.art.frameCount;
@@ -1012,12 +998,10 @@
         canvas.width = art.width;
         canvas.height = art.height;
         $("size").textContent = `${art.width} × ${art.height}`;
-        for (const id of ["prev", "play", "next"])
-          $(id).disabled = art.frameCount < 2;
         applyZoom();
         await render();
         if (instrument.mode !== "thumbnail") {
-          $("edit").hidden = !instrument.canSave;
+          syncBar();
           void buildLayers();
           void buildFrames();
           if (state.editing) {
@@ -1060,6 +1044,7 @@
       }
 
       function updateTools() {
+        syncBar();
         if (!state.editing) return;
         const layer = state.layer;
         const frame = layer && frameOf(layer);
@@ -1070,11 +1055,6 @@
           ? "No pixel layer to draw on"
           : `${layer.name || "Untitled"}, frame ${state.frame + 1}` +
             (sharing > 1 ? ` (shared by ${sharing} frames)` : "");
-        $("pencil").classList.toggle("on", state.tool === "pencil");
-        $("eraser").classList.toggle("on", state.tool === "eraser");
-        $("undo").disabled = state.undo.length === 0 || state.saving;
-        $("save").disabled = !isDirty() || state.saving;
-        $("save").textContent = state.saving ? "Saving…" : "Save";
         for (const swatch of $("swatches").children)
           swatch.classList.toggle(
             "on",
@@ -1125,7 +1105,6 @@
         state.editing = on;
         document.body.classList.toggle("editing", on);
         $("tools").hidden = !on;
-        $("edit").classList.toggle("on", on);
         if (on) {
           stop();
           pickDefaultLayer();
@@ -1301,15 +1280,97 @@
         await show(file, { keep: true });
       }
 
-      $("edit").onclick = () => setEditing(!state.editing);
-      $("done").onclick = () => setEditing(false);
-      $("pencil").onclick = () => {
-        state.tool = "pencil";
-        updateTools();
+      // ---- The bar ----
+      // Its controls live in the app's bar over the viewer, set again
+      // whenever what they show changes. Their keys work while the viewer
+      // has the keyboard; the app refuses one it keeps for itself (⌘S is
+      // the app's), so Save has none.
+      function syncBar() {
+        if (instrument.mode === "thumbnail" || !state.art) return;
+        const single = state.art.frameCount < 2;
+        const controls = [
+          {
+            disabled: single,
+            id: "prev",
+            key: ",",
+            kind: "button",
+            label: "Previous",
+          },
+          {
+            disabled: single,
+            id: "play",
+            key: "space",
+            kind: "toggle",
+            label: "Play",
+            pressed: state.playing,
+          },
+          {
+            disabled: single,
+            id: "next",
+            key: ".",
+            kind: "button",
+            label: "Next",
+          },
+        ];
+        if (instrument.canSave)
+          controls.push({
+            id: "edit",
+            key: "mod+e",
+            kind: "toggle",
+            label: "Edit",
+            pressed: state.editing,
+          });
+        if (state.editing)
+          controls.push(
+            {
+              id: "tool",
+              kind: "segmented",
+              label: "Tool",
+              options: [
+                { key: "b", label: "Pencil", value: "pencil" },
+                { key: "e", label: "Eraser", value: "eraser" },
+              ],
+              value: state.tool,
+            },
+            {
+              disabled: state.undo.length === 0 || state.saving,
+              id: "undo",
+              key: "mod+z",
+              kind: "button",
+              label: "Undo",
+            },
+            {
+              disabled: !isDirty() || state.saving,
+              id: "save",
+              kind: "button",
+              label: state.saving ? "Saving…" : "Save",
+            },
+          );
+        instrument.bar.set(controls).then(({ refused }) => {
+          if (refused.length) console.warn("The bar refused", refused);
+        });
+      }
+      instrument.on("bar", ({ id, value }) => {
+        if (id === "prev") prevFrame();
+        else if (id === "next") nextFrame();
+        else if (id === "play") value ? play() : stop();
+        else if (id === "edit") setEditing(value);
+        else if (id === "tool") {
+          state.tool = value;
+          updateTools();
+        } else if (id === "undo") void undo();
+        else if (id === "save") void save();
+      });
+      const prevFrame = () => {
+        stop();
+        state.frame =
+          (state.frame - 1 + state.art.frameCount) % state.art.frameCount;
+        void render();
       };
-      $("eraser").onclick = () => {
-        state.tool = "eraser";
-        updateTools();
+      const nextFrame = () => {
+        stop();
+        state.frame = (state.frame + 1) % state.art.frameCount;
+        void render();
       };
       $("color").oninput = (event) => {
         const value = event.target.value;
@@ -1319,8 +1380,6 @@
         state.tool = "pencil";
         updateTools();
       };
-      $("undo").onclick = () => void undo();
-      $("save").onclick = () => void save();
       $("reload").onclick = () => void reload();
       canvas.addEventListener("pointerdown", (event) => {
         pressed = true;
@@ -1332,34 +1391,6 @@
           pressed = false;
           endStroke();
         });
-      addEventListener("keydown", (event) => {
-        if (!state.editing) return;
-        const command = event.metaKey || event.ctrlKey;
-        if (command && event.key === "z") {
-          event.preventDefault();
-          void undo();
-        } else if (command && event.key === "s") {
-          event.preventDefault();
-          void save();
-        } else if (!command && event.key === "b") {
-          $("pencil").click();
-        } else if (!command && event.key === "e") {
-          $("eraser").click();
-        }
-      });
-
-      $("prev").onclick = () => {
-        stop();
-        state.frame =
-          (state.frame - 1 + state.art.frameCount) % state.art.frameCount;
-        void render();
-      };
-      $("next").onclick = () => {
-        stop();
-        state.frame = (state.frame + 1) % state.art.frameCount;
-        void render();
-      };
-      $("play").onclick = () => (state.playing ? stop() : play());
       $("zoomIn").onclick = () => {
         state.fitted = false;
         state.zoom = Math.min(

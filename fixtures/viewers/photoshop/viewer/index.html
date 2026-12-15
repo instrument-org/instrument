@@ -226,13 +226,8 @@
       <div id="bar">
         <span id="size"></span>
         <span id="note"></span>
-        <button id="reset" hidden title="Show the image as saved">Reset</button>
         <span class="grow"></span>
-        <button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button>
         <button class="num" id="zoomLabel" title="Actual size"></button>
-        <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
-        <button id="fit">Fit</button>
-        <button id="layersToggle" aria-pressed="true" title="Show or hide the layers">Layers</button>
       </div>
       <div id="stage"><canvas id="canvas"></canvas></div>
       <div id="side">
@@ -567,7 +562,8 @@
           context.drawImage(saved, 0, 0);
           $("note").textContent = "";
           $("note").title = "";
-          $("reset").hidden = true;
+          state.canReset = false;
+        syncBar();
           return;
         }
         const misses = emptyMisses();
@@ -577,7 +573,8 @@
         $("note").title = missed.length
           ? `Not drawn: ${missed.join(", ")}`
           : "";
-        $("reset").hidden = !(saved && state.shownHere.size);
+        state.canReset = Boolean(saved && state.shownHere.size);
+        syncBar();
       }
 
       // ---- Zoom ----
@@ -788,28 +785,55 @@
         if (!thumbnail) buildLayers();
       }
 
-      $("zoomIn").onclick = () => zoomBy(1.25);
-      $("zoomOut").onclick = () => zoomBy(0.8);
-      function showLayersPanel(shown) {
-        $("app").classList.toggle("no-layers", !shown);
-        $("layersToggle").setAttribute("aria-pressed", String(shown));
-        if (state.psd) applyZoom();
+      // The controls live in the app's bar over the viewer, set again
+      // whenever what they show changes; their keys work while the viewer
+      // has the keyboard.
+      function syncBar() {
+        if (instrument.mode === "thumbnail") return;
+        instrument.bar
+          .set([
+            { id: "zoomOut", key: "-", kind: "button", label: "Zoom Out" },
+            { id: "zoomIn", key: "=", kind: "button", label: "Zoom In" },
+            { id: "fit", key: "0", kind: "button", label: "Fit" },
+            {
+              id: "layers",
+              key: "l",
+              kind: "toggle",
+              label: "Layers",
+              pressed: !$("app").classList.contains("no-layers"),
+            },
+            { disabled: !state.canReset, id: "reset", kind: "button", label: "Reset" },
+          ])
+          .then(({ refused }) => {
+            if (refused.length) console.warn("The bar refused", refused);
+          });
       }
-      $("layersToggle").onclick = () => showLayersPanel($("app").classList.contains("no-layers"));
-      showLayersPanel(innerWidth >= 560);
-      $("fit").onclick = () => {
+      function fit() {
         state.fitted = true;
         applyZoom();
-      };
+      }
+      function reset() {
+        state.shownHere.clear();
+        buildLayers();
+        render();
+      }
+      function showLayersPanel(shown) {
+        $("app").classList.toggle("no-layers", !shown);
+        if (state.psd) applyZoom();
+        syncBar();
+      }
+      instrument.on("bar", ({ id, value }) => {
+        if (id === "zoomIn") zoomBy(1.25);
+        else if (id === "zoomOut") zoomBy(0.8);
+        else if (id === "fit") fit();
+        else if (id === "layers") showLayersPanel(value);
+        else if (id === "reset") reset();
+      });
+      showLayersPanel(innerWidth >= 560);
       $("zoomLabel").onclick = () => {
         state.fitted = false;
         state.zoom = 1;
         applyZoom();
-      };
-      $("reset").onclick = () => {
-        state.shownHere.clear();
-        buildLayers();
-        render();
       };
       $("stage").addEventListener(
         "wheel",
@@ -820,11 +844,6 @@
         },
         { passive: false },
       );
-      addEventListener("keydown", (event) => {
-        if (event.key === "+" || event.key === "=") zoomBy(1.25);
-        else if (event.key === "-") zoomBy(0.8);
-        else if (event.key === "0") $("fit").click();
-      });
       addEventListener("resize", () => state.psd && applyZoom());
 
       // ag-psd is the last script in this file, so start once the page has it.

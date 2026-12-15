@@ -4,7 +4,7 @@ import {
 } from "@/electron-main/stores/workspace/preferences";
 import { extensionOf } from "@/shared/rendered-kinds";
 import {
-  VIEWER_CONTENT_SECURITY_POLICY,
+  viewerContentSecurityPolicy,
   VIEWER_ICON_PATH,
   VIEWER_ID_PATTERN,
   type ViewerInfo,
@@ -189,7 +189,7 @@ export async function handleViewerRequest({
     request.method !== "GET" ||
     decoded === undefined ||
     !VIEWER_ID_PATTERN.test(decoded) ||
-    (rest !== "" && rest !== ENTRY && rest !== VIEWER_ICON_PATH) ||
+    rest === undefined ||
     !viewersAllowed() ||
     offViewerIds().includes(decoded)
   ) {
@@ -197,6 +197,9 @@ export async function handleViewerRequest({
   }
   if (rest === VIEWER_ICON_PATH) {
     return viewerIcon(decoded);
+  }
+  if (rest !== "" && rest !== ENTRY) {
+    return viewerFolderFile(decoded, rest);
   }
   const html = await fs
     .readFile(path.join(viewerDir(decoded), ENTRY), "utf8")
@@ -208,8 +211,67 @@ export async function handleViewerRequest({
   return new Response(withViewerBridge(html), {
     headers: {
       "Cache-Control": "no-store",
-      "Content-Security-Policy": VIEWER_CONTENT_SECURITY_POLICY,
+      "Content-Security-Policy": viewerContentSecurityPolicy(decoded),
       "Content-Type": "text/html; charset=utf-8",
+    },
+  });
+}
+
+/** The types the files a viewer loads from its folder are served as; anything else is bytes. */
+const FOLDER_FILE_TYPES: Record<string, string> = {
+  css: "text/css; charset=utf-8",
+  gif: "image/gif",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
+  js: "text/javascript; charset=utf-8",
+  json: "application/json",
+  mjs: "text/javascript; charset=utf-8",
+  png: "image/png",
+  svg: "image/svg+xml",
+  txt: "text/plain; charset=utf-8",
+  wasm: "application/wasm",
+  webp: "image/webp",
+  woff2: "font/woff2",
+};
+
+/**
+ * A file of a viewer's own folder, read-only, for its HTML to load: never
+ * one above the folder or a hidden one. Its origin is opaque, so a fetch of
+ * one is cross-origin and is answered for any origin; the files are the
+ * viewer's own and nothing else is served.
+ */
+async function viewerFolderFile(id: string, rest: string): Promise<Response> {
+  const names = rest.split("/").map((name) => decodeURIComponent(name));
+  if (
+    names.some(
+      (name) =>
+        name === "" ||
+        name.startsWith(".") ||
+        name.includes("/") ||
+        name.includes("\\"),
+    )
+  ) {
+    return new Response(null, { status: 404 });
+  }
+  const dir = viewerDir(id);
+  const file = path.join(dir, ...names);
+  const bytes = file.startsWith(dir + path.sep)
+    ? await fs
+        .readFile(file)
+        // oxlint-disable-next-line studio/no-read-error-as-missing -- served as a 404 to the viewer; nothing is written back
+        .catch(() => undefined)
+    : undefined;
+  if (bytes === undefined) {
+    return new Response(null, { status: 404 });
+  }
+  return new Response(bytes, {
+    headers: {
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "Content-Security-Policy": viewerContentSecurityPolicy(id),
+      "Content-Type":
+        FOLDER_FILE_TYPES[extensionOf(file)] ?? "application/octet-stream",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }
@@ -230,7 +292,7 @@ async function viewerIcon(id: string): Promise<Response> {
   return new Response(bytes, {
     headers: {
       "Cache-Control": "no-store",
-      "Content-Security-Policy": VIEWER_CONTENT_SECURITY_POLICY,
+      "Content-Security-Policy": viewerContentSecurityPolicy(id),
       "Content-Type": icon.toLowerCase().endsWith(".svg")
         ? "image/svg+xml"
         : "image/png",

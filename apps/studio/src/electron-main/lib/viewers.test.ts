@@ -88,3 +88,32 @@ describe("turning a viewer off", () => {
     expect(await served()).toBe(200);
   });
 });
+
+describe("a viewer's folder", () => {
+  const get = (rest: string) =>
+    handleViewerRequest({
+      request: new Request(`instrument-local://viewer/pixquare/${rest}`),
+      url: new URL(`instrument-local://viewer/pixquare/${rest}`),
+    });
+
+  it("serves the files in it to any origin, and nothing above it or hidden", async () => {
+    const folder = path.join(state.dir, "Skills", "pixquare", "viewer");
+    await fs.mkdir(path.join(folder, "lib"));
+    await fs.writeFile(path.join(folder, "lib", "decode.js"), "postMessage(1)");
+    await fs.writeFile(path.join(folder, ".secret"), "x");
+    await fs.writeFile(
+      path.join(state.dir, "Skills", "pixquare", "SKILL.md"),
+      "x",
+    );
+    const script = await get("lib/decode.js");
+    expect(script.status).toBe(200);
+    expect(script.headers.get("Content-Type")).toBe(
+      "text/javascript; charset=utf-8",
+    );
+    expect(script.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(await script.text()).toBe("postMessage(1)");
+    for (const rest of [".secret", "..%2FSKILL.md", "lib/..%2F..%2FSKILL.md"]) {
+      expect((await get(rest)).status).toBe(404);
+    }
+  });
+});

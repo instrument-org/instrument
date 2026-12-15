@@ -356,6 +356,9 @@ body {
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
   --color-ground: var(--ground);
+  --color-private-ground: var(--private-ground);
+  --color-private-badge: var(--private-badge);
+  --color-private-badge-foreground: var(--private-badge-foreground);
   --color-ink: var(--ink);
   --color-ink-alert: var(--ink-alert);
   --color-resize-held: var(--resize-held);
@@ -591,6 +594,10 @@ body {
   --sidebar: var(--background);
   /* The window's own plane, under the rail and the bar, which the app's card stands inset on. */
   --ground: color-mix(in oklab, var(--gray-200) 25%, var(--gray-100));
+  /* A private window's plane in place of `--ground`, and its Private badge. */
+  --private-ground: #d9d4f0;
+  --private-badge: #4f46e5;
+  --private-badge-foreground: #ffffff;
   /* The developer band's ground in both themes, a step below dark's own. */
   --ink: #1c1917;
   --ink-alert: #fda29b;
@@ -780,6 +787,8 @@ body {
   --sidebar: var(--gray-900);
   /* Halfway from near-black to the card, the softer step light mode takes. */
   --ground: color-mix(in oklab, #0f0d0c 50%, var(--gray-900));
+  --private-ground: #1d1a2b;
+  --private-badge: #6366f1;
   --ink: #0a0908;
   --pane: var(--background);
   --resize-held: color-mix(in oklab, var(--foreground) 28%, transparent);

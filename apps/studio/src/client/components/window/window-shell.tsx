@@ -21,6 +21,7 @@ import { useRefreshSkillsOnChange } from "@/client/hooks/use-refresh-skills-on-c
 import { useRefreshProjectsOnChange } from "@/client/hooks/use-refresh-projects-on-change";
 import { restoreUnsentFeedback } from "@/client/lib/problem-reports";
 import { installKeyboardHome } from "@/client/lib/keyboard-home";
+import { isPrivateWindow } from "@/client/lib/window-api";
 import { installKeysNowhere } from "@/client/lib/keys-nowhere";
 import { installTypeToCompose } from "@/client/lib/type-to-compose";
 import { installUndoKey } from "@/client/lib/undo-toast";
@@ -657,11 +658,16 @@ export function WindowShell({
               <WindowPage ref={setBrowser} />
             </ShellContext>
             <KeptComposerReads />
-            <SeedProjectWells projects={projectsQuery.data} />
-            <KeepUnpinnedWells
-              open={groupList.open}
-              projects={projectsQuery.data}
-            />
+            {/* A private window shows no project's well. */}
+            {!isPrivateWindow() && (
+              <>
+                <SeedProjectWells projects={projectsQuery.data} />
+                <KeepUnpinnedWells
+                  open={groupList.open}
+                  projects={projectsQuery.data}
+                />
+              </>
+            )}
             <UpgradeIntro groupUp={groupUp} />
             <SidebarHiddenHint />
             <UpdateCheckToast />

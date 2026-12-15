@@ -88,6 +88,12 @@ Where your Instrument folder is, how this computer’s chats sync with it, and c
 - **LibreOffice** (`libreoffice`): The LibreOffice downloaded for Word, PowerPoint and Excel files, and removing it.
 - **Chats that can’t be opened** (`broken-folders`): Chats in your Instrument folder that can’t be opened.
 
+### Computers (`computers`)
+
+The computers and phones using your Instrument folder, and whether each is awake.
+
+The sidebar lists this page only when a second computer or a phone uses the Instrument folder, though a link opens it either way.
+
 ### About (`about`)
 
 Which version of Instrument you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source, and third-party licenses.

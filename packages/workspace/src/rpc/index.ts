@@ -4,6 +4,7 @@ import { chats } from "./routes/chats";
 import { computer } from "./routes/computer";
 import { debug } from "./routes/debug";
 import { decision } from "./routes/decision";
+import { devices } from "./routes/devices";
 import { dismissals } from "./routes/dismissals";
 import { memory } from "./routes/memory";
 import { message } from "./routes/message";
@@ -25,6 +26,7 @@ export const router = {
   computer,
   debug,
   decision,
+  devices,
   dismissals,
   memory,
   message,

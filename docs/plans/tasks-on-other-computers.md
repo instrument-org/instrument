@@ -1,6 +1,6 @@
 # Tasks on your other computers
 
-Status: open. Not started.
+Status: open. Step 1 is built: the flag, `device.json` `form`, `status.json` once a second computer uses the folder with `takesTasks`, and Settings › Computers.
 
 ## Why
 

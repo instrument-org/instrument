@@ -120,6 +120,7 @@ export const SETTINGS_SECTIONS = {
   permissions: "Permissions",
   activity: "History",
   storage: "Storage",
+  computers: "Computers",
   about: "About",
   developer: "Developer",
 } as const;

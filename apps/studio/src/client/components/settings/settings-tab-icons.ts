@@ -2,6 +2,7 @@ import { type SettingsTab } from "@/client/atoms/settings-modal";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { CpuIcon } from "@phosphor-icons/react/Cpu";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
+import { DevicesIcon } from "@phosphor-icons/react/Devices";
 import { FadersHorizontalIcon } from "@phosphor-icons/react/FadersHorizontal";
 import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
 import { HardDrivesIcon } from "@phosphor-icons/react/HardDrives";
@@ -22,6 +23,7 @@ export const SETTINGS_TAB_ICONS: Record<
 > = {
   About: InfoIcon,
   Apps: ShapesIcon,
+  Computers: DevicesIcon,
   Developer: WrenchIcon,
   General: FadersHorizontalIcon,
   Memory: FingerprintIcon,

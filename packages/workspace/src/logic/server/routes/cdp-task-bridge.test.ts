@@ -188,6 +188,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
     }[]
   >();
   const pages = new Map<BrowserTargetId, { title: string; url: string }>();
+  const titleWatchers = new Map<BrowserTargetId, (() => void)[]>();
   /** The guests the bridge closed itself, pages that never had a tab. */
   const closedPages: BrowserTargetId[] = [];
   const sent: Record<string, unknown>[] = [];
@@ -264,6 +265,13 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
         subscribers.set(targetId, [
           ...(subscribers.get(targetId) ?? []),
           { onDetach, onEvent },
+        ]);
+        return vi.fn();
+      },
+      subscribeTitle: (targetId: BrowserTargetId, onTitle: () => void) => {
+        titleWatchers.set(targetId, [
+          ...(titleWatchers.get(targetId) ?? []),
+          onTitle,
         ]);
         return vi.fn();
       },
@@ -357,6 +365,15 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       for (const { onEvent } of subscribers.get(targetId) ?? []) {
         onEvent("Page.frameNavigated", { frame: { id: "f", url: page.url } });
         onEvent("Page.loadEventFired", { timestamp: 1 });
+      }
+      await flush();
+    },
+    /** A tab's page setting its title from script, with no load or navigation. */
+    retitles: async (targetId: BrowserTargetId, title: string) => {
+      const page = pages.get(targetId) ?? { url: "https://example.com/" };
+      pages.set(targetId, { ...page, title });
+      for (const onTitle of titleWatchers.get(targetId) ?? []) {
+        onTitle();
       }
       await flush();
     },
@@ -1005,6 +1022,25 @@ describe("a session's browser", () => {
         (info) => info.title,
       ),
     ).toEqual(["Glass - Wikipedia"]);
+  });
+
+  it("tells the agent a title its page set from script", async () => {
+    const driven = tab();
+    const { command, events, retitles } = connect();
+    await command("Target.setDiscoverTargets", { discover: true });
+    await command("Target.attachToTarget", {
+      flatten: true,
+      targetId: driven.tabId,
+    });
+
+    await retitles(driven.targetId, "Practice page · step 3 of 5");
+
+    expect(
+      events("Target.targetInfoChanged").map(
+        (params) =>
+          (params as { targetInfo: { title: string } }).targetInfo.title,
+      ),
+    ).toEqual(["Practice page · step 3 of 5"]);
   });
 
   it("tells the agent a tab whose page another window took is back, to attach to again", async () => {

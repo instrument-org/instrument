@@ -408,7 +408,8 @@ export function handleTaskCdpClient(
   /**
    * Tells the agent each time a tab's page changes, the way a browser does:
    * agent-browser keeps each tab's address and title from these, so without
-   * them a tab it drove by clicks still lists the page it opened.
+   * them a tab it drove by clicks still lists the page it opened, and one
+   * whose page sets its title from script lists the title it loaded with.
    */
   const watch = (tab: Tab) => {
     const told = async () => {
@@ -418,9 +419,13 @@ export function handleTaskCdpClient(
         } satisfies Protocol.Target.TargetInfoChangedEvent);
       }
     };
-    watches.set(
-      tab.tabId,
-      browser.subscribeEvents(tab.targetId, noop, (method, params, frame) => {
+    const tell = () => {
+      queue = queue.then(told).catch(workspaceConfig.captureException);
+    };
+    const stopEvents = browser.subscribeEvents(
+      tab.targetId,
+      noop,
+      (method, params, frame) => {
         if (frame !== undefined) {
           return;
         }
@@ -428,10 +433,15 @@ export function handleTaskCdpClient(
           method === "Page.loadEventFired" ||
           (method === "Page.frameNavigated" && isMainFrame(params))
         ) {
-          queue = queue.then(told).catch(workspaceConfig.captureException);
+          tell();
         }
-      }),
+      },
     );
+    const stopTitle = browser.subscribeTitle?.(tab.targetId, tell) ?? noop;
+    watches.set(tab.tabId, () => {
+      stopEvents();
+      stopTitle();
+    });
   };
 
   const open = (entry: Attached): TargetSession => {

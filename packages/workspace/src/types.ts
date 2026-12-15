@@ -264,6 +264,14 @@ export interface BrowserConfig {
     onDetach: () => void,
     onEvent: (method: string, params: unknown, frameSession?: string) => void,
   ) => () => void;
+  /**
+   * Calls `onTitle` each time the guest's page sets its title, by a load or
+   * from script, which no event of its debugger says. Answers what stops it.
+   */
+  subscribeTitle?: (
+    targetId: BrowserTargetId,
+    onTitle: () => void,
+  ) => () => void;
 }
 
 export interface BrowserTarget {

@@ -2520,6 +2520,18 @@ function createBrowserViewManager(): BrowserViewManager {
         onEvent,
         targetId,
       }),
+    subscribeTitle: (targetId, onTitle) => {
+      const guest = entries.get(targetId)?.webContents;
+      if (!guest || guest.isDestroyed()) {
+        return noop;
+      }
+      guest.on("page-title-updated", onTitle);
+      return () => {
+        if (!guest.isDestroyed()) {
+          guest.off("page-title-updated", onTitle);
+        }
+      };
+    },
   };
 
   // The panel calls this to reconcile a guest's device emulation to the

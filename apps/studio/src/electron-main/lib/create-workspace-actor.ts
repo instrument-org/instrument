@@ -138,6 +138,7 @@ import {
   quitMachine,
 } from "./quit-machine";
 import { quitPrompt, runningJobNames } from "./quit-prompt";
+import { runningDownloadNames } from "@/electron-main/browser-view/download-list";
 import { getRegistryDir } from "./registry-dir";
 import { armQuitWatchdog } from "./quit-watchdog";
 import { startRecordsCopier } from "./records-copier";
@@ -458,6 +459,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
 
     const prompt = quitPrompt({
       chatCount,
+      downloadNames: runningDownloadNames(),
       jobNames: runningJobNames(),
     });
     if (!prompt) {
@@ -592,6 +594,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       runningWork: async () => ({
         agents: await countRunningAgents(),
         dictating: isDictationInProgress(),
+        downloads: runningDownloadNames().length,
         jobs: runningJobNames().length,
       }),
     },

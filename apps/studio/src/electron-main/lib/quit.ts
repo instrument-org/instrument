@@ -10,6 +10,7 @@ let countRunningWork: (() => Promise<RunningWork>) | undefined;
 export type RunningWork = {
   agents: number;
   dictating: boolean;
+  downloads: number;
   jobs: number;
 };
 
@@ -87,7 +88,12 @@ export async function readRunningWork(): Promise<"busy" | "idle" | "unknown"> {
   }
   try {
     const work = await countRunningWork();
-    return work.agents > 0 || work.jobs > 0 || work.dictating ? "busy" : "idle";
+    return work.agents > 0 ||
+      work.jobs > 0 ||
+      work.downloads > 0 ||
+      work.dictating
+      ? "busy"
+      : "idle";
   } catch {
     return "unknown";
   }

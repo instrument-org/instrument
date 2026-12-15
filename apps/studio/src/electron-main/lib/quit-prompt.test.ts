@@ -4,13 +4,15 @@ import { quitPrompt } from "./quit-prompt";
 
 describe("quitPrompt", () => {
   it("asks nothing when quitting stops nothing", () => {
-    expect(quitPrompt({ chatCount: 0, jobNames: [] })).toBeUndefined();
+    expect(
+      quitPrompt({ chatCount: 0, downloadNames: [], jobNames: [] }),
+    ).toBeUndefined();
   });
 
   it("counts the chats at work", () => {
     expect([
-      quitPrompt({ chatCount: 1, jobNames: [] }),
-      quitPrompt({ chatCount: 2, jobNames: [] }),
+      quitPrompt({ chatCount: 1, downloadNames: [], jobNames: [] }),
+      quitPrompt({ chatCount: 2, downloadNames: [], jobNames: [] }),
     ]).toMatchInlineSnapshot(`
       [
         {
@@ -29,8 +31,11 @@ describe("quitPrompt", () => {
 
   it("names a job left running", () => {
     expect(
-      quitPrompt({ chatCount: 0, jobNames: ["Serving the comparison page"] })
-        ?.detail,
+      quitPrompt({
+        chatCount: 0,
+        downloadNames: [],
+        jobNames: ["Serving the comparison page"],
+      })?.detail,
     ).toMatchInlineSnapshot(`
       "Quitting stops this command, which is still running:
       Serving the comparison page"
@@ -41,6 +46,7 @@ describe("quitPrompt", () => {
     expect(
       quitPrompt({
         chatCount: 1,
+        downloadNames: [],
         jobNames: [
           "Serving the comparison page",
           "Checking Intercom's pricing every hour",
@@ -59,6 +65,7 @@ describe("quitPrompt", () => {
     expect(
       quitPrompt({
         chatCount: 0,
+        downloadNames: [],
         jobNames: ["One", "Two", "Three", "Four", "Five", "Six", "Seven"],
       })?.detail,
     ).toMatchInlineSnapshot(`
@@ -69,6 +76,42 @@ describe("quitPrompt", () => {
       Four
       Five
       and 2 more"
+    `);
+  });
+
+  it("names a download still running", () => {
+    expect(
+      quitPrompt({
+        chatCount: 0,
+        downloadNames: ["intercom-pricing.pdf"],
+        jobNames: [],
+      }),
+    ).toMatchInlineSnapshot(`
+      {
+        "confirm": "Quit",
+        "detail": "Quitting cancels this download:
+      intercom-pricing.pdf",
+        "message": "Quit Instrument?",
+      }
+    `);
+  });
+
+  it("names the downloads after the chats and jobs", () => {
+    expect(
+      quitPrompt({
+        chatCount: 1,
+        downloadNames: ["intercom-pricing.pdf", "zendesk-plans.csv"],
+        jobNames: ["Serving the comparison page"],
+      })?.detail,
+    ).toMatchInlineSnapshot(`
+      "Quitting stops what it's working on.
+
+      Quitting also stops this command, which is still running:
+      Serving the comparison page
+
+      Quitting also cancels these downloads:
+      intercom-pricing.pdf
+      zendesk-plans.csv"
     `);
   });
 });

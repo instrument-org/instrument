@@ -193,6 +193,13 @@ export function listDownloads(): (BrowserDownload & {
     }));
 }
 
+/** The file names of the downloads still running, newest first. */
+export function runningDownloadNames(): string[] {
+  return list()
+    .filter((download) => running.has(download.id))
+    .map((download) => download.filename);
+}
+
 /** Stops a running download; its `done` takes it off the running list. */
 export function cancelDownload(id: string) {
   running.get(id)?.cancel();

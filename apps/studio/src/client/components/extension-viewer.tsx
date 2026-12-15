@@ -344,13 +344,23 @@ export function ExtensionViewerFrame({
     };
   }, [port]);
 
-  // The theme follows the window's.
+  // The theme follows the window's. Its tokens are read a task later: the
+  // theme provider puts the theme's class on the document in an effect of
+  // its own, which runs after this one, so read now they are the old theme's.
   useEffect(() => {
-    port?.postMessage({
-      jsonrpc: "2.0",
-      method: "ui/notifications/host-context-changed",
-      params: hostContext(resolvedTheme),
-    });
+    if (!port) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      port.postMessage({
+        jsonrpc: "2.0",
+        method: "ui/notifications/host-context-changed",
+        params: hostContext(resolvedTheme),
+      });
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [port, resolvedTheme]);
 
   // A write to the file reaches the viewer as the file again.

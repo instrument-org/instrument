@@ -119,6 +119,11 @@ function writeProfile() {
 (deny appleevent-send)
 ; No privacy prompt (contacts, calendars, microphone, screen) can be raised.
 (deny mach-lookup (global-name "com.apple.tccd") (global-name "com.apple.tccd.system"))
+; Nor can this Mac's calendars, reminders, contacts, photos, music or
+; accounts be read: their daemons check access themselves, so an access an
+; app on this Mac was granted reaches the app under test too.
+(deny mach-lookup
+  (global-name-regex #"^com\\.apple\\.(CalendarAgent|calaccessd|remindd|contactsd|AddressBook|ContactsAgent|photoanalysisd|assetsd|photolibraryd|accountsd|MediaLibrary|amp)"))
 (deny file-write*)
 (allow file-write*
   (subpath ${q(SANDBOX)})

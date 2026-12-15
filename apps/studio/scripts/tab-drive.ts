@@ -171,6 +171,7 @@ async function main() {
       seconds: Number(values.seconds),
       seed: Number(values.seed),
       site: pages.url,
+      slow: values.slow === undefined ? undefined : Number(values.slow),
     }),
   );
   try {

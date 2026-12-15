@@ -27,6 +27,8 @@ type Args = {
   /** A file each step is appended to, so a run that stops says where. */
   progress?: string;
   site: string;
+  /** How many times slower the window's renderer runs (`--slow`). */
+  slow?: number;
 };
 type Broken = { detail: string; rule: string }[];
 
@@ -254,6 +256,10 @@ async function drive(
         ),
       ),
     );
+  // The waits for the window to answer stretch with its slowdown, so a
+  // slowed window is read once it has drawn and not while it is still
+  // drawing; the short sleeps that race a step against itself do not.
+  const pace = args.slow ?? 1;
   // Read until nothing has changed for a moment, or three seconds pass.
   const settle = async (): Promise<Look> => {
     let was = "";
@@ -266,7 +272,7 @@ async function drive(
         was = now;
         since = Date.now();
       }
-      if (Date.now() - since > 160 || Date.now() - start > 3000) {
+      if (Date.now() - since > 160 * pace || Date.now() - start > 3000 * pace) {
         return latest;
       }
       await sleep(25);
@@ -281,7 +287,7 @@ async function drive(
     await sleep(60);
     await app.type(`${args.site}?x=${page}`);
     await app.press("Enter");
-    const end = Date.now() + 4000;
+    const end = Date.now() + 4000 * pace;
     while (Date.now() < end) {
       const l = await look();
       if (l.sides.some((s) => s.tabs.includes(`p${page}`))) {
@@ -403,7 +409,7 @@ async function drive(
         await sleep(100);
       }
       await hearErrors();
-      await sleep(500);
+      await sleep(500 * pace);
       const l = await settle();
       return J(seen(l)) === J(seen(b)) ? [] : broke("reloadKeeps", was(b, l));
     },
@@ -443,7 +449,7 @@ async function drive(
       await sleep(60);
       await app.type("Pag");
       let l = await look();
-      const end = Date.now() + 3000;
+      const end = Date.now() + 3000 * pace;
       while (l.floats === 0 && Date.now() < end) {
         await sleep(40);
         l = await look();
@@ -495,7 +501,7 @@ async function drive(
   // `?`, which hold the window so every step after it does nothing.
   const openFirst = async () => {
     page++;
-    const end = Date.now() + 4000;
+    const end = Date.now() + 4000 * pace;
     while (
       !(await app.eval(
         `__studioDrive.openPage(${J(`${args.site}?x=${page}`)})`,

@@ -1166,19 +1166,16 @@ export function FileViewer({
 
   const viewer: ViewerEntry = extensionViewer
     ? {
-        hasToolbar: false,
+        hasToolbar: true,
         render: ({ fallback }) => (
           <ExtensionViewerFrame
             fallback={fallback}
             file={file}
+            hasOwnView={fileType !== "unknown"}
             key={`${extensionViewer.id}\0${String(extensionViewer.version)}`}
-            onShowWithout={
-              fileType === "unknown"
-                ? undefined
-                : () => {
-                    setViewAs(BUILT_IN_VIEW);
-                  }
-            }
+            onShowWithout={() => {
+              setViewAs(BUILT_IN_VIEW);
+            }}
             viewer={extensionViewer}
           />
         ),

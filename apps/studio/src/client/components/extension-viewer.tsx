@@ -3,7 +3,14 @@ import { useTheme } from "@/client/components/theme-provider";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { rpcClient } from "@/client/rpc/client";
+import { currentOs } from "@/client/lib/utils";
 import { extensionOf } from "@/shared/rendered-kinds";
+import {
+  checkBarControls,
+  type ViewerBarControl,
+  ViewerBarControlsSchema,
+  type ViewerBarKey,
+} from "@/shared/viewer-bar";
 import {
   VIEWER_READY_MS,
   VIEWER_THEME_TOKENS,
@@ -20,12 +27,14 @@ import { atom, useAtom, useSetAtom } from "jotai";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import { Button } from "./ui/button";
+import { ViewerBar } from "./viewer-bar";
 
 /**
  * A file shown through a viewer an agent wrote (`shared/viewers.ts`): the
  * viewer's HTML in a sandboxed frame filling the file's area, handed this
- * one file's bytes over a port. Everything around the area (the row, the
- * menu, find) stays the app's. A viewer that throws, or has not said it has
+ * one file's bytes over a port, under the app's bar for it (`viewer-bar.tsx`),
+ * which carries the controls the viewer sets. Everything around the area
+ * (the row, the menu, find) stays the app's. A viewer that throws, or has not said it has
  * drawn within {@link VIEWER_READY_MS}, gives the area back: the file shows
  * as it would with no viewer, under a line saying what went wrong and a way
  * to have it fixed. A viewer that edits saves through the frame's port too,
@@ -215,15 +224,23 @@ type Failure = { message?: string; reason: "error" | "slow"; stack?: string };
 export function ExtensionViewerFrame({
   fallback,
   file,
+  hasOwnView,
   onShowWithout,
   viewer,
 }: {
   fallback: ReactNode;
   file: ViewerFile;
-  /** Switches the file to the app's own view; left out where the app has none. */
-  onShowWithout?: (() => void) | undefined;
+  /** Whether the app has a view of its own for the file's type. */
+  hasOwnView: boolean;
+  /** Shows the file without the viewer: the app's own view, or the file's card where it has none. */
+  onShowWithout: () => void;
   viewer: ViewerInfo;
 }) {
+  const ask = useAskInNewChat();
+  const [bar, setBar] = useState<{
+    controls: ViewerBarControl[];
+    keys: ViewerBarKey[];
+  }>({ controls: [], keys: [] });
   const { resolvedTheme } = useTheme();
   const [src] = useState(() =>
     viewerFrameUrl({
@@ -305,6 +322,23 @@ export function ExtensionViewerFrame({
                 refuse(id, String(error));
               },
             );
+            return;
+          }
+          case "ui/bar": {
+            const parsed = ViewerBarControlsSchema.safeParse(
+              // What the frame sent, which may be anything.
+              (params as { controls?: unknown } | undefined)?.controls,
+            );
+            if (!parsed.success) {
+              refuse(id, `ui/bar: ${parsed.error.message}`);
+              return;
+            }
+            const { controls, keys, refused } = checkBarControls(
+              parsed.data,
+              currentOs(),
+            );
+            setBar({ controls, keys });
+            answer(id, { keys, refused });
             return;
           }
           case "ui/save": {
@@ -419,39 +453,67 @@ export function ExtensionViewerFrame({
     );
   }, [file, port]);
 
+  const head = (
+    <ViewerBar
+      controls={failure ? [] : bar.controls}
+      hasOwnView={hasOwnView}
+      keys={bar.keys}
+      onImprove={
+        ask &&
+        (() => {
+          ask(`Improve the ${viewer.name} viewer in ${viewer.folder}/: `);
+        })
+      }
+      onPress={(press) => {
+        port?.postMessage({
+          jsonrpc: "2.0",
+          method: "ui/notifications/bar",
+          params: press,
+        });
+      }}
+      onShowWithout={onShowWithout}
+      viewer={viewer}
+    />
+  );
   if (failure) {
     return (
-      <ViewerFailed
-        failure={failure}
-        fallback={fallback}
-        file={file}
-        onShowWithout={onShowWithout}
-        viewer={viewer}
-      />
+      <div className="flex size-full flex-col">
+        {head}
+        <ViewerFailed
+          failure={failure}
+          fallback={fallback}
+          file={file}
+          onShowWithout={hasOwnView ? onShowWithout : undefined}
+          viewer={viewer}
+        />
+      </div>
     );
   }
   return (
-    <iframe
-      className="size-full border-0"
-      // Once its document has loaded, the bridge at its head takes one end of
-      // a channel, and everything after goes over it.
-      onLoad={(event) => {
-        if (port) {
-          return;
-        }
-        const channel = new MessageChannel();
-        setPort(channel.port1);
-        // The frame's origin is opaque, so none can be named here.
-        event.currentTarget.contentWindow?.postMessage(null, "*", [
-          channel.port2,
-        ]);
-      }}
-      // Scripts run, with an opaque origin: the frame reaches nothing of the
-      // app's, and the policy it is served with keeps it off the network.
-      sandbox="allow-scripts"
-      src={src}
-      title={`${viewer.name} viewer`}
-    />
+    <div className="flex size-full flex-col">
+      {head}
+      <iframe
+        className="min-h-0 w-full flex-1 border-0"
+        // Once its document has loaded, the bridge at its head takes one end of
+        // a channel, and everything after goes over it.
+        onLoad={(event) => {
+          if (port) {
+            return;
+          }
+          const channel = new MessageChannel();
+          setPort(channel.port1);
+          // The frame's origin is opaque, so none can be named here.
+          event.currentTarget.contentWindow?.postMessage(null, "*", [
+            channel.port2,
+          ]);
+        }}
+        // Scripts run, with an opaque origin: the frame reaches nothing of the
+        // app's, and the policy it is served with keeps it off the network.
+        sandbox="allow-scripts"
+        src={src}
+        title={`${viewer.name} viewer`}
+      />
+    </div>
   );
 }
 

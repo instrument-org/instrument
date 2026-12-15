@@ -176,6 +176,15 @@ export type ViewerSaveRefusalReason = "changed" | "failed" | "not-allowed";
  *   the version now on disk, which the next save names; rejects with an
  *   error whose `reason` is `"changed"` when the file was written since,
  *   so the viewer can offer to open it again.
+ * - `bar.set(controls)`: the viewer's controls in the app's bar over it
+ *   (`viewer-bar.ts`), replacing the last set. Resolves `{ refused }`, each
+ *   control or key the bar left out and why. A control's `key` works while
+ *   the viewer has the keyboard; a key with no modifier is left to a field
+ *   that has the caret.
+ * - `on("bar", fn)`: a control was pressed, or its key: `fn` gets
+ *   `{ id, value }`, `value` a toggle's new state or the segment picked.
+ *   The bar draws what the last `bar.set` said, so the viewer sets it again
+ *   to show the change.
  *
  * Underneath it speaks JSON-RPC 2.0 the way an MCP Apps view does: it asks
  * `ui/initialize` and sets the `hostContext`'s style variables on its root,
@@ -183,7 +192,9 @@ export type ViewerSaveRefusalReason = "changed" | "failed" | "not-allowed";
  * `ui/notifications/initialized` for `ready()`. The file is this app's
  * addition: `ui/file` asks for it and `ui/notifications/file` brings a new
  * version, `ui/save` writes it (`{ bytes, base }`, `base` the hash it
- * changes; offered as `hostCapabilities.save`), and `ui/notifications/error`
+ * changes; offered as `hostCapabilities.save`), `ui/bar` sets the bar
+ * (`{ controls }`, answered `{ keys, refused }`) and
+ * `ui/notifications/bar` brings a press, and `ui/notifications/error`
  * reports an error the viewer threw.
  *
  * In a tab it talks over a port the window hands it once it loads. In the
@@ -197,7 +208,10 @@ const VIEWER_BRIDGE_SCRIPT = String.raw`(() => {
   const query = new URLSearchParams(location.search);
   const mode = local ? "thumbnail" : query.get("mode") === "thumbnail" ? "thumbnail" : "tab";
   const firstTheme = local ? local.context.theme : query.get("theme") === "dark" ? "dark" : "light";
-  const listeners = { file: [], theme: [] };
+  const listeners = { bar: [], file: [], theme: [] };
+  const isMac = /Mac/.test(navigator.platform);
+  let barControls = [];
+  let barKeys = [];
   const pending = new Map();
   const queue = [];
   let port;
@@ -276,11 +290,39 @@ const VIEWER_BRIDGE_SCRIPT = String.raw`(() => {
           emit("theme", data.params);
         } else if (data.method === "ui/notifications/file") {
           emit("file", data.params);
+        } else if (data.method === "ui/notifications/bar") {
+          emit("bar", data.params);
         }
       };
       for (const message of queue.splice(0)) port.postMessage(message);
     });
   }
+  const KEY_NAMES = { " ": "space", arrowdown: "down", arrowleft: "left", arrowright: "right", arrowup: "up", esc: "escape" };
+  const chordOf = (event) => {
+    const code = event.code || "";
+    const lower = event.key.toLowerCase();
+    const name = /^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase() : /^Digit\d$/.test(code) ? code.slice(5) : KEY_NAMES[lower] || lower;
+    const parts = [];
+    if (event.altKey) parts.push("alt");
+    if (isMac && event.ctrlKey) parts.push("ctrl");
+    if (isMac ? event.metaKey : event.ctrlKey) parts.push("mod");
+    if (event.shiftKey) parts.push("shift");
+    parts.push(name);
+    return parts.join("+");
+  };
+  const isField = (target) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName));
+  addEventListener("keydown", (event) => {
+    if (!barKeys.length || event.repeat) return;
+    const chord = chordOf(event);
+    const bound = barKeys.find((each) => each.chord === chord);
+    if (!bound) return;
+    if (!chord.includes("+") && isField(event.target)) return;
+    const control = barControls.find((each) => each.id === bound.id);
+    if (!control || control.disabled) return;
+    event.preventDefault();
+    const value = control.kind === "toggle" ? !control.pressed : bound.value;
+    emit("bar", value === undefined ? { id: control.id } : { id: control.id, value });
+  }, true);
   const initialized = request("ui/initialize", {
     appCapabilities: {},
     appInfo: { name: document.title || "viewer" },
@@ -304,6 +346,16 @@ const VIEWER_BRIDGE_SCRIPT = String.raw`(() => {
     get theme() {
       return context ? context.theme : firstTheme;
     },
+    bar: Object.freeze({
+      set: (controls) => {
+        if (local) return Promise.resolve({ refused: [] });
+        return initialized.then(() => request("ui/bar", { controls })).then((answer) => {
+          barControls = Array.isArray(controls) ? controls : [];
+          barKeys = answer.keys;
+          return { refused: answer.refused };
+        });
+      },
+    }),
     get canSave() {
       return !local && Boolean(capabilities.save);
     },

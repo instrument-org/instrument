@@ -1,7 +1,7 @@
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
 import { bookmarksStateAtom } from "@/client/bookmarks/store";
-import { PageFavicon } from "@/client/components/favicon";
+import { LargePageFavicon } from "@/client/components/favicon";
 import {
   noteTypedPage,
   useBrowserStartPages,
@@ -102,10 +102,10 @@ export function WebStart({
                         title={`${page.title || hostOf(page.url)}\n${page.url}`}
                         type="button"
                       >
-                        <PageFavicon
+                        <LargePageFavicon
                           className="size-7"
                           favicon={page.favicon}
-                          hasTooltip={false}
+                          size={28}
                           url={page.url}
                         />
                         <span className="w-full min-w-0">

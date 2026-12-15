@@ -7,9 +7,12 @@ import {
   markIconlessThisSession,
   pageIconUrl,
   type SiteIconTheme,
+  siteServedIconUrl,
   useFaviconUrl,
   useIsIconlessThisSession,
+  useScreenTheme,
 } from "@/client/lib/favicon-url";
+import { useSharperIcon } from "@/client/lib/sharper-icon";
 import { cn } from "@/client/lib/utils";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { getDomain } from "tldts";
@@ -252,6 +255,60 @@ export function PageFavicon({
   return (
     <GlobeIcon
       className={cn("size-4 shrink-0 text-muted-foreground", className)}
+    />
+  );
+}
+
+/**
+ * A page's mark drawn larger than a tab draws it, as a start page tile does:
+ * `PageFavicon`, or, where what it draws is smaller than the tile's pixels,
+ * a larger copy of the same picture from the site's icons (`useSharperIcon`).
+ */
+export function LargePageFavicon({
+  className,
+  favicon,
+  size,
+  url,
+}: {
+  className?: string;
+  /** The icon the page last announced, when one is known. */
+  favicon?: string | undefined;
+  /** The side the icon is drawn at, in CSS pixels. */
+  size: number;
+  url: string;
+}) {
+  const theme = useScreenTheme();
+  const siteIcon = useFaviconUrl(url);
+  const isWeb = /^https?:/i.test(url);
+  // What `PageFavicon` draws for a web page, in its order.
+  const drawn = !isWeb
+    ? undefined
+    : favicon && /^(?:data|blob):/i.test(favicon)
+      ? favicon
+      : favicon && /^https?:/i.test(favicon)
+        ? pageIconUrl(favicon, url)
+        : siteIcon;
+  const sharper = useSharperIcon(
+    drawn,
+    isWeb ? [siteIcon, siteServedIconUrl(url, theme)] : [],
+    Math.ceil(size * window.devicePixelRatio),
+  );
+  if (sharper === undefined || sharper === drawn) {
+    return (
+      <PageFavicon
+        className={className}
+        favicon={favicon}
+        hasTooltip={false}
+        url={url}
+      />
+    );
+  }
+  return (
+    <img
+      alt=""
+      className={cn("size-4 shrink-0 rounded-sm", className)}
+      draggable={false}
+      src={sharper}
     />
   );
 }

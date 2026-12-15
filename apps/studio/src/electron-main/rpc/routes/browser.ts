@@ -556,6 +556,31 @@ const noteWheelMissedPage = base
     );
   });
 
+// A key a person pressed with the window in front that nothing took: the
+// keyboard was on the window's body, in a part out of sight, or on a page's
+// element its guest had let go of. Told by the window once each time the
+// keyboard ends up nowhere. Only named keys are told, never what a key types.
+// See docs/follow-ups/keys-that-go-nowhere.md.
+const noteKeyWentNowhere = base
+  .input(
+    z.object({
+      /** What the keyboard was on: the body, a part out of sight, or a page's element. */
+      held: z.enum(["body", "hidden", "page"]),
+      /** A named key (`ArrowRight`), or `typing` for any key that types. */
+      key: z.string().max(40),
+      /** What the window's last press was on, by role or tag, and how long before. */
+      lastPress: z
+        .object({ ago: z.number(), on: z.string().max(40) })
+        .optional(),
+      pageOnScreen: z.boolean(),
+    }),
+  )
+  .handler(({ input }) => {
+    log.warn(
+      `key went nowhere key=${input.key} held=${input.held} pageOnScreen=${String(input.pageOnScreen)}${input.lastPress ? ` lastPress=${input.lastPress.on} pressAgo=${Math.round(input.lastPress.ago)}ms` : ""}`,
+    );
+  });
+
 // The browser panel's device-preview menu calls this on every show and on
 // every device change; `device: null` clears emulation (also the no-op-safe
 // default that self-heals a guest left emulated by a stale session).
@@ -1244,6 +1269,7 @@ export const browser = {
   returnsKeyboard,
   syncHostFocus,
   syncRasterBudget,
+  noteKeyWentNowhere,
   noteWheelMissedPage,
   thumbnails,
   turnOnAdBlocking,

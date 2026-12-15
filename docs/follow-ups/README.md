@@ -46,6 +46,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether Electron lets extensions block requests beside the browser's own listeners](electron-extension-request-fixes.md): open · Check after: 2026-12-18, or at the next Electron upgrade · Last checked: 2026-11-27
 - [Whether extension native helpers stay one per connection](extension-native-helpers.md): open · Check after: 2026-12-16 · Last checked: 2026-12-02
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): open · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked: never
+- [Keys that go nowhere](keys-that-go-nowhere.md): open · Check after: 2027-01-05, or the next report of keys that stop working · Last checked: 2026-12-15
 - [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2026-12-14, after two weeks of many sessions landing at once · Last checked: never
 - [Which parts of the app write their log too fast](log-volume.md): open · Check after: 2026-12-10, after a week or more on a beta that carries the day warning · Last checked: 2026-11-26
 - [How late the main thread runs under a quarter second](main-thread-delay.md): open · Check after: 2026-12-19, after a week on a beta that logs the line · Last checked: never

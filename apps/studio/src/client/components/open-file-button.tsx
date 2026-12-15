@@ -104,14 +104,10 @@ export function OpenFileButton({
         <OpenWithDropdown file={file}>
           <Button
             aria-label={OPEN_WITH_LABEL}
-            // Both segments share one fill and there is no divider, so the gap
-            // the eye reads before the caret is this button's leading padding
-            // plus the primary button's trailing padding. Trimming the leading
-            // padding offsets that, while the trailing padding stays equal to
-            // the group's leading inset. An icon size keeps a caller's height
-            // override from dragging in `has-[>svg]:px-*`, whose `:has()`
-            // specificity would beat these paddings.
-            className="w-auto rounded-lg rounded-l-none pr-2 pl-1.5"
+            // An icon size keeps a caller's height override from dragging in
+            // `has-[>svg]:px-*`, whose `:has()` specificity would beat these
+            // paddings.
+            className="w-auto rounded-lg rounded-l-none px-1.5"
             onClick={onClick}
             size="icon-sm"
             type="button"

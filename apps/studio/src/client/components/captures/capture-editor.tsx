@@ -1,4 +1,5 @@
 import { Button } from "@/client/components/ui/button";
+import { ButtonGroup } from "@/client/components/ui/button-group";
 import {
   Dialog,
   DialogContent,
@@ -532,9 +533,9 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
           <span className="min-w-0 flex-1 truncate px-3 text-center font-mono text-[11px] text-muted-foreground">
             {capture.name}
           </span>
-          <div className="flex items-center rounded-md ring-1 ring-border">
+          <ButtonGroup className="items-center rounded-md ring-1 ring-border">
             <Button
-              className="h-8 rounded-r-none px-2.5"
+              className="h-8 px-2.5"
               onClick={() => {
                 void copy();
               }}
@@ -548,7 +549,7 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
               <DropdownMenuTrigger asChild>
                 <Button
                   aria-label="More ways to copy"
-                  className="h-8 w-7 rounded-l-none border-l border-border"
+                  className="h-8 w-7"
                   size="icon-sm"
                   variant="ghost"
                 >
@@ -579,7 +580,7 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
+          </ButtonGroup>
           <Button
             aria-label={`Move to ${osConventions().trash}`}
             className="ml-1"

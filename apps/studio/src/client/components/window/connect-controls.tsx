@@ -290,9 +290,7 @@ export function ConnectControls({
                     aria-label="Other ways to connect"
                     className={cn(
                       "w-auto rounded-l-none px-2 has-[>svg]:px-2",
-                      primary
-                        ? "border-l border-white/25"
-                        : "-ml-px text-foreground",
+                      !primary && "text-foreground",
                     )}
                     disabled={busy}
                     size="sm"

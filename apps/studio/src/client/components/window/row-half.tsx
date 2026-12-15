@@ -53,7 +53,7 @@ import {
   draftOfTab,
   projectPageOf,
 } from "@/shared/window/tab-model";
-import { tabTitle } from "./tab-title";
+import { tabTitle, useViewersById } from "./tab-title";
 import { useTaskTitles } from "./task-titles";
 import { locationCrumbs, type TabLocation, tasksOfHref } from "./tab-location";
 import { useChatsUpIn, useTabDrafts } from "./window-tabs";
@@ -224,6 +224,7 @@ export function useRowLines(
 ): RowLines {
   const { chats, drafts } = useRowSources();
   const appsBySlug = useAppsBySlug();
+  const viewers = useViewersById();
   const taskTitles = useTaskTitles();
   const load = usePageLoad(tab);
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
@@ -245,6 +246,7 @@ export function useRowLines(
     projects,
     taskTitles,
     iCloudApps,
+    ...(viewers ? { viewers } : {}),
     ...(volumes ? { volumes } : {}),
   };
   const place =

@@ -38,7 +38,7 @@ import {
 } from "@/client/components/ui/tooltip";
 import { useWindow } from "@/client/components/window/context";
 import { askedOfBookmark } from "@/client/components/window/open-ask";
-import { APPS_HREF, rowWidthAtom } from "@/client/atoms/window";
+import { APPS_HREF, BROWSER_HREF, rowWidthAtom } from "@/client/atoms/window";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import {
   SIDE_PANEL_WIDTH_DEFAULT,
@@ -46,7 +46,11 @@ import {
   SIDE_PANEL_WIDTH_MIN,
   sidePanelWidthAtom,
 } from "@/client/atoms/tab-groups";
-import { noteTypedPage } from "@/client/hooks/use-browser-history";
+import { PageFavicon } from "@/client/components/favicon";
+import {
+  noteTypedPage,
+  useBrowserStartPages,
+} from "@/client/hooks/use-browser-history";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
 import {
@@ -73,13 +77,14 @@ import {
   type BrowserTargetId,
   type ChatId,
 } from "@instrument-org/workspace/client";
-import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { ChatsCircleIcon } from "@phosphor-icons/react/ChatsCircle";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
 import { FolderOpenIcon } from "@phosphor-icons/react/FolderOpen";
+import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -94,6 +99,7 @@ import {
   type RefObject,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -119,7 +125,7 @@ import {
   ShowBookmarksBarItem,
   useAddressOutside,
 } from "./bookmark-menu";
-import { bookmarkName } from "./bookmark-edits";
+import { bookmarkName, hostOf } from "./bookmark-edits";
 import { chatListOptions } from "./chat-list-query";
 import { type RowDensity, sidePanelRowDensityAtom } from "./chat-list-view";
 import { RecentChatRow } from "./chats-mark";
@@ -158,6 +164,13 @@ import {
   useOutlineTarget,
 } from "./drag/use-bookmarks-drag";
 import { FileMark } from "./file-mark";
+import { hideFrequentSite } from "./frequent-sites";
+import { PageContextMenu } from "./page-menu";
+import {
+  dealRows,
+  PANEL_HEADING_HEIGHT,
+  PANEL_ROW_HEIGHT,
+} from "./side-panel-fit";
 import { type Place } from "./files-places";
 import { FolderMark } from "./folder-mark";
 import { useFolderRowsTarget } from "./favorites-drops";
@@ -181,13 +194,6 @@ import { NoSearchResults, SearchField } from "./search-field";
 import { useShell } from "./shell-context";
 import { useMinuteClock } from "./use-minute-clock";
 import { chatHref, newChatHref } from "./window-href";
-
-/** How many chats the panel lists before All chats, newest first. */
-const RECENT_CHATS_SHOWN = 4;
-/** How many files and folders the panel lists under Browse files. */
-const FILES_SHOWN = 4;
-/** How many loose bookmarks the panel lists before All bookmarks. */
-const BOOKMARKS_SHOWN = 5;
 
 /** Where the group up draws its side panel: the window's column at its right edge (`SidePanelSlot`). */
 const sidePanelSlotAtom = atom<HTMLElement | null>(null);
@@ -606,31 +612,13 @@ export function SidePanel({
       {placing.dialog}
       <div className="flex min-h-0 flex-1 flex-col" ref={listShiftRef}>
         {view === "home" && (
-          <PanelScroll>
-            <AppsSection
-              onAll={() => {
-                setView("apps");
-              }}
-              open={open}
-              openAppsPage={openAppsPage}
-              openScreen={openScreen}
-            />
-            <ChatsSection
-              count={RECENT_CHATS_SHOWN}
-              group={group}
-              open={openScreen}
-              onAll={() => {
-                setView("chats");
-              }}
-            />
-            <FilesSection open={openScreen} />
-            <BookmarksSection
-              onAll={() => {
-                setView("bookmarks");
-              }}
-              open={open}
-            />
-          </PanelScroll>
+          <PanelHome
+            group={group}
+            onAll={setView}
+            open={open}
+            openAppsPage={openAppsPage}
+            openScreen={openScreen}
+          />
         )}
         {view === "apps" && (
           <AllApps
@@ -703,9 +691,18 @@ function PanelHead({
  * What scrolls in the panel, fading out at an end with more past it. The
  * room under its last row moves the window, as the sidebar's does.
  */
-function PanelScroll({ children }: { children: ReactNode }) {
+function PanelScroll({
+  children,
+  ref,
+}: {
+  children: ReactNode;
+  ref?: RefObject<HTMLDivElement | null>;
+}) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y pb-2 [-webkit-app-region:no-drag]">
+    <div
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y pb-2 [-webkit-app-region:no-drag]"
+      ref={ref}
+    >
       {children}
       <div className={cn("min-h-2 flex-1", WINDOW_DRAG)} />
     </div>
@@ -715,12 +712,16 @@ function PanelScroll({ children }: { children: ReactNode }) {
 /**
  * A section's name over its rows. Given `opens`, the clicks of the place
  * that shows all of the section, it is a button there with a caret after it.
+ * `count`, given while the section shows only some of its rows, is how many
+ * it has in all.
  */
 function Heading({
   children,
+  count,
   opens,
 }: {
   children: ReactNode;
+  count?: number | undefined;
   opens?: Pick<
     ComponentProps<"button">,
     "onAuxClick" | "onClick" | "onContextMenu" | "onPointerDown"
@@ -740,6 +741,11 @@ function Heading({
       ) : (
         <span className="px-2">{children}</span>
       )}
+      {count !== undefined && (
+        <span className="ml-auto pr-2 text-[11px] font-normal tabular-nums">
+          {count.toLocaleString(displayLocale)}
+        </span>
+      )}
     </h3>
   );
 }
@@ -751,27 +757,112 @@ const ROW =
 const EMPTY_SLOT =
   "flex min-h-7 w-full shrink-0 cursor-default items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] text-muted-foreground";
 
-/** A row that shows more of a section in the panel. */
-function MoreRow({
-  className,
-  label,
-  onClick,
+/** An element's height in layout px, kept current as it changes. */
+function useLayoutHeight(ref: RefObject<HTMLElement | null>) {
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    // Layout px, as the rows are measured in, at any zoom.
+    const measure = () => {
+      setHeight(element.offsetHeight);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ref]);
+  return height;
+}
+
+/** What the scroll keeps under the last row: its bottom padding and the room that moves the window (`PanelScroll`). */
+const PANEL_SCROLL_FOOT = 16;
+
+/**
+ * The panel's sections, fit to its height. Every section always shows its
+ * heading and its first row, its way in or a line saying it is empty, and
+ * the room left is dealt out a row at a time to Chats, Files, Web and
+ * Bookmarks in turn (`dealRows`), so a short window takes evenly from each
+ * and none is ever pushed out of sight. A section cut short says on its
+ * heading how many it has in all, and the heading opens the whole list.
+ */
+function PanelHome({
+  group,
+  onAll,
+  open,
+  openAppsPage,
+  openScreen,
 }: {
-  className?: string;
-  label: string;
-  onClick: () => void;
+  group: string;
+  onAll: (view: SidePanelView) => void;
+  open: OpenAddress;
+  openAppsPage: OpenAddress;
+  openScreen: OpenAddress;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const appsRef = useRef<HTMLDivElement>(null);
+  const height = useLayoutHeight(scrollRef);
+  const appsHeight = useLayoutHeight(appsRef);
+  const chats = useListedChats();
+  const files = useFilesRows();
+  const frequent = useFrequentSites();
+  const bookmarks = useAtomValue(bookmarksStateAtom);
+  const bookmarkRows =
+    (barItems(bookmarks).length > 0 ? 1 : 0) +
+    rootItems(bookmarks, OTHER_ROOT).length;
+  const sections = 4;
+  const room =
+    height -
+    PANEL_SCROLL_FOOT -
+    appsHeight -
+    sections * (PANEL_HEADING_HEIGHT + PANEL_ROW_HEIGHT);
+  // Past the first row: Files' and Web's first is their Browse row.
+  const [chatsMore = 0, filesMore = 0, webMore = 0, bookmarksMore = 0] =
+    dealRows(room, [
+      Math.max(0, chats.length - 1),
+      files.length,
+      frequent.length,
+      Math.max(0, bookmarkRows - 1),
+    ]);
   return (
-    <button
-      className={cn(ROW, "text-muted-foreground", className)}
-      onClick={onClick}
-      type="button"
-    >
-      <span className="grid size-4 shrink-0 place-items-center">
-        <ArrowRightIcon className="size-3.5" />
-      </span>
-      {label}
-    </button>
+    <PanelScroll ref={scrollRef}>
+      <div className="flex shrink-0 flex-col" ref={appsRef}>
+        <AppsSection
+          onAll={() => {
+            onAll("apps");
+          }}
+          open={open}
+          openAppsPage={openAppsPage}
+          openScreen={openScreen}
+        />
+      </div>
+      <ChatsSection
+        chats={chats}
+        group={group}
+        onAll={() => {
+          onAll("chats");
+        }}
+        open={openScreen}
+        shown={1 + chatsMore}
+      />
+      <FilesSection open={openScreen} rows={files.slice(0, filesMore)} />
+      <WebSection
+        open={open}
+        openScreen={openScreen}
+        sites={frequent.slice(0, webMore)}
+      />
+      <BookmarksSection
+        onAll={() => {
+          onAll("bookmarks");
+        }}
+        open={open}
+        shown={1 + bookmarksMore}
+      />
+    </PanelScroll>
   );
 }
 
@@ -1249,30 +1340,40 @@ function useListedChats() {
   return byLastUserMessage((data ?? []).filter((chat) => !chat.archived));
 }
 
+/** The newest `shown` of `chats`, or a line saying there are none yet. */
 function ChatsSection({
-  count,
+  chats,
   group,
   onAll,
   open,
+  shown,
 }: {
-  count: number;
+  chats: Chat[];
   group: string;
   onAll: () => void;
   open: OpenAddress;
+  shown: number;
 }) {
-  const chats = useListedChats();
-  if (chats.length === 0) {
-    return null;
-  }
   // One box, which the upgrade introduction's coach mark rings.
   return (
     <div
       className="flex shrink-0 flex-col not-first:mt-2"
       data-side-panel-chats=""
     >
-      <Heading opens={{ onClick: onAll }}>Chats</Heading>
-      <ChatRows chats={chats.slice(0, count)} group={group} open={open} />
-      {chats.length > count && <MoreRow label="All chats" onClick={onAll} />}
+      <Heading
+        count={chats.length > shown ? chats.length : undefined}
+        opens={{ onClick: onAll }}
+      >
+        Chats
+      </Heading>
+      {chats.length === 0 ? (
+        <div className={EMPTY_SLOT}>
+          <ChatsCircleIcon className="size-4 shrink-0" />
+          No chats yet
+        </div>
+      ) : (
+        <ChatRows chats={chats.slice(0, shown)} group={group} open={open} />
+      )}
     </div>
   );
 }
@@ -1592,27 +1693,24 @@ function withPlace(
 /** The folders that fill the Files section's rows while fewer files have been opened. */
 const FOLDERS_FIRST = ["Downloads", "Documents", "Desktop"];
 
+/** A row of the Files section under Browse files: a file the person opened, or a folder filling in for files not opened yet. */
+type FilesRow =
+  | {
+      file: ReturnType<typeof useRecentFiles>["files"][number];
+      kind: "file";
+    }
+  | { kind: "folder"; place: Place };
+
 /**
- * Browse files, which opens the home folder and drags as a link to it as
- * the heading does, then the files the person
- * opened, newest first, with the folders people reach for filling the rows
- * the files leave, up to `FILES_SHOWN` rows. The folders are where the system
- * keeps them and only those that exist, as Files lists them, and wait for
- * the files, so they don't show and then give way.
- * Only the folders' names are listed, which macOS asks nothing for.
+ * The files the person opened, newest first, then the folders people reach
+ * for, which fill the rows the files leave. The folders are where the
+ * system keeps them and only those that exist, as Files lists them, and
+ * wait for the files, so they don't show and then give way. Only the
+ * folders' names are listed, which macOS asks nothing for.
  */
-function FilesSection({ open }: { open: OpenAddress }) {
+function useFilesRows(): FilesRow[] {
   const { files, isPending } = useRecentFiles();
   const computer = useQuery(rpcClient.workspace.computer.places.queryOptions());
-  const now = useMinuteClock();
-  const browseHref = folderHref("~");
-  const browse = {
-    ...bookmarkClicks(browseHref, open),
-    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
-      pressShortcut(event, { href: browseHref, title: "Files" });
-    },
-  };
-  const shown = files.slice(0, FILES_SHOWN);
   const known = computer.data?.favorites ?? [];
   const folders = isPending
     ? []
@@ -1621,15 +1719,35 @@ function FilesSection({ open }: { open: OpenAddress }) {
           known.find(
             (place) => place.kind === "folder" && place.name === name,
           ) ?? [],
-      )
-        .slice(0, FILES_SHOWN - shown.length)
-        .map(
-          (place): Place => ({
+      ).map(
+        (place): FilesRow => ({
+          kind: "folder",
+          place: {
             icon: <FolderMark path={place.path} size="large" />,
             name: place.name,
             path: place.path,
-          }),
-        );
+          },
+        }),
+      );
+  return [
+    ...files.map((file): FilesRow => ({ file, kind: "file" })),
+    ...folders,
+  ];
+}
+
+/**
+ * Browse files, which opens the home folder and drags as a link to it as
+ * the heading does, then `rows`.
+ */
+function FilesSection({ open, rows }: { open: OpenAddress; rows: FilesRow[] }) {
+  const now = useMinuteClock();
+  const browseHref = folderHref("~");
+  const browse = {
+    ...bookmarkClicks(browseHref, open),
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      pressShortcut(event, { href: browseHref, title: "Files" });
+    },
+  };
   return (
     <>
       <Heading opens={browse}>Files</Heading>
@@ -1640,16 +1758,108 @@ function FilesSection({ open }: { open: OpenAddress }) {
         <span className="min-w-0 flex-1 truncate">Browse files</span>
         <CaretRightIcon className="size-3 shrink-0 text-muted-foreground" />
       </button>
-      {shown.map((file) => (
-        <RecentFileRow
-          day={shortActivityLabel(new Date(file.openedAt), now)}
-          file={file}
-          key={file.path}
-          open={open}
-        />
-      ))}
-      {folders.map((place) => (
-        <PlaceRow key={place.path} open={open} place={place} takesFiles />
+      {rows.map((row) =>
+        row.kind === "file" ? (
+          <RecentFileRow
+            day={shortActivityLabel(new Date(row.file.openedAt), now)}
+            file={row.file}
+            key={row.file.path}
+            open={open}
+          />
+        ) : (
+          <PlaceRow
+            key={row.place.path}
+            open={open}
+            place={row.place}
+            takesFiles
+          />
+        ),
+      )}
+    </>
+  );
+}
+
+/** The sites the person visits most, as the browser's start page lists them, leaving out bookmarked pages and their own apps' sites. */
+function useFrequentSites() {
+  const bookmarks = useAtomValue(bookmarksStateAtom).bookmarks;
+  const apps = useOwnApps();
+  return useBrowserStartPages(
+    bookmarks.map((bookmark) => bookmark.url),
+    apps.flatMap((app) => app.opensAt ?? []),
+  ).frequent;
+}
+
+/**
+ * Browse the web, which opens the browser's start page as the heading
+ * does, then `sites`: each its host, with the title of the page it opens
+ * muted after it. Each opens and drags as a bookmark of it does, and its
+ * menu takes the site off Frequently visited.
+ */
+function WebSection({
+  open,
+  openScreen,
+  sites,
+}: {
+  open: OpenAddress;
+  openScreen: OpenAddress;
+  sites: ReturnType<typeof useFrequentSites>;
+}) {
+  const browse = {
+    ...bookmarkClicks(BROWSER_HREF, openScreen),
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      pressShortcut(event, { href: BROWSER_HREF, title: "Browser" });
+    },
+  };
+  return (
+    <>
+      <Heading opens={browse}>Web</Heading>
+      <button className={cn(ROW, "font-medium")} {...browse} type="button">
+        <span className="flex size-4 shrink-0 items-center justify-center">
+          <GlobeIcon className="size-4 text-muted-foreground" />
+        </span>
+        <span className="min-w-0 flex-1 truncate">Browse the web</span>
+        <CaretRightIcon className="size-3 shrink-0 text-muted-foreground" />
+      </button>
+      {sites.map((site) => (
+        <PageContextMenu
+          key={site.url}
+          onOpen={(url) => {
+            open(url);
+          }}
+          onRemove={() => {
+            hideFrequentSite(site.url);
+          }}
+          removeLabel="Remove from Frequently visited"
+          url={site.url}
+        >
+          <button
+            className={ROW}
+            {...bookmarkClicks(site.url, open)}
+            onPointerDown={(event) => {
+              pressShortcut(event, {
+                title: site.title || hostOf(site.url),
+                url: site.url,
+              });
+            }}
+            title={`${site.title || hostOf(site.url)}\n${site.url}`}
+            type="button"
+          >
+            <PageFavicon
+              className="size-4"
+              favicon={site.favicon}
+              hasTooltip={false}
+              url={site.url}
+            />
+            <span className="min-w-0 shrink-0 truncate">
+              {hostOf(site.url)}
+            </span>
+            {site.title && (
+              <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+                {site.title}
+              </span>
+            )}
+          </button>
+        </PageContextMenu>
       ))}
     </>
   );
@@ -1744,45 +1954,44 @@ function PlaceRow({
 }
 
 /**
- * The bookmarks bar as a folder, then the bookmarks kept off the bar, the
- * first few, with All bookmarks after them while more are kept. What is held
- * over All bookmarks, or over the heading while there is no such row, is
- * filed at the end of All Bookmarks. With no bookmarks there is no section.
+ * The bookmarks bar as a folder, then the first of the bookmarks kept off
+ * the bar, `shown` rows in all, or a line saying there are none yet. What
+ * is held over the heading is filed at the end of All Bookmarks.
  */
 function BookmarksSection({
   onAll,
   open,
+  shown,
 }: {
   onAll: () => void;
   open: OpenAddress;
+  shown: number;
 }) {
   const state = useAtomValue(bookmarksStateAtom);
   const others = rootItems(state, OTHER_ROOT).length;
-  if (barItems(state).length === 0 && others === 0) return null;
-  const hasMore = others > BOOKMARKS_SHOWN;
-  const heading = <Heading opens={{ onClick: onAll }}>Bookmarks</Heading>;
+  const hasBar = barItems(state).length > 0;
+  const othersShown = shown - (hasBar ? 1 : 0);
   return (
     <>
-      {hasMore ? (
-        heading
+      <AllBookmarksDrop className="not-first:mt-2">
+        {(className) => (
+          <div className={cn("rounded-lg", className)}>
+            <Heading
+              count={others > othersShown ? state.bookmarks.length : undefined}
+              opens={{ onClick: onAll }}
+            >
+              Bookmarks
+            </Heading>
+          </div>
+        )}
+      </AllBookmarksDrop>
+      {hasBar || others > 0 ? (
+        <BookmarkTree open={open} othersShown={othersShown} />
       ) : (
-        <AllBookmarksDrop className="not-first:mt-2">
-          {(className) => (
-            <div className={cn("rounded-lg", className)}>{heading}</div>
-          )}
-        </AllBookmarksDrop>
-      )}
-      <BookmarkTree open={open} othersShown={BOOKMARKS_SHOWN} />
-      {hasMore && (
-        <AllBookmarksDrop>
-          {(className) => (
-            <MoreRow
-              className={className}
-              label="All bookmarks"
-              onClick={onAll}
-            />
-          )}
-        </AllBookmarksDrop>
+        <div className={EMPTY_SLOT}>
+          <BookmarksIcon className="size-4 shrink-0" />
+          No bookmarks yet
+        </div>
       )}
     </>
   );

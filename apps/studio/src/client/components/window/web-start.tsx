@@ -1,4 +1,3 @@
-import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { APPS_HREF } from "@/client/atoms/window";
 import { useOpenAddress } from "@/client/bookmarks/open-address";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
@@ -8,14 +7,13 @@ import {
   noteTypedPage,
   useBrowserStartPages,
 } from "@/client/hooks/use-browser-history";
-import { rpcClient } from "@/client/rpc/client";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { useAtomValue } from "jotai";
 import { type ReactNode } from "react";
-import { toast } from "@/client/lib/toast";
 
 import { AppIcon } from "./app-icon";
 import { hostOf } from "./bookmark-edits";
+import { hideFrequentSite } from "./frequent-sites";
 import { bookmarkClicks, type OpenAddress } from "./bookmark-menu";
 import { useWindow } from "./context";
 import { contentOfAddress, useContentDrag } from "./drag/content-drag";
@@ -55,28 +53,6 @@ export function WebStart({
     apps.flatMap((app) => app.opensAt ?? []),
   );
   const clicksFor = usePageClicks();
-  // Off the row only: the site's pages stay in history and in Recent pages.
-  const setFrequentHidden = (url: string, isHidden: boolean) =>
-    rpcClient.history.setFrequentHidden.call({ isHidden, url });
-  const hideFrequent = (url: string) => {
-    setFrequentHidden(url, true)
-      .then(() => {
-        toast("Removed from Frequently visited", {
-          action: {
-            label: UNDO_LABEL,
-            onClick: () => {
-              void setFrequentHidden(url, false).catch((error: unknown) => {
-                toast.error("Couldn’t put the site back", { cause: error });
-              });
-            },
-          },
-          description: hostOf(url),
-        });
-      })
-      .catch((error: unknown) => {
-        toast.error("Couldn’t remove the site", { cause: error });
-      });
-  };
   // A shortcut is an address the person chose, so opening one counts the
   // way typing it would.
   const openShortcut = (url: string) => {
@@ -107,7 +83,7 @@ export function WebStart({
                   key={page.url}
                   onOpen={openShortcut}
                   onRemove={() => {
-                    hideFrequent(page.url);
+                    hideFrequentSite(page.url);
                   }}
                   removeLabel="Remove from Frequently visited"
                   url={page.url}

@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 /**
  * Whether the window's pages take the pointer. A page runs in a process of
  * its own, which takes a pointer that crosses it, and the release with it,
@@ -111,4 +113,30 @@ export function subscribePagePointer(listener: () => void): () => void {
       layers?.disconnect();
     }
   };
+}
+
+/**
+ * A hold a component takes and lets go of in separate handlers (a drag's
+ * start and end), let go as well when the component unmounts mid-hold,
+ * where the end never comes.
+ */
+export function usePointerHold(hold: PointerHold): {
+  hold: () => void;
+  letGo: () => void;
+} {
+  const [held] = useState(() => {
+    let letGo: (() => void) | undefined;
+    return {
+      hold: () => {
+        letGo?.();
+        letGo = holdPointerFromPages(hold);
+      },
+      letGo: () => {
+        letGo?.();
+        letGo = undefined;
+      },
+    };
+  });
+  useEffect(() => held.letGo, [held]);
+  return held;
 }

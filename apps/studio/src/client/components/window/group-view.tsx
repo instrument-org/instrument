@@ -6,7 +6,7 @@ import {
 } from "@/client/atoms/tab-groups";
 import { type WindowTab } from "@/client/atoms/window";
 import { SCREEN_UP, sideShowingPage } from "@/client/lib/keyboard-place";
-import { holdPointerFromPages } from "@/client/lib/page-pointer";
+import { usePointerHold } from "@/client/lib/page-pointer";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
 import { ResizeHandle } from "@/client/components/resize-handle";
@@ -328,8 +328,8 @@ function GroupSides({
   /** The room `draggedNow` is a share of, once the rails the drag holds shut have gone. */
   const draggedRoom = useRef(0);
   const rowRef = useRef<HTMLDivElement>(null);
-  // Lets the pages take the pointer again once the gutter is let go.
-  const letGutterGo = useRef<() => void>(undefined);
+  // The pages let the pointer pass while the gutter is held.
+  const gutterHold = usePointerHold("tab-held");
   const scrollerRef = useRef<HTMLDivElement>(null);
   const isTwo = layout.sides.length === 2;
   const sidePanel = useSidePanel(group);
@@ -448,8 +448,9 @@ function GroupSides({
     if (!hasGutter) {
       push.current = undefined;
       setSidesResizing(false);
+      gutterHold.letGo();
     }
-  }, [hasGutter, setSidesResizing]);
+  }, [gutterHold, hasGutter, setSidesResizing]);
   /** How much of the row a side at `at` takes of two, the left one taking `left`. */
   const growOf = (at: 0 | 1, left = share) => (at === 0 ? left : 1 - left);
   /** A side's width in two, as it stands once the row settles. */
@@ -902,8 +903,7 @@ function GroupSides({
               }
               push.current = undefined;
               setSidesResizing(false);
-              letGutterGo.current?.();
-              letGutterGo.current = undefined;
+              gutterHold.letGo();
             }}
             onResizeStart={() => {
               const row = rowRef.current;
@@ -927,8 +927,7 @@ function GroupSides({
                   : undefined;
               setSidesResizing(true);
               // The pages under the pointer let it pass while the gutter moves.
-              letGutterGo.current?.();
-              letGutterGo.current = holdPointerFromPages("tab-held");
+              gutterHold.hold();
             }}
             value={gutterAt}
             variant="grip"

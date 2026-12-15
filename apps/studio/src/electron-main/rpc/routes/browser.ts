@@ -586,6 +586,7 @@ const noteKeyWentNowhere = base
 // any text field: logged when no menu item can answer it either, so the press
 // did nothing. Told by the window at most once every 30 seconds.
 // See docs/follow-ups/keys-that-go-nowhere.md.
+let isChordLogOff = false;
 const noteChordLeftAlone = base
   .input(
     z.object({
@@ -603,7 +604,14 @@ const noteChordLeftAlone = base
     const menu = menuAnswerFor(Menu.getApplicationMenu(), input, {
       isMac: process.platform === "darwin",
     });
-    if (menu === "enabled") {
+    if (menu === "enabled" || isChordLogOff) {
+      return;
+    }
+    if (menu === "unread") {
+      isChordLogOff = true;
+      log.error(
+        "shortcut log off: this Electron gives no chord for the menu's role items (getDefaultRoleAccelerator)",
+      );
       return;
     }
     const chord = [

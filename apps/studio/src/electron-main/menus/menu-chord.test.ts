@@ -16,6 +16,7 @@ const item = (fields: {
   enabled: fields.enabled ?? true,
   getDefaultRoleAccelerator: () =>
     fields.role === "copy" ? "CommandOrControl+C" : undefined,
+  role: fields.role ?? null,
   submenu: fields.submenu ? { items: fields.submenu } : null,
   visible: fields.visible ?? true,
 });
@@ -59,5 +60,17 @@ describe("menuAnswerFor", () => {
         isMac: true,
       }),
     ).toBe(answer);
+  });
+
+  it("is unread when a role item's chord can't be read", () => {
+    const copy = {
+      ...item({ role: "copy" }),
+      getDefaultRoleAccelerator: undefined,
+    };
+    expect(
+      menuAnswerFor({ items: [item({ submenu: [copy] })] }, press("j"), {
+        isMac: true,
+      }),
+    ).toBe("unread");
   });
 });

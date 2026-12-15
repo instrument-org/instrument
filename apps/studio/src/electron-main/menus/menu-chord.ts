@@ -7,6 +7,7 @@ export interface MenuItemLike {
   enabled: boolean;
   /** Electron's own, not in its typings: the chord a role item answers without one set. */
   getDefaultRoleAccelerator?: () => string | undefined;
+  role?: string | null;
   submenu?: { items: MenuItemLike[] } | null;
   visible: boolean;
 }
@@ -14,16 +15,27 @@ export interface MenuItemLike {
 /**
  * Whether a menu answers a chord: `enabled` when an item that can run has it,
  * `disabled` when only a dimmed or hidden item does, and `none` when no item
- * has it. A role item (Copy, Hide) answers its role's chord when it sets none.
+ * has it. A role item (Copy, Hide) answers its role's chord when it sets none,
+ * read through an Electron method its typings leave out: `unread` when a role
+ * item without a chord of its own lacks that method, since every Copy and
+ * Undo would then read as answered by nothing.
  */
 export function menuAnswerFor(
   menu: { items: MenuItemLike[] } | null,
   input: Pick<Input, "alt" | "code" | "control" | "key" | "meta" | "shift">,
   { isMac }: { isMac: boolean },
-): "disabled" | "enabled" | "none" {
+): "disabled" | "enabled" | "none" | "unread" {
   let answer: "disabled" | "none" = "none";
+  const found = { isUnread: false };
   const walk = (items: MenuItemLike[], isShown: boolean): boolean =>
     items.some((item) => {
+      if (
+        item.role &&
+        !item.accelerator &&
+        typeof item.getDefaultRoleAccelerator !== "function"
+      ) {
+        found.isUnread = true;
+      }
       const accelerator =
         item.accelerator ?? item.getDefaultRoleAccelerator?.() ?? undefined;
       if (accelerator && matchesAccelerator(input, accelerator, { isMac })) {
@@ -36,5 +48,8 @@ export function menuAnswerFor(
         ? walk(item.submenu.items, isShown && item.visible && item.enabled)
         : false;
     });
-  return menu && walk(menu.items, true) ? "enabled" : answer;
+  if (menu && walk(menu.items, true)) {
+    return "enabled";
+  }
+  return found.isUnread ? "unread" : answer;
 }

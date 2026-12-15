@@ -1,5 +1,6 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
+import { isPrivateChat } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import { versionMatches, workspaceTables } from "../workspace-db";
 import { type LogCursor } from "./record-writer";
@@ -55,6 +56,11 @@ export function ownLogCursor(
   chat: ChatId,
   session: StoreId.Session,
 ): { cursor: LogCursor; name: string } | undefined {
+  // A private chat's logs are no sync engine's to put back, and nothing of
+  // it is kept in the database.
+  if (isPrivateChat(chat)) {
+    return undefined;
+  }
   const row = guarded(() => tables()?.read.get(chat, session));
   if (
     typeof row?.name !== "string" ||
@@ -77,6 +83,9 @@ export function keepOwnLogCursor(
   name: string,
   cursor: LogCursor,
 ): void {
+  if (isPrivateChat(chat)) {
+    return;
+  }
   guarded(() =>
     tables()?.write.run(
       chat,

@@ -46,7 +46,7 @@ async function settleSignIns(
   event: AppEventLine,
   workspaceRef: WorkspaceActorRef,
 ): Promise<void> {
-  for (const chatId of listChatIds()) {
+  for (const chatId of listChatIds({ withPrivate: true })) {
     const cards = (await chatAskStatesOf(chatId)).filter(
       ({ ask, live }) =>
         live &&

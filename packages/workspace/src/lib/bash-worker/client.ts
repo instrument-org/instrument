@@ -46,7 +46,7 @@ import {
   type WireResult,
   WORKER_CONFIG_KEYS,
 } from "./protocol";
-import { chatDir, resolveChat } from "../record-folders";
+import { chatDir, isPrivateChat, resolveChat } from "../record-folders";
 
 /**
  * Starts the worker. The host supplies it because only the host knows where
@@ -214,7 +214,13 @@ export function createRemoteBash(
             config: pick(getWorkspaceConfig(), WORKER_CONFIG_KEYS),
             execOptions,
             id,
-            chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,
+            chat: chatId
+              ? {
+                  dir: chatDir(chatId),
+                  id: chatId,
+                  private: isPrivateChat(chatId),
+                }
+              : undefined,
             path: process.env.PATH,
             projects,
             stream: sink !== undefined,

@@ -378,9 +378,15 @@ export { getBrowserSessionDir } from "./lib/chat-dir-utils";
 export {
   chatDir,
   chatIds,
+  isPrivateChat,
   loadChatIndex,
+  privateChatIds,
+  privateDraftsDirIn,
+  privateChatIdsThisRun,
+  wasPrivateChat,
   withholdChats,
 } from "./lib/record-folders";
+export { deletePrivateChats, sweepPrivateSession } from "./lib/private-chats";
 export { workDir } from "./lib/work-dir";
 export { outputFolderPath } from "./lib/chat/output-folder";
 export {

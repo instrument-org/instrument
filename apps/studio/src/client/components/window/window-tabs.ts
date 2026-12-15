@@ -703,10 +703,7 @@ export function useWindowTabs() {
       {
         openedBy,
         ...ask
-      }: Pick<
-        BesideAsk,
-        "behind" | "chatTab" | "front" | "isOnScreen" | "isShown"
-      > & {
+      }: Pick<BesideAsk, "agent" | "chatTab" | "isOnScreen"> & {
         openedBy: ChatId | undefined;
       },
     ): undefined | { front: boolean; id: string } | { unopened: true } => {

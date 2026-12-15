@@ -481,7 +481,7 @@ export class Window {
           ask:
             action.t === "chatLink"
               ? { chatTab: chat.id, gesture: action.gesture }
-              : { chatTab: chat.id, isShown: action.shown },
+              : { chatTab: chat.id, agent: action.shown ? "show" : "work" },
           id,
           openedAt: 0,
           ...(action.t === "agentOpen" ? { openedBy: CHAT } : {}),
@@ -525,7 +525,7 @@ export class Window {
         }
         const kept = Object.fromEntries(splitTabGroups(this.state));
         const placed = this.run(group, "adoptPageBesideChat", {
-          ask: { chatTab: chat.id, isShown: false },
+          ask: { chatTab: chat.id, agent: "work" },
           id: page.id,
         });
         const after = this.state.tabs.filter((tab) => tab.id === page.id);

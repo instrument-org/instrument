@@ -135,13 +135,13 @@ const ASKS: [
   ],
   ["open in new tab", { gesture: "newTab" }, {}],
   ["⌘-click", { gesture: "background" }, {}],
-  ["agent opens to work", { isShown: false }, { mine: true }],
-  ["agent shows", { isShown: true }, { mine: true }],
-  ["agent shows --behind", { behind: true, isShown: true }, { mine: true }],
-  ["agent shows --front", { front: true, isShown: true }, { mine: true }],
+  ["agent opens to work", { agent: "work" }, { mine: true }],
+  ["agent shows", { agent: "show" }, { mine: true }],
+  ["agent shows --behind", { agent: "behind" }, { mine: true }],
+  ["agent shows --front", { agent: "front" }, { mine: true }],
   [
     "agent shows, group off screen",
-    { isOnScreen: false, isShown: true },
+    { agent: "show", isOnScreen: false },
     { mine: true },
   ],
 ];

@@ -69,8 +69,8 @@ function windowOf(
 }
 
 const PERSON: BesideAsk = { chatTab: "chat", gesture: "click" };
-const AGENT: BesideAsk = { chatTab: "chat", isShown: false };
-const SHOWN: BesideAsk = { chatTab: "chat", isShown: true };
+const AGENT: BesideAsk = { chatTab: "chat", agent: "work" };
+const SHOWN: BesideAsk = { chatTab: "chat", agent: "show" };
 const CMD_CLICK: BesideAsk = { chatTab: "chat", gesture: "background" };
 
 describe("where an agent's open from its chat lands", () => {
@@ -96,7 +96,7 @@ describe("where an agent's open from its chat lands", () => {
     [
       "A: alone, what it shows behind when asked waits behind the chat on its side",
       windowOf([chatTab], "chat"),
-      { ...SHOWN, behind: true },
+      { ...SHOWN, agent: "behind" },
       { after: "chat", front: false, kind: "insert", side: 0 },
     ],
     [
@@ -114,13 +114,13 @@ describe("where an agent's open from its chat lands", () => {
     [
       "A: with a page up over the chat, behind when asked",
       windowOf([chatTab, page("notes")], "notes"),
-      { ...SHOWN, behind: true },
+      { ...SHOWN, agent: "behind" },
       { after: "chat", front: false, kind: "insert", side: 0 },
     ],
     [
       "A: with a page up over the chat, over it when asked",
       windowOf([chatTab, page("notes")], "notes"),
-      { ...SHOWN, front: true },
+      { ...SHOWN, agent: "front" },
       { after: "notes", front: true, kind: "insert", side: 0 },
     ],
     [
@@ -138,19 +138,19 @@ describe("where an agent's open from its chat lands", () => {
     [
       "A: with a page up over the chat, a file handed over opens nowhere",
       windowOf([chatTab, page("notes")], "notes"),
-      { ...SHOWN, isHandedOver: true },
+      { ...SHOWN, agent: "handOver" },
       { kind: "none" },
     ],
     [
       "A: with a page up over the chat of a group not on screen, a file handed over comes up over it",
       windowOf([chatTab, page("notes")], "notes"),
-      { ...SHOWN, isHandedOver: true, isOnScreen: false },
+      { ...SHOWN, agent: "handOver", isOnScreen: false },
       { after: "notes", front: true, kind: "insert", side: 0 },
     ],
     [
       "A: with its own page up over the chat, a file handed over comes up over it",
       windowOf([chatTab, page("mine", undefined, CHAT)], "mine"),
-      { ...SHOWN, isHandedOver: true },
+      { ...SHOWN, agent: "handOver" },
       { after: "mine", front: true, kind: "insert", side: 0 },
     ],
     [
@@ -255,13 +255,13 @@ describe("where an agent's open from its chat lands", () => {
     [
       "B: with the keyboard in the right side, behind when asked",
       windowOf([chatTab, page("a", 1), page("b", 1)], "b", "chat"),
-      { ...SHOWN, behind: true },
+      { ...SHOWN, agent: "behind" },
       { after: "b", front: false, kind: "insert", side: 1 },
     ],
     [
       "B: with the keyboard in the right side, in front when asked",
       windowOf([chatTab, page("a", 1), page("b", 1)], "b", "chat"),
-      { ...SHOWN, front: true },
+      { ...SHOWN, agent: "front" },
       { after: "b", front: true, kind: "insert", side: 1 },
     ],
     [
@@ -279,7 +279,7 @@ describe("where an agent's open from its chat lands", () => {
     [
       "B: a file handed over comes up over the person's tab up there in a group not on screen",
       windowOf([chatTab, page("a", 1)], "chat", "a"),
-      { ...SHOWN, isHandedOver: true, isOnScreen: false },
+      { ...SHOWN, agent: "handOver", isOnScreen: false },
       { after: "a", front: true, kind: "insert", side: 1 },
     ],
     [

@@ -48,6 +48,7 @@ import {
 } from "./open-ask";
 import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import {
+  agentOpenOf,
   type ClickOpens,
   clickPlaceOf,
   comesUpOverWorkedIn,
@@ -1660,11 +1661,9 @@ export function useOpeners({
       }
       const isOnScreen = await isGroupOnScreen(place.group);
       const opened = windowTabs.openAgentScreenBeside(href, {
-        ...(action.behind === true ? { behind: true } : {}),
+        agent: agentOpenOf(action),
         chatTab: place.after,
-        ...(action.front === true ? { front: true } : {}),
         isOnScreen,
-        isShown: action.show,
         openedBy: chat,
       });
       if (opened === undefined) {

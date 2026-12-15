@@ -46,7 +46,7 @@ describe("an agent's page as main places it", () => {
       command: {
         args: [
           {
-            ask: { chatTab: "chat-tab", isOnScreen: true, isShown: false },
+            ask: { chatTab: "chat-tab", isOnScreen: true, agent: "work" },
             id: ID,
             openedAt: 5,
             openedBy: CHAT,
@@ -79,12 +79,7 @@ describe("an agent's page as main places it", () => {
         command: {
           args: [
             {
-              ask: {
-                chatTab: "chat-tab",
-                [flag]: true,
-                isOnScreen: false,
-                isShown: true,
-              },
+              ask: { agent: flag, chatTab: "chat-tab", isOnScreen: false },
             },
           ],
         },

@@ -1,5 +1,6 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { agentChatTabOf } from "@/client/components/window/agent-opens";
+import { agentOpenOf } from "@/client/components/window/beside-chat";
 import {
   groupLayoutOf,
   type WindowTabs,
@@ -65,11 +66,9 @@ export function agentPageOpen(
         args: [
           {
             ask: {
-              ...(action.behind === true ? { behind: true } : {}),
+              agent: agentOpenOf(action),
               chatTab: place.after,
-              ...(action.front === true ? { front: true } : {}),
               isOnScreen: isOnScreen(place.group),
-              isShown: action.show,
             },
             id: made.id,
             openedAt: made.now,
@@ -105,7 +104,7 @@ export function agentPageOpen(
             command: {
               args: [
                 {
-                  ask: { chatTab: place.after, isShown: false },
+                  ask: { agent: "work", chatTab: place.after },
                   id: id.data,
                 },
               ],

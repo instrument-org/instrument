@@ -9,6 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
+import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import {
   WINDOW_SHORTCUTS,
   type WindowShortcutId,
@@ -25,7 +26,8 @@ import { useId } from "react";
  * `label` covers a control the shortcut table has no entry for, so a toolbar
  * does not have to mix this with a bare `title` and end up with two kinds of
  * tooltip in one row. It names the control and shows no chord, because there
- * is none to show. Given with a chord, it names the control in the words the
+ * is none to show, unless `accelerator` gives one the table doesn't have (a
+ * viewer's own key). Given with a chord, it names the control in the words the
  * control has for its state ("Hide the inbox") while the chord stays the
  * table's.
  *
@@ -50,22 +52,25 @@ const TOOLBAR_LOOK: SharedTooltipLook = {
 };
 
 export function ToolbarTooltip({
+  accelerator: ownAccelerator,
   children,
   chord,
   label,
 }: {
+  accelerator?: ShortcutAccelerator | undefined;
   children: React.ReactNode;
   chord?: WindowShortcutId;
   label?: string;
 }) {
   const entry = chord ? WINDOW_SHORTCUTS[chord] : undefined;
   const text = label ?? entry?.label ?? "";
+  const accelerator = entry?.accelerator ?? ownAccelerator;
   const shared = useSharedTooltips();
   const trigger = useSharedTooltipTrigger(shared, useId(), {
     content: (
       <div className="flex items-center gap-2 px-3 py-1.5 whitespace-nowrap">
         {text}
-        {entry ? <ShortcutKeys accelerator={entry.accelerator} /> : null}
+        {accelerator ? <ShortcutKeys accelerator={accelerator} /> : null}
       </div>
     ),
     look: TOOLBAR_LOOK,
@@ -86,7 +91,7 @@ export function ToolbarTooltip({
       </TooltipTrigger>
       <TooltipContent className="flex items-center gap-2" side="bottom">
         {text}
-        {entry ? <ShortcutKeys accelerator={entry.accelerator} /> : null}
+        {accelerator ? <ShortcutKeys accelerator={accelerator} /> : null}
       </TooltipContent>
     </Tooltip>
   );

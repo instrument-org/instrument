@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { PdfOpenError } from "./document-viewers/viewer-error";
 import { ViewerErrorContext } from "./document-viewers/viewer-error";
+import { MakeViewerOfferedContext } from "./extension-viewer";
 import {
   FilePreviewFallback,
   ShownVersionContext,
@@ -98,6 +99,18 @@ describe("FilePreviewFallback", () => {
     expect(screen.getByText(NO_APP)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Open/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save as…" })).toBeNull();
+  });
+
+  it("leaves the no-app line to an offer to make a viewer under the card", () => {
+    control.current = resolved({});
+    renderWithProviders(
+      <MakeViewerOfferedContext value>
+        <FilePreviewFallback file={file} filename="Lantern.px" />
+      </MakeViewerOfferedContext>,
+    );
+
+    expect(screen.getByRole("heading", { name: "Lantern.px" })).toBeTruthy();
+    expect(screen.queryByText(NO_APP)).toBeNull();
   });
 
   it("offers the app the system would use, with the others on its arrow", () => {

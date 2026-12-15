@@ -44,9 +44,10 @@ function ghScript(tokenFile: string) {
 case "$*" in
   "auth token --hostname github.com") cat "${tokenFile}" ;;
   "config get user --host github.com") echo sam ;;
+  "settings") ls "$GH_CONFIG_DIR"; echo "$GH_CONFIG_DIR" > "$GH_CONFIG_DIR/config.yml"; cat "$GH_CONFIG_DIR/config.yml" ;;
   "print") echo "$GH_TOKEN" ;;
   *) if [ "$GH_TOKEN" = "${TOKEN}" ]; then echo "signed in"; else echo "signed out"; fi
-     [ -e "$GH_CONFIG_DIR" ] && echo "config folder is there"; cat "${tokenFile}" 2>/dev/null ;;
+     cat "${tokenFile}" 2>/dev/null ;;
 esac
 exit 0
 `;
@@ -176,6 +177,19 @@ describe.runIf(seatbeltAvailable() || bwrapAvailable())(
 
       expect(await commandStanding(gh)).toMatchObject({ kind: "signed-in" });
       expect((await run("gh pr list")).stdout).toBe("signed in\n");
+    });
+
+    it("has a settings folder of its own to write for each run, gone after it", async () => {
+      await connection(gh);
+      const folders = [await run("gh settings"), await run("gh settings")].map(
+        ({ stdout }) => stdout.trim(),
+      );
+
+      expect(new Set(folders).size).toBe(2);
+      for (const folder of folders) {
+        expect(path.basename(folder)).toMatch(/^gh-config-/);
+        await expect(fs.access(folder)).rejects.toThrow("ENOENT");
+      }
     });
 
     it("leaves a token the command was given in place", async () => {

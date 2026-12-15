@@ -3,7 +3,7 @@ import {
   defineCommand,
   type ExternalCommandResolver,
 } from "just-bash";
-import { open, realpath } from "node:fs/promises";
+import { mkdtemp, open, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import nodePath from "node:path";
 
@@ -188,6 +188,8 @@ export function batchFileLaunch(
 /** How a command whose sign-in the sandbox hides (`commandSignIn`) runs this time. */
 type SignInRun =
   | {
+      /** The folder it has for its settings, for this run alone. */
+      configFolder: string;
       env: Record<string, string>;
       kind: "token";
       program: string;
@@ -231,19 +233,25 @@ async function signInRun(
     return { kind: "keychain", program: program.file, way };
   }
   const token = await readCommandToken(program, way);
-  return token === undefined
-    ? { kind: "without", note: ranWithoutSignIn(signIn, "signed-out") }
-    : {
-        env: {
-          // Its own folder is closed to it, which it fails on rather than
-          // passing over; a folder that is not there reads as a fresh start.
-          [way.configVariable]: nodePath.join(os.tmpdir(), "no-command-config"),
-          [way.tokenVariable]: token,
-        },
-        kind: "token",
-        program: program.path,
-        token,
-      };
+  if (token === undefined) {
+    return { kind: "without", note: ranWithoutSignIn(signIn, "signed-out") };
+  }
+  // Its own folder is closed to it, which it fails on rather than passing
+  // over. One made for each run has no settings another run left.
+  const configFolder = await realpath(
+    await mkdtemp(nodePath.join(os.tmpdir(), `${signIn.command}-config-`)),
+  );
+  return {
+    configFolder,
+    env: {
+      ...way.variables,
+      [way.configVariable]: configFolder,
+      [way.tokenVariable]: token,
+    },
+    kind: "token",
+    program: program.path,
+    token,
+  };
 }
 
 /**
@@ -331,7 +339,10 @@ function createPathProgramCommand(
           ...(batch ? { windowsVerbatimArguments: true } : {}),
           ...(stdin ? { input: stdin } : { stdin: "ignore" as const }),
         },
-        (result) => {
+        async (result) => {
+          if (signedIn?.kind === "token") {
+            await rm(signedIn.configFolder, { force: true, recursive: true });
+          }
           const streams = mapStreams(shimOutput(result, name), (text) => {
             const shown = filterShellOutput(collapseProgress(text));
             return token === undefined
@@ -349,16 +360,25 @@ function createPathProgramCommand(
         },
       );
     const reach = heldNativeReach();
-    return keychain && reach
+    if (reach && keychain) {
+      return withNativeReach(
+        {
+          ...reach,
+          keychainFor: {
+            folders: keychain.way.folders.map((folder) =>
+              nodePath.join(reach.rules.home, folder),
+            ),
+            program: keychain.program,
+          },
+        },
+        run,
+      );
+    }
+    return reach && signedIn?.kind === "token"
       ? withNativeReach(
           {
             ...reach,
-            keychainFor: {
-              folders: keychain.way.folders.map((folder) =>
-                nodePath.join(reach.rules.home, folder),
-              ),
-              program: keychain.program,
-            },
+            readWrite: [...reach.readWrite, signedIn.configFolder],
           },
           run,
         )

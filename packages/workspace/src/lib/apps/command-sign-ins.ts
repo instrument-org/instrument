@@ -51,6 +51,8 @@ export type CommandSignIn = {
         configVariable: string;
         kind: "token";
         tokenVariable: string;
+        /** What a run takes beside the token, for choices its config folder would have made. */
+        variables: Readonly<Record<string, string>>;
       }
     | {
         /** Folders under the home folder it saves a renewed sign-in to, beside the keychain. */
@@ -82,6 +84,9 @@ const COMMAND_SIGN_INS: readonly CommandSignIn[] = [
       configVariable: "GH_CONFIG_DIR",
       kind: "token",
       tokenVariable: "GH_TOKEN",
+      // The person may have turned its usage reports off in the folder the
+      // run does not read.
+      variables: { GH_TELEMETRY: "disabled" },
     },
   },
   {

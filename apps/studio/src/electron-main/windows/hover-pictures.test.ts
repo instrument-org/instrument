@@ -50,7 +50,7 @@ const load = async () => {
   return import("./hover-pictures");
 };
 // Only what the module asks of a contents before the capture, which is mocked.
-const contents = { isDestroyed: () => false } as unknown as WebContents;
+const contents = { id: 1, isDestroyed: () => false } as unknown as WebContents;
 const rect = { height: 400, width: 600, x: 300, y: 10 };
 const a = { key: "group:a", rect, shows: "one" };
 type Pictures = Awaited<ReturnType<typeof load>>;
@@ -184,4 +184,18 @@ describe("hover pictures", () => {
     fs.writeFileSync(path.join(folder, "secret.jpg"), "secret");
     expect(await pictures.hoverPictureBytes("../secret.jpg")).toBeUndefined();
   });
+});
+
+it("takes no picture of a private window's screens", async () => {
+  const pictures = await load();
+  const ids = await import("./app-window-ids");
+  ids.notePrivateAppWindow("private");
+  ids.nameAppWindow(2, "private");
+  const ofPrivate = {
+    id: 2,
+    isDestroyed: () => false,
+  } as unknown as WebContents;
+  const asked = frames.length;
+  await expect(pictures.takeHoverPictures(ofPrivate, [a])).resolves.toBeNull();
+  expect(frames.length).toBe(asked);
 });

@@ -1,5 +1,8 @@
 import { publisher } from "@/electron-main/rpc/publisher";
-import { appWindowIdOf } from "@/electron-main/windows/app-window-ids";
+import {
+  appWindowIdOf,
+  isPrivateAppWindow,
+} from "@/electron-main/windows/app-window-ids";
 import { type TabCommand } from "@/client/components/window/tab-ops";
 import {
   KEPT_STATE_CHANNEL,
@@ -10,15 +13,21 @@ import {
 import { BrowserWindow, ipcMain, type WebContents } from "electron";
 
 import { logger } from "../../lib/electron-logger";
-import { changeWindowKept, keepTabChanges, keptTabsOf } from "./kept-state";
+import {
+  changeWindowKept,
+  isSharedWith,
+  keepTabChanges,
+  keptTabsOf,
+} from "./kept-state";
 import { keptTabIds, makeTabGuest } from "./tab-guests";
 import { outcomeOfAsk, tabMembersIn, TabsAskSchema } from "./tab-service";
 
 /**
  * Applies one ask to the tabs as they are kept now, keeps what it changed
- * and tells the windows: every window what changed in the groups, and the
- * window that asked its own pages' too, with the ask this answers, changes
- * or none. A page tab the ask opened has its guest made, in `host`, once
+ * and tells the windows: every window sharing those groups what changed in
+ * them (the private windows a private window's, the rest the rest's), and
+ * the window that asked its own pages' too, with the ask this answers,
+ * changes or none. A page tab the ask opened has its guest made, in `host`, once
  * the tab is kept. Answers what the change answers.
  */
 function applyTabAsk(
@@ -65,6 +74,7 @@ function applyTabAsk(
     }
   }
   const shared = changes.filter(([file]) => file !== WINDOW_KEPT_FILE);
+  const isPrivate = windowId !== undefined && isPrivateAppWindow(windowId);
   if (shared.length > 0) {
     publisher.publish("window.tab-groups-changed", null);
   }
@@ -77,7 +87,10 @@ function applyTabAsk(
         answers: ask.id,
         changes,
       } satisfies TabsChanged);
-    } else if (shared.length > 0) {
+    } else if (
+      shared.length > 0 &&
+      isSharedWith(window.webContents.id, isPrivate)
+    ) {
       window.webContents.send(KEPT_STATE_CHANNEL.tabsChanged, {
         changes: shared,
       } satisfies TabsChanged);

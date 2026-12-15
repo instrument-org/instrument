@@ -15,6 +15,7 @@ const kept = vi.hoisted(() => ({
   groups: new Map<string, unknown>(),
   listed: [] as string[],
   openWindows: new Set<string>(),
+  privateWindows: new Set<string>(),
 }));
 
 vi.mock("electron", () => ({}));
@@ -30,6 +31,7 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   getWorkspaceFolder: () => kept.dir,
 }));
 vi.mock("@/electron-main/windows/app-window-ids", () => ({
+  isPrivateAppWindow: (id: string) => kept.privateWindows.has(id),
   openAppWindowIds: () => kept.openWindows,
 }));
 vi.mock("@/electron-main/stores/workspace/kept-state", () => ({
@@ -59,6 +61,7 @@ beforeEach(() => {
   kept.groups.clear();
   kept.listed = [];
   kept.openWindows = new Set(["app"]);
+  kept.privateWindows = new Set();
 });
 
 afterEach(() => {
@@ -182,6 +185,20 @@ describe("tab-groups.json", () => {
         },
       ]
     `);
+  });
+
+  it("writes nothing of a private window's, and nothing while only private windows are open", () => {
+    keepGroup("secret", {
+      focused: 0,
+      sides: [{ tabs: [{ href: "/chats/chat_1", id: "a", kind: "screen" }] }],
+    });
+    kept.openWindows = new Set(["private"]);
+    kept.privateWindows = new Set(["private"]);
+    // The launch's write decides before it awaits anything.
+    const mkdir = vi.spyOn(fs.promises, "mkdir");
+    startTabGroupsFile(HERE);
+    expect(mkdir).not.toHaveBeenCalled();
+    mkdir.mockRestore();
   });
 
   it("leaves out a list written more than a month ago, or in a shape this build cannot read", async () => {

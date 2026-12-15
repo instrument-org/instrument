@@ -1,7 +1,10 @@
 import { APICallError, RetryError } from "ai";
 import { describe, expect, it } from "vitest";
 
-import { isNonRetryableGatewayError } from "./gateway-response-body";
+import {
+  isGatewayConnectFailure,
+  isNonRetryableGatewayError,
+} from "./gateway-response-body";
 
 function apiCallError(body: unknown, statusCode = 429) {
   return new APICallError({
@@ -42,5 +45,33 @@ describe("isNonRetryableGatewayError", () => {
     ["anything else", new Error("boom"), false],
   ])("%s", (_name, error, expected) => {
     expect(isNonRetryableGatewayError(error)).toBe(expected);
+  });
+});
+
+describe("isGatewayConnectFailure", () => {
+  const unreachable = new APICallError({
+    message: "fetch failed",
+    requestBodyValues: {},
+    responseBody: JSON.stringify({
+      error: { message: "fetch failed", type: "gateway_error" },
+      type: "error",
+    }),
+    statusCode: 500,
+    url: "http://localhost/ai-gateway/providers/local/chat/completions",
+  });
+
+  it.each([
+    [
+      "an unreachable provider after the SDK's retries ran out",
+      new RetryError({
+        errors: [unreachable, unreachable, unreachable],
+        message: "Failed after 3 attempts.",
+        reason: "maxRetriesExceeded",
+      }),
+      true,
+    ],
+    ["a provider that answered with an error", refusal, false],
+  ])("%s", (_name, error, expected) => {
+    expect(isGatewayConnectFailure(error)).toBe(expected);
   });
 });

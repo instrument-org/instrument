@@ -44,7 +44,7 @@ export const searchWeb: WebSearchClient = async (request) => {
   let release: HostedRelease;
   try {
     release = await hostedLimiter.acquire({
-      key: request.sessionId,
+      key: request.sessionId ?? "",
       signal: request.signal,
     });
   } catch {
@@ -70,7 +70,9 @@ const sendSearch: WebSearchClient = async ({ input, sessionId, signal }) => {
       headers: {
         ...getPlatformApiHeaders(),
         "content-type": "application/json",
-        [CLIENT_SESSION_ID_HEADER]: sessionId,
+        ...(sessionId !== undefined && {
+          [CLIENT_SESSION_ID_HEADER]: sessionId,
+        }),
       },
       method: "POST",
       signal,

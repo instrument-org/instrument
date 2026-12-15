@@ -10,6 +10,7 @@ import {
   rewriteOwnFile,
 } from "../local-records/records-copy";
 import { runningPlace } from "../synced-store/held-stores";
+import { wasPrivateChat } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import { versionMatches, workspaceTables } from "../workspace-db";
 import { tailHash } from "../records/record-writer";
@@ -345,11 +346,15 @@ function totalOf(entry: ActivityEntry): null | number {
  * Records one request: a line in this device's file for the month, and a
  * row in the index. Never throws and never waits on the caller's behalf: a
  * record that cannot be written loses the row rather than slow or break the
- * request it describes.
+ * request it describes. A private chat's requests are kept nowhere, as
+ * nothing is while the person keeps no history.
  */
 export function insertActivity(entry: ActivityEntry): void {
   const { deviceId, mayKeepHistory } = getWorkspaceConfig();
-  if (mayKeepHistory?.() === false) {
+  if (
+    mayKeepHistory?.() === false ||
+    (entry.chatId != null && wasPrivateChat(entry.chatId))
+  ) {
     return;
   }
   const db = openStore();

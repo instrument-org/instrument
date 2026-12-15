@@ -25,6 +25,7 @@ import {
   siteOf,
   taskAskOpens,
   settleIsNews,
+  wasPrivateChat,
   workspaceRouter,
 } from "@instrument-org/workspace/electron";
 import { call, type InferRouterOutputs } from "@orpc/server";
@@ -612,7 +613,35 @@ function latestTurnText(messages: Messages): string | undefined {
   );
 }
 
-function presentNotification({
+function presentNotification(shown: Parameters<typeof showNotice>[0]) {
+  showNotice(
+    shown.chat && wasPrivateChat(shown.chat.id) ? privateNotice(shown) : shown,
+  );
+}
+
+/**
+ * A private chat's notification: that it finished or waits on the person,
+ * and nothing of its title, its reply or its card, which the system keeps
+ * in its notification center after the chat is gone.
+ */
+function privateNotice({
+  chat,
+  onClick,
+  sound,
+}: Parameters<typeof showNotice>[0]): Parameters<typeof showNotice>[0] {
+  return {
+    body:
+      sound === "ask"
+        ? "A private chat is waiting for you."
+        : "A private chat finished.",
+    ...(chat && { chat }),
+    ...(onClick && { onClick }),
+    sound,
+    title: "Private chat",
+  };
+}
+
+function showNotice({
   actions,
   body,
   chat,
@@ -637,8 +666,9 @@ function presentNotification({
       actions: actions.labels.map((text) => ({ text, type: "button" })),
     }),
     body,
-    // The system stacks a chat's notifications together.
-    ...(chat && { groupId: chat.id }),
+    // The system stacks a chat's notifications together, a private chat's
+    // under no id of its own.
+    ...(chat && !wasPrivateChat(chat.id) && { groupId: chat.id }),
     sound: NOTIFICATION_SOUNDS[sound],
     ...(subtitle !== undefined && { subtitle }),
     title,

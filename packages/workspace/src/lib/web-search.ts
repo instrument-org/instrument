@@ -2,7 +2,6 @@ import { type LanguageModelV4Source } from "@ai-sdk/provider";
 import {
   type AIGatewayModel,
   type AIGatewayProviderConfig,
-  CLIENT_SESSION_ID_HEADER,
   getWebSearchModel,
   namesSameModel,
 } from "@instrument-org/ai-gateway";
@@ -23,6 +22,7 @@ import {
   type WebSearchResult,
 } from "../schemas/web-search";
 import { type WorkspaceConfig } from "../types";
+import { sessionIdHeader, sessionNamedOutside } from "./session-id-header";
 import { activityTelemetry, recordActivity } from "./activity/record";
 import { TypedError } from "./errors";
 import { getCurrentDate } from "./get-current-date";
@@ -313,7 +313,10 @@ async function requestPlatformSearch({
   const startedAt = Date.now();
   const response = await workspaceConfig.webSearch({
     input: { query: prompt },
-    sessionId: cacheSessionFor({ chatId, sessionId }),
+    sessionId: sessionNamedOutside(
+      chatId,
+      cacheSessionFor({ chatId, sessionId }),
+    ),
     signal,
   });
   // Our endpoint is reached from the app's main process rather than through
@@ -531,7 +534,7 @@ async function* searchWithProviderModel({
     const textResult = streamText({
       abortSignal: signal,
       // A search runs inside a turn, so it groups with the turn that asked for it.
-      headers: { [CLIENT_SESSION_ID_HEADER]: sessionId },
+      headers: sessionIdHeader(chatId, sessionId),
       instructions: searchSystemPrompt(),
       maxRetries,
       model,

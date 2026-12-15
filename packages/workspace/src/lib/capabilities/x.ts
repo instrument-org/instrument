@@ -1,5 +1,4 @@
 import {
-  CLIENT_SESSION_ID_HEADER,
   getXSearchModel,
   type XSearchOptions,
 } from "@instrument-org/ai-gateway";
@@ -7,6 +6,7 @@ import { APICallError, generateText, Output } from "ai";
 import { dedent } from "radashi";
 import { z } from "zod";
 
+import { sessionIdHeader } from "../session-id-header";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
 import { getWorkspaceServerURL } from "../../logic/server/url";
@@ -429,7 +429,7 @@ async function searchX<Shape>({
   try {
     const result = await generateText({
       abortSignal: signal,
-      headers: { [CLIENT_SESSION_ID_HEADER]: sessionId },
+      headers: sessionIdHeader(chatId, sessionId),
       instructions,
       model,
       // A refusal xAI repeats on every try (no subscription, a spent

@@ -222,6 +222,7 @@ function streamStep({
   const key = sessionKeyOf(options);
   const parentKey = parentKeyOf(options);
   const aside = isAside(options);
+  const keepsTranscript = keepsTranscriptOf(options);
   const { rest, systemPrompt } = splitSystemPrompt(options.prompt);
   const shape: SessionShape = {
     builtInTools: builtInToolsOf(options),
@@ -295,28 +296,32 @@ function streamStep({
             {
               live: persistent === undefined ? undefined : existing,
               parentRecord: () =>
-                persistent === undefined || parentKey === undefined
+                persistent === undefined ||
+                parentKey === undefined ||
+                !keepsTranscript
                   ? Promise.resolve(undefined)
                   : readResumeRecord(configDir, `${parentKey}:${shapeHash}`, {
                       readFor: "fork",
                     }),
               record: () =>
-                besideSlot !== undefined
-                  ? readResumeRecord(configDir, besideSlot, {
-                      readFor: "resume",
-                      // The session's own process stays up: an aside reads
-                      // only the steps its transcript already holds.
-                      settled: () => Promise.resolve(),
-                    })
-                  : persistent === undefined
-                    ? Promise.resolve({ missing: "no process of its own" })
-                    : readResumeRecord(configDir, persistent, {
+                !keepsTranscript
+                  ? Promise.resolve({ missing: "no transcript kept" })
+                  : besideSlot !== undefined
+                    ? readResumeRecord(configDir, besideSlot, {
                         readFor: "resume",
-                        // The slot's own process, when it is the one that
-                        // cannot continue, goes either way: a resume carries
-                        // its transcript on, and a cold start leaves it.
-                        settled: settleTranscript,
-                      }),
+                        // The session's own process stays up: an aside reads
+                        // only the steps its transcript already holds.
+                        settled: () => Promise.resolve(),
+                      })
+                    : persistent === undefined
+                      ? Promise.resolve({ missing: "no process of its own" })
+                      : readResumeRecord(configDir, persistent, {
+                          readFor: "resume",
+                          // The slot's own process, when it is the one that
+                          // cannot continue, goes either way: a resume carries
+                          // its transcript on, and a cold start leaves it.
+                          settled: settleTranscript,
+                        }),
             },
             prompt,
           ),
@@ -358,7 +363,12 @@ function streamStep({
           // finished step.
           existing?.close();
         }
-        const session = startOn(plan, persistent, slot, shape);
+        const session = startOn(plan, {
+          keepsTranscript,
+          persistent,
+          shape,
+          slot,
+        });
         running = session;
         session.beginStep(prompt.keptPrints);
         try {
@@ -487,9 +497,18 @@ function streamStep({
  */
 function startOn(
   plan: StepStart<ClaudeCodeSession>,
-  persistent: string | undefined,
-  slot: string | undefined,
-  shape: SessionShape,
+  {
+    keepsTranscript,
+    persistent,
+    shape,
+    slot,
+  }: {
+    /** Whether its process writes a transcript, which a private chat's never does. */
+    keepsTranscript: boolean;
+    persistent: string | undefined;
+    shape: SessionShape;
+    slot: string | undefined;
+  },
 ) {
   const open = (
     start: TranscriptStart,
@@ -503,16 +522,20 @@ function startOn(
           sessions.delete(created.key);
         }
       },
-      persistent !== undefined
-        ? { claudeSessionId, start }
-        : // An aside's process reads the transcript it starts on and
-          // leaves it as it was.
-          start.kind === "fork"
-          ? { claudeSessionId, start: { ...start, kind: "read" } }
-          : undefined,
+      !keepsTranscript
+        ? undefined
+        : persistent !== undefined
+          ? { claudeSessionId, start }
+          : // An aside's process reads the transcript it starts on and
+            // leaves it as it was.
+            start.kind === "fork"
+            ? { claudeSessionId, start: { ...start, kind: "read" } }
+            : undefined,
     );
     if (persistent !== undefined) {
       sessions.set(created.key, created);
+    }
+    if (persistent !== undefined && keepsTranscript) {
       writers.set(claudeSessionId, created);
       void created.exited.then(() => {
         if (writers.get(claudeSessionId) === created) {
@@ -724,6 +747,19 @@ function sessionKeyOf(options: LanguageModelV4CallOptions) {
   return typeof asked === "string"
     ? asked
     : options.headers?.[CLIENT_SESSION_ID_HEADER];
+}
+
+/**
+ * Whether a session's process writes a Claude Code transcript, which a
+ * resume carries on from: all but `{ "claude-account": { keepsTranscript:
+ * false } }`, a private chat's, whose live process alone holds its steps and
+ * whose next process after it starts cold.
+ */
+function keepsTranscriptOf(options: LanguageModelV4CallOptions) {
+  return (
+    options.providerOptions?.[CLAUDE_ACCOUNT_PROVIDER_ID]?.keepsTranscript !==
+    false
+  );
 }
 
 /**

@@ -129,6 +129,17 @@ function chord(
 const FILE_CHORDS: WindowChord[] = [
   // A new tab group, at the top of the sidebar's list.
   chord("newChat"),
+  chord("search", (window) => {
+    // The chord reaches the menu when a page guest has the keyboard, since
+    // its keys never reach the window's own renderer. The field is the
+    // window's, so the window takes the keyboard back before it is asked for.
+    window.webContents.focus();
+    commandWindow(window, "search");
+  }),
+];
+
+/** The command menu, in View, where VS Code keeps its palette. */
+const COMMAND_MENU_CHORDS: WindowChord[] = [
   chord("commandMenu", (window) => {
     // A chord just passed on to a page that the page left alone comes back
     // here through the menu, and would open the menu it closed.
@@ -140,19 +151,18 @@ const FILE_CHORDS: WindowChord[] = [
     window.webContents.focus();
     commandWindow(window, "commandMenu");
   }),
-  // The renderer opens the picker of the composer on the side with the
-  // keyboard, and the menu grays it where none is.
+];
+
+/** The Chat menu's rows for the composer on the side with the keyboard, grayed where none is. */
+const COMPOSER_CHORDS: WindowChord[] = [
+  // The renderer opens that composer's model picker.
   chord("chooseModel"),
-  // The renderer starts or stops dictation in that composer, grayed
-  // likewise.
+  // The renderer starts or stops dictation in that composer.
   chord("dictate"),
-  chord("search", (window) => {
-    // The chord reaches the menu when a page guest has the keyboard, since
-    // its keys never reach the window's own renderer. The field is the
-    // window's, so the window takes the keyboard back before it is asked for.
-    window.webContents.focus();
-    commandWindow(window, "search");
-  }),
+];
+
+/** Edit's Find submenu, as Safari has it. */
+const FIND_CHORDS: WindowChord[] = [
   // The renderer opens the find of the surface the keyboard is in (a chat,
   // a file, a page), and does nothing when none is on screen.
   chord("findInPage"),
@@ -164,9 +174,10 @@ const FILE_CHORDS: WindowChord[] = [
     window.webContents.focus();
     commandWindow(window, "searchChats");
   }),
-  // The page the person is looking at; nothing when none is.
-  chord("printPage"),
 ];
+
+/** The page the person is looking at; nothing when none is. */
+const PRINT_CHORDS: WindowChord[] = [chord("printPage")];
 
 /**
  * Save Page As… in the menu alone, left out of `WINDOW_CHORDS` as Info is,
@@ -346,11 +357,15 @@ const VIEW_ALIAS_CHORDS = aliasChords("reloadPage", "toggleSidebar");
  * and Chrome.
  */
 const HISTORY_ALIAS_CHORDS = aliasChords("back", "forward");
-const FILE_ALIAS_CHORDS = aliasChords("findNext", "findPrevious");
+const FIND_ALIAS_CHORDS = aliasChords("findNext", "findPrevious");
 
 const WINDOW_CHORDS = [
   ...FILE_CHORDS,
-  ...FILE_ALIAS_CHORDS,
+  ...COMMAND_MENU_CHORDS,
+  ...COMPOSER_CHORDS,
+  ...FIND_CHORDS,
+  ...FIND_ALIAS_CHORDS,
+  ...PRINT_CHORDS,
   ...VIEW_CHORDS,
   ...VIEW_ALIAS_CHORDS,
   ...TAB_CHORDS,
@@ -577,12 +592,36 @@ export function createAppWindowMenu(
   latestWindowActions = windows;
   const fileMenu: MenuItemConstructorOptions = {
     label: "File",
+    // Opening, closing, saving and printing, in the order Safari and Chrome
+    // keep them.
     submenu: [
       ...menuItems(FILE_CHORDS.slice(0, 1), windows),
+      ...menuItems(TAB_CHORDS.slice(0, 1), windows),
+      {
+        ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),
+        ...menuSymbol("macwindow.badge.plus"),
+        click: () => {
+          windows.openNew();
+        },
+      },
+      ...menuItems(FILE_CHORDS.slice(1), windows),
       { type: "separator" },
-      // Save Page As… and Share between Search Chats and Print…, where
-      // Chrome and Safari have them.
-      ...menuItems(FILE_CHORDS.slice(1, -1), windows),
+      ...menuItems(TAB_CHORDS.slice(1, 3), windows),
+      ...menuItems(TAB_ALIAS_CHORDS, windows),
+      {
+        ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.closeWindow),
+        role: "close" as const,
+      },
+      ...menuItems(TAB_CHORDS.slice(3), windows),
+      {
+        click: () => {
+          windows.reopenClosedWindow();
+        },
+        enabled: windows.canReopenClosed,
+        label: "Reopen Closed Window",
+        ...menuSymbol("arrow.uturn.backward.square"),
+      },
+      { type: "separator" },
       ...menuItems(SAVE_PAGE_CHORDS, windows),
       // The system's share menu, which only a Mac has.
       ...(IS_MAC
@@ -600,32 +639,16 @@ export function createAppWindowMenu(
             },
           ]
         : []),
-      ...menuItems(FILE_CHORDS.slice(-1), windows),
-      ...menuItems(FILE_ALIAS_CHORDS, windows),
       ...menuItems(FILE_INFO_CHORDS, windows),
       { type: "separator" },
-      {
-        ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),
-        ...menuSymbol("macwindow.badge.plus"),
-        click: () => {
-          windows.openNew();
-        },
-      },
-      ...menuItems(TAB_CHORDS, windows),
-      ...menuItems(TAB_ALIAS_CHORDS, windows),
-      {
-        click: () => {
-          windows.reopenClosedWindow();
-        },
-        enabled: windows.canReopenClosed,
-        label: "Reopen Closed Window",
-        ...menuSymbol("arrow.uturn.backward.square"),
-      },
-      {
-        ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.closeWindow),
-        role: "close" as const,
-      },
+      ...menuItems(PRINT_CHORDS, windows),
     ],
+  };
+
+  // What the person sends a chat with: the composer's model and dictation.
+  const chatMenu: MenuItemConstructorOptions = {
+    label: "Chat",
+    submenu: [...menuItems(COMPOSER_CHORDS, windows)],
   };
 
   // Chrome's Tab menu: going between the tab group's tabs and taking one out
@@ -716,12 +739,15 @@ export function createAppWindowMenu(
         type: "checkbox" as const,
         ...menuSymbol("book"),
       },
-      ...menuItems(VIEW_CHORDS.slice(2), windows),
-      ...menuItems(VIEW_ALIAS_CHORDS, windows),
-      ...menuItems(SOURCE_CHORDS, windows),
+      { type: "separator" },
+      ...menuItems(COMMAND_MENU_CHORDS, windows),
       { type: "separator" },
       ...menuItems(CHAT_CHORDS, windows),
       ...menuItems(GROUP_SWITCH_CHORDS, windows),
+      { type: "separator" },
+      ...menuItems(VIEW_CHORDS.slice(2), windows),
+      ...menuItems(VIEW_ALIAS_CHORDS, windows),
+      ...menuItems(SOURCE_CHORDS, windows),
       { type: "separator" },
       ...(Array.isArray(shared.submenu)
         ? shared.submenu.filter(
@@ -733,8 +759,21 @@ export function createAppWindowMenu(
 
   return withAppMenu([
     fileMenu,
-    createEditMenu(),
+    createEditMenu([
+      { type: "separator" },
+      {
+        label: "Find",
+        submenu: [
+          ...menuItems(FIND_CHORDS.slice(0, -1), windows),
+          ...menuItems(FIND_ALIAS_CHORDS, windows),
+          { type: "separator" },
+          ...menuItems(FIND_CHORDS.slice(-1), windows),
+        ],
+        ...menuSymbol("magnifyingglass"),
+      },
+    ]),
     viewMenu,
+    chatMenu,
     historyMenu,
     bookmarksMenu,
     tabMenu,

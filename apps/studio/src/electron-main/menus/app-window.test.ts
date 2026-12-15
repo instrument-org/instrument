@@ -1,5 +1,9 @@
 import { CODE_EDITOR_FOCUS_CHANNEL } from "@/shared/constants";
-import { type Input, type WebContents } from "electron";
+import {
+  type Input,
+  type MenuItemConstructorOptions,
+  type WebContents,
+} from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const inFront = vi.hoisted(() => ({
@@ -38,12 +42,21 @@ vi.mock("./other-window", () => ({
 vi.mock("./utils", () => ({
   withAppMenu: (menus: unknown[]) => [{ label: "App" }, ...menus],
   createDevToolsMenu: () => [],
-  createEditMenu: () => ({ label: "Edit" }),
+  createEditMenu: (more: unknown[] = []) => ({ label: "Edit", submenu: more }),
   createHelpMenu: () => ({ label: "Help" }),
   createWindowMenu: () => [],
 }));
 
 const PLATFORM = process.platform;
+
+/** Every row under a menu, a submenu's rows after the row that opens it. */
+function submenuRows(
+  menu: MenuItemConstructorOptions,
+): MenuItemConstructorOptions[] {
+  return Array.isArray(menu.submenu)
+    ? menu.submenu.flatMap((item) => [item, ...submenuRows(item)])
+    : [];
+}
 
 const NO_WINDOW_ACTIONS = {
   canMerge: false,
@@ -255,7 +268,7 @@ describe("the items acting on the tab up", () => {
         ...NO_WINDOW_ACTIONS,
         isAnswered: (id) => isMenuItemAnswered(window, id),
       })
-        .flatMap((menu) => (Array.isArray(menu.submenu) ? menu.submenu : []))
+        .flatMap(submenuRows)
         .filter((item) => item.enabled === false && item.visible !== false)
         .map((item) => item.label)
         // Gray by what the windows offer, not by the tab up.

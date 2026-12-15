@@ -256,10 +256,41 @@ export function createDevToolsMenu({
   ];
 }
 
-export function createEditMenu(): MenuItemConstructorOptions {
+/**
+ * The Edit menu, written out row by row so a menu drawn in the window can
+ * show it too; each row keeps its role, which holds its chord on each system
+ * (Redo is Ctrl+Y on Windows) and does the editing. `more` follows the rows.
+ */
+export function createEditMenu(
+  more: MenuItemConstructorOptions[] = [],
+): MenuItemConstructorOptions {
   return {
     label: "Edit",
     role: "editMenu" as const,
+    submenu: [
+      { role: "undo" as const },
+      { role: "redo" as const },
+      { type: "separator" as const },
+      { role: "cut" as const },
+      { role: "copy" as const },
+      { role: "paste" as const },
+      ...(IS_MAC ? [{ role: "pasteAndMatchStyle" as const }] : []),
+      { role: "delete" as const },
+      { role: "selectAll" as const },
+      ...more,
+      ...(IS_MAC
+        ? [
+            { type: "separator" as const },
+            {
+              label: "Speech",
+              submenu: [
+                { role: "startSpeaking" as const },
+                { role: "stopSpeaking" as const },
+              ],
+            },
+          ]
+        : []),
+    ],
   };
 }
 

@@ -14,8 +14,13 @@ import {
   notePageDownload,
 } from "@instrument-org/workspace/electron";
 
-import { type DownloadOrigin, trackDownload } from "./download-list";
+import {
+  type DownloadOrigin,
+  notePrivateDownload,
+  trackDownload,
+} from "./download-list";
 import { resumeWhenDropped } from "./download-resume";
+import { isPrivateSession } from "./private-browsing";
 import { markFromInternet } from "../lib/download-mark";
 import { type GuestRegistry, guests } from "./guest-registry";
 import { isAllowedLocalDownload } from "./local-file-policy";
@@ -301,6 +306,9 @@ export function routeGuestDownloads(
     // shows that way, and so does a page gone by the time it starts.
     const named: WebContents | null = page;
     logDownload(item);
+    if (isPrivateSession(session)) {
+      notePrivateDownload(item);
+    }
     resumeWhenDropped(item, {
       clearTimer: clearTimeout,
       isOnline,

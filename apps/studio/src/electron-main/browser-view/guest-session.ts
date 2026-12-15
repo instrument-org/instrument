@@ -3,17 +3,27 @@ import { BrowserWindow, session, type Session } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 
+import {
+  onPrivateSessionEnd,
+  onPrivateSessionStart,
+  privatePartition,
+} from "../lib/private-session";
 import { applySpellCheckerLanguages } from "../lib/spellcheck-languages";
 import { applyStandardUserAgent } from "../lib/user-agent";
 import {
   blockedRequestResponse,
   cspResponse,
   enableContentBlocking,
+  pageSiteOf,
 } from "./content-blocking";
+import { forgetPrivateDownloads } from "./download-list";
 import { routeGuestDownloads } from "./downloads";
 import { keepSessionCookies } from "./session-cookies";
 import { lastWindowInputAt, mayOpenInAnotherApp } from "./external-app-links";
-import { askToOpenInAnotherApp } from "./external-app-prompt";
+import {
+  askToOpenInAnotherApp,
+  forgetPrivateAppLinks,
+} from "./external-app-prompt";
 import {
   enableBrowserExtensions,
   listenForExtensionCommands,
@@ -28,6 +38,7 @@ import { guests } from "./guest-registry";
 import { noteHumanCheckResponse } from "./human-check";
 import { log } from "./log";
 import {
+  forgetPrivateSiteCapture,
   grantedTo,
   handleMediaRequest,
   letAskToShareScreen,
@@ -45,6 +56,13 @@ import { listenForPageSize } from "./page-size";
 import { refusePasskeys } from "./passkey-policy";
 import { withCallStacksOn } from "./page-stack";
 import {
+  isPrivateSession,
+  isThirdPartyRequest,
+  notePrivateSession,
+  noteProfileSession,
+  withoutHeader,
+} from "./private-browsing";
+import {
   confineLocalPagesToTheirFolder,
   refuseLocalFilesIn,
 } from "./local-file-policy";
@@ -60,14 +78,13 @@ let configured: null | {
 } = null;
 
 /**
- * The workspace's browser session, which every task guest and every window a
- * guest's page opens runs in, set up the first time it is asked for and
- * handed back as it is after that. Everything the session does for a page is
- * registered here, once: the guest registry that tells its contents apart,
- * the permission policy, the user agent, the local-file rule and ad blocking
- * (one request listener between them), ad blocking's CSP filters, the
- * passkey refusal and the note of a human check a response asks for (one
- * headers listener between them), and downloads.
+ * The workspace's browser session, which every guest of a normal window and
+ * every window such a guest's page opens runs in, set up the first time it
+ * is asked for and handed back as it is after that. What every browser
+ * session does for a page is set up by `configureBrowserSession`; this one
+ * adds what only the workspace's profile keeps: its session cookies across
+ * launches, the spelling languages, the extensions, and an early contact
+ * with the search engine.
  *
  * A process opens one workspace, so it has one browser profile; a second
  * folder asked for would be a second profile, which nothing here expects.
@@ -95,11 +112,107 @@ export function configureGuestSession(profileDir: string): Session {
     dir: profileDir,
     session: guestSession,
   };
+  noteProfileSession(guestSession);
+  configureBrowserSession(guestSession, { isPrivate: false });
+  applySpellCheckerLanguages(guestSession);
+  enableBrowserExtensions(guestSession, extensionsDirOf(profileDir));
+  const preferences = getWorkspacePreferences();
+  if (preferences.get("searchEngine") === "google") {
+    void contactGoogle(guestSession);
+  }
+  preferences.onDidChange("searchEngine", (engine) => {
+    if (engine === "google") {
+      void contactGoogle(guestSession);
+    }
+  });
+  return guestSession;
+}
 
+/**
+ * The private session's browser session, which every guest of a private
+ * window and every window such a guest's page opens runs in: in memory, set
+ * up as the private session starts, and starting one if none is under way
+ * (`lib/private-session.ts`).
+ */
+export function privateGuestSession(): Session {
+  const browserSession = session.fromPartition(privatePartition());
+  configurePrivateSession(browserSession);
+  return browserSession;
+}
+
+/**
+ * The session a guest runs in: the private session's for a private window's
+ * page, the workspace's profile otherwise.
+ */
+export function guestSessionFor({
+  isPrivate,
+  profileDir,
+}: {
+  isPrivate: boolean;
+  profileDir: string;
+}): Session {
+  return isPrivate ? privateGuestSession() : configureGuestSession(profileDir);
+}
+
+/**
+ * Sets up a private session's browser session once. Never its spelling
+ * languages or download folder, which Electron writes to the `Preferences`
+ * file it shares with the default session; no session cookies kept, and no
+ * extensions, which Electron refuses in a session in memory.
+ */
+function configurePrivateSession(browserSession: Session) {
+  if (isPrivateSession(browserSession)) {
+    return;
+  }
+  notePrivateSession(browserSession);
+  configureBrowserSession(browserSession, { isPrivate: true });
+  if (getWorkspacePreferences().get("searchEngine") === "google") {
+    void contactGoogle(browserSession);
+  }
+}
+
+// A private session's browser starts with no cookies and a new id for each
+// camera and microphone: clearing its cookies first resets the salt pages
+// read device ids through. Its end cancels its downloads still running,
+// forgets what its pages were told about sites, and clears everything the
+// session kept, since Electron frees a session in memory only at quit.
+onPrivateSessionStart(async (partition) => {
+  const browserSession = session.fromPartition(partition);
+  configurePrivateSession(browserSession);
+  await browserSession.clearStorageData({ storages: ["cookies"] });
+});
+onPrivateSessionEnd(async (partition) => {
+  forgetPrivateDownloads();
+  forgetPrivateSiteCapture();
+  forgetPrivateAppLinks();
+  const browserSession = session.fromPartition(partition);
+  await Promise.all([
+    browserSession.clearStorageData(),
+    browserSession.clearCache(),
+  ]);
+});
+
+let isProcessListening = false;
+
+/**
+ * Registers what a browser session does for a page, once per session: the
+ * guest registry that tells its contents apart, the permission policy, the
+ * user agent, the local-file rule and ad blocking (one request listener
+ * between them), ad blocking's CSP filters, the passkey refusal and the note
+ * of a human check a response asks for (one headers listener between them),
+ * screen sharing and downloads. A private session also goes without
+ * third-party cookies, in the same listeners. What the process hears from
+ * every page's preload is registered with the first session.
+ */
+function configureBrowserSession(
+  guestSession: Session,
+  { isPrivate }: { isPrivate: boolean },
+) {
   // Before any contents exists in the session, so each one has a record from
   // its first navigation on. Every window in the session but a tab's guest is
   // one a guest's page opened: it keeps the open policy for the windows it
-  // opens in turn, and never shows a file.
+  // opens in turn, and never shows a file. A private page is none of the
+  // extensions'.
   guests.watchSession(
     guestSession,
     (contents) => (contents.getType() === "webview" ? "webview" : "popup"),
@@ -108,10 +221,12 @@ export function configureGuestSession(profileDir: string): Session {
       watchPageMedia(record);
       watchBusyPage(record);
       dropScreenSharesOnLeave(record.contents);
-      record.contents.on("did-create-window", (window) => {
-        registerExtensionWindow(window);
-      });
-      listenForExtensionCommands(record.contents);
+      if (!isPrivate) {
+        record.contents.on("did-create-window", (window) => {
+          registerExtensionWindow(window);
+        });
+        listenForExtensionCommands(record.contents);
+      }
       if (record.role === "popup") {
         refuseLocalFilesIn(record.contents);
         // A page's popup becomes a tab as it is made (`adoptPopup` in
@@ -263,14 +378,31 @@ export function configureGuestSession(profileDir: string): Session {
         !!wc &&
         grantedTo(wc, originOf(requestingOrigin))),
   );
+  // A request to another site than its tab's page's goes without cookies
+  // in a private session, both ways.
+  const isThirdParty = (details: {
+    resourceType: string;
+    url: string;
+    webContentsId?: number;
+  }) =>
+    isPrivate &&
+    isThirdPartyRequest({
+      pageSite:
+        details.webContentsId === undefined
+          ? undefined
+          : pageSiteOf(details.webContentsId),
+      resourceType: details.resourceType,
+      url: details.url,
+    });
   // The identity of stock Chrome for this engine on every page but the origins
   // `identity-exceptions.ts` lists, decided per top-level page and the same in
   // its requests and in the page (`page-identity.ts`).
   applyStandardUserAgent(guestSession, {
     identityOf: (details) => pageIdentities.requestIdentity(details),
     originOf: resentFormOrigin,
+    otherRequestHeaders: (details, headers) =>
+      isThirdParty(details) ? withoutHeader(headers, "Cookie") : headers,
   });
-  applySpellCheckerLanguages(guestSession);
   confineLocalPagesToTheirFolder(guestSession, (details) => {
     noteMainFrameRequest(details);
     return blockedRequestResponse(details);
@@ -278,26 +410,28 @@ export function configureGuestSession(profileDir: string): Session {
   enableContentBlocking(guestSession, (id) => guests.isAdBlockExempt(id));
   refusePasskeys(guestSession, (details) => {
     noteHumanCheckResponse(details);
-    return withCallStacksOn(details, cspResponse(details));
+    const response = withCallStacksOn(details, cspResponse(details));
+    if (!isThirdParty(details)) {
+      return response;
+    }
+    return {
+      ...response,
+      responseHeaders: withoutHeader(
+        response.responseHeaders ?? details.responseHeaders ?? {},
+        "Set-Cookie",
+      ),
+    };
   });
   shareScreensFrom(guestSession);
   routeGuestDownloads(guestSession, guests, { askHeld: askSaveWhileHeld });
-  enableBrowserExtensions(guestSession, extensionsDirOf(profileDir));
-  listenForPageCapture();
-  listenForPageEdits();
-  listenForUnusedPageChords();
-  listenForPictureInPicture();
-  listenForPageSize();
-  const preferences = getWorkspacePreferences();
-  if (preferences.get("searchEngine") === "google") {
-    void contactGoogle(guestSession);
+  if (!isProcessListening) {
+    isProcessListening = true;
+    listenForPageCapture();
+    listenForPageEdits();
+    listenForUnusedPageChords();
+    listenForPictureInPicture();
+    listenForPageSize();
   }
-  preferences.onDidChange("searchEngine", (engine) => {
-    if (engine === "google") {
-      void contactGoogle(guestSession);
-    }
-  });
-  return guestSession;
 }
 
 /** The longest launch waits for the kept session cookies before pages load without them. */

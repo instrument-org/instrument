@@ -7,6 +7,7 @@ import {
 import {
   cancelDownload,
   clearDownloads,
+  isPrivateDownload,
   listDownloads,
   pauseDownload,
   removeDownload,
@@ -16,7 +17,11 @@ import {
 import { retryDownloadFrom } from "@/electron-main/browser-view/downloads";
 import { passCommandMenuChordToPage } from "@/electron-main/menus/app-window";
 import { menuAnswerFor } from "@/electron-main/menus/menu-chord";
-import { configureGuestSession } from "@/electron-main/browser-view/guest-session";
+import {
+  configureGuestSession,
+  guestSessionFor,
+} from "@/electron-main/browser-view/guest-session";
+import { isPrivateWindowContents } from "@/electron-main/browser-view/private-browsing";
 import {
   certificateExceptions,
   getBrowserViewManager,
@@ -323,11 +328,13 @@ const live = {
       read: () => certificateExceptions.hosts(),
     });
   }),
-  // The download list, newest first, sent again whenever it changes.
-  downloads: base.handler(async function* ({ signal }) {
+  // The download list, newest first, sent again whenever it changes: a
+  // private window's own, or every other.
+  downloads: base.handler(async function* ({ context, signal }) {
+    const isPrivate = isPrivateWindowContents(context.webContentsId);
     yield* liveRead({
       changes: [publisher.subscribe("browser.downloads-changed", { signal })],
-      read: listDownloads,
+      read: () => listDownloads({ isPrivate }),
     });
   }),
   // The dialogs tabs' pages are waiting on, oldest first.
@@ -675,7 +682,11 @@ const setEmulatedDevice = base
 const rememberPageIcon = base
   .input(z.object({ iconUrls: z.array(z.string()), pageUrl: z.string() }))
   .output(z.object({ stored: z.boolean() }))
-  .handler(async ({ input }) => {
+  .handler(async ({ context, input }) => {
+    // A private window's pages leave no icon on disk.
+    if (isPrivateWindowContents(context.webContentsId)) {
+      return { stored: false };
+    }
     const deps = siteIconDeps();
     const [site, page] = await Promise.all([
       keepPageIcon(
@@ -718,11 +729,16 @@ const thumbnails = {
     .handler(async ({ input }) => {
       await forgetPageThumbnails(input.keys);
     }),
-  /** Every picture but those of the tabs the window holds, at startup. */
+  /**
+   * Every picture but those of the tabs the window holds, at startup. A
+   * private window holds none of the tabs pictures are kept for.
+   */
   keepOnly: base
     .input(z.object({ keys: z.array(z.string()) }))
-    .handler(async ({ input }) => {
-      await keepOnlyPageThumbnails(input.keys);
+    .handler(async ({ context, input }) => {
+      if (!isPrivateWindowContents(context.webContentsId)) {
+        await keepOnlyPageThumbnails(input.keys);
+      }
     }),
 };
 
@@ -743,11 +759,14 @@ const downloads = {
   resume: base.input(z.object({ id: z.string() })).handler(({ input }) => {
     resumeDownload(input.id);
   }),
-  /** Downloads a stopped or failed one again, in the in-app browser's session. */
+  /** Downloads a stopped or failed one again, in the browser session it came from. */
   retry: base.input(z.object({ id: z.string() })).handler(({ input }) => {
     retryDownload(input.id, (url, from) =>
       retryDownloadFrom(
-        configureGuestSession(getBrowserSessionDir()),
+        guestSessionFor({
+          isPrivate: isPrivateDownload(input.id),
+          profileDir: getBrowserSessionDir(),
+        }),
         url,
         from,
       ),
@@ -1066,14 +1085,17 @@ const pageMarks = base.handler(() => ({
 /**
  * What the search engine would finish words typed into the address field as.
  * From here rather than the renderer, whose page policy keeps every request
- * at home.
+ * at home. A private window's words go nowhere until they are searched.
  */
 const searchSuggestions = base
   .input(z.object({ query: z.string().min(1).max(200) }))
   .output(SearchSuggestionsSchema)
-  .handler(({ input, signal }) => {
+  .handler(({ context, input, signal }) => {
     const preferences = getWorkspacePreferences();
-    if (!preferences.get("suggestSearches")) {
+    if (
+      !preferences.get("suggestSearches") ||
+      isPrivateWindowContents(context.webContentsId)
+    ) {
       return { searches: [], sites: [] };
     }
     return suggestSearches(configureGuestSession(getBrowserSessionDir()), {

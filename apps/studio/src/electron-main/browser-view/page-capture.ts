@@ -28,6 +28,7 @@ import {
 import { guests } from "./guest-registry";
 import { log } from "./log";
 import { mediaDecision } from "./media-capture-policy";
+import { isPrivateContents } from "./private-browsing";
 
 type MediaType = "audio" | "video";
 
@@ -223,9 +224,61 @@ export function originOf(url: string | undefined): string {
   return origin === "null" ? "" : origin;
 }
 
-/** What the person told the browser about a site. */
-function siteOf(origin: string): SiteCapture {
-  return getSiteCaptureStore().get("sites")[origin] ?? {};
+/**
+ * What the person told a private window's pages about each site, kept for
+ * the private session alone and never written back.
+ */
+const privateSites = new Map<string, SiteCapture>();
+
+/**
+ * What the person told the browser about a site, as the page in `contents`
+ * reads it: in a private window, a block set in normal browsing carries in,
+ * an allow becomes an ask again, and what was told in private comes first
+ * (`privateSiteCapture`).
+ */
+function siteOf(origin: string, contents: null | WebContents): SiteCapture {
+  const site = getSiteCaptureStore().get("sites")[origin] ?? {};
+  return isPrivateContents(contents)
+    ? privateSiteCapture(site, privateSites.get(origin))
+    : site;
+}
+
+/**
+ * A site as a private window reads it, from what normal browsing keeps for
+ * it and what was told in private: Chromium's Incognito inherits a block
+ * and never an allow. The devices picked in normal browsing stay there.
+ */
+export function privateSiteCapture(
+  site: SiteCapture,
+  toldInPrivate: SiteCapture | undefined,
+): SiteCapture {
+  return {
+    ...(site.audio === "block" ? { audio: "block" } : {}),
+    ...(site.video === "block" ? { video: "block" } : {}),
+    ...toldInPrivate,
+  };
+}
+
+/** Keeps what the person told the page in `contents` about a site where its window keeps it. */
+function keepSite(contents: WebContents, origin: string, site: SiteCapture) {
+  if (isPrivateContents(contents)) {
+    privateSites.set(origin, site);
+    return;
+  }
+  const store = getSiteCaptureStore();
+  store.set("sites", { ...store.get("sites"), [origin]: site });
+}
+
+/** What the person told the page in `contents` about a site, where its window keeps it. */
+function toldOf(contents: WebContents, origin: string): SiteCapture {
+  return isPrivateContents(contents)
+    ? (privateSites.get(origin) ?? {})
+    : (getSiteCaptureStore().get("sites")[origin] ?? {});
+}
+
+/** Forgets what private windows' pages were told, as the private session ends. */
+export function forgetPrivateSiteCapture() {
+  privateSites.clear();
 }
 
 function settingOf(site: SiteCapture, type: MediaType): SiteCaptureSetting {
@@ -240,7 +293,7 @@ export function grantedTo(contents: WebContents, origin: string): boolean {
   if (pages.get(contents.id)?.granted === origin) {
     return true;
   }
-  const site = siteOf(origin);
+  const site = siteOf(origin, contents);
   return site.audio === "allow" || site.video === "allow";
 }
 
@@ -251,7 +304,7 @@ export function grantedTo(contents: WebContents, origin: string): boolean {
  * arrives. A frame on another origin is not told the devices' names.
  */
 function sendDevices(contents: WebContents, origin: string) {
-  const site = siteOf(origin);
+  const site = siteOf(origin, contents);
   sendToFrames(
     contents,
     PAGE_CAPTURE_DEVICES_CHANNEL,
@@ -332,7 +385,7 @@ export function handleMediaRequest(
   const frameTypes = details.isMainFrame === true ? [] : types;
   const record = guests.get(contents.id);
   const host = contents.hostWebContents;
-  const site = siteOf(origin);
+  const site = siteOf(origin, contents);
   const asked = {
     grantedBefore: !!origin && pages.get(contents.id)?.granted === origin,
     record,
@@ -417,9 +470,7 @@ export function answerAsk(
   const types = [...ask.types];
   log.info(`media answer=${answer} guest=${contents.id}`);
   if (answer !== "dismiss") {
-    const store = getSiteCaptureStore();
-    const sites = store.get("sites");
-    const site: SiteCapture = { ...sites[ask.origin] };
+    const site: SiteCapture = { ...toldOf(contents, ask.origin) };
     for (const type of types) {
       if (answer === "always") {
         site[type] = "allow";
@@ -431,7 +482,7 @@ export function answerAsk(
         site[type === "audio" ? "audioDevice" : "videoDevice"] = device;
       }
     }
-    store.set("sites", { ...sites, [ask.origin]: site });
+    keepSite(contents, ask.origin, site);
   }
   if (answer === "dismiss" || answer === "never") {
     if (answer === "never") {
@@ -462,15 +513,13 @@ export function setSiteCapture(
   if (!contents || !origin) {
     return;
   }
-  const store = getSiteCaptureStore();
-  const sites = store.get("sites");
-  const site: SiteCapture = { ...sites[origin] };
+  const site: SiteCapture = { ...toldOf(contents, origin) };
   if (setting === "ask") {
     delete site[type];
   } else {
     site[type] = setting;
   }
-  store.set("sites", { ...sites, [origin]: site });
+  keepSite(contents, origin, site);
   if (setting === "block" && stateOf(contents).granted === origin) {
     stateOf(contents).granted = "";
   }
@@ -529,7 +578,7 @@ export function listCaptures(): GuestCapture[] {
     const contents = allWebContents.fromId(id);
     const url = contents?.getURL() ?? "";
     const origin = originOf(url);
-    const site = siteOf(origin);
+    const site = siteOf(origin, contents ?? null);
     return [
       {
         ask: state.ask ? devicesOf(state.ask.types) : null,

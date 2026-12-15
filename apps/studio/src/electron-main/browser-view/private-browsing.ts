@@ -66,7 +66,7 @@ export function isPrivateWindowContents(webContentsId: number): boolean {
  * registrable domain, or its host where it has none (an IP address,
  * `localhost`), and "" for an address with no host (`about:blank`, a file).
  */
-export function cookieSiteOf(url: string): string {
+function cookieSiteOf(url: string): string {
   const { domain, hostname } = parse(url);
   return domain ?? hostname ?? "";
 }

@@ -8,6 +8,7 @@ import { shakeInPlace } from "@/client/components/ui/dialog-dismiss";
 import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useTargetsAgentActivity } from "@/client/hooks/use-target-agent-activity";
 import { captureException } from "@/client/lib/capture-exception";
+import { useScreenTheme } from "@/client/lib/favicon-url";
 import { isPopupTarget } from "@/client/lib/popup-pool";
 import { cn } from "@/client/lib/utils";
 import { type RPCInput, rpcClient } from "@/client/rpc/client";
@@ -190,6 +191,8 @@ function UsingOverlay({
   // as this one is, until its X is pressed: a view over the popup takes every
   // press, so a dismissed chip takes its glow with it there.
   const popupDismiss = useEffectEvent(dismiss);
+  // Its colors are read from this one's, so a theme switch lays it again.
+  const theme = useScreenTheme();
   useEffect(() => {
     if (
       isDismissed ||
@@ -216,7 +219,7 @@ function UsingOverlay({
     return () => {
       controller.abort();
     };
-  }, [isDismissed, target]);
+  }, [isDismissed, target, theme]);
 
   return (
     <div

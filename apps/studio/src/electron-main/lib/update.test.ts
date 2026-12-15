@@ -1,3 +1,4 @@
+import { DEB_UPDATE_INSTALLER } from "@instrument-org/shared";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -329,6 +330,29 @@ describe("installing a staged Linux update", () => {
     expect(script).toContain(artifact.file);
     expect(app.quit).toHaveBeenCalledOnce();
     expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
+  // pkexec matches the package's polkit action by the program it runs, so the
+  // installer has to be that program for the prompt to say what it is for.
+  it("runs the package's own installer as root when it ships one", () => {
+    const artifact = stagedArtifact("Instrument_2.0.0_amd64.deb", "deb");
+    const staged = stageOnLinux("deb\n", artifact);
+    const installer = path.join(
+      process.resourcesPath,
+      DEB_UPDATE_INSTALLER.file,
+    );
+    fs.writeFileSync(installer, "");
+
+    staged.install();
+
+    const script = fs.readFileSync(
+      String(spawn.mock.calls[0]?.[1]?.[0]),
+      "utf8",
+    );
+    expect(script).toContain(
+      `pkexec --disable-internal-agent '${installer}' '${artifact.file}'`,
+    );
+    expect(script).not.toContain("sh -c");
   });
 
   it("refuses a Debian package replaced since it was downloaded, and removes it", () => {

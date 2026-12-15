@@ -10,6 +10,7 @@ import {
   APP_NAME_SLUG,
   APP_FLAVOR,
   APP_UPDATER_CACHE_DIR_NAME,
+  DEB_UPDATE_INSTALLER,
   MAC_UPDATE_FEED_URL,
   RELEASES_BUCKET_URL,
   VELOPACK_FEED_URL,
@@ -776,10 +777,20 @@ function startDetachedInstall(installerPath: string) {
   const relaunch = [process.execPath, ...process.argv.slice(1)]
     .map(quoteForShell)
     .join(" ");
-  // `dpkg -i` can stop short of configuring the package. Chaining the repair
-  // into the same shell is what lets a partial transaction finish, rather than
-  // depending on a catch in a process that may be gone by then.
-  const install = `dpkg -i ${quoteForShell(installerPath)} || apt-get install -f -y`;
+  // What runs as root. The package's own installer, where it ships one, is
+  // what its polkit action names, so the password prompt says it installs an
+  // update rather than showing this command line. A package from before it
+  // runs the same commands through `sh`: `dpkg -i` can stop short of
+  // configuring the package, and chaining the repair into the same shell is
+  // what lets a partial transaction finish, rather than depending on a catch
+  // in a process that may be gone by then.
+  const packageInstaller = path.join(
+    process.resourcesPath,
+    DEB_UPDATE_INSTALLER.file,
+  );
+  const install = fs.existsSync(packageInstaller)
+    ? `${quoteForShell(packageInstaller)} ${quoteForShell(installerPath)}`
+    : `sh -c ${quoteForShell(`dpkg -i ${quoteForShell(installerPath)} || apt-get install -f -y`)}`;
   const processName = path.basename(process.execPath);
 
   const logPath = getInstallLogPath();
@@ -801,9 +812,9 @@ echo "waiting for pid ${process.pid} to exit"
 while kill -0 ${process.pid} 2>/dev/null; do sleep 0.1; done
 
 if command -v pkexec >/dev/null 2>&1; then
-  pkexec --disable-internal-agent sh -c ${quoteForShell(install)}
+  pkexec --disable-internal-agent ${install}
 else
-  sudo -n sh -c ${quoteForShell(install)}
+  sudo -n ${install}
 fi
 status=$?
 echo "install exited $status"

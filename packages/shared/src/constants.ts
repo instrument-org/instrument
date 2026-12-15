@@ -104,6 +104,15 @@ export const APP_BUNDLE_ID =
     ? `com.oldhabit.instrument.preview.${APP_FLAVOR.name}`
     : "com.oldhabit.instrument";
 /**
+ * The Debian package's update installer: a script in the app's resources that
+ * pkexec runs as root to install a downloaded update, and the polkit action
+ * whose message the password prompt shows for it.
+ */
+export const DEB_UPDATE_INSTALLER = {
+  action: `${APP_BUNDLE_ID}.install-update`,
+  file: "install-update",
+};
+/**
  * What Windows knows the app by: the AppUserModelID the app gives itself and
  * its shortcuts carry, which toasts are matched by, and electron-builder's
  * `appId` there, which the NSIS installer keys its uninstall entry on. It

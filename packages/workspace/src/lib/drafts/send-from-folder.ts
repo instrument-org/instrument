@@ -43,17 +43,22 @@ export interface SentFromDraft {
  * leaving what another draft in a folder they share still names.
  */
 export async function withDraftFolder({
+  draftsDir,
   files,
   folders,
   fromDraft,
   rootDir,
 }: Partial<Sending> & {
+  /** The drafts folder, where it is not the workspace's own: a private chat's. */
+  draftsDir?: string;
   fromDraft: string | undefined;
   rootDir: string;
 }): Promise<Sending & { sent: SentFromDraft }> {
   const sent: SentFromDraft = { files: [], folders: [] };
   const entry =
-    fromDraft === undefined ? undefined : await findDraft(rootDir, fromDraft);
+    fromDraft === undefined
+      ? undefined
+      : await findDraft(rootDir, fromDraft, draftsDir);
   if (entry === undefined) {
     return { files: files ?? [], folders: folders ?? [], sent };
   }

@@ -38,6 +38,7 @@ export {
   namedByOtherDrafts,
   ownsDraftFolder,
   readDrafts,
+  readDraftsIn,
   removeDraft,
   trashLeftInDraft,
   writeDraftFile,

@@ -48,7 +48,7 @@ A private chat is a third kind of session, set by the same switches that narrow 
 
 ## Visibility
 
-Normal chats never see private chats: the chat list, search, `$INSTRUMENT_CHATS`, the agent's chat commands and the activity log leave them out. A private chat can read normal chats, as Incognito reads the regular history.
+Normal chats never see private chats: the chat list, search, `$INSTRUMENT_CHATS`, the agent's chat commands and the activity log leave them out. A private chat's agent can read normal chats, as Incognito's address bar reads the regular history. The person's private window shows none of them and no history (the side panel, the command menu, History, the chat list and the browser start), as an Incognito window shows no history and no Most visited.
 
 ## Browsing
 
@@ -64,13 +64,13 @@ Normal chats never see private chats: the chat list, search, `$INSTRUMENT_CHATS`
 
 - File › New Private Window (⇧⌘P), also in the Dock menu.
 - A private window never comes from a spare, never saves its bounds, groups or tabs to disk, is never reopened by Reopen Closed Window or restored at launch, and never appears in `tab-groups.json`.
-- Its groups are in the window's own kept state, held in memory only.
+- The private windows share one store of groups apart from `groups.json`, held in memory only, so a tab moves between private windows as it does between normal ones.
 - Links, notifications, phone chats and agent page opens from outside go to a normal window.
 - The window is tinted and carries a Private badge by the traffic lights.
 
 ## Asking before it is lost
 
-- Quit and Restart to Update keep everything the dialog asks today (working chats, commands, downloads) and add one line when a private chat exists, working or not: "Your private chats will be deleted."
+- Quit and Restart to Update keep everything the dialog asks today (working chats, commands, downloads) and add one line when a private chat exists, working or not: "Quitting deletes your private chats."
 - Closing the last private window asks only when its downloads are running, as Chrome does.
 
 ## Notifications and reports

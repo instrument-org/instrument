@@ -21,7 +21,7 @@ import { z } from "zod";
  */
 
 /** The most controls a bar takes; past it the call is refused. */
-export const MAX_BAR_CONTROLS = 8;
+const MAX_BAR_CONTROLS = 8;
 
 /** Labels the bar's own menu uses, which a control can't take. */
 const RESERVED_LABELS = new Set(["default", "details", "improve", "no viewer"]);
@@ -201,7 +201,7 @@ const SYSTEM_KEYS: Record<Os, string[]> = {
 };
 
 /** Every chord the app or the system keeps on `os`, which no viewer may take. */
-export function reservedChords(os: Os): Set<string> {
+function reservedChords(os: Os): Set<string> {
   const isMac = os === "mac";
   const accelerators = [
     ...Object.values(SHORTCUTS).map((each) => each.accelerator),

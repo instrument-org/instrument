@@ -151,7 +151,7 @@ function ViewerPageBody({ viewer }: { viewer: ViewerInfo }) {
 }
 
 /** What a chat is asked when the person asks for changes to a viewer. */
-export function viewerChangeRequest(viewer: ViewerInfo) {
+function viewerChangeRequest(viewer: ViewerInfo) {
   return `Change the ${viewer.name} viewer in ${viewer.folder}/: `;
 }
 

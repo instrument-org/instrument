@@ -1046,7 +1046,7 @@ export function createWords(app, config = {}) {
     open() {
       return step("open the command menu", async () => {
         if (!(await commandMenuDialog.exists())) {
-          await menuWord("File", "Command Menu");
+          await menuWord("View", "Command Menu");
         }
         await locate(commandMenuDialog.spec);
       });

@@ -52,6 +52,7 @@ async function macMenuBar() {
       canReopenClosed: true,
       isAnswered: () => true,
       mergeAll: () => {},
+      offered: new Map(),
       openNew: () => {},
       openNewWithChat: () => {},
       reopenClosed: () => {},

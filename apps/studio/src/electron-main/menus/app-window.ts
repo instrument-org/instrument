@@ -8,6 +8,7 @@ import {
   toggleBookmarksBar,
 } from "@/electron-main/stores/workspace/preferences";
 import { CODE_EDITOR_FOCUS_CHANNEL } from "@/shared/constants";
+import { MENU_ACTIONS, type MenuActionId } from "@/shared/menu-actions";
 import { OS_CONVENTIONS, osOf } from "@/shared/os-conventions";
 import {
   type PageChordOwner,
@@ -573,6 +574,8 @@ export interface WindowMenuActions {
   /** Whether the focused window has something to act on for a chord's item (`isMenuItemAnswered`); the rest are gray. */
   isAnswered: (id: WindowShortcutId | undefined) => boolean;
   mergeAll: () => void;
+  /** The command menu's actions the focused window offers now, by id, with the names it gives them (`MENU_ACTIONS`); the rest are gray. */
+  offered: ReadonlyMap<MenuActionId, string>;
   openNew: () => void;
   /** A new window, with a new tab group up in it. */
   openNewWithChat: () => void;
@@ -645,10 +648,37 @@ export function createAppWindowMenu(
     ],
   };
 
-  // What the person sends a chat with: the composer's model and dictation.
+  // The chat on the side with the keyboard: what it is sent with, stopping
+  // it, and what its own menu does to it, as the command menu offers them.
+  const action = (id: MenuActionId, symbol: string) =>
+    actionRow(id, symbol, windows);
   const chatMenu: MenuItemConstructorOptions = {
     label: "Chat",
-    submenu: [...menuItems(COMPOSER_CHORDS, windows)],
+    submenu: [
+      ...menuItems(COMPOSER_CHORDS, windows),
+      { type: "separator" },
+      {
+        ...action("stop-chat", "stop.circle"),
+        // Shown beside it, as the chat's own key, but left to the page,
+        // where Escape first closes whatever is open over the chat.
+        accelerator: "Escape",
+        registerAccelerator: false,
+      },
+      action("stop-all-chats", "stop.circle.fill"),
+      { type: "separator" },
+      action("rename", "pencil"),
+      action("project", "folder"),
+      {
+        label: "Copy",
+        submenu: [
+          action("copy-work-folder-path", "folder"),
+          action("copy-for-agent", "doc.on.clipboard"),
+        ],
+        ...menuSymbol("doc.on.doc"),
+      },
+      { type: "separator" },
+      action("delete", "trash"),
+    ],
   };
 
   // Chrome's Tab menu: going between the tab group's tabs and taking one out
@@ -660,7 +690,8 @@ export function createAppWindowMenu(
       ...menuItems(TAB_SWITCH_CHORDS, windows),
       ...menuItems(TAB_SWITCH_ALIAS_CHORDS, windows),
       { type: "separator" },
-      ...menuItems(SIDE_CHORDS, windows),
+      action("duplicate-tab", "plus.square.on.square"),
+      action("move-tab-to-group", "rectangle.stack"),
       {
         click: () => {
           const window = BrowserWindow.getFocusedWindow();
@@ -671,6 +702,15 @@ export function createAppWindowMenu(
         label: "Move Tab to New Window",
         ...menuSymbol("macwindow.on.rectangle"),
       },
+      action("close-other-tabs", "xmark.square"),
+      { type: "separator" },
+      ...menuItems(SIDE_CHORDS.slice(0, 2), windows),
+      action("move-to-other-side", "arrow.left.arrow.right"),
+      ...menuItems(SIDE_CHORDS.slice(2), windows),
+      { type: "separator" },
+      action("pin-tab-group", "pin"),
+      action("duplicate-tab-group", "square.on.square"),
+      action("close-other-tab-groups", "xmark.square.fill"),
     ],
   };
 
@@ -799,6 +839,34 @@ export function createAppWindowMenu(
     }),
     ...(isDeveloperMode() ? createDevToolsMenu({ windowCommands: true }) : []),
   ]);
+}
+
+/**
+ * A row that runs the command menu's action of that id in the focused
+ * window, gray while the window does not offer it, under the window's name
+ * for it where that changes with the thing (`MENU_ACTIONS`). The window
+ * takes the keyboard back first, since some open a dialog or a field of its
+ * own and a page guest may hold it.
+ */
+function actionRow(
+  id: MenuActionId,
+  symbol: string,
+  windows: WindowMenuActions,
+): MenuItemConstructorOptions {
+  const own: { label: string; takesWindowLabel?: true } = MENU_ACTIONS[id];
+  const offered = windows.offered.get(id);
+  return {
+    click: () => {
+      const window = BrowserWindow.getFocusedWindow();
+      if (window) {
+        window.webContents.focus();
+        commandWindow(window, { id, type: "menuAction" });
+      }
+    },
+    label: (own.takesWindowLabel ? offered : undefined) ?? own.label,
+    ...(offered === undefined ? { enabled: false } : {}),
+    ...menuSymbol(symbol),
+  };
 }
 
 function resolvedMenuShortcut({

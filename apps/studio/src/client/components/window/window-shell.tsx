@@ -51,6 +51,7 @@ import { BrowserTabs, type BrowserTabsHandle } from "./browser-tabs";
 import { type WindowContextValue as Screens } from "./context";
 import { tabNamed } from "./tab-model";
 import { closedTabsOf } from "./closed-entry";
+import { MenuBarActions } from "./menu-bar-actions";
 import { pickAskOf } from "./open-ask";
 import { sidebarPeekAtom, useHeldChordHints } from "./held-chord-hints";
 import { PlanSignInsWindow } from "./plan-sign-in";
@@ -633,6 +634,12 @@ export function WindowShell({
                 }}
                 showTab={(tab) => {
                   ways.showTab?.(tab.id);
+                }}
+              />
+              <MenuBarActions
+                closeGroups={askToCloseGroups}
+                openPage={(url) => {
+                  openPage(url, pickAskOf("here"));
                 }}
               />
             </ShellContext>

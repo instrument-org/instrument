@@ -1,4 +1,5 @@
 import { CODE_EDITOR_FOCUS_CHANNEL } from "@/shared/constants";
+import { MENU_ACTION_IDS, type MenuActionId } from "@/shared/menu-actions";
 import {
   type Input,
   type MenuItemConstructorOptions,
@@ -9,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const inFront = vi.hoisted(() => ({
   window: null as null | {
     isDestroyed: () => boolean;
-    webContents: { id: number };
+    webContents: { focus?: () => void; id: number };
   },
 }));
 const quit = vi.hoisted(() => vi.fn<() => void>());
@@ -63,6 +64,7 @@ const NO_WINDOW_ACTIONS = {
   canReopenClosed: false,
   isAnswered: () => true,
   mergeAll: () => {},
+  offered: new Map(),
   openNew: () => {},
   openNewWithChat: () => {},
   reopenClosed: () => {},
@@ -267,6 +269,8 @@ describe("the items acting on the tab up", () => {
       createAppWindowMenu({
         ...NO_WINDOW_ACTIONS,
         isAnswered: (id) => isMenuItemAnswered(window, id),
+        // Every action offered, so only the rows the surfaces answer gray.
+        offered: new Map(MENU_ACTION_IDS.map((id) => [id, id])),
       })
         .flatMap(submenuRows)
         .filter((item) => item.enabled === false && item.visible !== false)
@@ -330,6 +334,42 @@ describe("the items acting on the tab up", () => {
         "View Page Source",
       ].toSorted(),
     );
+  });
+});
+
+describe("a row running the command menu's action", () => {
+  it("is gray until the window offers it, takes the window's name where that changes, and sends its id", async () => {
+    vi.resetModules();
+    const { createAppWindowMenu } = await import("./app-window");
+    const rows = (offered: [MenuActionId, string][]) =>
+      createAppWindowMenu({ ...NO_WINDOW_ACTIONS, offered: new Map(offered) })
+        .flatMap(submenuRows)
+        .filter((item) => item.click !== undefined);
+    const row = (offered: [MenuActionId, string][], label: string) =>
+      rows(offered).find((item) => item.label === label);
+
+    expect(row([], "Pin Tab Group")?.enabled).toBe(false);
+    // Unpin is the window's word for a pinned group; Rename keeps the menu's own.
+    const offered: [MenuActionId, string][] = [
+      ["pin-tab-group", "Unpin Tab Group"],
+      ["rename", "Rename"],
+    ];
+    expect(row(offered, "Unpin Tab Group")?.enabled).toBeUndefined();
+    const rename = row(offered, "Rename Chat…");
+    expect(rename?.enabled).toBeUndefined();
+
+    const focus = vi.fn<() => void>();
+    inFront.window = {
+      isDestroyed: () => false,
+      webContents: { focus, id: 7 },
+    };
+    publish.mockClear();
+    (rename?.click as ((...args: unknown[]) => void) | undefined)?.({}, {}, {});
+    expect(focus).toHaveBeenCalled();
+    expect(publish).toHaveBeenCalledWith("window.command", {
+      command: { id: "rename", type: "menuAction" },
+      webContentsId: 7,
+    });
   });
 });
 
@@ -535,6 +575,7 @@ describe("a tab chord sent to a page", () => {
       canReopenClosed: false,
       isAnswered: () => true,
       mergeAll: () => {},
+      offered: new Map(),
       openNew,
       openNewWithChat: () => {},
       reopenClosed: () => {},

@@ -1,4 +1,5 @@
 import { type GettingStartedGroups } from "@/shared/getting-started";
+import { type MenuActionId } from "@/shared/menu-actions";
 import { type ChatId } from "@instrument-org/workspace/electron";
 import { type AppUpdaterStatus } from "@/electron-main/lib/update-status";
 import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
@@ -292,6 +293,8 @@ export type WindowCommand =
   | "closeSplit"
   | "closeGroup"
   | AppWindowAsk
+  /** A menu bar row that runs the command menu's action for what is in front, by its id there. */
+  | { id: MenuActionId; type: "menuAction" }
   /**
    * A chat a phone started here, or given its tab group with no window open
    * (`group`): into a tab group behind the one up, and say so

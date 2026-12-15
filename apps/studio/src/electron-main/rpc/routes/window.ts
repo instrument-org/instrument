@@ -53,7 +53,11 @@ import {
   distinct,
   liveRead,
 } from "@instrument-org/workspace/electron";
-import { noteCommandsAnswered as noteAnswered } from "@/electron-main/menus/surface-answers";
+import {
+  noteCommandsAnswered as noteAnswered,
+  noteMenuActions as noteOffered,
+} from "@/electron-main/menus/surface-answers";
+import { MENU_ACTION_IDS } from "@/shared/menu-actions";
 import { SURFACE_COMMANDS } from "@/shared/surface-commands";
 import { BrowserWindow, Menu, webContents } from "electron";
 import { z } from "zod";
@@ -333,6 +337,19 @@ const noteCommandsAnswered = base
     noteAnswered(context.webContentsId, input.answered);
   });
 
+/** Which of the menu's actions (`MENU_ACTIONS`) the calling window offers now, and their names. */
+const noteMenuActions = base
+  .input(
+    z.object({
+      offered: z.array(
+        z.object({ id: z.enum(MENU_ACTION_IDS), label: z.string() }),
+      ),
+    }),
+  )
+  .handler(({ context, input }) => {
+    noteOffered(context.webContentsId, input.offered);
+  });
+
 /** Whether this window is the one to clear what the launch left over. */
 const takeLaunchSweep = base
   .output(z.boolean())
@@ -475,6 +492,7 @@ export const window = {
   moveTab,
   noteCommandsAnswered,
   noteDrawn,
+  noteMenuActions,
   noteTabCarry,
   openLink,
   placeGroupTabCarry,

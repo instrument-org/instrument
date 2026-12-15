@@ -41,6 +41,7 @@ import {
   onAnswersChange,
 } from "@/client/lib/keyboard-place";
 import { runPageChord } from "@/client/lib/page-chords";
+import { runMenuAction } from "./menu-action-runs";
 import { isBackspaceBackPress } from "@/client/components/extend/file-system-keys";
 import { commandKeyHeld, currentOs, isLinux } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
@@ -549,6 +550,11 @@ export function useWindowCommands(
                 } else {
                   latest.current.selectGroup(command.index);
                 }
+              }
+            } else if (command.type === "menuAction") {
+              // As a pick in the command menu, which no dialog is open over.
+              if (!isWindowHeld()) {
+                runMenuAction(command.id);
               }
             } else if (command.type === "openExtensionPopup") {
               openExtensionPopup(command.extensionId);

@@ -21,7 +21,11 @@ import {
 
 import { createAppWindowMenu } from "./app-window";
 import { createOtherWindowMenu } from "./other-window";
-import { isMenuItemAnswered, onCommandsAnswered } from "./surface-answers";
+import {
+  isMenuItemAnswered,
+  menuActionsOf,
+  onCommandsAnswered,
+} from "./surface-answers";
 import { setMenuUpdateReady } from "./utils";
 
 export function createApplicationMenu(): void {
@@ -103,6 +107,7 @@ function updateApplicationMenu(): void {
           isAnswered: (id) =>
             isMenuItemAnswered(focusedWindow ?? getAppWindow(), id),
           mergeAll: mergeAllWindows,
+          offered: menuActionsOf(focusedWindow ?? getAppWindow()),
           openNew: openNewAppWindow,
           openNewWithChat: () => {
             const window = openNewAppWindow();

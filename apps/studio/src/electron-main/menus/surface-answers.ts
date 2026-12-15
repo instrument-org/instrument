@@ -1,4 +1,8 @@
 import {
+  type MenuActionId,
+  type OfferedMenuAction,
+} from "@/shared/menu-actions";
+import {
   MENU_ITEM_NEEDS,
   type SurfaceCommand,
 } from "@/shared/surface-commands";
@@ -33,9 +37,44 @@ export function noteCommandsAnswered(
   }
 }
 
+/** What each app window last said it offers of the menu's actions (`MENU_ACTIONS`), by its web contents. */
+const offeredBy = new Map<number, ReadonlyMap<MenuActionId, string>>();
+
+/** Notes the actions a window offers and their names; tells the menu when that changed. */
+export function noteMenuActions(
+  webContentsId: number,
+  offered: readonly OfferedMenuAction[],
+) {
+  const was = offeredBy.get(webContentsId);
+  const now = new Map(offered.map(({ id, label }) => [id, label]));
+  if (
+    was &&
+    was.size === now.size &&
+    [...now].every(([id, label]) => was.get(id) === label)
+  ) {
+    return;
+  }
+  offeredBy.set(webContentsId, now);
+  for (const listener of listeners) {
+    listener(webContentsId);
+  }
+}
+
+/** The menu's actions a window offers now, by id, with their names; none for no window. */
+export function menuActionsOf(
+  window:
+    | (Pick<BrowserWindow, "isDestroyed"> & { webContents: { id: number } })
+    | null,
+): ReadonlyMap<MenuActionId, string> {
+  return window === null || window.isDestroyed()
+    ? new Map()
+    : (offeredBy.get(window.webContents.id) ?? new Map());
+}
+
 /** Forgets a window that has gone. */
 export function forgetCommandsAnswered(webContentsId: number) {
   answeredBy.delete(webContentsId);
+  offeredBy.delete(webContentsId);
 }
 
 /** Calls `listener` with a window's web contents whenever what it answers changes. */

@@ -33,9 +33,10 @@ const log = createScopedLogger("FileThumbnails");
  * Pages, Markdown, code, SVGs and spreadsheets are the exception: the app
  * draws those itself (`rendered-pictures.ts`), since the system runs no
  * page's scripts, has no picture of Markdown or code off a Mac, draws an SVG
- * sized in points cut short, and sets a sheet in Times cut mid-column. One
- * drawing at the largest size
- * is kept, and the smaller sizes are scaled from it.
+ * sized in points cut short, and sets a sheet in Times cut mid-column. So is
+ * a file of a type a viewer the person turned on opens (`viewers.ts`), which
+ * that viewer draws, kept under the viewer's version as well. One drawing at
+ * the largest size is kept, and the smaller sizes are scaled from it.
  *
  * Where the system draws nothing (Linux, or a picture it would not read), a
  * PNG or JPEG is scaled down here instead, which still spares the renderer
@@ -87,6 +88,15 @@ export interface Deps {
   ffmpeg?: string;
   /** How long ffmpeg has, where a test cannot wait for it. */
   frameTimeoutMs?: number;
+  /** The viewer turned on for the file's type, if one is. */
+  viewerFor?: (hostPath: string) => Promise<undefined | ViewerDrawing>;
+}
+
+/** A viewer as a thumbnail is drawn through it: its HTML, and what names its version. */
+interface ViewerDrawing {
+  entry: string;
+  id: string;
+  version: number;
 }
 
 /** A picture encoded, and the format it is in, which is also its file's extension. */
@@ -102,6 +112,8 @@ interface Encoded {
  */
 export interface Thumbnail extends Encoded {
   complete: boolean;
+  /** Drawn by a viewer, which can be turned off or rewritten while the file stays as it is. */
+  byViewer: boolean;
 }
 
 /** Where thumbnails are kept: beside the app's other caches of the person's files. */
@@ -109,6 +121,10 @@ export function fileThumbnailDeps(): Deps {
   return {
     dir: path.join(app.getPath("userData"), "file-thumbnails"),
     ffmpeg: FFMPEG_PATH,
+    // Loaded with the first thumbnail, so the store behind it is not read
+    // with this module.
+    viewerFor: async (hostPath) =>
+      (await import("./viewers")).enabledViewerFor(hostPath),
   };
 }
 
@@ -146,15 +162,18 @@ export async function fileThumbnail(
   if (isDataless(hostPath)) {
     return null;
   }
-  const isRendered = !isFolder && renderedKindOf(hostPath) !== undefined;
+  const viewer = isFolder ? undefined : await deps.viewerFor?.(hostPath);
+  const byViewer = viewer !== undefined;
+  const isRendered =
+    !isFolder && (byViewer || renderedKindOf(hostPath) !== undefined);
   const keyAt = (at: ThumbnailSize) =>
     createHash("sha256")
       .update(
-        `${hostPath}\0${stats.mtimeMs}\0${at}\0${DRAWING}${isRendered ? `\0${theme}` : ""}`,
+        `${hostPath}\0${stats.mtimeMs}\0${at}\0${DRAWING}${isRendered ? `\0${theme}` : ""}${viewerKey(viewer)}`,
       )
       .digest("hex");
   if (keptOnly) {
-    return keptThumbnail(size, keyAt, deps);
+    return keptThumbnail(size, keyAt, deps, byViewer);
   }
   const key = keyAt(size);
   const pending = inFlight.get(key);
@@ -165,7 +184,7 @@ export async function fileThumbnail(
     const none = path.join(deps.dir, `${key}.none`);
     const kept = await readKept(deps.dir, key);
     if (kept) {
-      return { complete: true, ...kept };
+      return { byViewer, complete: true, ...kept };
     }
     if (
       await fs.stat(none).then(
@@ -176,7 +195,7 @@ export async function fileThumbnail(
       return null;
     }
     const rendered = isRendered
-      ? await renderedAt(hostPath, stats.mtimeMs, size, theme, deps)
+      ? await renderedAt(hostPath, stats.mtimeMs, size, theme, deps, viewer)
       : null;
     const drawn =
       isFolder || rendered
@@ -211,8 +230,9 @@ export async function fileThumbnail(
       return null;
     }
     const encoded = encode(image);
+    const drawnByViewer = byViewer && rendered !== null;
     if (!complete) {
-      return { complete, ...encoded };
+      return { byViewer: drawnByViewer, complete, ...encoded };
     }
     await fs.writeFile(
       path.join(deps.dir, `${key}.${encoded.format}`),
@@ -222,7 +242,7 @@ export async function fileThumbnail(
     if (written % 200 === 1) {
       void pruneThumbnails(deps.dir);
     }
-    return { complete, ...encoded };
+    return { byViewer: drawnByViewer, complete, ...encoded };
   })().finally(() => {
     inFlight.delete(key);
   });
@@ -235,6 +255,7 @@ async function keptThumbnail(
   size: ThumbnailSize,
   keyAt: (size: ThumbnailSize) => string,
   deps: Deps,
+  byViewer: boolean,
 ): Promise<null | Thumbnail> {
   for (const at of THUMBNAIL_SIZES) {
     if (at < size) {
@@ -248,7 +269,7 @@ async function keptThumbnail(
       continue;
     }
     if (at === size) {
-      return { complete: true, ...kept };
+      return { byViewer, complete: true, ...kept };
     }
     const scaled = encode(
       scaledTo(size, nativeImage.createFromBuffer(kept.bytes)),
@@ -257,7 +278,7 @@ async function keptThumbnail(
       path.join(deps.dir, `${keyAt(size)}.${scaled.format}`),
       scaled.bytes,
     );
-    return { complete: true, ...scaled };
+    return { byViewer, complete: true, ...scaled };
   }
   return null;
 }
@@ -569,9 +590,12 @@ async function renderedAt(
   size: ThumbnailSize,
   theme: ThumbnailTheme,
   deps: Deps,
+  viewer: undefined | ViewerDrawing,
 ): Promise<null | { complete: boolean; image: NativeImage }> {
   const key = createHash("sha256")
-    .update(`${hostPath}\0${modifiedAt}\0rendered\0${theme}\0${DRAWING}`)
+    .update(
+      `${hostPath}\0${modifiedAt}\0rendered\0${theme}\0${DRAWING}${viewerKey(viewer)}`,
+    )
     .digest("hex");
   let pending = renderedInFlight.get(key);
   if (!pending) {
@@ -585,8 +609,11 @@ async function renderedAt(
       }
       try {
         // Loaded with the first picture: it carries the syntax highlighter.
-        const { renderPicture } = await import("./rendered-pictures");
-        const { complete, image } = await renderPicture(hostPath, theme);
+        const { renderPicture, renderViewerPicture } =
+          await import("./rendered-pictures");
+        const { complete, image } = viewer
+          ? await renderViewerPicture(hostPath, viewer.entry, theme)
+          : await renderPicture(hostPath, theme);
         if (complete) {
           const encoded = encode(image);
           await fs.mkdir(deps.dir, { recursive: true });
@@ -622,6 +649,11 @@ function scaledTo(size: ThumbnailSize, image: NativeImage): NativeImage {
         quality: "good",
         width: Math.max(1, Math.round((width * size) / longer)),
       });
+}
+
+/** Part of a key, so a picture a viewer drew is drawn again when the viewer is rewritten. */
+function viewerKey(viewer: undefined | ViewerDrawing) {
+  return viewer ? `\0viewer\0${viewer.id}\0${viewer.version}` : "";
 }
 
 async function withTurn<T>(work: () => Promise<T>): Promise<T> {

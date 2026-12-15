@@ -167,7 +167,9 @@ function thumbnailResponse(
   modifiedAt: number | undefined,
 ) {
   const versionMatches =
-    modifiedAt !== undefined && c.req.query("version") === String(modifiedAt);
+    modifiedAt !== undefined &&
+    !drawn.byViewer &&
+    c.req.query("version") === String(modifiedAt);
   c.header(
     "Cache-Control",
     !drawn.complete

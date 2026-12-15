@@ -65,6 +65,13 @@ vi.mock("./theme-provider", async (importOriginal) => ({
 }));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    // No viewer an agent wrote, so every file shows as the app shows it.
+    viewers: {
+      list: {
+        key: () => ["viewers"],
+        queryOptions: () => ({ queryFn: () => [], queryKey: ["viewers"] }),
+      },
+    },
     files: {
       downloadMark: {
         queryOptions: ({ input }: { input: { path: string } }) => ({

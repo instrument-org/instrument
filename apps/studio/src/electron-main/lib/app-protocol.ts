@@ -7,6 +7,7 @@ import {
   TAB_PICTURE_HOST,
 } from "@/electron-main/windows/tab-pictures";
 import { LIVE_PAGE_HOST } from "@/shared/live-page";
+import { VIEWER_HOST } from "@/shared/viewers";
 import { APP_PROTOCOL } from "@instrument-org/shared";
 import {
   app,
@@ -29,6 +30,7 @@ import {
   siteMarkFor,
   siteServedIconFor,
 } from "./site-icons";
+import { handleViewerRequest } from "./viewers";
 import {
   RENDERER_DOCUMENT_POLICY,
   RENDERER_HOST,
@@ -111,6 +113,9 @@ export function registerAppProtocol(ses: Session) {
       }
       case VENDOR_HOST: {
         return handleVendorRequest({ request, url });
+      }
+      case VIEWER_HOST: {
+        return handleViewerRequest({ request, url });
       }
       default: {
         // The person's file channel, whose host carries a per-launch token.

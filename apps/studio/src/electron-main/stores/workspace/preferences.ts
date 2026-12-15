@@ -133,6 +133,9 @@ export const WorkspacePreferencesSchema = z.object({
   // Browser extensions the person chose to use without the desktop app that
   // refuses this browser, by id: their button opens them as they are.
   extensionsWithoutDesktopApp: z.array(z.string()).catch([]),
+  // Viewers an agent wrote (`Skills/<id>/viewer/`) the person turned on, by
+  // id; see `viewers.ts`. Per computer, since each one runs code.
+  viewers: z.array(z.string()).catch([]),
 });
 
 type WorkspacePreferences = z.output<typeof WorkspacePreferencesSchema>;

@@ -4,7 +4,13 @@ import { fromPromise } from "xstate";
 import { quitMachine } from "./quit-machine";
 
 const runningWork = () =>
-  Promise.resolve({ agents: 0, dictating: false, downloads: 0, jobs: 0 });
+  Promise.resolve({
+    agents: 0,
+    dictating: false,
+    downloads: 0,
+    jobs: 0,
+    privateChats: 0,
+  });
 
 // The quit is module-level state, so each case gets a fresh copy.
 async function loadQuit() {
@@ -100,23 +106,32 @@ describe("a quit the app decides on alone", () => {
   it.each([
     [
       "nothing running",
-      { agents: 0, dictating: false, downloads: 0, jobs: 0 },
+      { agents: 0, dictating: false, downloads: 0, jobs: 0, privateChats: 0 },
       "idle",
     ],
     [
       "an agent",
-      { agents: 1, dictating: false, downloads: 0, jobs: 0 },
+      { agents: 1, dictating: false, downloads: 0, jobs: 0, privateChats: 0 },
       "busy",
     ],
-    ["a job", { agents: 0, dictating: false, downloads: 0, jobs: 2 }, "busy"],
+    [
+      "a job",
+      { agents: 0, dictating: false, downloads: 0, jobs: 2, privateChats: 0 },
+      "busy",
+    ],
     [
       "dictation",
-      { agents: 0, dictating: true, downloads: 0, jobs: 0 },
+      { agents: 0, dictating: true, downloads: 0, jobs: 0, privateChats: 0 },
       "busy",
     ],
     [
       "a download",
-      { agents: 0, dictating: false, downloads: 1, jobs: 0 },
+      { agents: 0, dictating: false, downloads: 1, jobs: 0, privateChats: 0 },
+      "busy",
+    ],
+    [
+      "a private chat",
+      { agents: 0, dictating: false, downloads: 0, jobs: 0, privateChats: 1 },
       "busy",
     ],
   ] as const)("reads %s as %s", async (_, work, expected) => {

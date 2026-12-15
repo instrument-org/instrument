@@ -6,12 +6,13 @@ let quit: Actor<typeof quitMachine> | null = null;
 let forcedInDev = false;
 let countRunningWork: (() => Promise<RunningWork>) | undefined;
 
-/** What quitting now would stop. */
+/** What quitting now would stop, and the private chats it would delete. */
 export type RunningWork = {
   agents: number;
   dictating: boolean;
   downloads: number;
   jobs: number;
+  privateChats: number;
 };
 
 /**
@@ -91,6 +92,7 @@ export async function readRunningWork(): Promise<"busy" | "idle" | "unknown"> {
     return work.agents > 0 ||
       work.jobs > 0 ||
       work.downloads > 0 ||
+      work.privateChats > 0 ||
       work.dictating
       ? "busy"
       : "idle";

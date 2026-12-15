@@ -1648,11 +1648,16 @@ body {
  * item that cannot be hovered or clicked. `-webkit-app-region` inherits, so
  * naming every box inside the portal target as well is for one that is given
  * `drag` itself. The toasters stand outside the portal target, over the
- * sidebar's ground, which drags. */
+ * sidebar's ground, which drags, and so does a hover card shown from the
+ * sidebar or the title bar, which portals to the body. On Linux and Windows a
+ * drag area takes the pointer from the page, so a hover card over one closes
+ * as the pointer rests on it. */
 [data-slot="portal-container"],
 [data-slot="portal-container"] *,
 [data-sonner-toaster],
-[data-sonner-toaster] * {
+[data-sonner-toaster] *,
+[data-slot="hover-card-content"],
+[data-slot="hover-card-content"] * {
   -webkit-app-region: no-drag;
 }
 

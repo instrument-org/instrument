@@ -13,8 +13,7 @@ A viewer is one HTML file an agent writes into `Skills/<id>/viewer/` that shows 
 5. **Saving.** No toast per save; undo is the viewer's own. Instrument keeps one copy per opening, taken before that opening's first save, capped per file, and none for files over 50 MB. The copies are a safety net kept out of sight in v1.
 6. **The viewer's page.** A tab of its own, built like an app's page: icon, name, the types it opens, Open Sample (the sample opens in a split, in an ordinary file tab, drawn by the viewer itself), ⋯ with Show in Skills and Turn Off, a box that asks for changes in a chat, and recent files. Reached from <name> Details… and from the viewer's skill in Settings › Skills. `viewer.json` gains an optional `sample`.
 7. **What a viewer can load.** Files and workers from its own folder; never the network.
-8. **Asking from a viewer.** One bridge call that writes words (and quoted context) into the chat box beside the file, never sending, as guides do.
-9. The feature is called a viewer, and stays behind the Developer flag Viewers.
+8. The feature is called a viewer, and stays behind the Developer flag Viewers.
 
 Not in v1: a File types page in Settings (after a spike on taking the Mac's default for Markdown), sharing, approval prompts, the app's own views moved to this format, the comment tray.
 
@@ -30,3 +29,4 @@ Not in v1: a File types page in Settings (after a spike on taking the Mac's defa
 8. The skill that teaches an agent to make a viewer, ending in a required test: open the sample, edit, save, read it back, and check what `bar.set` answered.
 9. Scope audit: remove anything more complex than v1 needs. List every capability against the one story (make a viewer for a file Instrument can't show, view and edit it, improve it) and cut what the story doesn't use. Cut so far:
    - Pixquare is the one example fixture; the Photoshop fixture is out.
+   - The bridge has no call that writes into the chat box (phase 6). The app's own ways in stay: Improve <name>… in the name menu, the page's box that asks for changes, and Make a viewer.

@@ -66,7 +66,6 @@ instrument.on("file", (file) => draw(file.bytes)); // the file was written
 | `canSave` | Whether `save` may write: a manifest with `edits`, drawn in a tab. Known once `file()` resolves. |
 | `save(bytes, file)` | Writes `bytes` over the file, where `file` is the version the edit started from (or its `hash`). |
 | `bar.set(controls)` | Sets the controls in the app's bar. |
-| `ask(text, { quote })` | Types into the chat box beside the file. |
 | `worker(path, options)` | Starts a `Worker` from a script in the folder. |
 | `folder` | The folder's URL, for a worker's own imports. |
 
@@ -127,14 +126,6 @@ instrument.on("bar", ({ id, value }) => {
 
 The tooltip of each control shows its key.
 
-### Asking
-
-```js
-instrument.ask("Make these colors warmer", { quote: "Flame, Sky" });
-```
-
-Types the text into the chat box beside the file, after the quote as a quotation, opening a chat beside the file when there is none. Nothing is sent; the person presses Send. Text and quote are 4000 characters at most.
-
 ### Files and workers
 
 The page may load any file in its own folder by a relative URL: scripts, styles, WASM, fonts, pictures, data.
@@ -156,5 +147,5 @@ A worker script runs from a `blob:` URL, so it imports other files by full URL: 
 - No network: it loads nothing but its own folder, and `fetch` reaches nothing else.
 - No frames, forms, popups or navigation.
 - It reaches the file it was handed, and only through the bridge; it writes only that file, and only with `edits`.
-- In a card's picture (`mode` `"thumbnail"`) it can't save, ask, set the bar, start a worker, or load files from its folder: everything it needs has to be in `index.html`.
+- In a card's picture (`mode` `"thumbnail"`) it can't save, set the bar, start a worker, or load files from its folder: everything it needs has to be in `index.html`.
 - The person can switch any type back to Default or No Viewer with View With in the file's menu.

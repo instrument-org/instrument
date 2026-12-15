@@ -2,6 +2,7 @@ import { PdfErrorCode } from "@embedpdf/models";
 import { describe, expect, it } from "vitest";
 
 import {
+  ArchiveFormatError,
   describeViewerError,
   PdfOpenError,
   viewerErrorReport,
@@ -31,6 +32,12 @@ describe("viewer errors", () => {
       error: pdfError(PdfErrorCode.Security, "other"),
       name: "any other PDFium failure",
       report: { pdfErrorCode: PdfErrorCode.Security },
+    },
+    {
+      description: undefined,
+      error: new ArchiveFormatError(new Error("from zip.js")),
+      name: "not a zip",
+      report: null,
     },
     {
       description: undefined,

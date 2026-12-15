@@ -47,6 +47,7 @@ import {
   getWorkspaceFolder,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
+import { getWorkspaceRun } from "./workspace-run";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 
 const log = createScopedLogger("Notices");
@@ -229,6 +230,11 @@ const DISK_CHECK_MS = 10 * 60 * 1000;
  */
 export function startNotices() {
   const checkDisks = async () => {
+    // A first launch has no workspace folder until setup's folder step
+    // places it; the next check measures it.
+    if (getWorkspaceRun().kind === "unplaced") {
+      return;
+    }
     try {
       noteDiskSpace(
         await diskSpaceOf([getWorkspaceFolder(), workspaceWorkFoldersDir()]),

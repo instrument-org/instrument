@@ -1,6 +1,8 @@
 import { safe } from "@orpc/client";
 
+import { isTypingInto } from "@/client/lib/is-typing-into";
 import { isShown, PAGE_ON_SCREEN } from "@/client/lib/keyboard-place";
+import { isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 
 /**
@@ -12,15 +14,17 @@ import { rpcClient } from "@/client/rpc/client";
  * Installed after the window's other key handlers, so it hears a key last.
  *
  * A key that types is told only as `typing`, never which. A chord with
- * Command or Control is not told: the app menu takes many in main, with no
- * trace here, so one the window let through may still have done its work.
- * See docs/follow-ups/keys-that-go-nowhere.md.
+ * Command or Control the window let through, with the keyboard off any text
+ * field, goes to main on its own, at most once every 30 seconds: the app menu
+ * may still answer it there, and main logs it only when none of the menu's
+ * items can. See docs/follow-ups/keys-that-go-nowhere.md.
  */
 export function installKeysNowhere() {
   const controller = new AbortController();
   const { signal } = controller;
   let isTold = false;
   let toldAt = Number.NEGATIVE_INFINITY;
+  let chordToldAt = Number.NEGATIVE_INFINITY;
   let lastPress: { at: number; on: string } | null = null;
   const startOver = () => {
     isTold = false;
@@ -40,6 +44,28 @@ export function installKeysNowhere() {
   window.addEventListener(
     "keydown",
     (event) => {
+      if (
+        isChordLeftAlone(event) &&
+        event.timeStamp - chordToldAt >= KEYS_NOWHERE_GAP_MS
+      ) {
+        chordToldAt = event.timeStamp;
+        const focused = document.activeElement;
+        void safe(
+          rpcClient.browser.noteChordLeftAlone.call({
+            alt: event.altKey,
+            code: event.code.slice(0, 40),
+            control: event.ctrlKey,
+            held:
+              focused === null || focused === document.body
+                ? "body"
+                : pressedOn(focused),
+            key: event.key.slice(0, 40),
+            meta: event.metaKey,
+            shift: event.shiftKey,
+          }),
+        );
+        return;
+      }
       const key = keyTold(event);
       if (
         key === null ||
@@ -105,6 +131,30 @@ function keyTold(event: KeyboardEvent): string | null {
     return event.key;
   }
   return event.key.length === 1 ? "typing" : null;
+}
+
+const MODIFIER_KEYS = new Set(["Alt", "Control", "Meta", "Shift"]);
+
+/**
+ * A Command or Control chord no handler of the window took, pressed with the
+ * keyboard off any text field. A field runs chords of its own unprevented (⌘←
+ * moves the caret) and is where passwords are typed, so a chord there is
+ * never told; so is Control with Alt off a Mac, which is AltGr typing a
+ * character.
+ */
+function isChordLeftAlone(event: KeyboardEvent) {
+  // oxlint-disable-next-line studio/no-either-command-key -- tells chords, takes none
+  if (!(event.metaKey || event.ctrlKey)) {
+    return false;
+  }
+  return !(
+    event.repeat ||
+    event.isComposing ||
+    event.defaultPrevented ||
+    MODIFIER_KEYS.has(event.key) ||
+    (event.ctrlKey && event.altKey && !isMacOS()) ||
+    isTypingInto(document.activeElement)
+  );
 }
 
 /** What the keyboard was on when nothing could take a key, or null when something could. */

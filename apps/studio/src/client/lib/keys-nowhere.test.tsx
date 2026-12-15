@@ -2,10 +2,18 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { installKeysNowhere } from "./keys-nowhere";
 
-const noteKeyWentNowhere = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const { noteChordLeftAlone, noteKeyWentNowhere } = vi.hoisted(() => ({
+  noteChordLeftAlone: vi.fn(() => Promise.resolve()),
+  noteKeyWentNowhere: vi.fn(() => Promise.resolve()),
+}));
 
 vi.mock("@/client/rpc/client", () => ({
-  rpcClient: { browser: { noteKeyWentNowhere: { call: noteKeyWentNowhere } } },
+  rpcClient: {
+    browser: {
+      noteChordLeftAlone: { call: noteChordLeftAlone },
+      noteKeyWentNowhere: { call: noteKeyWentNowhere },
+    },
+  },
 }));
 
 let uninstall: () => void;
@@ -16,6 +24,7 @@ beforeEach(() => {
 
 afterEach(() => {
   uninstall();
+  noteChordLeftAlone.mockClear();
   noteKeyWentNowhere.mockClear();
   document.body.replaceChildren();
 });
@@ -47,7 +56,7 @@ it("tells a key that types only as typing, once until the keyboard lands somewhe
   });
 });
 
-it("tells no chord, and no key a handler of the window's took", () => {
+it("tells no chord as a key, and no key a handler of the window's took", () => {
   const handlers = new AbortController();
   onTestFinished(() => {
     handlers.abort();
@@ -71,4 +80,35 @@ it("tells no chord, and no key a handler of the window's took", () => {
   expect(noteKeyWentNowhere).toHaveBeenCalledWith(
     expect.objectContaining({ key: "ArrowRight" }),
   );
+});
+
+it("tells a chord left alone off a text field, and none typed into one", () => {
+  const field = document.createElement("input");
+  document.body.append(field);
+  field.focus();
+  field.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "ArrowLeft",
+      metaKey: true,
+    }),
+  );
+  expect(noteChordLeftAlone).not.toHaveBeenCalled();
+
+  field.blur();
+  press("j", { code: "KeyJ", metaKey: true });
+  press("u", { code: "KeyU", metaKey: true });
+
+  expect(noteChordLeftAlone).toHaveBeenCalledTimes(1);
+  expect(noteChordLeftAlone).toHaveBeenCalledWith({
+    alt: false,
+    code: "KeyJ",
+    control: false,
+    held: "body",
+    key: "j",
+    meta: true,
+    shift: false,
+  });
+  expect(noteKeyWentNowhere).not.toHaveBeenCalled();
 });

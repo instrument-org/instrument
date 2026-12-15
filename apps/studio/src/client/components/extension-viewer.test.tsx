@@ -1,6 +1,6 @@
 import { type ViewerInfo } from "@/shared/viewers";
 import { renderWithProviders } from "@/tests/render";
-import { act, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
 import { askWords, BUILT_IN_VIEW, useViewersFor } from "./extension-viewer";
@@ -29,17 +29,17 @@ vi.mock("@/client/rpc/client", () => ({
   },
 }));
 
-let chooseFromA: ((next: string) => void) | undefined;
-
 function Shown({ filename }: { filename: string }) {
   const viewers = useViewersFor(filename);
-  if (filename === "a.px") {
-    chooseFromA = viewers.choose;
-  }
   return (
-    <p>
+    <button
+      onClick={() => {
+        viewers.choose(BUILT_IN_VIEW);
+      }}
+      type="button"
+    >
       {filename}: {viewers.shown?.name ?? "default"}
-    </p>
+    </button>
   );
 }
 
@@ -54,9 +54,7 @@ it("shows every file of a type with what the person picked for one of them", asy
   await waitFor(() => {
     expect(screen.getByText("b.px: Pixquare")).toBeTruthy();
   });
-  act(() => {
-    chooseFromA?.(BUILT_IN_VIEW);
-  });
+  fireEvent.click(screen.getByText("a.px: Pixquare"));
   expect(screen.getByText("a.px: default")).toBeTruthy();
   expect(screen.getByText("b.px: default")).toBeTruthy();
   expect(screen.getByText("c.pdf: default")).toBeTruthy();

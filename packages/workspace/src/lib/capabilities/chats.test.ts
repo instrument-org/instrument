@@ -1025,6 +1025,9 @@ describe("instrument chats schedule", () => {
     expect(await undoChatChanges(set.changes)).toEqual({
       skipped: 0,
       undone: 1,
+      undoneChanges: [
+        { after: schedule, before: null, chat: own.chatId, field: "schedule" },
+      ],
     });
     expect((await chatById(own.chatId))?.schedule).toBeUndefined();
   });

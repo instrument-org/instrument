@@ -35,7 +35,7 @@ export function useTabNames(chatTitles: Map<ChatId, string>) {
     iCloudApps,
     projects,
     taskTitles,
-    viewers,
+    ...(viewers ? { viewers } : {}),
     ...(volumes ? { volumes } : {}),
   } satisfies ScreenNames;
 }
@@ -47,7 +47,7 @@ export function useTabTitle(chatTitles: Map<ChatId, string>) {
 }
 
 /** The workspace's viewers by id, which name a tab on a viewer's page. */
-function useViewersById() {
+export function useViewersById() {
   const { data } = useQuery({
     ...rpcClient.viewers.list.queryOptions(),
     select: (viewers) => new Map(viewers.map((viewer) => [viewer.id, viewer])),

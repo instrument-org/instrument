@@ -43,7 +43,7 @@ import {
 import { usePageWaits } from "./page-wait";
 import { useProjectsById } from "./projects-by-id";
 import { type ScreenNames } from "./screen-presentation";
-import { tabTitle } from "./tab-title";
+import { tabTitle, useViewersById } from "./tab-title";
 import { siteTabTitles } from "./site-tab-titles";
 import { tasksOfHref } from "./tab-location";
 import { useTabActionsFor } from "./tab-actions";
@@ -121,6 +121,7 @@ export function PaneTabs({
   trailing?: ReactNode;
 }) {
   const appsBySlug = useAppsBySlug();
+  const viewers = useViewersById();
   // The chat whose versions of a file a tab may have up: the one its group
   // has up, as the tab's row reads it.
   const groups = [
@@ -197,6 +198,7 @@ export function PaneTabs({
     projects,
     taskTitles,
     iCloudApps,
+    ...(viewers ? { viewers } : {}),
     ...(volumes ? { volumes } : {}),
   };
 

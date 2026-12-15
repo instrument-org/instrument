@@ -39,43 +39,25 @@
       #app {
         display: grid;
         grid-template-columns: 1fr min(260px, 40%);
-        grid-template-rows: 40px 1fr;
+        grid-template-rows: 1fr;
         height: 100%;
       }
-      #bar {
-        grid-column: 1 / -1;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        padding: 0 8px;
-        border-bottom: 1px solid var(--line);
+      #size {
         color: var(--dim);
-        white-space: nowrap;
-        min-width: 0;
-      }
-      #bar .grow {
-        flex: 1;
-      }
-      #bar .num {
-        font-variant-numeric: tabular-nums;
-        min-width: 3.5em;
-        text-align: center;
+        margin: 2px 6px 6px;
       }
       #note {
-        color: var(--fg);
         background: var(--well);
         border-radius: 6px;
-        padding: 2px 8px;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        padding: 4px 8px;
+        margin: 0 6px 10px;
       }
-      #note:empty,
-      #reset[hidden] {
+      #note:empty {
         display: none;
       }
       #stage {
         grid-column: 1;
-        grid-row: 2;
+        grid-row: 1;
         position: relative;
         overflow: auto;
         display: grid;
@@ -115,12 +97,9 @@
       #app.no-layers #side {
         display: none;
       }
-      #layersToggle[aria-pressed="true"] {
-        background: var(--hover);
-      }
       #side {
         grid-column: 2;
-        grid-row: 2;
+        grid-row: 1;
         border-left: 1px solid var(--line);
         overflow: auto;
         padding: 8px 6px;
@@ -207,7 +186,6 @@
       body.thumbnail #app {
         display: block;
       }
-      body.thumbnail #bar,
       body.thumbnail #side {
         display: none;
       }
@@ -223,14 +201,10 @@
   </head>
   <body>
     <div id="app">
-      <div id="bar">
-        <span id="size"></span>
-        <span id="note"></span>
-        <span class="grow"></span>
-        <button class="num" id="zoomLabel" title="Actual size"></button>
-      </div>
       <div id="stage"><canvas id="canvas"></canvas></div>
       <div id="side">
+        <p id="size"></p>
+        <p id="note"></p>
         <h2>Layers</h2>
         <div id="layers"></div>
       </div>
@@ -561,7 +535,6 @@
         if (saved && state.shownHere.size === 0) {
           context.drawImage(saved, 0, 0);
           $("note").textContent = "";
-          $("note").title = "";
           state.canReset = false;
         syncBar();
           return;
@@ -569,9 +542,8 @@
         const misses = emptyMisses();
         drawNodes(context, psd.children ?? [], psd, misses);
         const missed = describeMisses(misses);
-        $("note").textContent = missed.length ? "Approximate" : "";
-        $("note").title = missed.length
-          ? `Not drawn: ${missed.join(", ")}`
+        $("note").textContent = missed.length
+          ? `Approximate: ${missed.join(", ")} not drawn`
           : "";
         state.canReset = Boolean(saved && state.shownHere.size);
         syncBar();
@@ -600,7 +572,6 @@
         canvas.style.width = `${width * state.zoom}px`;
         canvas.style.height = `${height * state.zoom}px`;
         canvas.classList.toggle("pixels", state.zoom >= 2);
-        $("zoomLabel").textContent = `${Math.round(state.zoom * 100)}%`;
       }
 
       function zoomBy(factor) {
@@ -785,9 +756,9 @@
         if (!thumbnail) buildLayers();
       }
 
-      // The controls live in the app's bar over the viewer, set again
-      // whenever what they show changes; their keys work while the viewer
-      // has the keyboard.
+      // Every control lives in the app's bar over the viewer, set again
+      // whenever what they show changes; the viewer draws no bar of its own.
+      // Their keys work while the viewer has the keyboard.
       function syncBar() {
         if (instrument.mode === "thumbnail") return;
         instrument.bar
@@ -795,6 +766,7 @@
             { id: "zoomOut", key: "-", kind: "button", label: "Zoom Out" },
             { id: "zoomIn", key: "=", kind: "button", label: "Zoom In" },
             { id: "fit", key: "0", kind: "button", label: "Fit" },
+            { id: "actual", key: "1", kind: "button", label: "Actual Size" },
             {
               id: "layers",
               key: "l",
@@ -826,15 +798,16 @@
         if (id === "zoomIn") zoomBy(1.25);
         else if (id === "zoomOut") zoomBy(0.8);
         else if (id === "fit") fit();
+        else if (id === "actual") actualSize();
         else if (id === "layers") showLayersPanel(value);
         else if (id === "reset") reset();
       });
       showLayersPanel(innerWidth >= 560);
-      $("zoomLabel").onclick = () => {
+      function actualSize() {
         state.fitted = false;
         state.zoom = 1;
         applyZoom();
-      };
+      }
       $("stage").addEventListener(
         "wheel",
         (event) => {

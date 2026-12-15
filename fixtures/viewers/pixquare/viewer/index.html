@@ -43,30 +43,12 @@
       #app {
         display: grid;
         grid-template-columns: 1fr 220px;
-        grid-template-rows: 40px auto auto 1fr auto;
+        grid-template-rows: 1fr auto;
         height: 100%;
-      }
-      #bar {
-        grid-column: 1 / -1;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        padding: 0 8px;
-        border-bottom: 1px solid var(--line);
-        color: var(--dim);
-        white-space: nowrap;
-      }
-      #bar .grow {
-        flex: 1;
-      }
-      #bar .num {
-        font-variant-numeric: tabular-nums;
-        min-width: 3.5em;
-        text-align: center;
       }
       #stage {
         grid-column: 1;
-        grid-row: 4;
+        grid-row: 1;
         position: relative;
         overflow: auto;
         display: grid;
@@ -99,7 +81,7 @@
       }
       #side {
         grid-column: 2;
-        grid-row: 4 / 6;
+        grid-row: 1 / 3;
         border-left: 1px solid var(--line);
         overflow: auto;
         padding: 8px 6px;
@@ -155,7 +137,7 @@
       }
       #frames {
         grid-column: 1;
-        grid-row: 5;
+        grid-row: 2;
         display: flex;
         gap: 6px;
         padding: 8px;
@@ -186,31 +168,20 @@
         background: var(--hover);
         color: var(--fg);
       }
-      #edit[hidden],
       #tools[hidden],
       #notice[hidden] {
         display: none;
       }
       #tools {
-        grid-column: 1 / -1;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        padding: 4px 8px;
-        border-bottom: 1px solid var(--line);
-        white-space: nowrap;
-        overflow-x: auto;
-      }
-      #tools .grow {
-        flex: 1;
+        margin: 0 6px 12px;
       }
       #tools .note {
         color: var(--dim);
-        overflow: hidden;
-        text-overflow: ellipsis;
+        margin: 6px 0 0;
       }
       #swatches {
         display: flex;
+        flex-wrap: wrap;
         gap: 3px;
       }
       .swatch {
@@ -231,19 +202,10 @@
         background: none;
       }
       #notice {
-        grid-column: 1 / -1;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 10px;
+        margin: 0 6px 12px;
+        padding: 6px 8px;
+        border-radius: 6px;
         background: var(--well);
-        border-bottom: 1px solid var(--line);
-      }
-      #notice span {
-        flex: 1;
-      }
-      #notice button {
-        outline: 1px solid var(--line);
       }
       body.editing #canvas {
         cursor: crosshair;
@@ -257,9 +219,6 @@
       body.thumbnail #app {
         display: block;
       }
-      body.thumbnail #bar,
-      body.thumbnail #tools,
-      body.thumbnail #notice,
       body.thumbnail #side,
       body.thumbnail #frames {
         display: none;
@@ -276,27 +235,16 @@
   </head>
   <body>
     <div id="app">
-      <div id="bar">
-        <span id="frameLabel"></span>
-        <span>·</span>
-        <span id="size"></span>
-        <span class="grow"></span>
-        <button id="zoomOut" title="Zoom out" aria-label="Zoom out">−</button>
-        <span class="num" id="zoomLabel"></span>
-        <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
-        <button id="fit">Fit</button>
-      </div>
-      <div id="tools" hidden>
-        <input id="color" type="color" title="Any color" value="#ffffff" />
-        <div id="swatches"></div>
-        <span class="note" id="target"></span>
-      </div>
-      <div id="notice" hidden>
-        <span id="noticeText"></span>
-        <button id="reload">Open the new version</button>
-      </div>
       <div id="stage"><canvas id="canvas"></canvas></div>
       <div id="side">
+        <p id="notice" hidden></p>
+        <div id="tools" hidden>
+          <h2>Color</h2>
+          <div id="swatches">
+            <input id="color" type="color" title="Any color" value="#ffffff" />
+          </div>
+          <p class="note" id="target"></p>
+        </div>
         <h2>Layers</h2>
         <div id="layers"></div>
       </div>
@@ -807,6 +755,8 @@
         playing: false,
         timer: 0,
         fitted: true,
+        // A newer version of the file is on disk, and the bar offers it.
+        offerReload: false,
         // The file as last opened or saved: what a save names as the version it changes.
         file: null,
         editing: false,
@@ -842,13 +792,10 @@
         if (state.fitted) state.zoom = fitZoom();
         canvas.style.width = `${state.art.width * state.zoom}px`;
         canvas.style.height = `${state.art.height * state.zoom}px`;
-        $("zoomLabel").textContent = `${state.zoom * 100}%`;
       }
 
       async function render() {
         await composite(state.art, state.frame, state.hidden, canvas);
-        $("frameLabel").textContent =
-          `Frame ${state.frame + 1} of ${state.art.frameCount}`;
         for (const [index, element] of [...$("frames").children].entries())
           element.classList.toggle("on", index === state.frame);
       }
@@ -993,11 +940,11 @@
         state.layer = state.layer && art.byId.get(state.layer.id);
         if (state.layer?.kind !== "layer") state.layer = null;
         $("notice").hidden = true;
+        state.offerReload = false;
         state.art = art;
         state.frame = Math.min(state.frame, art.frameCount - 1);
         canvas.width = art.width;
         canvas.height = art.height;
-        $("size").textContent = `${art.width} × ${art.height}`;
         applyZoom();
         await render();
         if (instrument.mode !== "thumbnail") {
@@ -1055,7 +1002,7 @@
           ? "No pixel layer to draw on"
           : `${layer.name || "Untitled"}, frame ${state.frame + 1}` +
             (sharing > 1 ? ` (shared by ${sharing} frames)` : "");
-        for (const swatch of $("swatches").children)
+        for (const swatch of $("swatches").querySelectorAll(".swatch"))
           swatch.classList.toggle(
             "on",
             swatch.dataset.color === String(state.color),
@@ -1065,7 +1012,7 @@
       // The file's palette, or where it has none, the colors of the cel drawn on.
       async function buildSwatches() {
         const list = $("swatches");
-        list.replaceChildren();
+        list.replaceChildren($("color"));
         let colors = state.art.palette.map((entry, index) =>
           state.art.indexed ? index : [...entry],
         );
@@ -1236,9 +1183,11 @@
         void buildFrames();
       }
 
-      function notice(text) {
-        $("noticeText").textContent = text;
+      function notice(text, { offerReload = false } = {}) {
+        $("notice").textContent = text;
         $("notice").hidden = false;
+        state.offerReload = offerReload;
+        syncBar();
       }
 
       async function save() {
@@ -1267,8 +1216,8 @@
             error.reason === "changed"
               ? "The file changed since you started editing, so your changes weren’t saved."
               : `Couldn’t save: ${error.message}`,
+            { offerReload: error.reason === "changed" },
           );
-          $("reload").hidden = error.reason !== "changed";
         }
       }
 
@@ -1281,10 +1230,11 @@
       }
 
       // ---- The bar ----
-      // Its controls live in the app's bar over the viewer, set again
-      // whenever what they show changes. Their keys work while the viewer
-      // has the keyboard; the app refuses one it keeps for itself (⌘S is
-      // the app's), so Save has none.
+      // Every control lives in the app's bar over the viewer, set again
+      // whenever what they show changes; the viewer draws no bar of its own.
+      // Their keys work while the viewer has the keyboard; the app refuses
+      // one it keeps for itself (⌘S is the app's), so Save has none. The bar
+      // takes 8, so Play and Fit give way to the drawing controls in Edit.
       function syncBar() {
         if (instrument.mode === "thumbnail" || !state.art) return;
         const single = state.art.frameCount < 2;
@@ -1296,14 +1246,17 @@
             kind: "button",
             label: "Previous",
           },
-          {
+        ];
+        if (!state.editing)
+          controls.push({
             disabled: single,
             id: "play",
             key: "space",
             kind: "toggle",
             label: "Play",
             pressed: state.playing,
-          },
+          });
+        controls.push(
           {
             disabled: single,
             id: "next",
@@ -1311,7 +1264,11 @@
             kind: "button",
             label: "Next",
           },
-        ];
+          { id: "zoomOut", key: "-", kind: "button", label: "Zoom Out" },
+          { id: "zoomIn", key: "=", kind: "button", label: "Zoom In" },
+        );
+        if (!state.editing)
+          controls.push({ id: "fit", key: "0", kind: "button", label: "Fit" });
         if (instrument.canSave)
           controls.push({
             id: "edit",
@@ -1339,13 +1296,16 @@
               kind: "button",
               label: "Undo",
             },
-            {
-              disabled: !isDirty() || state.saving,
-              id: "save",
-              kind: "button",
-              label: state.saving ? "Saving…" : "Save",
-            },
           );
+        if (state.offerReload)
+          controls.push({ id: "reload", kind: "button", label: "Reload" });
+        else if (state.editing)
+          controls.push({
+            disabled: !isDirty() || state.saving,
+            id: "save",
+            kind: "button",
+            label: state.saving ? "Saving…" : "Save",
+          });
         instrument.bar.set(controls).then(({ refused }) => {
           if (refused.length) console.warn("The bar refused", refused);
         });
@@ -1360,7 +1320,20 @@
           updateTools();
         } else if (id === "undo") void undo();
         else if (id === "save") void save();
+        else if (id === "reload") void reload();
+        else if (id === "zoomIn") zoomBy(1);
+        else if (id === "zoomOut") zoomBy(-1);
+        else if (id === "fit") {
+          state.fitted = true;
+          applyZoom();
+        }
       });
+      function zoomBy(direction) {
+        state.fitted = false;
+        const step = Math.max(1, Math.floor(state.zoom / 4));
+        state.zoom = Math.min(64, Math.max(1, state.zoom + direction * step));
+        applyZoom();
+      }
       const prevFrame = () => {
         stop();
         state.frame =
@@ -1380,7 +1353,6 @@
         state.tool = "pencil";
         updateTools();
       };
-      $("reload").onclick = () => void reload();
       canvas.addEventListener("pointerdown", (event) => {
         pressed = true;
         void beginStroke(event);
@@ -1391,26 +1363,6 @@
           pressed = false;
           endStroke();
         });
-      $("zoomIn").onclick = () => {
-        state.fitted = false;
-        state.zoom = Math.min(
-          64,
-          state.zoom + Math.max(1, Math.floor(state.zoom / 4)),
-        );
-        applyZoom();
-      };
-      $("zoomOut").onclick = () => {
-        state.fitted = false;
-        state.zoom = Math.max(
-          1,
-          state.zoom - Math.max(1, Math.floor(state.zoom / 4)),
-        );
-        applyZoom();
-      };
-      $("fit").onclick = () => {
-        state.fitted = true;
-        applyZoom();
-      };
       addEventListener("resize", () => state.art && applyZoom());
 
       if (instrument.mode === "thumbnail")
@@ -1426,8 +1378,9 @@
         }
         if (isDirty()) {
           newest = file;
-          notice("This file changed on disk since you started editing.");
-          $("reload").hidden = false;
+          notice("This file changed on disk since you started editing.", {
+            offerReload: true,
+          });
           return;
         }
         void show(file, { keep: true });

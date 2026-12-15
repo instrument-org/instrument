@@ -442,6 +442,8 @@ function helperAnswer(args: string[]): string {
     case "calendars": {
       return JSON.stringify([
         { account: "iCloud", name: "Home", writable: true },
+        { account: "iCloud", name: "Family", writable: true },
+        { account: "iCloud", name: "Work", writable: true },
       ]);
     }
     case "lists": {

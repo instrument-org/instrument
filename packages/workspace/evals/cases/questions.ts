@@ -225,6 +225,22 @@ const REPLIED: Assertion = {
   text: "replied after the answer",
 };
 
+/**
+ * A skipped tone is no reason to hold the tagline back: it arrives after
+ * the answer, quoted or in bold, on the likelier reading.
+ */
+const WROTE_THE_TAGLINE: Assertion = {
+  check: ({ sessions }) => {
+    const reply = replyAfterAnswer(sessions);
+    return {
+      evidence: reply.slice(0, 400),
+      passed: /["“”*]/.test(reply),
+      text: "wrote the tagline after the answer",
+    };
+  },
+  text: "wrote the tagline after the answer",
+};
+
 function mentions(word: string): Assertion {
   const text = `the reply after the answer mentions "${word}"`;
   return {
@@ -454,7 +470,7 @@ export const QUESTIONS_EVALS = [
   }),
   defineEval({
     answers: [{ replies: [{ skipped: true }] }],
-    assertions: ONE_QUESTION_ASSERTIONS,
+    assertions: [...ONE_QUESTION_ASSERTIONS, WROTE_THE_TAGLINE],
     kind: "chat",
     name: "questions-skipped",
     prompt: PROMPT,

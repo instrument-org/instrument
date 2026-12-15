@@ -50,7 +50,7 @@ const clear = base
     }
     if (input.siteData) {
       // The tabs' sessionStorage kept for their next pages would bring it back.
-      getBrowserViewManager().forgetSessionStorage();
+      await getBrowserViewManager().forgetSessionStorage();
       await signOutWebAppsOn(undefined);
     }
   });
@@ -71,6 +71,11 @@ const deleteSite = base
   .handler(async ({ input }) => {
     const deleted = await deleteSiteData(input.url);
     if (deleted !== undefined) {
+      // The tabs' sessionStorage kept for their next pages would bring it back.
+      await getBrowserViewManager().forgetSessionStorage(
+        (origin) =>
+          registrableDomainOf(URL.parse(origin)?.hostname ?? "") === deleted,
+      );
       recordPersonAction({
         did: "cleared",
         kind: "change",

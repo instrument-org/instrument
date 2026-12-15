@@ -185,6 +185,38 @@ export async function readSessionStorage(
   }
 }
 
+/**
+ * Empties the `sessionStorage` of each of a live guest's frames whose origin
+ * `isForgotten` names, so the next read of the page keeps none of it.
+ */
+export async function clearSessionStorage(
+  guest: WebContents,
+  isForgotten: (origin: string) => boolean,
+): Promise<void> {
+  try {
+    const main = guest.mainFrame;
+    await Promise.all(
+      [main, ...main.framesInSubtree].flatMap((frame) =>
+        isWebOrigin(frame.origin) && isForgotten(frame.origin)
+          ? [
+              withinMs(
+                frame
+                  .executeJavaScript(
+                    "try { window.sessionStorage.clear(); } catch {}",
+                  )
+                  .catch(() => undefined),
+                ANSWER_WAIT_MS,
+                undefined,
+              ),
+            ]
+          : [],
+      ),
+    );
+  } catch (error) {
+    log.warn(`Could not clear a page's sessionStorage: ${String(error)}`);
+  }
+}
+
 /** Run in each new document: puts back its origin's items, into a `sessionStorage` that has nothing yet. */
 const PUT_BACK_IN_PAGE = `function (storage) {
   try {
@@ -347,6 +379,17 @@ export function createKeptSessionStorage(fileOf: () => string) {
     },
     forget: (targetId: BrowserTargetId) => {
       kept.delete(targetId);
+    },
+    /** Drops the origins `isForgotten` names from every tab, and a tab left with none. */
+    forgetOrigins: (isForgotten: (origin: string) => boolean) => {
+      for (const [targetId, storage] of kept) {
+        const left = storage.filter(({ origin }) => !isForgotten(origin));
+        if (left.length === 0) {
+          kept.delete(targetId);
+        } else {
+          kept.set(targetId, left);
+        }
+      }
     },
     get: (targetId: BrowserTargetId) => kept.get(targetId) ?? null,
     keep: (targetId: BrowserTargetId, storage: TabSessionStorage | null) => {

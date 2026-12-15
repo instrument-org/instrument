@@ -9,6 +9,7 @@ import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 
 import {
+  clearSessionStorage,
   createKeptSessionStorage,
   putBackScript,
   readSavedSessionStorage,
@@ -179,4 +180,45 @@ it("writes for the next launch what is kept of the tabs given, and removes the f
 
   after.writeNow([]);
   expect(fs.existsSync(file)).toBe(false);
+});
+
+it("forgets one site's origins from every tab, and a tab left with none", () => {
+  const [both, onlyA] = [1, 2].map(() =>
+    browserTargetOf(StoreId.newTabId()),
+  ) as [BrowserTargetId, BrowserTargetId];
+  const kept = createKeptSessionStorage(() => "unused");
+  kept.keep(both, [
+    { items: [["token", "a"]], origin: A },
+    { items: [["token", "b"]], origin: B },
+  ]);
+  kept.keep(onlyA, [{ items: [["token", "a"]], origin: A }]);
+
+  kept.forgetOrigins((origin) => origin === A);
+
+  expect([kept.get(both), kept.get(onlyA)]).toEqual([
+    [{ items: [["token", "b"]], origin: B }],
+    null,
+  ]);
+});
+
+it("empties sessionStorage only in the live frames of the origins forgotten", async () => {
+  const frame = (origin: string) => ({
+    executeJavaScript: vi.fn(() => Promise.resolve()),
+    origin,
+  });
+  const [main, other, local] = [A, B, "file://"].map(frame) as [
+    ReturnType<typeof frame>,
+    ReturnType<typeof frame>,
+    ReturnType<typeof frame>,
+  ];
+  // A guest stand-in with only the frames the clear reads.
+  const guest = {
+    mainFrame: { ...main, framesInSubtree: [other, local] },
+  } as unknown as Parameters<typeof clearSessionStorage>[0];
+
+  await clearSessionStorage(guest, (origin) => origin !== B);
+
+  expect(main.executeJavaScript).toHaveBeenCalledOnce();
+  expect(other.executeJavaScript).not.toHaveBeenCalled();
+  expect(local.executeJavaScript).not.toHaveBeenCalled();
 });

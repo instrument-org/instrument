@@ -137,6 +137,7 @@ import {
 import {
   createKeptSessionStorage,
   readSessionStorage,
+  clearSessionStorage,
   restoreWithSessionStorage,
   TAB_SESSION_STORAGE_FILE,
 } from "./tab-session-storage";
@@ -442,9 +443,12 @@ export interface BrowserViewManager {
   // Write every tab's history for the next launch at once, while the guests
   // are still up, and nothing after: a quit's first step.
   saveHistoriesForQuit: () => void;
-  // Forget every tab's `sessionStorage` kept for its next guest, for clearing
-  // the browser's site data.
-  forgetSessionStorage: () => void;
+  // Forget the `sessionStorage` of the origins `isForgotten` names, every
+  // origin's where it names none, in the live pages and as kept for each
+  // tab's next guest, for clearing the browser's site data.
+  forgetSessionStorage: (
+    isForgotten?: (origin: string) => boolean,
+  ) => Promise<void>;
   // Close every tab's page for an approved quit, running its unload as a
   // tab's close does, once its `sessionStorage` is read and saved for the
   // next launch. Settles once every page is gone.
@@ -2921,9 +2925,16 @@ function createBrowserViewManager(): BrowserViewManager {
       isQuitting = true;
     },
     setHostFocus,
-    forgetSessionStorage: () => {
-      keptSessionStorage.clear();
-      keptSessionStorage.writeNow([]);
+    forgetSessionStorage: async (isForgotten = () => true) => {
+      // The live pages first, which the next periodic read would keep again.
+      await Promise.all(
+        [...entries.values()].flatMap((entry) => {
+          const guest = entry.spare ? undefined : liveGuestOf(entry.targetId);
+          return guest ? [clearSessionStorage(guest, isForgotten)] : [];
+        }),
+      );
+      keptSessionStorage.forgetOrigins(isForgotten);
+      keptSessionStorage.writeNow(sessionStorageToSave());
     },
     closePagesForQuit: async () => {
       // A popup left in a window of its own has no entry, and closes too.

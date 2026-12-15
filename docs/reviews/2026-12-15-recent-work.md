@@ -26,7 +26,7 @@ A bug review of everything since the 2026-12-11 deep bug audit's snapshot, calib
 
 ### D. Delete site data leaves the site's sessionStorage to come back at relaunch
 
-- Status: open
+- Status: fixed
 - Where: [browsing-data.ts:69](/apps/studio/src/electron-main/rpc/routes/browsing-data.ts#L69), [tab-session-storage.ts:337](/apps/studio/src/electron-main/browser-view/tab-session-storage.ts#L337)
 - What: Clear browsing data calls `forgetSessionStorage()` because kept sessionStorage "would bring it back", but the site card's `deleteSite` does not, and `deleteSiteData`'s storage list does not cover session storage. A site that keeps sign-in tokens there is restored signed in on the next launch after the person deleted its data. Both paths also leave the live pages' sessionStorage, which the periodic read captures again within seconds. The fix is a per-site forget on the manager, called from `deleteSite`, plus clearing or skipping the live pages' storage for the cleared origins.
 

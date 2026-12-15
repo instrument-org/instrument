@@ -770,8 +770,11 @@ const VIEWERS = {
     hasToolbar: false,
     render: ({ fallback, file, silent }) => (
       <div className="flex size-full flex-col items-center justify-center">
-        {fallback}
-        {!silent && <MakeViewerOffer filename={file.filename} />}
+        {silent ? (
+          fallback
+        ) : (
+          <MakeViewerOffer card={fallback} filename={file.filename} />
+        )}
       </div>
     ),
     scrolls: "container",

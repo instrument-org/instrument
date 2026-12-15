@@ -22,7 +22,14 @@ import {
 } from "@/shared/viewers";
 import { ORPCError } from "@orpc/client";
 import { useAtomValue } from "jotai";
-import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "./ui/button";
 import { ViewerBar } from "./viewer-bar";
@@ -528,36 +535,48 @@ export function makeViewerRequest(filename: string) {
 }
 
 /**
- * Under the card of a file nothing in the app can show, where the Developer
- * flag Viewers is on: a way to have a viewer made for its type, which opens
- * a chat beside the file with the request typed in its box.
+ * Set around a file's card while {@link MakeViewerOffer} stands under it,
+ * so the card leaves out its line that no app opens the file.
  */
-export function MakeViewerOffer({ filename }: { filename: string }) {
+export const MakeViewerOfferedContext = createContext(false);
+
+/**
+ * A file nothing in the app can show: its card, and under it, where the
+ * Developer flag Viewers is on, a way to have a viewer made for its type,
+ * which opens a chat beside the file with the request typed in its box.
+ */
+export function MakeViewerOffer({
+  card,
+  filename,
+}: {
+  card: ReactNode;
+  filename: string;
+}) {
   const isOn = useAtomValue(featuresAtom).viewers;
   const ask = useAskInNewChat();
   // Where one is there and the person picked No Viewer, View With has it.
   const hasViewer = useViewersFor(filename).on.length > 0;
   if (!isOn || !ask || hasViewer || extensionOf(filename) === "") {
-    return null;
+    return card;
   }
   return (
-    <div className="flex max-w-xl flex-col items-center gap-3 px-8 pb-8 text-center">
-      <p className="text-sm text-muted-foreground">
-        Instrument can make a viewer so {filename} opens right here.
-      </p>
-      <Button
-        onClick={() => {
-          ask(makeViewerRequest(filename));
-        }}
-        size="sm"
-        variant="outline"
-      >
-        <InstrumentGlyph
-          className="text-brand-600 dark:text-brand-400"
-          size={14}
-        />
-        Make a viewer
-      </Button>
-    </div>
+    <>
+      <MakeViewerOfferedContext value>{card}</MakeViewerOfferedContext>
+      <div className="flex max-w-xl flex-col items-center gap-3 px-8 pb-8 text-center">
+        <p className="text-sm text-muted-foreground">
+          Instrument can make a viewer so {filename} opens right here.
+        </p>
+        <Button
+          onClick={() => {
+            ask(makeViewerRequest(filename));
+          }}
+          size="sm"
+          variant="brand"
+        >
+          <InstrumentGlyph size={14} />
+          Make a viewer
+        </Button>
+      </div>
+    </>
   );
 }

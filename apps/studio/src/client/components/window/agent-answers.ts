@@ -68,7 +68,7 @@ export const WINDOW_CHANGE_ANSWERS = {
   moveTabTo: "moveTabs",
   moveToGroup: "moveTabs",
   navigateScreenUp: "replace",
-  openBeside: "open",
+  openScreenInNewTab: "open",
   openInGroup: "open",
   openOrFocusScreen: "open",
   openPageBesideChat: "open",

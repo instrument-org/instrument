@@ -249,7 +249,7 @@ export const TAB_OPS = {
    * it was opened from, else the side with the keyboard. Answers its tab, or
    * nothing with no group on screen.
    */
-  openBeside: (
+  openScreenInNewTab: (
     state: WindowTabs,
     { onScreen }: TabOpContext,
     ask: {

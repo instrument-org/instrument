@@ -610,9 +610,9 @@ export function useOpeners({
         return;
       }
       case "group-new-tab": {
-        windowTabs.openBeside(href, {
+        windowTabs.openScreenInNewTab(href, {
           behind: placement.behind,
-          ...openedBesideFrom(asked),
+          ...newTabAskOf(asked),
         });
         return;
       }
@@ -756,7 +756,7 @@ export function useOpeners({
       // tab up, as anything else would.
       if (beside === undefined) {
         if (
-          windowTabs.openBeside(at, {
+          windowTabs.openScreenInNewTab(at, {
             behind: gestureAsksOf(options).behind === true,
             ...(fromTab === undefined ? {} : { from: fromTab }),
           }) === undefined
@@ -824,9 +824,9 @@ export function useOpeners({
         return;
       }
       case "group-new-tab": {
-        windowTabs.openBeside(href, {
+        windowTabs.openScreenInNewTab(href, {
           behind: placement.behind,
-          ...openedBesideFrom(asked),
+          ...newTabAskOf(asked),
         });
         return;
       }
@@ -2368,7 +2368,7 @@ function withTarget(page: string | undefined) {
  * asked from where it names one, else the tab it was asked from, which it
  * is linked to.
  */
-function openedBesideFrom(ask: OpenAsk): { atEnd?: true; from?: string } {
+function newTabAskOf(ask: OpenAsk): { atEnd?: true; from?: string } {
   if (ask.from?.kind === "bookmark") {
     const { tab } = ask.from;
     return { atEnd: true, ...(tab === undefined ? {} : { from: tab }) };

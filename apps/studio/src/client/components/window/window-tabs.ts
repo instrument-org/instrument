@@ -755,7 +755,7 @@ export function useWindowTabs() {
      * as a link opened in a new tab lands: up at once, or waiting behind
      * when asked.
      */
-    openBeside: (
+    openScreenInNewTab: (
       to: string,
       {
         atEnd = false,
@@ -773,7 +773,7 @@ export function useWindowTabs() {
       if (href === undefined) {
         return undefined;
       }
-      return run("openBeside", {
+      return run("openScreenInNewTab", {
         atEnd,
         behind,
         from,

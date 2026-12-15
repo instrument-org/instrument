@@ -183,7 +183,7 @@ describe("a new tab asked from a tab on the side without the keyboard", () => {
             id: "new",
           },
         ],
-        op: "openBeside",
+        op: "openScreenInNewTab",
       });
       expect(sidesOf(state)).toEqual([["chat"], ["file", "new", "page"]]);
     },
@@ -223,7 +223,7 @@ describe("a new tab asked from a tab on the side without the keyboard", () => {
           id: "new",
         },
       ],
-      op: "openBeside",
+      op: "openScreenInNewTab",
     });
     expect(sidesOf(state)).toEqual([["chat"], ["file", "page", "new"]]);
   });

@@ -49,9 +49,9 @@ const SETTINGS_LISTS: ReadonlySet<SettingsSection> = new Set([
  * (`openBesideChat`); the same, in place of what the tab's last plain click
  * opened there while that is up, so a list keeps one place beside it for
  * what is picked from it (`replaceAcross`); a new tab right after that tab, in front; or in place,
- * where the window puts an open from the tab up (`pagePlacementOf`,
- * `screenPlacementOf`, and `chatPlacementOf`, which gives a chat a tab of
- * its own right after the tab up unless that is a blank New Tab).
+ * where the window puts an open from the tab up (`placementOf`, which gives
+ * a chat a tab of its own right after the tab up unless that is a blank New
+ * Tab).
  */
 export type ClickPlace = "across" | "here" | "newTab" | "replaceAcross";
 

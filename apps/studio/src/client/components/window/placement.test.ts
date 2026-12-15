@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import { type OpenAsk } from "./open-ask";
 import {
+  type AskedPlace,
   reuseBlankOf,
-  chatPlacementOf,
   gestureOf,
   inGroup,
-  pagePlacementOf,
+  type Placement,
   type PlacementContext,
-  screenPlacementOf,
+  placementOf,
 } from "./placement";
 
 const CHAT = ChatIdSchema.parse("2026-10-01-roofer");
@@ -29,31 +29,39 @@ const NO_GROUP: PlacementContext = {
   up: undefined,
 };
 
+const pagePlacementOf = (ask: OpenAsk, context: PlacementContext) =>
+  placementOf({ kind: "page" }, ask, undefined, context);
+const screenPlacementOf = (
+  href: string,
+  ask: OpenAsk,
+  context: PlacementContext,
+) => placementOf({ href, kind: "screen" }, ask, undefined, context);
+
 describe("where a page opens", () => {
   it.each<[string, OpenAsk, PlacementContext, unknown]>([
     [
       "a tab beside the one up when asked, behind when asked",
       { gesture: "background" },
       inChat(OWN_PAGE),
-      { behind: true, kind: "group-new-tab" },
+      { behind: true, kind: "new-tab" },
     ],
     [
       "a tab in another chat when asked there, waiting",
       { from: { group: OTHER, kind: "group" }, gesture: "background" },
       inChat(OWN_PAGE),
-      { activate: false, group: OTHER, kind: "group-behind" },
+      { group: OTHER, kind: "other-group", up: false },
     ],
     [
       "into another chat, waiting there",
       { from: { group: OTHER, kind: "group" } },
       inChat(SCREEN),
-      { activate: false, group: OTHER, kind: "group-behind" },
+      { group: OTHER, kind: "other-group", up: false },
     ],
     [
       "as the first tab of a new group when no group is on screen",
       {},
       NO_GROUP,
-      { kind: "window-site" },
+      { kind: "new-group" },
     ],
     ["in the page up", {}, inChat(OWN_PAGE), { kind: "navigate-up" }],
     [
@@ -68,7 +76,7 @@ describe("where a page opens", () => {
       "in a new tab in front beside a built-in page, never a group",
       { gesture: "newTab" },
       inChat(SCREEN),
-      { behind: false, kind: "group-new-tab" },
+      { behind: false, kind: "new-tab" },
     ],
     [
       "in a tab of its own when asked",
@@ -101,42 +109,42 @@ describe("where a screen opens", () => {
       FOLDER,
       { gesture: "newTab" },
       inChat(SCREEN),
-      { behind: false, kind: "group-new-tab" },
+      { behind: false, kind: "new-tab" },
     ],
     [
       "a tab beside the one up and behind it when asked",
       FOLDER,
       { gesture: "background" },
       inChat(SCREEN),
-      { behind: true, kind: "group-new-tab" },
+      { behind: true, kind: "new-tab" },
     ],
     [
-      "an app in the window's tab, whatever is up",
+      "an app where it is, whatever is up",
       "/apps/linear",
       {},
       inChat(SCREEN),
-      { kind: "window-navigate" },
+      { kind: "focus" },
     ],
     [
       "an app in place of a blank New Tab",
       "/apps/linear",
       {},
       inChat(FRESH),
-      { kind: "group-navigate" },
+      { kind: "navigate-up" },
     ],
     [
       "an app in a tab beside the one up, behind it, when asked",
       "/apps/linear",
       { gesture: "background" },
       inChat(SCREEN),
-      { behind: true, kind: "group-new-tab" },
+      { behind: true, kind: "new-tab" },
     ],
     [
       "an app in a tab beside the one up when asked",
       "/apps/linear",
       { gesture: "newTab" },
       inChat(SCREEN),
-      { behind: false, kind: "group-new-tab" },
+      { behind: false, kind: "new-tab" },
     ],
     // A page that doesn't exist stands in a tab like any screen, which says
     // so there.
@@ -145,56 +153,56 @@ describe("where a screen opens", () => {
       "/nowhere",
       { gesture: "background" },
       inChat(SCREEN),
-      { behind: true, kind: "group-new-tab" },
+      { behind: true, kind: "new-tab" },
     ],
     [
       "an address no screen answers into the group asked for",
       "/nowhere",
       { from: { group: OTHER, kind: "group" } },
       inChat(SCREEN),
-      { group: OTHER, kind: "group-behind", select: false },
+      { group: OTHER, kind: "other-group", up: false },
     ],
     [
       "an address no screen answers in place of what is up",
       "/nowhere",
       {},
       inChat(OWN_PAGE),
-      { kind: "group-navigate" },
+      { kind: "navigate-up" },
     ],
     [
-      "in the window's tab outside a chat",
+      "as the first tab of a new group outside a chat",
       FOLDER,
       {},
       NO_GROUP,
-      { kind: "window-navigate" },
+      { kind: "new-group" },
     ],
     [
       "as the first tab of a chat with nothing up",
       FOLDER,
       {},
       inChat(undefined),
-      { kind: "group-open" },
+      { kind: "own-tab" },
     ],
     [
       "in a tab of its own when asked",
       FOLDER,
       { from: { kind: "conversation" } },
       inChat(SCREEN),
-      { kind: "group-own-tab" },
+      { kind: "own-tab" },
     ],
     [
       "in the new tab up even when a tab of its own is asked for",
       FOLDER,
       { from: { kind: "conversation" } },
       inChat(FRESH),
-      { kind: "group-navigate" },
+      { kind: "navigate-up" },
     ],
     [
       "in place of what is up",
       FOLDER,
       {},
       inChat(OWN_PAGE),
-      { kind: "group-navigate" },
+      { kind: "navigate-up" },
     ],
     // A built-in page linked from another (Settings' release notes or
     // history) walks the tab there, and back returns.
@@ -205,7 +213,7 @@ describe("where a screen opens", () => {
           href,
           {},
           inChat(SCREEN),
-          { kind: "group-navigate" },
+          { kind: "navigate-up" },
         ] satisfies [string, string, OpenAsk, PlacementContext, unknown],
     ),
     [
@@ -213,7 +221,7 @@ describe("where a screen opens", () => {
       "/release-notes",
       { gesture: "background" },
       inChat(SCREEN),
-      { behind: true, kind: "group-new-tab" },
+      { behind: true, kind: "new-tab" },
     ],
   ])("opens %s", (_case, href, options, context, expected) => {
     expect(screenPlacementOf(href, options, context)).toEqual(expected);
@@ -259,9 +267,9 @@ describe("a gesture inside the window", () => {
   it.each(GESTURES)(
     "%s opens a page as a tab of the group up",
     (_label, gesture) => {
-      expect(
-        pagePlacementOf(inGroup(gesture), inChat(OWN_PAGE)).kind,
-      ).not.toMatch(/^window-/);
+      expect(pagePlacementOf(inGroup(gesture), inChat(OWN_PAGE)).kind).not.toBe(
+        "new-group",
+      );
     },
   );
 
@@ -270,85 +278,58 @@ describe("a gesture inside the window", () => {
     (_label, gesture) => {
       expect(
         screenPlacementOf("/activity", inGroup(gesture), inChat(SCREEN)).kind,
-      ).not.toBe("window-tab");
+      ).not.toBe("new-group");
     },
   );
 });
 
 describe("where a chat opened inside the window goes", () => {
-  const beside = { after: "chat-tab", group: CHAT, isBeside: true };
-  const after = { after: "page-tab", group: CHAT, isBeside: false };
+  const beside: AskedPlace = { after: "chat-tab", group: CHAT, isBeside: true };
+  const after: AskedPlace = { after: "page-tab", group: CHAT, isBeside: false };
   it.each<
-    [
-      string,
-      OpenAsk,
-      Parameters<typeof chatPlacementOf>[1],
-      PlacementContext,
-      ReturnType<typeof chatPlacementOf>,
-    ]
+    [string, OpenAsk, AskedPlace | undefined, PlacementContext, Placement]
   >([
     [
-      "clicked in a chat: from it, a click",
+      "clicked in a chat: from it, leaving the group where it is",
       { from: { chat: OTHER, kind: "chat" } },
       beside,
       inChat(SCREEN),
-      { chatTab: "chat-tab", gesture: "click", kind: "beside" },
-    ],
-    [
-      "Cmd-clicked in a chat: from it, in the background",
-      { from: { chat: OTHER, kind: "chat" }, gesture: "background" },
-      beside,
-      inChat(SCREEN),
-      { chatTab: "chat-tab", gesture: "background", kind: "beside" },
-    ],
-    [
-      "Open in New Tab in a chat: from it, a new tab",
-      { from: { chat: OTHER, kind: "chat" }, gesture: "newTab" },
-      beside,
-      inChat(SCREEN),
-      { chatTab: "chat-tab", gesture: "newTab", kind: "beside" },
-    ],
-    [
-      "Shift-clicked in a chat: from it, a new tab",
-      { from: { chat: OTHER, kind: "chat" }, gesture: "newWindow" },
-      beside,
-      inChat(SCREEN),
-      { chatTab: "chat-tab", gesture: "newTab", kind: "beside" },
+      { bringUp: false, kind: "beside", place: beside },
     ],
     [
       "from a tab that opens nothing beside it: right after it",
       { from: { chat: OTHER, kind: "chat" } },
       after,
       inChat(SCREEN),
-      { after: "page-tab", behind: false, group: CHAT, kind: "after" },
+      { bringUp: false, kind: "after", place: after, up: true },
     ],
     [
       "from a chip, ⌘K or the omnibar: after the tab up",
       {},
       undefined,
       inChat(SCREEN),
-      { behind: false, kind: "group-new-tab" },
+      { behind: false, kind: "new-tab" },
     ],
     [
       "from a blank New Tab: in its place",
       {},
       undefined,
       inChat(FRESH),
-      { kind: "in-place" },
+      { kind: "navigate-up" },
     ],
     [
       "from a blank New Tab, in a new tab when asked",
       { gesture: "newTab" },
       undefined,
       inChat(FRESH),
-      { behind: false, kind: "group-new-tab" },
+      { behind: false, kind: "new-tab" },
     ],
     [
       "the Chats list's Cmd-click: after the tab up, behind",
       { gesture: "background" },
       undefined,
       inChat(SCREEN),
-      { behind: true, kind: "group-new-tab" },
+      { behind: true, kind: "new-tab" },
     ],
     [
       "Open in New Tab Group: a group, as the menu says",
@@ -362,10 +343,78 @@ describe("where a chat opened inside the window goes", () => {
       {},
       undefined,
       NO_GROUP,
-      { kind: "own-group" },
+      { kind: "new-group" },
     ],
   ])("%s", (_label, asked, place, context, expected) => {
-    expect(chatPlacementOf(asked, place, context)).toEqual(expected);
+    expect(placementOf({ kind: "chat" }, asked, place, context)).toEqual(
+      expected,
+    );
+  });
+});
+
+describe("what a chat asks for beside it", () => {
+  const beside: AskedPlace = {
+    after: "chat-tab",
+    group: OTHER,
+    isBeside: true,
+  };
+  const after: AskedPlace = {
+    after: "page-tab",
+    group: OTHER,
+    isBeside: false,
+  };
+  const fromChat = { chat: OTHER, kind: "chat" } as const;
+  it.each<[string, OpenAsk, AskedPlace, Placement]>([
+    [
+      "a click: beside it, its group brought up",
+      { from: fromChat },
+      beside,
+      { bringUp: true, kind: "beside", place: beside },
+    ],
+    [
+      "a Cmd-click: beside it, its group left where it is",
+      { from: fromChat, gesture: "background" },
+      beside,
+      { bringUp: false, kind: "beside", place: beside },
+    ],
+    [
+      "a click from a tab that opens nothing beside it: up right after it",
+      { from: fromChat },
+      after,
+      { bringUp: true, kind: "after", place: after, up: true },
+    ],
+    [
+      "a Cmd-click from a tab that opens nothing beside it: behind, right after it",
+      { from: fromChat, gesture: "background" },
+      after,
+      { bringUp: false, kind: "after", place: after, up: false },
+    ],
+  ])("%s", (_label, asked, place, expected) => {
+    expect(
+      placementOf({ kind: "page" }, asked, place, inChat(OWN_PAGE)),
+    ).toEqual(expected);
+  });
+
+  it("a plain click in a tab of a group not on screen: right after it, behind", () => {
+    expect(
+      placementOf(
+        { href: "/activity", kind: "screen" },
+        { from: { kind: "tab", tab: "page-tab" } },
+        after,
+        inChat(SCREEN),
+      ),
+    ).toEqual({ bringUp: false, kind: "after", place: after, up: false });
+  });
+
+  it("leaves a screen no group stands at to the window", () => {
+    expect(
+      placementOf(
+        { href: "/chats/", kind: "screen" },
+        { from: fromChat },
+        beside,
+        inChat(SCREEN),
+      ).kind,
+    ).not.toBe("beside");
   });
 });
 
@@ -375,37 +424,37 @@ describe("what the app opens beside the tab up", () => {
       "from a blank New Tab: takes the tab over",
       { gesture: "browserPage" },
       inChat(FRESH),
-      { kind: "group-navigate" },
+      { kind: "navigate-up" },
     ],
     [
       "from a tab with something in it: a new tab after it",
       { gesture: "browserPage" },
       inChat(SCREEN),
-      { behind: false, kind: "group-new-tab" },
+      { behind: false, kind: "new-tab" },
     ],
     [
       "from a page: a new tab after it",
       { gesture: "browserPage" },
       inChat(OWN_PAGE),
-      { behind: false, kind: "group-new-tab" },
+      { behind: false, kind: "new-tab" },
     ],
     [
       "with no group up: a window tab",
       { gesture: "browserPage" },
       NO_GROUP,
-      { behind: false, kind: "window-tab" },
+      { kind: "new-group" },
     ],
     [
       "Open in New Tab from a blank New Tab: still a new tab",
       { gesture: "newTab" },
       inChat(FRESH),
-      { behind: false, kind: "group-new-tab" },
+      { behind: false, kind: "new-tab" },
     ],
     [
       "a Cmd-click from a blank New Tab: still a tab behind",
       { gesture: "background" },
       inChat(FRESH),
-      { behind: true, kind: "group-new-tab" },
+      { behind: true, kind: "new-tab" },
     ],
   ])("%s", (_label, asked, context, expected) => {
     expect(

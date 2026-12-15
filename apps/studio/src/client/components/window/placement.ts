@@ -25,63 +25,172 @@ export interface PlacementContext {
       };
 }
 
-export type PagePlacement =
-  /** Asked for in a new tab with no group on screen: the first tab of a new group. */
-  | { behind: boolean; kind: "window-tab" }
-  /** Into a group not on screen, the window staying where it is; up in that group when asked for a new tab in front. */
-  | { activate: boolean; group: string; kind: "group-behind" }
-  /** A tab of its own right after the one up in the group on screen, waiting behind it when asked. */
-  | { behind: boolean; kind: "group-new-tab" }
-  /** No group on screen: the first tab of a new group. */
-  | { kind: "window-site" }
-  /** The page up in the group on screen goes to the address. */
-  | { kind: "navigate-up" }
-  /** A tab of its own in the group on screen, or the file's tab already there. */
-  | { kind: "own-tab" }
-  /** A new page in the group on screen, in the up tab's place when it gives its place up. */
-  | { kind: "new-page"; replacesUp: boolean };
+/** What an open puts in a tab: a page by its url, an address of the app's own, or a chat. */
+export type Opening =
+  | { href: string; kind: "screen" }
+  | { kind: "chat" }
+  | { kind: "page" };
 
 /**
- * Where a page opens: asked for in a new tab, right after the tab up in
- * the group on screen, or the first tab of a new group with no group on
- * screen; into a group other than the one on screen, waiting there; the
- * first tab of a new group when no group is on screen; otherwise in the group on screen, where the
- * page up goes there, or a tab of its own is opened (a website again however
- * many tabs are on it, a file's tab brought forward), or the new page takes
- * the place of the tab up.
+ * The tab an open asked from a tab is placed against (`placeOf` in
+ * `useOpeners`): beside it (`openBesideChat`), or right after it.
  */
-export function pagePlacementOf(
-  ask: OpenAsk,
-  { groupOnScreen, up }: PlacementContext,
-): PagePlacement {
-  const { behind = false, newTab = false } = gestureAsksOf(ask);
-  const into = ask.from?.kind === "group" ? ask.from.group : undefined;
-  const ownTab = asksOwnTab(ask);
+export interface AskedPlace {
+  after: string;
+  group: string;
+  isBeside: boolean;
+  isFromList?: true;
+  replaces?: string;
+}
+
+/** Where an open lands (`placementOf`). */
+export type Placement =
+  /** The place a menu's Open in Split, New Tab Group or New Window picked. */
+  | { into: "group" | "split" | "window"; kind: "menu" }
+  /** Beside the tab it was asked from (`openBesideChat`), the group brought on screen first when `bringUp`. */
+  | { bringUp: boolean; kind: "beside"; place: AskedPlace }
+  /** Right after the tab it was asked from, which places nothing beside it: up there when `up`, the group brought on screen first when `bringUp`. */
+  | { bringUp: boolean; kind: "after"; place: AskedPlace; up: boolean }
+  /** A tab of its own right after the one up in the group on screen, waiting behind it when asked. */
+  | { behind: boolean; kind: "new-tab" }
+  /** Into a group not on screen, the window staying where it is; up in that group when `up`. */
+  | { group: string; kind: "other-group"; up: boolean }
+  /** The first tab of a new group, for a window with no group on screen. */
+  | { kind: "new-group" }
+  /** The tab up in the group on screen goes there, in place. */
+  | { kind: "navigate-up" }
+  /** A tab of its own in the group on screen, or the one already showing it. */
+  | { kind: "own-tab" }
+  /** A page only: a new page in the group on screen, in the up tab's place when it gives its place up. */
+  | { kind: "new-page"; replacesUp: boolean }
+  /** A screen only: the tab already at the address in the group on screen, or a new one, up. */
+  | { kind: "focus" }
+  /** A screen only: an address no group's tab can stand at (the release notes), the window's own. */
+  | { kind: "window-navigate" };
+
+/**
+ * Where an open lands, by one ordered set of rules for a page, a screen and
+ * a chat alike, read from the ask (`asked`, as it lands in the window), the
+ * tab it was asked from (`place`), and the window as it stands:
+ *
+ * 1. A menu's place (Open in Split, New Tab Group, New Window) is the place
+ *    it picked. A screen no group's tab can stand at takes none.
+ * 2. Asked from a tab that places it, beside or right after that tab. What a
+ *    chat asked for comes up and brings its group on screen, unless it
+ *    waits behind; a chat opened there never brings its group up.
+ * 3. A page or screen asked for in a new tab: right after the tab up, or
+ *    into the group it was asked for, waiting there unless in front; the
+ *    first tab of a new group with no group on screen.
+ * 4. A page or screen asked into a group not on screen waits there.
+ * 5. With no group on screen, the first tab of a new group.
+ * 6. Otherwise, in the group on screen, by what is opened:
+ *    - a page goes in the page up, or a tab of its own when one is asked
+ *      for (a chat's or a conversation's open), or takes the place of a
+ *      screen up;
+ *    - a screen goes in the tab up, or a tab of its own when one is asked
+ *      for, and an app comes up where it is, in place of a blank New Tab;
+ *    - a chat goes in place of the tab up for a pick, or of a blank New Tab
+ *      for a plain click, and otherwise in a tab of its own right after the
+ *      tab up.
+ */
+export function placementOf(
+  opening: Opening,
+  asked: OpenAsk,
+  place: AskedPlace | undefined,
+  { groupOnScreen, isChatOnScreen, up }: PlacementContext,
+): Placement {
+  const isOutsideGroups =
+    opening.kind === "screen" && !isGroupScreenHref(opening.href);
+  const options = opening.kind === "chat" ? asked : inGroup(asked);
+  const { behind = false, into: menu, newTab = false } = gestureAsksOf(options);
+  if (menu && !isOutsideGroups) {
+    return { into: menu, kind: "menu" };
+  }
+  if (place !== undefined && !isOutsideGroups) {
+    if (opening.kind === "chat") {
+      return place.isBeside
+        ? { bringUp: false, kind: "beside", place }
+        : { bringUp: false, kind: "after", place, up: !behind };
+    }
+    const isShown = isShownFromChat(asked);
+    return place.isBeside
+      ? { bringUp: isShown, kind: "beside", place }
+      : {
+          bringUp: isShown,
+          kind: "after",
+          place,
+          up: !behind && (isShown || place.group === groupOnScreen),
+        };
+  }
+  if (opening.kind === "chat") {
+    if (groupOnScreen === undefined) {
+      return { kind: "new-group" };
+    }
+    return asked.from?.kind === "pick" ||
+      (up?.givesPlace === true && gestureOf(asked) === "click")
+      ? { kind: "navigate-up" }
+      : { behind, kind: "new-tab" };
+  }
+  // The window's own tab up, for an address no group's tab stands at, and
+  // otherwise the tab at the address in the group on screen, up.
+  const inWindow = (): Placement => {
+    if (isOutsideGroups) {
+      return { kind: "window-navigate" };
+    }
+    return groupOnScreen === undefined
+      ? { kind: "new-group" }
+      : { kind: "focus" };
+  };
+  // An app comes up where it already is, unless asked for in a tab of its
+  // own or picked, and takes the place of a blank New Tab up.
+  const isApp =
+    opening.kind === "screen" &&
+    matchScreen(opening.href).kind === "app" &&
+    asked.from?.kind !== "pick";
+  if (isApp && !newTab) {
+    return groupOnScreen !== undefined && up?.givesPlace === true
+      ? { kind: "navigate-up" }
+      : inWindow();
+  }
+  if (isOutsideGroups) {
+    return inWindow();
+  }
+  const into = options.from?.kind === "group" ? options.from.group : undefined;
   if (newTab) {
     if (groupOnScreen === undefined) {
-      return { behind, kind: "window-tab" };
+      return { kind: "new-group" };
     }
     return into === undefined || into === groupOnScreen
-      ? { behind, kind: "group-new-tab" }
-      : { activate: !behind, group: into, kind: "group-behind" };
+      ? { behind, kind: "new-tab" }
+      : { group: into, kind: "other-group", up: !behind };
   }
   if (into !== undefined && into !== groupOnScreen) {
-    return { activate: false, group: into, kind: "group-behind" };
+    return { group: into, kind: "other-group", up: false };
   }
   if (groupOnScreen === undefined) {
-    return { kind: "window-site" };
+    return { kind: "new-group" };
   }
-  if (!ownTab && up?.kind === "page") {
-    return { kind: "navigate-up" };
-  }
+  const ownTab = asksOwnTab(options);
   const givesPlace = up?.givesPlace ?? false;
-  if (ownTab && !givesPlace) {
+  if (opening.kind === "page") {
+    if (!ownTab && up?.kind === "page") {
+      return { kind: "navigate-up" };
+    }
+    if (ownTab && !givesPlace) {
+      return { kind: "own-tab" };
+    }
+    return {
+      kind: "new-page",
+      replacesUp: up !== undefined && (!ownTab || givesPlace),
+    };
+  }
+  if (!isChatOnScreen) {
+    return inWindow();
+  }
+  if (!up) {
     return { kind: "own-tab" };
   }
-  return {
-    kind: "new-page",
-    replacesUp: up !== undefined && (!ownTab || givesPlace),
-  };
+  return ownTab && !givesPlace ? { kind: "own-tab" } : { kind: "navigate-up" };
 }
 
 /** Whether an open asks for a tab of its own in the group rather than the tab up: a chat's or a conversation's. */
@@ -90,78 +199,8 @@ export function asksOwnTab({ from }: OpenAsk): boolean {
 }
 
 /** Whether an open from a chat comes up where it lands: every gesture's but one waiting behind. */
-export function isShownFromChat(ask: OpenAsk): boolean {
+function isShownFromChat(ask: OpenAsk): boolean {
   return ask.from?.kind === "chat" && ask.gesture !== "background";
-}
-
-export type ScreenPlacement =
-  /** A tab of the window's own at the address. */
-  | { behind: boolean; kind: "window-tab" }
-  /** The window's tab up goes to the address, a step on. */
-  | { kind: "window-navigate" }
-  /** Into a group not on screen, the window staying where it is; up in that group when asked for a new tab in front. */
-  | { group: string; kind: "group-behind"; select: boolean }
-  /** A tab of its own right after the one up in the group on screen, waiting behind it when asked. */
-  | { behind: boolean; kind: "group-new-tab" }
-  /** A tab of the group on screen, opened beside none: it has nothing up to stand in place of. */
-  | { kind: "group-open" }
-  /** A tab of its own in the group on screen, or the one already at the address. */
-  | { kind: "group-own-tab" }
-  /** The group on screen's tab up goes to the address, a step on. */
-  | { kind: "group-navigate" };
-
-/**
- * Where a screen opens (a chat, a memory, a skill and a chat's tasks are
- * placed before this): the window's tab up for an app not asked for in a tab of its own nor picked, and for any screen no
- * group's tab stands on (the release notes); asked for in a new tab, right
- * after the tab up in the group on screen, or a window tab of its own with
- * no group on screen; into a group other than the one on screen, waiting there;
- * the window's tab up outside a chat; otherwise in the chat on screen, where
- * the tab up goes there, or a tab of its own opens, or one opens with
- * nothing up.
- */
-export function screenPlacementOf(
-  href: string,
-  ask: OpenAsk,
-  { groupOnScreen, isChatOnScreen, up }: PlacementContext,
-): ScreenPlacement {
-  const { behind = false, newTab = false } = gestureAsksOf(ask);
-  const into = ask.from?.kind === "group" ? ask.from.group : undefined;
-  const ownTab = asksOwnTab(ask);
-  // An app comes up where it already is, unless asked for in a tab of its
-  // own or picked, and takes the place of a blank New Tab up.
-  const isApp = matchScreen(href).kind === "app" && ask.from?.kind !== "pick";
-  if (
-    isApp &&
-    !newTab &&
-    groupOnScreen !== undefined &&
-    up?.givesPlace === true
-  ) {
-    return { kind: "group-navigate" };
-  }
-  if (!isGroupScreenHref(href) || (isApp && !newTab)) {
-    return { kind: "window-navigate" };
-  }
-  if (newTab) {
-    if (groupOnScreen === undefined) {
-      return { behind, kind: "window-tab" };
-    }
-    return into === undefined || into === groupOnScreen
-      ? { behind, kind: "group-new-tab" }
-      : { group: into, kind: "group-behind", select: !behind };
-  }
-  if (into !== undefined && into !== groupOnScreen) {
-    return { group: into, kind: "group-behind", select: false };
-  }
-  if (!isChatOnScreen) {
-    return { kind: "window-navigate" };
-  }
-  if (!up) {
-    return { kind: "group-open" };
-  }
-  return ownTab && !up.givesPlace
-    ? { kind: "group-own-tab" }
-    : { kind: "group-navigate" };
 }
 
 /**
@@ -214,51 +253,4 @@ export function isPlainClick({ from, gesture = "click" }: OpenAsk): boolean {
     from?.kind !== "conversation" &&
     from?.kind !== "group"
   );
-}
-
-/** Where a chat opened from inside the window goes (`chatPlacementOf`). */
-export type ChatPlacement =
-  /** From the chat it was clicked in (`openBesideChat`). */
-  | { chatTab: string; gesture: ChatGesture; kind: "beside" }
-  /** Right after the tab it was clicked in, which is no chat. */
-  | { after: string; behind: boolean; group: string; kind: "after" }
-  /** Right after the tab up in the group on screen. */
-  | { behind: boolean; kind: "group-new-tab" }
-  /** In the place of the tab up in the group on screen: a pick, or a blank New Tab. */
-  | { kind: "in-place" }
-  /** The place a menu's Open in Split, New Tab Group or New Window picked. */
-  | { into: "group" | "split" | "window"; kind: "menu" }
-  /** A group of its own, for a window with no group up to put a tab in. */
-  | { kind: "own-group" };
-
-/**
- * Where a chat opened from inside the window goes: a tab, never a group of
- * its own unless a menu asked for one or the window has no group up. From
- * the chat it was clicked in (`place`, from a chat's `OpenFrom`) by the
- * person's gesture, else in place of the tab up for a pick (`OpenFrom`
- * `pick`) or of a blank New Tab up for a plain click, else right after the
- * tab up, in front unless asked to wait behind.
- */
-export function chatPlacementOf(
-  asked: OpenAsk,
-  place: undefined | { after: string; group: string; isBeside: boolean },
-  { groupOnScreen, up }: Pick<PlacementContext, "groupOnScreen" | "up">,
-): ChatPlacement {
-  const { behind = false, into } = gestureAsksOf(asked);
-  if (into) {
-    return { into, kind: "menu" };
-  }
-  if (place?.isBeside === true) {
-    return { chatTab: place.after, gesture: gestureOf(asked), kind: "beside" };
-  }
-  if (place !== undefined) {
-    return { after: place.after, behind, group: place.group, kind: "after" };
-  }
-  if (groupOnScreen === undefined) {
-    return { kind: "own-group" };
-  }
-  return asked.from?.kind === "pick" ||
-    (up?.givesPlace === true && gestureOf(asked) === "click")
-    ? { kind: "in-place" }
-    : { behind, kind: "group-new-tab" };
 }

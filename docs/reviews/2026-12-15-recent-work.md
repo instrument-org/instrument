@@ -8,7 +8,7 @@ A bug review of everything since the 2026-12-11 deep bug audit's snapshot, calib
 
 ### A. A tab-id migration reruns on later launches and brings back stale closed tabs
 
-- Status: open
+- Status: fixed
 - Where: [tab-ids-migration.ts:238](/apps/studio/src/electron-main/stores/workspace/tab-ids-migration.ts#L238), [kept-state.ts:732](/apps/studio/src/electron-main/stores/workspace/kept-state.ts#L732)
 - What: `movedTabKeys` decides a file has moved when any of its new keys exists, and the old keys stay on disk for older builds. In `layout` the only moved key is `closes-waiting.v2`, which `settleAppTabsOnLoad` clears as soon as a window takes the waiting closes. So after an upgrade from a build that quit with closes waiting, every later launch rebuilds `closes-waiting.v2` from the stale `closes-waiting.v1`, and the first window adds those closes to its closed list again, including ones the person already reopened. The `groups` file has the same shape: once no `tab-groups.v4/*` key survives, the next launch rebuilds them all from `tab-groups.v3/*`. The fix is a key per file that marks the move done, checked in place of the data keys.
 

@@ -76,7 +76,7 @@ The tabs are kept under `tab-groups.v3/<group>` (the `groups` file, and each win
 
 The list moves too, though its shape does not change, so that a build on the old keys and one on the new never see each other's tabs: an older build sweeping a listed group whose tabs it cannot find would otherwise drop it from the list both read.
 
-Main migrates each kept file once, as its store opens and before any window reads it (`moveKeptTabs`, beside `copySharedSidebarOpen` in `electron-main/stores/workspace/kept-state.ts`, over `movedTabKeys` in [`tab-ids-migration.ts`](../../apps/studio/src/electron-main/stores/workspace/tab-ids-migration.ts)): where a file has none of the new keys, every old key it has is read, converted and written under its new key. The old keys are left as they are. The conversion of each tab, a pure function with its own tests:
+Main migrates each kept file once, as its store opens and before any window reads it (`moveKeptTabs`, beside `copySharedSidebarOpen` in `electron-main/stores/workspace/kept-state.ts`, over `movedTabKeys` in [`tab-ids-migration.ts`](../../apps/studio/src/electron-main/stores/workspace/tab-ids-migration.ts)): where a file has none of the new keys, every old key it has is read, converted and written under its new key, and the file is marked moved (`tab-ids-moved.v1`), so a new key later emptied in use, as `closes-waiting.v2` is, never brings the move back. The old keys are left as they are. The conversion of each tab, a pure function with its own tests:
 
 - `id` becomes `agentId ?? id`, the id agents already hold, so an id in an existing chat names the same tab;
 - `visitId` is the old `id`, where the two differ;

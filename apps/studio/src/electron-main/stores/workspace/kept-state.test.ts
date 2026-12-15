@@ -441,6 +441,25 @@ it("moves the tabs an earlier build kept to the ids agents held, once, at launch
   expect(getWindowKeptState("open", "tab-group-list.v2")).toEqual(["group:a"]);
 });
 
+it("moves a file's tabs once, though its new keys empty in use", async () => {
+  fs.writeFileSync(
+    path.join(dir, "layout.json"),
+    JSON.stringify({
+      "closes-waiting.v1": [
+        { id: "entry", kind: "tab", tab: { id: "t1", kind: "page" } },
+      ],
+    }),
+  );
+  const first = await launch();
+  expect(first.getKeptState("layout", "closes-waiting.v2")).toHaveLength(1);
+  // The first window takes the closes waiting.
+  first.setKeptState("layout", "closes-waiting.v2", undefined);
+  first.flushKeptState();
+
+  const second = await launch();
+  expect(second.getKeptState("layout", "closes-waiting.v2")).toBeUndefined();
+});
+
 describe("whether a window's sidebar is out", () => {
   const writeWindow = (id: string, keys: object) => {
     fs.mkdirSync(path.join(dir, "windows"), { recursive: true });
@@ -731,7 +750,10 @@ it("keeps every tab group while a window's file cannot be read", async () => {
     vi.doUnmock("@/electron-main/lib/get-workspace-folder");
     vi.doUnmock("electron");
   }
-  expect(read("groups.json")).toEqual({ "tab-groups.v4/group:a": group });
+  expect(read("groups.json")).toEqual({
+    "tab-groups.v4/group:a": group,
+    "tab-ids-moved.v1": true,
+  });
 });
 
 describe("an agent's close on the closed list", () => {

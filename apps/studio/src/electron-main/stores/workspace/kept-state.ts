@@ -71,6 +71,13 @@ const CLOSES_WAITING_KEY = "closes-waiting.v2";
 /** The key kept in `view` once each window has its own sidebar open or closed (`copySharedSidebarOpen`). */
 const SIDEBAR_OPEN_COPIED_KEY = "sidebar-open-per-window.v1";
 
+/**
+ * The key each kept file has once its tabs have moved to their own ids
+ * (`moveKeptTabs`), so a file whose new keys later empty in use is never
+ * moved again from the old keys left for older builds.
+ */
+const TABS_MOVED_KEY = "tab-ids-moved.v1";
+
 /** The key the chats waiting for a window's sidebar are kept under, in `layout` (`createPhoneChatGroups`). */
 export const PHONE_CHATS_KEY = "phone-chats.v1";
 
@@ -784,8 +791,9 @@ function copySharedSidebarOpen(store: ReturnType<typeof createKeptStateStore>) {
 
 /**
  * Moves the tabs every kept file holds to the keys where a tab has an id of
- * its own (`tab-ids-migration.ts`), once, before any window reads them. A
- * file that cannot be read is left to its next launch.
+ * its own (`tab-ids-migration.ts`), once, before any window reads them, and
+ * marks each file moved (`TABS_MOVED_KEY`). A file that cannot be read is
+ * left to its next launch.
  */
 function moveKeptTabs(store: ReturnType<typeof createKeptStateStore>) {
   let moves: ReturnType<typeof keptTabMoves>;
@@ -811,19 +819,25 @@ function keptTabMoves(store: ReturnType<typeof createKeptStateStore>) {
   type Kept = {
     file: KeptFile;
     keys: Record<string, unknown>;
+    readable: boolean;
     store: ReturnType<typeof createKeptStateStore>;
   };
   const kept = [
     ...SHARED_KEPT_FILES.map(
-      (file): Kept => ({ file, keys: store.snapshot()[file] ?? {}, store }),
+      (file): Kept => ({
+        file,
+        keys: store.snapshot()[file] ?? {},
+        readable: true,
+        store,
+      }),
     ),
     ...windowIdsOnDisk().map((id): Kept => {
       const own = windowStoreOf(id);
+      const readable = !own.hasUnreadable();
       return {
         file: WINDOW_KEPT_FILE,
-        keys: own.hasUnreadable()
-          ? {}
-          : (own.snapshot()[WINDOW_KEPT_FILE] ?? {}),
+        keys: readable ? (own.snapshot()[WINDOW_KEPT_FILE] ?? {}) : {},
+        readable,
         store: own,
       };
     }),
@@ -832,13 +846,17 @@ function keptTabMoves(store: ReturnType<typeof createKeptStateStore>) {
   const visitOwners = new Map(
     kept.flatMap(({ keys }) => [...visitOwnersIn(keys)]),
   );
-  return kept.map(
-    ({ file, keys, store: own }): Kept => ({
-      file,
-      keys: movedTabKeys(keys, newIds, visitOwners),
-      store: own,
-    }),
-  );
+  return kept.map(({ file, keys, readable, store: own }) => ({
+    file,
+    keys:
+      !readable || keys[TABS_MOVED_KEY] === true
+        ? {}
+        : {
+            ...movedTabKeys(keys, newIds, visitOwners),
+            [TABS_MOVED_KEY]: true,
+          },
+    store: own,
+  }));
 }
 
 /** Every other window's kept value of a key, for windows on disk and in memory alike. */

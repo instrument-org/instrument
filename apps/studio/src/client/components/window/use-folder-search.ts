@@ -1,4 +1,4 @@
-import { useViewerVersions } from "@/client/components/extension-viewer";
+import { useViewerVersions } from "@/client/hooks/use-viewers";
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import {
   type FileSystemItem,

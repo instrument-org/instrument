@@ -5,11 +5,12 @@ import {
   ViewerSaveRefusal,
 } from "@/electron-main/lib/viewer-saves";
 import {
+  chooseViewer,
   listViewers,
-  setViewerEnabled,
+  viewerChoices,
   viewerThatSaves,
 } from "@/electron-main/lib/viewers";
-import { VIEWER_ID_PATTERN } from "@/shared/viewers";
+import { BUILT_IN_VIEW, VIEWER_ID_PATTERN } from "@/shared/viewers";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import path from "node:path";
 import { z } from "zod";
@@ -17,23 +18,27 @@ import { z } from "zod";
 import { base } from "../base";
 import { followAliases, isClosed } from "./files";
 
-/** The workspace's viewers, each with whether it is on here. */
-const list = base.handler(async () =>
-  (await listViewers()).map(
+/** The workspace's viewers, and what each type is shown with where the person picked. */
+const list = base.handler(async () => ({
+  choices: viewerChoices(),
+  viewers: (await listViewers()).map(
     ({ entry: _entry, icon: _icon, ...viewer }) => viewer,
   ),
-);
+}));
 
-/** Turns a viewer on or off for this workspace on this computer. */
-const setEnabled = base
+/** Shows every file of a type with a viewer, or with no viewer, in this workspace on this computer. */
+const choose = base
   .input(
     z.object({
-      enabled: z.boolean(),
-      id: z.string().regex(VIEWER_ID_PATTERN),
+      extension: z.string().min(1),
+      view: z.union([
+        z.literal(BUILT_IN_VIEW),
+        z.string().regex(VIEWER_ID_PATTERN),
+      ]),
     }),
   )
   .handler(({ input }) => {
-    setViewerEnabled(input.id, input.enabled);
+    chooseViewer(input.extension, input.view);
   });
 
 const HashSchema = z.string().regex(/^[0-9a-f]{64}$/);
@@ -120,4 +125,4 @@ async function attempt(
   }
 }
 
-export const viewers = { list, save, setEnabled };
+export const viewers = { choose, list, save };

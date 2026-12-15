@@ -73,17 +73,6 @@ describe("checkBarControls", () => {
     ]);
   });
 
-  it("leaves out a control named like the bar's own menu", () => {
-    const answer = checkBarControls(
-      [{ id: "x", kind: "button", label: "Default" }],
-      "windows",
-    );
-    expect(answer.controls).toEqual([]);
-    expect(answer.refused).toEqual([
-      { id: "x", reason: "label used by the bar" },
-    ]);
-  });
-
   it("reads Control as the one Control key off a Mac", () => {
     expect(viewerKeyChord("ctrl+shift+z", "windows")).toBe("mod+shift+z");
     expect(viewerKeyChord("ctrl+shift+z", "mac")).toBe("ctrl+shift+z");

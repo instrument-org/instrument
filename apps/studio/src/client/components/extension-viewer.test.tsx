@@ -1,13 +1,13 @@
-import { type ViewerInfo } from "@/shared/viewers";
+import { useViewersFor } from "@/client/hooks/use-viewers";
+import { BUILT_IN_VIEW, type ViewerInfo } from "@/shared/viewers";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import { askWords, BUILT_IN_VIEW, useViewersFor } from "./extension-viewer";
+import { askWords } from "./extension-viewer";
 
 const PIXQUARE: ViewerInfo = {
   edits: true,
-  enabled: true,
   extensions: ["px"],
   folder: "Skills/pixquare/viewer",
   id: "pixquare",
@@ -15,13 +15,22 @@ const PIXQUARE: ViewerInfo = {
   version: 1,
 };
 
+vi.mock("@/client/atoms/features", async () => ({
+  featuresAtom: (await import("jotai")).atom({
+    context_ring: false,
+    guides: false,
+    viewers: true,
+  }),
+}));
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
     viewers: {
+      choose: { call: () => new Promise(() => {}) },
       list: {
         key: () => ["viewers"],
+        queryKey: () => ["viewers"],
         queryOptions: () => ({
-          queryFn: () => [PIXQUARE],
+          queryFn: () => ({ choices: {}, viewers: [PIXQUARE] }),
           queryKey: ["viewers"],
         }),
       },
@@ -55,7 +64,7 @@ it("shows every file of a type with what the person picked for one of them", asy
     expect(screen.getByText("b.px: Pixquare")).toBeTruthy();
   });
   fireEvent.click(screen.getByText("a.px: Pixquare"));
-  expect(screen.getByText("a.px: default")).toBeTruthy();
+  expect(await screen.findByText("a.px: default")).toBeTruthy();
   expect(screen.getByText("b.px: default")).toBeTruthy();
   expect(screen.getByText("c.pdf: default")).toBeTruthy();
 });

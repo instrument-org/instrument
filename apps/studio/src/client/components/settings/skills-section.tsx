@@ -43,6 +43,7 @@ import { joinHostPath } from "@/shared/window/host-path";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { SKILLS_FOLDER_NAME } from "@instrument-org/workspace/client";
 import { folderHref } from "@/shared/computer-href";
+import { useViewerList } from "@/client/hooks/use-viewers";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -446,7 +447,7 @@ function useAsk() {
 
 /** The page of the viewer beside a skill in the workspace's Skills folder, by the skill's folder, if it has one. */
 function useViewerPageOf(workspaceFolder: string | undefined) {
-  const { data: viewers } = useQuery(rpcClient.viewers.list.queryOptions());
+  const viewers = useViewerList()?.viewers;
   return (skillPath: string) => {
     const viewer =
       workspaceFolder === undefined

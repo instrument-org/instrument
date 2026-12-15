@@ -1,3 +1,4 @@
+import { useViewerList } from "@/client/hooks/use-viewers";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { type ChatId } from "@instrument-org/workspace/client";
 
@@ -7,8 +8,6 @@ import { pageTabTitle } from "@/shared/window/file-tabs";
 import { useProjectsById } from "./projects-by-id";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
 import { useTaskTitles } from "./task-titles";
-import { rpcClient } from "@/client/rpc/client";
-import { useQuery } from "@tanstack/react-query";
 
 /**
  * What a tab is called, in the strip, the sidebar, the chips, History and the
@@ -48,9 +47,6 @@ export function useTabTitle(chatTitles: Map<ChatId, string>) {
 
 /** The workspace's viewers by id, which name a tab on a viewer's page. */
 export function useViewersById() {
-  const { data } = useQuery({
-    ...rpcClient.viewers.list.queryOptions(),
-    select: (viewers) => new Map(viewers.map((viewer) => [viewer.id, viewer])),
-  });
-  return data;
+  const list = useViewerList();
+  return list && new Map(list.viewers.map((viewer) => [viewer.id, viewer]));
 }

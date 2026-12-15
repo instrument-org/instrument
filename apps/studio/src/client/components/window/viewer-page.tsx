@@ -1,6 +1,6 @@
 import {
   useAskInNewChat,
-  useSetViewerEnabled,
+  viewerChangeRequest,
 } from "@/client/components/extension-viewer";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -10,10 +10,9 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { WindowContext } from "@/client/components/window/context";
-import { rpcClient } from "@/client/rpc/client";
+import { useViewerList } from "@/client/hooks/use-viewers";
 import { type ViewerInfo } from "@/shared/viewers";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
-import { useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 
 import { ViewerMark } from "./viewer-mark";
@@ -24,15 +23,13 @@ const SKILLS_HREF = "/settings/skills";
 /**
  * A viewer's page, as an app has one: its mark and name, the files it
  * opens, its sample opened beside the page in a file tab of its own (the
- * viewer is never drawn on the page itself), turning it off, and a way to
- * ask for changes to it.
+ * viewer is never drawn on the page itself), and a way to ask for changes
+ * to it.
  */
 export function ViewerPage({ id }: { id: string }) {
-  const { data: viewers, isPending } = useQuery(
-    rpcClient.viewers.list.queryOptions(),
-  );
-  const viewer = viewers?.find((each) => each.id === id);
-  if (isPending) {
+  const list = useViewerList();
+  const viewer = list?.viewers.find((each) => each.id === id);
+  if (!list) {
     return null;
   }
   if (!viewer) {
@@ -48,7 +45,6 @@ export function ViewerPage({ id }: { id: string }) {
 function ViewerPageBody({ viewer }: { viewer: ViewerInfo }) {
   const appWindow = useContext(WindowContext);
   const ask = useAskInNewChat();
-  const setEnabled = useSetViewerEnabled();
   const opens = viewer.extensions.map((extension) => `.${extension}`);
   const sample = viewer.sample;
   return (
@@ -65,26 +61,11 @@ function ViewerPageBody({ viewer }: { viewer: ViewerInfo }) {
               {viewer.name}
             </h1>
             <p className="truncate text-[13px] leading-5 text-muted-foreground">
-              {[
-                "Viewer",
-                `Opens ${listOf(opens)} files`,
-                viewer.enabled ? "" : "Off",
-              ]
-                .filter((part) => part !== "")
-                .join(" · ")}
+              Viewer · Opens {listOf(opens)} files
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {!viewer.enabled ? (
-              <Button
-                onClick={() => {
-                  void setEnabled(viewer, true);
-                }}
-                size="sm"
-              >
-                Turn On
-              </Button>
-            ) : sample && appWindow ? (
+            {sample && appWindow ? (
               <Button
                 className="text-foreground"
                 onClick={() => {
@@ -116,15 +97,6 @@ function ViewerPageBody({ viewer }: { viewer: ViewerInfo }) {
                     Show in Skills
                   </DropdownMenuItem>
                 )}
-                {viewer.enabled && (
-                  <DropdownMenuItem
-                    onClick={() => {
-                      void setEnabled(viewer, false);
-                    }}
-                  >
-                    Turn Off
-                  </DropdownMenuItem>
-                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -148,11 +120,6 @@ function ViewerPageBody({ viewer }: { viewer: ViewerInfo }) {
       </div>
     </div>
   );
-}
-
-/** What a chat is asked when the person asks for changes to a viewer. */
-function viewerChangeRequest(viewer: ViewerInfo) {
-  return `Change the ${viewer.name} viewer in ${viewer.folder}/: `;
 }
 
 /** ".px", ".px and .pxs", ".a, .b and .c". */

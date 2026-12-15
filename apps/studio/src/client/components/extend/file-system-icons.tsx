@@ -284,7 +284,7 @@ export function FileTypeIcon({
 }) {
   // Draws again once Material's icons arrive, for the types they fill in.
   useMaterialFileIconSprite();
-  // A viewer the person turned on for the type draws its own icon.
+  // The viewer the type is shown with draws its own icon.
   const viewerIcon = useViewerIcon(fileName);
   if (viewerIcon !== undefined) {
     return (

@@ -4,6 +4,7 @@ import {
 } from "@/electron-main/stores/workspace/preferences";
 import { extensionOf } from "@/shared/rendered-kinds";
 import {
+  shownViewer,
   viewerContentSecurityPolicy,
   VIEWER_ICON_PATH,
   VIEWER_ID_PATTERN,
@@ -43,13 +44,13 @@ interface Viewer extends ViewerInfo {
 /**
  * Whether viewers run at all: the Developer flag Viewers. Off, the workspace
  * has no viewers as far as the app goes (none served, drawing pictures or
- * saving), while which ones the person turned off stays kept for when it is on.
+ * saving), while what the person picked in View With stays kept for when it is on.
  */
 function viewersAllowed(): boolean {
   return getWorkspaceFeatures().viewers;
 }
 
-/** Every viewer the workspace has, on or off; one that does not read is left out. */
+/** Every viewer the workspace has; one that does not read is left out. */
 export async function listViewers(): Promise<Viewer[]> {
   if (!viewersAllowed()) {
     return [];
@@ -58,7 +59,6 @@ export async function listViewers(): Promise<Viewer[]> {
   const folders = await fs
     .readdir(parent, { withFileTypes: true })
     .catch(() => []);
-  const off = new Set(offViewerIds());
   const read = await Promise.all(
     folders
       .filter(
@@ -109,7 +109,6 @@ export async function listViewers(): Promise<Viewer[]> {
             ? {}
             : { description: parsed.data.description }),
           edits: parsed.data.edits === true,
-          enabled: !off.has(id),
           entry,
           extensions: parsed.data.extensions,
           folder: [VIEWERS_PARENT, id, VIEWER_FOLDER].join("/"),
@@ -128,52 +127,45 @@ export async function listViewers(): Promise<Viewer[]> {
     .toSorted((a, b) => a.id.localeCompare(b.id));
 }
 
-/** The viewer on for a file's extension, if one is. The first by id wins. */
-export async function enabledViewerFor(
-  hostPath: string,
-): Promise<undefined | Viewer> {
+/** The viewer a file is shown with, if any: the type's pick in View With, or its first viewer. */
+export async function viewerFor(hostPath: string): Promise<undefined | Viewer> {
   const extension = extensionOf(hostPath);
-  if (extension === "") {
-    return undefined;
-  }
-  const viewers = await listViewers();
-  return viewers.find(
-    (viewer) => viewer.enabled && viewer.extensions.includes(extension),
+  return shownViewer(
+    await listViewers(),
+    extension,
+    viewerChoices()[extension],
   );
 }
 
-/** The viewers the person turned off in this workspace, on this computer. */
-function offViewerIds(): string[] {
-  return getWorkspacePreferences().get("viewersOff");
+/** What each type is shown with, where the person picked from View With, in this workspace on this computer. */
+export function viewerChoices(): Record<string, string> {
+  return getWorkspacePreferences().get("viewerChoices");
 }
 
-/** Turns a viewer on or off for this workspace on this computer. */
-export function setViewerEnabled(id: string, enabled: boolean): void {
-  const others = offViewerIds().filter((entry) => entry !== id);
-  getWorkspacePreferences().set(
-    "viewersOff",
-    enabled ? others : [...others, id],
-  );
+/** Shows every file of `extension` with `view`: a viewer's id, or `BUILT_IN_VIEW`. */
+export function chooseViewer(extension: string, view: string): void {
+  getWorkspacePreferences().set("viewerChoices", {
+    ...viewerChoices(),
+    [extension]: view,
+  });
 }
 
-/** The viewer `id` where it may save `hostPath`: on, saying it edits, and opening its type. */
+/** The viewer `id` where it may save `hostPath`: saying it edits, and opening its type. */
 export async function viewerThatSaves(
   id: string,
   hostPath: string,
 ): Promise<undefined | Viewer> {
   const viewer = (await listViewers()).find((each) => each.id === id);
-  return viewer?.enabled &&
-    viewer.edits &&
-    viewer.extensions.includes(extensionOf(hostPath))
+  return viewer?.edits && viewer.extensions.includes(extensionOf(hostPath))
     ? viewer
     : undefined;
 }
 
 /**
- * The viewer's HTML, with the bridge at its head, served on the app scheme's
- * viewer host at `/<id>/`, and its icon at `/<id>/icon`. Only a viewer that
- * is on is served, and only those two files: there is no path into its
- * folder.
+ * A viewer, served on the app scheme's viewer host under `/<id>/`: its HTML
+ * with the bridge at its head at `/<id>/`, its icon at `/<id>/icon`, and
+ * every other file of its folder, read-only, at its path in the folder.
+ * Nothing is served while the Developer flag Viewers is off.
  */
 export async function handleViewerRequest({
   request,
@@ -190,8 +182,7 @@ export async function handleViewerRequest({
     decoded === undefined ||
     !VIEWER_ID_PATTERN.test(decoded) ||
     rest === undefined ||
-    !viewersAllowed() ||
-    offViewerIds().includes(decoded)
+    !viewersAllowed()
   ) {
     return new Response(null, { status: 404 });
   }
@@ -199,7 +190,7 @@ export async function handleViewerRequest({
     return viewerIcon(decoded);
   }
   if (rest !== "" && rest !== ENTRY) {
-    return viewerFolderFile(decoded, rest);
+    return viewerFolderFile(decoded, rest, request);
   }
   const html = await fs
     .readFile(path.join(viewerDir(decoded), ENTRY), "utf8")
@@ -236,11 +227,15 @@ const FOLDER_FILE_TYPES: Record<string, string> = {
 
 /**
  * A file of a viewer's own folder, read-only, for its HTML to load: never
- * one above the folder or a hidden one. Its origin is opaque, so a fetch of
- * one is cross-origin and is answered for any origin; the files are the
- * viewer's own and nothing else is served.
+ * one above the folder or a hidden one. The viewer's frame has an opaque
+ * origin, which a request names as `null`, so its fetch of one is
+ * cross-origin: that origin alone is let read it.
  */
-async function viewerFolderFile(id: string, rest: string): Promise<Response> {
+async function viewerFolderFile(
+  id: string,
+  rest: string,
+  request: Request,
+): Promise<Response> {
   const names = rest.split("/").map((name) => decodeURIComponent(name));
   if (
     names.some(
@@ -266,7 +261,9 @@ async function viewerFolderFile(id: string, rest: string): Promise<Response> {
   }
   return new Response(bytes, {
     headers: {
-      "Access-Control-Allow-Origin": "*",
+      ...(request.headers.get("Origin") === "null"
+        ? { "Access-Control-Allow-Origin": "null" }
+        : {}),
       "Cache-Control": "no-store",
       "Content-Security-Policy": viewerContentSecurityPolicy(id),
       "Content-Type":
@@ -276,7 +273,7 @@ async function viewerFolderFile(id: string, rest: string): Promise<Response> {
   });
 }
 
-/** The icon an on viewer's manifest names, as an SVG or PNG under the viewer's policy. */
+/** The icon a viewer's manifest names, as an SVG or PNG under the viewer's policy. */
 async function viewerIcon(id: string): Promise<Response> {
   const icon = (await listViewers()).find((viewer) => viewer.id === id)?.icon;
   const bytes =

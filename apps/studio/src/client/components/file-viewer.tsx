@@ -1,4 +1,6 @@
 import { copiedFile } from "@/client/components/toast-leads";
+import { useViewersFor } from "@/client/hooks/use-viewers";
+import { BUILT_IN_VIEW } from "@/shared/viewers";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
 import { fileViewerWrapLinesAtom } from "@/client/atoms/file-viewer-wrap-lines";
@@ -86,12 +88,10 @@ import {
 } from "./document-viewers/viewer-toolbar";
 import { ViewerSurface } from "./document-viewers/viewer-surface";
 import {
-  BUILT_IN_VIEW,
   ExtensionViewerFrame,
   makeViewerRequest,
   MakeViewerOffer,
   useAskInNewChat,
-  useViewersFor,
 } from "./extension-viewer";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { FileLoading } from "./file-loading";

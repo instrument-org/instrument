@@ -248,7 +248,7 @@ function siteOf(origin: string, contents: null | WebContents): SiteCapture {
  * it and what was told in private: Chromium's Incognito inherits a block
  * and never an allow. The devices picked in normal browsing stay there.
  */
-export function privateSiteCapture(
+function privateSiteCapture(
   site: SiteCapture,
   toldInPrivate: SiteCapture | undefined,
 ): SiteCapture {

@@ -130,7 +130,7 @@ export function configureGuestSession(profileDir: string): Session {
  * up as the private session starts, and starting one if none is under way
  * (`lib/private-session.ts`).
  */
-export function privateGuestSession(): Session {
+function privateGuestSession(): Session {
   const browserSession = session.fromPartition(privatePartition());
   configurePrivateSession(browserSession);
   return browserSession;

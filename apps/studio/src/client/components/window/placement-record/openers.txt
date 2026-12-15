@@ -1,0 +1,576 @@
+chat alone · from it · click · chat → [up* left] [⌨ new*+]
+chat alone · from it · click · app → [up* left] [⌨ new*+]
+chat alone · from it · click · file → [up* left] [⌨ new*+]
+chat alone · from it · click · web page → openBeside {"chatTab":"up","gesture":"click"}
+chat alone · from it · background · chat → [⌨ up* new+ left]
+chat alone · from it · background · app → [⌨ up* new+ left]
+chat alone · from it · background · file → [⌨ up* new+ left]
+chat alone · from it · background · web page → openBeside {"chatTab":"up","gesture":"background"}
+chat alone · from it · newTab · chat → [up* left] [⌨ new*+]
+chat alone · from it · newTab · app → [up* left] [⌨ new*+]
+chat alone · from it · newTab · file → [up* left] [⌨ new*+]
+chat alone · from it · newTab · web page → openBeside {"chatTab":"up","gesture":"newTab"}
+chat alone · from it · split · chat → [up* left] [⌨ new*+]
+chat alone · from it · split · app → [up* left] [⌨ new*+]
+chat alone · from it · split · file → [up* left] [⌨ new*+]
+chat alone · from it · split · web page → open {"group":"group","side":1,"show":true}
+chat alone · ⌘K pick over it · click · chat → [⌨ up* left] (up walked there)
+chat alone · ⌘K pick over it · click · app → [up* left] [⌨ new*+]
+chat alone · ⌘K pick over it · click · file → [up* left] [⌨ new*+]
+chat alone · ⌘K pick over it · click · web page → openBeside {"chatTab":"up","gesture":"click"}
+chat alone · ⌘K pick over it · background · chat → [⌨ up* left] (up walked there)
+chat alone · ⌘K pick over it · background · app → [⌨ up* new+ left]
+chat alone · ⌘K pick over it · background · file → [⌨ up* new+ left]
+chat alone · ⌘K pick over it · background · web page → openBeside {"chatTab":"up","gesture":"background"}
+chat alone · ⌘K pick over it · newTab · chat → [⌨ up* left] (up walked there)
+chat alone · ⌘K pick over it · newTab · app → [up* left] [⌨ new*+]
+chat alone · ⌘K pick over it · newTab · file → [up* left] [⌨ new*+]
+chat alone · ⌘K pick over it · newTab · web page → openBeside {"chatTab":"up","gesture":"newTab"}
+chat alone · ⌘K pick over it · split · chat → [up* left] [⌨ new*+]
+chat alone · ⌘K pick over it · split · app → [up* left] [⌨ new*+]
+chat alone · ⌘K pick over it · split · file → [up* left] [⌨ new*+]
+chat alone · ⌘K pick over it · split · web page → open {"group":"group","side":1,"show":true}
+chat alone · from nowhere · click · chat → [⌨ up new*+ left]
+chat alone · from nowhere · click · app → [⌨ up left new*+]
+chat alone · from nowhere · click · file → [⌨ up* left] (up walked there)
+chat alone · from nowhere · click · web page → open {"replacing":"the tab up"}
+chat alone · from nowhere · background · chat → [⌨ up* new+ left]
+chat alone · from nowhere · background · app → [⌨ up* new+ left]
+chat alone · from nowhere · background · file → [⌨ up* new+ left]
+chat alone · from nowhere · background · web page → open {"behind":true,"newTab":true}
+chat alone · from nowhere · newTab · chat → [⌨ up new*+ left]
+chat alone · from nowhere · newTab · app → [⌨ up new*+ left]
+chat alone · from nowhere · newTab · file → [⌨ up new*+ left]
+chat alone · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+chat alone · from nowhere · split · chat → [up* left] [⌨ new*+]
+chat alone · from nowhere · split · app → [up* left] [⌨ new*+]
+chat alone · from nowhere · split · file → [up* left] [⌨ new*+]
+chat alone · from nowhere · split · web page → open {"group":"group","side":1,"show":true}
+chat | 2 pages · from it · click · chat → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from it · click · app → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from it · click · file → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from it · click · web page → openBeside {"chatTab":"up","gesture":"click"}
+chat | 2 pages · from it · background · chat → [⌨ up* left] [right* new+ right2]
+chat | 2 pages · from it · background · app → [⌨ up* left] [right* new+ right2]
+chat | 2 pages · from it · background · file → [⌨ up* left] [right* new+ right2]
+chat | 2 pages · from it · background · web page → openBeside {"chatTab":"up","gesture":"background"}
+chat | 2 pages · from it · newTab · chat → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from it · newTab · app → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from it · newTab · file → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from it · newTab · web page → openBeside {"chatTab":"up","gesture":"newTab"}
+chat | 2 pages · from it · split · chat → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from it · split · app → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from it · split · file → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+chat | 2 pages · ⌘K pick over it · click · chat → [⌨ up* left] [right* right2] (up walked there)
+chat | 2 pages · ⌘K pick over it · click · app → [up* left] [⌨ new*+ right2]
+chat | 2 pages · ⌘K pick over it · click · file → [up* left] [⌨ new*+ right2]
+chat | 2 pages · ⌘K pick over it · click · web page → openBeside {"chatTab":"up","gesture":"click","replaces":"tab_right_up"}
+chat | 2 pages · ⌘K pick over it · background · chat → [⌨ up* left] [right* right2] (up walked there)
+chat | 2 pages · ⌘K pick over it · background · app → [⌨ up* left] [right* new+ right2]
+chat | 2 pages · ⌘K pick over it · background · file → [⌨ up* left] [right* new+ right2]
+chat | 2 pages · ⌘K pick over it · background · web page → openBeside {"chatTab":"up","gesture":"background","replaces":"tab_right_up"}
+chat | 2 pages · ⌘K pick over it · newTab · chat → [⌨ up* left] [right* right2] (up walked there)
+chat | 2 pages · ⌘K pick over it · newTab · app → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · ⌘K pick over it · newTab · file → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · ⌘K pick over it · newTab · web page → openBeside {"chatTab":"up","gesture":"newTab","replaces":"tab_right_up"}
+chat | 2 pages · ⌘K pick over it · split · chat → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · ⌘K pick over it · split · app → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · ⌘K pick over it · split · file → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · ⌘K pick over it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+chat | 2 pages · from nowhere · click · chat → [⌨ up new*+ left] [right* right2]
+chat | 2 pages · from nowhere · click · app → [⌨ up left new*+] [right* right2]
+chat | 2 pages · from nowhere · click · file → [⌨ up* left] [right* right2] (up walked there)
+chat | 2 pages · from nowhere · click · web page → open {"replacing":"the tab up"}
+chat | 2 pages · from nowhere · background · chat → [⌨ up* new+ left] [right* right2]
+chat | 2 pages · from nowhere · background · app → [⌨ up* new+ left] [right* right2]
+chat | 2 pages · from nowhere · background · file → [⌨ up* new+ left] [right* right2]
+chat | 2 pages · from nowhere · background · web page → open {"behind":true,"newTab":true}
+chat | 2 pages · from nowhere · newTab · chat → [⌨ up new*+ left] [right* right2]
+chat | 2 pages · from nowhere · newTab · app → [⌨ up new*+ left] [right* right2]
+chat | 2 pages · from nowhere · newTab · file → [⌨ up new*+ left] [right* right2]
+chat | 2 pages · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+chat | 2 pages · from nowhere · split · chat → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from nowhere · split · app → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from nowhere · split · file → [up* left] [⌨ right new*+ right2]
+chat | 2 pages · from nowhere · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+file alone · from it · click · chat → [⌨ up new*+ left]
+file alone · from it · click · app → [⌨ up left new*+]
+file alone · from it · click · file → [⌨ up* left] (up walked there)
+file alone · from it · click · web page → open {"replacing":"the tab up"}
+file alone · from it · background · chat → [⌨ up* new+ left]
+file alone · from it · background · app → [⌨ up* new+ left]
+file alone · from it · background · file → [⌨ up* new+ left]
+file alone · from it · background · web page → open {"behind":true,"newTab":true,"from":{"reason":"link","tab":"up"}}
+file alone · from it · newTab · chat → [⌨ up new*+ left]
+file alone · from it · newTab · app → [⌨ up new*+ left]
+file alone · from it · newTab · file → [⌨ up new*+ left]
+file alone · from it · newTab · web page → open {"behind":false,"newTab":true,"from":{"reason":"link","tab":"up"}}
+file alone · from it · split · chat → [up* left] [⌨ new*+]
+file alone · from it · split · app → [up* left] [⌨ new*+]
+file alone · from it · split · file → [up* left] [⌨ new*+]
+file alone · from it · split · web page → open {"group":"group","side":1,"show":true}
+file alone · ⌘K pick over it · click · chat → [⌨ up* left] (up walked there)
+file alone · ⌘K pick over it · click · app → [⌨ up* left] (up walked there)
+file alone · ⌘K pick over it · click · file → [⌨ up* left] (up walked there)
+file alone · ⌘K pick over it · click · web page → open {"replacing":"the tab up"}
+file alone · ⌘K pick over it · background · chat → [⌨ up* left] (up walked there)
+file alone · ⌘K pick over it · background · app → [⌨ up* new+ left]
+file alone · ⌘K pick over it · background · file → [⌨ up* new+ left]
+file alone · ⌘K pick over it · background · web page → open {"behind":true,"newTab":true}
+file alone · ⌘K pick over it · newTab · chat → [⌨ up* left] (up walked there)
+file alone · ⌘K pick over it · newTab · app → [⌨ up new*+ left]
+file alone · ⌘K pick over it · newTab · file → [⌨ up new*+ left]
+file alone · ⌘K pick over it · newTab · web page → open {"behind":false,"newTab":true}
+file alone · ⌘K pick over it · split · chat → [up* left] [⌨ new*+]
+file alone · ⌘K pick over it · split · app → [up* left] [⌨ new*+]
+file alone · ⌘K pick over it · split · file → [up* left] [⌨ new*+]
+file alone · ⌘K pick over it · split · web page → open {"group":"group","side":1,"show":true}
+file alone · from nowhere · click · chat → [⌨ up new*+ left]
+file alone · from nowhere · click · app → [⌨ up left new*+]
+file alone · from nowhere · click · file → [⌨ up* left] (up walked there)
+file alone · from nowhere · click · web page → open {"replacing":"the tab up"}
+file alone · from nowhere · background · chat → [⌨ up* new+ left]
+file alone · from nowhere · background · app → [⌨ up* new+ left]
+file alone · from nowhere · background · file → [⌨ up* new+ left]
+file alone · from nowhere · background · web page → open {"behind":true,"newTab":true}
+file alone · from nowhere · newTab · chat → [⌨ up new*+ left]
+file alone · from nowhere · newTab · app → [⌨ up new*+ left]
+file alone · from nowhere · newTab · file → [⌨ up new*+ left]
+file alone · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+file alone · from nowhere · split · chat → [up* left] [⌨ new*+]
+file alone · from nowhere · split · app → [up* left] [⌨ new*+]
+file alone · from nowhere · split · file → [up* left] [⌨ new*+]
+file alone · from nowhere · split · web page → open {"group":"group","side":1,"show":true}
+file | 2 pages · from it · click · chat → [⌨ up new*+ left] [right* right2]
+file | 2 pages · from it · click · app → [⌨ up left new*+] [right* right2]
+file | 2 pages · from it · click · file → [⌨ up* left] [right* right2] (up walked there)
+file | 2 pages · from it · click · web page → open {"replacing":"the tab up"}
+file | 2 pages · from it · background · chat → [⌨ up* new+ left] [right* right2]
+file | 2 pages · from it · background · app → [⌨ up* new+ left] [right* right2]
+file | 2 pages · from it · background · file → [⌨ up* new+ left] [right* right2]
+file | 2 pages · from it · background · web page → open {"behind":true,"newTab":true,"from":{"reason":"link","tab":"up"}}
+file | 2 pages · from it · newTab · chat → [⌨ up new*+ left] [right* right2]
+file | 2 pages · from it · newTab · app → [⌨ up new*+ left] [right* right2]
+file | 2 pages · from it · newTab · file → [⌨ up new*+ left] [right* right2]
+file | 2 pages · from it · newTab · web page → open {"behind":false,"newTab":true,"from":{"reason":"link","tab":"up"}}
+file | 2 pages · from it · split · chat → [up* left] [⌨ right new*+ right2]
+file | 2 pages · from it · split · app → [up* left] [⌨ right new*+ right2]
+file | 2 pages · from it · split · file → [up* left] [⌨ right new*+ right2]
+file | 2 pages · from it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+file | 2 pages · ⌘K pick over it · click · chat → [⌨ up* left] [right* right2] (up walked there)
+file | 2 pages · ⌘K pick over it · click · app → [⌨ up* left] [right* right2] (up walked there)
+file | 2 pages · ⌘K pick over it · click · file → [⌨ up* left] [right* right2] (up walked there)
+file | 2 pages · ⌘K pick over it · click · web page → open {"replacing":"the tab up"}
+file | 2 pages · ⌘K pick over it · background · chat → [⌨ up* left] [right* right2] (up walked there)
+file | 2 pages · ⌘K pick over it · background · app → [⌨ up* new+ left] [right* right2]
+file | 2 pages · ⌘K pick over it · background · file → [⌨ up* new+ left] [right* right2]
+file | 2 pages · ⌘K pick over it · background · web page → open {"behind":true,"newTab":true}
+file | 2 pages · ⌘K pick over it · newTab · chat → [⌨ up* left] [right* right2] (up walked there)
+file | 2 pages · ⌘K pick over it · newTab · app → [⌨ up new*+ left] [right* right2]
+file | 2 pages · ⌘K pick over it · newTab · file → [⌨ up new*+ left] [right* right2]
+file | 2 pages · ⌘K pick over it · newTab · web page → open {"behind":false,"newTab":true}
+file | 2 pages · ⌘K pick over it · split · chat → [up* left] [⌨ right new*+ right2]
+file | 2 pages · ⌘K pick over it · split · app → [up* left] [⌨ right new*+ right2]
+file | 2 pages · ⌘K pick over it · split · file → [up* left] [⌨ right new*+ right2]
+file | 2 pages · ⌘K pick over it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+file | 2 pages · from nowhere · click · chat → [⌨ up new*+ left] [right* right2]
+file | 2 pages · from nowhere · click · app → [⌨ up left new*+] [right* right2]
+file | 2 pages · from nowhere · click · file → [⌨ up* left] [right* right2] (up walked there)
+file | 2 pages · from nowhere · click · web page → open {"replacing":"the tab up"}
+file | 2 pages · from nowhere · background · chat → [⌨ up* new+ left] [right* right2]
+file | 2 pages · from nowhere · background · app → [⌨ up* new+ left] [right* right2]
+file | 2 pages · from nowhere · background · file → [⌨ up* new+ left] [right* right2]
+file | 2 pages · from nowhere · background · web page → open {"behind":true,"newTab":true}
+file | 2 pages · from nowhere · newTab · chat → [⌨ up new*+ left] [right* right2]
+file | 2 pages · from nowhere · newTab · app → [⌨ up new*+ left] [right* right2]
+file | 2 pages · from nowhere · newTab · file → [⌨ up new*+ left] [right* right2]
+file | 2 pages · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+file | 2 pages · from nowhere · split · chat → [up* left] [⌨ right new*+ right2]
+file | 2 pages · from nowhere · split · app → [up* left] [⌨ right new*+ right2]
+file | 2 pages · from nowhere · split · file → [up* left] [⌨ right new*+ right2]
+file | 2 pages · from nowhere · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+New Tab alone · from it · click · chat → [⌨ up* left] (up walked there)
+New Tab alone · from it · click · app → [⌨ up* left] (up walked there)
+New Tab alone · from it · click · file → [⌨ up* left] (up walked there)
+New Tab alone · from it · click · web page → open {"replacing":"the tab up"}
+New Tab alone · from it · background · chat → [⌨ up* new+ left]
+New Tab alone · from it · background · app → [⌨ up* new+ left]
+New Tab alone · from it · background · file → [⌨ up* new+ left]
+New Tab alone · from it · background · web page → open {"behind":true,"newTab":true,"from":{"reason":"link","tab":"up"}}
+New Tab alone · from it · newTab · chat → [⌨ up new*+ left]
+New Tab alone · from it · newTab · app → [⌨ up new*+ left]
+New Tab alone · from it · newTab · file → [⌨ up new*+ left]
+New Tab alone · from it · newTab · web page → open {"behind":false,"newTab":true,"from":{"reason":"link","tab":"up"}}
+New Tab alone · from it · split · chat → [up* left] [⌨ new*+]
+New Tab alone · from it · split · app → [up* left] [⌨ new*+]
+New Tab alone · from it · split · file → [up* left] [⌨ new*+]
+New Tab alone · from it · split · web page → open {"group":"group","side":1,"show":true}
+New Tab alone · ⌘K pick over it · click · chat → [⌨ up* left] (up walked there)
+New Tab alone · ⌘K pick over it · click · app → [⌨ up* left] (up walked there)
+New Tab alone · ⌘K pick over it · click · file → [⌨ up* left] (up walked there)
+New Tab alone · ⌘K pick over it · click · web page → open {"replacing":"the tab up"}
+New Tab alone · ⌘K pick over it · background · chat → [⌨ up* left] (up walked there)
+New Tab alone · ⌘K pick over it · background · app → [⌨ up* new+ left]
+New Tab alone · ⌘K pick over it · background · file → [⌨ up* new+ left]
+New Tab alone · ⌘K pick over it · background · web page → open {"behind":true,"newTab":true}
+New Tab alone · ⌘K pick over it · newTab · chat → [⌨ up* left] (up walked there)
+New Tab alone · ⌘K pick over it · newTab · app → [⌨ up new*+ left]
+New Tab alone · ⌘K pick over it · newTab · file → [⌨ up new*+ left]
+New Tab alone · ⌘K pick over it · newTab · web page → open {"behind":false,"newTab":true}
+New Tab alone · ⌘K pick over it · split · chat → [up* left] [⌨ new*+]
+New Tab alone · ⌘K pick over it · split · app → [up* left] [⌨ new*+]
+New Tab alone · ⌘K pick over it · split · file → [up* left] [⌨ new*+]
+New Tab alone · ⌘K pick over it · split · web page → open {"group":"group","side":1,"show":true}
+New Tab alone · from nowhere · click · chat → [⌨ up* left] (up walked there)
+New Tab alone · from nowhere · click · app → [⌨ up* left] (up walked there)
+New Tab alone · from nowhere · click · file → [⌨ up* left] (up walked there)
+New Tab alone · from nowhere · click · web page → open {"replacing":"the tab up"}
+New Tab alone · from nowhere · background · chat → [⌨ up* new+ left]
+New Tab alone · from nowhere · background · app → [⌨ up* new+ left]
+New Tab alone · from nowhere · background · file → [⌨ up* new+ left]
+New Tab alone · from nowhere · background · web page → open {"behind":true,"newTab":true}
+New Tab alone · from nowhere · newTab · chat → [⌨ up new*+ left]
+New Tab alone · from nowhere · newTab · app → [⌨ up new*+ left]
+New Tab alone · from nowhere · newTab · file → [⌨ up new*+ left]
+New Tab alone · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+New Tab alone · from nowhere · split · chat → [up* left] [⌨ new*+]
+New Tab alone · from nowhere · split · app → [up* left] [⌨ new*+]
+New Tab alone · from nowhere · split · file → [up* left] [⌨ new*+]
+New Tab alone · from nowhere · split · web page → open {"group":"group","side":1,"show":true}
+New Tab | 2 pages · from it · click · chat → [⌨ up new*+ left] [right* right2]
+New Tab | 2 pages · from it · click · app → [⌨ up left new*+] [right* right2]
+New Tab | 2 pages · from it · click · file → [⌨ up* left] [right* right2] (up walked there)
+New Tab | 2 pages · from it · click · web page → open {"replacing":"the tab up"}
+New Tab | 2 pages · from it · background · chat → [⌨ up* new+ left] [right* right2]
+New Tab | 2 pages · from it · background · app → [⌨ up* new+ left] [right* right2]
+New Tab | 2 pages · from it · background · file → [⌨ up* new+ left] [right* right2]
+New Tab | 2 pages · from it · background · web page → open {"behind":true,"newTab":true,"from":{"reason":"link","tab":"up"}}
+New Tab | 2 pages · from it · newTab · chat → [⌨ up new*+ left] [right* right2]
+New Tab | 2 pages · from it · newTab · app → [⌨ up new*+ left] [right* right2]
+New Tab | 2 pages · from it · newTab · file → [⌨ up new*+ left] [right* right2]
+New Tab | 2 pages · from it · newTab · web page → open {"behind":false,"newTab":true,"from":{"reason":"link","tab":"up"}}
+New Tab | 2 pages · from it · split · chat → [up* left] [⌨ right new*+ right2]
+New Tab | 2 pages · from it · split · app → [up* left] [⌨ right new*+ right2]
+New Tab | 2 pages · from it · split · file → [up* left] [⌨ right new*+ right2]
+New Tab | 2 pages · from it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+New Tab | 2 pages · ⌘K pick over it · click · chat → [⌨ up* left] [right* right2] (up walked there)
+New Tab | 2 pages · ⌘K pick over it · click · app → [⌨ up* left] [right* right2] (up walked there)
+New Tab | 2 pages · ⌘K pick over it · click · file → [⌨ up* left] [right* right2] (up walked there)
+New Tab | 2 pages · ⌘K pick over it · click · web page → open {"replacing":"the tab up"}
+New Tab | 2 pages · ⌘K pick over it · background · chat → [⌨ up* left] [right* right2] (up walked there)
+New Tab | 2 pages · ⌘K pick over it · background · app → [⌨ up* new+ left] [right* right2]
+New Tab | 2 pages · ⌘K pick over it · background · file → [⌨ up* new+ left] [right* right2]
+New Tab | 2 pages · ⌘K pick over it · background · web page → open {"behind":true,"newTab":true}
+New Tab | 2 pages · ⌘K pick over it · newTab · chat → [⌨ up* left] [right* right2] (up walked there)
+New Tab | 2 pages · ⌘K pick over it · newTab · app → [⌨ up new*+ left] [right* right2]
+New Tab | 2 pages · ⌘K pick over it · newTab · file → [⌨ up new*+ left] [right* right2]
+New Tab | 2 pages · ⌘K pick over it · newTab · web page → open {"behind":false,"newTab":true}
+New Tab | 2 pages · ⌘K pick over it · split · chat → [up* left] [⌨ right new*+ right2]
+New Tab | 2 pages · ⌘K pick over it · split · app → [up* left] [⌨ right new*+ right2]
+New Tab | 2 pages · ⌘K pick over it · split · file → [up* left] [⌨ right new*+ right2]
+New Tab | 2 pages · ⌘K pick over it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+New Tab | 2 pages · from nowhere · click · chat → [⌨ up new*+ left] [right* right2]
+New Tab | 2 pages · from nowhere · click · app → [⌨ up left new*+] [right* right2]
+New Tab | 2 pages · from nowhere · click · file → [⌨ up* left] [right* right2] (up walked there)
+New Tab | 2 pages · from nowhere · click · web page → open {"replacing":"the tab up"}
+New Tab | 2 pages · from nowhere · background · chat → [⌨ up* new+ left] [right* right2]
+New Tab | 2 pages · from nowhere · background · app → [⌨ up* new+ left] [right* right2]
+New Tab | 2 pages · from nowhere · background · file → [⌨ up* new+ left] [right* right2]
+New Tab | 2 pages · from nowhere · background · web page → open {"behind":true,"newTab":true}
+New Tab | 2 pages · from nowhere · newTab · chat → [⌨ up new*+ left] [right* right2]
+New Tab | 2 pages · from nowhere · newTab · app → [⌨ up new*+ left] [right* right2]
+New Tab | 2 pages · from nowhere · newTab · file → [⌨ up new*+ left] [right* right2]
+New Tab | 2 pages · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+New Tab | 2 pages · from nowhere · split · chat → [up* left] [⌨ right new*+ right2]
+New Tab | 2 pages · from nowhere · split · app → [up* left] [⌨ right new*+ right2]
+New Tab | 2 pages · from nowhere · split · file → [up* left] [⌨ right new*+ right2]
+New Tab | 2 pages · from nowhere · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+Help alone · from it · click · chat → [⌨ up new*+ left]
+Help alone · from it · click · app → [⌨ up left new*+]
+Help alone · from it · click · file → [⌨ up* left] (up walked there)
+Help alone · from it · click · web page → openOrFocus {"after":"up","behind":false,"from":{"reason":"link","tab":"up"},"group":"group","show":true}
+Help alone · from it · background · chat → [⌨ up* new+ left]
+Help alone · from it · background · app → [⌨ up* new+ left]
+Help alone · from it · background · file → [⌨ up* new+ left]
+Help alone · from it · background · web page → open {"behind":true,"newTab":true,"from":{"reason":"link","tab":"up"}}
+Help alone · from it · newTab · chat → [⌨ up new*+ left]
+Help alone · from it · newTab · app → [⌨ up new*+ left]
+Help alone · from it · newTab · file → [⌨ up new*+ left]
+Help alone · from it · newTab · web page → open {"behind":false,"newTab":true,"from":{"reason":"link","tab":"up"}}
+Help alone · from it · split · chat → [up* left] [⌨ new*+]
+Help alone · from it · split · app → [up* left] [⌨ new*+]
+Help alone · from it · split · file → [up* left] [⌨ new*+]
+Help alone · from it · split · web page → open {"group":"group","side":1,"show":true}
+Help alone · ⌘K pick over it · click · chat → [⌨ up* left] (up walked there)
+Help alone · ⌘K pick over it · click · app → [⌨ up* left] (up walked there)
+Help alone · ⌘K pick over it · click · file → [⌨ up* left] (up walked there)
+Help alone · ⌘K pick over it · click · web page → open {"replacing":"the tab up"}
+Help alone · ⌘K pick over it · background · chat → [⌨ up* left] (up walked there)
+Help alone · ⌘K pick over it · background · app → [⌨ up* new+ left]
+Help alone · ⌘K pick over it · background · file → [⌨ up* new+ left]
+Help alone · ⌘K pick over it · background · web page → open {"behind":true,"newTab":true}
+Help alone · ⌘K pick over it · newTab · chat → [⌨ up* left] (up walked there)
+Help alone · ⌘K pick over it · newTab · app → [⌨ up new*+ left]
+Help alone · ⌘K pick over it · newTab · file → [⌨ up new*+ left]
+Help alone · ⌘K pick over it · newTab · web page → open {"behind":false,"newTab":true}
+Help alone · ⌘K pick over it · split · chat → [up* left] [⌨ new*+]
+Help alone · ⌘K pick over it · split · app → [up* left] [⌨ new*+]
+Help alone · ⌘K pick over it · split · file → [up* left] [⌨ new*+]
+Help alone · ⌘K pick over it · split · web page → open {"group":"group","side":1,"show":true}
+Help alone · from nowhere · click · chat → [⌨ up new*+ left]
+Help alone · from nowhere · click · app → [⌨ up left new*+]
+Help alone · from nowhere · click · file → [⌨ up* left] (up walked there)
+Help alone · from nowhere · click · web page → open {"replacing":"the tab up"}
+Help alone · from nowhere · background · chat → [⌨ up* new+ left]
+Help alone · from nowhere · background · app → [⌨ up* new+ left]
+Help alone · from nowhere · background · file → [⌨ up* new+ left]
+Help alone · from nowhere · background · web page → open {"behind":true,"newTab":true}
+Help alone · from nowhere · newTab · chat → [⌨ up new*+ left]
+Help alone · from nowhere · newTab · app → [⌨ up new*+ left]
+Help alone · from nowhere · newTab · file → [⌨ up new*+ left]
+Help alone · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+Help alone · from nowhere · split · chat → [up* left] [⌨ new*+]
+Help alone · from nowhere · split · app → [up* left] [⌨ new*+]
+Help alone · from nowhere · split · file → [up* left] [⌨ new*+]
+Help alone · from nowhere · split · web page → open {"group":"group","side":1,"show":true}
+Help | 2 pages · from it · click · chat → [⌨ up new*+ left] [right* right2]
+Help | 2 pages · from it · click · app → [⌨ up left new*+] [right* right2]
+Help | 2 pages · from it · click · file → [⌨ up* left] [right* right2] (up walked there)
+Help | 2 pages · from it · click · web page → openOrFocus {"after":"up","behind":false,"from":{"reason":"link","tab":"up"},"group":"group","show":true}
+Help | 2 pages · from it · background · chat → [⌨ up* new+ left] [right* right2]
+Help | 2 pages · from it · background · app → [⌨ up* new+ left] [right* right2]
+Help | 2 pages · from it · background · file → [⌨ up* new+ left] [right* right2]
+Help | 2 pages · from it · background · web page → open {"behind":true,"newTab":true,"from":{"reason":"link","tab":"up"}}
+Help | 2 pages · from it · newTab · chat → [⌨ up new*+ left] [right* right2]
+Help | 2 pages · from it · newTab · app → [⌨ up new*+ left] [right* right2]
+Help | 2 pages · from it · newTab · file → [⌨ up new*+ left] [right* right2]
+Help | 2 pages · from it · newTab · web page → open {"behind":false,"newTab":true,"from":{"reason":"link","tab":"up"}}
+Help | 2 pages · from it · split · chat → [up* left] [⌨ right new*+ right2]
+Help | 2 pages · from it · split · app → [up* left] [⌨ right new*+ right2]
+Help | 2 pages · from it · split · file → [up* left] [⌨ right new*+ right2]
+Help | 2 pages · from it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+Help | 2 pages · ⌘K pick over it · click · chat → [⌨ up* left] [right* right2] (up walked there)
+Help | 2 pages · ⌘K pick over it · click · app → [⌨ up* left] [right* right2] (up walked there)
+Help | 2 pages · ⌘K pick over it · click · file → [⌨ up* left] [right* right2] (up walked there)
+Help | 2 pages · ⌘K pick over it · click · web page → open {"replacing":"the tab up"}
+Help | 2 pages · ⌘K pick over it · background · chat → [⌨ up* left] [right* right2] (up walked there)
+Help | 2 pages · ⌘K pick over it · background · app → [⌨ up* new+ left] [right* right2]
+Help | 2 pages · ⌘K pick over it · background · file → [⌨ up* new+ left] [right* right2]
+Help | 2 pages · ⌘K pick over it · background · web page → open {"behind":true,"newTab":true}
+Help | 2 pages · ⌘K pick over it · newTab · chat → [⌨ up* left] [right* right2] (up walked there)
+Help | 2 pages · ⌘K pick over it · newTab · app → [⌨ up new*+ left] [right* right2]
+Help | 2 pages · ⌘K pick over it · newTab · file → [⌨ up new*+ left] [right* right2]
+Help | 2 pages · ⌘K pick over it · newTab · web page → open {"behind":false,"newTab":true}
+Help | 2 pages · ⌘K pick over it · split · chat → [up* left] [⌨ right new*+ right2]
+Help | 2 pages · ⌘K pick over it · split · app → [up* left] [⌨ right new*+ right2]
+Help | 2 pages · ⌘K pick over it · split · file → [up* left] [⌨ right new*+ right2]
+Help | 2 pages · ⌘K pick over it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+Help | 2 pages · from nowhere · click · chat → [⌨ up new*+ left] [right* right2]
+Help | 2 pages · from nowhere · click · app → [⌨ up left new*+] [right* right2]
+Help | 2 pages · from nowhere · click · file → [⌨ up* left] [right* right2] (up walked there)
+Help | 2 pages · from nowhere · click · web page → open {"replacing":"the tab up"}
+Help | 2 pages · from nowhere · background · chat → [⌨ up* new+ left] [right* right2]
+Help | 2 pages · from nowhere · background · app → [⌨ up* new+ left] [right* right2]
+Help | 2 pages · from nowhere · background · file → [⌨ up* new+ left] [right* right2]
+Help | 2 pages · from nowhere · background · web page → open {"behind":true,"newTab":true}
+Help | 2 pages · from nowhere · newTab · chat → [⌨ up new*+ left] [right* right2]
+Help | 2 pages · from nowhere · newTab · app → [⌨ up new*+ left] [right* right2]
+Help | 2 pages · from nowhere · newTab · file → [⌨ up new*+ left] [right* right2]
+Help | 2 pages · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+Help | 2 pages · from nowhere · split · chat → [up* left] [⌨ right new*+ right2]
+Help | 2 pages · from nowhere · split · app → [up* left] [⌨ right new*+ right2]
+Help | 2 pages · from nowhere · split · file → [up* left] [⌨ right new*+ right2]
+Help | 2 pages · from nowhere · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+History alone · from it · click · chat → [up* left] [⌨ new*+]
+History alone · from it · click · app → [up* left] [⌨ new*+]
+History alone · from it · click · file → [up* left] [⌨ new*+]
+History alone · from it · click · web page → openBeside {"chatTab":"up","gesture":"click"}
+History alone · from it · background · chat → [⌨ up* new+ left]
+History alone · from it · background · app → [⌨ up* new+ left]
+History alone · from it · background · file → [⌨ up* new+ left]
+History alone · from it · background · web page → open {"behind":true,"newTab":true,"from":{"reason":"link","tab":"up"}}
+History alone · from it · newTab · chat → [⌨ up new*+ left]
+History alone · from it · newTab · app → [⌨ up new*+ left]
+History alone · from it · newTab · file → [⌨ up new*+ left]
+History alone · from it · newTab · web page → open {"behind":false,"newTab":true,"from":{"reason":"link","tab":"up"}}
+History alone · from it · split · chat → [up* left] [⌨ new*+]
+History alone · from it · split · app → [up* left] [⌨ new*+]
+History alone · from it · split · file → [up* left] [⌨ new*+]
+History alone · from it · split · web page → open {"group":"group","side":1,"show":true}
+History alone · ⌘K pick over it · click · chat → [⌨ up* left] (up walked there)
+History alone · ⌘K pick over it · click · app → [⌨ up* left] (up walked there)
+History alone · ⌘K pick over it · click · file → [⌨ up* left] (up walked there)
+History alone · ⌘K pick over it · click · web page → open {"replacing":"the tab up"}
+History alone · ⌘K pick over it · background · chat → [⌨ up* left] (up walked there)
+History alone · ⌘K pick over it · background · app → [⌨ up* new+ left]
+History alone · ⌘K pick over it · background · file → [⌨ up* new+ left]
+History alone · ⌘K pick over it · background · web page → open {"behind":true,"newTab":true}
+History alone · ⌘K pick over it · newTab · chat → [⌨ up* left] (up walked there)
+History alone · ⌘K pick over it · newTab · app → [⌨ up new*+ left]
+History alone · ⌘K pick over it · newTab · file → [⌨ up new*+ left]
+History alone · ⌘K pick over it · newTab · web page → open {"behind":false,"newTab":true}
+History alone · ⌘K pick over it · split · chat → [up* left] [⌨ new*+]
+History alone · ⌘K pick over it · split · app → [up* left] [⌨ new*+]
+History alone · ⌘K pick over it · split · file → [up* left] [⌨ new*+]
+History alone · ⌘K pick over it · split · web page → open {"group":"group","side":1,"show":true}
+History alone · from nowhere · click · chat → [⌨ up new*+ left]
+History alone · from nowhere · click · app → [⌨ up left new*+]
+History alone · from nowhere · click · file → [⌨ up* left] (up walked there)
+History alone · from nowhere · click · web page → open {"replacing":"the tab up"}
+History alone · from nowhere · background · chat → [⌨ up* new+ left]
+History alone · from nowhere · background · app → [⌨ up* new+ left]
+History alone · from nowhere · background · file → [⌨ up* new+ left]
+History alone · from nowhere · background · web page → open {"behind":true,"newTab":true}
+History alone · from nowhere · newTab · chat → [⌨ up new*+ left]
+History alone · from nowhere · newTab · app → [⌨ up new*+ left]
+History alone · from nowhere · newTab · file → [⌨ up new*+ left]
+History alone · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+History alone · from nowhere · split · chat → [up* left] [⌨ new*+]
+History alone · from nowhere · split · app → [up* left] [⌨ new*+]
+History alone · from nowhere · split · file → [up* left] [⌨ new*+]
+History alone · from nowhere · split · web page → open {"group":"group","side":1,"show":true}
+History | 2 pages · from it · click · chat → [up* left] [⌨ right new*+ right2]
+History | 2 pages · from it · click · app → [up* left] [⌨ right new*+ right2]
+History | 2 pages · from it · click · file → [up* left] [⌨ right new*+ right2]
+History | 2 pages · from it · click · web page → openBeside {"chatTab":"up","gesture":"click"}
+History | 2 pages · from it · background · chat → [⌨ up* new+ left] [right* right2]
+History | 2 pages · from it · background · app → [⌨ up* new+ left] [right* right2]
+History | 2 pages · from it · background · file → [⌨ up* new+ left] [right* right2]
+History | 2 pages · from it · background · web page → open {"behind":true,"newTab":true,"from":{"reason":"link","tab":"up"}}
+History | 2 pages · from it · newTab · chat → [⌨ up new*+ left] [right* right2]
+History | 2 pages · from it · newTab · app → [⌨ up new*+ left] [right* right2]
+History | 2 pages · from it · newTab · file → [⌨ up new*+ left] [right* right2]
+History | 2 pages · from it · newTab · web page → open {"behind":false,"newTab":true,"from":{"reason":"link","tab":"up"}}
+History | 2 pages · from it · split · chat → [up* left] [⌨ right new*+ right2]
+History | 2 pages · from it · split · app → [up* left] [⌨ right new*+ right2]
+History | 2 pages · from it · split · file → [up* left] [⌨ right new*+ right2]
+History | 2 pages · from it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+History | 2 pages · ⌘K pick over it · click · chat → [⌨ up* left] [right* right2] (up walked there)
+History | 2 pages · ⌘K pick over it · click · app → [⌨ up* left] [right* right2] (up walked there)
+History | 2 pages · ⌘K pick over it · click · file → [⌨ up* left] [right* right2] (up walked there)
+History | 2 pages · ⌘K pick over it · click · web page → open {"replacing":"the tab up"}
+History | 2 pages · ⌘K pick over it · background · chat → [⌨ up* left] [right* right2] (up walked there)
+History | 2 pages · ⌘K pick over it · background · app → [⌨ up* new+ left] [right* right2]
+History | 2 pages · ⌘K pick over it · background · file → [⌨ up* new+ left] [right* right2]
+History | 2 pages · ⌘K pick over it · background · web page → open {"behind":true,"newTab":true}
+History | 2 pages · ⌘K pick over it · newTab · chat → [⌨ up* left] [right* right2] (up walked there)
+History | 2 pages · ⌘K pick over it · newTab · app → [⌨ up new*+ left] [right* right2]
+History | 2 pages · ⌘K pick over it · newTab · file → [⌨ up new*+ left] [right* right2]
+History | 2 pages · ⌘K pick over it · newTab · web page → open {"behind":false,"newTab":true}
+History | 2 pages · ⌘K pick over it · split · chat → [up* left] [⌨ right new*+ right2]
+History | 2 pages · ⌘K pick over it · split · app → [up* left] [⌨ right new*+ right2]
+History | 2 pages · ⌘K pick over it · split · file → [up* left] [⌨ right new*+ right2]
+History | 2 pages · ⌘K pick over it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+History | 2 pages · from nowhere · click · chat → [⌨ up new*+ left] [right* right2]
+History | 2 pages · from nowhere · click · app → [⌨ up left new*+] [right* right2]
+History | 2 pages · from nowhere · click · file → [⌨ up* left] [right* right2] (up walked there)
+History | 2 pages · from nowhere · click · web page → open {"replacing":"the tab up"}
+History | 2 pages · from nowhere · background · chat → [⌨ up* new+ left] [right* right2]
+History | 2 pages · from nowhere · background · app → [⌨ up* new+ left] [right* right2]
+History | 2 pages · from nowhere · background · file → [⌨ up* new+ left] [right* right2]
+History | 2 pages · from nowhere · background · web page → open {"behind":true,"newTab":true}
+History | 2 pages · from nowhere · newTab · chat → [⌨ up new*+ left] [right* right2]
+History | 2 pages · from nowhere · newTab · app → [⌨ up new*+ left] [right* right2]
+History | 2 pages · from nowhere · newTab · file → [⌨ up new*+ left] [right* right2]
+History | 2 pages · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+History | 2 pages · from nowhere · split · chat → [up* left] [⌨ right new*+ right2]
+History | 2 pages · from nowhere · split · app → [up* left] [⌨ right new*+ right2]
+History | 2 pages · from nowhere · split · file → [up* left] [⌨ right new*+ right2]
+History | 2 pages · from nowhere · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+web page alone · from it · click · chat → [⌨ up new*+ left]
+web page alone · from it · click · app → [⌨ up left new*+]
+web page alone · from it · click · file → [⌨ up* left] (up walked there)
+web page alone · from it · click · web page → navigate {}
+web page alone · from it · background · chat → [⌨ up* new+ left]
+web page alone · from it · background · app → [⌨ up* new+ left]
+web page alone · from it · background · file → [⌨ up* new+ left]
+web page alone · from it · background · web page → open {"behind":true,"newTab":true,"from":{"reason":"link","tab":"up"}}
+web page alone · from it · newTab · chat → [⌨ up new*+ left]
+web page alone · from it · newTab · app → [⌨ up new*+ left]
+web page alone · from it · newTab · file → [⌨ up new*+ left]
+web page alone · from it · newTab · web page → open {"behind":false,"newTab":true,"from":{"reason":"link","tab":"up"}}
+web page alone · from it · split · chat → [up* left] [⌨ new*+]
+web page alone · from it · split · app → [up* left] [⌨ new*+]
+web page alone · from it · split · file → [up* left] [⌨ new*+]
+web page alone · from it · split · web page → open {"group":"group","side":1,"show":true}
+web page alone · ⌘K pick over it · click · chat → [⌨ up* left] (up walked there)
+web page alone · ⌘K pick over it · click · app → [⌨ up* left] (up walked there)
+web page alone · ⌘K pick over it · click · file → [⌨ up* left] (up walked there)
+web page alone · ⌘K pick over it · click · web page → navigate {}
+web page alone · ⌘K pick over it · background · chat → [⌨ up* left] (up walked there)
+web page alone · ⌘K pick over it · background · app → [⌨ up* new+ left]
+web page alone · ⌘K pick over it · background · file → [⌨ up* new+ left]
+web page alone · ⌘K pick over it · background · web page → open {"behind":true,"newTab":true}
+web page alone · ⌘K pick over it · newTab · chat → [⌨ up* left] (up walked there)
+web page alone · ⌘K pick over it · newTab · app → [⌨ up new*+ left]
+web page alone · ⌘K pick over it · newTab · file → [⌨ up new*+ left]
+web page alone · ⌘K pick over it · newTab · web page → open {"behind":false,"newTab":true}
+web page alone · ⌘K pick over it · split · chat → [up* left] [⌨ new*+]
+web page alone · ⌘K pick over it · split · app → [up* left] [⌨ new*+]
+web page alone · ⌘K pick over it · split · file → [up* left] [⌨ new*+]
+web page alone · ⌘K pick over it · split · web page → open {"group":"group","side":1,"show":true}
+web page alone · from nowhere · click · chat → [⌨ up new*+ left]
+web page alone · from nowhere · click · app → [⌨ up left new*+]
+web page alone · from nowhere · click · file → [⌨ up* left] (up walked there)
+web page alone · from nowhere · click · web page → navigate {}
+web page alone · from nowhere · background · chat → [⌨ up* new+ left]
+web page alone · from nowhere · background · app → [⌨ up* new+ left]
+web page alone · from nowhere · background · file → [⌨ up* new+ left]
+web page alone · from nowhere · background · web page → open {"behind":true,"newTab":true}
+web page alone · from nowhere · newTab · chat → [⌨ up new*+ left]
+web page alone · from nowhere · newTab · app → [⌨ up new*+ left]
+web page alone · from nowhere · newTab · file → [⌨ up new*+ left]
+web page alone · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+web page alone · from nowhere · split · chat → [up* left] [⌨ new*+]
+web page alone · from nowhere · split · app → [up* left] [⌨ new*+]
+web page alone · from nowhere · split · file → [up* left] [⌨ new*+]
+web page alone · from nowhere · split · web page → open {"group":"group","side":1,"show":true}
+web page | 2 pages · from it · click · chat → [⌨ up new*+ left] [right* right2]
+web page | 2 pages · from it · click · app → [⌨ up left new*+] [right* right2]
+web page | 2 pages · from it · click · file → [⌨ up* left] [right* right2] (up walked there)
+web page | 2 pages · from it · click · web page → navigate {}
+web page | 2 pages · from it · background · chat → [⌨ up* new+ left] [right* right2]
+web page | 2 pages · from it · background · app → [⌨ up* new+ left] [right* right2]
+web page | 2 pages · from it · background · file → [⌨ up* new+ left] [right* right2]
+web page | 2 pages · from it · background · web page → open {"behind":true,"newTab":true,"from":{"reason":"link","tab":"up"}}
+web page | 2 pages · from it · newTab · chat → [⌨ up new*+ left] [right* right2]
+web page | 2 pages · from it · newTab · app → [⌨ up new*+ left] [right* right2]
+web page | 2 pages · from it · newTab · file → [⌨ up new*+ left] [right* right2]
+web page | 2 pages · from it · newTab · web page → open {"behind":false,"newTab":true,"from":{"reason":"link","tab":"up"}}
+web page | 2 pages · from it · split · chat → [up* left] [⌨ right new*+ right2]
+web page | 2 pages · from it · split · app → [up* left] [⌨ right new*+ right2]
+web page | 2 pages · from it · split · file → [up* left] [⌨ right new*+ right2]
+web page | 2 pages · from it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+web page | 2 pages · ⌘K pick over it · click · chat → [⌨ up* left] [right* right2] (up walked there)
+web page | 2 pages · ⌘K pick over it · click · app → [⌨ up* left] [right* right2] (up walked there)
+web page | 2 pages · ⌘K pick over it · click · file → [⌨ up* left] [right* right2] (up walked there)
+web page | 2 pages · ⌘K pick over it · click · web page → navigate {}
+web page | 2 pages · ⌘K pick over it · background · chat → [⌨ up* left] [right* right2] (up walked there)
+web page | 2 pages · ⌘K pick over it · background · app → [⌨ up* new+ left] [right* right2]
+web page | 2 pages · ⌘K pick over it · background · file → [⌨ up* new+ left] [right* right2]
+web page | 2 pages · ⌘K pick over it · background · web page → open {"behind":true,"newTab":true}
+web page | 2 pages · ⌘K pick over it · newTab · chat → [⌨ up* left] [right* right2] (up walked there)
+web page | 2 pages · ⌘K pick over it · newTab · app → [⌨ up new*+ left] [right* right2]
+web page | 2 pages · ⌘K pick over it · newTab · file → [⌨ up new*+ left] [right* right2]
+web page | 2 pages · ⌘K pick over it · newTab · web page → open {"behind":false,"newTab":true}
+web page | 2 pages · ⌘K pick over it · split · chat → [up* left] [⌨ right new*+ right2]
+web page | 2 pages · ⌘K pick over it · split · app → [up* left] [⌨ right new*+ right2]
+web page | 2 pages · ⌘K pick over it · split · file → [up* left] [⌨ right new*+ right2]
+web page | 2 pages · ⌘K pick over it · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}
+web page | 2 pages · from nowhere · click · chat → [⌨ up new*+ left] [right* right2]
+web page | 2 pages · from nowhere · click · app → [⌨ up left new*+] [right* right2]
+web page | 2 pages · from nowhere · click · file → [⌨ up* left] [right* right2] (up walked there)
+web page | 2 pages · from nowhere · click · web page → navigate {}
+web page | 2 pages · from nowhere · background · chat → [⌨ up* new+ left] [right* right2]
+web page | 2 pages · from nowhere · background · app → [⌨ up* new+ left] [right* right2]
+web page | 2 pages · from nowhere · background · file → [⌨ up* new+ left] [right* right2]
+web page | 2 pages · from nowhere · background · web page → open {"behind":true,"newTab":true}
+web page | 2 pages · from nowhere · newTab · chat → [⌨ up new*+ left] [right* right2]
+web page | 2 pages · from nowhere · newTab · app → [⌨ up new*+ left] [right* right2]
+web page | 2 pages · from nowhere · newTab · file → [⌨ up new*+ left] [right* right2]
+web page | 2 pages · from nowhere · newTab · web page → open {"behind":false,"newTab":true}
+web page | 2 pages · from nowhere · split · chat → [up* left] [⌨ right new*+ right2]
+web page | 2 pages · from nowhere · split · app → [up* left] [⌨ right new*+ right2]
+web page | 2 pages · from nowhere · split · file → [up* left] [⌨ right new*+ right2]
+web page | 2 pages · from nowhere · split · web page → open {"after":"tab_right_up","group":"group","side":1,"show":true}

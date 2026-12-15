@@ -29,6 +29,7 @@ export {
   closeAgentBrowserSessionsOfEndedApps,
   closeAllAgentBrowserSessions,
 } from "./lib/agent-browser-cleanup";
+export { endComputerSessions } from "./lib/computer/driver";
 export {
   type AppCatalogEntry,
   catalogEntryIconApp,
@@ -421,6 +422,7 @@ export {
 } from "./schemas/web-search";
 export {
   type BrowserConfig,
+  type ComputerUseHost,
   type HumanCheckReason,
   type PageLayout,
   type TabSound,

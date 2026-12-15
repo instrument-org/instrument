@@ -269,6 +269,11 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
      */
     automation: z.literal(true).optional(),
     /**
+     * What a yes to an app covers, where that isn't the name on its card: on
+     * Windows a running app is known by its program, `mspaint`, and shown as Paint.
+     */
+    bundleId: z.string().optional(),
+    /**
      * A folder ask whose target is one file directly in the home folder,
      * which no card asks for whole: a yes opens that file alone.
      */

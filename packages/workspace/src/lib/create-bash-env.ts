@@ -46,6 +46,10 @@ import {
   PROJECTS_COMMAND,
 } from "./shell-commands/projects";
 import { browserThrough } from "./capabilities/browser";
+import {
+  COMPUTER_COMMAND,
+  createComputerCommand,
+} from "./shell-commands/computer";
 import { answerChannel, type ChannelAnswer } from "./capabilities/channel";
 import { unavailableReason } from "./capabilities/admit";
 import { commandRefusal } from "./capabilities/cli";
@@ -821,8 +825,9 @@ function describedCommandNames(): string[] {
 /**
  * What this computer's shell has beyond the bash tool's description: the
  * commands only its platform, or a program of its own, answers (`ps`, `top`,
- * `tasklist`), `instrument printers` where this computer prints, and
- * `instrument location` where the app can look the place up. Told
+ * `tasklist`), `instrument printers` where this computer prints,
+ * `instrument location` where the app can look the place up, and
+ * `instrument computer` once computer use is on and set up. Told
  * in the session's system information and in a note when it changes, so
  * the tool definition stays the same on every computer.
  * Empty when there are none.
@@ -845,6 +850,10 @@ export function computerCommandsText(): string {
       : "",
     unavailableReason(locationGet, "chat") === undefined
       ? LOCATION_COMMAND.computerLine
+      : "",
+    // Only once it's on and set up: nothing else on the computer depends on it.
+    getWorkspaceConfig().computerUse?.isReady() === true
+      ? `\`${COMPUTER_COMMAND.name}\`: ${COMPUTER_COMMAND.description} \`${COMPUTER_COMMAND.name} help\` shows how.`
       : "",
   ]
     .filter(Boolean)
@@ -1079,6 +1088,7 @@ export async function createLocalBashEnv({
       { ...MESSAGE_COMMAND, command: createMessageCommand(scope) },
       { ...CHATS_COMMAND, command: createChatsCommand(scope) },
       { ...PROJECTS_COMMAND, command: createProjectsCommand(scope) },
+      { ...COMPUTER_COMMAND, command: createComputerCommand(scope) },
       {
         ...MEMORY_COMMAND,
         command: createMemoryCommand(scope),

@@ -294,6 +294,27 @@ describe("BashTool toModelOutput", () => {
     `);
   });
 
+  it("ends with the window a computer action left behind", () => {
+    expect(
+      renderedText({
+        commands: ["instrument"],
+        durationMs: 120,
+        output: "Done (delivered verified).\n",
+        windowAfter: {
+          after: "click",
+          text: 'window "Untitled"\n  button "Save" @s1abc:e1',
+          window: 'w-1 "Untitled"',
+        },
+      })
+        .split("\n\n")
+        .at(-1),
+    ).toMatchInlineSnapshot(`
+      "Window after \`click\` (w-1 "Untitled"), read for you. Act on these refs directly instead of taking another snapshot.
+      window "Untitled"
+        button "Save" @s1abc:e1"
+    `);
+  });
+
   describe("screenshots", () => {
     const screenshot = {
       base64Data: "iVBORw0KGgo=",

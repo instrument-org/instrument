@@ -193,7 +193,8 @@ export type MacosAskStatus = SystemWait;
  * Automation permission where an app's data has a setting of its own, or
  * Windows' ransomware protection, with the `programs` it blocked), for a
  * thing the person's rules already allow. A tab's ask carries its `page`,
- * and a folder ask for one file directly in the home folder `file`.
+ * an app's the `bundleId` its yes covers where its card goes by another
+ * name, and a folder ask for one file directly in the home folder `file`.
  * Answers its id.
  */
 export async function recordAsk(
@@ -207,11 +208,13 @@ export async function recordAsk(
         programs?: string[];
         status: MacosAskStatus;
       }
+    | { bundleId: string }
     | { page: NonNullable<PermissionAskRecord["page"]> }
     | { file: true },
 ): Promise<string> {
   const system = extra && "status" in extra ? extra : undefined;
   const page = extra && "page" in extra ? extra.page : undefined;
+  const bundleId = extra && "bundleId" in extra ? extra.bundleId : undefined;
   const file = extra && "file" in extra ? extra.file : undefined;
   const joining = {
     at: getCurrentDate(),
@@ -246,6 +249,7 @@ export async function recordAsk(
         askedAt: joining.at,
         askers: [joining],
         ...(system?.automation && { automation: true }),
+        ...(bundleId && { bundleId }),
         device: thisDevice(),
         ...(file && { file }),
         id,
@@ -644,6 +648,7 @@ async function permissionAskOf(
     askedAt: ask.askedAt,
     askers,
     ...(ask.automation && { automation: true }),
+    ...(ask.bundleId && { bundleId: ask.bundleId }),
     ...(askers.some((asker) => asker.sessionId !== chatSession) && {
       byTask: true,
     }),

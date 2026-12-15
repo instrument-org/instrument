@@ -72,8 +72,8 @@ export function describeMessageError(
     case "context-overflow": {
       return {
         detail:
-          "This conversation is longer than the model will accept. Starting a new task carries none of it over.",
-        summary: "Conversation too long",
+          "This chat is longer than the model accepts. Start a new chat or switch models. For a model running on this computer, raising its context length also works.",
+        summary: "Too long for this model",
       };
     }
     case "rate-limit": {

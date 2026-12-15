@@ -1,4 +1,4 @@
-import { type SessionMessage } from "../schemas/session/message";
+import { type SessionHistory } from "./records/fold";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
@@ -11,28 +11,30 @@ import { getWorkspaceConfig } from "./workspace-config";
 
 /**
  * The granted folders the session's model was last told it reaches: what its
- * baseline listed, with each folder note since laid over it. Undefined where
- * the session has no baseline that recorded them.
+ * baseline listed, with each folder note since laid over it, a permission
+ * answer's folders among them. Undefined where the session has no baseline
+ * that recorded them.
  */
-function lastToldFolders(
-  messages: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
-): ToldFolders | undefined {
-  const recorded = baselineRecorded(messages, sessionId, "folders");
+function lastToldFolders(history: SessionHistory): ToldFolders | undefined {
+  const recorded = baselineRecorded(history, "folders");
   if (recorded === undefined) {
     return undefined;
   }
   return partsAfter(
-    messages,
-    ["data-folderChanges"],
+    history.messages,
+    ["data-folderChanges", "data-permissionAnswer"],
     recorded.writtenAt,
   ).reduce<ToldFolders>((told, note) => {
-    const removed = new Set(note.data.removed.map(({ path }) => path));
-    const kept = told.filter(({ path }) => !removed.has(path));
+    const { added, removed } =
+      note.type === "data-folderChanges"
+        ? note.data
+        : { added: note.data.folders ?? [], removed: [] };
+    const gone = new Set(removed.map(({ path }) => path));
+    const kept = told.filter(({ path }) => !gone.has(path));
     const known = new Set(kept.map(({ path }) => path));
     return [
       ...kept,
-      ...note.data.added
+      ...added
         .filter(({ path }) => !known.has(path))
         .map(({ device, path }) => ({ ...(device && { device }), path })),
     ];
@@ -72,13 +74,13 @@ export async function detectFolderChanges({
   messageId,
   sessionId,
 }: {
-  /** The session's messages the note is worked out from; see `newMessage`. */
-  history: SessionMessage.WithParts[];
+  /** The session's history the note is worked out from; see `newMessage`. */
+  history: SessionHistory;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
   chatId: ChatId;
 }): Promise<SessionMessagePart.Type | undefined> {
-  const told = lastToldFolders(history, sessionId);
+  const told = lastToldFolders(history);
   if (!told) {
     return undefined;
   }

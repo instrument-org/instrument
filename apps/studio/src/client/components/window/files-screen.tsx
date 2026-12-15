@@ -1,9 +1,10 @@
 import { isZipName, zipOpensInPlace } from "@/client/lib/extract-zip";
-import { hostGroupOf } from "@/shared/kept-state";
+import { type DrawnIn } from "@/shared/kept-state";
 import { type FileTab } from "@/client/atoms/window";
 import { FileViewer } from "@/client/components/file-viewer";
 import { useIsActiveTab, useTabId } from "@/client/hooks/use-active-tab";
 import { noteFileOpened } from "@/client/hooks/use-recent-files";
+import { isInViewByAgent, seeFileShown } from "./agent-in-view";
 import {
   useWatchedFileGone,
   useWatchedFileUrl,
@@ -25,10 +26,7 @@ import { togglePlayerIn } from "@/client/lib/media-players";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref, RECENTS_ROOT } from "@/shared/computer-href";
-import {
-  browserTargetOf,
-  type ComputerRefusal,
-} from "@instrument-org/workspace/client";
+import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -230,19 +228,22 @@ export function FilesScreen({
   // Every way into a file lands on this screen: a folder, a link in a reply,
   // a file card, the Finder handing one over. A file the person stays on in
   // the tab they are looking at is a file they opened, so it is told to
-  // history here and nowhere else; one they step past on the way to another
-  // is not.
+  // history here and nowhere else; one they step past on the way to another,
+  // or one an agent put in view, is not.
   useEffect(() => {
+    seeFileShown({ file, isShown: isActiveTab, tabId });
     if (file === undefined || !isActiveTab) {
       return;
     }
     const timer = setTimeout(() => {
-      noteFileOpened(file);
+      if (!isInViewByAgent(tabId)) {
+        noteFileOpened(file);
+      }
     }, OPENED_AFTER_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [file, isActiveTab]);
+  }, [file, isActiveTab, tabId]);
   const isPageFile =
     activeFile !== undefined &&
     !source &&
@@ -264,14 +265,14 @@ export function FilesScreen({
       showVersionInPlace();
     }
   }, [version, isVersionOver]);
-  // A page's file is drawn as its page inside the viewer: a page tab of the
-  // file tab's own, in a group named for the tab so no strip lists it, sent
+  // A page's file is drawn as its page inside the viewer: a page of the
+  // file tab's own, drawn in the tab (`drawnIn`) so no strip lists it, sent
   // to the file the tab shows and closed when the tab moves off a page's file
   // or goes. Shown only while this screen's tab is the one up and on screen:
   // a tab behind, or a pane put away, keeps its page parked rather than
   // drawn. Its reload and zoom go into the row the way a page tab's do; its
   // menu is the file's own.
-  const hostGroup = hostGroupOf(tabId);
+  const drawnIn: DrawnIn = { tab: tabId };
   // The file the tab shows when it was not there when last asked, which the
   // tab shows in its place (`NotFound`) until it is back.
   const [missing, setMissing] = useState<string>();
@@ -305,8 +306,9 @@ export function FilesScreen({
     release: releaseHosted,
     setSlot,
     tabId: hostedTabId,
+    targetId: hostedTarget,
   } = useHostedPage({
-    group: hostGroup,
+    drawnIn,
     host: {
       chrome: {
         fieldInto: rowField ?? null,
@@ -326,17 +328,16 @@ export function FilesScreen({
   // to by handing it to the page (`keyboard-home.ts`).
   const [pageSlot, setPageSlot] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!pageSlot || hostedTabId === undefined) {
+    if (!pageSlot || hostedTarget === undefined) {
       return;
     }
-    const target = browserTargetOf(hostedTabId);
     return setHomeFocus(pageSlot, {
       focus: () => {
-        takeKeyboardOnArrival(target);
+        takeKeyboardOnArrival(hostedTarget);
       },
-      holds: () => pageHoldingKeyboard() === target,
+      holds: () => pageHoldingKeyboard() === hostedTarget,
     });
-  }, [pageSlot, hostedTabId]);
+  }, [pageSlot, hostedTarget]);
   // A link the page follows moves the tab: to another file, which the tab
   // shows in this one's place while the step stays in the page's own
   // history (which back walks first), or off the computer, where the tab
@@ -344,9 +345,9 @@ export function FilesScreen({
   // either end of the page's history is the tab's own: in a group, by the
   // rule its row's arrows take, so a press there never goes where they can't.
   useHostedPageNavigation(
-    hostedTabId === undefined ? undefined : browserTargetOf(hostedTabId),
+    hostedTarget,
     hostedFile === undefined ? undefined : fileUrlOf(hostedFile),
-    hostGroup,
+    drawnIn,
     (step) => {
       if (groupTab && (step.kind === "back" || step.kind === "forward")) {
         groupTab.step(step.kind);
@@ -388,11 +389,11 @@ export function FilesScreen({
   );
   // The page answers print, reload and zoom for its side, as a page tab does.
   useEffect(() => {
-    if (!pageSlot || hostedTabId === undefined) {
+    if (!pageSlot || hostedTarget === undefined) {
       return;
     }
-    return answerForPage(() => pageSlot, browserTargetOf(hostedTabId));
-  }, [pageSlot, hostedTabId]);
+    return answerForPage(() => pageSlot, hostedTarget);
+  }, [pageSlot, hostedTarget]);
   // A PDF or picture answers Print for its side, printed from the file on
   // disk rather than from what the viewer drew.
   const printablePath =
@@ -659,21 +660,17 @@ export function FilesScreen({
     : hostedFile === undefined
       ? {}
       : {
-          ...(hostedTabId === undefined
+          ...(hostedTarget === undefined
             ? {}
-            : {
-                pageMenu: (
-                  <PageMenuItems targetId={browserTargetOf(hostedTabId)} />
-                ),
-              }),
+            : { pageMenu: <PageMenuItems targetId={hostedTarget} /> }),
           page: (
             <div
               className="relative h-full"
               data-keyboard-home="2"
               // The page a side's chords mean (`pageOfSide`).
-              {...(hostedTabId === undefined
+              {...(hostedTarget === undefined
                 ? {}
-                : { "data-hosted-page-tab": hostedTabId })}
+                : { "data-hosted-page-tab": hostedTarget })}
               ref={(element) => {
                 setSlot(element);
                 setPageSlot(element);

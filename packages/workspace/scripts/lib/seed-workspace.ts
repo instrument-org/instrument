@@ -391,12 +391,6 @@ async function seedChat({
     name: chat.name,
     now,
   });
-  const chatSession: Session.Type = {
-    ...fresh,
-    ...(chat.starred ? { starredAt: fresh.createdAt } : {}),
-    // Named by the manifest, so the app never renames it.
-    titleSettledAt: fresh.createdAt,
-  };
 
   // The fixture's own key is the folder name, so a seeded chat has an id
   // that is readable, stable across seeds, and findable in the fixture.
@@ -404,7 +398,7 @@ async function seedChat({
   // folder already there is said rather than given another name.
   const taken = chatIdTaken(id);
   try {
-    const dir = placeChat(id, chatSession.id);
+    const dir = placeChat(id, fresh.id);
     await fs.mkdir(path.dirname(dir), { recursive: true });
     await fs.mkdir(dir);
   } catch (error) {
@@ -421,7 +415,31 @@ async function seedChat({
   }
 
   const result = await safeTry(async function* () {
-    yield* ChatWrites.saveSession(chatSession, id);
+    yield* ChatWrites.startSession(
+      id,
+      { createdAt: fresh.createdAt, id: fresh.id, startedAs: fresh.title },
+      {
+        ...(fresh.rolledOverAfterMessageId !== undefined && {
+          rollover: {
+            after: fresh.rolledOverAfterMessageId,
+            usableTokens: fresh.rolledOverUnderUsableTokens,
+            windows: fresh.rolloverWindows,
+          },
+        }),
+        ...(fresh.stoppedBy !== undefined && { stoppedBy: fresh.stoppedBy }),
+      },
+    );
+    // Named by the manifest, so the app never renames it.
+    yield* ChatWrites.setting(id, fresh.id, {
+      field: "title",
+      value: { auto: false, text: fresh.title },
+    });
+    if (chat.starred) {
+      yield* ChatWrites.setting(id, fresh.id, {
+        field: "starred",
+        value: true,
+      });
+    }
     for (const message of messages) {
       yield* ChatWrites.saveMessageWithParts(message, id);
     }

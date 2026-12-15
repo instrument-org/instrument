@@ -1,3 +1,4 @@
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import { revokeSession } from "@/electron-main/auth/client";
 import { logger } from "@/electron-main/lib/electron-logger";
 import {
@@ -14,7 +15,10 @@ import {
   relaunchApp,
   restartNow,
 } from "@/electron-main/lib/relaunch";
-import { reachWorkspaceRecord } from "@/electron-main/lib/reach-workspace-record";
+import {
+  reachPickedFolder,
+  reachWorkspaceRecord,
+} from "@/electron-main/lib/reach-workspace-record";
 import { refreshSetupFacts } from "@/electron-main/lib/setup-facts";
 import {
   answerSetupByPlacing,
@@ -24,6 +28,7 @@ import {
 } from "@/electron-main/lib/setup-state";
 import { startWorkspace } from "@/electron-main/lib/start-workspace";
 import { workspaceCloudService } from "@/electron-main/lib/workspace-cloud";
+import { iCloudDriveOffer } from "@/electron-main/lib/workspace-folder-check";
 import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import {
   getResolvedWorkspace,
@@ -228,6 +233,12 @@ const create = devOnly
       name: input.name,
       userDataDir: getUserDataDir(),
     });
+    recordPersonAction({
+      did: "created",
+      kind: "change",
+      name: input.name,
+      thing: "workspace",
+    });
     return { id };
   });
 
@@ -243,9 +254,10 @@ const switchTo = devOnly
         message: "This instance is pinned to its workspace for this launch",
       });
     }
-    if (
-      !readRegistry(getUserDataDir()).workspaces.some((w) => w.id === input.id)
-    ) {
+    const chosen = readRegistry(getUserDataDir()).workspaces.find(
+      (w) => w.id === input.id,
+    );
+    if (!chosen) {
       throw errors.NOT_FOUND({ message: `No workspace "${input.id}"` });
     }
     const choose = () => {
@@ -253,6 +265,12 @@ const switchTo = devOnly
         ...registry,
         active: input.id,
       }));
+      recordPersonAction({
+        did: "opened",
+        kind: "change",
+        name: readWorkspaceIdentity(chosen.path).name,
+        thing: "workspace",
+      });
     };
     // A build that cannot restart itself opens the chosen workspace the next
     // time it is started by hand.
@@ -321,6 +339,12 @@ const remove = devOnly
       await shell.trashItem(ownMachineDir);
     }
     unregisterWorkspace({ dir: listing.path, userDataDir: getUserDataDir() });
+    recordPersonAction({
+      did: "removed",
+      kind: "change",
+      name: listing.identity.name,
+      thing: "workspace",
+    });
   });
 
 const register = devOnly
@@ -371,6 +395,27 @@ function setupFolders() {
 const offered = base
   .output(z.object({ inDocuments: z.string(), inHome: z.string() }))
   .handler(() => setupFolders());
+
+/**
+ * Whether setup's folder step offers iCloud Drive beside Documents, and the
+ * folder it makes there (`iCloudDriveOffer`). A test copy looks in its
+ * stand-in home.
+ */
+const iCloudDrive = base
+  .output(
+    z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("documents-in-icloud") }),
+      z.object({ kind: z.literal("off") }),
+      z.object({ kind: z.literal("on"), path: z.string() }),
+      z.object({ kind: z.literal("unavailable") }),
+    ]),
+  )
+  .handler(() =>
+    iCloudDriveOffer({
+      home: setupHome() ?? app.getPath("home"),
+      name: HOME_FOLDERS.instrument,
+    }),
+  );
 
 /**
  * Where the person's Instrument folder is: still in the app's own data, or a
@@ -491,20 +536,44 @@ const checkFolder = base
 /**
  * Where a folder the person picked puts their Instrument folder
  * (`checkFolderPick`): in a folder named for the build inside it, unless it
- * already has that name or already is an Instrument folder.
+ * already has that name or already is an Instrument folder. What the check
+ * reads is brought onto this computer off the main thread first
+ * (`reachPickedFolder`), so a folder in iCloud Drive another Mac made, or
+ * one macOS asks about, never holds the window up; one that doesn't read
+ * in time is refused as `unreachable`, and one macOS refused as
+ * `unwritable`.
  */
 const checkPick = base
   .input(z.object({ path: z.string() }))
   .output(FolderPickSchema)
-  .handler(({ input }) =>
-    checkFolderPick({
+  .handler(async ({ input }) => {
+    const reached = await reachPickedFolder(
+      input.path,
+      HOME_FOLDERS.instrument,
+    );
+    if (reached.kind === "lost") {
+      return {
+        folder: {
+          contents: "empty" as const,
+          path: input.path,
+          verdict: {
+            kind: "refused" as const,
+            reason:
+              reached.reason === "denied"
+                ? ("unwritable" as const)
+                : ("unreachable" as const),
+          },
+        },
+      };
+    }
+    return checkFolderPick({
       name: HOME_FOLDERS.instrument,
       picked: input.path,
       home: setupHome(),
       userDataDir: getUserDataDir(),
       workspace: workspaceToPlace(),
-    }),
-  );
+    });
+  });
 
 /**
  * Reads the record of the folder the launch couldn't open, for setup's
@@ -730,6 +799,7 @@ export const workspaces = {
   create,
   current,
   folder,
+  iCloudDrive,
   list,
   move,
   offered,

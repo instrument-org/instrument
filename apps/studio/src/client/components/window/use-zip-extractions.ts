@@ -89,9 +89,7 @@ export function useZipExtractions({
     const name = nameOf(extraction.destination);
     const progress =
       now - extraction.startedAt >= RING_AFTER_MS
-        ? extraction.total === 0
-          ? 0
-          : extraction.written / extraction.total
+        ? extraction.percent / 100
         : undefined;
     const common = {
       metadata: { [EXTRACTING]: "1", hostPath: extraction.destination },
@@ -131,23 +129,21 @@ export function useZipExtractions({
     if (!made) {
       // Canceled or failed: the zip is selected again in place of the row
       // that stood for what it would make.
-      if (
-        made === undefined &&
-        expected !== undefined &&
-        latestSelected.current === expected
-      ) {
+      if (expected !== undefined && latestSelected.current === expected) {
         setSelectedPath(file.path);
       }
       return;
     }
     reread();
     // What was made is left selected, as the Finder leaves it, unless the
-    // person has picked something else meanwhile.
+    // person has picked something else meanwhile. Its name can differ from
+    // the row that stood for it, where Windows can't hold the archive's.
     const at = siblingPath(file.path, nameOf(made.path));
     const selected = latestSelected.current;
     if (
       selected === null ||
       selected === file.path ||
+      selected === expected ||
       selected === at ||
       selected === `${at}/`
     ) {

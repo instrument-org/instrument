@@ -63,16 +63,23 @@ export async function archiveChatAndTabs(
  * that no longer holds what the change set: the person, or another device,
  * has changed it since, and theirs stands. Answers how many went back.
  */
-export async function undoChatChanges(
-  changes: readonly ChatChange[],
-): Promise<{ skipped: number; undone: number }> {
-  let undone = 0;
+export async function undoChatChanges(changes: readonly ChatChange[]): Promise<{
+  skipped: number;
+  undone: number;
+  /** The changes that went back. */
+  undoneChanges: ChatChange[];
+}> {
+  const undoneChanges: ChatChange[] = [];
   for (const change of changes) {
     if (await undoChatChange(change)) {
-      undone += 1;
+      undoneChanges.push(change);
     }
   }
-  return { skipped: changes.length - undone, undone };
+  return {
+    skipped: changes.length - undoneChanges.length,
+    undone: undoneChanges.length,
+    undoneChanges,
+  };
 }
 
 async function undoChatChange(change: ChatChange): Promise<boolean> {

@@ -294,7 +294,8 @@ const config: Configuration = {
   generateUpdatesFilesForAllChannels: true,
   linux: {
     artifactName: "${productName}-${os}-${version}-${arch}.${ext}",
-    category: "Office",
+    // The desktop entry's Categories, so menus list the app under each.
+    category: "Office;Network;Utility;",
     executableName: previewPackageName ?? APP_EXECUTABLE,
     // What deb and rpm name as the package's maintainer, `Name <email>`.
     maintainer: `${APP_NAME} <${SUPPORT_EMAIL}>`,
@@ -485,6 +486,10 @@ const config: Configuration = {
       // default pair would sign every file twice.
       signingHashAlgorithms: ["sha256"],
     },
+    // electron-builder signs every .exe in app.asar.unpacked and no DLL; the
+    // 7-Zip library 7z.exe loads is signed too, so Smart App Control and
+    // AppLocker load it.
+    signExts: ["7z.dll"],
     target: ["nsis"],
   },
 };

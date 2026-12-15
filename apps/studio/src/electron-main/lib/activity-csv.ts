@@ -20,6 +20,10 @@ const ACTION_COLUMNS: [header: string, field: string][] = [
   ["Message", "message"],
   ["Where", "where"],
   ["Value", "value"],
+  ["Thing", "thing"],
+  ["By", "by"],
+  ["Left out", "dropped"],
+  ["Of", "of"],
 ];
 
 function csvCell(value: unknown): string {

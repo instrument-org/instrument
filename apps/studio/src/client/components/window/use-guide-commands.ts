@@ -13,7 +13,7 @@ import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { logger } from "@/client/lib/logger";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
-import { ownerOfHostGroup } from "@/shared/kept-state";
+import { ownerOfDrawnPage } from "@/shared/kept-state";
 import { type GuideStepStatus } from "@/shared/guides";
 import { type ChatId, type ChatStatus } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
@@ -242,10 +242,10 @@ export function useGuideCommands({
    * The window's tab a guide's page is up in: its own, or for a page a screen
    * draws (an HTML file in Files), the screen's.
    */
-  const tabOfGuide = (pageTab: string) =>
-    ownerOfHostGroup(
-      windowTabs.allTabs.find((tab) => tab.id === pageTab)?.group,
-    ) ?? pageTab;
+  const tabOfGuide = (pageTab: string) => {
+    const page = windowTabs.allTabs.find((tab) => tab.id === pageTab);
+    return (page && ownerOfDrawnPage(page)) ?? pageTab;
+  };
 
   return {
     guideOpen: (pageTab: string, url: string) => {

@@ -16,12 +16,12 @@ import { type BrowserSite } from "../../schemas/browser-site";
 import { type HistoryAction } from "../actions/schema";
 import { type Chat } from "../chat/chats";
 import { type Project } from "../chat/projects";
-import { forgetTablessPage, keepTablessPage } from "../chat/tabless-pages";
+import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
 import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { buildWorkspaceFsLayout } from "../workspace-fs-layout";
-import { browserTargetOf } from "../../types";
+import { BrowserTargetIdSchema, browserTargetOf } from "../../types";
 import { createWindowCommand } from "./window";
 
 const chatId = ChatIdSchema.parse("window-command-chat");
@@ -156,7 +156,7 @@ vi.mock(import("../chat/tab-reuse"), async (importOriginal) => ({
         : {
             id,
             site: "www.zendesk.com",
-            targetId: browserTargetOf(id),
+            targetId: BrowserTargetIdSchema.parse(id),
             title: "Suite plans",
             url: "https://www.zendesk.com/pricing/",
           },
@@ -625,9 +625,13 @@ function run(
   );
 }
 
+/** The chat's pages with no tab, as the host keeps them. */
+let tabless = createTablessPagesHost();
+
 beforeEach(() => {
   asked = [];
   openedTabless.length = 0;
+  tabless = createTablessPagesHost();
   personsTurn = true;
   raised.length = 0;
   refusedShows.clear();
@@ -647,6 +651,7 @@ beforeEach(() => {
       getLoadedDocumentUrl: () =>
         pageUrls.length > 1 ? pageUrls.shift() : pageUrls[0],
     },
+    tablessPages: tabless.tablessPages,
   });
   stopAnswering = answeringWindow();
 });
@@ -945,16 +950,11 @@ describe("window show --behind of a site the group has a tab on", () => {
     const tablessTab = StoreId.TabSchema.parse(
       "tab_01M8FKN7EM04DCR24XDM65DP1G",
     );
-    keepTablessPage({
-      chatId,
-      tabId: tablessTab,
-      targetId: browserTargetOf(tablessTab),
-    });
+    tabless.tablessPages.keep({ chatId, tabId: tablessTab, url: OTHER_PAGE });
     reuses.set(OTHER_PAGE, tablessTab);
     chatAlone = true;
 
     const result = await run({}, "show", OTHER_PAGE, "--behind");
-    forgetTablessPage(tablessTab);
 
     expect(asked.map(({ action }) => action.kind)).toEqual(["list"]);
     expect(openedTabless).toEqual([]);
@@ -1443,7 +1443,7 @@ describe("window list", () => {
       },
     });
     for (const tabId of [reading, blank]) {
-      keepTablessPage({ chatId, tabId, targetId: browserTargetOf(tabId) });
+      tabless.tablessPages.keep({ chatId, tabId, url: "about:blank" });
     }
     holders.set(reading, {
       id: "t1",
@@ -1453,9 +1453,6 @@ describe("window list", () => {
 
     const result = await run({}, "list");
     const everyGroup = await run({}, "list", "--all");
-    for (const tabId of [reading, blank]) {
-      forgetTablessPage(tabId);
-    }
     setWorkspaceConfig(config);
 
     expect(everyGroup.stdout).toContain(

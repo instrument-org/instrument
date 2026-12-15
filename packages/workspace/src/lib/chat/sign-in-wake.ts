@@ -69,7 +69,7 @@ export function startSignInWake(workspaceRef: WorkspaceActorRef): void {
         asked.map(async ({ chatId, sessionId }) => {
           try {
             const history = await ChatReads.history({ chatId, sessionId });
-            if (history.isErr() || !isWaitingOnSignIn(history.value)) {
+            if (history.isErr() || !isWaitingOnSignIn(history.value.messages)) {
               return;
             }
             // Joins the session's turn at its next step when it is still going.

@@ -205,10 +205,10 @@ describe("a Mac app the directory has scripts for", () => {
     await mkdir(chatDir(chatId), { recursive: true });
     await mkdir(workDir(chatId), { recursive: true });
     const sessionId = sessionOfChat(chatId) ?? StoreId.newSessionId();
-    await ChatWrites.saveSession(
-      { createdAt: new Date(), id: sessionId, title: name },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      id: sessionId,
+    });
     return {
       chatId,
       exec: async (command: string) => {

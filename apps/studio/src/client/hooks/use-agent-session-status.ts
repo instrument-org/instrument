@@ -7,6 +7,8 @@ import { skipToken } from "@tanstack/react-query";
 
 import { useChatActivity } from "./use-chat-activity";
 
+const NONE_WAITING: readonly { id: string; prompt: string }[] = [];
+
 /** Derives agent status for a specific session within a task. */
 export function useAgentSessionStatus({
   id,
@@ -30,6 +32,7 @@ export function useAgentSessionStatus({
       isAgentRunning: false,
       isChatAlive,
       isChatRunning,
+      whenDone: NONE_WAITING,
     };
   }
 
@@ -40,6 +43,10 @@ export function useAgentSessionStatus({
     isAgentRunning: isSessionRunning(tags),
     isChatAlive,
     isChatRunning,
+    // The messages the person sent to go once the session's agent is done.
+    whenDone:
+      sessionActors.find((actor) => actor.sessionId === sessionId)?.whenDone ??
+      NONE_WAITING,
   };
 }
 

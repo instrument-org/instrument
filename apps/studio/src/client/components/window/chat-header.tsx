@@ -205,12 +205,13 @@ function ChatHeading({
   );
   const chatRename = useChatRename(chat);
   const titleArrival = useTitleArrival(chat);
-  // Dragged, the title is the chat's address, held like any link, as a row
-  // of the Chats list is, once the press has been held; a press that moves
-  // sooner, or goes nowhere, is still the click that renames it.
+  const tabId = useGroupTab()?.id;
+  // Dragged, the title is the chat's address, held like any link, and a drop
+  // in this window moves its tab, as the address field's does; a press let go
+  // near where it started is still the click that renames it.
   const titleDrag = useContentDrag(
     { kind: "link", title: chat.title, url: chatAddressOf(chat.id) },
-    { afterHold: true, isOff: chatRename.isEditing },
+    { isOff: chatRename.isEditing, tab: tabId },
   );
   // The title's width as renaming begins, which the field opens at, read
   // in layout px (offsetWidth, not a rect) since the app scales with CSS zoom.
@@ -242,7 +243,6 @@ function ChatHeading({
   const [isPickingProject, setPickingProject] = useState(false);
   // What the head does when asked from outside it, by the tab it is in
   // (`askChatHead`): the command menu's actions for the chat in front.
-  const tabId = useGroupTab()?.id;
   const answer = useEffectEvent((ask: ChatHeadAsk) => {
     switch (ask) {
       case "archived": {

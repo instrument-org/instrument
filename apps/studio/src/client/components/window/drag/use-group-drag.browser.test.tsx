@@ -1,16 +1,22 @@
 import { renderInBrowser } from "@/tests/render-browser";
 import { type WindowTab } from "@/client/atoms/window";
+import { getDefaultStore, useAtomValue } from "jotai";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { PIECE_EDGE_PX, REST_MS } from "./landing";
 import {
   currentDrag,
+  dragAtom,
   followNative,
   followRemote,
   pressToDrag,
   setLander,
 } from "./session";
-import { useSidePagesTarget, useStripTarget } from "./use-group-drag";
+import {
+  useSidePagesTarget,
+  useSideStrip,
+  useStripTarget,
+} from "./use-group-drag";
 import { useSidebarTarget } from "./use-sidebar-drag";
 
 const ROW_Y = 300;
@@ -528,6 +534,43 @@ it("leaves the top row to the side's own only tab, which is on it already", asyn
 
   expect(currentDrag()?.landing).toBeUndefined();
 });
+
+/** Whether a side whose tabs are `ids` draws its own tab held as carried off its strip, which brings the strip up. */
+function CarriedOff({ ids }: { ids: string[] }) {
+  const drawn = useSideStrip({
+    group: "up",
+    side: 0,
+    tabs: ids.map((id) => ({ href: `/${id}`, id, kind: "screen" })),
+  });
+  const held = useAtomValue(dragAtom)?.held.kind ?? "nothing";
+  return (
+    <output>{`${held} held, ${drawn.carriedKey ?? "none"} carried`}</output>
+  );
+}
+
+it.each([
+  { carried: "none", ids: ["only"] },
+  { carried: "only", ids: ["only", "next"] },
+])(
+  "brings up the strip for its own tab held off it only where it has another ($ids)",
+  async ({ carried, ids }) => {
+    const screen = await renderInBrowser(<CarriedOff ids={ids} />, {
+      store: getDefaultStore(),
+    });
+    pressToDrag(
+      { button: 0, clientX: 400, clientY: 115, isPrimary: true },
+      () => ({
+        grab: { x: 0, y: 0 },
+        held: { group: "up", id: "only", key: "only", kind: "tab", side: 0 },
+      }),
+    );
+    pointer("pointermove", 400, 160);
+
+    await expect
+      .element(screen.getByRole("status"))
+      .toHaveTextContent(`tab held, ${carried} carried`);
+  },
+);
 
 it("takes a whole group held over from another window among a strip's tabs, as it does one of this window's", async () => {
   await renderInBrowser(<Strip group="up" />);

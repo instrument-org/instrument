@@ -33,14 +33,10 @@ describe("detectDateChange", () => {
     const chatId = createMockChatConfig(ChatIdSchema.parse("mock"));
     const sessionId = StoreId.newSessionId();
 
-    await ChatWrites.saveSession(
-      {
-        createdAt: baselineAt ?? new Date(),
-        id: sessionId,
-        title: "Test session",
-      },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: baselineAt ?? new Date(),
+      id: sessionId,
+    });
 
     const writeBaseline = async (at: Date) => {
       const messageId = StoreId.newMessageId();
@@ -238,22 +234,19 @@ describe("detectDateChange", () => {
       });
 
     useClock(localDate(2013, 8, 31, 9));
-    await ChatWrites.saveSession(
-      { createdAt: new Date(), id: chatSessionId, title: "Chat" },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      id: chatSessionId,
+    });
     await writeBaseline(localDate(2013, 8, 31, 9), chatSessionId);
     const forkedAt = await say(chatSessionId);
-    await ChatWrites.saveSession(
-      {
-        createdAt: new Date(),
-        forkedAtMessageId: forkedAt,
-        id: taskSessionId,
-        parentId: chatSessionId,
-        title: "Task",
-      },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      forkedAt: forkedAt,
+      id: taskSessionId,
+      parent: chatSessionId,
+      startedAs: "Task",
+    });
     await say(taskSessionId);
     const taskBaseline = await writeBaseline(
       localDate(2013, 8, 31, 9),

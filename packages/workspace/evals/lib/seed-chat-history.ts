@@ -118,7 +118,7 @@ async function drawRollover({
 }) {
   const history = (
     await ChatReads.history({ chatId, sessionId })
-  )._unsafeUnwrap();
+  )._unsafeUnwrap().messages;
   const users = history.filter((message) => message.role === "user").length;
   (
     await ChatWrites.savePart(
@@ -139,14 +139,14 @@ async function drawRollover({
       chatId,
     )
   )._unsafeUnwrap();
-  const session = (
-    await ChatReads.session({ chatId, sessionId })
-  )._unsafeUnwrap();
   (
-    await ChatWrites.saveSession(
-      { ...session, rolledOverAfterMessageId: boundary },
+    await ChatWrites.rollover({
+      after: boundary,
       chatId,
-    )
+      sessionId,
+      usableTokens: undefined,
+      windows: undefined,
+    })
   )._unsafeUnwrap();
 }
 

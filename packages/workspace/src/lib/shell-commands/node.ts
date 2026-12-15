@@ -117,10 +117,10 @@ const KNOWN_OPTIONS = {
 } as const;
 
 export const NODE_COMMAND = {
-  description: `Run a TypeScript or JavaScript file as a real process, with the task's installed packages. Types are stripped, not checked. A loaded skill's dependencies resolve only from inside that skill's folder. In -e code: relative paths resolve from cwd.`,
+  description: `Run a TypeScript (types stripped) or JavaScript file as a real process, with the packages \`pnpm add\` installed beside it or above. A loaded skill's dependencies resolve only inside its folder.`,
   name: "node",
   /** What the description adds where a script reaches \`instrument\`. */
-  scripting: `The script has an \`instrument\` global for connected apps, returning values: \`await instrument.apps["<slug>"].<tool>({...})\` calls an MCP app's tool, \`await instrument.apps["<slug>"].get("<path>", { params })\` (\`.post(path, { body })\`, ...) an API app and resolves to the parsed body, throwing \`instrument.ReadGuideFirst\` with the guide before an app's first request; only the script \`node\` runs has it, not a process that script starts.`,
+  scripting: `Its \`instrument\` global reaches connected apps: \`await instrument.apps["<slug>"].<tool>({...})\` for an MCP app, \`.get("<path>", { params })\` (\`.post(path, { body })\`, ...) for an API app, resolving to the parsed body; it throws \`instrument.ReadGuideFirst\` with the guide before an app's first request. A process the script starts has no \`instrument\`.`,
 } as const;
 
 /**

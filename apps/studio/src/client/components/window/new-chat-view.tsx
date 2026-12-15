@@ -343,7 +343,6 @@ export function NewChatView({
         update: ({ projectId: _was, ...current }) => ({
           ...current,
           ...(next === undefined ? {} : { projectId: next }),
-          projectSource: "chosen",
         }),
       });
     }

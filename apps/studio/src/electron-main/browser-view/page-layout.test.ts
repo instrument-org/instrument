@@ -3,9 +3,15 @@ import { describe, expect, it } from "vitest";
 import { pageLayoutOf } from "./page-layout";
 
 /** A page as main sees it, laid out `width` wide at a zoom of `factor`. */
-function fakePage(width: unknown, factor: number, mode: string) {
+function fakePage(
+  width: unknown,
+  factor: number,
+  mode: string,
+  url = "https://example.com/",
+) {
   return {
     executeJavaScriptInIsolatedWorld: () => Promise.resolve(width),
+    getURL: () => url,
     getZoomFactor: () => factor,
     getZoomMode: () => mode,
     isDestroyed: () => false,
@@ -31,6 +37,16 @@ describe("pageLayoutOf", () => {
       { width: 1200, zoom: 1 },
     ],
     ["a PDF, which zooms itself", fakePage(980, 1, "manual"), undefined],
+    [
+      "a file, which lays out at its side's width",
+      fakePage(
+        520,
+        1,
+        "default",
+        "file:///Users/mac-user/Practice%20page/index.html",
+      ),
+      undefined,
+    ],
     [
       "a page that answered nothing",
       fakePage(undefined, 1, "default"),

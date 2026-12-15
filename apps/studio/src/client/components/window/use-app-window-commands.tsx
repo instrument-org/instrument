@@ -63,7 +63,6 @@ import {
   outsideArrival,
   washArrival,
 } from "./group-arrival";
-import { stripKeyOf } from "./pane-tabs";
 import { flashStripTab, flashStripTabOnceDrawn } from "./tab-strip";
 import { receiveTab } from "./move-tab";
 import { chatsAskOf, showChatsInPanel } from "./chats-ask";
@@ -93,7 +92,7 @@ function focusField() {
 // is drawn.
 export function lightTab(tab: undefined | WindowTab) {
   if (tab) {
-    flashStripTabOnceDrawn(stripKeyOf(tab));
+    flashStripTabOnceDrawn(tab.id);
   }
 }
 
@@ -318,7 +317,7 @@ export function useAppWindowCommands({
         }
         if (after !== undefined) {
           const tab = selectedTabIn(store.get(windowTabsAtom), after);
-          washArrival(after, tab === undefined ? undefined : stripKeyOf(tab));
+          washArrival(after, tab === undefined ? undefined : tab.id);
         }
       },
       newTab: () => {

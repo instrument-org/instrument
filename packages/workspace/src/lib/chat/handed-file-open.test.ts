@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
+import { browserTargetOf } from "../../types";
 import {
   handedFilesOf,
   openHandedFile,
@@ -14,6 +15,10 @@ import {
 } from "./handed-file-open";
 
 const asks = vi.hoisted(() => ({ calls: [] as unknown[] }));
+// The chat's pages with no tab, each at the address its page shows.
+const tabless = vi.hoisted(() => ({
+  pages: [] as { address: string; tabId: StoreId.Tab }[],
+}));
 vi.mock(import("./window-tab"), () => ({
   askWindow: (ask: unknown) => {
     asks.calls.push(ask);
@@ -23,14 +28,12 @@ vi.mock(import("./window-tab"), () => ({
     asks.calls.push({ tabGivenTo: tabId });
     return Promise.resolve(true);
   },
-}));
-// The chat's pages with no tab, each at the address its page shows.
-const tabless = vi.hoisted(() => ({
-  pages: [] as { address: string; tabId: string }[],
-}));
-vi.mock("./tabless-pages", () => ({
-  tablessPagesOf: () =>
-    tabless.pages.map(({ tabId }) => ({ tabId, targetId: `page-${tabId}` })),
+  tablessPagesOf: (chatId) =>
+    tabless.pages.map(({ tabId }) => ({
+      chatId,
+      tabId,
+      targetId: browserTargetOf(tabId),
+    })),
 }));
 vi.mock(import("../workspace-config"), async (importOriginal) => {
   const actual = await importOriginal();
@@ -43,8 +46,7 @@ vi.mock(import("../workspace-config"), async (importOriginal) => {
         browser: {
           ...config.browser,
           getTargetAddress: (targetId: string) =>
-            tabless.pages.find((page) => `page-${page.tabId}` === targetId)
-              ?.address,
+            tabless.pages.find((page) => page.tabId === targetId)?.address,
         },
       };
     },
@@ -175,17 +177,18 @@ describe("openHandedFile", () => {
   });
 
   it("gives the chat's page with no tab on the file its tab before handing it over", async () => {
+    const onFile = StoreId.newTabId();
     tabless.pages = [
-      { address: "https://example.com/", tabId: "tab-site" },
+      { address: "https://example.com/", tabId: StoreId.newTabId() },
       {
         address: `${pathToFileURL(nodePath.join(filesDir, "site", "index.html")).href}#top`,
-        tabId: "tab-file",
+        tabId: onFile,
       },
     ];
     const sessionId = StoreId.newSessionId();
     await open(sessionId, turn(sessionId, "site/index.html"));
     expect(asks.calls).toEqual([
-      { tabGivenTo: "tab-file" },
+      { tabGivenTo: onFile },
       {
         action: { kind: "handOver", path: "site/index.html" },
         askedBy: chatId,

@@ -105,11 +105,12 @@ export async function takeBackUnanswered({
     }
     await sleep(50);
   }
-  const history = await ChatReads.history({ chatId, sessionId });
-  if (history.isErr()) {
+  const read = await ChatReads.history({ chatId, sessionId });
+  if (read.isErr()) {
     return undefined;
   }
-  const found = unansweredMessages(history.value, sessionId);
+  const history = read.value.messages;
+  const found = unansweredMessages(history, sessionId);
   const fromDrafts = (found?.messages ?? []).filter(
     (message) => message.metadata.fromDraft !== undefined,
   );
@@ -124,11 +125,11 @@ export async function takeBackUnanswered({
   const messageIds = found.takesOut.filter((id) => !kept.has(id));
   const retracted = await retractKeepingRollover({
     chatId,
-    history: history.value,
+    history,
     messageIds,
     sessionId,
   });
-  const left = history.value.findLast(
+  const left = history.findLast(
     (message) =>
       message.metadata.sessionId === sessionId &&
       !messageIds.includes(message.id) &&

@@ -101,7 +101,9 @@ it("keeps the tab's forward steps when another page attaches before a step back 
       groups: {},
       tabs: [
         {
-          future: [{ href: "/settings/general", id: "ahead", kind: "screen" }],
+          future: [
+            { href: "/settings/general", kind: "screen", visitId: "ahead" },
+          ],
           group: GROUP,
           id: PAGE,
           kind: "page",
@@ -136,4 +138,51 @@ it("keeps the tab's forward steps when another page attaches before a step back 
     pool.heard("did-navigate");
   });
   expect(ahead()).toBe(0);
+});
+
+// A page tab brought back at launch gets a guest that stands at about:blank
+// until the page it was on loads again.
+it("keeps a restored tab's forward steps while its guest has not loaded yet", () => {
+  const restored = StoreId.newTabId();
+  const { store } = renderWithProviders(
+    <BrowserTabs
+      chromeInto={null}
+      fieldInto={null}
+      ref={null}
+      reloadInto={null}
+    />,
+  );
+  act(() => {
+    store.set(seedWindowTabGroupsAtom, [GROUP]);
+    store.set(seedWindowTabsAtom, {
+      activeByGroup: { [GROUP]: restored },
+      groups: {},
+      tabs: [
+        {
+          future: [
+            { href: "/settings/general", kind: "screen", visitId: "ahead" },
+          ],
+          group: GROUP,
+          id: restored,
+          kind: "page",
+          openedAt: 1,
+          url: "https://b.example/",
+        },
+      ],
+    });
+  });
+  const ahead = () =>
+    store.get(windowTabsAtom).tabs.find((tab) => tab.id === restored)?.future
+      ?.length;
+  pool.url = "about:blank";
+  act(() => {
+    pool.attached.add(browserTargetOf(restored));
+    pool.redraw();
+  });
+  pool.url = "https://b.example/";
+  act(() => {
+    pool.heard("did-navigate");
+  });
+
+  expect(ahead()).toBe(1);
 });

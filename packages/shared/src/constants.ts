@@ -538,4 +538,4 @@ export const AGENT_PAGE_LAYOUT_WIDTH = 1024;
  * text is too small to read, and the page lays out narrower than desktop
  * instead.
  */
-export const AGENT_PAGE_MIN_ZOOM = 0.5;
+export const AGENT_PAGE_MIN_ZOOM = 0.75;

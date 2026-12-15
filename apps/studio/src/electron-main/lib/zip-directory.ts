@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 
 /** What a zip's central directory says about it, read without inflating anything. */
 export type ZipDirectory = {
-  /** Whether any member is encrypted, which the system extractors cannot ask a password for. */
+  /** Whether any member is encrypted, which extracting would need a password for. */
   encrypted: boolean;
   /** Every member's path as the archive spells it, folders ending in `/`. */
   names: string[];
@@ -98,16 +98,19 @@ export async function readZipDirectory(archive: string): Promise<ZipDirectory> {
 }
 
 /**
- * Members as the person thinks of them: without the `__MACOSX` copy of each
- * file's resource fork that a Mac adds, which the Finder folds back in rather
- * than unpacking, and with any leading `./` taken off.
+ * Members as the person thinks of them, as extracting leaves them out:
+ * without the `__MACOSX` copy of each file's resource fork that a Mac adds,
+ * or its `.DS_Store` files, and with any leading `./` taken off.
  */
 function meaningfulMembers(names: readonly string[]) {
   return names
     .map((name) => name.replaceAll("\\", "/").replace(/^(?:\.\/)+/, ""))
     .filter(
       (name) =>
-        name !== "" && name !== "__MACOSX/" && !name.startsWith("__MACOSX/"),
+        name !== "" &&
+        name !== "__MACOSX/" &&
+        !name.startsWith("__MACOSX/") &&
+        name.slice(name.lastIndexOf("/") + 1) !== ".DS_Store",
     );
 }
 

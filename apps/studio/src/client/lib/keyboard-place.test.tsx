@@ -3,7 +3,7 @@ import {
   SCREEN_UP,
   sideShowingPage,
 } from "@/client/lib/keyboard-place";
-import { browserTargetOf } from "@instrument-org/workspace/client";
+import { BrowserTargetIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
 function side(html: string, attributes = "") {
@@ -39,7 +39,7 @@ describe("pageOfSide", () => {
       "tab_01M7EKJA7JST69N0RVMKWTP7Q3",
     ],
   ])("means the page of %s", (_, element, tab) => {
-    expect(pageOfSide(element)).toBe(browserTargetOf(tab));
+    expect(pageOfSide(element)).toBe(BrowserTargetIdSchema.parse(tab));
   });
 
   it("means none for a side showing no page", () => {
@@ -67,7 +67,7 @@ describe("sideShowingPage", () => {
     const [leftSide, rightSide] = sides.querySelectorAll("[data-group-side]");
     return { leftSide: leftSide!, rightSide: rightSide! };
   }
-  const page = browserTargetOf("tab_01M7EKJA7JST69N0RVMKWTP7Q8");
+  const page = BrowserTargetIdSchema.parse("tab_01M7EKJA7JST69N0RVMKWTP7Q8");
 
   it("finds the side whose file tab up draws the page, from either side", () => {
     const { leftSide, rightSide } = split(

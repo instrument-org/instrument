@@ -13,6 +13,11 @@ import { stopChat } from "../../lib/chat/stop-chat";
 import { takeBackQueued, type TakenBack } from "../../lib/chat/take-back";
 import { enqueueWake, saveNote } from "../../lib/chat/wake-queue";
 import { askWindow } from "../../lib/chat/window-tab";
+import {
+  editWhenDone,
+  stopAndSendWhenDone,
+  takeWhenDone,
+} from "../../lib/chat/when-done-sends";
 import { sessionOfChat } from "../../lib/record-folders";
 import { ChatReads } from "../../lib/chat-reads";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -47,7 +52,7 @@ const run = base
     // in it to answer, and a provider handed a conversation ending on its own
     // turn refuses it, so the run is a no-op there.
     const history = await ChatReads.history({ chatId: id, sessionId });
-    if (history.isOk() && endsOnFinishedReply(history.value)) {
+    if (history.isOk() && endsOnFinishedReply(history.value.messages)) {
       return;
     }
 
@@ -148,6 +153,107 @@ const undoSend = base
       : taken === undefined
         ? {}
         : { takenBack: taken };
+  });
+
+const WhenDoneInputSchema = z.object({
+  id: ChatIdSchema,
+  /** The message waiting for the turn to end, by the id its send answered with. */
+  whenDone: z.string(),
+});
+
+/**
+ * New words for a message waiting for the turn to end, answered with the
+ * draft it was sent from for the window to give the same words, so a Stop
+ * that takes it back gives back what it says now. `sent` once it has gone,
+ * which leaves it as it went.
+ */
+const editWhenDoneMessage = base
+  .input(WhenDoneInputSchema.extend({ prompt: z.string() }))
+  .output(type<{ draftId?: string; sent?: true }>())
+  .handler(({ context, input }) => {
+    const edited = editWhenDone({
+      chatId: input.id,
+      id: input.whenDone,
+      prompt: input.prompt,
+      workspaceRef: context.workspaceRef,
+    });
+    if (edited === undefined) {
+      return { sent: true };
+    }
+    return edited.fromDraft === undefined ? {} : { draftId: edited.fromDraft };
+  });
+
+/**
+ * Remove on a message waiting for the turn to end: it never goes, and the
+ * draft it was sent from is answered for the window to throw away. `sent`
+ * once it has gone.
+ */
+const removeWhenDone = base
+  .input(WhenDoneInputSchema)
+  .output(type<{ draftId?: string; sent?: true }>())
+  .handler(({ context, input }) => {
+    const [taken] = takeWhenDone({
+      chatId: input.id,
+      ids: [input.whenDone],
+      workspaceRef: context.workspaceRef,
+    });
+    if (taken === undefined) {
+      return { sent: true };
+    }
+    return taken.fromDraft === undefined ? {} : { draftId: taken.fromDraft };
+  });
+
+/**
+ * Send Now on a message waiting for the turn to end: written at once and
+ * read at the agent's next step, as a message sent while it works is.
+ * `sent` once it had already gone.
+ */
+const sendWhenDoneNow = base
+  .input(WhenDoneInputSchema)
+  .output(type<{ sent?: true }>())
+  .handler(async ({ context, input }) => {
+    const sessions =
+      context.workspaceRef
+        .getSnapshot()
+        .context.sessionRefsByChatId.get(input.id) ?? [];
+    const holder = sessions.find((ref) =>
+      ref
+        .getSnapshot()
+        .context.whenDone.some((send) => send.id === input.whenDone),
+    );
+    const [taken] = takeWhenDone({
+      chatId: input.id,
+      ids: [input.whenDone],
+      workspaceRef: context.workspaceRef,
+    });
+    if (taken === undefined || holder === undefined) {
+      return { sent: true };
+    }
+    const message = await taken.write({ prompt: taken.prompt });
+    context.workspaceRef.send({
+      type: "addMessage",
+      value: {
+        id: input.id,
+        message,
+        model: taken.model,
+        saved: true,
+        sessionId: holder.getSnapshot().context.sessionId,
+      },
+    });
+    return {};
+  });
+
+/**
+ * Stop and Send on a message waiting for the turn to end: the step in flight
+ * stops, and every message waiting goes to the agent together.
+ */
+const stopAndSend = base
+  .input(z.object({ id: ChatIdSchema }))
+  .handler(({ context, input }) => {
+    stopAndSendWhenDone({
+      chatId: input.id,
+      workspaceRef: context.workspaceRef,
+    });
   });
 
 /** How long Take over waits for the stopped turn to wind down before it writes its note. */
@@ -291,10 +397,14 @@ const live = {
 
 export const session = {
   continueAfterClose,
+  editWhenDone: editWhenDoneMessage,
   giveBack,
   live,
+  removeWhenDone,
   run,
+  sendWhenDoneNow,
   stop,
+  stopAndSend,
   stopOnClose,
   undoSend,
 };

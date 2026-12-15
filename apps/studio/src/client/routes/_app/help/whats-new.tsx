@@ -86,10 +86,18 @@ function RouteComponent() {
   const { data: updateState } = useQuery(
     rpcClient.updates.live.status.experimental_liveOptions(),
   );
-  const staged =
+  // The staged build stays staged through a check and the install, so its
+  // card stays up while a restart works through them.
+  const [staged, setStaged] = useState<string>();
+  const nextStaged =
     updateState?.type === "downloaded"
       ? updateState.updateInfo?.version
-      : undefined;
+      : updateState?.type === "checking" || updateState?.type === "installing"
+        ? staged
+        : undefined;
+  if (nextStaged !== staged) {
+    setStaged(nextStaged);
+  }
   const releases = releasesQuery.data?.releases ?? [];
   const plan = planPage(releases, {
     current: appVersion?.version,
@@ -128,6 +136,11 @@ function RouteComponent() {
           <>
             {staged !== undefined && (
               <ReadyToInstall
+                notice={
+                  updateState?.type === "installing"
+                    ? updateState.notice
+                    : undefined
+                }
                 release={plan.staged}
                 status={updateState?.type}
                 version={staged}
@@ -377,16 +390,18 @@ function FoldedEntry({
 
 /** A downloaded build, ahead of everything else, with the restart beside it. */
 function ReadyToInstall({
+  notice,
   release,
   status,
   version,
 }: {
+  notice: string | undefined;
   release: Release | undefined;
   status: string | undefined;
   version: string;
 }) {
   const { restart, restarting } = useRestartToUpdate(status);
-  const busy = showsAsRestarting(restarting, status);
+  const busy = showsAsRestarting(restarting, status) || status === "installing";
   return (
     <div className="mb-10 flex items-start gap-3 rounded-xl bg-brand-500/7 p-5">
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-500/15 text-brand-text">
@@ -396,6 +411,11 @@ function ReadyToInstall({
         <div className="text-sm font-semibold">
           {versionLabel(version)} is ready to install
         </div>
+        {notice && (
+          <div className="mt-1 text-[13px] leading-5 text-muted-foreground">
+            {notice}
+          </div>
+        )}
         {release && (
           <div className="mt-1 text-[13px] leading-5 text-foreground/80">
             <Notes release={release} withFeatures={false} />
@@ -410,7 +430,11 @@ function ReadyToInstall({
         size="sm"
         variant="brand"
       >
-        {busy ? "Restarting…" : "Restart to update"}
+        {busy
+          ? status === "installing"
+            ? "Installing…"
+            : "Checking…"
+          : "Restart to update"}
       </Button>
     </div>
   );

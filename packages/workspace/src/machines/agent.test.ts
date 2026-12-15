@@ -191,9 +191,7 @@ describe("agentMachine", () => {
   /** A session of the chat's, which a message of a run's goes into. */
   async function startedSession(): Promise<StoreId.Session> {
     const id = StoreId.newSessionId();
-    (
-      await ChatWrites.saveSession({ createdAt, id, title: "Run" }, chatId)
-    )._unsafeUnwrap();
+    (await ChatWrites.startSession(chatId, { createdAt, id }))._unsafeUnwrap();
     return id;
   }
 
@@ -631,6 +629,58 @@ describe("agentMachine", () => {
     await waitFor(actor, (state) => state.matches("Done"));
 
     expect(requests).toBe(6);
+  });
+
+  // The retry after a refusal for size is the one that rolls the window over;
+  // a refusal of that retry would get the same request back on every attempt.
+  it("stops after a second refusal for size in a row", async () => {
+    const runSessionId = StoreId.newSessionId();
+    const base = createAssistantMessage(StoreId.newMessageId(), runSessionId);
+    const refused: SessionMessage.Assistant = {
+      ...base,
+      metadata: {
+        ...base.metadata,
+        error: {
+          classification: "context-overflow",
+          kind: "api-call",
+          message:
+            "request (30024 tokens) exceeds the available context size (8192 tokens), try increasing it",
+          name: "APIError",
+          statusCode: 400,
+          url: "https://example.com",
+        },
+        finishReason: "error",
+      },
+    };
+    let requests = 0;
+
+    const actor = createActor(
+      agentMachine.provide({
+        actors: {
+          llmRequestLogic: fromPromise(() => {
+            requests += 1;
+            return Promise.resolve({ message: refused, parts: noParts });
+          }),
+          onFinish: fromPromise(() => Promise.resolve()),
+          onStart: fromPromise(() => Promise.resolve()),
+          shouldContinue: fromPromise(
+            (): Promise<ShouldContinueResult> =>
+              Promise.resolve({ continue: false, outputLimitContinuations: 0 }),
+          ),
+        },
+      }),
+      {
+        input: createAgentInput({
+          parentMessageId: StoreId.newMessageId(),
+          sessionId: runSessionId,
+        }),
+      },
+    );
+
+    actor.start();
+    await waitFor(actor, (state) => state.matches("Done"));
+
+    expect(requests).toBe(2);
   });
 
   // A preliminary output lives only in the turn's memory, so the record under

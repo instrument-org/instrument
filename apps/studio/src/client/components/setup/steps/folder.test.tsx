@@ -1,0 +1,196 @@
+import { type Destination } from "@/client/components/instrument-folder-steps";
+import { renderWithProviders } from "@/tests/render";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { FolderStep } from "./folder";
+
+const DOCUMENTS = "/Users/sam/Documents/Instrument";
+const HOME = "/Users/sam/Instrument";
+const ICLOUD =
+  "/Users/sam/Library/Mobile Documents/com~apple~CloudDocs/Instrument";
+
+const main = vi.hoisted(() => ({
+  checkPick: vi.fn<(input: { path: string }) => Promise<unknown>>(),
+  iCloud: { kind: "on", path: "" } as
+    | { kind: "documents-in-icloud" }
+    | { kind: "off" }
+    | { kind: "on"; path: string },
+  place:
+    vi.fn<(input: { create?: boolean; path: string }) => Promise<unknown>>(),
+}));
+
+const query = (key: string, answer: () => unknown) => ({
+  queryFn: () => Promise.resolve(answer()),
+  queryKey: [key],
+});
+
+vi.mock("@/client/rpc/client", () => ({
+  rpcClient: {
+    features: { openPrivacySettings: { call: () => Promise.resolve() } },
+    utils: { openExternalLink: { call: () => Promise.resolve() } },
+    workspaces: {
+      checkPick: {
+        call: main.checkPick,
+        // Looked at only on Continue, on a Mac.
+        queryOptions: () => ({
+          enabled: false,
+          queryFn: () => new Promise(() => {}),
+          queryKey: ["checkPick"],
+        }),
+      },
+      iCloudDrive: { queryOptions: () => query("iCloud", () => main.iCloud) },
+      offered: {
+        queryOptions: () =>
+          query("offered", () => ({ inDocuments: DOCUMENTS, inHome: HOME })),
+      },
+      place: { call: main.place },
+      summary: {
+        queryOptions: () => query("summary", () => ({ chats: 3, items: 2 })),
+      },
+    },
+  },
+}));
+// A first launch: no workspace yet, and none lost.
+vi.mock("../use-setup-state", () => ({
+  useSetupState: () => ({
+    facts: { hasChats: false, hasWorkspace: false, lostFolder: null },
+  }),
+}));
+// The trail reads the computer's places; its path as text is all this needs.
+vi.mock("@/client/components/folder-trail", () => ({
+  FolderTrail: ({ path }: { path: string }) => <span>{path}</span>,
+}));
+vi.mock("@/client/components/terms-footer", () => ({
+  TermsFooter: () => null,
+}));
+
+const folder = (
+  path: string,
+  verdict: Destination["verdict"] = { kind: "refused", reason: "missing" },
+): { folder: Destination } => ({
+  folder: { contents: "empty", path, verdict },
+});
+
+async function renderStep() {
+  renderWithProviders(
+    <FolderStep
+      hold={() => {}}
+      isLast={false}
+      isNewStepOnly={false}
+      onContinue={() => {}}
+      onFinish={() => {}}
+      step="folder"
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Get started" }));
+  await screen.findByText("Where do you want to place your Instrument folder?");
+}
+
+const pressContinue = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+};
+
+// Setup's pages slide unless the system asks for less motion, which jsdom
+// can't say.
+Object.defineProperty(window, "matchMedia", {
+  configurable: true,
+  value: () => ({ matches: true }),
+});
+
+beforeEach(() => {
+  main.iCloud = { kind: "on", path: ICLOUD };
+  main.checkPick.mockReset();
+  main.place.mockReset().mockResolvedValue({ kind: "relaunching" });
+});
+
+describe("FolderStep's iCloud Drive choice", () => {
+  it("starts on iCloud Drive and makes the folder there on Continue", async () => {
+    main.checkPick.mockResolvedValue(folder(ICLOUD));
+    await renderStep();
+    expect(
+      (await screen.findByRole("radio", { name: /iCloud Drive/ })).getAttribute(
+        "aria-checked",
+      ),
+    ).toBe("true");
+    expect(
+      screen
+        .getByRole("radio", { name: /This Mac/ })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
+    pressContinue();
+    await waitFor(() => {
+      expect(main.place).toHaveBeenCalledWith({ create: true, path: ICLOUD });
+    });
+    expect(main.checkPick).toHaveBeenCalledWith({ path: ICLOUD });
+  });
+
+  it("opens an Instrument folder another Mac made in iCloud Drive, rather than moving into it", async () => {
+    main.checkPick.mockImplementation(({ path }) =>
+      Promise.resolve(
+        path === ICLOUD
+          ? folder(ICLOUD, { kind: "workspace", name: "Instrument" })
+          : folder(path),
+      ),
+    );
+    await renderStep();
+    await screen.findByRole("radio", { name: /iCloud Drive/ });
+    pressContinue();
+    await screen.findByText("You already have an Instrument folder here");
+    expect(main.place).not.toHaveBeenCalled();
+    pressContinue();
+    await waitFor(() => {
+      expect(main.place).toHaveBeenCalledWith({ create: false, path: ICLOUD });
+    });
+  });
+
+  it("leaves Documents chosen when macOS refuses iCloud Drive, and says how to allow it", async () => {
+    main.checkPick.mockResolvedValue(folder(ICLOUD));
+    main.place.mockResolvedValue({ kind: "refused", reason: "unwritable" });
+    await renderStep();
+    await screen.findByRole("radio", { name: /iCloud Drive/ });
+    pressContinue();
+    await screen.findByText(
+      "Turn on iCloud Drive for Instrument in System Settings.",
+    );
+    expect(
+      screen
+        .getByRole("radio", { name: /iCloud Drive/ })
+        .hasAttribute("disabled"),
+    ).toBe(true);
+    expect(
+      screen
+        .getByRole("radio", { name: /This Mac/ })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+  });
+
+  it("offers System Settings with iCloud Drive off, and makes the folder in Documents", async () => {
+    main.iCloud = { kind: "off" };
+    main.checkPick.mockResolvedValue(folder(DOCUMENTS));
+    await renderStep();
+    expect(
+      (await screen.findByRole("radio", { name: /iCloud Drive/ })).hasAttribute(
+        "disabled",
+      ),
+    ).toBe(true);
+    screen.getByRole("button", { name: "Open System Settings" });
+    pressContinue();
+    await waitFor(() => {
+      expect(main.place).toHaveBeenCalledWith({
+        create: true,
+        path: DOCUMENTS,
+      });
+    });
+  });
+
+  it("offers no choice where iCloud already syncs Documents, and says the folder is in iCloud Drive", async () => {
+    main.iCloud = { kind: "documents-in-icloud" };
+    await renderStep();
+    await screen.findByText(
+      "In iCloud Drive, so you can use Instrument on your other Macs too.",
+    );
+    expect(screen.queryByRole("radio")).toBeNull();
+    screen.getByText(DOCUMENTS);
+  });
+});

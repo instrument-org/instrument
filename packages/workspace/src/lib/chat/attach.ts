@@ -14,6 +14,7 @@ import { startChatWake } from "./wake";
 import { startWorkDirReap } from "./work-dir-reap";
 import { startWorkSummaries } from "./work-summary";
 import { startAwakeClock } from "../awake-clock";
+import { getToolByType } from "../../tools/all";
 
 /**
  * Everything a chat needs from the process that owns the workspace
@@ -38,7 +39,16 @@ import { startAwakeClock } from "../awake-clock";
 export function attachChats(workspaceRef: WorkspaceActorRef): void {
   setWorkspaceActorRef(workspaceRef);
   startAwakeClock();
-  startChatWake(workspaceRef);
+  // Each tool's own wait, read here since the tools reach back into the
+  // wake through the `task` command. The part's input is typed as every
+  // tool's at once, as the tool-call machine reads it.
+  startChatWake(workspaceRef, {
+    callWaitMs: (part, chatId) =>
+      getToolByType(part.type).timeoutMs({
+        chatId,
+        input: part.input as never,
+      }),
+  });
   startJobWake(workspaceRef);
   startAppEvents(workspaceRef);
   startSignInWake(workspaceRef);

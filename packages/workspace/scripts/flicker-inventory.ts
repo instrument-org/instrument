@@ -155,7 +155,7 @@ for (const folder of folders) {
       (a, b) => Number(a.parent === undefined) - Number(b.parent === undefined),
     );
     for (const session of ordered) {
-      const messages = historyOf(chat, session.id).flatMap(
+      const messages = historyOf(chat, session.id).messages.flatMap(
         (message) => transcriptMessage(message) ?? [],
       );
       const running = isRunning(session);

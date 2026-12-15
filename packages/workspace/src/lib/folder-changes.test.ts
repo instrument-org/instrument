@@ -156,6 +156,24 @@ describe("detectFolderChanges", () => {
     expect(await detect()).toBeUndefined();
   });
 
+  it("counts a folder a permission answer told as told", async () => {
+    await grantFolder({ chatId: CHAT_ID, path: downloads, source: "card" });
+    await writeBaseline(CHAT_ID, sessionId, { folders: [] });
+    await writeMessage(CHAT_ID, sessionId, "user", [
+      {
+        data: {
+          answer: "always",
+          folders: [{ device: getWorkspaceConfig().deviceId, path: downloads }],
+          kind: "folder",
+          target: downloads,
+        },
+        type: "data-permissionAnswer",
+      },
+    ]);
+
+    expect(await detect()).toBeUndefined();
+  });
+
   // A grant is one computer's. A folder told on another computer, or in a
   // baseline from before the computer was recorded, was never this one's to
   // take back: here it is simply not granted, and reaching for it asks.

@@ -238,10 +238,7 @@ describe("a chat tab's menu", () => {
       [{ id: string; update: (draft: Draft) => Draft }],
     ];
     expect(asked.id).toBe(DRAFT.id);
-    expect(asked.update(DRAFT)).toMatchObject({
-      projectId: "house",
-      projectSource: "chosen",
-    });
+    expect(asked.update(DRAFT)).toMatchObject({ projectId: "house" });
     expect(calls.onNewDraftProject).toHaveBeenCalledExactlyOnceWith(
       DRAFT.id,
       undefined,

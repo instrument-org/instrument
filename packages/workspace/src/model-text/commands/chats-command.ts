@@ -7,7 +7,7 @@ import { INSTRUMENT_COMMAND } from "./instrument-command";
  */
 export const CHATS_COMMAND = {
   description:
-    "Organizing the user's chats, which is the chat's alone: `instrument chats list` names them, with which are working, waiting on the user or unread and each one's latest line (`--unread --waiting` lists what needs the user, `--working` what is running); `rename`, `archive`, `unarchive`, `project`, `mark-read` and `mark-unread` change them, by id (`mark-read --all` for every unread one), and `stop` ends the turns of other chats the user asked to stop. A chat is bookmarked with `instrument bookmarks add instrument://chat/<id> <title>`, which puts a star on its row.",
+    "The user's chats, organized by the chat alone: `list` (`--unread --waiting` for what needs the user, `--working`), `rename`, `archive`, `unarchive`, `project`, `mark-read`, `mark-unread`, and `stop` for other chats the user asked to stop. Bookmark one with `instrument bookmarks add instrument://chat/<id> <title>`.",
   name: `${INSTRUMENT_COMMAND.name} chats`,
   summary:
     "Organizing the user's chats: which need them, and rename, archive, file, mark read or stop them.",

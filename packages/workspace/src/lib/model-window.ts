@@ -71,7 +71,7 @@ export async function readModelWindow({
     return undefined;
   }
   return modelWindow({
-    messages: history.value.filter(
+    messages: history.value.messages.filter(
       (message) => message.role !== "session-context",
     ),
     model,

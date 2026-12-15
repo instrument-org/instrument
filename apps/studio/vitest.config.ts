@@ -27,7 +27,8 @@ const require = createRequire(import.meta.url);
 //
 // `agent-browser` lives in `@instrument-org/workspace`'s deps (not studio's),
 // so resolve it relative to that package's `package.json` instead of
-// `apps/studio`. ffmpeg is the copy `ffmpeg:download` vendors here.
+// `apps/studio`. ffmpeg and 7-Zip are the copies `ffmpeg:download` and
+// `7zip:download` vendor here.
 const workspacePkgRequire = createRequire(
   require.resolve("@instrument-org/workspace/package.json"),
 );
@@ -37,6 +38,7 @@ const GLOBAL_DEFINES = {
     workspacePkgRequire.resolve("agent-browser/package.json"),
   ),
   __FFMPEG_DIR__: path.resolve(__dirname, "resources/ffmpeg"),
+  __SEVEN_ZIP_DIR__: path.resolve(__dirname, "resources/7zip"),
 } as const;
 
 // Tests read the app directory through the workspace package; assembled
@@ -153,12 +155,20 @@ export default defineConfig({
             // which matters most for the failures that are expensive to
             // reproduce. Open one at https://trace.playwright.dev.
             //
+            // Written only on CI, which uploads them with the run. A local
+            // trace runs to 100 MB, nothing deletes it, and a run with
+            // thousands of failures fills the disk; a local failure is
+            // re-run instead.
+            //
             // One folder for every trace, since Vitest copies each into
             // `.vitest/attachments` under a name made of its whole path, and a
             // long test name under its file's own `__traces__/<file>/` passes
             // the 255-byte file name limit. That copy failing fails the run
             // and skips the retries.
-            trace: { mode: "retain-on-failure", tracesDir: ".vitest/traces" },
+            trace: {
+              mode: process.env.CI ? "retain-on-failure" : "off",
+              tracesDir: ".vitest/traces",
+            },
             // Vitest's default is a phone, which is not a size any part of this
             // app is designed against: anything not given a width by its test
             // would lay itself out for one. Pinned rather than left to follow

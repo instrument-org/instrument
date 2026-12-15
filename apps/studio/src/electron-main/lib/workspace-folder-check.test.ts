@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   FOLDER_REFUSAL_COPY,
@@ -11,14 +11,23 @@ import {
   type FolderWarning,
   folderWarningSentence,
 } from "../../shared/workspace-folder-refusal";
+import { isUbiquitousItem } from "./mac-native";
 import {
   cloudServiceHere,
   folderConcern,
   folderConcernHere,
   type FolderFacts,
   type FolderPlatform,
+  iCloudDriveOffer,
   installDirOf,
 } from "./workspace-folder-check";
+
+vi.mock("./mac-native", () => ({ isUbiquitousItem: vi.fn() }));
+// The Finder's setting for Desktop and Documents is off, whatever this Mac's is.
+vi.mock("node:child_process", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:child_process")>()),
+  execFileSync: vi.fn(() => "0\n"),
+}));
 
 const FACTS: Record<FolderPlatform, FolderFacts> = {
   darwin: {
@@ -251,6 +260,47 @@ describe("cloudServiceHere", () => {
     } finally {
       fs.rmSync(home, { force: true, recursive: true });
     }
+  });
+});
+
+describe.skipIf(process.platform !== "darwin")("iCloudDriveOffer", () => {
+  let home: string;
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "home-"));
+  });
+  afterEach(() => {
+    fs.rmSync(home, { force: true, recursive: true });
+  });
+  const drive = () =>
+    path.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs");
+
+  it("offers the folder in iCloud Drive, and says iCloud Drive is off where it has no folder", async () => {
+    vi.mocked(isUbiquitousItem).mockResolvedValue(false);
+    expect(await iCloudDriveOffer({ home, name: "Instrument" })).toEqual({
+      kind: "off",
+    });
+    fs.mkdirSync(drive(), { recursive: true });
+    expect(await iCloudDriveOffer({ home, name: "Instrument" })).toEqual({
+      kind: "on",
+      path: path.join(drive(), "Instrument"),
+    });
+  });
+
+  it("offers nothing where the system says iCloud keeps Documents, though the Finder's setting is off", async () => {
+    fs.mkdirSync(drive(), { recursive: true });
+    vi.mocked(isUbiquitousItem).mockResolvedValue(true);
+    expect(await iCloudDriveOffer({ home, name: "Instrument" })).toEqual({
+      kind: "documents-in-icloud",
+    });
+    expect(isUbiquitousItem).toHaveBeenCalledWith(path.join(home, "Documents"));
+  });
+
+  it("offers iCloud Drive where the system can't say, as a build without the call", async () => {
+    fs.mkdirSync(drive(), { recursive: true });
+    vi.mocked(isUbiquitousItem).mockResolvedValue(undefined);
+    expect((await iCloudDriveOffer({ home, name: "Instrument" })).kind).toBe(
+      "on",
+    );
   });
 });
 

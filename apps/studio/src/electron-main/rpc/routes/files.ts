@@ -7,8 +7,10 @@ import {
   type NewJournalEntry,
   trashedNotBack,
   undoEntry,
+  undoneActions,
   UndoRefusedError,
 } from "@/electron-main/lib/file-journal";
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { isFromInternet } from "@/electron-main/lib/download-mark";
 import {
@@ -43,7 +45,6 @@ import {
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import {
   cancelExtraction,
-  findExtractor,
   onExtractionsChange,
   runningExtractions,
   startExtraction,
@@ -953,6 +954,9 @@ const undo = base
         if (undone.already && input?.journalId === undefined) {
           continue;
         }
+        for (const action of undoneActions(entry, undone)) {
+          recordPersonAction(action);
+        }
         if (entry.kind === "rename") {
           followMove(entry.to, entry.from);
         } else if (entry.kind === "move") {
@@ -1492,13 +1496,12 @@ function followAliases(hostPath: string): Promise<string> {
 }
 
 /**
- * Unpacks a zip beside itself with the computer's own extractor, as a
- * double-click in the Finder does (`extract-archive.ts`): says where it
- * expects to land as it starts, and what it made once that is whole. Asked
- * again while it runs, it follows the same extraction. It ends as
- * `canceled` when the person stops it, and as `encrypted` for a
- * password-protected zip, which the extractors cannot ask a password for. A computer with no extractor opens
- * the zip in its default app instead, and says so.
+ * Unpacks a zip beside itself with the app's 7-Zip, as a double-click in the
+ * Finder does (`extract-archive.ts`): says where it expects to land as it
+ * starts, and what it made once that is whole. Asked again while it runs, it
+ * follows the same extraction. It ends as `canceled` when the person stops
+ * it, and as `encrypted` for a password-protected zip, since the app asks
+ * for no password.
  */
 const extract = base
   .errors({
@@ -1523,22 +1526,12 @@ const extract = base
         }),
         z.object({ state: z.literal("canceled") }),
         z.object({ state: z.literal("encrypted") }),
-        z.object({ state: z.literal("opened") }),
       ]),
     ),
   )
   .handler(async function* ({ errors, input }) {
-    const extractor = await findExtractor();
-    if (!extractor) {
-      const failed = await openPathOnComputer(input.path);
-      if (failed) {
-        throw errors.EXTRACT_FAILED({ data: { detail: failed } });
-      }
-      yield { state: "opened" as const };
-      return;
-    }
     try {
-      const job = await startExtraction(input.path, extractor);
+      const job = await startExtraction(input.path);
       yield {
         destination: job.destination,
         isFolder: job.isFolder,
@@ -1553,8 +1546,8 @@ const extract = base
     } catch (error) {
       const code =
         error instanceof Error && "code" in error ? error.code : undefined;
-      // A password-protected zip, which these extractors cannot ask a
-      // password for, and one the person stopped, are no failures.
+      // A password-protected zip, which the app asks no password for, and
+      // one the person stopped, are no failures.
       if (code === "ENCRYPTED" || code === "CANCELED") {
         yield {
           state: code === "ENCRYPTED" ? "encrypted" : "canceled",

@@ -1,3 +1,4 @@
+import { visitIdOf } from "../window/tab-history";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -38,7 +39,7 @@ function LivePagePicture({ sessionId }: { sessionId: StoreId.Session }) {
     <PageShot
       key={newest.id}
       tab={newest}
-      targetId={browserTargetOf(newest.id)}
+      targetId={browserTargetOf(visitIdOf(newest))}
     />
   );
 }
@@ -130,8 +131,10 @@ export function LiveTranscriptSurface({
       latest.current.appWindow?.openPage(url);
     },
     onShowPage: (tabId) => {
-      // A page with no tab gets its tab beside the chat first.
-      if (!latest.current.allTabs.some((tab) => tab.id === tabId)) {
+      // A page with no tab, kept in no group, gets its tab beside the chat
+      // first.
+      const tab = latest.current.allTabs.find((each) => each.id === tabId);
+      if (tab?.group === undefined && tab?.drawnIn === undefined) {
         latest.current.showPage.mutate({ chatId: latest.current.chat, tabId });
         return;
       }

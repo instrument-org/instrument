@@ -45,13 +45,7 @@ import { stepUndoneAfterFailedCall } from "../apps/app-steps";
 import { noteIfSignInLost, noteSignInLost } from "../apps/sign-in-lost";
 import { bearerKey, type PlacedKey } from "../apps/keys";
 import { performAppRequest, redactKeys } from "../apps/request";
-import {
-  appFingerprint,
-  type AppInfo,
-  listApps,
-  loadApp,
-  readAppGuide,
-} from "../apps/store";
+import { type AppInfo, listApps, loadApp, readAppGuide } from "../apps/store";
 import {
   accountUnnamed,
   appStanding,
@@ -64,9 +58,6 @@ import { grokPlanSignedIn, isXApp, noteGrokPlanRefused } from "../apps/x-site";
 import { xToolsGuide } from "../../model-text/guides/x-guide";
 import { NoGrokPlan, X_TOOLS } from "./x";
 import { webInsteadCommand } from "../apps/web-instead";
-import { INSTRUCTIONS_MAX } from "../instructions-in-context";
-import { baselineRecorded } from "../last-told";
-import { ChatReads } from "../chat-reads";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   APP_COMMAND,
@@ -973,52 +964,15 @@ function statusLine(method: string, response: Response) {
 const TRUNCATED_NOTE =
   "[Body truncated: the response was larger than the cap, so request less or paginate]\n";
 
-/**
- * Whether the session's model has this guide: a bash call in its window
- * handed it over, or the session's start told it whole.
- */
+/** Whether a bash call in the session's model window handed this guide over. */
 async function guideInWindow(
   app: AppInfo,
   guide: string,
   ctx: CapabilityContext,
 ): Promise<boolean> {
   const messages = await ctx.modelWindow();
-  if (messages === undefined) {
-    return false;
-  }
   return (
-    appGuideHandedOver(messages, app.slug, guide) ||
-    (await guideToldAtStart(app, guide, ctx))
-  );
-}
-
-/**
- * Whether the session's start told the model this guide whole: the guide is
- * the app's own, short enough to be inlined uncut (`apps/context.ts`), and
- * the session's baseline found the app connected and as it is now. The baseline is read from the session's
- * history, since the model window leaves it out.
- */
-async function guideToldAtStart(
-  app: AppInfo,
-  guide: string,
-  { chatId, sessionId }: CapabilityContext,
-): Promise<boolean> {
-  const history = await ChatReads.history({ chatId, sessionId });
-  if (history.isErr()) {
-    return false;
-  }
-  const told = baselineRecorded(history.value, sessionId, "apps")?.value[
-    app.slug
-  ];
-  if (!told?.connected) {
-    return false;
-  }
-  const body = (await readAppGuide(app.slug))?.trim();
-  return (
-    body !== undefined &&
-    body === guide.trim() &&
-    body.length <= INSTRUCTIONS_MAX &&
-    told.fingerprint === (await appFingerprint(app.slug))
+    messages !== undefined && appGuideHandedOver(messages, app.slug, guide)
   );
 }
 

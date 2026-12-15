@@ -13,10 +13,9 @@ import { type BrowserTabsHandle } from "./browser-tabs";
 import { heldChipOf } from "./context-chip";
 import { chatContextItems, type ContextItem } from "./context-items";
 import { tabInView } from "./draft-context";
-import { computerTabOf, reachablePath } from "./file-tabs";
-import { joinHostPath, segmentsOf } from "./host-path";
+import { computerTabOf, filesLocationOf, reachablePath } from "./file-tabs";
+import { segmentsOf } from "./host-path";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
-import { agentIdOf } from "./tab-history";
 import { tabTitle } from "./tab-title";
 import { chatOfTab, draftOfTab, isFreshTab, isNewChatTab } from "./tab-model";
 import { type TabSurface } from "./tab-surface";
@@ -93,12 +92,12 @@ export function contextReaders({
     listed.map((tab) => {
       const title = tabTitle(tab, names);
       if (tab.kind !== "page") {
-        return { at: tab.href, id: agentIdOf(tab), title };
+        return { at: tab.href, id: tab.id, title };
       }
       const filePath = hostPathOfFileUrl(tab.url);
       return {
         at: filePath ?? tab.url ?? "about:blank",
-        id: agentIdOf(tab),
+        id: tab.id,
         title,
       };
     });
@@ -167,9 +166,9 @@ export function contextReaders({
             return {
               ...words,
               ...(owned
-                ? { tab: agentIdOf(tab) }
+                ? { tab: tab.id }
                 : tab.group === undefined
-                  ? { tab: agentIdOf(tab), theirs: true }
+                  ? { tab: tab.id, theirs: true }
                   : {}),
               ...(ownTabs.length > 0 ? { tabs: ownTabs } : {}),
             };
@@ -185,8 +184,9 @@ export function contextReaders({
     if (computer?.file !== undefined) {
       return { file: fileOf(computer.file), screen: "file", url: tab.href };
     }
-    if (computer) {
-      const path = joinHostPath(computer.root, computer.path);
+    const location = computer && filesLocationOf(computer);
+    if (location?.kind === "folder") {
+      const { path } = location;
       const mount = reachablePath(path, state?.folders ?? {});
       return {
         folder: {

@@ -27,7 +27,7 @@ import {
   openDrafts,
   watchDrafts,
 } from "../drafts/serve-drafts";
-import { getDefaultModelURI } from "../stores/workspace/preferences";
+import { effectiveDefaultModelURI } from "./set-default-model";
 import { getAppWindow, listChatFromPhone } from "../windows/app-window";
 import { startAppIconAttention } from "./app-icon-attention";
 import { startTabGroupsFile } from "../windows/tab-groups-file";
@@ -151,7 +151,8 @@ export function startWorkspace(): Promise<void> {
           }),
         deviceId,
         send: async ({ asks, chatId, draftId, projectId, viewing, words }) => {
-          const modelURI = (await chatModelURI(chatId)) ?? getDefaultModelURI();
+          const modelURI =
+            (await chatModelURI(chatId)) ?? (await effectiveDefaultModelURI());
           if (!modelURI) {
             throw new Error("No model is chosen to send with");
           }

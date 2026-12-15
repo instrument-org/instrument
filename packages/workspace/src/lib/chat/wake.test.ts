@@ -547,7 +547,7 @@ describe("a wake whose chat's model cannot be found", () => {
     expect(sent.slice(sentBefore)).toEqual([]);
     const history = (
       await ChatReads.history({ chatId, sessionId })
-    )._unsafeUnwrap();
+    )._unsafeUnwrap().messages;
     const failure = history.at(-1);
     expect(failure?.role === "assistant" && failure.parts).toEqual([]);
     expect(

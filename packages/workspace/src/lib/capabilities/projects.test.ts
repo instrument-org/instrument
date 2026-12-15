@@ -598,6 +598,7 @@ describe("undoing a turn's project changes", () => {
     expect(await undoProjectChanges(recorded)).toEqual({
       skipped: 1,
       undone: 4,
+      undoneNames: ["Remy"],
     });
     expect(await project("Remy")).toMatchObject({
       color: "#996d00",
@@ -628,7 +629,7 @@ describe("undoing a turn's project changes", () => {
           ...(looks && { project: looks }),
         })),
       ),
-    ).toEqual({ skipped: 0, undone: 1 });
+    ).toEqual({ skipped: 0, undone: 1, undoneNames: ["Pantry"] });
     expect((await project("Pantry"))?.retired).toBe(true);
   });
 
@@ -645,7 +646,7 @@ describe("undoing a turn's project changes", () => {
           fields ? [{ fields, name, ...(looks && { project: looks }) }] : [],
         ),
       ),
-    ).toEqual({ skipped: 0, undone: 1 });
+    ).toMatchObject({ skipped: 0, undone: 1 });
     expect(await project("Mornings")).toMatchObject({ color: "#996d00" });
   });
 });

@@ -17,6 +17,27 @@ const SETTLE_MS = 250;
 
 const checkedAt = new WeakMap<BrowserEntry, number>();
 
+/** How often a page no slot shows logs a wheel of the person's, at most. */
+const HIDDEN_WHEEL_GAP_MS = 30_000;
+
+const hiddenWheelAt = new WeakMap<BrowserEntry, number>();
+
+/**
+ * Logs a wheel of the person's that reached a page no slot shows (parked,
+ * asleep, or a spare), at most once every 30 seconds a page: Chromium sent
+ * the wheel to a page other than the one on screen under the pointer.
+ */
+export function noteWheelOnHiddenPage(entry: BrowserEntry) {
+  const now = Date.now();
+  if (now - (hiddenWheelAt.get(entry) ?? 0) < HIDDEN_WHEEL_GAP_MS) {
+    return;
+  }
+  hiddenWheelAt.set(entry, now);
+  log.warn(
+    `wheel reached hidden page targetId=${entry.targetId} asleep=${String(entry.asleep)} spare=${String(entry.spare)} parkedFor=${entry.parkedAt === 0 ? "never-shown" : `${now - entry.parkedAt}ms`}`,
+  );
+}
+
 // Finds the box the wheel scrolls (the nearest scrollable one under the
 // pointer, else the document), reads its scroll, then reads it again and asks
 // for an animation frame once the wheel has had time to land. A page whose

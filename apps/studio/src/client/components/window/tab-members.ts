@@ -1,5 +1,8 @@
 import { type WindowTab } from "@/client/atoms/window";
 import {
+  drawnInOfMember,
+  drawnPageMember,
+  isDrawnPageMember,
   isNamedByLink,
   NO_GROUP_MEMBER,
   TabGroupMemberSchema,
@@ -13,7 +16,10 @@ import { type GroupOwn, groupLayoutOf, type WindowTabs } from "./tab-model";
  * sides, each its tabs in strip order and the one up, which side has the
  * keyboard, and its own pin, project, share, lead tab, group word, side
  * panel, when it last came up and the one page it only ever shows. A tab keeps neither its
- * group nor its side, which the member says. Whoever keeps the tabs splits
+ * group nor its side, which the member says. A page drawn inside a surface
+ * is a member of its own (`drawnPageMember`), in the shape of a group
+ * holding that one page, which is how earlier builds read it, and keeps
+ * where it is drawn (`drawnIn`) on itself. Whoever keeps the tabs splits
  * them into members to write and joins the members to read, the main
  * process and a window alike.
  */
@@ -44,7 +50,18 @@ function keptTab({ group: _group, side: _side, ...tab }: WindowTab): KeptTab {
  */
 export function splitTabGroups(state: WindowTabs) {
   const members = new Map<string, TabGroupMember>();
-  const ungrouped = state.tabs.filter((tab) => tab.group === undefined);
+  for (const tab of state.tabs) {
+    if (tab.drawnIn === undefined) {
+      continue;
+    }
+    const member = drawnPageMember(tab.drawnIn);
+    const tabs = [...(members.get(member)?.sides[0]?.tabs ?? []), keptTab(tab)];
+    // The last drawn is up, as an earlier build reading it as a group finds it.
+    members.set(member, { focused: 0, sides: [{ tabs, up: tab.id }] });
+  }
+  const ungrouped = state.tabs.filter(
+    (tab) => tab.group === undefined && tab.drawnIn === undefined,
+  );
   if (ungrouped.length > 0) {
     members.set(NO_GROUP_MEMBER, {
       focused: 0,
@@ -79,6 +96,16 @@ export function joinTabGroups(members: Map<string, unknown>): WindowTabs {
   for (const [key, value] of members) {
     const member = TabGroupMemberSchema.safeParse(value).data;
     if (member === undefined) {
+      continue;
+    }
+    if (isDrawnPageMember(key)) {
+      for (const tab of member.sides.flatMap((side) => side.tabs)) {
+        const drawnIn = drawnInOfMember(key, tab);
+        if (drawnIn !== undefined) {
+          // Written by this module alone, or as a group by an earlier build.
+          tabs.push({ ...(tab as KeptTab), drawnIn } as WindowTab);
+        }
+      }
       continue;
     }
     const group = key === NO_GROUP_MEMBER ? undefined : key;

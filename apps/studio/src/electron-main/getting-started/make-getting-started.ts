@@ -200,7 +200,6 @@ async function make(
           createdAt: now,
           id: draft,
           projectId: project,
-          projectSource: "chosen",
           updatedAt: now,
           words: group.words,
         },

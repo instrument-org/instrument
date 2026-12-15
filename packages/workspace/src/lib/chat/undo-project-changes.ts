@@ -60,10 +60,16 @@ function putBack(field: ProjectFieldChange): ProjectChange {
  */
 export async function undoProjectChanges(
   changes: readonly ChangedProject[],
-): Promise<{ skipped: number; undone: number }> {
+): Promise<{
+  skipped: number;
+  undone: number;
+  /** The projects a field of which went back, by the names they have now. */
+  undoneNames: string[];
+}> {
   const projects = await listProjects();
   let undone = 0;
   let skipped = 0;
+  const undoneNames: string[] = [];
   for (const changed of changes) {
     const { fields, name, project: looks } = changed;
     const project = projects.find((each) =>
@@ -75,6 +81,7 @@ export async function undoProjectChanges(
       if (project && !project.retired) {
         await updateProject(project.id, { retired: true });
         undone += 1;
+        undoneNames.push(name);
       } else {
         skipped += 1;
       }
@@ -94,6 +101,7 @@ export async function undoProjectChanges(
     try {
       await updateProject(project.id, change);
       undone += standing.length;
+      undoneNames.push(change.name ?? project.name);
     } catch (error) {
       // A project made since under the old name keeps it, and the rest of
       // this project's fields go back without the rename.
@@ -104,7 +112,10 @@ export async function undoProjectChanges(
       await updateProject(project.id, rest);
       undone += standing.length - 1;
       skipped += 1;
+      if (standing.length > 1) {
+        undoneNames.push(project.name);
+      }
     }
   }
-  return { skipped, undone };
+  return { skipped, undone, undoneNames };
 }

@@ -17,7 +17,7 @@ vi.mock(import("../chat-reads"), async (importOriginal) => {
     ...original,
     ChatReads: {
       ...original.ChatReads,
-      history: (() => Promise.resolve(ok(messages))) as never,
+      history: (() => Promise.resolve(ok({ messages }))) as never,
     },
   };
 });

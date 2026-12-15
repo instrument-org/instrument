@@ -149,10 +149,10 @@ async function chatWithCard({
     ours = new Set();
   }
   ours.add(chatId);
-  await ChatWrites.saveSession(
-    { createdAt: new Date(), id: sessionId, title: "Connect my Google apps" },
-    chatId,
-  );
+  await ChatWrites.startSession(chatId, {
+    createdAt: new Date(),
+    id: sessionId,
+  });
   if (!keepApps) {
     setWorkspaceConfig({
       ...getWorkspaceConfig(),

@@ -18,7 +18,6 @@ const draft = (id: string, projectId: string): Draft => ({
   createdAt: 1,
   id,
   projectId,
-  projectSource: "chosen",
   updatedAt: 1,
   words: "Plan me a weekend away",
 });

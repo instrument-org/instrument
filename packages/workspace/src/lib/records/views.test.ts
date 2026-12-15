@@ -327,13 +327,12 @@ describe("views", () => {
 
     // The history a request is built from, never with the part still
     // arriving, whatever rollover the session recorded.
-    expect(await withBytesView(read, historyView(read, chatSession))).toEqual(
-      CHAT_MESSAGES,
-    );
-    expect(await withBytesView(read, historyView(read, taskSession))).toEqual([
-      ...CHAT_MESSAGES.slice(0, 3),
-      ...TASK_MESSAGES,
-    ]);
+    expect(
+      await withBytesView(read, historyView(read, chatSession).messages),
+    ).toEqual(CHAT_MESSAGES);
+    expect(
+      await withBytesView(read, historyView(read, taskSession).messages),
+    ).toEqual([...CHAT_MESSAGES.slice(0, 3), ...TASK_MESSAGES]);
   });
 
   it("split a transcript into what the chat view draws and the steps behind it", async () => {
@@ -417,7 +416,7 @@ describe("views", () => {
         ?.parts.find((each) => each.type === "tool-read_file");
       return found && isToolPart(found) ? found : undefined;
     };
-    const stored = historyView(read, chatSession);
+    const stored = historyView(read, chatSession).messages;
 
     expect(readFile(stored)?.output).toMatchObject({
       blob: expect.stringMatching(/^sha256-[0-9a-f]{64}\.png$/),

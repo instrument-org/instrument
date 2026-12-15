@@ -171,10 +171,7 @@ describe("a new chat in the Chat screen", () => {
     type("Hotels in Lisbon");
     settle();
 
-    expect(inBox()).toMatchObject({
-      projectId: "travel",
-      projectSource: "chosen",
-    });
+    expect(inBox()).toMatchObject({ projectId: "travel" });
   });
 
   it("keeps the picked project once words make the draft", () => {

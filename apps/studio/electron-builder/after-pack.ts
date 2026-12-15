@@ -17,6 +17,7 @@ import {
   resolvePackagedFfmpegDir,
   resolvePackagedPnpm,
   resolvePackagedRipgrep,
+  resolvePackagedSevenZipDir,
   resolvePackagedUutilsDir,
   resolvePackagedUv,
   resolveResourcesDir,
@@ -41,6 +42,7 @@ import {
 } from "./verify-licenses";
 import { verifyRipgrepBinary } from "./verify-ripgrep";
 import { verifySeatbeltHelper } from "./verify-seatbelt-helper";
+import { expectedSevenZip, verifySevenZipDir } from "./verify-seven-zip";
 import { expectedUutils, verifyUutilsDir } from "./verify-uutils";
 import { verifyUvBinary } from "./verify-uv";
 
@@ -51,6 +53,7 @@ export function runAfterPack(context: AfterPackContext) {
   verifyPackagedRipgrep(context);
   verifyPackagedUv(context);
   verifyPackagedUutils(context);
+  verifyPackagedSevenZip(context);
   verifyPackagedPnpm(context);
   verifyPackagedFfmpeg(context);
   verifyPackagedMacBridge(context);
@@ -426,4 +429,16 @@ function verifyPackagedUutils(context: AfterPackContext) {
     execute: canExecuteForTarget({ arch: context.arch, platformName }),
   });
   console.log(`afterPack: verified uutils at ${dir} (${verified.join(", ")})`);
+}
+
+function verifyPackagedSevenZip(context: AfterPackContext) {
+  const platformName = context.electronPlatformName;
+  if (!isElectronPlatform(platformName)) {
+    throw new Error(`Unsupported electron platform: ${platformName}`);
+  }
+  const dir = resolvePackagedSevenZipDir(context.appOutDir, platformName);
+  const verified = verifySevenZipDir(dir, expectedSevenZip(platformName), {
+    execute: canExecuteForTarget({ arch: context.arch, platformName }),
+  });
+  console.log(`afterPack: verified 7-Zip at ${dir} (${verified.join(", ")})`);
 }

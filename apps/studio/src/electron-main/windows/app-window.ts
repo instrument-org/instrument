@@ -1,3 +1,4 @@
+import { visitIdOf } from "@/client/components/window/tab-history";
 import { noteAppWindowClosed } from "@/electron-main/windows/tab-groups-file";
 import { forgetCommandsAnswered } from "@/electron-main/menus/surface-answers";
 import {
@@ -518,7 +519,7 @@ export function hostedPagesOf(id: string): BrowserTargetId[] {
         KeptTabGroupSchema.safeParse(
           getWindowKeptState(id, key),
         ).data?.sides.flatMap((side) =>
-          side.tabs.map((tab) => browserTargetOf(tab.id)),
+          side.tabs.map((tab) => browserTargetOf(visitIdOf(tab))),
         ) ?? [],
     );
 }

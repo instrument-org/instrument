@@ -1,3 +1,5 @@
+import type { VisitId } from "@instrument-org/workspace/electron";
+import { visitIdOf } from "@/client/components/window/visit-id";
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
@@ -33,6 +35,9 @@ import type { TabsModel } from "@/shared/tabs";
 import {
   APP_TABS_KEY,
   type ClosedChange,
+  drawnInOfMember,
+  DrawnInSchema,
+  isDrawnInTab,
   isHostedPageKey,
   isNamedByLink,
   isKeptFile,
@@ -40,7 +45,9 @@ import {
   type KeptFile,
   keptTabGroupsOf,
   type KeptSnapshot,
-  ownerOfHostGroup,
+  NO_GROUP_MEMBER,
+  noGroupMemberAtLaunch,
+  ownerOfDrawnPage,
   SHARED_KEPT_FILES,
   SIDEBAR_OPEN_KEY,
   type TabsChanged,
@@ -56,9 +63,10 @@ import { z } from "zod";
 
 import { logger } from "../../lib/electron-logger";
 import { type ClosedEntry, closedListOf } from "./closed-list";
+import { movedTabKeys, newTabIdsIn, visitOwnersIn } from "./tab-ids-migration";
 
 /** The key the closes no window lists are kept under, in `layout`, until the next window to open takes them onto its closed list. */
-const CLOSES_WAITING_KEY = "closes-waiting.v1";
+const CLOSES_WAITING_KEY = "closes-waiting.v2";
 
 /** The key kept in `view` once each window has its own sidebar open or closed (`copySharedSidebarOpen`). */
 const SIDEBAR_OPEN_COPIED_KEY = "sidebar-open-per-window.v1";
@@ -416,8 +424,11 @@ function getStore() {
       onSet: tellTabGroupsKept,
     });
     copySharedSidebarOpen(STORE);
-    // A launch starts with only the groups some window lists.
+    moveKeptTabs(STORE);
+    // A launch starts with only the groups some window lists, and with no
+    // page an agent opened with no tab, whose guest went with the last run.
     sweepTabGroups();
+    sweepTablessPages();
   }
   return STORE;
 }
@@ -439,6 +450,8 @@ function windowStoreOf(windowId: string) {
     },
   );
   windowStores.set(windowId, store);
+  // A window's tabs are read only once every kept file's have moved.
+  getStore();
   return store;
 }
 
@@ -769,6 +782,65 @@ function copySharedSidebarOpen(store: ReturnType<typeof createKeptStateStore>) {
   store.set("view", SIDEBAR_OPEN_COPIED_KEY, true);
 }
 
+/**
+ * Moves the tabs every kept file holds to the keys where a tab has an id of
+ * its own (`tab-ids-migration.ts`), once, before any window reads them. A
+ * file that cannot be read is left to its next launch.
+ */
+function moveKeptTabs(store: ReturnType<typeof createKeptStateStore>) {
+  let moves: ReturnType<typeof keptTabMoves>;
+  try {
+    moves = keptTabMoves(store);
+  } catch (error) {
+    logger.warn("Could not move the kept tabs to their new keys", error);
+    return;
+  }
+  for (const { file, keys, store: own } of moves) {
+    for (const [key, value] of Object.entries(keys)) {
+      own.set(file, key, value);
+    }
+  }
+}
+
+/**
+ * The keys each kept file gains as its tabs move (`movedTabKeys`), worked out
+ * for every file before any is written, so a move that fails part way writes
+ * none and the old keys stay the ones read.
+ */
+function keptTabMoves(store: ReturnType<typeof createKeptStateStore>) {
+  type Kept = {
+    file: KeptFile;
+    keys: Record<string, unknown>;
+    store: ReturnType<typeof createKeptStateStore>;
+  };
+  const kept = [
+    ...SHARED_KEPT_FILES.map(
+      (file): Kept => ({ file, keys: store.snapshot()[file] ?? {}, store }),
+    ),
+    ...windowIdsOnDisk().map((id): Kept => {
+      const own = windowStoreOf(id);
+      return {
+        file: WINDOW_KEPT_FILE,
+        keys: own.hasUnreadable()
+          ? {}
+          : (own.snapshot()[WINDOW_KEPT_FILE] ?? {}),
+        store: own,
+      };
+    }),
+  ];
+  const newIds = new Map(kept.flatMap(({ keys }) => [...newTabIdsIn(keys)]));
+  const visitOwners = new Map(
+    kept.flatMap(({ keys }) => [...visitOwnersIn(keys)]),
+  );
+  return kept.map(
+    ({ file, keys, store: own }): Kept => ({
+      file,
+      keys: movedTabKeys(keys, newIds, visitOwners),
+      store: own,
+    }),
+  );
+}
+
 /** Every other window's kept value of a key, for windows on disk and in memory alike. */
 function otherWindowsValues(key: string, exceptId: string | undefined) {
   return everyWindowId().flatMap((id) => {
@@ -848,6 +920,24 @@ function sweepTabGroups() {
 }
 
 /**
+ * Removes the pages agents opened with no tab (`noGroupMemberAtLaunch`),
+ * whose guests went with the last run, as a launch first reads the tabs.
+ */
+function sweepTablessPages() {
+  if (getStore().hasUnreadable()) {
+    return;
+  }
+  const key = `${WINDOW_TABS_KEY}/${NO_GROUP_MEMBER}`;
+  const member = getStore().get("groups", key);
+  const kept = noGroupMemberAtLaunch(member);
+  if (kept === member) {
+    return;
+  }
+  getStore().set("groups", key, kept);
+  logger.info("Removed the pages agents opened with no tab in the last run");
+}
+
+/**
  * Forgets what a window kept, once it can no longer come back, and the tab
  * groups only it listed.
  */
@@ -907,14 +997,16 @@ export const KeptTabGroupSchema = z.object({
     z.object({
       tabs: z.array(
         z.object({
+          /** On a page drawn inside a surface, where (`drawnInOfMember`). */
+          drawnIn: DrawnInSchema.optional().catch(undefined),
           href: z.string().optional(),
           id: z.string(),
           openedBy: z.string().optional(),
           promptedAt: z.number().optional(),
-          /** What the strip orders it by, where that is not its id. */
-          stripKey: z.string().optional(),
           /** Where a page tab stands, a file's page at its `file:` URL. */
           url: z.string().optional(),
+          /** The id what it shows goes by, where that is not its own. */
+          visitId: z.string().optional(),
         }),
       ),
     }),
@@ -972,30 +1064,47 @@ export function keptGroupedTabs() {
   });
 }
 
-/**
- * The tab a page drawn inside a window's surface is drawn for, such as a
- * file's tab for its page (`ownerOfHostGroup`), by the page's tab id, as
- * every window keeps its own; undefined for any other id.
- */
-export function hostedPageOwner(tabId: string): string | undefined {
+/** Every page drawn inside a window's surface, as every window keeps its own, with where it is drawn. */
+function keptDrawnPages() {
   const prefix = `${WINDOW_TABS_KEY}/`;
-  for (const { keys } of everyKeptTabs()) {
-    for (const [key, value] of Object.entries(keys)) {
+  return everyKeptTabs().flatMap(({ keys }) =>
+    Object.entries(keys).flatMap(([key, value]) => {
       const sides = isHostedPageKey(key)
         ? KeptTabGroupSchema.safeParse(value).data?.sides
         : undefined;
-      if (sides?.some((side) => side.tabs.some((tab) => tab.id === tabId))) {
-        return ownerOfHostGroup(key.slice(prefix.length));
-      }
-    }
-  }
-  return undefined;
+      return (sides ?? []).flatMap((side) =>
+        side.tabs.flatMap((tab) => {
+          const drawnIn = drawnInOfMember(key.slice(prefix.length), tab);
+          return drawnIn === undefined ? [] : [{ drawnIn, tab }];
+        }),
+      );
+    }),
+  );
 }
 
-/** The tab group a tab is the only tab of, by the tab's strip key; undefined for a tab with others beside it. */
+/**
+ * The tab a page drawn inside a window's surface is drawn for, such as a
+ * file's tab for its page (`ownerOfDrawnPage`), by the page's tab id, as
+ * every window keeps its own; undefined for any other id.
+ */
+export function hostedPageOwner(tabId: string): string | undefined {
+  const page = keptDrawnPages().find(
+    ({ tab }) => tab.id === tabId || visitIdOf(tab) === tabId,
+  );
+  return page === undefined ? undefined : ownerOfDrawnPage(page);
+}
+
+/** The guests of the pages drawn inside a tab, by the tab's id, from every window that keeps one. */
+export function hostedPagesOfTab(tabId: string): VisitId[] {
+  return keptDrawnPages().flatMap((page) =>
+    isDrawnInTab(page, tabId) ? [visitIdOf(page.tab)] : [],
+  );
+}
+
+/** The tab group a tab is the only tab of, by the tab's id; undefined for a tab with others beside it. */
 function keptLoneGroupOfTab(key: string): string | undefined {
   const tabs = keptGroupedTabs();
-  const group = tabs.find((tab) => (tab.stripKey ?? tab.id) === key)?.group;
+  const group = tabs.find((tab) => tab.id === key)?.group;
   return tabs.filter((tab) => tab.group === group).length === 1
     ? group
     : undefined;
@@ -1027,13 +1136,15 @@ export function listCarriedGroup(
 }
 
 /**
- * The chat whose agent opened a tab, by the tab's id or, for a file's tab,
- * its page's (`hostedPageOwner`); undefined for one the person opened.
+ * The chat whose agent opened a tab, by the tab's id, the id of a visit an
+ * earlier build named it by, or, for a file's tab, its page's
+ * (`hostedPageOwner`); undefined for one the person opened.
  */
 export function keptOpenerOfTab(tabId: string): string | undefined {
   const tabs = keptGroupedTabs();
   const kept =
     tabs.find((tab) => tab.id === tabId) ??
+    tabs.find((tab) => visitIdOf(tab) === tabId) ??
     tabs.find((tab) => tab.id === hostedPageOwner(tabId));
   return kept?.openedBy;
 }

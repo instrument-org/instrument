@@ -46,11 +46,11 @@ export async function turnNoteFor({
   if (messages.isErr()) {
     return undefined;
   }
-  if (cutOffAtOutputLimit(messages.value)) {
+  if (cutOffAtOutputLimit(messages.value.messages)) {
     return { kind: "output-limit", text: LENGTH_NOTE };
   }
   const correction = givenEndOfTurnNote({
-    messages: messages.value,
+    messages: messages.value.messages,
     sessionId,
   });
   if (correction !== undefined) {

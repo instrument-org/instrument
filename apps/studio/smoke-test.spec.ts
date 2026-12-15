@@ -626,7 +626,7 @@ describe("Studio Smoke Test", () => {
                         }),
                       ),
                     )
-                  )?.[`tab-groups.v3/${GROUPS.a1}`]?.sides[0]?.up,
+                  )?.[`tab-groups.v4/${GROUPS.a1}`]?.sides[0]?.up,
                 ],
                 { timeout: 10_000 },
               )
@@ -758,7 +758,7 @@ const SEEDED = {
   },
 };
 
-/** Writes the two windows into a userData no launch has opened yet. */
+/** Writes the two windows into a userData no launch has opened yet, under the keys an earlier build kept tabs in, which the launch moves (`tab-ids-migration.ts`). */
 async function seedRestoreState(userData: string, pageUrl: string) {
   const machine = path.join(userData, "machine", "default");
   const kept = path.join(machine, "window");
@@ -959,7 +959,7 @@ async function windowsByGroup(app: LaunchedApp, count: number) {
   const byGroup = new Map<string, Page>();
   for (const page of appWindows()) {
     const groups = await page.evaluate(
-      () => window.api.keptState?.initial.window?.["tab-group-list.v2"],
+      () => window.api.keptState?.initial.window?.["tab-group-list.v3"],
     );
     byGroup.set(z.array(z.string()).safeParse(groups).data?.[0] ?? "", page);
   }

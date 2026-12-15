@@ -1,3 +1,4 @@
+import { visitIdOf } from "@/client/components/window/tab-history";
 import { NEW_TAB_HREF } from "@/client/atoms/window";
 import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
 import { groupOfHref } from "@/client/components/window/app-tabs";
@@ -468,6 +469,7 @@ async function play(steps: readonly Step[]) {
         },
         {
           hostedPageOwner: () => undefined,
+          hostedPagesOf: () => [],
           isOnScreen: () => false,
           newTabId: fresh(),
           personUsed: () => false,
@@ -736,7 +738,7 @@ it.each([
 /**
  * The closed list across windows, main and an agent. Main here is the real
  * `kept-state.ts` (its IPC handlers, `putOnClosedList`, the closes waiting
- * in `closes-waiting.v1`, each window's own tabs and list of groups changed
+ * in `closes-waiting.v2`, each window's own tabs and list of groups changed
  * by `changeWindowKept`)
  * with Electron faked: `ipcMain` hands the test its handlers and
  * `BrowserWindow` lists the open windows, whose `send` queues what main
@@ -1203,7 +1205,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
   const storedList = (name: SlotName) =>
     closedListOf(kept.getWindowKeptState(name, APP_TABS_KEY)) ?? [];
   const waitingList = () =>
-    closedListOf(kept.getKeptState("layout", "closes-waiting.v1")) ?? [];
+    closedListOf(kept.getKeptState("layout", "closes-waiting.v2")) ?? [];
   const listOf = (holder: "waiting" | SlotName) =>
     holder === "waiting" ? waitingList() : storedList(holder);
   const nameOf = (holder: "waiting" | SlotName) =>
@@ -1764,13 +1766,14 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
           `the newest close was ${expected ?? "none"}, and ${lastReopen ?? "nothing"} came back`,
         );
       }
-      const mainTabs = mainGroups().tabs.map((tab) => tab.id);
-      for (const tabId of reopenedTabs) {
-        const count = mainTabs.filter((each) => each === tabId).length;
+      // A reopened tab is found by the visit the reopen gave it.
+      const mainVisits = mainGroups().tabs.map((tab) => visitIdOf(tab));
+      for (const visitId of reopenedTabs) {
+        const count = mainVisits.filter((each) => each === visitId).length;
         if (count !== 1) {
           fail(
             "reopenOnce",
-            `reopened tab ${tabId} is in main's groups ${count.toString()} times`,
+            `reopened visit ${visitId} is in main's groups ${count.toString()} times`,
           );
         }
       }
@@ -2000,6 +2003,7 @@ async function playClosedList(steps: readonly ClosedListStep[]) {
           { action },
           {
             hostedPageOwner: () => undefined,
+            hostedPagesOf: () => [],
             isOnScreen: () => false,
             newTabId: fresh("pinned-new-"),
             personUsed: () => false,

@@ -1,7 +1,8 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import { setDefaultModel } from "@/electron-main/lib/set-default-model";
 import { createORPCClient } from "@orpc/client";
-import { isExpectedNetworkError } from "@instrument-org/shared";
+import { APP_NAME, isExpectedNetworkError } from "@instrument-org/shared";
 import { RPCLink } from "@orpc/client/fetch";
 import { DedupeRequestsPlugin } from "@orpc/client/plugins";
 import { type ContractRouterClient } from "@orpc/contract";
@@ -35,6 +36,12 @@ const RPC_LINK = new RPCLink({
       response.status === 401 &&
       forgetRefusedToken(request.headers.get("authorization"))
     ) {
+      recordPersonAction({
+        by: "app",
+        did: "signed out",
+        kind: "account",
+        name: APP_NAME,
+      });
       void setDefaultModel({ replacing: "ours" });
     }
     return response;

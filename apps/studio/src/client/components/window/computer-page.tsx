@@ -1,4 +1,3 @@
-import { isZipName, zipOpensInPlace } from "@/client/lib/extract-zip";
 import { PAGE_SIDEBAR_CLASS } from "@/client/components/page-sidebar";
 import {
   computerColumnWidthAtom,
@@ -625,6 +624,14 @@ export function ComputerPage({
     selectedItems,
     selectedRecent,
   });
+  const zipExtractions = useZipExtractions({
+    focusBrowser,
+    items,
+    onOpenFile,
+    reread,
+    selectedPath,
+    setSelectedPath,
+  });
   const {
     handOff,
     isApp,
@@ -633,14 +640,12 @@ export function ComputerPage({
     openInWindow,
     openSeveral,
     opensOutside,
-  } = useOpenItems({ onOpenFile, packagePaths });
-  const zipExtractions = useZipExtractions({
-    focusBrowser,
-    items,
+  } = useOpenItems({
+    extractZip: (file) => {
+      void zipExtractions.extract(file);
+    },
     onOpenFile,
-    reread,
-    selectedPath,
-    setSelectedPath,
+    packagePaths,
   });
   const {
     folderWidth,
@@ -1021,16 +1026,6 @@ export function ComputerPage({
                       onColumnWidthChange={setColumnWidth}
                       onFileOpen={(file) => {
                         if (isExtractingItem(file)) {
-                          return;
-                        }
-                        // A zip extracts beside itself, as the system's file
-                        // manager does it, where that is what a double-click
-                        // does there.
-                        if (
-                          isZipName(file.name ?? file.path) &&
-                          !zipOpensInPlace()
-                        ) {
-                          void zipExtractions.extract(file);
                           return;
                         }
                         openFile(file);

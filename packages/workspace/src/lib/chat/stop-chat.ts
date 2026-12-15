@@ -1,5 +1,6 @@
 import { stopRunningProcesses } from "../background-processes";
 import { sessionOfChat } from "../record-folders";
+import { getWorkspaceConfig } from "../workspace-config";
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
@@ -11,6 +12,7 @@ import { listChildTasks } from "./children";
 import { openAsks, openAsksOf, openQuestions } from "./open-asks";
 import { type TakenBack, takeBackUnanswered } from "./take-back";
 import { noteTaskStoppedOnCard } from "./wake";
+import { takeWhenDone } from "./when-done-sends";
 
 /**
  * What the person's Stop of a whole chat would end: whether an agent of it
@@ -40,6 +42,10 @@ export async function hasSomethingToStop(chatId: ChatId): Promise<boolean> {
  * (`takeBackUnanswered`): it goes from the chat, the Stop is not recorded,
  * since what it stopped is gone, and what it was sent with is answered for
  * the reply box.
+ *
+ * Messages waiting for the turn to end go unsent: with `takeBack` they are
+ * answered for the reply box after those, and otherwise each one's draft is
+ * the person's again, waiting in its chat.
  */
 export async function stopChat(
   chatId: ChatId,
@@ -93,6 +99,20 @@ export async function stopChat(
   if (sessionId !== undefined && sessionId !== chatSessionId) {
     stopRunningProcesses({ by: "user", sessionId }).catch(captureException);
   }
+  // Taken before the stop lands, which would let them go on its own.
+  const whenDone = takeWhenDone({
+    chatId,
+    ...(sessionId ? { sessionId } : {}),
+    workspaceRef,
+  });
+  const whenDoneDrafts = whenDone.flatMap(({ fromDraft }) =>
+    fromDraft === undefined ? [] : [fromDraft],
+  );
+  if (!takeBack) {
+    for (const draftId of whenDoneDrafts) {
+      getWorkspaceConfig().draftReleased?.(draftId);
+    }
+  }
   // The user's stop, which the task's page ends on. Every task it ends,
   // one stopped alone or all of them with the whole chat, is written into
   // the chat as a note that starts no turn, so its agent does not wait on a
@@ -133,5 +153,9 @@ export async function stopChat(
       captureException,
     );
   }
-  return taken ? { takenBack: { draftIds: taken.draftIds } } : {};
+  const draftIds = [
+    ...(taken?.draftIds ?? []),
+    ...(takeBack ? whenDoneDrafts : []),
+  ];
+  return draftIds.length > 0 ? { takenBack: { draftIds } } : {};
 }

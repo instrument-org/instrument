@@ -11,7 +11,6 @@ import { useIsActiveTab, useTabId } from "@/client/hooks/use-active-tab";
 import { drivePage, onPageEdge, pageHasLayer } from "@/client/lib/browser-pool";
 import { giveKeyboardTo } from "@/client/lib/page-keyboard";
 import { afterNextPaint } from "@/client/lib/tab-view-state";
-import { HOSTED_PAGE_GROUP_PREFIX } from "@/shared/kept-state";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { currentOs } from "@/client/lib/utils";
 import { type RefObject, useEffect, useEffectEvent, useState } from "react";
@@ -85,7 +84,7 @@ export function useFolderPreview({
         : { kind: "none" };
   const appTabId = useTabId();
   const preview = useFilesPreview({
-    group: `${HOSTED_PAGE_GROUP_PREFIX}preview-${groupTab?.id ?? appTabId}`,
+    drawnIn: { surface: `preview-${groupTab?.id ?? appTabId}` },
     isActive: isActiveTab && hasPreviewSpace,
     pick: previewPick,
   });

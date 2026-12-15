@@ -55,7 +55,8 @@ export async function copyFolderPath(hostPath: string) {
  * path, the control the list needs at the end, and one menu that opens it in
  * Files first and copies its path, then whatever the list adds. A row with
  * `onOpen` opens on a click; one without shows Show in Files under the
- * pointer. One with `actions` off is only a picture of the folder, for a
+ * pointer, right after its name, so the row's end is the list's own
+ * control. One with `actions` off is only a picture of the folder, for a
  * dialog asking about it, where the folder may not be there yet. A place
  * that is more than one folder, or that names itself, passes its own `mark`
  * and `line`; `indent` sets a folder under the place it is in.
@@ -107,6 +108,25 @@ export function FolderRow({
   const openInFiles = () => {
     void showInFolder(path, { kind: "folder" });
   };
+  const showInFiles =
+    actions && !onOpen && showInFilesButton ? (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            aria-label={`${showInFolderLabel()}: ${label}`}
+            // Beside the name, it keeps to the name's line height.
+            className="-my-1 size-6 opacity-0 group-hover/folder-row:opacity-100 focus-visible:opacity-100"
+            onClick={openInFiles}
+            size="icon-sm"
+            variant={settings ? "ghost-muted" : "ghost"}
+          >
+            <ShowInFolderIcon className="size-4" kind="folder" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{showInFolderLabel()}</TooltipContent>
+      </Tooltip>
+    ) : null;
+  const nameClass = cn("truncate text-sm", settings && "leading-5 font-medium");
   const body = (
     <>
       {indent ? (
@@ -116,14 +136,14 @@ export function FolderRow({
         {mark ?? <FolderMark path={path} size="row" />}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-        <span
-          className={cn(
-            "truncate text-sm",
-            settings && "leading-5 font-medium",
-          )}
-        >
-          {label}
-        </span>
+        {showInFiles ? (
+          <span className="flex min-w-0 items-center gap-1">
+            <span className={nameClass}>{label}</span>
+            {showInFiles}
+          </span>
+        ) : (
+          <span className={nameClass}>{label}</span>
+        )}
         {line === undefined ? (
           <FolderTrail
             className={lineClass}
@@ -166,25 +186,7 @@ export function FolderRow({
               {body}
             </button>
           ) : (
-            <>
-              {body}
-              {showInFilesButton ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      aria-label={`${showInFolderLabel()}: ${label}`}
-                      className="opacity-0 group-hover/folder-row:opacity-100 focus-visible:opacity-100"
-                      onClick={openInFiles}
-                      size="icon-sm"
-                      variant={settings ? "ghost-muted" : "ghost"}
-                    >
-                      <ShowInFolderIcon className="size-4" kind="folder" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{showInFolderLabel()}</TooltipContent>
-                </Tooltip>
-              ) : null}
-            </>
+            body
           )}
           {end}
         </div>

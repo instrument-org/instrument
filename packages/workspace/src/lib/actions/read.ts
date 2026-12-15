@@ -1,17 +1,16 @@
-import { ChatIdSchema } from "../../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { chatTitle } from "../chat-info";
 import { readPermissionSettings } from "../permissions/rules";
 import { getWorkspaceConfig } from "../workspace-config";
-import { actionLog } from "./log";
+import { actionLog, recordAction } from "./log";
 import { type Action, type HistoryAction } from "./schema";
 
 /**
  * What the person did, as every reader takes it: the action log's lines
  * beside the pages and files the app's history keeps and the downloads its
- * download list keeps (`readPersonHistory` on the workspace's config) and
- * the permissions they
- * answered, which each chat's grants and refusals in `permissions.json`
- * keep. Each fact is recorded once, in one of the three.
+ * download list keeps (`readPersonHistory` on the workspace's config), and
+ * the permissions answered before the log kept them, which each chat's
+ * grants and refusals in `permissions.json` keep.
  */
 
 type Range = { since: number; until: number };
@@ -117,14 +116,32 @@ export function personPagesOn(site: string, limit: number): PageAction[] {
 
 type PermissionAction = Extract<Action, { kind: "permission" }>;
 
+/** How far apart a logged answer and the same one read from the chats' permissions may be to be one answer. */
+const SAME_ANSWER_MS = 60_000;
+
+/** What makes two answers in a chat the same: the chat, the answer and what it was about. */
+function answerKey(action: PermissionAction): string {
+  return JSON.stringify([
+    action.id ?? "",
+    action.did,
+    action.path ?? "",
+    action.app ?? "",
+  ]);
+}
+
 /**
- * The permissions the person answered on a chat's card in a range: a folder
- * allowed from the card (a file sent with a message is no answer), an app
- * allowed, and either refused. A grant taken back since is gone from the
- * file, and from here with it. A chat is named by its title, and one with
- * none to read is left out.
+ * The permissions the person answered on a chat's card in a range, as the
+ * chats' permissions keep them: a folder allowed from the card (a file sent
+ * with a message is no answer), an app allowed, and either refused. The log
+ * keeps each answer as it is given and the chat's permissions only while it
+ * stands, so this reads the answers given before the log kept them; one the
+ * log has too is left to the log (`withoutLogged`). A chat is named by its
+ * title, and one with none to read is left out.
  */
-async function permissions({ since, until }: Range): Promise<Action[]> {
+async function answeredInChats({
+  since,
+  until,
+}: Range): Promise<PermissionAction[]> {
   const { chats } = await readPermissionSettings();
   const answered: (Omit<PermissionAction, "title"> & { chat: string })[] = [];
   const add = (
@@ -162,7 +179,7 @@ async function permissions({ since, until }: Range): Promise<Action[]> {
     }
   }
   const titles = new Map<string, string | undefined>();
-  const named: Action[] = [];
+  const named: PermissionAction[] = [];
   for (const { chat, ...answer } of answered) {
     if (!titles.has(chat)) {
       const id = ChatIdSchema.safeParse(chat);
@@ -174,6 +191,65 @@ async function permissions({ since, until }: Range): Promise<Action[]> {
     }
   }
   return named;
+}
+
+/** The answers read from the chats' permissions that the log does not have already. */
+function withoutLogged(
+  answered: readonly PermissionAction[],
+  logged: readonly Action[],
+): PermissionAction[] {
+  const times = new Map<string, number[]>();
+  for (const action of logged) {
+    if (action.kind === "permission") {
+      const key = answerKey(action);
+      times.set(key, [...(times.get(key) ?? []), Date.parse(action.at)]);
+    }
+  }
+  return answered.filter((answer) => {
+    const at = Date.parse(answer.at);
+    return !(times.get(answerKey(answer)) ?? []).some(
+      (each) => Math.abs(each - at) < SAME_ANSWER_MS,
+    );
+  });
+}
+
+/**
+ * Records the person's answer on a chat's card as it is taken, so it stays
+ * in History once the chat's permissions no longer hold it. A chat with no
+ * title to read is named by none.
+ */
+export async function recordAnswer(
+  chatId: ChatId,
+  answer: Pick<PermissionAction, "app" | "did" | "path">,
+): Promise<void> {
+  const title = await chatTitle(chatId).catch(() => undefined);
+  recordAction({
+    ...answer,
+    id: chatId,
+    kind: "permission",
+    ...(title === undefined ? {} : { title }),
+  });
+}
+
+/**
+ * Writes into the log, each at its own time, the answers a chat gave that
+ * only its permissions keep, before those go (the chat trashed, every rule
+ * reset), so its past stays in History.
+ */
+export async function keepAnswersOf(chats: readonly string[]): Promise<void> {
+  if (getWorkspaceConfig().mayKeepHistory?.() === false) {
+    return;
+  }
+  const wanted = new Set(chats);
+  const answered = (
+    await answeredInChats({ since: 0, until: Date.now() })
+  ).filter((answer) => answer.id !== undefined && wanted.has(answer.id));
+  if (answered.length === 0) {
+    return;
+  }
+  const since = Math.min(...answered.map((answer) => Date.parse(answer.at)));
+  const logged = await actionLog().read({ since: since - SAME_ANSWER_MS });
+  actionLog().recordPast(withoutLogged(answered, logged));
 }
 
 const oldestFirst = (a: Action, b: Action) =>
@@ -192,11 +268,13 @@ export async function readActions({
 }): Promise<Action[]> {
   const [logged, answered] = await Promise.all([
     actionLog().read({ since, until }),
-    permissions({ since, until }),
+    answeredInChats({ since, until }),
   ]);
-  return [...logged, ...history({ since, until }), ...answered].toSorted(
-    oldestFirst,
-  );
+  return [
+    ...logged,
+    ...history({ since, until }),
+    ...withoutLogged(answered, logged),
+  ].toSorted(oldestFirst);
 }
 
 /**
@@ -219,13 +297,15 @@ export async function readActionsNewestFirst({
   const reach = skip + limit;
   const [logged, answered] = await Promise.all([
     actionLog().newestFirst({ limit: reach, since, skip: 0, until }),
-    permissions({ since, until }),
+    answeredInChats({ since, until }),
   ]);
   // One past the reach says whether any is left beyond it.
   const kept = history({ limit: reach + 1, since, until });
-  const merged = [...logged.actions, ...kept, ...answered].toSorted(
-    newestFirst,
-  );
+  const merged = [
+    ...logged.actions,
+    ...kept,
+    ...withoutLogged(answered, logged.actions),
+  ].toSorted(newestFirst);
   return {
     actions: merged.slice(skip, reach),
     more: logged.more || merged.length > reach,

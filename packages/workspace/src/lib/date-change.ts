@@ -1,6 +1,6 @@
 import { alphabetical } from "radashi";
 
-import { type SessionMessage } from "../schemas/session/message";
+import { type SessionHistory } from "./records/fold";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { contextDateKey } from "./context-date";
@@ -27,18 +27,12 @@ export function detectDateChange({
   messageId,
   sessionId,
 }: {
-  /** The session's messages the note is worked out from; see `newMessage`. */
-  history: SessionMessage.WithParts[];
+  /** The session's history the note is worked out from; see `newMessage`. */
+  history: SessionHistory;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
 }): SessionMessagePart.Type | undefined {
-  const baseline = baselineInForce(
-    history.filter(
-      (message): message is SessionMessage.ContextWithParts =>
-        message.role === "session-context",
-    ),
-    sessionId,
-  ).at(0);
+  const baseline = baselineInForce(history).at(0);
   if (!baseline) {
     return undefined;
   }
@@ -46,7 +40,7 @@ export function detectDateChange({
   // A correction from before the baseline was written told what the
   // baseline already says: a rollover writes it again with the date then.
   const corrections = alphabetical(
-    history
+    history.messages
       .filter((message) => message.id > baseline.id)
       .flatMap((message) => message.parts)
       .filter(

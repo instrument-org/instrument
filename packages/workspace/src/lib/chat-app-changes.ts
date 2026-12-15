@@ -1,7 +1,7 @@
 import { ok, safeTry } from "neverthrow";
 
+import { type SessionHistory } from "./records/fold";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
-import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
@@ -53,16 +53,13 @@ function signedInFromOf(app: AppInfo, connection: AppConnection | undefined) {
  * session's own turns did to apps laid over that. Undefined where the
  * session has no baseline that recorded them.
  */
-export function lastToldApps(
-  messages: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
-): ToldApps | undefined {
-  const recorded = baselineRecorded(messages, sessionId, "apps");
+export function lastToldApps(history: SessionHistory): ToldApps | undefined {
+  const recorded = baselineRecorded(history, "apps");
   if (recorded === undefined) {
     return undefined;
   }
   return partsAfter(
-    messages,
+    history.messages,
     ["data-appEvent", "data-setupChanges"],
     recorded.writtenAt,
   ).reduce<ToldApps>((told, part) => {
@@ -102,12 +99,12 @@ export async function detectChatAppChanges({
   messageId,
   sessionId,
 }: {
-  /** The session's messages the note is worked out from; see `newMessage`. */
-  history: SessionMessage.WithParts[];
+  /** The session's history the note is worked out from; see `newMessage`. */
+  history: SessionHistory;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
-  const told = lastToldApps(history, sessionId);
+  const told = lastToldApps(history);
   // Missing before the session's first baseline, which lists the apps as
   // they stand.
   if (told === undefined) {
@@ -158,7 +155,6 @@ export function appWakeNote({
     async function* () {
       const told = lastToldApps(
         yield* ChatReads.history({ chatId, sessionId }),
-        sessionId,
       );
       const current = await currentChatApps();
       const answered = new Set(events.map((event) => event.slug));

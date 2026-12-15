@@ -27,44 +27,10 @@ export namespace Session {
   );
   export type RolloverWindows = z.output<typeof RolloverWindowsSchema>;
 
-  export const Schema = z.object({
-    /** When the chat was put away; absent while it is in the inbox. */
-    archivedAt: z.date().optional(),
+  /** What a chat's own session and a task's both carry. */
+  const RowSchema = z.object({
     createdAt: z.date(),
-    /**
-     * On a task, the last of its parent's messages it carries on from. Its
-     * history is read rather than copied: the parent's messages up to and
-     * including this one, then its own, so its first request sends the
-     * prefix the parent's last request did.
-     */
-    forkedAtMessageId: StoreId.MessageSchema.optional(),
-    /**
-     * A task's short name in its chat, `t1`, `t2`, … in the order the chat
-     * started them: what the `task` command takes. Given once, when the task
-     * is started, and never changed. Absent on the chat's own session.
-     */
-    handle: z.string().optional(),
     id: StoreId.SessionSchema,
-    /**
-     * The session a task was started from: its chat's conversation. Absent on
-     * the chat's own session.
-     */
-    parentId: StoreId.SessionSchema.optional(),
-    /** When the user starred the chat; absent while it is not starred. */
-    starredAt: z.date().optional(),
-    /**
-     * Since when the chat has had something the user has not looked at: set
-     * as the chat settles (a reply, a question, or a turn that ended in an
-     * error) and by the user marking it unread, and taken off once they have
-     * looked. Absent while the chat is read.
-     */
-    unreadAt: z.date().optional(),
-    /**
-     * Whether the user marked the chat unread themselves. Such a mark holds
-     * while they stay on the chat it was set from, and clears only when they
-     * come back to it; a mark the chat set clears as soon as it is seen.
-     */
-    unreadByUser: z.boolean().optional(),
     /**
      * The last message of the conversation before its context window was reset.
      *
@@ -93,10 +59,10 @@ export namespace Session {
     /** Whether that boundary holds for each model asked since; see {@link RolloverWindowsSchema}. */
     rolloverWindows: RolloverWindowsSchema.optional(),
     /**
-     * Who ended a task's last turn with a stop: the person, from the task or
-     * the chat's Stop, the chat's agent with `instrument task stop`, or the
-     * app, which quit while the task worked. Absent when the turn ended on its
-     * own, and on the chat's own session.
+     * Who ended the session's last turn with a stop: the person, from the
+     * task or the chat's Stop, the chat's agent with `instrument task stop`,
+     * or the app, which quit while it worked. Absent when the turn ended on
+     * its own, or a turn has started since.
      */
     stoppedBy: StopperSchema.optional(),
     title: z.string(),
@@ -106,28 +72,76 @@ export namespace Session {
      */
     titleByApp: z.boolean().optional(),
     /**
-     * When the chat's title stopped being the app's to change: its one
+     * When the title stopped being the app's to change: a chat's one
      * automatic rename, once its first exchange settled, or the user naming
      * it, by hand or from the conversation. After it, only the user renames
-     * the chat.
+     * it.
      */
     titleSettledAt: z.date().optional(),
-    /**
-     * The project this chat is filed under, by project id. On the chat's own
-     * record so the chat list is one read and a filter is a predicate over
-     * it; a task's session never carries one.
-     */
-    project: z.string().optional(),
-    /** When the chat runs by itself; absent when it has no schedule. On the chat's own session. */
-    schedule: ScheduleSchema.optional(),
     updatedAt: z.date().optional(),
   });
 
-  export type Type = z.output<typeof Session.Schema>;
-
-  export const WithMessagesAndPartsSchema = Schema.extend({
-    messages: z.array(SessionMessage.WithPartsSchema),
+  /** The chat's own conversation: the session whose header names no parent. */
+  export const ChatSchema = RowSchema.extend({
+    /** When the chat was put away; absent while it is in the inbox. */
+    archivedAt: z.date().optional(),
+    /** A chat's own session has no parent: what tells it from a task's. */
+    parentId: z.undefined().optional(),
+    /**
+     * The project this chat is filed under, by project id. On the chat's own
+     * record so the chat list is one read and a filter is a predicate over
+     * it.
+     */
+    project: z.string().optional(),
+    /** When the chat runs by itself; absent when it has no schedule. */
+    schedule: ScheduleSchema.optional(),
+    /** When the user starred the chat; absent while it is not starred. */
+    starredAt: z.date().optional(),
+    /**
+     * Since when the chat has had something the user has not looked at: set
+     * as the chat settles (a reply, a question, or a turn that ended in an
+     * error) and by the user marking it unread, and taken off once they have
+     * looked. Absent while the chat is read.
+     */
+    unreadAt: z.date().optional(),
+    /**
+     * Whether the user marked the chat unread themselves. Such a mark holds
+     * while they stay on the chat it was set from, and clears only when they
+     * come back to it; a mark the chat set clears as soon as it is seen.
+     */
+    unreadByUser: z.boolean().optional(),
   });
+
+  /** A task: a session the chat started, its parent the chat's own. */
+  export const TaskSchema = RowSchema.extend({
+    /**
+     * The last of its parent's messages it carries on from. Its history is
+     * read rather than copied: the parent's messages up to and including
+     * this one, then its own, so its first request sends the prefix the
+     * parent's last request did. Absent on a task started before it was
+     * kept.
+     */
+    forkedAtMessageId: StoreId.MessageSchema.optional(),
+    /**
+     * Its short name in its chat, `t1`, `t2`, … in the order the chat
+     * started them: what the `task` command takes. Given once, when the task
+     * is started, and never changed. Absent on a task started before handles.
+     */
+    handle: z.string().optional(),
+    /** The session it was started from: its chat's conversation. */
+    parentId: StoreId.SessionSchema,
+  });
+
+  export const Schema = z.union([TaskSchema, ChatSchema]);
+
+  export type Chat = z.output<typeof ChatSchema>;
+  export type Task = z.output<typeof TaskSchema>;
+  export type Type = Chat | Task;
+
+  export const WithMessagesAndPartsSchema = z.union([
+    TaskSchema.extend({ messages: z.array(SessionMessage.WithPartsSchema) }),
+    ChatSchema.extend({ messages: z.array(SessionMessage.WithPartsSchema) }),
+  ]);
 
   export type WithMessagesAndParts = z.output<
     typeof WithMessagesAndPartsSchema

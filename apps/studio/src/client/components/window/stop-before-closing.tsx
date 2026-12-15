@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import { type WindowTab } from "@/client/atoms/window";
 import {
@@ -81,7 +82,7 @@ export function useStopBeforeClosing() {
   ) => {
     const pages = tabs
       .filter((tab) => tab.kind === "page")
-      .map((tab) => browserTargetOf(tab.id));
+      .map((tab) => browserTargetOf(visitIdOf(tab)));
     if (pages.length === 0) {
       askToStop(tabs, what, close, cancel, chord);
       return;

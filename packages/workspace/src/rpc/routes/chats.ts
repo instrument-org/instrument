@@ -5,7 +5,13 @@ import {
 import { call, eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 
+import { recordAction } from "../../lib/actions/log";
+import { modelWords } from "../../lib/actions/model-words";
+import { type ActionInput } from "../../lib/actions/schema";
+import { chatTitle } from "../../lib/chat-info";
 import { ChatWrites } from "../../lib/chat-writes";
+import { cappedTitle } from "../../lib/folder-name";
+import { projectDetails } from "../../lib/chat/projects";
 import { isWorking, ownMessages } from "../../lib/chat/activity";
 import { latestStepIn } from "../../lib/chat/step-label";
 import { taskSlices } from "../../lib/chat/task-slices";
@@ -77,6 +83,7 @@ import {
 } from "../../lib/chat/file-version-history";
 import { StoreId } from "../../schemas/store-id";
 import { ChecklistTickSchema } from "../../schemas/checklist-tick";
+import { MessageCardEditSchema } from "../../schemas/message-card-edit";
 import { ChatIdSchema, type ChatId } from "../../schemas/chat-id";
 import { type ListedAt } from "../../lib/chat/chat-list-events";
 import { chatRoutes } from "./chat";
@@ -282,6 +289,28 @@ const ListedAtSchema = z
   .object({ epoch: z.string(), rev: z.number() })
   .nullable();
 
+type ChatChange = Extract<ActionInput, { kind: "change" }>;
+
+/**
+ * Records a change the person made to a chat, under the title given; a chat
+ * with no title to read is passed over.
+ */
+function recordChatChange(
+  chatId: ChatId,
+  title: string | undefined,
+  change: Pick<ChatChange, "did" | "from" | "to">,
+) {
+  if (title !== undefined) {
+    recordAction({
+      ...change,
+      id: chatId,
+      kind: "change",
+      name: title,
+      thing: "chat",
+    });
+  }
+}
+
 /**
  * Acts on the chat an id names; an id that is no chat's does nothing.
  * Answers with where the live chat list stands once it has read the chat's
@@ -368,7 +397,13 @@ const archiveChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
-    return await whenChat(input.id, archiveChatAndTabs);
+    return await whenChat(input.id, async (chatId) => {
+      const wasArchived = (await chatById(chatId))?.archived === true;
+      const { archived } = await archiveChatAndTabs(chatId);
+      if (archived && !wasArchived) {
+        recordChatChange(chatId, await chatTitle(chatId), { did: "archived" });
+      }
+    });
   });
 
 /** Stars a chat, or takes the star off. */
@@ -386,7 +421,14 @@ const unarchiveChatRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
-    return await whenChat(input.id, unarchiveChat);
+    return await whenChat(input.id, async (chatId) => {
+      const wasArchived = (await chatById(chatId))?.archived === true;
+      if ((await unarchiveChat(chatId)) && wasArchived) {
+        recordChatChange(chatId, await chatTitle(chatId), {
+          did: "unarchived",
+        });
+      }
+    });
   });
 
 /**
@@ -417,9 +459,17 @@ const renameChatRoute = base
   .input(z.object({ id: ChatIdSchema, title: z.string().trim().min(1) }))
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
-    return await whenChat(input.id, (chatId) =>
-      renameChat(chatId, input.title),
-    );
+    return await whenChat(input.id, async (chatId) => {
+      // The title as it is stored, which a long one is cut to.
+      const title = cappedTitle(input.title);
+      const from = await chatTitle(chatId);
+      if ((await renameChat(chatId, input.title)) && from !== title) {
+        recordChatChange(chatId, title, {
+          did: "renamed",
+          ...(from === undefined ? {} : { from }),
+        });
+      }
+    });
   });
 
 /**
@@ -436,7 +486,22 @@ const undoChatChangesRoute = base
   )
   .output(z.object({ skipped: z.number(), undone: z.number() }))
   .handler(async ({ input }) => {
-    const outcome = await undoChatChanges(input.changes);
+    const { undoneChanges, ...outcome } = await undoChatChanges(input.changes);
+    // Recorded before the card is marked, which can fail with the chats
+    // already back.
+    if (undoneChanges.length > 0) {
+      const titles = await Promise.all(
+        [...new Set(undoneChanges.map((change) => change.chat))].map(
+          async (chat) => (await chatTitle(chat)) ?? "a chat",
+        ),
+      );
+      recordAction({
+        did: "undone",
+        kind: "change",
+        name: titles.join(", "),
+        thing: "chat",
+      });
+    }
     if (input.card) {
       await markCardUndone(input.card, outcome);
     }
@@ -481,9 +546,23 @@ const setChatProjectRoute = base
   .input(z.object({ id: ChatIdSchema, project: z.string().nullable() }))
   .output(ListedAtSchema)
   .handler(async ({ input }) => {
-    return await whenChat(input.id, (chatId) =>
-      setChatProject(chatId, input.project),
-    );
+    return await whenChat(input.id, async (chatId) => {
+      const before = (await chatById(chatId))?.project ?? null;
+      if (!(await setChatProject(chatId, input.project))) {
+        return;
+      }
+      // Read back, since a project that is none any more files it under none.
+      const after = (await chatById(chatId))?.project ?? null;
+      if (after === before) {
+        return;
+      }
+      const project =
+        after === null ? undefined : (await projectDetails(after))?.name;
+      recordChatChange(chatId, await chatTitle(chatId), {
+        did: "moved",
+        ...(project === undefined ? {} : { to: project }),
+      });
+    });
   });
 
 /**
@@ -502,9 +581,16 @@ const setChatModelRoute = base
   )
   .output(z.void())
   .handler(async ({ errors, input }) => {
+    const before = await chatModelURI(input.id);
     const modelSet = await setChatModel(input.id, input.modelURI);
     if (modelSet.isErr()) {
       throw toORPCError(modelSet.error, errors);
+    }
+    if (before !== input.modelURI) {
+      recordChatChange(input.id, await chatTitle(input.id), {
+        did: "model changed",
+        to: modelWords(input.modelURI),
+      });
     }
     if (input.modelChoice !== undefined) {
       const chosen = await setChatModelChoice(input.id, input.modelChoice);
@@ -768,7 +854,13 @@ const chatOfSessionRoute = base
  * back from the Trash.
  */
 const trashChatRoute = base
-  .input(z.object({ id: ChatIdSchema }))
+  .input(
+    z.object({
+      id: ChatIdSchema,
+      /** A chat a first send made before failing, with nothing in it, which the window takes away on its own. */
+      unsent: z.boolean().optional(),
+    }),
+  )
   .output(
     z.object({ at: ListedAtSchema, putBack: z.string().array().nullable() }),
   )
@@ -777,6 +869,8 @@ const trashChatRoute = base
     if (!id) {
       throw errors.NOT_FOUND({ message: "That chat is not there any more." });
     }
+    // Read before it goes, which takes its records with it.
+    const title = input.unsent === true ? undefined : await chatTitle(id);
     const result = await trashChat({
       id,
       workspaceConfig: context.workspaceConfig,
@@ -785,6 +879,7 @@ const trashChatRoute = base
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
     }
+    recordChatChange(id, title, { did: "trashed" });
     return { at: await refreshChatRow(id), putBack: result.value.putBack };
   });
 
@@ -802,6 +897,7 @@ const putBackChatRoute = base
       putBack: input.putBack,
       workspaceConfig: context.workspaceConfig,
     });
+    recordChatChange(input.id, await chatTitle(input.id), { did: "put back" });
     return await refreshChatRow(input.id);
   });
 
@@ -891,6 +987,63 @@ const tickRoute = base
       throw errors.NOT_FOUND({ message: "That chat is not there any more." });
     }
     const written = await ChatWrites.tick(id, sessionId, tick);
+    if (written.isErr()) {
+      throw toORPCError(written.error, errors);
+    }
+  });
+
+/**
+ * The message cards in the chat's replies that stand edited, from any device,
+ * each as it now reads, read again whenever the chat's records move. A card
+ * put back as the agent wrote it is not among them.
+ */
+const liveCardEditsRoute = base
+  .input(z.object({ id: ChatIdSchema }))
+  .output(eventIterator(SessionMessageDataPart.EditedMessageSchema.array()))
+  .handler(async function* ({ input, signal }) {
+    yield* distinct(
+      liveRead({
+        changes: [
+          recordChanges(signal, {
+            keep: (change) =>
+              change.id === input.id && change.kind === "session",
+            live: false,
+          }),
+        ],
+        read: async () => {
+          const sessionId = sessionOfChat(input.id);
+          if (!sessionId) {
+            return [];
+          }
+          const edits = await ChatReads.cardEdits({
+            chatId: input.id,
+            sessionId,
+          });
+          return edits.isOk()
+            ? edits.value.flatMap(({ card, words }) =>
+                words ? [{ ...words, card }] : [],
+              )
+            : [];
+        },
+      }),
+    );
+  });
+
+/**
+ * A message card in one of the chat's replies edited by Done, or put back by
+ * Revert. Never wakes the chat: the next message the person sends carries
+ * the chat's edited cards for the agent to revise from.
+ */
+const cardEditRoute = base
+  .input(MessageCardEditSchema.extend({ id: ChatIdSchema }))
+  .output(z.void())
+  .handler(async ({ errors, input }) => {
+    const { id, ...edit } = input;
+    const sessionId = sessionOfChat(id);
+    if (!sessionId) {
+      throw errors.NOT_FOUND({ message: "That chat is not there any more." });
+    }
+    const written = await ChatWrites.cardEdit(id, sessionId, edit);
     if (written.isErr()) {
       throw toORPCError(written.error, errors);
     }
@@ -1053,12 +1206,11 @@ const feedbackPictureRoute = base
   .handler(async ({ errors, input }) => {
     const read = await ChatReads.history({
       chatId: input.id,
-      inherited: false,
       sessionId: input.sessionId,
-    }).andThen((messages) =>
+    }).andThen(({ own }) =>
       ChatReads.withBytes({
         chatId: input.id,
-        messages: messages.flatMap((offer) =>
+        messages: own.flatMap((offer) =>
           offer.id === input.messageId
             ? [
                 {
@@ -1132,11 +1284,13 @@ export const chats = {
   archive: archiveChatRoute,
   branch: branchChatRoute,
   byId: chatByIdRoute,
+  cardEdit: cardEditRoute,
   ensure: ensureChatRoute,
   fileVersions: fileVersionsRoute,
   live: {
     ...chatRoutes.live,
     asks: liveAsksRoute,
+    cardEdits: liveCardEditsRoute,
     nextMessages: liveNextMessagesRoute,
     signIn: liveSignInRoute,
     rows: liveChatRowsRoute,

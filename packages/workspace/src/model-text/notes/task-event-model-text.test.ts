@@ -178,10 +178,10 @@ describe("taskEventModelNote", () => {
     `);
   });
 
-  // An overdue note is read to decide whether to stop the task, so it carries
+  // A stall note is read to decide whether to stop the task, so it carries
   // where the turn has been going, and names the cache share of a total that
   // would otherwise read as full-price spend.
-  it("gives an overdue task's steps and cache share", () => {
+  it("gives a stalled task's steps and cache share", () => {
     const note = taskEventModelNote({
       events: [
         {
@@ -203,9 +203,9 @@ describe("taskEventModelNote", () => {
     expect(note).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      A task you created is taking a while:
-      - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Audit execution environment changes") is still working (7 minutes of work, 3271K tokens so far, 90% of them cached reads). Its steps this turn, latest last: "Scoping commits without running runtime tests", "Tracing runtime commits, entry points, and policy", "Checking whether the shell exposes worker cleanup".
-      Nothing has gone wrong that anyone has said; this is the clock. Nobody typed anything; this note is why you are awake. One that is lost, or whose step has run for minutes with no tool call, gets \`instrument task send <id> --now\` to steer it or \`instrument task stop <id>\`, since minutes there are the user's money. One on track needs no word: end this turn without writing anything, since the user already sees it working.
+      A task you created has stalled:
+      - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Audit execution environment changes") has made no progress (7 minutes of work, 3271K tokens so far, 90% of them cached reads). Its steps this turn, latest last: "Scoping commits without running runtime tests", "Tracing runtime commits, entry points, and policy", "Checking whether the shell exposes worker cleanup".
+      Nobody typed anything; this note is why you are awake. Steer it with \`instrument task send <id> --now\`, or \`instrument task stop <id>\` and do the work yourself or start it again with a tighter brief.
       </instrument-system-note>"
     `);
   });
@@ -232,14 +232,14 @@ describe("taskEventModelNote", () => {
     expect(note).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      A task you created is taking a while:
-      - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Email the landlord") is still working (4 minutes of work). This computer was asleep from 6:11 PM to 6:28 PM; that time is not counted. Its latest step: "Drafting the email"
-      Nothing has gone wrong that anyone has said; this is the clock. Nobody typed anything; this note is why you are awake. One that is lost, or whose step has run for minutes with no tool call, gets \`instrument task send <id> --now\` to steer it or \`instrument task stop <id>\`, since minutes there are the user's money. One on track needs no word: end this turn without writing anything, since the user already sees it working.
+      A task you created has stalled:
+      - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Email the landlord") has made no progress (4 minutes of work). This computer was asleep from 6:11 PM to 6:28 PM; that time is not counted. Its latest step: "Drafting the email"
+      Nobody typed anything; this note is why you are awake. Steer it with \`instrument task send <id> --now\`, or \`instrument task stop <id>\` and do the work yourself or start it again with a tighter brief.
       </instrument-system-note>"
     `);
   });
 
-  it("falls back to the latest step for an overdue turn that set no activity", () => {
+  it("falls back to the latest step for a stalled turn that set no activity", () => {
     const note = taskEventModelNote({
       events: [
         {
@@ -257,7 +257,7 @@ describe("taskEventModelNote", () => {
 
   // The latest step's label says what the step set out to do; the Now line
   // says whether it is still doing it, which is what tells stuck from busy.
-  it("measures an overdue task's step in flight", () => {
+  it("measures a stalled task's step in flight", () => {
     const note = taskEventModelNote({
       events: [
         {
@@ -274,10 +274,10 @@ describe("taskEventModelNote", () => {
     expect(note).toMatchInlineSnapshot(`
       "
       <instrument-system-note>
-      A task you created is taking a while:
-      - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Find the pnpm store") is still working (6 minutes of work). Its steps this turn, latest last: "bash: Searching pnpm source".
+      A task you created has stalled:
+      - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Find the pnpm store") has made no progress (6 minutes of work). Its steps this turn, latest last: "bash: Searching pnpm source".
         Now: working 6m · last tool call 5m 40s ago · writing for 5m 35s: ~4.1K tokens, no tool call.
-      Nothing has gone wrong that anyone has said; this is the clock. Nobody typed anything; this note is why you are awake. One that is lost, or whose step has run for minutes with no tool call, gets \`instrument task send <id> --now\` to steer it or \`instrument task stop <id>\`, since minutes there are the user's money. One on track needs no word: end this turn without writing anything, since the user already sees it working.
+      Nobody typed anything; this note is why you are awake. Steer it with \`instrument task send <id> --now\`, or \`instrument task stop <id>\` and do the work yourself or start it again with a tighter brief.
       </instrument-system-note>"
     `);
   });

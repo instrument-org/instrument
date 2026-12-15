@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { CountedMark } from "@/client/components/counted-mark";
 import { type WindowTab } from "@/client/atoms/window";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
@@ -126,7 +127,8 @@ export function GroupRowLines({
   const lead = leadTabOf(sides, held);
   const targets = sides.flatMap((side) =>
     side.tabs.flatMap((tab) => {
-      const target = tab.kind === "page" ? parseBrowserTargetId(tab.id) : null;
+      const target =
+        tab.kind === "page" ? parseBrowserTargetId(visitIdOf(tab)) : null;
       return target ? [target] : [];
     }),
   );

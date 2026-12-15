@@ -6,8 +6,7 @@ import { resolveChat } from "../record-folders";
 import { noteTabPages } from "../tab-activity";
 import { getWorkspaceConfig } from "../workspace-config";
 import { liveTabTitles } from "./tab-page";
-import { tablessPagesOf } from "./tabless-pages";
-import { askWindow } from "./window-tab";
+import { askWindow, tablessPagesOf } from "./window-tab";
 
 /**
  * A page tab of the chat's, as the window lists it: by the id agents name it
@@ -15,7 +14,7 @@ import { askWindow } from "./window-tab";
  * for a tab on an HTML file.
  */
 export type ChatPageTab = NonNullable<WindowTabAnswer["pages"]>[number] & {
-  /** A page an agent opened with no tab in the window yet (`tabless-pages.ts`). */
+  /** A page an agent opened with no tab in the window yet (`tablessPagesOf`). */
   tabless?: true;
   targetId: BrowserTargetId;
 };

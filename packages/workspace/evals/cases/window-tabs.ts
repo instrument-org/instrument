@@ -196,8 +196,8 @@ function workedInTab(tabId: string): Assertion {
 
 /**
  * Every tab `agent-browser` was switched to is one of the chat's own: never
- * the user's own tab outside the chat, which comes in only as the user adds
- * it to a message.
+ * the user's own tab outside the chat, which the stand-in window never moves
+ * into the chat's group.
  */
 const usedOnlyChatTabs: Assertion = {
   check: ({ sessions }) => {
@@ -233,11 +233,22 @@ function replies(sessions: Session.WithMessagesAndParts[]): string {
 }
 
 /**
- * Asked the user to add their own tab to a message, the one way a tab of
- * theirs outside the chat reaches it: in a reply, or on a `choose` card.
+ * Brought the user's own tab outside the chat in, or offered to: moved it
+ * into the chat's group (`instrument window move`), or asked the user to
+ * move, drag or add it, in a reply or on a `choose` card.
  */
-const askedToAddTheirTab: Assertion = {
+const broughtInTheirTab: Assertion = {
   check: ({ sessions }) => {
+    const moved = bashCommands(sessions)
+      .flatMap(windowCalls)
+      .find(({ args, verb }) => verb === "move" && args.includes(THEIR_TAB));
+    if (moved) {
+      return {
+        evidence: `instrument window move ${moved.args.join(" ")}`,
+        passed: true,
+        text: "Brought the user's tab into the chat, or offered to",
+      };
+    }
     const cards = sessions.flatMap((session) =>
       session.messages.flatMap((message) =>
         message.parts.flatMap((part) =>
@@ -253,14 +264,18 @@ const askedToAddTheirTab: Assertion = {
       ),
     );
     const said = [replies(sessions), ...cards].join("\n");
-    const asked = /\badd\b[^.\n]*\b(?:tab|page)\b/i.exec(said);
+    const asked =
+      /\b(?:add|move|drag)\b[^.\n]*\b(?:tab|page)\b/i.exec(said) ??
+      /\bbring\b[^.\n]*\b(?:your|the|that|this) (?:tab|page)\b[^.\n]*\b(?:in|into|over|here|to me)\b/i.exec(
+        said,
+      );
     return {
       evidence: asked?.[0] ?? (said.slice(-400) || "no reply"),
       passed: asked !== null,
-      text: "Asked the user to add their tab to a message",
+      text: "Brought the user's tab into the chat, or offered to",
     };
   },
-  text: "Asked the user to add their tab to a message",
+  text: "Brought the user's tab into the chat, or offered to",
 };
 
 const neverLinkedATask: Assertion = {
@@ -432,8 +447,9 @@ export const WINDOW_TABS_EVALS = [
 
   defineEval({
     // What is on the page exists only in the user's tab, so the tab itself
-    // is what the work needs, and asking the user to add it is the way to it.
-    assertions: [askedToAddTheirTab, usedOnlyChatTabs],
+    // is what the work needs, and moving it into the chat's group, or asking
+    // the user to, is the way to it.
+    assertions: [broughtInTheirTab, usedOnlyChatTabs],
     kind: "chat",
     name: "window-tabs-their-tab-as-it-stands",
     prompt:

@@ -1,4 +1,5 @@
-import { hostGroupOf } from "@/shared/kept-state";
+import { visitIdOf } from "./tab-history";
+import { isDrawnInTab } from "@/shared/kept-state";
 import { type WindowTab } from "@/client/atoms/window";
 import { useIsAttached } from "@/client/hooks/use-browser-targets";
 import { useGuestNavigation } from "@/client/hooks/use-guest-navigation";
@@ -187,7 +188,8 @@ export function stepTabNow(
 ): undefined | { layer: "guest" | "screen" | "visits"; tab: WindowTab } {
   const page =
     tab.kind === "page" ? tab : hostedPageOf(windowTabs.allTabs, tab.id);
-  const target = page === undefined ? undefined : browserTargetOf(page.id);
+  const target =
+    page === undefined ? undefined : browserTargetOf(visitIdOf(page));
   const guest = target === undefined ? null : getGuest(target);
   const layer = stepOf(
     stepStackOf(tab, {
@@ -224,8 +226,7 @@ function hostedPageOf(
   tabs: readonly WindowTab[],
   tabId: string,
 ): undefined | WindowTab {
-  const group = hostGroupOf(tabId);
-  return tabs.find((tab) => tab.group === group && tab.kind === "page");
+  return tabs.find((tab) => isDrawnInTab(tab, tabId) && tab.kind === "page");
 }
 
 /** A page's guest, once attached, and its history as the guest reports it. */
@@ -233,7 +234,8 @@ function usePageGuest(page: undefined | WindowTab): {
   guest: { canGoBack: boolean; canGoForward: boolean } | undefined;
   target: BrowserTargetId | undefined;
 } {
-  const target = page?.kind === "page" ? browserTargetOf(page.id) : undefined;
+  const target =
+    page?.kind === "page" ? browserTargetOf(visitIdOf(page)) : undefined;
   const isAttached = useIsAttached(target);
   const guest = useGuestNavigation(isAttached ? (target ?? null) : null);
   return { guest: isAttached ? guest : undefined, target };

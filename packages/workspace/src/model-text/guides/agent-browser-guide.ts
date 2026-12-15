@@ -57,7 +57,7 @@ Read this first. The guide after it is agent-browser's own, and where the two di
 - Never set or clear cookies: every tab shares the user's browser profile, so it changes their sign-ins on every site.
 - A human-verification, rate-limit or access-denied page is the site's judgment, and repeating the command repeats it. A result says so when it detects one; whether or not it does, do not retry or try to solve the challenge: the user clears it in the tab.
 - When a page needs an account, the user signs in there. Never ask for a password in chat or pass one in a command.
-- For either, in a chat hand the user the tab with \`${WINDOW_COMMAND.name} wait <tab> --title '<what to do>' --reason '<why>'\` rather than asking in your reply: it brings the page to the front unless they are working in another tab on its side, shows them ${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}, and ends your turn until they answer. A task cannot ask the user; end with what you need, and the chat asks for it.
+- Whenever the user has to act in a page (clear a check, sign in, press a button that blocks or ignores your click), in a chat hand them the tab with \`${WINDOW_COMMAND.name} wait <tab> --title '<what to do>' --reason '<why>'\` rather than asking in your reply: it brings the page to the front unless they are working in another tab on its side, shows them ${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}, and ends your turn until they answer. A task cannot ask the user; end with what you need, and the chat asks for it.
 
 ## Not available here
 
@@ -83,7 +83,7 @@ A skill you keep for a site that is not set up as a web app has its requests and
 
 ## A web app's guide
 
-A site set up as a web app (\`${APP_COMMAND.name} list\`) has a guide that later chats are given while it is connected. When working it took finding something out (the request its data comes from, a control that needs a particular approach, where a setting lives), add that to the guide with \`${APP_COMMAND.name} guide <id>\`, keeping what is there, so the next chat starts with it. Write how the site works, never the user's data, tokens, or this task's details.
+A site set up as a web app (\`${APP_COMMAND.name} list\`) has a guide, read with \`${APP_COMMAND.name} guide <id>\` before working the site. When working it took finding something out (the request its data comes from, a control that needs a particular approach, where a setting lives), add that to the guide, writing it back whole on stdin and keeping what is there, so the next chat has it. Write how the site works, never the user's data, tokens, or this task's details.
 
 ## Image URLs
 

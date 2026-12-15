@@ -195,7 +195,7 @@ export async function chatById(chatId: ChatId): Promise<Chat | undefined> {
     return undefined;
   }
   const digest = await chatDigest(chatId, sessionId);
-  if (!digest || digest.session.parentId) {
+  if (!digest) {
     return undefined;
   }
   return chatFor(digest, chatId, await loadShared());
@@ -618,7 +618,7 @@ interface ChatDigest {
   /** Whether the chat was branched from another (`data-branchedFrom`). */
   branched: boolean;
   sent: ReturnType<typeof sentHeld>;
-  session: Session.Type;
+  session: Session.Chat;
   /** The chat's tasks, every one it has started. */
   tasks: StoreId.Session[];
   /** The last reply with words: when it finished and its first line. */
@@ -839,7 +839,7 @@ function chatDigest(
   sessionId: StoreId.Session,
 ): Promise<ChatDigest | undefined> {
   return chatDigests(chatId, sessionId, async () => {
-    const session = await ChatReads.session({ chatId, sessionId });
+    const session = await ChatReads.chatSession({ chatId, sessionId });
     if (session.isErr()) {
       return unkept(undefined);
     }
@@ -869,7 +869,7 @@ function chatDigest(
 }
 
 function digestOf(
-  session: Session.Type,
+  session: Session.Chat,
   messages: SessionMessage.WithParts[],
   /** The session's newest stop, whatever came after it. */
   stop: { at: Date; by: Stopper } | undefined,
@@ -1172,14 +1172,14 @@ async function saveArchived(
  */
 function saveMark(
   chatId: ChatId,
-  mark: (session: Session.Type) => SettingChange | undefined,
+  mark: (session: Session.Chat) => SettingChange | undefined,
 ): Promise<boolean> {
   return markQueue(chatId, async () => {
     const sessionId = sessionOfChat(chatId);
     if (!sessionId) {
       return false;
     }
-    const session = await ChatReads.session({ chatId, sessionId });
+    const session = await ChatReads.chatSession({ chatId, sessionId });
     if (session.isErr()) {
       return false;
     }

@@ -6,6 +6,9 @@ import { ipcRenderer, contextBridge, webFrame } from 'electron'
 export const injectBrowserAction = () => {
   const actionMap = new Map<string, any>()
   const observerCounts = new Map<string, number>()
+  // Each partition's last state, which a list put up later draws at once
+  // while it asks for a fresh one.
+  const lastStates = new Map<string, { activeTabId?: number; actions: any[] }>()
 
   // Reuse `process` to avoid bundling custom EventEmitter
   const internalEmitter = process as NodeJS.EventEmitter
@@ -38,8 +41,12 @@ export const injectBrowserAction = () => {
       for (const action of state.actions) {
         actionMap.set(action.id, action)
       }
+      lastStates.set(partition, state)
       queueMicrotask(() => internalEmitter.emit('-actions-update', state))
       return state
+    },
+    getLastState(partition: string): { activeTabId?: number; actions: any[] } | undefined {
+      return lastStates.get(partition)
     },
 
     activate: (partition: string, details: ActivateDetails) => {
@@ -82,6 +89,10 @@ export const injectBrowserAction = () => {
     // Fallback to `__browserAction__` when context isolation is disabled.
     const browserAction: typeof __browserAction__ =
       (globalThis as any).browserAction || __browserAction__
+
+    // Each extension's icon last loaded, by `background-image`, which a
+    // button put up later shows while its own loads.
+    const loadedIcons = new Map<string, string>()
 
     class BrowserActionElement extends HTMLButtonElement {
       private updateId?: number
@@ -138,8 +149,14 @@ export const injectBrowserAction = () => {
       }
 
       connectedCallback() {
+        // Drawn as it goes in, so the frame that shows it has its title and
+        // icon; later changes wait for the next frame.
         if (this.isConnected) {
-          this.update()
+          if (this.updateId) {
+            cancelAnimationFrame(this.updateId)
+            this.updateId = undefined
+          }
+          this.updateCallback()
         }
       }
 
@@ -221,6 +238,13 @@ export const injectBrowserAction = () => {
           this.pendingIcon = undefined
         }
 
+        // A button with no icon yet shows the one last loaded for its
+        // extension, which is nearly always the same, until its own loads.
+        const lastIcon = loadedIcons.get(this.id)
+        if (!this.style.backgroundImage && lastIcon) {
+          this.style.backgroundImage = lastIcon
+        }
+
         // Preload icon to prevent it from blinking
         const img = (this.pendingIcon = new Image())
         img.onerror = () => {
@@ -236,6 +260,7 @@ export const injectBrowserAction = () => {
           if (this.isConnected) {
             this.classList.toggle('no-icon', false)
             this.style.backgroundImage = bgImage
+            loadedIcons.set(this.id, bgImage)
             this.pendingIcon = undefined
           }
         }
@@ -383,6 +408,12 @@ export const injectBrowserAction = () => {
       connectedCallback() {
         if (this.isConnected) {
           this.startObserving()
+          // The buttons go in with the list, from the state last fetched,
+          // so a list put up again draws no frame empty.
+          const last = browserAction.getLastState(this.partition || DEFAULT_PARTITION)
+          if (last) {
+            this.update(last)
+          }
           this.fetchState()
         }
       }
@@ -433,6 +464,7 @@ export const injectBrowserAction = () => {
             `[id=${action.id}]`,
           ) as BrowserActionElement
 
+          const isNew = !browserActionNode
           if (!browserActionNode) {
             const node = document.createElement('button', {
               is: 'browser-action',
@@ -442,7 +474,6 @@ export const injectBrowserAction = () => {
             ;(node as any).alignment = this.alignment
             ;(node as any).part = 'action'
             browserActionNode = node
-            this.shadowRoot?.appendChild(browserActionNode)
           }
 
           if (this.partition) browserActionNode.partition = this.partition
@@ -452,6 +483,11 @@ export const injectBrowserAction = () => {
             browserActionNode.setAttribute('aria-expanded', 'true')
           } else {
             browserActionNode.removeAttribute('aria-expanded')
+          }
+          // A new button goes in once it knows its tab, which it draws for
+          // as it goes in.
+          if (isNew) {
+            this.shadowRoot?.appendChild(browserActionNode)
           }
         }
 

@@ -65,9 +65,8 @@ import { ProjectMark } from "./window/project-mark";
 import { useProjectsById } from "./window/projects-by-id";
 import { useAppsBySlug } from "./window/apps-by-slug";
 import { contentOfAddress, useContentDrag } from "./window/drag/content-drag";
-import { agentNamedTab } from "./window/hosted-page";
 import { closedTabsOf } from "./window/closed-entry";
-import { isTabNamed } from "./window/tab-model";
+import { tabNamed } from "./window/tab-model";
 import { windowTabsAtom } from "./window/window-tabs";
 import { InstrumentGlyph } from "./wordmark";
 import { UNBROKEN_LABEL_MAX } from "./reply-blocks/rehype-unbroken-inline";
@@ -806,11 +805,8 @@ function tabHereAtom(id: string) {
   return atom((get) => {
     const open = get(windowTabsAtom).tabs;
     return (
-      agentNamedTab(open, id) ??
-      open.find((tab) => isTabNamed(tab, id)) ??
-      get(appTabsAtom)
-        .recentlyClosed.flatMap(closedTabsOf)
-        .find((tab) => isTabNamed(tab, id))
+      tabNamed(open, id) ??
+      tabNamed(get(appTabsAtom).recentlyClosed.flatMap(closedTabsOf), id)
     );
   });
 }

@@ -3,7 +3,6 @@ import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor, waitFor } from "xstate";
 
-import { UNTITLED_CHAT_TITLE } from "../constants";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -98,14 +97,10 @@ describe("executeToolCallMachine", () => {
       },
     });
 
-    await ChatWrites.saveSession(
-      {
-        createdAt: mockDate,
-        id: sessionId,
-        title: UNTITLED_CHAT_TITLE,
-      },
-      taskConfig,
-    );
+    await ChatWrites.startSession(taskConfig, {
+      createdAt: mockDate,
+      id: sessionId,
+    });
 
     await ChatWrites.saveMessage(
       {

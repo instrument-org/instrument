@@ -47,7 +47,7 @@ Each entry is the plan's title and the opening of its status.
 - [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Three passes landed;
 - [Dependency work behind the PR queue](dependency-work-behind-the-pr-queue.md): Items 1 and 2 done, 3 to 5 partly.
 - [Drive Studio a sequence at a time, not a command at a time](driving-studio-in-batches.md): The session runner landed (`studio-drive.mjs run` over `.agents/skills/studio-chrome-devtools/scripts/studio-app.mjs`), with saved recipes beside it (`sweep-...
-- [Extracting zips in the app](extracting-zips-in-the-app.md): Accepted: extraction runs in the app with each system's own extractor, on all three platforms.
+- [Extracting zips in the app](extracting-zips-in-the-app.md): Accepted: extraction runs in the app with a bundled 7-Zip, the one extractor on all three platforms, and the agent's shell has it as `7z`.
 - [Files searches everything under the folder you're in](files-folder-search.md): Built: flat results, Folder column, name and kind matching in the main process, a spinner and a count, folders left out named when nothing is found.
 - [Moving files in the Finder](finder-moving-files.md): Accepted, 2026-10-02: undo-backed drag-to-move.
 - [Move electron-chrome-extensions into the repo](fork-electron-chrome-extensions.md): Steps 1 to 5 are done: the app runs both libraries from `packages/`, and the npm releases and their patches are gone.
@@ -165,6 +165,7 @@ Each entry is the plan's title and the opening of its status.
 - [Skills mount instead of copy, and a task installs once](skills-mount-instead-of-copy.md): Landed, with a different answer for Node dependencies.
 - [Switchable workspaces](switchable-workspaces.md): Landed.
 - [Tab groups prototype](tab-groups-prototype.md): done
+- [A tab has an id of its own](tab-identity.md): done
 - [One owner for every tab](tab-service.md): The back history of a discarded page, the table of where opens land, and keeping a page a person entered something into are done.
 - [Rename threads to chats](threads-to-chats-rename.md): Landed.
 - [Bound tool results before they consume the context window](tool-result-context-budgets.md): Complete, two phases of three.

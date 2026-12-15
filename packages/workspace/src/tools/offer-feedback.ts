@@ -85,7 +85,7 @@ const offerFeedbackCapability = defineCapability({
           return ok({ offered: false as const, reason: "background" as const });
         }
         const history = await ChatReads.history({ chatId, sessionId });
-        if (history.isOk() && offeredIn(history.value)) {
+        if (history.isOk() && offeredIn(history.value.messages)) {
           return ok({ offered: false as const, reason: "this-chat" as const });
         }
         const now = getCurrentDate();
@@ -138,9 +138,8 @@ async function lookTakenNow({
 }): Promise<BrowserScreenshot | undefined> {
   const turn = await ChatReads.history({
     chatId,
-    inherited: false,
     sessionId,
-  }).andThen((messages) =>
+  }).andThen(({ own: messages }) =>
     ChatReads.withBytes({
       chatId,
       messages: messages.slice(

@@ -116,7 +116,7 @@ async function edit(
 
 async function history(chatId: ChatId, sessionId: StoreId.Session) {
   return wordsOf(
-    (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap(),
+    (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap().messages,
   );
 }
 

@@ -5,6 +5,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { recordAction } from "../actions/log";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
@@ -231,6 +232,9 @@ export async function restoreFileVersion({
     }
     throw refusalFor(error, file) ?? error;
   }
+  // The file is the restored version now, whatever the bookkeeping after
+  // does. Only the person restores a version, from a chat's card.
+  recordAction({ kind: "edit", path: file });
   const { mtimeMs: modifiedAt } = await statReached(reached.hostPath);
   const restored = await keepVersion({
     file,

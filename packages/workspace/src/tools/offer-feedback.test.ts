@@ -2,6 +2,7 @@ import { okAsync } from "neverthrow";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatReads } from "../lib/chat-reads";
+import { ownHistory } from "../lib/records/fold";
 
 import {
   FEEDBACK_OFFER_GAP_MS,
@@ -130,7 +131,7 @@ describe("offer_feedback", () => {
     ] as unknown as SessionMessage.WithParts[];
     const read = vi
       .spyOn(ChatReads, "history")
-      .mockReturnValue(okAsync(messages));
+      .mockReturnValue(okAsync(ownHistory(messages)));
     const withBytes = vi
       .spyOn(ChatReads, "withBytes")
       .mockImplementation(({ messages: sent }) => okAsync([...sent]));
@@ -141,7 +142,7 @@ describe("offer_feedback", () => {
     await recordFeedbackOffer(new Date(0));
     expect(await offer({ windowPicture: false })).toEqual({ offered: true });
     await recordFeedbackOffer(new Date(0));
-    read.mockReturnValue(okAsync(messages.slice(0, 2)));
+    read.mockReturnValue(okAsync(ownHistory(messages.slice(0, 2))));
     expect(await offer({ windowPicture: true })).toEqual({ offered: true });
     read.mockRestore();
     withBytes.mockRestore();

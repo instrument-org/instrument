@@ -39,6 +39,7 @@ import {
   type WindowCamera,
 } from "../../src/types";
 import { type WindowLook } from "../../src/schemas/window-look";
+import { createTablessPagesHost } from "../../src/test/helpers/tabless-pages-host";
 import { type SharedChrome } from "./shared-chrome";
 
 export type ListedBookmark = NonNullable<WindowTabAnswer["bookmarks"]>[number];
@@ -78,6 +79,8 @@ const CHAT_ALONE: LayoutSnapshot = {
 
 export function createStandInWindow(chrome?: SharedChrome) {
   const tabs = new Map<string, StandInTab>();
+  /** The pages the chat's agents opened with no tab, as the app keeps them. */
+  const tabless = createTablessPagesHost();
   /** The tab in front: the last one opened, shown or moved in. */
   let front: string | undefined;
   /** The case's tab group, where a page the chat opens lands as the app places it (`placed`). */
@@ -505,6 +508,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
     // A page the chat's own browser opened, given a tab beside the chat as
     // the app's `openBeside` gives it one.
     if (action.kind === "adopt") {
+      tabless.forget(action.tabId);
       const tab: StandInTab = {
         at: action.url,
         id: action.tabId,
@@ -684,24 +688,48 @@ export function createStandInWindow(chrome?: SharedChrome) {
   };
 
   /**
+   * The tab a read names: one of the window's, or a page the asking chat's
+   * agents opened with no tab, which the app reads as one of its tabs
+   * (`readInMain`); another chat's page with no tab is none of this one's.
+   */
+  const tabToRead = (
+    id: string,
+    chat: string | undefined,
+  ): StandInTab | undefined => {
+    const tab = tabs.get(id);
+    if (tab) {
+      return tab;
+    }
+    const page = tabless.tablessPages
+      .list()
+      .find((each) => each.tabId === id && each.chatId === chat);
+    // Its page is up already, so `ensure` loads nothing.
+    return page && { at: "about:blank", id: page.tabId, kind: "page" };
+  };
+
+  /**
    * The window's answer, with the shared Chrome (when the run has one) made
    * to match: a page tab opened, sent elsewhere, closed, brought back or read
    * there, so every session of the chat reaches the same page.
    */
   const actOnPages = async (
     action: WindowTabAction,
+    chat: string | undefined,
   ): Promise<Omit<WindowTabAnswer, "requestId">> => {
-    if (!chrome) {
-      return act(action);
-    }
     if (action.kind === "read") {
-      const tab = tabs.get(action.tabId);
-      if (!tab || tab.kind !== "page") {
+      const tab = tabToRead(action.tabId, chat);
+      if (!tab || (chrome && tab.kind !== "page")) {
         return { error: `no tab ${action.tabId} is open.` };
+      }
+      if (!chrome) {
+        return { error: "the stand-in window has no page to read." };
       }
       await chrome.ensure(tab.id, tab.at);
       const text = pageTextOf(await chrome.evaluate(tab.id, READ_PAGE_TEXT));
       return { tabId: tab.id, text: text ?? "" };
+    }
+    if (!chrome) {
+      return act(action);
     }
     const answer = act(action);
     const { tabId } = answer;
@@ -750,6 +778,8 @@ export function createStandInWindow(chrome?: SharedChrome) {
   };
 
   return {
+    /** The pages with no tab, as the app keeps them (`WorkspaceConfig.tablessPages`). */
+    tablessPages: tabless.tablessPages,
     /** The browser config with the window's page tabs live. */
     browser(base: BrowserConfig): BrowserConfig {
       return {
@@ -783,7 +813,7 @@ export function createStandInWindow(chrome?: SharedChrome) {
     /** Answers the run's asks of the window until the returned function is called. */
     listen(): () => void {
       return publisher.subscribe("window.tab", (ask) => {
-        void actOnPages(ask.action)
+        void actOnPages(ask.action, ask.chatId)
           .catch((error: unknown) => ({
             error: error instanceof Error ? error.message : String(error),
           }))

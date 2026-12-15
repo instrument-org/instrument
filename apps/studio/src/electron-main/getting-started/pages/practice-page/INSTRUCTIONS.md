@@ -15,6 +15,6 @@ Per step:
 - **Order dinner**: click Large, tick three toppings, press Add to cart, press Add lemonade, then Checkout.
 - **Enter the code**: scroll the terms to their end (`agent-browser scrollintoview '#code-text'`, or scroll the terms box), read the 6-digit code, `agent-browser fill` the first digit box with all six digits (the page spreads them across the boxes), then press Verify.
 
-If a step still refuses after three tries, press "Skip this step" at the top and go on. After the last step the page plays back how long each step took.
+Do every step yourself first: the person is here to watch you use a browser. Only if a step still refuses after three tries, run `node finish-step.mjs` from this folder; it finishes the step the page is on and presses Next. If it fails too, press "Skip this step" at the top and go on. After the last step the page plays back how long each step took.
 
 Finish with a short reply: what you did on each step in a line or two, then two or three specific things you could do in the person's own browser next, in the same spirit (for example: fill in a long form for them, compare prices across a few shops and fill a cart, clear out or reply to their inbox, move cards on their own board). Keep it to a few lines.

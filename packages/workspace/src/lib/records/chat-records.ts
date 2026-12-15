@@ -20,6 +20,11 @@ import {
   type FoldedTick,
   tickKey,
 } from "../../schemas/checklist-tick";
+import {
+  cardEditKey,
+  type FoldedCardEdit,
+  type MessageCardEdit,
+} from "../../schemas/message-card-edit";
 import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
@@ -60,7 +65,7 @@ import {
   type SessionHeader,
 } from "./record";
 import { type Unsequenced } from "./record-writer";
-import { sessionOf, startedTitle } from "./session-of";
+import { sessionOf } from "./session-of";
 
 /**
  * A chat's records as this process writes and reads them: one service per
@@ -96,6 +101,17 @@ export interface SessionStart {
   id: StoreId.Session;
   parent?: StoreId.Session;
   startedAs?: string;
+}
+
+/** What a session starts with besides its header. */
+export interface SessionCarried {
+  /** The boundary it carries on from: a task's, its chat's. */
+  rollover?: {
+    after: StoreId.Message;
+    usableTokens?: number | undefined;
+    windows?: Session.RolloverWindows | undefined;
+  };
+  stoppedBy?: Stopper;
 }
 
 /** One of a session's settings: a field and what it is now. */
@@ -218,6 +234,8 @@ interface PendingSession {
   answers: Map<number, AskAnswer>;
   /** By item (`tickKey`), the newest standing. */
   ticks: Map<string, Queued<FoldedTick>>;
+  /** By card (`cardEditKey`), the newest standing. */
+  cardEdits: Map<string, Queued<FoldedCardEdit>>;
 }
 
 /** One file this process appends to, and how far its writes reach. */
@@ -511,13 +529,38 @@ export class ChatRecords {
   }
 
   /**
-   * Starts a session's log with its header. A session the chat already
-   * has, from this device or another, is left as it is.
+   * Starts a session: its log's header, then the boundary it carries on
+   * from (a task's, its chat's) and the stop it starts with, when given. A
+   * session the chat already has, from this device or another, is left as
+   * it is, and its settings are each written by `setting`.
    */
-  startSession(chatId: ChatId, start: SessionStart): Promise<void> {
+  async startSession(
+    chatId: ChatId,
+    start: SessionStart,
+    { rollover, stoppedBy }: SessionCarried = {},
+  ): Promise<void> {
+    if (!(await this.#start(chatId, start))) {
+      return;
+    }
+    if (rollover) {
+      await this.rollover(
+        chatId,
+        start.id,
+        rollover.after,
+        rollover.usableTokens,
+        rollover.windows,
+      );
+    }
+    if (stoppedBy !== undefined) {
+      await this.stopped(chatId, start.id, stoppedBy);
+    }
+  }
+
+  /** Writes a session's header; false for a session the chat already has. */
+  #start(chatId: ChatId, start: SessionStart): Promise<boolean> {
     return this.#with(chatId, (chat) => {
       if (knows(chat, start.id)) {
-        return undefined;
+        return false;
       }
       const ticket = this.#nextTicket();
       const at = this.#now();
@@ -535,57 +578,8 @@ export class ChatRecords {
             }
           });
         });
-      return this.#track(chat, started);
+      return this.#track(chat, started).then(() => true);
     });
-  }
-
-  /**
-   * A session's row as records: its header the first time, and after that
-   * only what changed, since one row stands for a header, a rollover, a stop
-   * and the session's settings. A new session's header starts it as
-   * `startedAs` when given, else as its row's title.
-   */
-  async saveSession(
-    chatId: ChatId,
-    saved: Session.Type,
-    startedAs?: string,
-  ): Promise<void> {
-    const read = await this.read(chatId);
-    const known = read.chat.sessions.find(({ id }) => id === saved.id);
-    // A session just started has the title its header reads as and no
-    // settings, so a row titled apart from that writes its title setting.
-    let was: Settled;
-    if (known) {
-      was = sessionOf(known);
-    } else {
-      const header = {
-        ...headerOf(saved),
-        ...(startedAs !== undefined && { startedAs }),
-      };
-      await this.startSession(chatId, header);
-      was = { title: startedTitle(header) };
-    }
-    // A new session starts with the boundary it carries on from (a task's,
-    // its chat's). An existing one's moves only by `rollover`, so a row read
-    // before a rollover and saved after it cannot put the old boundary back.
-    if (!known && saved.rolledOverAfterMessageId !== undefined) {
-      await this.rollover(
-        chatId,
-        saved.id,
-        saved.rolledOverAfterMessageId,
-        saved.rolledOverUnderUsableTokens,
-        saved.rolloverWindows,
-      );
-    }
-    // A row re-saved with the stop it still reads with says nothing new, and
-    // a row read once a turn retired the stop carries none; `stopped` tells
-    // the two apart against the session as it reads when it writes.
-    if (saved.stoppedBy !== undefined) {
-      await this.stopped(chatId, saved.id, saved.stoppedBy);
-    }
-    for (const change of settingsBetween(was, saved)) {
-      await this.setting(chatId, saved.id, change);
-    }
   }
 
   appendMessage(chatId: ChatId, message: SessionMessage.Type): Promise<void> {
@@ -903,6 +897,31 @@ export class ChatRecords {
           };
         },
         record: () => ({ t: "tick", at, ...tick }),
+      });
+    });
+  }
+
+  /** The person editing a message card in a reply, or reverting it. */
+  async cardEdit(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    edit: MessageCardEdit,
+  ): Promise<void> {
+    await this.#with(chatId, (chat) => {
+      const at = this.#now();
+      const key = cardEditKey(edit);
+      return this.#log(chat, sessionId, {
+        at,
+        changed: () => recordChanged(chat.id, "session"),
+        hold: (session, ticket) => {
+          session.cardEdits.set(key, { ticket, value: { ...edit, at } });
+          return (held) => {
+            if (held.cardEdits.get(key)?.ticket === ticket) {
+              held.cardEdits.delete(key);
+            }
+          };
+        },
+        record: () => ({ t: "cardEdit", at, ...edit }),
       });
     });
   }
@@ -1705,6 +1724,7 @@ function pendingOf(chat: OpenChat, sessionId: StoreId.Session): PendingSession {
     answers: new Map(),
     asks: new Map(),
     at: 0,
+    cardEdits: new Map(),
     settings: new Map(),
     messages: new Map(),
     parts: new Map(),
@@ -1739,6 +1759,7 @@ function isQueued(session: PendingSession): boolean {
   const queued = {
     answers: session.answers.size > 0,
     asks: session.asks.size > 0,
+    cardEdits: session.cardEdits.size > 0,
     header: session.header !== undefined,
     messages: session.messages.size > 0,
     parts: session.parts.size > 0,
@@ -1781,75 +1802,6 @@ function startOf(session: FoldedSession): SessionStart {
     ...(session.handle !== undefined && { handle: session.handle }),
     ...(session.startedAs !== undefined && { startedAs: session.startedAs }),
   };
-}
-
-/** What a session's log header says, from the row it was first written as. */
-function headerOf(session: Session.Type): SessionStart {
-  return {
-    createdAt: session.createdAt,
-    ...(session.forkedAtMessageId !== undefined && {
-      forkedAt: session.forkedAtMessageId,
-    }),
-    ...(session.handle !== undefined && { handle: session.handle }),
-    id: session.id,
-    ...(session.parentId !== undefined && { parent: session.parentId }),
-    startedAs: session.title,
-  };
-}
-
-/** The settings a session row carries, each in the shape its record holds. */
-type Settled = Pick<
-  Session.Type,
-  | "archivedAt"
-  | "starredAt"
-  | "title"
-  | "titleSettledAt"
-  | "project"
-  | "unreadAt"
-  | "unreadByUser"
->;
-
-/**
- * The settings the row moved: each one as its record holds it, left out
- * where the records already say the same thing. A setting whose value has
- * not changed is never rewritten, so it keeps the moment it was set, which
- * is the date the row keeps beside it.
- */
-function settingsBetween(was: Settled, now: Session.Type): SettingChange[] {
-  const changes: SettingChange[] = [];
-  if (
-    was.title !== now.title ||
-    (was.titleSettledAt === undefined) !== (now.titleSettledAt === undefined)
-  ) {
-    changes.push({
-      field: "title",
-      value: { auto: now.titleSettledAt === undefined, text: now.title },
-    });
-  }
-  if ((was.archivedAt === undefined) !== (now.archivedAt === undefined)) {
-    changes.push({ field: "archived", value: now.archivedAt !== undefined });
-  }
-  if ((was.starredAt === undefined) !== (now.starredAt === undefined)) {
-    changes.push({ field: "starred", value: now.starredAt !== undefined });
-  }
-  if (
-    (was.unreadAt === undefined) !== (now.unreadAt === undefined) ||
-    (was.unreadByUser === true) !== (now.unreadByUser === true)
-  ) {
-    changes.push({
-      field: "unread",
-      value:
-        now.unreadAt === undefined
-          ? null
-          : now.unreadByUser === true
-            ? "marked"
-            : "new",
-    });
-  }
-  if ((was.project ?? null) !== (now.project ?? null)) {
-    changes.push({ field: "project", value: now.project ?? null });
-  }
-  return changes;
 }
 
 /**
@@ -2160,6 +2112,7 @@ function overlaid(
     ...(queued.stopped && { stopped: queued.stopped.value }),
     ...asksOverlaid(session, queued),
     ...ticksOverlaid(session, queued),
+    ...cardEditsOverlaid(session, queued),
     updatedAt: new Date(Math.max(session.updatedAt.getTime(), queued.at)),
     writtenBy,
   };
@@ -2199,6 +2152,24 @@ function ticksOverlaid(
     ticks.set(key, value);
   }
   return { ticks: [...ticks.values()] };
+}
+
+/** A session's card edits with this device's queued ones over them. */
+function cardEditsOverlaid(
+  session: FoldedSession,
+  queued: PendingSession,
+): Pick<FoldedSession, "cardEdits"> {
+  if (queued.cardEdits.size === 0) {
+    return {};
+  }
+  const edits = new Map(
+    (session.cardEdits ?? []).map((edit) => [cardEditKey(edit), edit]),
+  );
+  for (const [key, { value }] of queued.cardEdits) {
+    edits.delete(key);
+    edits.set(key, value);
+  }
+  return { cardEdits: [...edits.values()] };
 }
 
 function withSetting(

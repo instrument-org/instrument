@@ -69,7 +69,19 @@ export type ChatDbStoredSessionRow = Omit<ChatDbSessionRow, "stoppedBy"> & {
   stoppedBy?: z.input<typeof ChatDbSessionRowSchema>["stoppedBy"];
 };
 
-const ChatDbSessionRowSchema = Session.Schema.extend({
+/**
+ * A session row as the records keep it, in the one shape `chat.db` kept a
+ * chat's and a task's in: either one's fields, on either.
+ */
+export const ChatDbRowSchema = z.object({
+  ...Session.ChatSchema.shape,
+  ...Session.TaskSchema.shape,
+  parentId: StoreId.SessionSchema.optional(),
+});
+
+export type ChatDbRow = z.output<typeof ChatDbRowSchema>;
+
+const ChatDbSessionRowSchema = ChatDbRowSchema.extend({
   stoppedBy: z
     .enum(["app", "chat", "user"])
     .transform(

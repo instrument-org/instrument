@@ -20,6 +20,8 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { AbsolutePathSchema, type AbsolutePath } from "../../schemas/paths";
 import { type StoreId } from "../../schemas/store-id";
+import { recordAction } from "../actions/log";
+import { recordAnswer } from "../actions/read";
 import { appEventOf } from "../apps/changed";
 import { appChanged } from "../apps/changed";
 import { readConnection, recordConnection } from "../apps/connection";
@@ -401,9 +403,19 @@ async function carryOut(
       }
     }
     if (ask.on === "app" || ask.on === "folder") {
-      await setDenied(chatId, ask.on, ask.target, true).catch(
-        getWorkspaceConfig().captureException,
+      const denied = await setDenied(chatId, ask.on, ask.target, true).then(
+        () => true,
+        (error: unknown) => {
+          getWorkspaceConfig().captureException(error);
+          return false;
+        },
       );
+      if (denied) {
+        await recordAnswer(chatId, {
+          did: "refused",
+          ...(ask.on === "folder" ? { path: ask.target } : { app: ask.target }),
+        });
+      }
       if ("never" in answer && answer.never === true) {
         await setEveryChatLevel(ask, "never").catch(
           getWorkspaceConfig().captureException,
@@ -590,6 +602,16 @@ function startLook(
   }
   const from: SystemWait | undefined =
     ask.stage.is === "waiting" ? ask.stage.on : undefined;
+  // The folder `grant` gave the chat: the one asked for, or for a file in
+  // the home folder, the home folder when the yes was to it whole.
+  const grantedFolder =
+    ask.on !== "folder"
+      ? undefined
+      : !ask.file
+        ? ask.target
+        : home
+          ? nodePath.dirname(ask.target)
+          : undefined;
   const answer =
     ask.stage.is === "taken" || ask.stage.is === "waiting"
       ? ask.stage.answer
@@ -633,6 +655,9 @@ function startLook(
               permissionOutcome({
                 answer: decision,
                 ...(ask.file && { file: true }),
+                ...(grantedFolder && {
+                  folders: [{ device: ask.device, path: grantedFolder }],
+                }),
                 ...(home && { home: true }),
                 kind: ask.on,
                 target: ask.target,
@@ -1287,7 +1312,7 @@ async function holdsNote(
   const history = await ChatReads.history({ chatId, sessionId });
   return (
     history.isOk() &&
-    history.value.some(
+    history.value.messages.some(
       (message) =>
         message.role === "user" &&
         message.parts.some(
@@ -1652,6 +1677,7 @@ async function grant(
   await setDenied(chatId, on, target, false);
   if (on === "folder" && ask.file) {
     await grantFile({ chatId, path: target, source: "card" });
+    await recordAnswer(chatId, { did: "allowed", path: target });
     if (home) {
       // The folder the file is directly in.
       await grantFolder({
@@ -1659,13 +1685,19 @@ async function grant(
         path: nodePath.dirname(target),
         source: "card",
       });
+      await recordAnswer(chatId, {
+        did: "allowed",
+        path: nodePath.dirname(target),
+      });
     }
     return;
   }
   if (on === "folder") {
     await grantFolder({ chatId, path: target, source: "card" });
+    await recordAnswer(chatId, { did: "allowed", path: target });
   } else {
     await grantApp(chatId, target);
+    await recordAnswer(chatId, { app: target, did: "allowed" });
   }
   if (decision === "always") {
     await setEveryChatLevel(ask, "allow");
@@ -1683,6 +1715,11 @@ async function setEveryChatLevel(
     await updatePermissionSettings((settings) =>
       withFolderLevel(settings, folder, level),
     );
+    recordAction({
+      did: EVERY_CHAT_DID[level],
+      kind: "permission",
+      path: folder,
+    });
     return;
   }
   if (on !== "app") {
@@ -1698,7 +1735,10 @@ async function setEveryChatLevel(
       { addedAt: getCurrentDate(), bundleId, level, name: target },
     ],
   }));
+  recordAction({ app: target, did: EVERY_CHAT_DID[level], kind: "permission" });
 }
+
+const EVERY_CHAT_DID = { allow: "allowed", never: "refused" } as const;
 
 /**
  * How macOS keeps the app from what `ask` is for, once the person said

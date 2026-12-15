@@ -83,6 +83,13 @@ export function lapsedSignInOnSite({
 }
 
 /**
+ * Said once under the list every chat starts with: the guides are not in
+ * the context, so each is read where it is before its app is first used,
+ * a web app's before its site is opened.
+ */
+export const READ_THE_GUIDE_FIRST = `Before first using an app, read its guide: \`${APP_COMMAND.name} guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site.`;
+
+/**
  * What the list every chat starts with asks of the connected web apps it
  * marks as not named, said once under it: named only from a page that
  * already shows the account, since naming one can move it to that

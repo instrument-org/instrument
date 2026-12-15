@@ -528,7 +528,8 @@ const syncRasterBudget = base
     setRasterBudget(context.webContentsId, input);
   });
 
-// A wheel over a shown page that reached the window rather than the page,
+// A wheel over a shown page that reached the window rather than the page
+// (aimed at the page's element, or at another of the window's inside its box),
 // told by the pool at most once every 30 seconds a page. See
 // docs/follow-ups/pages-that-stop-taking-the-wheel.md.
 const noteWheelMissedPage = base
@@ -536,6 +537,8 @@ const noteWheelMissedPage = base
     z.object({
       asleep: z.boolean(),
       opacity: z.string(),
+      /** The window's own element the wheel was aimed at, when not the page's. */
+      over: z.string().max(200).optional(),
       pointerEvents: z.string(),
       targetId: BrowserTargetIdSchema,
       visibility: z.string(),
@@ -543,7 +546,7 @@ const noteWheelMissedPage = base
   )
   .handler(({ input }) => {
     log.warn(
-      `wheel missed page targetId=${input.targetId} asleep=${String(input.asleep)} opacity=${input.opacity} pointerEvents=${input.pointerEvents} visibility=${input.visibility}`,
+      `wheel missed page targetId=${input.targetId} asleep=${String(input.asleep)} opacity=${input.opacity} pointerEvents=${input.pointerEvents} visibility=${input.visibility}${input.over ? ` over=${input.over}` : ""}`,
     );
   });
 

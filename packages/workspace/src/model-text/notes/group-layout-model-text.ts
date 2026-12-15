@@ -182,7 +182,7 @@ export function tabPlace(
 }
 
 /**
- * Where a page of the chat's with no tab stands (`tabless-pages.ts`), as
+ * Where a page of the chat's with no tab stands (`WorkspaceConfig.tablessPages`), as
  * `tabPlace` words a tab's: out of the user's sight until the agent clicks
  * or types in it or shows it.
  */

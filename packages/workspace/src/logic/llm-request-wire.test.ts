@@ -673,10 +673,10 @@ describe.skipIf(!captureDir)("llm request wire capture", () => {
         model,
       });
       const sessionId = StoreId.newSessionId();
-      await ChatWrites.saveSession(
-        { createdAt: new Date(0), id: sessionId, title: "Wire" },
-        chatId,
-      );
+      await ChatWrites.startSession(chatId, {
+        createdAt: new Date(0),
+        id: sessionId,
+      });
       const build = SCENARIOS[scenario];
       for (const message of build?.({ model, sessionId, target }) ?? []) {
         const saved = await ChatWrites.saveMessageWithParts(message, chatId);

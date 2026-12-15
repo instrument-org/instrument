@@ -7,6 +7,7 @@ import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { ChatWrites } from "./chat-writes";
+import { type SessionHistory } from "./records/fold";
 
 /**
  * A session's baseline is its system prompt and context message: the front of
@@ -49,18 +50,25 @@ type Due = "none" | "older-shape" | "rolled-over";
  * own once it has written one, else the one it inherited from the chat it was
  * forked from.
  */
-export function baselineInForce(
-  contextMessages: SessionMessage.ContextWithParts[],
-  sessionId: StoreId.Session,
-): SessionMessage.ContextWithParts[] {
-  const own = contextMessages.filter(
-    (message) => message.metadata.sessionId === sessionId,
-  );
+export function baselineInForce({
+  inherited,
+  own,
+}: Pick<
+  SessionHistory,
+  "inherited" | "own"
+>): SessionMessage.ContextWithParts[] {
+  const written = own.filter(isContextMessage);
   // ulid sorts oldest to newest.
   return alphabetical(
-    own.length > 0 ? own : contextMessages,
+    written.length > 0 ? written : inherited.filter(isContextMessage),
     (message) => message.id,
   );
+}
+
+function isContextMessage(
+  message: SessionMessage.WithParts,
+): message is SessionMessage.ContextWithParts {
+  return message.role === "session-context";
 }
 
 /**
@@ -106,26 +114,26 @@ function baselineDue({
 export async function sessionBaseline({
   agent,
   chatId,
-  contextMessages,
+  history,
   model,
   rolledOverAfterMessageId,
   sessionId,
 }: {
   agent: AnyAgent;
   chatId: ChatId;
-  contextMessages: SessionMessage.ContextWithParts[];
+  history: Pick<SessionHistory, "inherited" | "own">;
   model: AIGatewayModel.Type;
   rolledOverAfterMessageId: StoreId.Message | undefined;
   sessionId: StoreId.Session;
 }) {
-  const baseline = baselineInForce(contextMessages, sessionId);
+  const baseline = baselineInForce(history);
   if (baselineDue({ baseline, rolledOverAfterMessageId }) === undefined) {
     return ok(baseline);
   }
 
   // Together, so no reader finds a session between two baselines.
-  const replaced = baseline
-    .filter((stored) => stored.metadata.sessionId === sessionId)
+  const replaced = history.own
+    .filter(isContextMessage)
     .map((stored) => stored.id);
   if (replaced.length > 0) {
     const removed = await ChatWrites.retract(chatId, sessionId, replaced);

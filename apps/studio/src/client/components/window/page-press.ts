@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { type WindowTab } from "@/client/atoms/window";
 import {
   canShowInPlaceOf,
@@ -170,8 +171,8 @@ export function selectPressedTab({
   select: () => void;
   swap: ReturnType<typeof pagesToSwap>;
 }) {
-  const arriving = swap && browserTargetOf(swap.arriving.id);
-  const leaving = swap && browserTargetOf(swap.leaving.id);
+  const arriving = swap && browserTargetOf(visitIdOf(swap.arriving));
+  const leaving = swap && browserTargetOf(visitIdOf(swap.leaving));
   if (
     arriving === undefined ||
     leaving === undefined ||

@@ -29,6 +29,7 @@ import { type AbsolutePath, type WorkspaceDir } from "./schemas/paths";
 import {
   type BrowserTargetId,
   BrowserTargetIdSchema,
+  type VisitId,
 } from "./schemas/browser-target-id";
 import { StoreId } from "./schemas/store-id";
 import { type WebSearchClient } from "./schemas/web-search";
@@ -275,6 +276,8 @@ export interface BrowserTarget {
 export {
   type BrowserTargetId,
   BrowserTargetIdSchema,
+  type VisitId,
+  VisitIdSchema,
 } from "./schemas/browser-target-id";
 
 /**
@@ -367,6 +370,19 @@ export interface WorkspaceConfig {
    * no tab.
    */
   chatTabOf?: (chatId: ChatId) => string | undefined;
+  /**
+   * The pages agents opened to work in with no tab in the window (`tabless`),
+   * which the host keeps as page tabs in no group, each its chat's: `keep`
+   * keeps one whose page is made already, until its page goes or it is given
+   * a group (`adopt`); `list` reads them, oldest first; `backToNoGroup`
+   * takes the group off one given it for a show the window refused. None
+   * outlives a relaunch. Absent where the host keeps no tabs.
+   */
+  tablessPages?: {
+    backToNoGroup: (tabId: StoreId.Tab) => void;
+    keep: (page: { chatId: ChatId; tabId: StoreId.Tab; url: string }) => void;
+    list: () => readonly TablessPage[];
+  };
   /**
    * Answers what an agent asks of the tabs that the host answers itself,
    * from the tabs it keeps, with or without a window; undefined for an ask
@@ -656,6 +672,12 @@ export interface WorkspaceConfig {
     messageId: StoreId.Message;
   }) => void;
   /**
+   * Told when a draft claimed for a message that was to send once the
+   * agent's turn ended will not be sent: a stop let it go unwritten. The
+   * host makes the draft the person's again, waiting in its chat.
+   */
+  draftReleased?: (draftId: string) => void;
+  /**
    * The guide step a draft's request was written by, read as a message
    * from that draft is written, for the note on it (`data-guideStep`).
    * Undefined for a draft no guide wrote into, and for one whose words no
@@ -775,9 +797,34 @@ type CdpSendArgs<M extends CdpMethod> =
         ? [params?: P]
         : never;
 
-/** The browser view drawn in the window tab with this id. */
-export function browserTargetOf(tabId: string): BrowserTargetId {
-  return BrowserTargetIdSchema.parse(tabId);
+/**
+ * A page a chat's agent opened to work in that has no tab in the window
+ * (`WorkspaceConfig.tablessPages`): its guest is up, mounted out of sight,
+ * and every session of the chat drives it as a tab of the chat's, by the id
+ * agents name it by (`tabId`), which it keeps as it is given a group.
+ */
+export interface TablessPage {
+  chatId: ChatId;
+  tabId: StoreId.Tab;
+  targetId: BrowserTargetId;
+}
+
+/**
+ * The browser view showing a page: one of a window tab's visits (`VisitId`),
+ * or a page given an id of its own as it is made.
+ */
+export function browserTargetOf(page: StoreId.Tab | VisitId): BrowserTargetId {
+  return BrowserTargetIdSchema.parse(page);
+}
+
+/**
+ * {@link browserTargetOf}, or null for an id that names no browser view, as a
+ * visit kept by a build whose ids were of another shape does.
+ */
+export function browserTargetOrNull(
+  page: StoreId.Tab | VisitId,
+): BrowserTargetId | null {
+  return parseBrowserTargetId(page);
 }
 
 /** A browser view's id from a string that may not be one, or null. */

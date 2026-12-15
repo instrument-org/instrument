@@ -28,6 +28,14 @@ vi.mock("@/client/rpc/client", () => ({
             queryKey: ["undoable"],
           }),
         },
+        live: {
+          ratedReplies: {
+            experimental_liveOptions: () => ({
+              queryFn: () => ({}),
+              queryKey: ["ratedReplies"],
+            }),
+          },
+        },
       },
     },
   },
@@ -69,16 +77,16 @@ const reply = {
 describe("AssistantMessagesFooter at narrow widths", () => {
   // One row per step the row drops by, each the widest that takes it.
   it.each([
-    [400, 1, true, ["12s", "Claude", "ago", "Undo changes"]],
-    [360, 1, true, ["Claude", "ago", "Undo changes"]],
+    [428, 1, true, ["12s", "Claude", "ago", "Undo changes"]],
+    [388, 1, true, ["Claude", "ago", "Undo changes"]],
     // The app's zoom puts rects in on-screen px and gaps and margins in layout
     // px. Just under where the time taken fits, so the row's three gaps read
     // unscaled would make room that isn't there.
-    [388, 1.5, true, ["Claude", "ago", "Undo changes"]],
+    [416, 1.5, true, ["Claude", "ago", "Undo changes"]],
     // Without Undo, when it was sent outlasts a column this narrow.
     [160, 1, false, ["ago"]],
-    [240, 1, true, ["Undo changes"]],
-    [120, 1, true, []],
+    [268, 1, true, ["Undo changes"]],
+    [148, 1, true, []],
   ] as const)(
     "keeps the row one line at %ipx and zoom %d (Undo %s), showing %j",
     async (width, zoom, withUndo, shown) => {
@@ -147,7 +155,7 @@ describe("AssistantMessagesFooter at narrow widths", () => {
       document.fonts.delete(face);
     });
     const screen = await renderInBrowser(
-      <div style={{ fontFamily: `"${family}", monospace`, width: 400 }}>
+      <div style={{ fontFamily: `"${family}", monospace`, width: 428 }}>
         <AssistantMessagesFooter
           alwaysVisible
           chatId={"chat" as never}

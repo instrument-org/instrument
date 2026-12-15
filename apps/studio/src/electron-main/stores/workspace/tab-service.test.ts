@@ -2,6 +2,7 @@ import {
   joinTabGroups,
   splitTabGroups,
 } from "@/client/components/window/tab-members";
+import { VisitIdSchema } from "@instrument-org/workspace/electron";
 import { type WindowTabs } from "@/client/components/window/tab-model";
 import {
   type TabsAsk,
@@ -168,7 +169,10 @@ describe("the one owner of every tab", () => {
           ],
           op: "openPageBesideChat",
         },
-        guest: { id: "shown", url: "https://example.org/" },
+        guest: {
+          id: VisitIdSchema.parse("shown"),
+          url: "https://example.org/",
+        },
         id: "main-1",
       }),
     ).toEqual({ changes: [], value: { unopened: true } });
@@ -186,8 +190,16 @@ describe("the one owner of every tab", () => {
     const main = owner(start);
     const changes = main.ask({
       command: {
-        args: [[{ group: "page:t1", id: "p1", openedAt: 1 }]],
-        op: "addPages",
+        args: [
+          {
+            behind: false,
+            drawnIn: { tab: "t1" },
+            newTab: false,
+            page: { id: "p1", openedAt: 1 },
+            show: false,
+          },
+        ],
+        op: "openPageTab",
       },
       id: "first:1",
     });

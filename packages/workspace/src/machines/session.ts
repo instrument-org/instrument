@@ -23,6 +23,11 @@ import { recordChanged } from "../lib/record-changes";
 import { isSameModel } from "../lib/model-change";
 import { isTypedByUser } from "../lib/typed-by-user";
 import { interruptWaits } from "../lib/wait-interrupts";
+import {
+  sentTogether,
+  sentWithFirst,
+  type WhenDoneSend,
+} from "../lib/chat/when-done";
 import { getWorkspaceConfig } from "../lib/workspace-config";
 import { publisher } from "../rpc/publisher";
 import { type SessionMessage } from "../schemas/session/message";
@@ -88,6 +93,16 @@ type SessionMachineEvent =
    * into its turn or starting a turn on it.
    */
   | { messageId: StoreId.Message; type: "withdraw" }
+  /**
+   * A message to go once the turn ends, held unwritten until then. Taken
+   * only while the agent runs; at any other moment the sender finds it not
+   * taken and sends the message as it would any other.
+   */
+  | { send: WhenDoneSend; type: "sendWhenDone" }
+  /** New words for a message waiting for the turn to end. */
+  | { id: string; prompt: string; type: "editWhenDone" }
+  /** Lets go of messages waiting for the turn to end; the caller has them. */
+  | { ids: string[]; type: "dropWhenDone" }
   | { type: "done" }
   | { type: "error"; value: { message: string } }
   | { type: "runTurn" };
@@ -109,19 +124,49 @@ export const sessionMachine = setup({
             context.stopNotice),
     }),
 
+    // What went together leaves the queue, written.
+    leaveWritingTogether: assign(({ context }) => {
+      const taken = context.writingTogether?.queued ?? [];
+      return {
+        queuedMessages: context.queuedMessages.filter(
+          ({ id }) => !taken.includes(id),
+        ),
+        savedMessageIds: context.savedMessageIds.filter(
+          (id) => !taken.includes(id),
+        ),
+        writingTogether: undefined,
+      };
+    }),
+
     dropFirstQueued: assign({
       queuedMessages: ({ context }) => context.queuedMessages.slice(1),
     }),
 
     forceStopAgent: stopChild(({ context }) => context.agentRef ?? "agent"),
 
-    holdQueued: assign(({ context }) => heldQueue(context)),
+    holdQueued: enqueueActions(({ context, enqueue }) => {
+      enqueue.assign({ ...heldQueue(context), whenDone: [] });
+      enqueue(() => {
+        letGoWhenDone(context);
+      });
+    }),
 
-    holdQueuedUnlessSuperseded: assign(({ context, event }) =>
-      event.type === "stop" && event.notice !== undefined
-        ? heldQueue(context)
-        : {},
+    holdQueuedUnlessSuperseded: enqueueActions(
+      ({ context, enqueue, event }) => {
+        if (event.type === "stop" && event.notice !== undefined) {
+          enqueue.assign({ ...heldQueue(context), whenDone: [] });
+          enqueue(() => {
+            letGoWhenDone(context);
+          });
+        }
+      },
     ),
+
+    // The window draws what waits for the turn to end from the chat's
+    // activity, which reads it again on an agent change.
+    announceWhenDone: ({ context }) => {
+      recordChanged(context.chatId, "agent");
+    },
 
     spawnAgentMachine: assign({
       // A stop belongs to the turn it ended, not to the one starting.
@@ -215,6 +260,58 @@ export const sessionMachine = setup({
       return result.value;
     }),
 
+    /**
+     * Writes what goes to the agent together (`sentTogether`), in order: the
+     * queued messages it never read, then each message that waited for the
+     * turn to end, written only now. Every one after the first is marked as
+     * going with it. Answers with their ids, the last being what the turn
+     * answers.
+     */
+    saveSentTogether: fromPromise<
+      StoreId.Message[],
+      {
+        chatId: ChatId;
+        queued: { message: SessionMessage.UserWithParts; saved: boolean }[];
+        sessionId: StoreId.Session;
+        whenDone: WhenDoneSend[];
+      }
+    >(async ({ input }) => {
+      const ids: StoreId.Message[] = [];
+      for (const { message, saved } of input.queued) {
+        const [first] = ids;
+        if (message.metadata.sessionId !== input.sessionId) {
+          throw new Error("Session ID mismatch in a queued message");
+        }
+        const result =
+          first === undefined
+            ? saved
+              ? undefined
+              : await ChatWrites.saveMessageWithParts(message, input.chatId)
+            : saved
+              ? await ChatWrites.saveMessage(
+                  sentWithFirst(message, first),
+                  input.chatId,
+                )
+              : await ChatWrites.saveMessageWithParts(
+                  sentWithFirst(message, first),
+                  input.chatId,
+                );
+        if (result?.isErr()) {
+          throw new Error(result.error.message);
+        }
+        ids.push(message.id);
+      }
+      for (const send of input.whenDone) {
+        const [first] = ids;
+        const message = await send.write({
+          prompt: send.prompt,
+          ...(first === undefined ? {} : { sentWith: first }),
+        });
+        ids.push(message.id);
+      }
+      return ids;
+    }),
+
     findSession: fromPromise<
       void,
       {
@@ -263,6 +360,17 @@ export const sessionMachine = setup({
       stopNotice?: StopNotice;
       subscription?: { unsubscribe: () => void };
       chatId: ChatId;
+      /** Messages waiting for the turn to end, oldest first; see `sendWhenDone`. */
+      whenDone: WhenDoneSend[];
+      /**
+       * What is being written to go together (`sentTogether`), and whether a
+       * stop held it meanwhile, leaving it written and unanswered.
+       */
+      writingTogether?: {
+        held: boolean;
+        queued: StoreId.Message[];
+        whenDone: WhenDoneSend[];
+      };
     },
     events: {} as SessionMachineEvent,
     input: {} as {
@@ -310,6 +418,7 @@ export const sessionMachine = setup({
       sessionId: input.sessionId,
       subscription,
       chatId: input.chatId,
+      whenDone: [],
     };
   },
   id: "session",
@@ -436,6 +545,29 @@ export const sessionMachine = setup({
     runTurn: {
       actions: assign({ runRequested: true }),
     },
+    // Taken only while the agent runs (`Agent.Running`); anywhere else the
+    // sender finds it not taken and sends it as any other message.
+    sendWhenDone: {},
+    editWhenDone: {
+      actions: [
+        assign({
+          whenDone: ({ context, event }) =>
+            context.whenDone.map((send) =>
+              send.id === event.id ? { ...send, prompt: event.prompt } : send,
+            ),
+        }),
+        "announceWhenDone",
+      ],
+    },
+    dropWhenDone: {
+      actions: [
+        assign({
+          whenDone: ({ context, event }) =>
+            context.whenDone.filter((send) => !event.ids.includes(send.id)),
+        }),
+        "announceWhenDone",
+      ],
+    },
     // Before the agent runs, any stop holds what is queued, so no turn
     // starts.
     stop: {
@@ -530,6 +662,19 @@ export const sessionMachine = setup({
         },
 
         Running: {
+          on: {
+            sendWhenDone: {
+              actions: [
+                assign({
+                  whenDone: ({ context, event }) => [
+                    ...context.whenDone,
+                    event.send,
+                  ],
+                }),
+                "announceWhenDone",
+              ],
+            },
+          },
           tags: ["agent.running"],
         },
       },
@@ -537,33 +682,42 @@ export const sessionMachine = setup({
     },
 
     Done: {
-      entry: ({ context, self }) => {
-        if (context.subscription) {
-          context.subscription.unsubscribe();
-        }
+      entry: [
+        ({ context, self }) => {
+          // A session that ends with messages still waiting for its turn to
+          // end, its last write having failed, sends none of them.
+          letGoWhenDone(context);
+          if (context.subscription) {
+            context.subscription.unsubscribe();
+          }
 
-        publisher.publish("session.done", {
-          id: context.chatId,
-          ...(context.stopNotice ? { notice: context.stopNotice } : {}),
-          sessionId: context.sessionId,
-        });
-        recordChanged(context.chatId, "agent");
+          publisher.publish("session.done", {
+            id: context.chatId,
+            ...(context.stopNotice ? { notice: context.stopNotice } : {}),
+            sessionId: context.sessionId,
+          });
+          recordChanged(context.chatId, "agent");
 
-        context.parentRef.send({
-          type: "session.done",
-          value: {
-            actorId: self.id,
-            error: context.error,
-            chatId: context.chatId,
-          },
-        });
-      },
+          context.parentRef.send({
+            type: "session.done",
+            value: {
+              actorId: self.id,
+              error: context.error,
+              chatId: context.chatId,
+            },
+          });
+        },
+      ],
       tags: ["agent.done"],
       type: "final",
     },
 
     ProcessingQueuedMessages: {
       always: [
+        {
+          guard: ({ context }) => sentTogether(context) !== undefined,
+          target: "SavingTogetherAndSpawningAgent",
+        },
         {
           guard: ({ context }) => {
             return context.queuedMessages.length > 0;
@@ -615,6 +769,88 @@ export const sessionMachine = setup({
           target: "Done",
         },
         src: "saveQueuedMessage",
+      },
+      tags: ["agent.alive"],
+    },
+
+    /**
+     * What goes to the agent together (`sentTogether`) is written and one
+     * turn answers it all. What it takes leaves the queue as it goes, so
+     * a message the person sends meanwhile waits for that turn. A stop that
+     * lands meanwhile holds it: written, and left unanswered.
+     */
+    SavingTogetherAndSpawningAgent: {
+      entry: assign(({ context }) => {
+        const together = sentTogether(context);
+        invariant(together, "Nothing to send together");
+        return {
+          model: together.whenDone.at(-1)?.model ?? context.model,
+          whenDone: context.whenDone.filter(
+            (send) => !together.whenDone.includes(send),
+          ),
+          writingTogether: {
+            held: false,
+            queued: together.queued.map(({ id }) => id),
+            whenDone: together.whenDone,
+          },
+        };
+      }),
+      invoke: {
+        input: ({ context }) => {
+          const writing = context.writingTogether;
+          invariant(writing, "Nothing being written to send together");
+          return {
+            chatId: context.chatId,
+            queued: context.queuedMessages
+              .filter((message) => writing.queued.includes(message.id))
+              .map((message) => ({
+                message,
+                saved: context.savedMessageIds.includes(message.id),
+              })),
+            sessionId: context.sessionId,
+            whenDone: writing.whenDone,
+          };
+        },
+        onDone: [
+          {
+            actions: "leaveWritingTogether",
+            guard: ({ context }) => context.writingTogether?.held === true,
+            target: "ProcessingQueuedMessages",
+          },
+          {
+            actions: [
+              {
+                params: ({ event }) => {
+                  const last = event.output.at(-1);
+                  invariant(last, "Nothing was sent together");
+                  return { parentMessageId: last };
+                },
+                type: "spawnAgentMachine",
+              },
+              "leaveWritingTogether",
+            ],
+            target: "Agent",
+          },
+        ],
+        onError: {
+          actions: ["assignEventError", "leaveWritingTogether"],
+          target: "Done",
+        },
+        src: "saveSentTogether",
+      },
+      on: {
+        stop: {
+          actions: [
+            "rememberStopNotice",
+            assign({
+              writingTogether: ({ context, event }) =>
+                context.writingTogether && event.notice !== undefined
+                  ? { ...context.writingTogether, held: true }
+                  : context.writingTogether,
+            }),
+            "holdQueuedUnlessSuperseded",
+          ],
+        },
       },
       tags: ["agent.alive"],
     },
@@ -693,6 +929,26 @@ function heldQueue(context: {
     ]),
     runRequested: false,
   };
+}
+
+/**
+ * Messages waiting for the turn to end that will not go: each one's draft is
+ * the person's again. Nothing for a session that holds none.
+ */
+function letGoWhenDone(context: {
+  chatId: ChatId;
+  whenDone: readonly WhenDoneSend[];
+}) {
+  if (context.whenDone.length === 0) {
+    return;
+  }
+  const config = getWorkspaceConfig();
+  for (const send of context.whenDone) {
+    if (send.fromDraft !== undefined) {
+      config.draftReleased?.(send.fromDraft);
+    }
+  }
+  recordChanged(context.chatId, "agent");
 }
 
 /**

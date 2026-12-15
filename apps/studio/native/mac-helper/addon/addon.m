@@ -566,6 +566,32 @@ static napi_value caseSensitivity(napi_env env, napi_callback_info info) {
   });
 }
 
+/// Whether iCloud keeps a path in step (NSURLIsUbiquitousItemKey), as the
+/// system itself says: Documents is one while iCloud syncs Desktop and
+/// Documents. Asks after the path alone, never what is in it.
+static napi_value isUbiquitousItem(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 1);
+  NSString *path = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  return answer(env, ^(Done done) {
+    if (path == nil) {
+      done(@{@"error" : @"a path is required"});
+      return;
+    }
+    // The answer can come from the system's iCloud service, off the JS thread.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      NSNumber *ubiquitous = nil;
+      NSError *error = nil;
+      if (![[NSURL fileURLWithPath:path] getResourceValue:&ubiquitous
+                                                   forKey:NSURLIsUbiquitousItemKey
+                                                    error:&error]) {
+        done(@{@"error" : error.localizedDescription ?: @"the system does not say"});
+        return;
+      }
+      done(@{@"ubiquitous" : ubiquitous.boolValue ? @YES : @NO});
+    });
+  });
+}
+
 /// Whether macOS lets the app control another app with Apple Events, asked
 /// by its bundle id, without sending one: allowed, denied, not-asked, or
 /// not-running, since macOS answers for a running app alone. With "request"
@@ -809,6 +835,7 @@ static const struct {
     {"dragFiles", dragFiles},
     {"renameExclusive", renameExclusive},
     {"caseSensitivity", caseSensitivity},
+    {"isUbiquitousItem", isUbiquitousItem},
     {"trashItem", trashItem},
     {"resolveAlias", resolveAlias},
     {"notificationStatus", notificationStatus},

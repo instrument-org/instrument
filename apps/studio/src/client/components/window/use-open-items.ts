@@ -3,6 +3,7 @@ import {
   type FileSystemFileItem,
   type FileSystemItem,
 } from "@/client/components/extend/file-system-types";
+import { isZipName, zipOpensInPlace } from "@/client/lib/extract-zip";
 import { opensInSystemApp } from "@/client/lib/get-file-type";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
@@ -18,9 +19,12 @@ import { useGroupTab } from "./group-tab";
  * once in tabs or a window of their own.
  */
 export function useOpenItems({
+  extractZip,
   onOpenFile,
   packagePaths,
 }: {
+  /** Extracts a zip beside itself, which opening one does where the system's file manager does that. */
+  extractZip: (file: FileSystemFileItem) => void;
   onOpenFile: (file: FileTab) => void;
   packagePaths: ReadonlySet<string>;
 }) {
@@ -40,9 +44,15 @@ export function useOpenItems({
     /\.app$/i.test(tab.name) && packagePaths.has(tab.hostPath);
   const opensOutside = (tab: { hostPath: string; name: string }) =>
     opensInSystemApp(tab.name) || isApp(tab);
+  const extracts = (tab: { name: string }) =>
+    isZipName(tab.name) && !zipOpensInPlace();
   const openFile = (file: FileSystemFileItem) => {
     const tab = fileTabOf(file);
     if (!tab) {
+      return;
+    }
+    if (extracts(tab)) {
+      extractZip(file);
       return;
     }
     if (opensOutside(tab)) {
@@ -100,7 +110,7 @@ export function useOpenItems({
   const openSeveral = (picked: FileSystemItem[]) => {
     const inTabs = picked.filter((item) => {
       const tab = item.kind === "file" ? fileTabOf(item) : undefined;
-      if (item.kind === "file" && tab && opensOutside(tab)) {
+      if (item.kind === "file" && tab && (opensOutside(tab) || extracts(tab))) {
         openFile(item);
         return false;
       }

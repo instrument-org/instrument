@@ -29,8 +29,7 @@ import { runNative } from "./pipe-stage";
 import { resolveCommandContext, subprocessStdin } from "./utils";
 
 export const RG_COMMAND = {
-  description:
-    "Search file contents and list files with ripgrep. Pipe and redirect its output like any other command (e.g. `rg -l TODO | head`).",
+  description: "Search file contents and list files (ripgrep).",
   name: "rg",
 } as const;
 

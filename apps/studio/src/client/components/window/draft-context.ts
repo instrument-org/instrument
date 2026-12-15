@@ -4,8 +4,7 @@ import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { type TabId } from "@/shared/tabs";
 
 import { groupOfHref } from "./app-tabs";
-import { computerTabOf } from "./file-tabs";
-import { joinHostPath } from "./host-path";
+import { computerTabOf, filesLocationOf } from "./file-tabs";
 import { isFreshTab } from "./tab-model";
 import { matchScreen } from "./window-href";
 
@@ -44,11 +43,9 @@ export function includedItemsOf(
       ? selected
       : unheld([{ kind: "folder", path: finder.folder }]);
   }
-  // A root the address names by a word (home, the recents) is not a path.
-  return /^(?:\/|[A-Z]:)/i.test(computer.root)
-    ? unheld([
-        { kind: "folder", path: joinHostPath(computer.root, computer.path) },
-      ])
+  const location = filesLocationOf(computer);
+  return location.kind === "folder"
+    ? unheld([{ kind: "folder", path: location.path }])
     : undefined;
 }
 

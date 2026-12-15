@@ -4,6 +4,10 @@ import { type Stopper } from "../../schemas/stop-notice";
 import { type ChatId } from "../../schemas/chat-id";
 import { type AskAnswer, type AskRecord } from "../../schemas/ask";
 import { type FoldedTick, tickKey } from "../../schemas/checklist-tick";
+import {
+  cardEditKey,
+  type FoldedCardEdit,
+} from "../../schemas/message-card-edit";
 import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -109,6 +113,8 @@ export interface FoldedSession {
   answers?: AskAnswer[];
   /** Each task list item ticked or unticked in a reply, its newest `tick` standing. */
   ticks?: FoldedTick[];
+  /** Each message card edited or reverted in a reply, its newest `cardEdit` standing. */
+  cardEdits?: FoldedCardEdit[];
   /** The title the session was started with: a task's name, a chat's opening words. */
   startedAs?: string;
   /** When the session's newest record was written. */
@@ -158,6 +164,7 @@ interface SessionState {
   asks: Map<string, Newest<AskRecord>>;
   answers: Newest<AskAnswer>[];
   ticks: Map<string, Newest<FoldedTick>>;
+  cardEdits: Map<string, Newest<FoldedCardEdit>>;
   updatedAt: number;
 }
 
@@ -454,6 +461,16 @@ export class ChatFold {
         );
         break;
       }
+      case "cardEdit": {
+        const { at, card, words } = record;
+        keepNewest(
+          session.cardEdits,
+          cardEditKey(record),
+          { at, card, ...(words && { words }) },
+          place,
+        );
+        break;
+      }
     }
   }
 
@@ -516,6 +533,7 @@ export class ChatFold {
     const session: SessionState = {
       answers: [],
       asks: new Map(),
+      cardEdits: new Map(),
       edits: new Map(),
       headers: new Map(),
       messages: new Map(),
@@ -581,25 +599,87 @@ export function foldChat(
 }
 
 /**
- * A session's history as the model reads it: a task's starts with its
- * parent's history up to and including the message it was forked at, and
- * the parent's baseline as the task began, then goes on with its own
- * messages.
+ * A session's history as the model reads it, with what a task carries on
+ * from its parent told apart from what is the session's own. What a session
+ * was itself told (its request notes, its rollover, its baseline once it
+ * wrote one) is read from `own`; what its model is sent is read from
+ * `messages`.
+ */
+export interface SessionHistory {
+  /**
+   * A task's start: its parent's history up to and including the message it
+   * was forked at, and the parent's baseline as the task began. Each was
+   * written by and told to the parent. Empty for a chat.
+   */
+  inherited: SessionMessage.WithParts[];
+  /** `inherited` and `own` together, oldest first. */
+  messages: SessionMessage.WithParts[];
+  /** The session's own messages, oldest first. */
+  own: SessionMessage.WithParts[];
+  /**
+   * The session's rollover as stored on it, the one answer to where its
+   * window starts: a task's is copied from its chat's as it starts, and
+   * moves only by a rollover of its own.
+   */
+  rollover?: FoldedSession["rollover"];
+}
+
+/** A history with nothing inherited: a chat's, every message its own. */
+export function ownHistory(
+  messages: SessionMessage.WithParts[],
+  rollover?: FoldedSession["rollover"],
+): SessionHistory {
+  return {
+    inherited: [],
+    messages,
+    own: messages,
+    ...(rollover && { rollover }),
+  };
+}
+
+/**
+ * The history with each message changed by `change`, or left out where it
+ * gives undefined, keeping `messages` the same objects as `inherited` and
+ * `own`.
+ */
+export function mapHistory(
+  history: SessionHistory,
+  change: (
+    message: SessionMessage.WithParts,
+  ) => SessionMessage.WithParts | undefined,
+): SessionHistory {
+  const changed = new Map(
+    history.messages.map((message) => [message, change(message)] as const),
+  );
+  const mapped = (messages: SessionMessage.WithParts[]) =>
+    messages.flatMap((message) => changed.get(message) ?? []);
+  return {
+    inherited: mapped(history.inherited),
+    messages: mapped(history.messages),
+    own: mapped(history.own),
+    ...(history.rollover && { rollover: history.rollover }),
+  };
+}
+
+/**
+ * A session's history (`SessionHistory`): a task's starts with its parent's
+ * history up to and including the message it was forked at, and the
+ * parent's baseline as the task began, then goes on with its own messages.
  */
 export function historyOf(
   chat: FoldedChat,
   session: StoreId.Session,
-): SessionMessage.WithParts[] {
+): SessionHistory {
   const history = (
     id: StoreId.Session,
     visited: Set<string>,
-  ): SessionMessage.WithParts[] => {
+  ): SessionHistory => {
     const found = chat.sessions.find((candidate) => candidate.id === id);
     if (!found || visited.has(id)) {
-      return [];
+      return ownHistory([]);
     }
     visited.add(id);
-    const { forkedAt, parent } = found;
+    const { forkedAt, parent, rollover } = found;
     // The parent's baseline as the task began goes with it wherever its id
     // sorts: a chat's first turn writes it as its first step's request is
     // made, after that step's id was taken, so it sorts after a task forked
@@ -611,18 +691,12 @@ export function historyOf(
       undefined,
     );
     if (parent === undefined || forkedAt === undefined) {
-      return found.messages;
+      return ownHistory(found.messages, rollover);
     }
-    const parentHistory = history(parent, visited);
+    const parentHistory = history(parent, visited).messages;
     const beganAt = found.messages.find((message) => message.id === began)
       ?.metadata.createdAt;
-    const inherited = parentHistory
-      .filter(
-        (message) =>
-          message.id <= forkedAt && message.role !== "session-context",
-      )
-      .map((message) => clearingsAsBegun(message, beganAt));
-    return [
+    const inherited = [
       ...baselineAsBegun(
         [
           ...parentHistory,
@@ -631,9 +705,21 @@ export function historyOf(
         ],
         began,
       ),
-      ...inherited,
-      ...found.messages,
+      ...parentHistory
+        .filter(
+          (message) =>
+            message.id <= forkedAt && message.role !== "session-context",
+        )
+        .map((message) => clearingsAsBegun(message, beganAt)),
     ].toSorted((a, b) => compare([a.id], [b.id]));
+    return {
+      inherited,
+      messages: [...inherited, ...found.messages].toSorted((a, b) =>
+        compare([a.id], [b.id]),
+      ),
+      own: found.messages,
+      ...(rollover && { rollover }),
+    };
   };
   return history(session, new Set());
 }
@@ -719,6 +805,11 @@ function folded(
     }),
     ...(session.ticks.size > 0 && {
       ticks: [...session.ticks.values()]
+        .toSorted((a, b) => compare(a.place, b.place))
+        .map(({ value }) => value),
+    }),
+    ...(session.cardEdits.size > 0 && {
+      cardEdits: [...session.cardEdits.values()]
         .toSorted((a, b) => compare(a.place, b.place))
         .map(({ value }) => value),
     }),

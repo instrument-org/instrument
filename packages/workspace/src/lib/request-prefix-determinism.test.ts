@@ -19,7 +19,6 @@ import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { type ToolName } from "../tools/types";
 import { type WorkspaceConfig } from "../types";
-import { ChatReads } from "./chat-reads";
 import { handoffNotesPath } from "./chat-dir-utils";
 import { ChatWrites } from "./chat-writes";
 import { usableContextTokens } from "./context-budget";
@@ -473,18 +472,14 @@ async function writeChat() {
   await save(user("[latest] what now?"));
 
   // [C] Rolled over under the catalog's window.
-  const session = (
-    await ChatReads.session({ chatId, sessionId })
-  )._unsafeUnwrap();
   (
-    await ChatWrites.saveSession(
-      {
-        ...session,
-        rolledOverAfterMessageId: boundary.id,
-        rolledOverUnderUsableTokens: usableContextTokens(200_000),
-      },
+    await ChatWrites.rollover({
+      after: boundary.id,
       chatId,
-    )
+      sessionId,
+      usableTokens: usableContextTokens(200_000),
+      windows: undefined,
+    })
   )._unsafeUnwrap();
 }
 

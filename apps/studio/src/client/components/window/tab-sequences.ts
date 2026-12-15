@@ -3,6 +3,7 @@ import { emptyTabsModel, forgetClosed } from "@/client/lib/tabs-model";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import fc from "fast-check";
+import { isEqual } from "radashi";
 
 import {
   keptOf,
@@ -11,10 +12,9 @@ import {
   withSideClosed,
   withTabClosed,
 } from "./closed-tabs";
-import { agentIdOf, historyOf } from "./tab-history";
+import { historyOf, visitIdOf } from "./tab-history";
 import {
   backToOpenerOf,
-  everyTabId,
   groupLayoutOf,
   isBlankNewTab,
   isChatTab,
@@ -25,8 +25,14 @@ import {
   reopenedTab,
 } from "./tab-model";
 import { joinTabGroups, splitTabGroups } from "./tab-members";
-import { openerKeyOf, prunedOpeners } from "./tab-openers";
-import { applyTabCommand, type TabOp, type TabOpArgs } from "./tab-ops";
+import { NO_GROUP_MEMBER, noGroupMemberAtLaunch } from "@/shared/kept-state";
+import { prunedOpeners } from "./tab-openers";
+import {
+  applyTabCommand,
+  type TabOp,
+  type TabOpArgs,
+  type TabOpValue,
+} from "./tab-ops";
 
 /**
  * Random sequences of what a person and an agent do to tabs, run through the
@@ -39,8 +45,7 @@ const CHAT_HREF = `/chats/${CHAT}`;
 
 /** The rules a sequence is checked against, by name. */
 export const RULES = {
-  agentId: "A tab keeps the id agents name it by through every change",
-  agentIdUnique: "No two tabs go by one id agents name them by",
+  adoptKeepsId: "A page given its tab keeps its id, in its chat’s group",
   backThenForward: "Back then Forward leaves a tab where it was",
   behindMovesNothing: "Opening behind leaves what is up alone",
   bystanders: "An action in one group leaves the other groups alone",
@@ -48,11 +53,13 @@ export const RULES = {
   closeKeepsUp: "Closing a tab that is not up changes nothing up",
   dragCancel: "Canceling a drag puts back what was up",
   frontComesUp: "What opens in front is up with the keyboard",
+  idUnique: "No two tabs go by one id",
   history: "A tab’s history says where the tab is",
   joinKeeps: "Joining two sides keeps every tab and what is up",
   kept: "Relaunching brings back the same layout",
   moveKeepsRest: "Moving a tab leaves the others in order",
   moveLands: "A moved tab lands on the side asked for",
+  refusedShowUndone: "A refused show puts its page and group back as they were",
   sameSides: "Opening a tab in a strip never makes or removes a side",
   openerBack: "Back from a link opened in front returns to its page",
   pointers: "Each side’s remembered tab is on that side",
@@ -96,6 +103,13 @@ export const actionArb = fc.oneof(
   }),
   fc.record({ t: fc.constant("agentOpen" as const), n: num, shown: bool }),
   fc.record({ t: fc.constant("handOver" as const), n: num }),
+  fc.record({ t: fc.constant("agentKeeps" as const) }),
+  fc.record({
+    t: fc.constant("agentAdopts" as const),
+    n: num,
+    c: num,
+    refused: bool,
+  }),
   fc.record({ t: fc.constant("pick" as const), n: num }),
   fc.record({ t: fc.constant("raise" as const), n: num }),
   fc.record({ t: fc.constant("focusSide" as const), g: num, s: num }),
@@ -154,11 +168,7 @@ export class Window {
   }
 
   private tag(tab: WindowTab) {
-    return (
-      this.tags.get(tab.id) ??
-      this.tags.get(openerKeyOf(tab)) ??
-      openerKeyOf(tab)
-    );
+    return this.tags.get(tab.id) ?? tab.id;
   }
 
   private listed(state: WindowTabs = this.state) {
@@ -224,21 +234,22 @@ export class Window {
     onScreen: string | undefined,
     op: K,
     ...args: TabOpArgs<K>
-  ) {
-    const { state } = applyTabCommand(this.state, { onScreen }, { args, op });
+  ): TabOpValue<K> {
+    const { state, value } = applyTabCommand(
+      this.state,
+      { onScreen },
+      { args, op },
+    );
     this.state = state.openers
       ? { ...state, openers: prunedOpeners(state.openers, state.tabs) }
       : state;
+    // The value the change named by `op` answers.
+    return value as TabOpValue<K>;
   }
 
   /** One action, checked. Answers what it broke. */
   do(action: Action): Violation[] {
     const before = this.see();
-    // By strip key, which a tab keeps whatever it turns into; only the
-    // tabs a strip lists, not the pages drawn inside them.
-    const agentIds = new Map(
-      this.listed().map((tab) => [openerKeyOf(tab), agentIdOf(tab)]),
-    );
     this.violations = [];
     let label: string | undefined;
     let touched: readonly string[] | "all" = "all";
@@ -257,21 +268,14 @@ export class Window {
     this.always();
     const named = new Map<string, WindowTab>();
     for (const tab of this.listed()) {
-      const other = named.get(agentIdOf(tab));
+      const other = named.get(tab.id);
       if (other !== undefined) {
         this.fail(
-          "agentIdUnique",
-          `${this.tag(tab)} and ${this.tag(other)} both go by ${agentIdOf(tab)}`,
+          "idUnique",
+          `${this.tag(tab)} and ${this.tag(other)} both go by ${tab.id}`,
         );
       }
-      named.set(agentIdOf(tab), tab);
-      const was = agentIds.get(openerKeyOf(tab));
-      if (was !== undefined && was !== agentIdOf(tab)) {
-        this.fail(
-          "agentId",
-          `${this.tag(tab)} went from ${was} to ${agentIdOf(tab)}`,
-        );
-      }
+      named.set(tab.id, tab);
     }
     if (touched !== "all") {
       for (const [group, seen] of Object.entries(before)) {
@@ -285,17 +289,25 @@ export class Window {
   }
 
   private always() {
-    const ids = this.state.tabs.flatMap((tab) => [
-      tab.id,
-      ...(tab.past ?? []).map((visit) => visit.id),
-      ...(tab.future ?? []).map((visit) => visit.id),
-    ]);
-    if (everyTabId(this.state).size !== ids.length) {
-      const twice = ids.filter((id, at) => ids.indexOf(id) !== at);
+    // Every tab's id, and every visit's, are each one's alone; a tab's
+    // first visit goes by the tab's own id, which the page a file tab draws
+    // goes on under once the tab shows the file.
+    const visitsOf = (tab: WindowTab) => [
+      visitIdOf(tab),
+      ...(tab.past ?? []).map((visit) => visit.visitId),
+      ...(tab.future ?? []).map((visit) => visit.visitId),
+    ];
+    const tabIds = this.state.tabs.map((tab) => tab.id);
+    const visitIds = this.state.tabs.flatMap(visitsOf);
+    const twice = [
+      ...tabIds.filter((id, at) => tabIds.indexOf(id) !== at),
+      ...visitIds.filter((id, at) => visitIds.indexOf(id) !== at),
+    ];
+    if (twice.length > 0) {
       this.fail("unique", `${twice.join(", ")} twice`);
     }
     for (const group of this.groups) {
-      const keys = tabsIn(this.state, group).map(openerKeyOf);
+      const keys = tabsIn(this.state, group).map((tab) => tab.id);
       if (new Set(keys).size !== keys.length) {
         this.fail("unique", `two tabs under one strip key in ${group}`);
       }
@@ -485,6 +497,60 @@ export class Window {
           touched: [group],
         };
       }
+      case "agentKeeps": {
+        const id = this.id("p");
+        this.run(undefined, "keepPageWithNoGroup", {
+          id,
+          openedAt: 0,
+          openedBy: CHAT,
+          url: `https://${id}.test/`,
+        });
+        return { label: `An agent opens ${id} with no tab`, touched: [] };
+      }
+      case "agentAdopts": {
+        const pages = this.state.tabs.filter(
+          (tab) =>
+            tab.kind === "page" &&
+            tab.group === undefined &&
+            tab.drawnIn === undefined,
+        );
+        const page = pages[action.n % Math.max(1, pages.length)];
+        const chats = this.listed().filter(isChatTab);
+        const chat = chats[action.c % Math.max(1, chats.length)];
+        const group = chat?.group;
+        if (!page || !chat || group === undefined) {
+          return undefined;
+        }
+        const kept = Object.fromEntries(splitTabGroups(this.state));
+        const placed = this.run(group, "adoptPageBesideChat", {
+          ask: { chatTab: chat.id, isShown: false },
+          id: page.id,
+        });
+        const after = this.state.tabs.filter((tab) => tab.id === page.id);
+        if (
+          after.length !== 1 ||
+          (after[0]?.group !== undefined && after[0].group !== group)
+        ) {
+          this.fail(
+            "adoptKeepsId",
+            `${page.id} is in ${after.map((tab) => tab.group ?? "no group").join(", ") || "nothing"}`,
+          );
+        }
+        if (action.refused && placed !== undefined && "given" in placed) {
+          this.run(group, "pageBackToNoGroup", placed.given);
+          const back = Object.fromEntries(splitTabGroups(this.state));
+          if (!isEqual(back, kept)) {
+            this.fail(
+              "refusedShowUndone",
+              `expected ${JSON.stringify(kept)}, got ${JSON.stringify(back)}`,
+            );
+          }
+        }
+        return {
+          label: `${this.tag(chat)}’s agent gives ${page.id} its tab${action.refused ? ", for a show the window refuses" : ""}`,
+          touched: [group],
+        };
+      }
       case "pick": {
         const tab = this.nth(action.n);
         if (tab?.group === undefined) {
@@ -611,7 +677,7 @@ export class Window {
         const was = this.seeOne(group);
         const at = layout.sides.indexOf(side);
         const by = 1 + (action.by % (side.tabs.length - 1));
-        const keys = side.tabs.map(openerKeyOf);
+        const keys = side.tabs.map((tab) => tab.id);
         const turned = [...keys.slice(by), ...keys.slice(0, by)];
         const names = side.tabs.map((tab) => this.tag(tab));
         this.run(group, "reorderGroup", group, turned);
@@ -849,7 +915,7 @@ export class Window {
         const id = this.id("file");
         this.run(group, "pageBecomesFile", {
           file: { href: `/files?path=/tmp/${id}.html`, id },
-          hostGroup: `hosted:${id}`,
+          hosted: this.id("hosted"),
           left: { id: this.id("left"), url: "https://left.test/" },
           page: tab.id,
         });
@@ -886,7 +952,15 @@ export class Window {
       }
       case "relaunch": {
         const before = this.see();
-        this.state = joinTabGroups(new Map(splitTabGroups(this.state)));
+        // A launch keeps no page an agent opened with no tab.
+        const members = new Map<string, unknown>(splitTabGroups(this.state));
+        const noGroup = noGroupMemberAtLaunch(members.get(NO_GROUP_MEMBER));
+        if (noGroup === undefined) {
+          members.delete(NO_GROUP_MEMBER);
+        } else {
+          members.set(NO_GROUP_MEMBER, noGroup);
+        }
+        this.state = joinTabGroups(members);
         this.same("kept", this.see(), before, "relaunched");
         return { label: "Quit and relaunch", touched: [] };
       }
@@ -1064,11 +1138,7 @@ export class Window {
     }
     this.closed = forgetClosed(this.closed, { id: entry.id });
     const reopening = reopeningOf(entry, {
-      again: (tab) => {
-        const id = this.id("again");
-        this.tags.set(id, this.tag(tab));
-        return reopenedTab(tab, id);
-      },
+      again: (tab) => reopenedTab(tab, this.id("again")),
       isOpen: (group) => this.groups.includes(group),
     });
     if (reopening?.kind === "side") {

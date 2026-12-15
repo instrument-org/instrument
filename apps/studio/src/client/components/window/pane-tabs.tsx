@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { type WindowTab } from "@/client/atoms/window";
 import { PageFavicon } from "@/client/components/favicon";
@@ -44,7 +45,6 @@ import {
 } from "./page-media-mark";
 import { usePageWaits } from "./page-wait";
 import { useProjectsById } from "./projects-by-id";
-import { agentIdOf } from "./tab-history";
 import { computerTabOf } from "./file-tabs";
 import { isInVersionsFolder, VersionTabMark } from "./file-versions";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
@@ -57,11 +57,6 @@ import { TabMenuAtPoint, TabMenuItems } from "./tab-menu-items";
 import { type StripTab, TabStrip } from "./tab-strip";
 import { useChatsUpIn, useWindowTabs } from "./window-tabs";
 import { isOnEmptySpace, WindowSpaceMenu } from "./window-space-menu";
-
-/** A tab as the strip orders it. */
-export function stripKeyOf(tab: WindowTab): string {
-  return tab.stripKey ?? tab.id;
-}
 
 /**
  * A tab group's tabs, across the head of the work's card: what its agent
@@ -180,7 +175,7 @@ export function PaneTabs({
           : chatsUp[groups.split("\n").indexOf(tab.group)]);
       return chat === undefined
         ? []
-        : [{ chat, id: tab.id, tabAgentId: agentIdOf(tab) }];
+        : [{ chat, id: tab.id, tabAgentId: tab.id }];
     }),
   );
   const [menu, setMenu] = useState<{ key: string; x: number; y: number }>();
@@ -192,7 +187,7 @@ export function PaneTabs({
   const [renaming, setRenaming] = useState<string>();
   const deleteChat = useDeleteChat();
   const projects = useProjectsById();
-  const tabOf = (key: string) => tabs.find((tab) => stripKeyOf(tab) === key);
+  const tabOf = (key: string) => tabs.find((tab) => tab.id === key);
   // Worked out after the hooks, so the React Compiler keeps the tabs as drawn
   // until one of these changes.
   const chatUpIn = (group: string) =>
@@ -208,7 +203,7 @@ export function PaneTabs({
   };
 
   const whole = tabs.map((tab) => {
-    const key = stripKeyOf(tab);
+    const key = tab.id;
     if (tab.kind === "page") {
       const url = tab.url ?? tab.openedUrl;
       return { key, title: tabTitle(tab, names), url };
@@ -219,7 +214,7 @@ export function PaneTabs({
   const short = siteTabTitles(whole);
   const drivenIds: ReadonlySet<string> = new Set(driven.keys());
   const presented = tabs.map((tab, index): StripTab => {
-    const named = whole[index] ?? { key: stripKeyOf(tab), title: "" };
+    const named = whole[index] ?? { key: tab.id, title: "" };
     let tooltip: StripTab["tooltip"];
     if (tab.kind !== "page") {
       tooltip = tabTooltip(tab.href, named);
@@ -239,14 +234,15 @@ export function PaneTabs({
         ? captures.find(
             ({ sharing, targetId, using }) =>
               (using.audio || using.video || sharing !== null) &&
-              targetId === browserTargetOf(tab.id),
+              targetId === browserTargetOf(visitIdOf(tab)),
           )
         : undefined;
     // A page a chat waits on the person in wears the asking bubble in place
     // of its favicon, as the page's banner does.
     const isWaiting = waiting.has(tab.id);
     const target =
-      (tab.kind === "page" && parseBrowserTargetId(tab.id)) || undefined;
+      (tab.kind === "page" && parseBrowserTargetId(visitIdOf(tab))) ||
+      undefined;
     // What its page plays, after its name, where Chromium puts it.
     const mediaMark =
       target === undefined ? undefined : mediaMarkOf(media, [target]);
@@ -426,7 +422,7 @@ export function PaneTabs({
           }
         }}
         overflow="squeeze"
-        selectedKey={chosen ? stripKeyOf(chosen) : undefined}
+        selectedKey={chosen ? chosen.id : undefined}
         tabs={presented}
       />
       {trailing}
@@ -459,7 +455,7 @@ export function PaneTabs({
             }}
             onDuplicate={onDuplicate}
             onRename={() => {
-              const key = stripKeyOf(menuTab);
+              const key = menuTab.id;
               afterMenu.current = () => {
                 setRenaming(key);
               };

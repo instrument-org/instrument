@@ -1,4 +1,4 @@
-import { type SessionMessage } from "../schemas/session/message";
+import { type SessionHistory } from "./records/fold";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
@@ -35,16 +35,13 @@ export async function currentSkills(): Promise<ToldDigests> {
  * the session's own turns changed laid over that. Undefined where the
  * session has no baseline that recorded them.
  */
-function lastToldSkills(
-  messages: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
-): ToldDigests | undefined {
-  const recorded = baselineRecorded(messages, sessionId, "skills");
+function lastToldSkills(history: SessionHistory): ToldDigests | undefined {
+  const recorded = baselineRecorded(history, "skills");
   if (recorded === undefined) {
     return undefined;
   }
   return partsAfter(
-    messages,
+    history.messages,
     ["data-setupNews", "data-setupChanges"],
     recorded.writtenAt,
   ).reduce<ToldDigests>((told, part) => {
@@ -80,13 +77,13 @@ export async function createSetupNewsPart({
   sessionId,
 }: {
   createdAt: Date;
-  /** The session's messages the note is worked out from; see `newMessage`. */
-  history: SessionMessage.WithParts[];
+  /** The session's history the note is worked out from; see `newMessage`. */
+  history: SessionHistory;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
   try {
-    const told = lastToldSkills(history, sessionId);
+    const told = lastToldSkills(history);
     if (told === undefined) {
       return undefined;
     }

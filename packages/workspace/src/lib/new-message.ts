@@ -27,6 +27,7 @@ import { detectDateChange } from "./date-change";
 import { detectDiskSpaceChange } from "./chat-disk-space";
 import { detectEnvironmentChange } from "./environment";
 import { ChatReads } from "./chat-reads";
+import { mapHistory, ownHistory } from "./records/fold";
 import { detectMessageGap } from "./message-gap";
 import { createActionsPart } from "./actions/actions-part";
 import { pathExists } from "./path-exists";
@@ -121,9 +122,9 @@ export async function newMessage({
   }
   // What the session has been told, which the notes on this message are
   // worked out from.
-  const history = stored
-    .unwrapOr([])
-    .filter(({ id }) => without?.has(id) !== true);
+  const history = mapHistory(stored.unwrapOr(ownHistory([])), (message) =>
+    without?.has(message.id) === true ? undefined : message,
+  );
   const workspaceInstructions = await readWorkspaceInstructions();
   if (workspaceInstructions) {
     parts.push({
@@ -244,7 +245,7 @@ export async function newMessage({
     ...layoutParts({
       chatId,
       createdAt,
-      history,
+      history: history.messages,
       messageId,
       read: layout,
       sessionId,
@@ -400,7 +401,7 @@ export async function newMessage({
   // reason about nor what its instructions tell it to do with the answer.
   if (isChat) {
     const messageGap = detectMessageGap({
-      history,
+      history: history.messages,
       messageId,
       sentAt: createdAt,
       sessionId,
@@ -427,7 +428,7 @@ export async function newMessage({
     const actionsPart = await createActionsPart({
       chatId,
       createdAt,
-      history,
+      history: history.messages,
       messageId,
       sessionId,
     });
@@ -522,7 +523,7 @@ export async function newMessage({
       sessionId,
     },
     parts: stored.isOk()
-      ? parts.filter((part) => !goesUnsaid(part, history))
+      ? parts.filter((part) => !goesUnsaid(part, history.messages))
       : parts,
     role: "user",
   };
@@ -646,7 +647,10 @@ async function createProjectMentionsPart({
     return undefined;
   }
   const session = await ChatReads.session({ chatId, sessionId });
-  const filedId = session.isOk() ? session.value.project : undefined;
+  const filedId =
+    session.isOk() && session.value.parentId === undefined
+      ? session.value.project
+      : undefined;
   const known = await listProjects();
   const projects = await Promise.all(
     ids.flatMap((id) => {
@@ -692,7 +696,10 @@ async function createProjectPart({
     return undefined;
   }
   const known = await listProjects();
-  const filed = filedAs(known, session.value.project);
+  const filed = filedAs(
+    known,
+    session.value.parentId === undefined ? session.value.project : undefined,
+  );
   const folders = filed
     ? reachedProjectFolders(await folderReach(chatId), filed.folders ?? [])
     : [];

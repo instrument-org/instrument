@@ -32,6 +32,8 @@ import { appTabsAtom } from "./app-tabs";
 import {
   agentCloseKeeps,
   groupLayoutOf,
+  pagesDrawnIn,
+  pagesOfTab,
   sideIndexOf,
   tabsIn,
 } from "./tab-model";
@@ -98,6 +100,11 @@ export function useWindowCloses({
   // stopped them once asked (`askToCloseGroups`), and an agent's leaves them
   // working. With `keep`, the group a row's menu asked from, which the
   // window moves to. Answers the entries it put on the closed list.
+  /** Whether the person pressed in a page a tab shows, a file tab's drawn page included. */
+  const personPressed = (tab: WindowTab) =>
+    pagesOfTab(tab, pagesDrawnIn(store.get(windowTabsAtom).tabs)).some(
+      wasPagePressed,
+    );
   const closeGroups = (
     closed: readonly string[],
     keep?: string,
@@ -111,7 +118,7 @@ export function useWindowCloses({
         listClosedGroup(group, (kept) => {
           const isPinned =
             store.get(windowTabsAtom).groups?.[group]?.pinned === true;
-          return !byAgent || isPinned || agentCloseKeeps(kept, wasPagePressed);
+          return !byAgent || isPinned || agentCloseKeeps(kept, personPressed);
         }) ?? [],
     );
     if (keep === undefined) {
@@ -177,7 +184,7 @@ export function useWindowCloses({
     if (
       tab?.group !== undefined &&
       closedAs &&
-      (!byAgent || agentCloseKeeps([closedAs], wasPagePressed))
+      (!byAgent || agentCloseKeeps([closedAs], personPressed))
     ) {
       const { group } = tab;
       listClosed((current) =>

@@ -168,11 +168,7 @@ export const instrumentAgent = setupAgent({
       // This run's messages: the one it answered and the session's own after
       // it. A run whose message the session does not have is one whose steps
       // cannot be placed, and reads as none.
-      const own = yield* ChatReads.history({
-        chatId,
-        inherited: false,
-        sessionId,
-      });
+      const { own } = yield* ChatReads.history({ chatId, sessionId });
       const start = own.findIndex(({ id }) => id === parentMessageId);
       const lastAssistantMessage = (
         start === -1 ? [] : own.slice(start)
@@ -249,10 +245,7 @@ export const instrumentAgent = setupAgent({
         names: changes
           .filter((change) => change.kind === "app")
           .map((change) => change.name),
-        told: lastToldApps(
-          yield* ChatReads.history({ chatId, sessionId }),
-          sessionId,
-        ),
+        told: lastToldApps(yield* ChatReads.history({ chatId, sessionId })),
       });
       const memory = await memoryToldByTurn(changes);
       const skills = await skillsToldByTurn(changes);

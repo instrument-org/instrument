@@ -9,7 +9,7 @@ import {
   type StagedAsk,
   stagedAsksAtom,
 } from "./staged-asks";
-import { type WindowTabs } from "./tab-model";
+import { draftUpIn, type WindowTabs } from "./tab-model";
 import { chatHref, newChatHref } from "./window-href";
 
 afterEach(() => {
@@ -115,6 +115,13 @@ describe("the box beside a page", () => {
     ["none beside a page", "/files", undefined],
   ])("is %s", (_case, beside, box) => {
     expect(composerBeside(split(beside), "p")).toEqual(box);
+  });
+
+  it.each([
+    ["a new chat written in", newChatHref("d1"), { draftId: "d1", tabId: "b" }],
+    ["none for a chat", chatHref(ROOFER), undefined],
+  ])("takes asks into %s", (_case, beside, draft) => {
+    expect(draftUpIn(split(beside), GROUP)).toEqual(draft);
   });
 
   it("is none in a group of one side", () => {

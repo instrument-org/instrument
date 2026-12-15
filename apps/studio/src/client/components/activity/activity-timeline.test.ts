@@ -198,7 +198,7 @@ describe("timelineOf", () => {
     expect(waitingOn).toEqual([]);
   });
 
-  it("leaves out where the log stopped writing and visits to the app's own screens", () => {
+  it("lists where the log stopped writing and leaves out visits to the app's own screens", () => {
     const { entries } = timelineOf({
       actions: done([
         {
@@ -216,7 +216,9 @@ describe("timelineOf", () => {
       requests: done([]),
       view: "all",
     });
-    expect(entries).toEqual([]);
+    expect(
+      entries.map((entry) => entry.kind === "action" && entry.action.kind),
+    ).toEqual(["capped"]);
   });
 });
 
@@ -533,6 +535,21 @@ describe("actionText", () => {
         "setting: {"href":"/settings/Zoom","kind":"screen"}",
       ]
     `);
+  });
+
+  it("opens an account the app signs in to at its own row, and a key's provider at its name", () => {
+    const signedOutAt = new Date(0).toISOString();
+    expect(
+      (["ChatGPT", "OpenAI"] as const).map((name) => {
+        const place = placeOf({
+          at: signedOutAt,
+          did: "signed out",
+          kind: "account",
+          name,
+        });
+        return place?.kind === "screen" ? place.href : undefined;
+      }),
+    ).toEqual(["/settings/ChatGPT%20account", "/settings/OpenAI"]);
   });
 });
 

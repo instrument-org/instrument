@@ -1,6 +1,6 @@
 import { isEqual } from "radashi";
 
-import { type SessionMessage } from "../schemas/session/message";
+import { type SessionHistory } from "./records/fold";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ToldDigests } from "../schemas/told";
@@ -28,14 +28,11 @@ const HEADLINE_MAX = 240;
  * own turns what they changed. The window starts at the newest rollover, so
  * what a note the cut dropped told is told again.
  */
-function lastToldMemory(
-  messages: SessionMessage.WithParts[],
-  sessionId: StoreId.Session,
-): ToldDigests {
+function lastToldMemory(history: SessionHistory): ToldDigests {
   return partsAfter(
-    messages,
+    history.messages,
     ["data-memory", "data-setupChanges"],
-    rolledOverAfter(messages, sessionId),
+    rolledOverAfter(history),
   ).reduce<ToldDigests>((known, part) => {
     if (part.type === "data-memory" && part.data.tells === "whole") {
       return part.data.told;
@@ -86,14 +83,14 @@ export async function createMemoryPart({
   sessionId,
 }: {
   createdAt: Date;
-  /** The session's messages the note is worked out from; see `newMessage`. */
-  history: SessionMessage.WithParts[];
+  /** The session's history the note is worked out from; see `newMessage`. */
+  history: SessionHistory;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
   try {
     const { memories, notAtHand } = await listMemoriesAtHand(memoryDir());
-    const state = lastToldMemory(history, sessionId);
+    const state = lastToldMemory(history);
     // A memory whose file is not on this computer to read yet is taken to
     // hold what the session was last told of it, so it is neither forgotten
     // now nor saved again once it reads.

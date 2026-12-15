@@ -2,7 +2,8 @@ import { type ReferenceElement } from "@floating-ui/dom";
 import { useState } from "react";
 
 import { AskPopover } from "./ask-popover";
-import { useStageAsk } from "./staged-asks";
+import { useGroupTab } from "./group-tab";
+import { useMoveAsks, useStageAsk } from "./staged-asks";
 
 /** What a surface knows about the place an ask is about to be written for. */
 export interface PendingAsk {
@@ -17,11 +18,13 @@ export interface PendingAsk {
 
 /**
  * The ask card for one file: `begin` opens it over a place, and keeping it
- * stages the ask for that file. Every surface that marks a place (an editor's
+ * stages the ask for that file and moves it straight into the composer
+ * beside the file, as a pill. Every surface that marks a place (an editor's
  * selection, a document's, a file's own Ask button) opens asks through this.
  */
 export function useAskCard(path: string) {
   const stage = useStageAsk();
+  const { canMove, move } = useMoveAsks(useGroupTab()?.id);
   const [pending, setPending] = useState<null | PendingAsk>(null);
   const card = pending ? (
     <AskPopover
@@ -38,6 +41,9 @@ export function useAskCard(path: string) {
         });
         pending.onStaged?.(id);
         setPending(null);
+        if (canMove) {
+          move([id]);
+        }
       }}
       reference={pending.reference}
       target={pending.target}

@@ -399,7 +399,7 @@ async function questionsOpen(chatId: ChatId) {
 async function answerNotes(chatId: ChatId, sessionId: StoreId.Session) {
   return (await ChatReads.history({ chatId, sessionId }))
     ._unsafeUnwrap()
-    .flatMap((message) =>
+    .messages.flatMap((message) =>
       message.role === "user"
         ? message.parts.flatMap((part) =>
             part.type === "data-questionAnswer" ? [part.data.questions] : [],

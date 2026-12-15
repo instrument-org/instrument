@@ -10,6 +10,7 @@ import {
   type PressFacts,
   selectPressedTab,
 } from "./page-press";
+import { visitIdOf } from "./tab-history";
 
 const pool = vi.hoisted(() => ({
   canShow: true,
@@ -114,8 +115,8 @@ describe("pagesToSwap", () => {
 });
 
 describe("pageCoverNow", () => {
-  const target = browserTargetOf(arriving.id);
-  const other = browserTargetOf(leaving.id);
+  const target = browserTargetOf(visitIdOf(arriving));
+  const other = browserTargetOf(visitIdOf(leaving));
   const none = {
     certificateRequests: [],
     pageDialogs: [],

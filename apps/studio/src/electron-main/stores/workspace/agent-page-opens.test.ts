@@ -1,5 +1,17 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
+import {
+  joinTabGroups,
+  splitTabGroups,
+} from "@/client/components/window/tab-members";
+import {
+  keepPageWithNoGroup,
+  type WindowTabs,
+} from "@/client/components/window/tab-model";
+import {
+  applyTabCommand,
+  type TabOpValue,
+} from "@/client/components/window/tab-ops";
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 
@@ -139,23 +151,131 @@ describe("an agent's page as main places it", () => {
     ).toEqual({ error: "a tab on screen needs an address." });
   });
 
-  it("gives a page it made its tab as it is, and none again once it has one", () => {
+  it("gives a page it kept with no group its chat's group, under its own id, and none again once it has one", () => {
     const adopt = {
       action: { kind: "adopt" as const, tabId: ID, url: page.url },
       chatId: CHAT,
     };
-    expect(agentPageOpen(tabs, () => true, adopt, made)).toMatchObject({
-      command: { guest: { id: ID, isLoaded: true } },
+    const kept = keepPageWithNoGroup(
+      { activeByGroup: { "group:a": "chat-tab" }, tabs },
+      { id: ID, openedAt: 0, openedBy: CHAT, url: page.url },
+    );
+    const given = agentPageOpen(kept.tabs, () => true, adopt, made);
+    if (given === undefined || "error" in given || !given.command) {
+      throw new Error("no change gave the page its tab");
+    }
+    const { args, op } = given.command;
+    const after = applyTabCommand(
+      kept,
+      { onScreen: undefined },
+      { args, op },
+    ).state;
+    expect(after.tabs.find((tab) => tab.id === ID)).toMatchObject({
+      group: "group:a",
+      openedBy: CHAT,
+      url: page.url,
+    });
+    expect(after.tabs.filter((tab) => tab.id === ID)).toHaveLength(1);
+    expect(agentPageOpen(after.tabs, () => true, adopt, made)).toEqual({
+      group: "group:a",
       id: ID,
     });
+  });
+
+  /**
+   * A page with no tab given its group beside the chat on the right, taking
+   * the place of a blank New Tab that is all the left side has, with the
+   * keyboard; and the group it was given. The tabs are read back as main
+   * keeps them (`splitTabGroups`) before and after, as main reads them for
+   * each change.
+   */
+  function adoptedOverBlankNewTab() {
+    const asKept = (state: WindowTabs) =>
+      joinTabGroups(new Map(splitTabGroups(state)));
+    const kept = asKept(
+      keepPageWithNoGroup(
+        {
+          activeByGroup: { "group:a": "new-tab" },
+          besideByGroup: { "group:a": "chat-tab" },
+          tabs: [
+            { group: "group:a", href: "/chats", id: "new-tab", kind: "screen" },
+            {
+              group: "group:a",
+              href: `/chats/${CHAT}`,
+              id: "chat-tab",
+              kind: "screen",
+              side: 1,
+            },
+            ...tabs.slice(1),
+          ],
+        },
+        { id: ID, openedAt: 0, openedBy: CHAT, url: page.url },
+      ),
+    );
+    const open = agentPageOpen(
+      kept.tabs,
+      () => true,
+      { action: { kind: "adopt", tabId: ID, url: page.url }, chatId: CHAT },
+      made,
+    );
+    if (open === undefined || "error" in open || !open.command) {
+      throw new Error("no change gave the page its tab");
+    }
+    const adopted = applyTabCommand(
+      kept,
+      { onScreen: undefined },
+      open.command,
+    );
+    // The value of the change `open.command` names.
+    const placed = adopted.value as TabOpValue<"adoptPageBesideChat">;
+    if (placed === undefined || !("given" in placed)) {
+      throw new Error("the page was not given its tab");
+    }
+    expect(adopted.state.tabs.some((tab) => tab.id === "new-tab")).toBe(false);
+    return { adopted: asKept(adopted.state), given: placed.given, kept };
+  }
+
+  it("puts a page given a group for a show the window refused back with none, and the blank New Tab it took the place of back up", () => {
+    const { adopted, given, kept } = adoptedOverBlankNewTab();
+    const back = applyTabCommand(
+      adopted,
+      { onScreen: undefined },
+      { args: [given], op: "pageBackToNoGroup" },
+    ).state;
+
+    // As main keeps them.
+    expect(splitTabGroups(back)).toEqual(splitTabGroups(kept));
+  });
+
+  it("leaves a page given a group where it is once the group has changed since", () => {
+    const { adopted, given } = adoptedOverBlankNewTab();
+    const moved = applyTabCommand(
+      adopted,
+      { onScreen: undefined },
+      { args: ["chat-tab"], op: "selectTab" },
+    ).state;
+
+    expect(
+      applyTabCommand(
+        moved,
+        { onScreen: undefined },
+        { args: [given], op: "pageBackToNoGroup" },
+      ).state,
+    ).toEqual(moved);
+  });
+
+  it("gives no tab to a page main does not keep", () => {
     expect(
       agentPageOpen(
-        [...tabs, { group: "group:a", id: ID, kind: "page", openedAt: 0 }],
+        tabs,
         () => true,
-        adopt,
+        {
+          action: { kind: "adopt", tabId: ID, url: page.url },
+          chatId: CHAT,
+        },
         made,
       ),
-    ).toEqual({ group: "group:a", id: ID });
+    ).toEqual({ error: `no tab ${ID} is open.` });
   });
 });
 

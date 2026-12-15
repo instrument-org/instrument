@@ -121,7 +121,7 @@ const BADGE_META = {
   },
   installing: {
     className: MUTED_TRIGGER_CLASS_NAME,
-    label: "Restarting",
+    label: "Installing",
     manualOnly: false,
   },
   "not-available": {
@@ -205,7 +205,7 @@ export function UpdateStatusIndicator() {
     restarting,
     updateState?.type,
   )
-    ? { type: "installing" }
+    ? { type: updateState?.type === "installing" ? "installing" : "checking" }
     : updateState &&
         badgeState &&
         !(BADGE_META[badgeState.type].manualOnly && !updateState.notifyUser) &&
@@ -315,7 +315,7 @@ function getAriaLabel(state: UpdateStatusBadgeState) {
         : "Update failed";
     }
     case "installing": {
-      return "Restarting to update";
+      return "Installing update";
     }
     case "not-available": {
       return "No updates available";
@@ -512,7 +512,7 @@ function UpdateReadyCard({
   const [open, setOpen] = useState(false);
   // A press on the pill is the restart, so the card stays shut from then on
   // until the pointer leaves: opening as the hover delay ran out, or staying
-  // open, it would flash up and vanish as the pill turns to Restarting.
+  // open, it would flash up and vanish as the pill turns to Checking.
   const [pressed, setPressed] = useState(false);
   return (
     <HoverCard

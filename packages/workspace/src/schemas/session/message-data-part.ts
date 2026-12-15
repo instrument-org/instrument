@@ -16,7 +16,7 @@ import {
 import { ScheduleSchema } from "../schedule";
 import { StopperSchema } from "../stop-notice";
 import { StoreId } from "../store-id";
-import { ToldAppsSchema, ToldDigestsSchema } from "../told";
+import { ToldAppsSchema, ToldDigestsSchema, ToldFoldersSchema } from "../told";
 
 /** A site that set cookies in the window's browser while a sign-in was under way, and how many: the site alone, never a cookie. */
 export const SignInCookieSiteSchema = z.object({
@@ -1004,6 +1004,26 @@ export namespace SessionMessageDataPart {
   export type MessageSendDataPart = z.output<typeof MessageSendDataPartSchema>;
 
   /**
+   * A message card in a reply as the person edited it: the card by its
+   * reply's part and its place among that part's message fences, its kind
+   * (a prompt card's included), and its words and recipients as it now reads.
+   */
+  export const EditedMessageSchema = z.object({
+    bcc: z.string().optional(),
+    body: z.string(),
+    card: z.object({
+      fence: z.number().int().nonnegative(),
+      partId: StoreId.PartSchema,
+    }),
+    cc: z.string().optional(),
+    kind: z.enum([...MessageSendDataPartSchema.shape.kind.options, "prompt"]),
+    subject: z.string().optional(),
+    to: z.string().optional(),
+  });
+
+  export type EditedMessage = z.output<typeof EditedMessageSchema>;
+
+  /**
    * The guide step a message's request came from, as the app read the
    * guide's file on disk when it was sent: the guide's title and `file://`
    * address, the step by its id, and every step of the guide in order, each
@@ -1327,8 +1347,8 @@ export namespace SessionMessageDataPart {
             .optional(),
           /**
            * Done and error end a turn, error being a model error rather than
-           * a stop; overdue is a task still at work past the point the
-           * chat should look, and says so once.
+           * a stop; overdue is a task still at work that has stalled, with
+           * no tool call finished or running within its wait for minutes.
            */
           status: z.enum(["done", "error", "overdue"]),
           /**
@@ -1667,6 +1687,12 @@ export namespace SessionMessageDataPart {
     ]),
     /** The folder ask was for one file directly in the home folder, which `target` names. */
     file: z.literal(true).optional(),
+    /**
+     * The folders the yes granted the chat, each with the computer that
+     * granted it. This note tells the agent of them, so the next message's
+     * folder diff counts them as told (`lastToldFolders`).
+     */
+    folders: ToldFoldersSchema.optional(),
     /** The yes was to the whole home folder, the file asked for included. */
     home: z.literal(true).optional(),
     kind: PermissionOnSchema,
@@ -2047,25 +2073,7 @@ export namespace SessionMessageDataPart {
      * and has not sent, each by its reply part and its place among that
      * part's message fences, as it now reads.
      */
-    editedMessages: z
-      .array(
-        z.object({
-          bcc: z.string().optional(),
-          body: z.string(),
-          card: z.object({
-            fence: z.number().int().nonnegative(),
-            partId: StoreId.PartSchema,
-          }),
-          cc: z.string().optional(),
-          kind: z.enum([
-            ...MessageSendDataPartSchema.shape.kind.options,
-            "prompt",
-          ]),
-          subject: z.string().optional(),
-          to: z.string().optional(),
-        }),
-      )
-      .optional(),
+    editedMessages: z.array(EditedMessageSchema).optional(),
     page: ViewedPageSchema.optional(),
     /**
      * The question on show on the chat's card over the reply box, which the
@@ -2253,9 +2261,18 @@ export namespace SessionMessageDataPart {
           /** Things done in the run: files moved for a move, actions for the rest. */
           count: z.number().int().min(1),
           kind: z.enum([
+            "account",
             "app-disconnected",
+            "app-removed",
             "app-sign-in-failed",
             "app-signed-in",
+            "change-bookmarks",
+            "change-browsing-data",
+            "change-chat",
+            "change-extension",
+            "change-memory",
+            "change-project",
+            "change-workspace",
             "chat",
             "copy",
             "download",
@@ -2271,6 +2288,7 @@ export namespace SessionMessageDataPart {
             "permission-allowed-folder",
             "permission-refused-app",
             "permission-refused-folder",
+            "put-back",
             "rename",
             "setting",
             "trash",

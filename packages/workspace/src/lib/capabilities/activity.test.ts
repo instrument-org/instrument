@@ -167,14 +167,15 @@ describe("instrument activity", () => {
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
     createMockChatConfig(kitchen);
     try {
-      await ChatWrites.saveSession(
-        {
-          createdAt: new Date(0),
-          id: StoreId.newSessionId(),
-          title: "Kitchen remodel quotes",
-        },
-        kitchen,
-      );
+      const kitchenSession = StoreId.newSessionId();
+      await ChatWrites.startSession(kitchen, {
+        createdAt: new Date(0),
+        id: kitchenSession,
+      });
+      await ChatWrites.setting(kitchen, kitchenSession, {
+        field: "title",
+        value: { auto: true, text: "Kitchen remodel quotes" },
+      });
       await updatePermissionSettings((settings) => ({
         ...settings,
         chats: {
@@ -230,14 +231,15 @@ describe("instrument activity", () => {
       workspaceMachineDir: AbsolutePathSchema.parse(path.join(dir, "machine")),
     });
     try {
-      await ChatWrites.saveSession(
-        {
-          createdAt: new Date(0),
-          id: StoreId.newSessionId(),
-          title: "Roof quotes",
-        },
-        roof,
-      );
+      const roofSession = StoreId.newSessionId();
+      await ChatWrites.startSession(roof, {
+        createdAt: new Date(0),
+        id: roofSession,
+      });
+      await ChatWrites.setting(roof, roofSession, {
+        field: "title",
+        value: { auto: true, text: "Roof quotes" },
+      });
       const request = (seconds: number, over: Partial<ActivityEntry> = {}) => {
         insertActivity({
           chatId: roof,

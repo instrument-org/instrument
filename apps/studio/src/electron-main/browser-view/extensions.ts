@@ -19,6 +19,7 @@ import {
 } from "@/shared/browser-extensions";
 import { APP_NAME } from "@instrument-org/shared";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import { shouldUseDarkMode } from "@/electron-main/lib/theme-utils";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import { osOf } from "@/shared/os-conventions";
@@ -573,11 +574,20 @@ function answerStorePage(guestSession: Session): void {
     ) {
       return "user_cancelled";
     }
+    let removed: boolean;
     try {
-      await removeBrowserExtension(id);
+      removed = await removeBrowserExtension(id);
     } catch (error) {
       log.error(`extension ${id} could not be removed`, error);
       return "unknown_error";
+    }
+    if (installed && removed) {
+      recordPersonAction({
+        did: "removed",
+        kind: "change",
+        name: installed.name,
+        thing: "extension",
+      });
     }
     queueMicrotask(() => {
       if (!sender.isDestroyed()) {
@@ -945,6 +955,12 @@ async function confirmInstall(details: {
     // Loaded here, so the library, finding it running, installs nothing.
     await loadExtension(enabled.session, id, [added]);
   });
+  recordPersonAction({
+    did: "added",
+    kind: "change",
+    name: details.localizedName,
+    thing: "extension",
+  });
   return { action: "allow" };
 }
 
@@ -1294,16 +1310,18 @@ export function closeExtensionDesktopAppSteps(id: string): void {
  * Takes an extension out of the browser and off the disk, with what it
  * stored, so adding it again starts fresh. What its storage leaves in files
  * Chromium has open goes at the next launch (`removeLeftoverData`).
+ * Answers whether it was there to take, so an extension another window
+ * already removed is not removed twice.
  */
-export function removeBrowserExtension(id: string): Promise<void> {
+export function removeBrowserExtension(id: string): Promise<boolean> {
   return inTurn(async () => {
     if (!enabled) {
-      return;
+      return false;
     }
     const { extensionsDir, session: guestSession } = enabled;
     const versions = (await readInstalls(extensionsDir))?.get(id);
     if (!versions) {
-      return;
+      return false;
     }
     if (guestSession.extensions.getExtension(id)) {
       guestSession.extensions.removeExtension(id);
@@ -1329,6 +1347,7 @@ export function removeBrowserExtension(id: string): Promise<void> {
     }
     await clearAside(extensionsDir).catch(noop);
     publisher.publish("browser.extensions-changed", null);
+    return true;
   });
 }
 

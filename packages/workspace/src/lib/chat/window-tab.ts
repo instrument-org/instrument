@@ -7,7 +7,27 @@ import {
   type WindowTabAnswer,
 } from "../../schemas/window-tab";
 import { type ChatId } from "../../schemas/chat-id";
-import { forgetTablessPage, tablessPageNamed } from "./tabless-pages";
+import { type StoreId } from "../../schemas/store-id";
+import { type TablessPage } from "../../types";
+
+/**
+ * The chat's pages with no tab in the window, as the host keeps them
+ * (`WorkspaceConfig.tablessPages`), oldest first.
+ */
+export function tablessPagesOf(chatId: ChatId): TablessPage[] {
+  return (getWorkspaceConfig().tablessPages?.list() ?? []).filter(
+    (page) => page.chatId === chatId,
+  );
+}
+
+/** The page with no tab an id names, by the id agents name it by or its page's own. */
+export function tablessPageNamed(id: string): TablessPage | undefined {
+  const pages = getWorkspaceConfig().tablessPages?.list() ?? [];
+  return (
+    pages.find((page) => page.tabId === id) ??
+    pages.find((page) => page.targetId === id)
+  );
+}
 
 /**
  * How long an ask waits for the window's answer. The window answers in
@@ -42,8 +62,8 @@ export async function askWindow({
 }): Promise<undefined | WindowTabAnswer> {
   const requestId = ulid();
   const tabless = await actOnTablessPages(action, askedBy);
-  if (tabless !== undefined) {
-    return { ...tabless, requestId };
+  if (tabless !== undefined && "answer" in tabless) {
+    return { ...tabless.answer, requestId };
   }
   const answered = await getWorkspaceConfig().answerTabAsk?.({
     action,
@@ -69,10 +89,12 @@ export async function askWindow({
     ...(chatTab === undefined ? {} : { chatTab }),
     ...(window === undefined ? {} : { window }),
   });
+  let heard: undefined | WindowTabAnswer;
   try {
     for await (const answer of answers) {
       if (answer.requestId === requestId) {
-        return answer;
+        heard = answer;
+        break;
       }
     }
   } catch {
@@ -81,7 +103,11 @@ export async function askWindow({
     clearTimeout(timer);
     controller.abort();
   }
-  return undefined;
+  // A page given its tab for a show the window refused has none again.
+  if (heard?.unshown === true && tabless?.given !== undefined) {
+    getWorkspaceConfig().tablessPages?.backToNoGroup(tabless.given);
+  }
+  return heard;
 }
 
 /**
@@ -102,17 +128,24 @@ export async function layoutNow(chatId: ChatId, timeoutMs: number) {
 }
 
 /**
- * What an ask naming a page of the chat's with no tab (`tabless-pages.ts`)
- * comes to before it goes on: a close closes the page, a page brought back
+ * What an ask naming a page of the chat's with no tab (`tablessPagesOf`)
+ * comes to before it goes on: a close closes the page, whose tab the host
+ * lets go of as the page goes, a page brought back
  * is up already, and any other ask that acts on the tab (showing it,
  * bringing it across, stepping, replacing or moving it) first gives the
  * page its tab (`giveTablessPageItsTab`), then goes on to the window as
- * asked. Undefined for an ask that goes on as it is.
+ * asked, naming the page it gave a tab (`given`) so a show the window
+ * refuses leaves it with none again. An `answer` is the ask's whole answer;
+ * undefined for an ask that goes on as it is.
  */
 async function actOnTablessPages(
   action: WindowTabAction,
   chatId: ChatId,
-): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
+): Promise<
+  | undefined
+  | { answer: Omit<WindowTabAnswer, "requestId"> }
+  | { given: StoreId.Tab }
+> {
   const own = (id: string) => {
     const page = tablessPageNamed(id);
     return page?.chatId === chatId ? page : undefined;
@@ -123,25 +156,24 @@ async function actOnTablessPages(
       if (page === undefined) {
         return undefined;
       }
-      forgetTablessPage(page.tabId);
       await getWorkspaceConfig()
         .browser.closeTarget(page.targetId)
         .catch(() => undefined);
-      return { tabId: page.tabId };
+      return { answer: { tabId: page.tabId } };
     }
     case "restore": {
       const page = own(action.tabId);
-      return page && { tabId: page.tabId, targetId: page.targetId };
+      return page && { answer: { tabId: page.tabId, targetId: page.targetId } };
     }
     case "bringAcross":
     case "replace":
     case "show":
     case "step": {
       const page = own(action.tabId);
-      if (page !== undefined) {
-        await giveTablessPageItsTab(chatId, page.tabId);
-      }
-      return undefined;
+      return page !== undefined &&
+        (await giveTablessPageItsTab(chatId, page.tabId))
+        ? { given: page.tabId }
+        : undefined;
     }
     case "groupTabs":
     case "moveTabs":
@@ -163,8 +195,8 @@ async function actOnTablessPages(
  * Gives a page of the chat's with no tab its tab in the chat's group, as
  * the window places a page an agent opened to work in (`adopt`): behind the
  * chat on its own side where the chat is alone, across from it otherwise,
- * under the page's own id so nothing loads again. Answers whether the page
- * has its tab now; one the window gave none stays without.
+ * keeping its id so nothing loads again. Answers whether the page has its
+ * tab now; one the host gave none stays without.
  */
 export async function giveTablessPageItsTab(
   chatId: ChatId,
@@ -188,7 +220,6 @@ export async function giveTablessPageItsTab(
   if (given?.tabId === undefined) {
     return false;
   }
-  forgetTablessPage(page.tabId);
   await windowHasTab(chatId, page.tabId);
   return true;
 }

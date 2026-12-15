@@ -103,7 +103,7 @@ One lens over the whole tree: state that grew one field, flag or map per fix unt
 
 ### P. A tab's id is its current visit's id
 
-- Status: open
+- Status: fixed
 - Where: [window.ts:84](/apps/studio/src/client/atoms/window.ts#L84), `tab-history.ts:20`, `tab-model.ts:1030`, `hosted-page.ts:676`, `agent-tab-asks.ts:444`
 - What: the tab's lasting identity is carried in `agentId`, `stripKey` and `reopenedFrom`; six lookups apply different subsets, and each transition picks by hand which tab-life fields (`openedBy`, `shownToPerson`, `signIn`) survive. The agent replacing its own scratch page with a file (`use-openers.ts:1866`) drops `openedBy`, so the tab then counts as the person's. Fix chain `574b09259`, `aec8cd543`, `167c2aae2`.
 

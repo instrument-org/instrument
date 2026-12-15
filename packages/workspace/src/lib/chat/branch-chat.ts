@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { CHAT_FOLDER_NAMES } from "../../constants";
 import { type ChatId } from "../../schemas/chat-id";
+import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { chatAttachmentsDir } from "../chat-dir-utils";
@@ -59,7 +60,7 @@ export async function branchChat({
     throw new TypedError.NotFound(`${chatId} is not a chat.`);
   }
   const [session, history] = await Promise.all([
-    ChatReads.session({ chatId, sessionId }),
+    ChatReads.chatSession({ chatId, sessionId }),
     version === undefined
       ? ChatReads.developerHistory({ chatId, sessionId })
       : ChatReads.versionHistory({ chatId, edited: version, sessionId }),
@@ -312,9 +313,7 @@ async function carryRollover(
   from: {
     rolledOverAfterMessageId?: StoreId.Message;
     rolledOverUnderUsableTokens?: number;
-    rolloverWindows?: Parameters<
-      typeof ChatWrites.saveSession
-    >[0]["rolloverWindows"];
+    rolloverWindows?: Session.RolloverWindows;
   },
 ): Promise<void> {
   if (from.rolledOverAfterMessageId === undefined) {

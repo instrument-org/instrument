@@ -29,7 +29,7 @@ export function taskEventModelNote(
           : event.status === "error"
             ? `stopped with an error${event.ended ? `, "${event.ended}"` : ""}`
             : event.status === "overdue"
-              ? "is still working"
+              ? "has made no progress"
               : event.needs && event.needs.length > 0
                 ? "is waiting on you"
                 : event.ended
@@ -126,12 +126,13 @@ export function taskEventModelNote(
 
   // Each kind of wake closes with what to do about it, since the note is read
   // at the moment it applies and the prompt need not carry every case.
-  const overdue = data.events.every((event) => event.status === "overdue");
-  if (overdue) {
+  // An overdue event is a stall: a task with no progress for minutes.
+  const stalled = data.events.every((event) => event.status === "overdue");
+  if (stalled) {
     return systemNote`
-      ${data.events.length === 1 ? "A task you created is taking a while:" : "Tasks you created are taking a while:"}
+      ${data.events.length === 1 ? "A task you created has stalled:" : "Tasks you created have stalled:"}
       ${lines.join("\n")}
-      Nothing has gone wrong that anyone has said; this is the clock. Nobody typed anything; this note is why you are awake. One that is lost, or whose step has run for minutes with no tool call, gets \`${TASK_COMMAND.name} send <id> --now\` to steer it or \`${TASK_COMMAND.name} stop <id>\`, since minutes there are the user's money. One on track needs no word: end this turn without writing anything, since the user already sees it working.
+      Nobody typed anything; this note is why you are awake. Steer it with \`${TASK_COMMAND.name} send <id> --now\`, or \`${TASK_COMMAND.name} stop <id>\` and do the work yourself or start it again with a tighter brief.
     `;
   }
 

@@ -7,7 +7,7 @@ import { INSTRUMENT_COMMAND } from "./instrument-command";
  */
 export const PROJECTS_COMMAND = {
   description:
-    "The user's projects, what `instrument chats project` files a chat under: `instrument projects list` names them with their folder, icon and color; `create` makes one, on a folder already there with --folder; `set` renames one or changes its icon, emoji, color or about line; `add-folder` and `remove-folder` change the other folders its chats reach; `instructions` writes its AGENTS.md; `icons` finds an icon; `retire` deletes one as the app does, which the user can undo, and `unretire` brings it back.",
+    "The user's projects: `list`, `create`, `set` (name, icon, color, about line), `add-folder`, `remove-folder`, `instructions` (its AGENTS.md), `icons`, and `retire` to delete one, which the user can undo (`unretire`).",
   name: `${INSTRUMENT_COMMAND.name} projects`,
   summary:
     "The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.",

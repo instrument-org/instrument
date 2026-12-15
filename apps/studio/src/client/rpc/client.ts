@@ -119,8 +119,12 @@ export const rpcClient = createTanstackQueryUtils(baseClient, {
         office: { get: ON_EACH_MOUNT },
       },
     },
-    // A workspace's size as it grows (developer tools).
-    workspaces: { sizes: ON_EACH_MOUNT },
+    workspaces: {
+      // iCloud Drive turned on in System Settings since.
+      iCloudDrive: ON_EACH_MOUNT,
+      // A workspace's size as it grows (developer tools).
+      sizes: ON_EACH_MOUNT,
+    },
   },
 });
 

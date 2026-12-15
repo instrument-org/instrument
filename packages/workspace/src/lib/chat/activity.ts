@@ -143,15 +143,3 @@ export async function chatActivity(chatId: ChatId): Promise<ChatActivity> {
   );
   return { running };
 }
-
-/**
- * When a task's current turn began: the moment the last message reached
- * it. Wall-clock, because a task can spend minutes inside one model reply,
- * which no tool timing counts.
- */
-export async function turnStartedAt(
-  ref: SessionRef,
-): Promise<Date | undefined> {
-  return (await ownMessages(ref)).findLast((message) => message.role === "user")
-    ?.metadata.createdAt;
-}

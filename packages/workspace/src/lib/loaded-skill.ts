@@ -37,7 +37,7 @@ export async function lastLoadedSkillDir({
     return undefined;
   }
   let found: string | undefined;
-  for (const message of messages.value) {
+  for (const message of messages.value.messages) {
     for (const part of message.parts) {
       if (
         part.type === "tool-load_skill" &&

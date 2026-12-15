@@ -65,6 +65,16 @@ export async function applyLinuxFolderIcon(folder: string): Promise<void> {
       "gio",
       ["set", "-t", "string", folder, "metadata::custom-icon", uri],
       { timeout: 5000 },
-    );
+    ).catch((error: unknown) => {
+      // A desktop with no GIO metadata service (KDE without GVfs) has
+      // .directory for its icon.
+      if (
+        error instanceof Error &&
+        "stderr" in error &&
+        String(error.stderr).includes("not supported")
+      )
+        return;
+      throw error;
+    });
   }
 }

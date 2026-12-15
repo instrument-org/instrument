@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { READ_THE_GUIDE_FIRST } from "../../model-text/commands/app-command";
 import { buildAppsContextText } from "./context";
 import { createMemoryAppsConfig } from "./memory-config";
 import { registerInstalledApps } from "./step-probes";
@@ -50,28 +51,14 @@ async function connect(id: string) {
 }
 
 describe("the apps a session starts with", () => {
-  it("gives a connected app's instructions, as its guide", async () => {
+  it("lists a connected app and says to read its guide, leaving the guide out", async () => {
     await writeApp("Linear", "linear", "Issues are `/issues`.\n\nTeams first.");
     await connect("linear");
 
-    expect(await buildAppsContextText()).toContain(
-      [
-        'The instructions for "Linear" (linear), its guide:',
-        "<app_instructions>",
-        "Issues are `/issues`.",
-        "",
-        "Teams first.",
-        "</app_instructions>",
-      ].join("\n"),
-    );
-  });
-
-  it("gives an app that is not connected its row and none of its instructions", async () => {
-    await writeApp("Linear", "linear", "Issues are `/issues`.");
-
     const text = await buildAppsContextText();
-    expect(text).toContain("- linear (Linear, mcp): not connected");
-    expect(text).not.toContain("app_instructions");
+    expect(text).toContain("- linear (Linear, mcp): connected");
+    expect(text).toContain(READ_THE_GUIDE_FIRST);
+    expect(text).not.toContain("Issues are");
   });
 
   it("points at the directory's X for X's search until an X app is here", async () => {
@@ -292,6 +279,7 @@ describe("the apps a session starts with", () => {
       "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
       - etsy (etsy, web at https://www.etsy.com, account not named): connected
       - shopify (shopify, web at https://admin.shopify.com, account not named): connected
+      Before first using an app, read its guide: \`instrument app guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site.
       A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`instrument app account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it."
     `);
 
@@ -299,7 +287,8 @@ describe("the apps a session starts with", () => {
     expect(await list()).toMatchInlineSnapshot(`
       "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
       - etsy (etsy, signed in as sam@example.com, web at https://www.etsy.com): connected
-      - shopify (shopify, signed in as sam@example.com, web at https://admin.shopify.com): connected"
+      - shopify (shopify, signed in as sam@example.com, web at https://admin.shopify.com): connected
+      Before first using an app, read its guide: \`instrument app guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site."
     `);
   });
 
@@ -338,6 +327,7 @@ describe("the apps a session starts with", () => {
       - gmail (gmail, signed in as sam@example.com, web at https://mail.google.com/mail/?authuser=sam%40example.com): connected
       - gmail-work (gmail-work, signed in as sam@acme.example, web at https://mail.google.com/mail/?authuser=sam%40acme.example): connected
       - youtube-music (youtube-music, web at https://music.youtube.com, account not named, the user's Google accounts here: sam@example.com, sam@acme.example, its address picks no account): connected
+      Before first using an app, read its guide: \`instrument app guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site.
       A web app marked account not named: name it only once a page of it you are on shows the account plainly (a name or email in the header or account menu), before you reply, with \`instrument app account <app> '<account>'\`, which may move it to that account's own address, as it should. Never go looking for it.
       A Google web app listed with the user's Google accounts may be signed in as any of them. Before a change in one whose account is not named, ask which with choose and name it with \`instrument app account <app> '<account>'\`. One whose address picks no account opens as whichever its account menu last picked: before a change, check the menu shows the named account and switch there if not (that switches it for the user too, so say so), and send a script's requests as that account, never a fixed one (on YouTube, \`x-goog-authuser\` is the page's \`ytcfg.get('SESSION_INDEX')\`)."
     `);
@@ -420,28 +410,6 @@ describe("the apps a session starts with", () => {
     });
 
     expect(await buildAppsContextText()).not.toContain("signed in from");
-  });
-
-  it("says nothing for a connected app whose file holds a manifest and no words", async () => {
-    await writeApp("Linear", "linear", "");
-    await connect("linear");
-
-    expect(await buildAppsContextText()).not.toContain("app_instructions");
-  });
-
-  it("cuts long instructions on a paragraph break, naming the command that reads the rest", async () => {
-    await writeApp(
-      "Linear",
-      "linear",
-      `${"a".repeat(19_990)}\n\n${"ZZZ ".repeat(30)}`,
-    );
-    await connect("linear");
-
-    const text = await buildAppsContextText();
-    expect(text).not.toContain("ZZZ");
-    expect(text).toContain(
-      "[Cut off here: the rest is in `instrument app guide linear`.]",
-    );
   });
 });
 

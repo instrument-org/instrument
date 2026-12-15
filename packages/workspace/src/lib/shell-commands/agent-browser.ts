@@ -158,11 +158,8 @@ export const AGENT_BROWSER_COMMAND = {
 
 export function agentBrowserCommandDescription() {
   return [
-    `Control a browser to navigate the web, interact with pages, and extract content.`,
-    `The first agent-browser command in a session returns agent-browser's guide with its output, led by what differs in this app; read it before the next command. \`agent-browser skills get core\` prints it again.`,
-    `A bash call whose last page-changing command (open, click, press, select, check, back, ...) is not followed by a read of the page ends with the page's interactive snapshot, or only what changed in it, so act on those refs instead of running \`snapshot -i\` after it.`,
-    `Drives the in-app browser, which is the only browser available: this build cannot reach the user's own Chrome, their profiles or logins, or any browser running outside the app.`,
-    `Do NOT pass session, config, namespace, or plugin flags; those are managed automatically.`,
+    `Control the in-app browser, the only browser available (never the user's own Chrome, profiles or logins). The first agent-browser command in a session returns its guide, led by what differs in this app: read it before the next (\`agent-browser skills get core\` prints it again).`,
+    `A call ending on a page-changing command (open, click, press, select, ...) ends with the page's interactive snapshot or what changed in it: act on those refs rather than running \`snapshot -i\`. Don't pass session, config, namespace or plugin flags.`,
   ].join("\n");
 }
 

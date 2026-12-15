@@ -1,4 +1,5 @@
 import { type ChosenItem } from "@/shared/drafts";
+import { type DrawnIn } from "@/shared/kept-state";
 import type {
   FileSystemListColumn,
   FileSystemGroupKey,
@@ -46,7 +47,10 @@ export type AppPlace = "apps" | "browser" | "chat" | "files";
 export interface BrowserTab {
   /** The page's icon, as the page last announced it. */
   favicon?: string;
-  /** The session id, which is the half of the target id a task can be handed. */
+  /**
+   * The id the page opens under: its guest's session id, which its browser
+   * target is named by, and, for a page opening as a new tab, the tab's own.
+   */
   id: string;
   openedAt: number;
   /** The address it was opened at, which a pin asks for again; the page may have moved on from it. */
@@ -63,26 +67,42 @@ export interface FileTab {
   name: string;
 }
 
+/** A page a tab shows, under its guest's session id (`visitId`). */
+type PageVisit = Omit<BrowserTab, "id"> & { kind: "page"; visitId: string };
+
+/** A screen a tab shows, under an id its router goes by (`visitId`). */
+interface ScreenVisit {
+  /** Where the screen's own router has been, and where along it the tab stands; one address until it has moved. */
+  history?: ScreenHistory;
+  href: string;
+  kind: "screen";
+  visitId: string;
+}
+
 /**
- * A tab of the window. A page is a browser session of the window's own,
+ * What a tab shows. A page is a browser session of the window's own,
  * drawn by a guest the pool holds; a screen is anything else the product
  * shows (a folder, a file, a task, the apps, a new tab), addressed by the
  * route it is at, so navigating inside it changes the tab and not the row.
+ * Each visit goes by an id of its own, which only what draws it reads: a
+ * page's guest, a screen's router.
  */
-export type TabVisit =
-  | (BrowserTab & { kind: "page" })
-  | {
-      /** Where the screen's own router has been, and where along it the tab stands; one address until it has moved. */
-      history?: ScreenHistory;
-      href: string;
-      id: string;
-      kind: "screen";
-    };
-
-export type WindowTab = TabHistory & TabVisit;
+export type TabVisit = PageVisit | ScreenVisit;
 
 /**
- * Where a tab has been.
+ * A visit as a tab shows it: a tab's first visit goes by the tab's own id
+ * and keeps no `visitId`, a later one by its own (`visitIdOf`).
+ */
+type Shown<V extends TabVisit> = Omit<V, "visitId"> & { visitId?: string };
+
+/** A tab of the window: what it is (`TabHistory`), showing one visit. */
+export type WindowTab = TabHistory & (Shown<PageVisit> | Shown<ScreenVisit>);
+
+/** What describes the tab whatever it shows, which every visit keeps (`lifeOf`). */
+export type TabLife = Omit<TabHistory, "future" | "past">;
+
+/**
+ * What a tab is, whatever it shows, and where it has been.
  *
  * History belongs to a tab rather than to the window: back moves you to a
  * different tab only from the start of one a link opened, which closes
@@ -92,27 +112,32 @@ export type WindowTab = TabHistory & TabVisit;
  */
 interface TabHistory {
   /**
-   * The id agents name the tab by, where it is not the tab's own: the id it
-   * had when it first opened, kept through every visit that gave it another
-   * (a page becoming its file's tab, a file's page leaving for a site, a
-   * step to a visit of the other kind), so an agent holds one id for the
-   * tab's whole life. Absent means `id` (`agentIdOf`).
+   * On a page drawn inside a surface of the window rather than in a strip
+   * (a page's file in its tab's viewer, Quick Look), where it is drawn. Such
+   * a page has no group and is no tab the person or an agent names.
    */
-  agentId?: string;
+  drawnIn?: DrawnIn;
   future?: TabVisit[];
   /**
    * The tab group it is in, by the group's own id (`newGroupKey`), which
-   * names no chat or draft: none for a page an agent made with no tab yet.
+   * names no chat or draft: none for a page an agent made with no tab yet,
+   * or a page drawn inside a surface (`drawnIn`).
    */
   group?: string;
+  /**
+   * The tab's own id, minted as it opens and kept through every visit, a
+   * move between groups or windows, and a close and reopen: what agents,
+   * links, the strip and every op name it by.
+   */
+  id: string;
   /**
    * The group it last moved here from, which tells the chat whose group it
    * joined, or left, that it moved rather than opened or closed.
    */
   movedFrom?: string;
   /**
-   * The ids it had before each time it was closed and reopened, which a link
-   * to it still names.
+   * Ids a link written by an earlier build can name it by, from before a
+   * reopen kept a tab's id. Nothing adds to it.
    */
   reopenedFrom?: string[];
   /** The chat whose agent opened it; absent for a tab the person opened. */
@@ -146,12 +171,6 @@ interface TabHistory {
   signIn?: { adopted?: true; chatId?: ChatId; from?: number; slug: string };
   /** Visits across the screen/browser boundary; each guest keeps its native history. */
   past?: TabVisit[];
-  /**
-   * The strip key of the tab this one took the place of, so the strip sees
-   * one tab changing rather than one leaving and another arriving: a new tab
-   * that became a page, a page that went back to being a new tab.
-   */
-  stripKey?: string;
 }
 
 export function originOf(url: string | undefined): string | undefined {

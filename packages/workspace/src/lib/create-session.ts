@@ -1,4 +1,7 @@
-import { err } from "neverthrow";
+import { err, okAsync } from "neverthrow";
+
+import { UNTITLED_CHAT_TITLE } from "../constants";
+import { type Session } from "../schemas/session";
 
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
@@ -29,18 +32,29 @@ export async function createSession({
     chatId,
   });
   const now = new Date();
-  const result = await ChatWrites.saveSession(
-    {
+  const result = await ChatWrites.startSession(chatId, {
+    createdAt: now,
+    id: sessionId,
+    startedAs: openingTitle(opening) || title,
+  }).andThen(() =>
+    // Its header reads as untitled, so only a title numbered apart from
+    // that is a setting.
+    title === UNTITLED_CHAT_TITLE
+      ? okAsync(undefined)
+      : ChatWrites.setting(chatId, sessionId, {
+          field: "title",
+          value: { auto: true, text: title },
+        }),
+  );
+
+  return result.map(
+    (): Session.Type => ({
       createdAt: now,
       id: sessionId,
       title,
       updatedAt: now,
-    },
-    chatId,
-    openingTitle(opening) || undefined,
+    }),
   );
-
-  return result;
 }
 
 /**

@@ -2,6 +2,7 @@ import { AIGatewayProviderConfig } from "@instrument-org/ai-gateway/schemas";
 import { describe, expect, it } from "vitest";
 
 import { ChatReads } from "./chat-reads";
+import { ownHistory } from "./records/fold";
 import { type Environment } from "../schemas/environment";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
@@ -104,7 +105,7 @@ describe("lastToldEnvironment", () => {
       noted({ homeFolder: "/c/Users/windows-user", platform: "win32" }),
     ];
 
-    expect(lastToldEnvironment(messages, sessionId)).toEqual({
+    expect(lastToldEnvironment(ownHistory(messages))).toEqual({
       ...MAC,
       homeFolder: "/c/Users/windows-user",
       platform: "win32",
@@ -115,11 +116,13 @@ describe("lastToldEnvironment", () => {
   it("ignores a note from before the baseline, which the baseline already holds", () => {
     const early = noted({ timeZone: "Asia/Tokyo" });
 
-    expect(lastToldEnvironment([early, baseline(MAC)], sessionId)).toEqual(MAC);
+    expect(lastToldEnvironment(ownHistory([early, baseline(MAC)]))).toEqual(
+      MAC,
+    );
   });
 
   it("is unknown for a baseline from before it recorded the computer", () => {
-    expect(lastToldEnvironment([baseline()], sessionId)).toBeUndefined();
+    expect(lastToldEnvironment(ownHistory([baseline()]))).toBeUndefined();
   });
 });
 
@@ -247,10 +250,10 @@ describe("detectEnvironmentChange", () => {
     const chatId = createMockChatConfig(
       ChatIdSchema.parse(`environment-${++chats}`),
     );
-    await ChatWrites.saveSession(
-      { createdAt: new Date(), id: sessionId, title: "Test session" },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      id: sessionId,
+    });
     const here = await currentEnvironment();
     for (const message of history(here)) {
       await ChatWrites.saveMessageWithParts(message, chatId);

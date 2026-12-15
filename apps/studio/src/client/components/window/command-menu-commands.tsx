@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { DuplicateIcon } from "@/client/components/icons/duplicate-icon";
 import { JoinSidesIcon } from "@/client/components/icons/join-sides-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
@@ -533,7 +534,7 @@ export function useMenuCommands({
         ]);
 
   const pageUrl = tab.kind === "page" ? (tab.url ?? tab.openedUrl) : undefined;
-  const guest = () => getGuest(browserTargetOf(tab.id));
+  const guest = () => getGuest(browserTargetOf(visitIdOf(tab)));
   const pageCommands =
     pageUrl === undefined || pageUrl === "about:blank"
       ? []

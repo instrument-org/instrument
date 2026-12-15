@@ -1,6 +1,6 @@
 # Contributing to Instrument
 
-Instrument is in beta, and feedback from people running it on their own machines is the most useful thing we get. Thank you for taking the time.
+Feedback from people running Instrument on their own machines is the most useful thing we get. Thank you for taking the time.
 
 ## Where things go
 

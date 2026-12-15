@@ -117,6 +117,7 @@ interface MacCalls {
   dragFiles: [];
   fileIcon: [path: string, pixels: string];
   finderEntries: [folder: string];
+  isUbiquitousItem: [path: string];
   notificationStatus: [];
   openWithApps: [path: string];
   pasteboardFiles: [];
@@ -423,6 +424,30 @@ export async function caseSensitivity(
   return answer === undefined || "error" in answer
     ? undefined
     : answer.caseSensitive;
+}
+
+/**
+ * Whether iCloud keeps `target` in step, as the system says
+ * (`NSURLIsUbiquitousItemKey`), asked of the path alone. Undefined off
+ * macOS, in a build without the module or without the call, and where the
+ * system does not say.
+ */
+export async function isUbiquitousItem(
+  target: string,
+): Promise<boolean | undefined> {
+  try {
+    const answer = await ask(
+      "isUbiquitousItem",
+      orFailed(z.object({ ubiquitous: z.boolean() })),
+      target,
+    );
+    return answer === undefined || "error" in answer
+      ? undefined
+      : answer.ubiquitous;
+  } catch {
+    // A module built before it had the call.
+    return undefined;
+  }
 }
 
 /**

@@ -1,6 +1,9 @@
+import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
+import { FolderTrail } from "@/client/components/folder-trail";
 import { DestinationRow } from "@/client/components/instrument-folder";
 import { type Destination } from "@/client/components/instrument-folder-steps";
 import { Button } from "@/client/components/ui/button";
+import { RadioGroupItem } from "@/client/components/ui/radio-group";
 import { cn } from "@/client/lib/utils";
 import { ShieldWarningIcon } from "@phosphor-icons/react/ShieldWarning";
 import { type ReactNode } from "react";
@@ -20,6 +23,7 @@ export function FolderLocation({
   children,
   destination,
   dim = false,
+  line,
   onChange,
   path,
   withContents = true,
@@ -28,6 +32,8 @@ export function FolderLocation({
   children?: ReactNode;
   destination?: Destination | undefined;
   dim?: boolean;
+  /** A line under the path about where it is. */
+  line?: ReactNode;
   onChange?: () => void;
   path?: string | undefined;
   /** Says what is in the folder under its path; off where a note says it. */
@@ -56,6 +62,7 @@ export function FolderLocation({
             destination={destination}
             dim={dim}
             end={change}
+            line={line}
             path={path}
             withContents={withContents}
           />
@@ -107,5 +114,86 @@ export function FolderNote({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * One place the Instrument folder can go, inside a `RadioGroup`, drawn as
+ * setup's model rows draw a choice: the radio, the place's icon in its well,
+ * its name over a line saying what it gives, and the folder it makes there.
+ * The whole row chooses it. An `off` place can't be chosen, its line says
+ * why, and `end` is the way to turn it on.
+ */
+export function PlaceRow({
+  end,
+  icon,
+  id,
+  isOff = false,
+  isSelected,
+  line,
+  path,
+  title,
+  value,
+}: {
+  end?: ReactNode;
+  icon: ReactNode;
+  /** Unique in the page, for the label to point at its radio. */
+  id: string;
+  isOff?: boolean;
+  isSelected: boolean;
+  line?: ReactNode;
+  /** The folder it makes there; none for a place that is off. */
+  path?: string | undefined;
+  title: ReactNode;
+  value: string;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-16 w-full items-center gap-3.5 rounded-xl px-4 py-3",
+        isSelected ? "bg-setup-picked" : !isOff && "hover:bg-muted/60",
+      )}
+      htmlFor={id}
+    >
+      <RadioGroupItem
+        className={cn(
+          "size-5 border-gray-400 data-[state=checked]:border-brand-600 dark:data-[state=checked]:border-brand-400 data-[state=checked]:[&_svg]:fill-brand-600 dark:data-[state=checked]:[&_svg]:fill-brand-400",
+          isOff && "opacity-60",
+        )}
+        disabled={isOff}
+        id={id}
+        value={value}
+      />
+      <span
+        className={cn(
+          "flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-foreground/5 text-foreground/70 [&_svg]:size-5",
+          isOff && "opacity-60",
+        )}
+      >
+        {icon}
+      </span>
+      <span
+        className={cn("flex min-w-0 flex-1 flex-col", isOff && "opacity-60")}
+      >
+        <span className="text-sm font-medium text-foreground">{title}</span>
+        {line && (
+          <span className="text-xs text-pretty text-muted-foreground">
+            {line}
+          </span>
+        )}
+        {path !== undefined && (
+          <span className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground/80">
+            <FileSystemFolderGlyph className="h-3 w-auto shrink-0" />
+            <FolderTrail
+              className="min-w-0 text-xs"
+              lastHasMenu={false}
+              muteParents
+              path={path}
+            />
+          </span>
+        )}
+      </span>
+      {end}
+    </label>
   );
 }

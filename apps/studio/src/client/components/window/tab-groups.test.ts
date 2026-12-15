@@ -270,13 +270,13 @@ describe("a tab group's tabs, copied", () => {
   const TABS: WindowTab[] = [
     {
       favicon: "data:icon",
-      future: [{ href: "/files", id: "f", kind: "screen" }],
+      future: [{ href: "/files", kind: "screen", visitId: "f" }],
       group: "chat",
       id: "p1",
       kind: "page",
       openedAt: 1,
       openedUrl: "https://example.com",
-      past: [{ href: "/files", id: "f", kind: "screen" }],
+      past: [{ href: "/files", kind: "screen", visitId: "f" }],
       title: "Example",
       url: "https://example.com/later",
     },

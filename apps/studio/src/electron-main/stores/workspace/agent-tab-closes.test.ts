@@ -1,7 +1,11 @@
 import { type WindowTabs } from "@/client/components/window/tab-model";
 import { groupHref } from "@/client/components/window/window-href";
 import { type TabId } from "@/shared/tabs";
-import { type ChatId } from "@instrument-org/workspace/electron";
+import {
+  type ChatId,
+  type VisitId,
+  VisitIdSchema,
+} from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 
 import { agentCloseOnList, agentTabClose } from "./agent-tab-closes";
@@ -31,6 +35,7 @@ const state: WindowTabs = {
 };
 const made = {
   hostedPageOwner: (id: string) => (id === "file-page" ? "b1" : undefined),
+  hostedPagesOf: (): VisitId[] => [],
   isOnScreen: () => false,
   newTabId: "new-tab",
   personUsed: () => false,
@@ -56,6 +61,37 @@ describe("an agent's close as main makes it", () => {
       ),
     ).toMatchObject({
       closed: { group: "group:a", keeps: true, tab: "page" },
+    });
+  });
+
+  // A file tab's page is drawn inside it, kept apart from the tab.
+  it("keeps an agent's file tab whose page the person typed into", () => {
+    const withFile: WindowTabs = {
+      ...state,
+      tabs: [
+        ...state.tabs,
+        {
+          group: "group:a",
+          href: "/files?file=%2Freport.html",
+          id: "file",
+          kind: "screen",
+          openedBy: CHAT,
+        },
+      ],
+    };
+    expect(
+      agentTabClose(
+        withFile,
+        { action: { kind: "close", tabId: "file" } },
+        {
+          ...made,
+          hostedPagesOf: (id) =>
+            id === "file" ? [VisitIdSchema.parse("file-guest")] : [],
+          personUsed: (id) => id === "file-guest",
+        },
+      ),
+    ).toMatchObject({
+      closed: { group: "group:a", keeps: true, tab: "file" },
     });
   });
 

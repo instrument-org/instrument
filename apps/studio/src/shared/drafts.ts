@@ -76,9 +76,6 @@ export interface DraftAsk {
  * to go with the message, each a chip: a file or folder by its path, another
  * chat, a page by its address. What is up beside the draft's tab goes only
  * as the message is sent.
- *
- * `projectSource` is kept while the app runs and never written to the draft's
- * file.
  */
 export interface Draft {
   /**
@@ -117,8 +114,6 @@ export interface Draft {
    * being written. See {@link DraftSend}.
    */
   send?: DraftSend;
-  /** Set once the person picked or cleared the project; absent until then. */
-  projectSource?: "chosen";
   updatedAt: number;
   words: string;
 }
@@ -485,7 +480,7 @@ export function isLeftEmpty(
   return (
     words.trim() === "" &&
     !holdsSomething({ ...draft, words: "" }) &&
-    !(draft.projectId !== undefined && draft.projectSource === "chosen") &&
+    draft.projectId === undefined &&
     !hasTabs
   );
 }

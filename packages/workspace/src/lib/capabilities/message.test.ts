@@ -128,7 +128,7 @@ async function pressSend(
 async function sentOf(partId: StoreId.Part) {
   const history = (
     await ChatReads.history({ chatId, sessionId: session() })
-  )._unsafeUnwrap();
+  )._unsafeUnwrap().messages;
   const part = history
     .flatMap((message) => message.parts)
     .find((each) => each.metadata.id === partId);

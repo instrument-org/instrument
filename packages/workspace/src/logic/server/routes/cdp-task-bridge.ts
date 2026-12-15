@@ -85,7 +85,7 @@ interface Attached {
  * first, so a daemon that reconnects starts where it left off; a session
  * with no such tab gets a blank page of its own to start in, so its first
  * `open` never takes a page someone else is on. A page the agent opens has
- * no tab in the window (`tabless-pages.ts`) until it is shown or the agent
+ * no tab in the window (`WorkspaceConfig.tablessPages`) until it is shown or the agent
  * clicks or types in it: one opened at an address is the chat's at once,
  * and a blank page, the start page or one asked for with no address,
  * becomes the chat's as it first goes somewhere (`keep`); one that never

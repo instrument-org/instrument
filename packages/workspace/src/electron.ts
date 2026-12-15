@@ -2,6 +2,7 @@
 // window is up, with what it loads before that (`./launch`).
 export * from "./launch";
 export { actionLog, recordAction } from "./lib/actions/log";
+export { modelWords } from "./lib/actions/model-words";
 export {
   readActions,
   readActionsNewestFirst,
@@ -188,6 +189,7 @@ export {
 } from "./lib/cdp-methods";
 export { MAX_SCREENSHOT_PIXELS } from "./lib/shell-commands/agent-browser-screenshot-cut";
 export { FFMPEG_PATH, FFPROBE_PATH } from "./lib/ffmpeg";
+export { SEVEN_ZIP_PATH } from "./lib/seven-zip";
 export { findAvailableName } from "./lib/find-available-name";
 export {
   migrateWorkspaceLayout,
@@ -344,7 +346,6 @@ export { ensurePythonBase } from "./lib/python-base";
 export { linkOfficeIfInstalled } from "./lib/office/run";
 export { lastBrowserAgentActivity } from "./lib/browser-agent-activity";
 export { notePageOpenedTab } from "./lib/chat/popup-tabs";
-export { tablessPageNamed } from "./lib/chat/tabless-pages";
 export {
   agentDownloadsFolder,
   notePageDownload,
@@ -452,7 +453,11 @@ export {
   type BrowserTargetId,
   BrowserTargetIdSchema,
   browserTargetOf,
+  browserTargetOrNull,
+  type VisitId,
+  VisitIdSchema,
   parseBrowserTargetId,
+  type TablessPage,
   type WorkspaceConfig,
 } from "./types";
 export {

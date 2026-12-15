@@ -71,6 +71,10 @@ export {
 export * from "./lib/select-provider-configs";
 export * from "./lib/stream-image";
 export { verifyAPIKey } from "./lib/verify-api-key";
+export {
+  CHAT_CONTEXT_LENGTH_FLOOR,
+  fetchLocalContextLength,
+} from "./lib/fetch-models/local-context-length";
 export * from "./schemas/model";
 export * from "./schemas/model-choice";
 export * from "./schemas/model-uri";

@@ -19,6 +19,7 @@ import {
   recordPick,
 } from "../../lib/chat/asks";
 import { driveAsks, driveOwedAsks } from "../../lib/chat/drive-asks";
+import { thisDevice } from "../../lib/chat/asks";
 import { chatGrants } from "../../lib/chat/grants";
 import { openAsks } from "../../lib/chat/open-asks";
 import {
@@ -53,6 +54,8 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { type WorkspaceRPCContext } from "../base";
+import { readActions } from "../../lib/actions/read";
+import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { message } from "./message";
 import { permissions } from "./permissions";
 
@@ -198,6 +201,35 @@ it("resets every rule, and what every chat was allowed, to a new install's", asy
   });
 });
 
+it("keeps in History each rule changed, and what a chat was refused before a reset took it", async () => {
+  forgetRecordedActions();
+  const context = { context: createContext() };
+  const start = Date.now();
+  const pantry = await chatFor();
+  await call(permissions.setPlace, { id: "desktop", level: "allow" }, context);
+  await call(permissions.setApp, { level: "never", name: "Notes" }, context);
+  await updateChatPermissions(pantry, (held) => ({
+    ...held,
+    denials: [
+      { deniedAt: new Date(), kind: "folder", target: "/Users/me/Pantry" },
+    ],
+  }));
+  await call(permissions.reset, undefined, context);
+
+  expect(
+    (await readActions({ since: start - 1000 })).map((action) =>
+      action.kind === "permission"
+        ? [action.did, action.id ?? "every chat", action.path ?? action.app]
+        : action.kind,
+    ),
+  ).toEqual([
+    ["allowed", "every chat", path.join(os.homedir(), "Desktop")],
+    ["refused", "every chat", "Notes"],
+    ["refused", pantry, "/Users/me/Pantry"],
+    ["reset", "every chat", undefined],
+  ]);
+});
+
 it("says the rules are untouched until one differs from a new install's", async () => {
   const context = { context: createContext() };
   const untouched = async () =>
@@ -246,6 +278,20 @@ describe("permissions.answer", () => {
       }));
   }
 
+  /** The folders each wake since the `before`th event told its session it was granted. */
+  function foldersToldSince(before: number) {
+    return sent
+      .slice(before)
+      .filter((event) => event.type === "addMessage")
+      .flatMap((event) =>
+        (event.value.message?.parts ?? []).flatMap((part) =>
+          part.type === "data-permissionAnswer"
+            ? [part.data.folders ?? []]
+            : [],
+        ),
+      );
+  }
+
   /** A chat someone has written in, with one task. */
   async function chatWithTask() {
     const chatId = await chatFor(StoreId.newSessionId());
@@ -288,6 +334,10 @@ describe("permissions.answer", () => {
         { answer: ["allowed"], sessionId: task },
       ]),
     );
+    // Each note records the folder as told, so the next message's folder
+    // diff does not tell it again.
+    const pantry = { device: thisDevice(), path: "/Users/me/Pantry" };
+    expect(foldersToldSince(sentBefore)).toEqual([[pantry], [pantry]]);
     expect(await openAsks(chatId)).toEqual([]);
   });
 
@@ -340,6 +390,7 @@ describe("permissions.answer", () => {
   ])(
     "lists %s in Settings by the card's name once allowed always",
     async (name, bundleId) => {
+      forgetRecordedActions();
       const app = { bundleId, name };
       const here = await chatWithTask();
       const elsewhere = await chatWithTask();
@@ -359,6 +410,14 @@ describe("permissions.answer", () => {
       expect((await readPermissionSettings()).apps).toEqual([
         expect.objectContaining({ level: "allow", name }),
       ]);
+      expect(
+        (await readActions({ since: 0 })).filter(
+          (action) =>
+            action.kind === "permission" &&
+            action.id === undefined &&
+            action.app === name,
+        ),
+      ).toEqual([expect.objectContaining({ did: "allowed" })]);
       expect(await appRefusal(here.chatId, app, undefined)).toBeUndefined();
       expect(
         await appRefusal(elsewhere.chatId, app, undefined),
@@ -464,10 +523,12 @@ describe("permissions.answer", () => {
       expect(wokenSince(sentBefore)).toEqual([
         { answer: ["allowed"], sessionId: own },
       ]);
+      expect(foldersToldSince(sentBefore)).toEqual([[]]);
     });
 
     it("opens the whole home folder too on the home folder's choice", async () => {
       const { card, chatId } = await fileCard();
+      const sentBefore = sent.length;
 
       await call(
         permissions.answer,
@@ -482,6 +543,9 @@ describe("permissions.answer", () => {
       ]);
       expect(grants[1]?.kind).toBeUndefined();
       expect((await readPermissionSettings()).folders).toEqual([]);
+      expect(foldersToldSince(sentBefore)).toEqual([
+        [{ device: thisDevice(), path: home }],
+      ]);
     });
 
     it("refuses Always allow for a file", async () => {
@@ -539,6 +603,8 @@ describe("permissions.answer", () => {
   });
 
   it("sets a folder to never for every chat on a no with the remember box", async () => {
+    forgetRecordedActions();
+    const start = Date.now();
     const { chatId, own } = await chatWithTask();
     await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
     const [card] = await openAsks(chatId);
@@ -552,6 +618,16 @@ describe("permissions.answer", () => {
     expect(await openAsks(chatId)).toEqual([]);
     expect((await readPermissionSettings()).folders).toEqual([
       expect.objectContaining({ level: "never", path: "/Users/me/Pantry" }),
+    ]);
+    expect(
+      (await readActions({ since: start - 1000 })).map((action) =>
+        action.kind === "permission"
+          ? [action.did, action.id ?? "every chat", action.path]
+          : action.kind,
+      ),
+    ).toEqual([
+      ["refused", chatId, "/Users/me/Pantry"],
+      ["refused", "every chat", "/Users/me/Pantry"],
     ]);
   });
 

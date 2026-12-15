@@ -9,8 +9,12 @@ import {
 import { type TabView } from "@/shared/tabs";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
-/** Where each group tab's screen was scrolled as another tab came up, and at what address. */
-const scrollsByTab = keptByTab<{ href: string; scrolls: TabView["scrolls"] }>();
+/**
+ * Where each group tab's screen was scrolled as another tab came up, and at
+ * what address, for each of the tab's visits.
+ */
+const scrollsByTab =
+  keptByTab<Map<string, { href: string; scrolls: TabView["scrolls"] }>>();
 
 /** What a person does that takes the scrolling over from a screen putting it back. */
 const TAKEOVER_EVENTS = ["keydown", "pointerdown", "wheel"] as const;
@@ -36,6 +40,7 @@ export function KeptScrolls({
   isShown = true,
   router,
   tabId,
+  visitId = tabId,
 }: {
   children: ReactNode;
   /** Where the tab stands. */
@@ -47,6 +52,8 @@ export function KeptScrolls({
   /** The screen's router, whose history entries each go back to where they were scrolled. */
   router?: TabRouter;
   tabId: string;
+  /** The tab's visit the screen shows (`visitIdOf`). */
+  visitId?: string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   // Until when a screen shown again holds its offsets against whatever
@@ -93,7 +100,7 @@ export function KeptScrolls({
     };
     root.addEventListener("scroll", onScroll, { capture: true, passive: true });
 
-    const kept = scrollsByTab.get(tabId);
+    const kept = scrollsByTab.get(tabId)?.get(visitId);
     let isRestoring =
       kept !== undefined && kept.href === hrefNow.current && isKeptNow.current;
     let stopRestoring: (() => void) | undefined;
@@ -138,13 +145,21 @@ export function KeptScrolls({
         return;
       }
       const scrolls = isKeptNow.current ? scrollsOf(root, offsets) : [];
+      const visits =
+        scrollsByTab.get(tabId) ??
+        new Map<string, { href: string; scrolls: TabView["scrolls"] }>();
       if (scrolls.length > 0) {
-        scrollsByTab.set(tabId, { href: hrefNow.current, scrolls });
+        visits.set(visitId, { href: hrefNow.current, scrolls });
+      } else {
+        visits.delete(visitId);
+      }
+      if (visits.size > 0) {
+        scrollsByTab.set(tabId, visits);
       } else {
         scrollsByTab.delete(tabId);
       }
     };
-  }, [tabId]);
+  }, [tabId, visitId]);
   return (
     <div className="contents" ref={rootRef}>
       {children}

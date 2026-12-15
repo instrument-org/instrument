@@ -8,7 +8,7 @@ import { isDeveloperNotePart } from "../data-part-visibility";
 import { isToolPart } from "../is-tool-part";
 import { type ChatRead } from "./chat-records";
 import { BlobNotAtHand } from "./blobs";
-import { historyOf } from "./fold";
+import { historyOf, mapHistory, type SessionHistory } from "./fold";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   type LoadBlob,
@@ -236,16 +236,14 @@ export function withBytesView(
 }
 
 /**
- * The session's history as it is stored, oldest first: a task's carries its
- * chat's messages up to where it forked, unless `inherited: false` asks for
- * the session's own alone. No blob is read back and no rollover applies.
+ * The session's history as it is stored (`SessionHistory`), without a
+ * developer's notes. No blob is read back and no rollover applies.
  */
 export function historyView(
   read: ChatRead,
   sessionId: StoreId.Session,
-  { inherited }: Pick<HistoryOptions, "inherited"> = {},
-): SessionMessage.WithParts[] {
-  return messagesOf(read, sessionId, { inherited });
+): SessionHistory {
+  return mapHistory(historyOf(read.chat, sessionId), withoutDeveloperNotes);
 }
 
 /**
@@ -326,14 +324,20 @@ function messagesOf(
   sessionId: StoreId.Session,
   options: HistoryOptions,
 ): SessionMessage.WithParts[] {
-  return recordedMessagesOf(read, sessionId, options).map((message) =>
-    message.parts.some(isDeveloperNotePart)
-      ? {
-          ...message,
-          parts: message.parts.filter((part) => !isDeveloperNotePart(part)),
-        }
-      : message,
+  return recordedMessagesOf(read, sessionId, options).map(
+    withoutDeveloperNotes,
   );
+}
+
+function withoutDeveloperNotes(
+  message: SessionMessage.WithParts,
+): SessionMessage.WithParts {
+  return message.parts.some(isDeveloperNotePart)
+    ? {
+        ...message,
+        parts: message.parts.filter((part) => !isDeveloperNotePart(part)),
+      }
+    : message;
 }
 
 function recordedMessagesOf(
@@ -342,7 +346,7 @@ function recordedMessagesOf(
   { inherited = true, only }: HistoryOptions,
 ): SessionMessage.WithParts[] {
   const messages = inherited
-    ? historyOf(read.chat, sessionId)
+    ? historyOf(read.chat, sessionId).messages
     : (read.chat.sessions.find(({ id }) => id === sessionId)?.messages ?? []);
   return only ? messages.filter((message) => only.has(message.id)) : messages;
 }

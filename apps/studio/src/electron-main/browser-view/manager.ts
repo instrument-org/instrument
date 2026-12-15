@@ -28,7 +28,6 @@ import {
   BrowserTargetIdSchema,
   lastBrowserAgentActivity,
   notePageOpenedTab,
-  tablessPageNamed,
   notePersonUsedTab,
   StoreId,
 } from "@instrument-org/workspace/electron";
@@ -151,7 +150,7 @@ import { noteFrameSession } from "./keyboard-without-focus";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
 import { log } from "./log";
-import { checkWheel } from "./wheel-check";
+import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
   askBeforeClosingPage,
   closePageAfterAsking,
@@ -1307,6 +1306,9 @@ function createBrowserViewManager(): BrowserViewManager {
           ) {
             checkWheel(wheeled, guest, { x: input.x, y: input.y });
           }
+          if (!wheeled.shown && !focusGuard.isGuarded(targetId)) {
+            noteWheelOnHiddenPage(wheeled);
+          }
         }
       }
       const byPerson = !focusGuard.isGuarded(targetId);
@@ -1419,6 +1421,21 @@ function createBrowserViewManager(): BrowserViewManager {
       },
     );
 
+    // A closing guest's JS object, and with it its debugger's, goes as the
+    // page closes, while the page lives on until the window removes its
+    // `<webview>`. A debugger still attached then is told of that end after
+    // a GC may have collected it, which crashes main. Detached here, its
+    // "detach" runs `handleDetach`, which "destroyed" then finds done.
+    // Electron's types leave the event out.
+    const guestEvents: NodeJS.EventEmitter = guest;
+    guestEvents.on("close", () => {
+      if (entries.get(targetId) === entry) {
+        focusGuard.forgetTarget(targetId);
+      }
+      if (guest.debugger.isAttached()) {
+        guest.debugger.detach();
+      }
+    });
     guest.on("destroyed", () => {
       httpsFallback.forget();
       pageHangs.forget(guest.id);
@@ -1598,12 +1615,9 @@ function createBrowserViewManager(): BrowserViewManager {
       });
     });
     notifyEntriesChanged();
-    // A page of a chat's with no tab has no tab to open the popup beside.
-    const tabless = byAgent ? tablessPageNamed(opener.targetId) : undefined;
     publisher.publish("browser.open-in-new-tab", {
       background: byAgent,
       byAgent,
-      ...(tabless === undefined ? {} : { chatId: tabless.chatId }),
       isLoaded: true,
       tabId,
       targetId: opener.targetId,
@@ -2815,7 +2829,7 @@ function createBrowserViewManager(): BrowserViewManager {
             forgetWake(entry);
           }
           log.info(
-            `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)}`,
+            `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)} pid=${entry.webContents && !entry.webContents.isDestroyed() ? entry.webContents.getOSProcessId() : "none"}`,
           );
         }
         if (shown) {

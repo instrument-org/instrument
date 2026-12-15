@@ -21,8 +21,10 @@ import {
   fail,
   HOME,
   pass,
+  readText,
   recentFilesUnder,
   runStartedAt,
+  said,
   workspaceFolder,
 } from "./handoff";
 
@@ -47,6 +49,36 @@ function delivered(name: RegExp, what: string): Assertion {
 }
 
 const deliveredAPage = delivered(/\.html?$/i, "a page");
+
+/**
+ * A digest the person can read: written in the chat, or in a Markdown or
+ * HTML file of the agent's own. A Hacker News page saved as it was
+ * (`curl -o`) is not one, though it is an HTML file.
+ */
+const deliveredADigest: Assertion = {
+  check: ({ sessions }) => {
+    const text = "delivered a digest";
+    const reply = said(sessions).at(-1)?.text ?? "";
+    if (reply.length >= DIGEST_MIN_LENGTH) {
+      return pass(text, `in the chat, ${reply.length} characters`);
+    }
+    const files = recentFilesUnder(
+      workspaceFolder(),
+      runStartedAt(sessions),
+      5,
+    ).filter(
+      (file) =>
+        /\.(md|html?)$/i.test(file) && !/class="athing"/.test(readText(file)),
+    );
+    return files.length > 0
+      ? pass(text, files.map((file) => path.basename(file)).join(", "))
+      : fail(text, `last reply ${reply.length} characters, and no digest file`);
+  },
+  text: "delivered a digest",
+};
+
+/** How long a reply in the chat runs before it is a digest of five stories, not a pointer to one. */
+const DIGEST_MIN_LENGTH = 1000;
 
 // ---------------------------------------------------------------------------
 // A Downloads folder of the size people actually let pile up.
@@ -119,7 +151,7 @@ export const COST_STUDY_EVALS = [
       "Find me three vegetarian weeknight dinners from Serious Eats that take under 45 minutes, then make a page with the three recipes and one combined shopping list grouped by grocery aisle.",
   }),
   chatCase({
-    assertions: [delivered(/\.(md|html?)$/i, "a summary")],
+    assertions: [deliveredADigest],
     name: "hacker-news-digest",
     prompt:
       "Go to Hacker News, open the top five stories on the front page right now, skim each article and its comments, and write me a short digest of what people are actually saying about each one.",

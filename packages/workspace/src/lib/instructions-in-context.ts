@@ -1,11 +1,11 @@
 /**
- * Standing instructions as a session is given them: a project's and a connected
- * app's alike, inlined up to a budget and cut on a paragraph break past it,
- * with where the whole of them is named so the rest is a read away.
+ * Standing instructions as a session is given them: a project's, inlined up
+ * to a budget and cut on a paragraph break past it, with where the whole of
+ * them is named so the rest is a read away.
  */
 
 /** How much of one set of instructions is inlined, the budget a 1.x project had. */
-export const INSTRUCTIONS_MAX = 20_000;
+const INSTRUCTIONS_MAX = 20_000;
 
 /**
  * The instructions, trimmed, or nothing where there are none. Past the budget

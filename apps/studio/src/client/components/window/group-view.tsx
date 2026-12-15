@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import {
   sidebarOpenAtom,
   sidebarWidthAtom,
@@ -73,7 +74,7 @@ import { GroupNameChip } from "./group-name-chip";
 import { GroupProjectMark } from "./group-project-mark";
 import { SidebarToggle } from "./inbox-toggle";
 import { pagePlacementAtom, sideKey } from "./page-placement";
-import { PaneTabs, type SplitMenuActions, stripKeyOf } from "./pane-tabs";
+import { PaneTabs, type SplitMenuActions } from "./pane-tabs";
 import { PaneTopContext } from "./pane-top";
 import { TabRowControl } from "./tab-location-row";
 import {
@@ -210,7 +211,7 @@ export function GroupView({ group }: { group: string | undefined }) {
       const tab = arrival.settles
         ? undefined
         : selectedTabIn(store.get(windowTabsAtom), group);
-      washArrival(group, tab === undefined ? undefined : stripKeyOf(tab));
+      washArrival(group, tab === undefined ? undefined : tab.id);
     }
   }, [arrival, group, isActive, setArrival, store]);
   return (
@@ -1168,6 +1169,9 @@ const SideCard = memo(function SideCard({
     setPageHost(element);
   };
   const pageUp = up?.kind === "page" ? up.id : undefined;
+  // The guest of that page, which the keyboard is handed to.
+  const pageUpTarget =
+    up?.kind === "page" ? browserTargetOf(visitIdOf(up)) : undefined;
   useLayoutEffect(() => {
     placement.setSide(placedAs, {
       chrome: pageChrome,
@@ -1201,17 +1205,16 @@ const SideCard = memo(function SideCard({
   // A page's side is worked from the page, which the window hands the
   // keyboard to by handing it to the page (`keyboard-home.ts`).
   useEffect(() => {
-    if (!pageHost || pageUp === undefined) {
+    if (!pageHost || pageUpTarget === undefined) {
       return;
     }
-    const target = browserTargetOf(pageUp);
     return setHomeFocus(pageHost, {
       focus: () => {
-        takeKeyboardOnArrival(target);
+        takeKeyboardOnArrival(pageUpTarget);
       },
-      holds: () => pageHoldingKeyboard() === target,
+      holds: () => pageHoldingKeyboard() === pageUpTarget,
     });
-  }, [pageHost, pageUp]);
+  }, [pageHost, pageUpTarget]);
 
   // The caret goes with the keyboard. A press on this side lets go of the
   // caret the other side has, for the press to place. A side taking the
@@ -1236,7 +1239,8 @@ const SideCard = memo(function SideCard({
       return (
         (holder !== null && holder !== card) ||
         layout.sides[otherSide]?.tabs.some(
-          (tab) => tab.kind === "page" && browserTargetOf(tab.id) === target,
+          (tab) =>
+            tab.kind === "page" && browserTargetOf(visitIdOf(tab)) === target,
         ) === true
       );
     }
@@ -1270,7 +1274,9 @@ const SideCard = memo(function SideCard({
   };
   const pageTakesKeyboard = useEffectEvent(takeKeyboard);
   const pagesKey = tabs
-    .flatMap((tab) => (tab.kind === "page" ? [browserTargetOf(tab.id)] : []))
+    .flatMap((tab) =>
+      tab.kind === "page" ? [browserTargetOf(visitIdOf(tab))] : [],
+    )
     .join(" ");
   useEffect(() => {
     const targets = new Set(pagesKey.split(" "));
@@ -1405,7 +1411,10 @@ const SideCard = memo(function SideCard({
     // in (`page-press.ts`).
     onSelect: (id) => {
       const arriving = tabs.find((each) => each.id === id);
-      const target = browserTargetOf(id);
+      const target =
+        arriving === undefined
+          ? undefined
+          : browserTargetOf(visitIdOf(arriving));
       selectPressedTab({
         isUp: () =>
           selectedTabIn(store.get(windowTabsAtom), store.get(groupOnScreenAtom))
@@ -1423,16 +1432,19 @@ const SideCard = memo(function SideCard({
         },
         swap: pagesToSwap({
           arriving,
-          cover: pageCoverNow(queries, target),
+          cover:
+            target === undefined ? undefined : pageCoverNow(queries, target),
           isBeneath: store.get(tabCarryViewAtom).kind === "beneath",
-          isEmulated: store.get(emulatedDevicesAtom)[target] !== undefined,
+          isEmulated:
+            target !== undefined &&
+            store.get(emulatedDevicesAtom)[target] !== undefined,
           isSideUp: isOnScreen && placement.holdsStage(placedAs),
           leaving: up,
         }),
       });
     },
     onTabPress: (key, event) => {
-      const tab = tabs.find((each) => stripKeyOf(each) === key);
+      const tab = tabs.find((each) => each.id === key);
       if (tab) {
         pressSideTab(event, { group, side: sideIndex, tab });
       }
@@ -1500,7 +1512,9 @@ const SideCard = memo(function SideCard({
         role: "region",
       })}
       {...(hasKeyboard ? { "data-keyboard": "" } : {})}
-      {...(isUp && up?.kind === "page" ? { "data-page-tab": up.id } : {})}
+      {...(isUp && up?.kind === "page"
+        ? { "data-page-tab": visitIdOf(up) }
+        : {})}
       data-tab-up={up?.id}
       ref={cardRef}
       onPointerDownCapture={(event) => {
@@ -1620,7 +1634,7 @@ const SideCard = memo(function SideCard({
                   !isTabUp && "invisible opacity-0 [content-visibility:hidden]",
                 )}
                 inert={!isTabUp}
-                key={tab.id}
+                key={visitIdOf(tab)}
                 // The screen whose hosted page a side's chords mean (`pageOfSide`).
                 {...(isTabUp ? { [SCREEN_UP]: "" } : {})}
               >

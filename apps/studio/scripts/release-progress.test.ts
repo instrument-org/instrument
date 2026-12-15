@@ -214,6 +214,27 @@ describe("estimating from the last release", () => {
     `);
   });
 
+  it.each([
+    { now: 3, slow: false },
+    { now: 5, slow: true },
+  ])(
+    "says the run is slow only once a step is minutes past its usual length (minute $now)",
+    ({ now, slow }) => {
+      const headline = cardText(
+        [
+          job("macos arm64", {
+            started_at: at(0),
+            status: "in_progress",
+            steps: [step("Prepare", 0)],
+          }),
+        ],
+        "v3.0.6",
+        { now: Date.parse(at(now)), timings },
+      ).split("\n")[0];
+      expect(headline?.includes("running longer than usual")).toBe(slow);
+    },
+  );
+
   it("shows publishing as a row of its own once the builds are done", () => {
     expect(
       cardText(

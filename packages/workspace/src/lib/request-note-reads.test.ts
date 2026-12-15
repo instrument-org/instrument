@@ -302,7 +302,8 @@ describe("a message whose only other part is a request's note", () => {
   /** Every reading of the session a request, the chat view or the app makes. */
   async function everyReading(sent: AnyAgent) {
     const ref = { chatId, sessionId };
-    const modelHistory = (await ChatReads.history(ref))._unsafeUnwrap();
+    const modelHistory = (await ChatReads.history(ref))._unsafeUnwrap()
+      .messages;
     const transcript = (await ChatReads.transcript(ref))._unsafeUnwrap();
     const light = transcript.flatMap((one) => transcriptMessage(one) ?? []);
     const folded = await writingChatRecords()?.read(chatId);
@@ -315,7 +316,7 @@ describe("a message whose only other part is a request's note", () => {
         messages: modelHistory,
         sessionId,
       }),
-      history: (await ChatReads.history(ref))._unsafeUnwrap(),
+      history: (await ChatReads.history(ref))._unsafeUnwrap().messages,
       inFlight: stepInFlightIn(transcript, new Date("2026-11-05T13:00:00Z")),
       lastWords: lastAssistantTextIn(transcript),
       light,
@@ -373,10 +374,10 @@ describe("a message whose only other part is a request's note", () => {
     sessionId = StoreId.newSessionId();
     createMockChatConfig(ChatIdSchema.parse("mock"), { model });
     chatId = await chatFor(sessionId);
-    await ChatWrites.saveSession(
-      { createdAt: new Date(clock), id: sessionId, title: "A chat" },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(clock),
+      id: sessionId,
+    });
   });
 
   it.each(CASES)(

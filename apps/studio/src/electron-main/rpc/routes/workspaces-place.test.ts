@@ -284,3 +284,44 @@ describe("workspaces.open, from Settings", () => {
     expect(await open(plain)).toEqual({ outcome: "not-a-workspace" });
   });
 });
+
+describe("workspaces.checkPick", () => {
+  it("reads a picked folder's record off the main thread, waiting for a download rather than holding the window up", async () => {
+    // An Instrument folder another Mac made, whose record is still downloading.
+    const dir = path.join(home, "Instrument");
+    const record = path.join(dir, ".instrument", "workspace.json");
+    fs.mkdirSync(path.dirname(record), { recursive: true });
+    fs.writeFileSync(record, JSON.stringify({ name: "Instrument" }));
+    const readFile = fs.promises.readFile.bind(fs.promises);
+    let download: () => void = () => undefined;
+    const downloaded = new Promise<void>((resolve) => {
+      download = resolve;
+    });
+    vi.spyOn(fs.promises, "readFile").mockImplementation(
+      async (file, options) => {
+        if (file === record) {
+          await downloaded;
+        }
+        return readFile(file, options);
+      },
+    );
+    const readFileSync = vi.spyOn(fs, "readFileSync");
+
+    const checked = call(
+      route.workspaces.checkPick,
+      { path: dir },
+      { context },
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    // A read on the main thread would have taken the record already.
+    expect(readFileSync.mock.calls.some(([file]) => file === record)).toBe(
+      false,
+    );
+    download();
+    expect((await checked).folder).toMatchObject({
+      path: dir,
+      verdict: { kind: "workspace" },
+    });
+    vi.restoreAllMocks();
+  });
+});

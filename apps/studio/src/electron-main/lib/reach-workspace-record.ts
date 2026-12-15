@@ -55,6 +55,61 @@ export async function reachWorkspaceRecord(
   }
 }
 
+/**
+ * Brings onto this computer, off the main thread, what checking a picked
+ * folder reads (`checkFolderPick`, which reads synchronously): the listing
+ * of `picked` and of the folder named `name` inside it, and the record of a
+ * workspace in either. A cloud service downloads each on the read, and
+ * macOS asks about a folder it guards on the listing, so the window stays
+ * responsive while either waits. Ready once all of it reads, or where a
+ * folder isn't there (the check says so); otherwise lost, as
+ * `reachWorkspaceRecord` says, giving up on each read after `timeoutMs`.
+ */
+export async function reachPickedFolder(
+  picked: string,
+  name: string,
+  { timeoutMs = REACH_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<ReachedRecord> {
+  for (const dir of [picked, path.join(picked, name)]) {
+    const listed = await listOnce(dir, timeoutMs);
+    if (listed.kind === "lost") {
+      return listed;
+    }
+    const record = await reachWorkspaceRecord(dir, { timeoutMs });
+    if (record.kind === "lost" && record.reason !== "missing") {
+      return record;
+    }
+  }
+  return { kind: "ready" };
+}
+
+/** Lists `dir` off the main thread; ready when it lists or isn't there. */
+async function listOnce(
+  dir: string,
+  timeoutMs: number,
+): Promise<ReachedRecord> {
+  let timer: NodeJS.Timeout | undefined;
+  const waited = new Promise<ReachedRecord>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(lostFor("ETIMEDOUT"));
+    }, timeoutMs);
+  });
+  const listed = fs.readdir(dir).then(
+    (): ReachedRecord => ({ kind: "ready" }),
+    (error: unknown): ReachedRecord => {
+      const code = errorCode(error);
+      return code === "ENOENT" || code === "ENOTDIR"
+        ? { kind: "ready" }
+        : lostFor(code);
+    },
+  );
+  try {
+    return await Promise.race([listed, waited]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function readOnce(dir: string, record: string): Promise<ReachedRecord> {
   try {
     if (!(await fs.stat(dir)).isDirectory()) {

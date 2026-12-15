@@ -473,6 +473,7 @@ export function PromptEditor({
   disabled,
   onChange,
   onCommandEnter,
+  onShiftCommandEnter,
   onEscape,
   onMenuOpenChange,
   onNameProject,
@@ -514,6 +515,12 @@ export function PromptEditor({
    * first of its suggested next messages.
    */
   onCommandEnter?: () => void;
+  /**
+   * What Shift with the command key and Enter does, given only while it
+   * does something: a chat gives it while its agent works, to send the
+   * message once the agent is done.
+   */
+  onShiftCommandEnter?: () => void;
   /** Escape in the box, when no menu of its own takes it. */
   onEscape?: () => void;
   /** The slash or @ menu coming up or going away, for a surface whose own keys would reach the box ahead of it. */
@@ -581,6 +588,13 @@ export function PromptEditor({
   const onEscapeEvent = useEffectEvent(() => onEscape?.());
   const hasOnUpFromEmpty = useEffectEvent(() => onUpFromEmpty !== undefined);
   const onUpFromEmptyEvent = useEffectEvent(() => onUpFromEmpty?.());
+  const onShiftCommandEnterEvent = useEffectEvent(() => {
+    if (!onShiftCommandEnter) {
+      return false;
+    }
+    onShiftCommandEnter();
+    return true;
+  });
   const onCommandEnterEvent = useEffectEvent(() => {
     if (!onCommandEnter) {
       return false;
@@ -796,6 +810,16 @@ export function PromptEditor({
         ) {
           event.preventDefault();
           onUpFromEmptyEvent();
+          return true;
+        }
+        if (
+          event.key === "Enter" &&
+          event.shiftKey &&
+          commandKeyHeld(event) &&
+          !event.isComposing &&
+          onShiftCommandEnterEvent()
+        ) {
+          event.preventDefault();
           return true;
         }
         if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {

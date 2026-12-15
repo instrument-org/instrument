@@ -249,18 +249,11 @@ describe("app request and the app's guide", () => {
     expect(result.stdout).toBe('"hello"\n');
   });
 
-  it("counts a guide the session's start told whole, until it is edited", async () => {
+  it("hands it over though the session's start listed the app connected", async () => {
     const slug = `guide-${chats}`;
-    const { slug: id } = await connectedApiApp(slug);
-    await writeAppGuide(
-      id,
-      "# Guide\n\nGET /me answers who the key belongs to.",
-    );
+    await connectedApiApp(slug);
     await writeBaseline(chatId, sessionId, { apps: await currentChatApps() });
 
-    expect(await handsOver(slug)).toBe(false);
-
-    await writeAppGuide(id, "# Guide\n\nGET /me answers whose key it is.");
     expect(await handsOver(slug)).toBe(true);
   });
 

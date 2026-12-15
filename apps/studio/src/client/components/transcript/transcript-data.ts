@@ -1,3 +1,4 @@
+import { visitIdOf } from "../window/tab-history";
 import { type WindowTab } from "@/client/atoms/window";
 import { useGuestNavigation } from "@/client/hooks/use-guest-navigation";
 import { useHostPaths } from "@/client/hooks/use-host-paths";
@@ -6,6 +7,7 @@ import { useTaskBackgroundProcesses } from "@/client/hooks/use-task-background-p
 import { rpcClient } from "@/client/rpc/client";
 import {
   browserTargetOf,
+  browserTargetOrNull,
   type ChatId,
   type ChildTask,
   type DeveloperNote,
@@ -177,37 +179,15 @@ type PageTab = Extract<WindowTab, { kind: "page" }>;
 
 /**
  * The page a session's work is on: the window's page tab that session sent
- * its latest command, or a page of the chat's with no tab, read live as it
- * works, so a session that moves to another tab is pictured there. Nothing
- * is read while `sessionId` is absent, or without a live chat.
+ * its latest command, a page of the chat's with no tab (kept in no group)
+ * among them, read live as it works, so a session that moves to another tab
+ * is pictured there. Nothing is read while `sessionId` is absent, or
+ * without a live chat.
  */
 export function useDrivenTab(
   sessionId: StoreId.Session | undefined,
 ): PageTab | undefined {
   return useDriving(sessionId).tab;
-}
-
-/**
- * A chat's pages with no tab as page tabs of no group, for picking the page a
- * session drove: those the window has a tab for already are its tabs.
- */
-function tablessTabsOf(
-  tabless: readonly { id: string; title?: string; url?: string }[] | undefined,
-  allTabs: readonly WindowTab[],
-): PageTab[] {
-  return (tabless ?? []).flatMap((page) =>
-    allTabs.some((tab) => tab.id === page.id)
-      ? []
-      : [
-          {
-            id: page.id,
-            kind: "page" as const,
-            openedAt: 0,
-            ...(page.title === undefined ? {} : { title: page.title }),
-            ...(page.url === undefined ? {} : { url: page.url }),
-          },
-        ],
-  );
 }
 
 /** The tab a session drove last, of those open, and when. */
@@ -218,24 +198,18 @@ function useDriving(sessionId: StoreId.Session | undefined): {
   const chat = useLiveChat();
   const { allTabs } = useWindowTabs();
   const isRead = sessionId !== undefined && chat !== undefined;
-  const { data: tabless } = useQuery(
-    rpcClient.workspace.browser.live.tablessPages.experimental_liveOptions({
-      input:
-        sessionId !== undefined && chat !== undefined
-          ? { chatId: chat }
-          : skipToken,
-    }),
+  // A tab whose page goes by an id no browser view has is one no session
+  // drives, and is left out rather than failing the transcript.
+  const pages = (isRead ? pagesOf(allTabs) : []).filter(
+    (tab) => browserTargetOrNull(visitIdOf(tab)) !== null,
   );
-  const pages = isRead
-    ? [...pagesOf(allTabs), ...tablessTabsOf(tabless, allTabs)]
-    : [];
   const driven = useQueries({
     combine: (results) => results.map((result) => result.data?.lastAt ?? 0),
     queries: pages.map((tab) =>
       rpcClient.workspace.browser.events.agentActivity.experimental_liveOptions(
         {
           input: {
-            targetId: browserTargetOf(tab.id),
+            targetId: browserTargetOf(visitIdOf(tab)),
             ...(sessionId ? { sessionId } : {}),
           },
         },
@@ -318,7 +292,7 @@ export function useDrivenPage(sessionId: StoreId.Session | undefined):
     }
   | undefined {
   const tab = useDrivenTab(sessionId);
-  const nav = useGuestNavigation(tab ? browserTargetOf(tab.id) : null);
+  const nav = useGuestNavigation(tab ? browserTargetOf(visitIdOf(tab)) : null);
   const url = tab?.url ?? tab?.openedUrl;
   return (
     tab && {

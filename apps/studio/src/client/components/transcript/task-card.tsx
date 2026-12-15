@@ -80,12 +80,20 @@ export function TaskCardRow({
   if (name !== undefined && name !== callName) {
     setCallName(name);
   }
+  // The call's start moves later as it goes from written to running, so the
+  // earliest one seen is kept and the clock never steps back.
+  const [firstStart, setFirstStart] = useState(startedAt);
+  if (startedAt < firstStart) {
+    setFirstStart(startedAt);
+  }
   return sessionId === undefined ? (
-    <StartingTaskCard name={name} startedAt={startedAt} />
+    <StartingTaskCard name={name} startedAt={firstStart} />
   ) : (
     <LiveTaskCard
       {...(from && { from })}
-      {...(sawCall && { seenStarting: { hasTitle: callName !== undefined } })}
+      {...(sawCall && {
+        seenStarting: { at: firstStart, hasTitle: callName !== undefined },
+      })}
       {...(callName !== undefined && { name: callName })}
       sessionId={sessionId}
       showsWork={showsWork}
@@ -131,7 +139,7 @@ function LiveTaskCard({
   /** The name its call gave, until the task's own title is known. */
   name?: string;
   /** What the starting card showed, when this row was on screen as one. */
-  seenStarting?: { hasTitle: boolean };
+  seenStarting?: { at: Date; hasTitle: boolean };
   sessionId: StoreId.Session;
   showsWork: boolean;
   startedAt: Date;
@@ -164,8 +172,14 @@ function LiveTaskCard({
   const firstLine = isWorking
     ? (facts?.step ?? "Starting")
     : (facts.ended ?? title ?? "Task");
+  // The task's first message comes after the call that started it, so a card
+  // seen starting keeps counting from when it came up.
+  const workStart = (facts?.startedAt ?? startedAt).getTime();
   const span = isWorking
-    ? now - (facts?.startedAt ?? startedAt).getTime()
+    ? now -
+      (seenStarting
+        ? Math.min(seenStarting.at.getTime(), workStart)
+        : workStart)
     : facts.ranMs;
   return (
     <TaskCardFace

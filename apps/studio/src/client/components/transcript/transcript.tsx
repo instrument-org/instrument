@@ -60,6 +60,11 @@ import { runningLineItems } from "./running-work";
 import { ScheduleLine } from "./schedule-line";
 import { useIsCardAway, useRunningWork } from "./transcript-data";
 import { TurnView } from "./turn-view";
+import {
+  type WhenDoneActions,
+  WhenDoneCluster,
+  type WhenDoneMessage,
+} from "./when-done-cluster";
 
 /** What only a developer reads, loaded only for a developer. */
 const DeveloperNotesLayer = lazy(() => import("./developer-notes-layer"));
@@ -90,6 +95,7 @@ export function Transcript({
   onRunAgain,
   onUndoSend,
   sessionId,
+  whenDone,
 }: {
   /**
    * Given for a chat's own conversation, whose end shows what of the chat
@@ -121,6 +127,11 @@ export function Transcript({
   /** Takes a queued message back into the reply box; given only for a chat's own conversation. */
   onUndoSend?: (messageId: StoreId.Message) => void;
   sessionId: StoreId.Session;
+  /** The messages waiting for the agent to be done, drawn at the end, and what can be done to them. */
+  whenDone?: {
+    actions: WhenDoneActions;
+    messages: readonly WhenDoneMessage[];
+  };
 }) {
   const [cache] = useState<TurnsCache>(() => new Map());
   const [keptOpen] = useState(() => new KeptOpen());
@@ -231,6 +242,14 @@ export function Transcript({
           </EarlierInTheChat>
         )}
         {own.map(drawTurn)}
+        {whenDone && whenDone.messages.length > 0 && (
+          <MessageScrollerItem key="when-done">
+            <WhenDoneCluster
+              actions={whenDone.actions}
+              messages={whenDone.messages}
+            />
+          </MessageScrollerItem>
+        )}
         {chatEnd && !chatEnd.isWaiting && !isRunning && inLine.length > 0 && (
           <MessageScrollerItem
             className="flex flex-col"

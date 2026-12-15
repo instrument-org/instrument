@@ -175,6 +175,29 @@ describe("groupLayoutFor", () => {
     `);
   });
 
+  it.each([
+    [
+      "a folder under home by its path",
+      "/files?path=Documents%2FOld%2F&root=~",
+      { address: "/Users/sam/Documents/Old", kind: "folder" },
+    ],
+    [
+      "the recents as no folder",
+      "/files?path=&root=recents%3A",
+      { address: "/files?path=&root=recents%3A", kind: "builtIn" },
+    ],
+  ])("names %s", (_case, href, named) => {
+    const files: WindowTab = {
+      group: GROUP,
+      href,
+      id: "tab_files",
+      kind: "screen",
+    };
+    expect(
+      groupLayoutFor(windowOf([files]), GROUP, undefined).sides[0]?.tabs[0],
+    ).toMatchObject(named);
+  });
+
   // One id for the tab's whole life, which agent-browser, `window show`
   // and every note name it by: its page coming and going changes nothing.
   it.each([
@@ -188,7 +211,7 @@ describe("groupLayoutFor", () => {
       kind: "screen",
     };
     const page: WindowTab = {
-      group: "page:tab_site",
+      drawnIn: { tab: "tab_site" },
       id: "tab_page",
       kind: "page",
       openedAt: 0,
@@ -205,19 +228,19 @@ describe("groupLayoutFor", () => {
 
   it("names a tab by the id it opened with, through the kinds it turned into", () => {
     const fileTab: WindowTab = {
-      agentId: "tab_page",
       group: GROUP,
       href: fileHref("/Users/mac-user/site/report.html"),
-      id: "tab_file",
+      id: "tab_page",
       kind: "screen",
+      visitId: "tab_file_screen",
     };
     const sitePage: WindowTab = {
-      agentId: "tab_file",
       group: GROUP,
-      id: "tab_site",
+      id: "tab_file",
       kind: "page",
       openedAt: 0,
       url: "https://example.com/",
+      visitId: "tab_site",
     };
     expect(
       groupLayoutFor(windowOf([fileTab, sitePage]), GROUP, undefined).sides,
@@ -241,7 +264,7 @@ describe("groupLayoutFor", () => {
       kind: "screen",
     });
     const page = (id: string): WindowTab => ({
-      group: "page:tab_site",
+      drawnIn: { tab: "tab_site" },
       id,
       kind: "page",
       openedAt: 0,

@@ -24,7 +24,7 @@ export type Held =
       /** The group it is a tab of, and its side there. */
       group: string;
       id: string;
-      /** What its strip knows it by (`stripKeyOf`). */
+      /** What its strip knows it by, the tab's id. */
       key: string;
       kind: "tab";
       side: 0 | 1;

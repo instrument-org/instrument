@@ -232,62 +232,54 @@ describe("a chat written through its records", () => {
     expect(conversationView(read, sessionId)).toEqual([kept]);
   });
 
-  it("keeps the title a chat's own session is first saved with, as a setting", async () => {
-    const sessionId = StoreId.newSessionId();
-    const chatId = await chatFor(sessionId);
-    const now = new Date();
+  it("starts a session once, with the boundary it carries, and leaves one the chat has as it is", async () => {
+    const { chatId, sessionId } = await startChat();
+    const asked = userMessage(sessionId, "Find three hotels.");
+    const later = userMessage(sessionId, "And a car.");
+    (await ChatWrites.saveMessageWithParts(asked, chatId))._unsafeUnwrap();
+    (await ChatWrites.saveMessageWithParts(later, chatId))._unsafeUnwrap();
+    const start = {
+      createdAt: new Date(),
+      forkedAt: asked.id,
+      handle: "t1",
+      id: StoreId.newSessionId(),
+      parent: sessionId,
+      startedAs: "Find hotels",
+    };
 
     (
-      await ChatWrites.saveSession(
-        { createdAt: now, id: sessionId, title: "Trip plans", updatedAt: now },
+      await ChatWrites.startSession(chatId, start, {
+        rollover: { after: asked.id, usableTokens: 1000 },
+      })
+    )._unsafeUnwrap();
+    (
+      await ChatWrites.startSession(
         chatId,
+        { ...start, startedAs: "Rent a car" },
+        { rollover: { after: later.id }, stoppedBy: "app" },
       )
     )._unsafeUnwrap();
 
-    const read = await records.service.read(chatId);
-    expect(read.chat.sessions[0]?.settings.title?.value).toEqual({
-      auto: true,
-      text: "Trip plans",
+    const log = await fs.readFile(
+      path.join(
+        records.dirOf(chatId),
+        `${start.id}.${records.service.device}.jsonl`,
+      ),
+      "utf8",
+    );
+    expect(log.match(/"t":"(session|rollover|stop)"/g)).toEqual([
+      '"t":"session"',
+      '"t":"rollover"',
+    ]);
+    const task = (
+      await ChatReads.session({ chatId, sessionId: start.id })
+    )._unsafeUnwrap();
+    expect(task).toMatchObject({
+      rolledOverAfterMessageId: asked.id,
+      rolledOverUnderUsableTokens: 1000,
+      title: "Find hotels",
     });
-    const session = await ChatReads.session({ chatId, sessionId });
-    expect(session._unsafeUnwrap().title).toBe("Trip plans");
-  });
-
-  it("keeps a rollover drawn after a row was read and before it was saved", async () => {
-    const { chatId, sessionId } = await startChat();
-    const first = userMessage(sessionId, "Total the sales.");
-    const second = userMessage(sessionId, "Now the regions.");
-    const rollOverAfter = async (after: StoreId.Message) => {
-      (
-        await ChatWrites.rollover({
-          after,
-          chatId,
-          sessionId,
-          usableTokens: 1000,
-          windows: undefined,
-        })
-      )._unsafeUnwrap();
-    };
-    (await ChatWrites.saveMessageWithParts(first, chatId))._unsafeUnwrap();
-    await rollOverAfter(first.id);
-    const stale = (
-      await ChatReads.session({ chatId, sessionId })
-    )._unsafeUnwrap();
-
-    (await ChatWrites.saveMessageWithParts(second, chatId))._unsafeUnwrap();
-    await rollOverAfter(second.id);
-    (
-      await ChatWrites.saveSession({ ...stale, title: "Sales" }, chatId)
-    )._unsafeUnwrap();
-
-    const session = (
-      await ChatReads.session({ chatId, sessionId })
-    )._unsafeUnwrap();
-    expect(stale.rolledOverAfterMessageId).toBe(first.id);
-    expect(session).toMatchObject({
-      rolledOverAfterMessageId: second.id,
-      title: "Sales",
-    });
+    expect(task.stoppedBy).toBeUndefined();
   });
 
   it("starts a task's log from the chat it was forked from", async () => {
@@ -484,11 +476,8 @@ describe("a chat written through its records", () => {
     const pressed = new Date(NOW.getTime() - 5000);
 
     expect(await markChatStopped(chatId, pressed)).toBe(true);
-    const session = (
-      await ChatReads.session({ chatId, sessionId })
-    )._unsafeUnwrap();
     (
-      await ChatWrites.saveSession({ ...session, stoppedBy: "person" }, chatId)
+      await ChatWrites.stopped(chatId, sessionId, "person", new Date())
     )._unsafeUnwrap();
     expect(
       await markChatStopped(chatId, new Date(pressed.getTime() - 1000)),
@@ -515,12 +504,9 @@ describe("a chat written through its records", () => {
     async (order) => {
       const { chatId, sessionId } = await startChat();
       const pressed = new Date(NOW.getTime() - 5000);
-      const session = (
-        await ChatReads.session({ chatId, sessionId })
-      )._unsafeUnwrap();
       const press = () => markChatStopped(chatId, pressed);
       const save = () =>
-        ChatWrites.saveSession({ ...session, stoppedBy: "person" }, chatId);
+        ChatWrites.stopped(chatId, sessionId, "person", new Date());
 
       const [first, second] =
         order === "press first" ? [press(), save()] : [save(), press()];
@@ -564,9 +550,9 @@ describe("a chat written through its records", () => {
 
     // A mark taken off again is a mark of its own.
     expect(await setChatStarred(chatId, false)).toBe(true);
-    expect(
-      listView(await records.service.read(chatId))[0]?.starredAt,
-    ).toBeUndefined();
+    expect(listView(await records.service.read(chatId))[0]).not.toHaveProperty(
+      "starredAt",
+    );
   });
 
   it("says which sites a session's browser has been on", async () => {

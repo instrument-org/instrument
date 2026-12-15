@@ -1,10 +1,19 @@
 import {
   NEW_TAB_HREF,
+  type TabLife,
   type TabVisit,
   type WindowTab,
 } from "@/client/atoms/window";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
-import { StoreId } from "@instrument-org/workspace/client";
+import {
+  StoreId,
+  type VisitId,
+  VisitIdSchema,
+} from "@instrument-org/workspace/client";
+import { omit, pick } from "radashi";
+import { visitIdOf } from "./visit-id";
+
+export { firstVisitOf, visitIdOf } from "./visit-id";
 
 /**
  * Where a screen tab's router has been, oldest first, and where along it the
@@ -17,23 +26,56 @@ export function historyOf(tab: Extract<WindowTab, { kind: "screen" }>): {
   return tab.history ?? { entries: [tab.href], index: 0 };
 }
 
-/** The id agents name a tab by: the one it opened with, kept through every visit since (`agentId`). */
-export function agentIdOf(tab: Pick<WindowTab, "agentId" | "id">): string {
-  return tab.agentId ?? tab.id;
+/** An id for a visit a tab is about to make. */
+export function newVisitId(): VisitId {
+  return VisitIdSchema.parse(StoreId.newTabId());
 }
 
-/** The agent id `current` hands on to a visit with the id `id` in its place. */
-function agentIdFor(current: WindowTab, id: string) {
-  const agentId = agentIdOf(current);
-  return agentId === id ? {} : { agentId };
+/** Every field that describes the tab rather than what it shows. */
+const TAB_LIFE_KEYS = {
+  drawnIn: true,
+  group: true,
+  id: true,
+  movedFrom: true,
+  openedBy: true,
+  promptedAt: true,
+  reopenedFrom: true,
+  shownToPerson: true,
+  side: true,
+  signIn: true,
+} satisfies Record<keyof TabLife, true>;
+
+// The record's keys, which the type above checks are every one of TabLife's.
+const LIFE_KEYS = Object.keys(TAB_LIFE_KEYS) as (keyof TabLife)[];
+
+/** The tab's own fields, which go with it to whatever it visits. */
+export function lifeOf(tab: WindowTab): TabLife {
+  return pick(tab, LIFE_KEYS);
 }
 
-/** A visit as the tab takes it up, with no agent id of its own: the tab's goes with it. */
-function withoutAgentId({
-  agentId: _agentId,
-  ...visit
-}: TabVisit & { agentId?: string }): TabVisit {
-  return visit;
+/**
+ * What a tab shows, under the id it goes by, with nothing of the tab's: a
+ * visit kept in a tab's past or future never brings back what the tab was.
+ */
+export function visitOf(tab: WindowTab): TabVisit {
+  // `omit` over a union loses which kind each member is; dropping keys no
+  // TabVisit has leaves one.
+  const shown = omit(tab, [...LIFE_KEYS, "future", "past"]) as TabVisit;
+  return { ...shown, visitId: visitIdOf(tab) };
+}
+
+/** The tab showing `visit`, as it was in everything of its own. */
+function tabAt(current: WindowTab, visit: TabVisit): WindowTab {
+  const { visitId, ...shown } = visit;
+  // Spread apart, the visit's fields lose which kind they are of; they are
+  // one visit's, with the tab's own fields in place of any it carried (as a
+  // visit an earlier build kept can).
+  return {
+    ...omit(shown as WindowTab, LIFE_KEYS),
+    ...lifeOf(current),
+    // A tab's first visit goes by the tab's own id.
+    ...(visitId === current.id ? {} : { visitId }),
+  } as WindowTab;
 }
 
 /**
@@ -54,20 +96,15 @@ export function stepTabVisit(
   const visit = from?.at(-1);
   if (!visit || !from) return undefined;
   return {
-    ...withoutAgentId(visit),
-    ...agentIdFor(current, visit.id),
+    ...tabAt(current, visit),
     future:
       direction === 1
         ? from.slice(0, -1)
         : [...(current.future ?? []), visitOf(current)],
-    // The tab stays in its group and on its side whatever it steps to.
-    group: current.group,
-    ...(current.side === undefined ? {} : { side: current.side }),
     past:
       direction === -1
         ? from.slice(0, -1)
         : [...(current.past ?? []), visitOf(current)],
-    stripKey: current.stripKey ?? current.id,
   };
 }
 
@@ -75,14 +112,9 @@ export function stepTabVisit(
 export function visitInTab(current: WindowTab, visit: TabVisit): WindowTab {
   const previous = leftBehind(current, visit);
   return {
-    ...withoutAgentId(visit),
-    ...agentIdFor(current, visit.id),
+    ...tabAt(current, visit),
     future: [],
-    // The tab stays in its group and on its side whatever it visits.
-    group: current.group,
-    ...(current.side === undefined ? {} : { side: current.side }),
     past: [...(current.past ?? []), ...(previous ? [visitOf(previous)] : [])],
-    stripKey: current.stripKey ?? current.id,
   };
 }
 
@@ -135,19 +167,7 @@ function leftBehind(
 function newTabVisit(): TabVisit {
   return {
     href: NEW_TAB_HREF,
-    id: StoreId.newTabId(),
     kind: "screen",
+    visitId: StoreId.newTabId(),
   };
-}
-
-function visitOf(tab: WindowTab): TabVisit {
-  const {
-    agentId: _agentId,
-    future: _future,
-    past: _past,
-    side: _side,
-    stripKey: _key,
-    ...visit
-  } = tab;
-  return visit;
 }

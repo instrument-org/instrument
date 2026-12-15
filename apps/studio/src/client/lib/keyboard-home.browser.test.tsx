@@ -1,4 +1,4 @@
-import { browserTargetOf } from "@instrument-org/workspace/client";
+import { BrowserTargetIdSchema } from "@instrument-org/workspace/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -319,11 +319,11 @@ describe("the sides of a tab group", () => {
   it("knows a page up on the side without the keyboard, which may not hold it", () => {
     groupSides("left");
     const onLeft = isPageOnSideWithoutKeyboard(
-      browserTargetOf("tab_01M7EKJA7JST69N0RVMKWTP7Q8"),
+      BrowserTargetIdSchema.parse("tab_01M7EKJA7JST69N0RVMKWTP7Q8"),
     );
     groupSides("right");
     const onRight = isPageOnSideWithoutKeyboard(
-      browserTargetOf("tab_01M7EKJA7JST69N0RVMKWTP7Q8"),
+      BrowserTargetIdSchema.parse("tab_01M7EKJA7JST69N0RVMKWTP7Q8"),
     );
     expect([onLeft, onRight]).toEqual([true, false]);
   });

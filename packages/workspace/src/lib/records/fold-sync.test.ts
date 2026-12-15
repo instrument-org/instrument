@@ -233,7 +233,9 @@ describe("the fold, over a fake sync engine", { timeout: 30_000 }, () => {
         // carries whatever its id (`historyOf`) is not in play here.
         if (model.parent && model.forkedAt) {
           const { forkedAt } = model;
-          expect(historyOf(chat, session.id).map(({ id }) => id)).toEqual([
+          expect(
+            historyOf(chat, session.id).messages.map(({ id }) => id),
+          ).toEqual([
             ...messageIdsOf(sessions.get(model.parent)).filter(
               (id) => id <= forkedAt,
             ),

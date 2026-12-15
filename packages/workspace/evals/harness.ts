@@ -140,7 +140,7 @@ import { ensureChat } from "../src/lib/chat/chat-records";
 import { createProject, updateProject } from "../src/lib/chat/projects";
 import { StoreId } from "../src/schemas/store-id";
 import { type ApproximateLocation } from "../src/schemas/approximate-location";
-import { browserTargetOf, type WorkspaceConfig } from "../src/types";
+import { BrowserTargetIdSchema, type WorkspaceConfig } from "../src/types";
 import { makeToolBinIn } from "../scripts/lib/tool-bin-dir";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { askedOnCard } from "../src/tools/connect-app-output";
@@ -1186,6 +1186,7 @@ export async function runEvals(
             ),
         }),
         windowCamera: standInWindow.camera,
+        tablessPages: standInWindow.tablessPages,
         readPersonHistory: readSeededHistory,
         // Where the request log is indexed, as the app keeps it, for a case
         // that seeds requests or what the user did: `instrument activity`
@@ -1353,7 +1354,7 @@ export async function runEvals(
           for (const shown of await standInWindow.lay(evalCase.layout)) {
             actor.send({
               type: "acquireBrowserPresence",
-              value: { targetId: browserTargetOf(shown) },
+              value: { targetId: BrowserTargetIdSchema.parse(shown) },
             });
           }
           if (evalCase.actions) {

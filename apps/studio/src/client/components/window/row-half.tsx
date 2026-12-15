@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { type WindowTab } from "@/client/atoms/window";
 import { PageFavicon } from "@/client/components/favicon";
@@ -336,7 +337,8 @@ function foldersOf(
  */
 function usePageLoad(tab: WindowTab): PageLoad | undefined {
   const given = useRowSources().pageLoads?.get(tab.id);
-  const targetId = tab.kind === "page" ? parseBrowserTargetId(tab.id) : null;
+  const targetId =
+    tab.kind === "page" ? parseBrowserTargetId(visitIdOf(tab)) : null;
   const guest = useGuest(given === undefined ? targetId : null);
   const [state, setState] = useState<{
     load: PageLoad | undefined;
@@ -412,7 +414,7 @@ export function TabMark({
     ({ sharing, targetId, using }) =>
       (using.audio || using.video || sharing !== null) &&
       tab.kind === "page" &&
-      targetId === browserTargetOf(tab.id),
+      targetId === browserTargetOf(visitIdOf(tab)),
   );
   if (capture) {
     return (

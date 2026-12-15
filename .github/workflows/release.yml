@@ -32,12 +32,16 @@ jobs:
           - os: windows-latest
             arch: x64
             runner: windows-latest
+          # A repository variable puts a Mac leg on a larger runner
+          # (`macos-26-large`, `macos-26-xlarge`), which starts sooner when the
+          # standard pool is backed up and bills per minute; unset, the
+          # standard runner.
           - os: macos
             arch: x64
-            runner: macos-26-intel
+            runner: ${{ vars.RELEASE_MACOS_X64_RUNNER || 'macos-26-intel' }}
           - os: macos
             arch: arm64
-            runner: macos-26
+            runner: ${{ vars.RELEASE_MACOS_ARM64_RUNNER || 'macos-26' }}
 
     steps:
       # Git for Windows defaults to core.autocrlf=true, so the runner would

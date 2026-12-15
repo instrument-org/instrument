@@ -3,6 +3,7 @@ import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Label } from "@/client/components/ui/label";
 import { fixURL } from "@/client/lib/fix-url";
+import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { type ClientAIProviderConfig } from "@/shared/schemas/provider";
 import {
@@ -109,7 +110,10 @@ export function AddProviderForm({
   const showKeyField = !canConnect || pasteKey;
 
   const hasSelectedProvider = state.selectedProviderType !== undefined;
-  const hasAPIKey = !requiresAPIKey || Boolean(state.apiKey.trim());
+  // A custom server may take no key at all, as a server on this computer often does.
+  const keyOptional = isOpenAICompatible;
+  const hasAPIKey =
+    !requiresAPIKey || keyOptional || Boolean(state.apiKey.trim());
   const hasValidBaseURL = Boolean(state.baseURL.trim());
 
   const isFormValid = hasSelectedProvider && hasAPIKey && hasValidBaseURL;
@@ -243,13 +247,16 @@ export function AddProviderForm({
     }
 
     const config = {
-      apiKey: requiresAPIKey ? state.apiKey : AI_GATEWAY_API_KEY_NOT_NEEDED,
+      apiKey:
+        requiresAPIKey && state.apiKey.trim()
+          ? state.apiKey
+          : AI_GATEWAY_API_KEY_NOT_NEEDED,
       baseURL: baseURLToSave,
       displayName: state.displayName.trim() || undefined,
       type: state.selectedProviderType,
     };
     try {
-      await createMutation.mutateAsync(
+      const { contextTooSmall } = await createMutation.mutateAsync(
         { config, skipValidation },
         {
           onError: (error) => {
@@ -272,6 +279,14 @@ export function AddProviderForm({
           },
         },
       );
+      if (contextTooSmall) {
+        toast.warning(
+          `Context length is ${contextTooSmall.reported.toLocaleString()} tokens`,
+          {
+            description: `Chats need at least ${contextTooSmall.needed.toLocaleString()}. Raise the context length in the server’s model settings.`,
+          },
+        );
+      }
       onSuccess();
     } catch {
       // Handled in onError
@@ -328,7 +343,9 @@ export function AddProviderForm({
             {requiresAPIKey ? (
               <>
                 <div className="flex flex-col gap-y-1">
-                  <Label htmlFor="api-key">API Key</Label>
+                  <Label htmlFor="api-key">
+                    {keyOptional ? "API Key (optional)" : "API Key"}
+                  </Label>
                   {!isOpenAICompatible && (
                     <ProviderLinks
                       keyURL={

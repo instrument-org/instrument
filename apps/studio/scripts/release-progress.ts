@@ -132,6 +132,13 @@ export function runTimings(jobs: RunJob[]): RunTimings {
 }
 
 /**
+ * How long a step may run past its usual length before the card says the run
+ * is taking longer than usual. Most steps usually take a few seconds, and a
+ * runner that takes a few more is not news.
+ */
+const OVERDUE_GRACE_MS = 2 * 60_000;
+
+/**
  * How far a running job is through its usual timing: the usual time of the
  * steps it has finished plus the time in its current step, up to that step's
  * usual length, so a slow step holds the bar rather than running it out.
@@ -151,7 +158,7 @@ function jobProgress(job: RunJob, timing: JobTiming, now: number) {
       done = Math.max(done, usual.end);
     } else if (step.status === "in_progress" && step.started_at) {
       const inStep = Math.max(0, now - Date.parse(step.started_at));
-      overdue = inStep > usual.end - usual.start;
+      overdue = inStep > usual.end - usual.start + OVERDUE_GRACE_MS;
       done = Math.max(
         done,
         usual.start + Math.min(inStep, usual.end - usual.start),
@@ -179,7 +186,7 @@ function progressBar(done: number, total: number) {
 
 /**
  * About how long the run has left by the usual timings, "running longer than
- * usual" while a step is past its usual length, or undefined without them.
+ * usual" while a step is well past its usual length, or undefined without them.
  */
 function timeLeft(jobs: RunJob[], timings: RunTimings, now: number) {
   const overdue = jobs.some((job) => {

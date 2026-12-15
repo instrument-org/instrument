@@ -1,3 +1,4 @@
+import { visitIdOf } from "@/client/components/window/tab-history";
 import { joinTabGroups } from "@/client/components/window/tab-members";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -5,8 +6,10 @@ import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
 import { type KeptFile, type TabGuestOpen } from "@/shared/kept-state";
 import {
   type BrowserTargetId,
+  browserTargetOrNull,
   openTabGuest,
   parseBrowserTargetId,
+  type VisitId,
 } from "@instrument-org/workspace/electron";
 
 import { logger } from "../../lib/electron-logger";
@@ -31,19 +34,20 @@ import { tabMembersIn } from "./tab-service";
 const GONE_KEPT = 4096;
 
 /**
- * The tabs kept anywhere, by id: each tab's own (`up`, what it shows) and
- * the visits back and forward in its history (`steps`).
+ * The visits kept anywhere, by the id each goes by, which is a page's
+ * guest's: what each tab shows (`up`) and the visits back and forward in
+ * its history (`steps`).
  */
 export function keptTabIds(
   kept: readonly { file: KeptFile; keys: Record<string, unknown> }[],
 ) {
-  const up = new Set<string>();
-  const steps = new Set<string>();
+  const up = new Set<VisitId>();
+  const steps = new Set<VisitId>();
   for (const { file, keys } of kept) {
     for (const tab of joinTabGroups(new Map(tabMembersIn(file, keys))).tabs) {
-      up.add(tab.id);
+      up.add(visitIdOf(tab));
       for (const visit of [...(tab.past ?? []), ...(tab.future ?? [])]) {
-        steps.add(visit.id);
+        steps.add(visitIdOf(visit));
       }
     }
   }
@@ -67,10 +71,10 @@ function keptPageTabCount(
 
 /** What following the tabs remembers between runs. */
 export interface TabGuestsMemo {
-  /** Every tab id kept as of the last run. */
-  held: ReadonlySet<string>;
-  /** Tabs that went, newest last, whose guest is to end whenever it comes up. */
-  gone: ReadonlySet<string>;
+  /** Every visit kept as of the last run. */
+  held: ReadonlySet<VisitId>;
+  /** Visits that went, newest last, whose guest is to end whenever it comes up. */
+  gone: ReadonlySet<VisitId>;
 }
 
 export const NO_TAB_GUESTS: TabGuestsMemo = {
@@ -88,7 +92,7 @@ export function guestsToEnd({
   live,
   memo,
 }: {
-  held: ReadonlySet<string>;
+  held: ReadonlySet<VisitId>;
   live: ReadonlySet<BrowserTargetId>;
   memo: TabGuestsMemo;
 }): { end: BrowserTargetId[]; memo: TabGuestsMemo } {
@@ -107,7 +111,7 @@ export function guestsToEnd({
     gone.delete(oldest);
   }
   const end = [...gone].flatMap((id) => {
-    const target = parseBrowserTargetId(id);
+    const target = browserTargetOrNull(id);
     return target !== null && live.has(target) ? [target] : [];
   });
   return { end, memo: { gone, held } };
@@ -148,9 +152,12 @@ export function followTabsWithGuests() {
         ending.delete(target);
       });
     }
-    manager.setGuestsPutAway(
-      [...live].filter((target) => steps.has(target) && !up.has(target)),
+    const putAway = new Set(
+      [...steps].flatMap((visit) =>
+        up.has(visit) ? [] : (browserTargetOrNull(visit) ?? []),
+      ),
     );
+    manager.setGuestsPutAway([...live].filter((target) => putAway.has(target)));
     noteLoad();
   };
   countPageTabsWith(() => keptPageTabCount(everyKeptTabs()));
@@ -181,7 +188,7 @@ export function followTabsWithGuests() {
  */
 export function makeTabGuest(guest: TabGuestOpen, host: number | undefined) {
   const run = getWorkspaceRun();
-  const targetId = parseBrowserTargetId(guest.id);
+  const targetId = browserTargetOrNull(guest.id);
   if (run.kind !== "started" || targetId === null) {
     return;
   }

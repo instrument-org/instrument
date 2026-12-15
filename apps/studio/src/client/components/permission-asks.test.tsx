@@ -406,7 +406,7 @@ describe("PermissionAsksFoot", () => {
 });
 
 describe("the page wait card, clicked", () => {
-  /** A group of the chat's: the chat up, and the tab the wait names by `agentId` behind it, with `hosted` tabs no strip lists. */
+  /** A group of the chat's: the chat up, and the tab the wait names behind it, with `hosted` tabs no strip lists. */
   function waitOn(
     named: WindowTab,
     hosted: WindowTab[] = [],
@@ -448,37 +448,55 @@ describe("the page wait card, clicked", () => {
 
   it.each([
     [
-      "a page tab reopened under a new id",
+      "a tab by its own id",
       {
-        agentId: "tab_agent",
         group: "g",
-        id: "tab_reopened",
+        id: "tab_agent",
         kind: "page",
         openedAt: 1,
+        visitId: "tab_visit",
       },
       [],
     ],
     [
-      "a page that took over from a file's tab",
+      "a tab by the visit an earlier build named it by",
       {
-        agentId: "tab_agent",
         group: "g",
-        id: "tab_page",
+        id: "tab_own",
         kind: "page",
         openedAt: 1,
+        visitId: "tab_agent",
       },
       [],
     ],
     [
-      "a file's tab that was a page",
+      "a file's tab by the page it draws",
       {
-        agentId: "tab_agent",
         group: "g",
         href: "/files?path=%2Fw%2Freport.html",
         id: "tab_file",
         kind: "screen",
       },
-      [{ group: "page:tab_file", id: "tab_agent", kind: "page", openedAt: 1 }],
+      [
+        {
+          drawnIn: { tab: "tab_file" },
+          id: "tab_hosted",
+          kind: "page",
+          openedAt: 1,
+          visitId: "tab_agent",
+        },
+      ],
+    ],
+    [
+      "a tab an earlier build's reopen gave another id",
+      {
+        group: "g",
+        id: "tab_reopened",
+        kind: "page",
+        openedAt: 1,
+        reopenedFrom: ["tab_agent"],
+      },
+      [],
     ],
   ] satisfies [string, WindowTab, WindowTab[]][])(
     "brings up %s, by the id the agent names it by",

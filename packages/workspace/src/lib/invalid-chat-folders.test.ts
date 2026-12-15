@@ -48,10 +48,10 @@ afterEach(() => {
 async function chat() {
   const sessionId = StoreId.newSessionId();
   const id = await chatFor(sessionId);
-  const saved = await ChatWrites.saveSession(
-    { createdAt: new Date(), id: sessionId, title: "Chat" },
-    id,
-  );
+  const saved = await ChatWrites.startSession(id, {
+    createdAt: new Date(),
+    id: sessionId,
+  });
   expect(saved.isOk()).toBe(true);
   return id;
 }

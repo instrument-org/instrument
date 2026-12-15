@@ -45,6 +45,6 @@ describe("a chat's state file", () => {
           { id: "tab_01M4RWA7GR6BXSMR9XJM4MRCJ9", openedBy: "handed" },
         ],
       }),
-    ).toEqual({ closedTabs: [], openedTabs: [] });
+    ).toEqual({ closedTabs: [], openedTabs: [], ratedReplies: {} });
   });
 });

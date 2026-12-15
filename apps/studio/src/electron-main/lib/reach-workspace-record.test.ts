@@ -5,7 +5,10 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { isDataless } from "./dataless";
-import { reachWorkspaceRecord } from "./reach-workspace-record";
+import {
+  reachPickedFolder,
+  reachWorkspaceRecord,
+} from "./reach-workspace-record";
 
 vi.mock("./dataless", () => ({ isDataless: vi.fn(() => false) }));
 
@@ -68,5 +71,29 @@ describe("reachWorkspaceRecord", () => {
     finish();
     expect(await again).toEqual({ kind: "ready" });
     expect(readFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("reachPickedFolder", () => {
+  it("is ready for a pick whose folder for the app isn't there yet", async () => {
+    expect(await reachPickedFolder(root, "Instrument")).toEqual({
+      kind: "ready",
+    });
+  });
+
+  it("says a listing macOS refused is denied, and stops waiting on one that doesn't come", async () => {
+    const readdir = vi
+      .spyOn(fs.promises, "readdir")
+      .mockRejectedValueOnce(
+        Object.assign(new Error("not permitted"), { code: "EPERM" }),
+      );
+    expect(await reachPickedFolder(root, "Instrument")).toEqual({
+      kind: "lost",
+      reason: "denied",
+    });
+    readdir.mockImplementation(() => new Promise(() => {}));
+    expect(
+      (await reachPickedFolder(root, "Instrument", { timeoutMs: 10 })).kind,
+    ).toBe("lost");
   });
 });

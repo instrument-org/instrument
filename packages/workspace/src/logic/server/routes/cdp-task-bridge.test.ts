@@ -18,7 +18,7 @@ import {
   type WorkspaceConfig,
 } from "../../../types";
 import { type WorkspaceServerParentRef } from "../types";
-import { tablessPagesOf } from "../../../lib/chat/tabless-pages";
+import { createTablessPagesHost } from "../../../test/helpers/tabless-pages-host";
 import { handleTaskCdpClient, isPageWork } from "./cdp-task-bridge";
 
 const TASK_ID = ChatIdSchema.parse("read-the-pages");
@@ -47,9 +47,19 @@ vi.mock("../../../lib/workspace-config", async (importOriginal) => {
         answerTabAsk: bridgeConfig.config.answerTabAsk,
         browser: bridgeConfig.config.browser,
       }),
+      tablessPages: tablessHost.tablessPages,
     }),
   };
 });
+
+/** The chat's pages with no tab, as the host keeps them. */
+const tablessHost = createTablessPagesHost();
+
+function tablessPagesOf(chatId: string) {
+  return tablessHost.tablessPages
+    .list()
+    .filter((page) => page.chatId === chatId);
+}
 
 /** The tabs the chat's agents opened, in memory. */
 const record: { openedTabs: { id: BrowserTargetId }[] } = { openedTabs: [] };
@@ -62,12 +72,11 @@ let windowList: {
   title: string;
   url: string;
 }[] = [];
-vi.mock("../../../lib/chat/chat-tabs", async () => {
-  const { tablessPagesOf: tablessOf } =
-    await import("../../../lib/chat/tabless-pages");
+vi.mock("../../../lib/chat/chat-tabs", () => {
+  const tablessOf = tablessPagesOf;
   return {
     // The window's tabs, then the chat's pages with no tab, as `chatTabs` lists them.
-    chatPageTabs: (chatId: Parameters<typeof tablessOf>[0]) =>
+    chatPageTabs: (chatId: string) =>
       Promise.resolve([
         ...windowList.map((entry) => ({
           ...entry,
@@ -148,6 +157,8 @@ function windowAnswer(action: WindowTabAction): undefined | WindowTabAnswerish {
     windowList = windowList.filter((entry) => entry.id !== action.tabId);
   }
   if (action.kind === "adopt") {
+    // The host gives the page a group, so it has a tab now.
+    tablessHost.forget(action.tabId);
     windowList = [
       ...windowList,
       { id: action.tabId, kind: "page", title: "", url: action.url },

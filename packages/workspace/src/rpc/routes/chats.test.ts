@@ -24,6 +24,9 @@ import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { type WorkspaceRPCContext } from "../base";
 import { chats } from "./chats";
+import { chatTitle } from "../../lib/chat-info";
+import { readActions } from "../../lib/actions/read";
+import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { ChatIdSchema } from "../../schemas/chat-id";
 
 // A chat, and a record that is not one. The chat is a folder under a
@@ -139,11 +142,10 @@ describe("chats.live.taskTitles", () => {
     const task = await chatTaskFor(pantry, { title: "Count the jars" });
     expect(titles(await live.next())).toEqual(["Count the jars"]);
 
-    const now = new Date();
-    await ChatWrites.saveSession(
-      { createdAt: now, id: task, title: "Count the tins", updatedAt: now },
-      pantry,
-    );
+    await ChatWrites.setting(pantry, task, {
+      field: "title",
+      value: { auto: true, text: "Count the tins" },
+    });
     expect(titles(await live.next())).toEqual(["Count the tins"]);
     controller.abort();
     await live.return?.(undefined).catch(() => undefined);
@@ -154,7 +156,10 @@ describe("chats.live.activity", () => {
   it("answers with the one chat's live agents and none of another's", async () => {
     const own = StoreId.newSessionId();
     const sessionRef = (sessionId: StoreId.Session, tags: string[]) => ({
-      getSnapshot: () => ({ context: { sessionId }, tags: new Set(tags) }),
+      getSnapshot: () => ({
+        context: { sessionId, whenDone: [] },
+        tags: new Set(tags),
+      }),
     });
     const context: WorkspaceRPCContext = {
       workspaceConfig: getWorkspaceConfig(),
@@ -205,10 +210,7 @@ describe("chats.live.info", () => {
       throw new Error("The chat has no session");
     }
     const now = new Date();
-    await ChatWrites.saveSession(
-      { createdAt: now, id: sessionId, title: "Untitled", updatedAt: now },
-      chatId,
-    );
+    await ChatWrites.startSession(chatId, { createdAt: now, id: sessionId });
     const controller = new AbortController();
     const live = await call(
       chats.live.info,
@@ -224,6 +226,49 @@ describe("chats.live.info", () => {
     expect(title(await live.next())).toBe("Lisbon trip");
     controller.abort();
     await live.return?.(undefined).catch(() => undefined);
+  });
+});
+
+describe("chats.rename", () => {
+  it("keeps the rename in History, under the new title with the old one beside it, and only once", async () => {
+    forgetRecordedActions();
+    setWorkspaceActorRef({
+      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
+    } as never);
+    const context: WorkspaceRPCContext = {
+      workspaceConfig: getWorkspaceConfig(),
+      workspaceRef: undefined as never,
+    };
+    const start = Date.now();
+    await renameChat(chatId, "Pantry restock");
+    const rename = (title: string) =>
+      call(chats.rename, { id: chatId, title }, { context });
+    await rename("Garden plans");
+    await rename("Garden plans");
+    // A title past what a chat keeps is kept, and recorded, cut short.
+    const long = "Garden ".repeat(30).trim();
+    await rename(long);
+    await rename(long);
+    // Brought back while in the inbox already, then archived and back.
+    await call(chats.unarchive, { id: chatId }, { context });
+    await call(chats.archive, { id: chatId }, { context });
+    await call(chats.unarchive, { id: chatId }, { context });
+    const cut = await chatTitle(chatId);
+    expect(cut?.length).toBeLessThan(long.length);
+    const changes = (await readActions({ since: start - 1000 })).filter(
+      (action) => action.kind === "change",
+    );
+    expect(changes[0]).toMatchObject({
+      from: "Pantry restock",
+      id: chatId,
+      thing: "chat",
+    });
+    expect(changes.map((action) => [action.did, action.name])).toEqual([
+      ["renamed", "Garden plans"],
+      ["renamed", cut],
+      ["archived", cut],
+      ["unarchived", cut],
+    ]);
   });
 });
 

@@ -389,6 +389,25 @@ describe("startOAuth", () => {
     ]);
   });
 
+  it("sends an app already set up on its site to the site's sign-in, without an error", async () => {
+    await writeApp("On its site", "on-site", {
+      signIn: "https://example.com/signin",
+      type: "web",
+      url: "https://app.example.com",
+    });
+
+    await expect(
+      call(
+        apps.startOAuth,
+        // The origin of the sign-in the control showed before the app moved.
+        { origin: "https://mcp.example.com", slug: "on-site" },
+        options,
+      ),
+    ).resolves.toEqual({ status: "set-up-again" });
+    expect(mocks.beginMcpOAuth).not.toHaveBeenCalled();
+    expect(mocks.recordConnection).not.toHaveBeenCalled();
+  });
+
   it("answers a service that will not take Instrument as refused, without an error", async () => {
     mocks.beginMcpOAuth.mockResolvedValue({
       error: { message: "no", reason: "client-refused" },

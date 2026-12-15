@@ -64,7 +64,7 @@ export function SetUpAppsLine({
   }
   return (
     <div className={cn("flex justify-center", className)}>
-      <div className="group/set-up flex h-8 items-center rounded-full text-[13px] text-muted-foreground opacity-85 grayscale has-focus-visible:opacity-100 has-focus-visible:grayscale-0 hover:bg-foreground/5 hover:text-foreground/80 hover:opacity-100 hover:grayscale-0">
+      <div className="group/set-up flex h-8 items-center rounded-full text-[13px] text-muted-foreground opacity-85 grayscale hover:bg-foreground/5 hover:text-foreground/80 hover:opacity-100 hover:grayscale-0 has-focus-visible:opacity-100 has-focus-visible:grayscale-0">
         <button
           className="flex h-full min-w-0 cursor-default items-center gap-2 rounded-full pr-1 pl-3 outline-none"
           onClick={onOpen}

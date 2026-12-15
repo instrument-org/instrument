@@ -1,9 +1,9 @@
 import { APP_NAME } from "@instrument-org/shared";
 
-import { instructionsInContext } from "../instructions-in-context";
 import {
   APP_COMMAND,
   GOOGLE_ACCOUNTS_HERE,
+  READ_THE_GUIDE_FIRST,
   WEB_ACCOUNT_NOT_NAMED,
 } from "../../model-text/commands/app-command";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -25,20 +25,17 @@ import { signsInDirectly, siteOfSignIn } from "./site";
 import { installedAppsHereAmong } from "./step-probes";
 import { grokPlanSignedIn, isXApp } from "./x-site";
 import { TOOL_NAMES } from "../../tools/name";
-import {
-  type AppInfo,
-  listApps,
-  listServicesToSetUp,
-  readAppGuide,
-} from "./store";
+import { type AppInfo, listApps, listServicesToSetUp } from "./store";
 
 /**
  * What the chat is told about apps when its session starts: the apps
  * the workspace has and where each stands, the services the directory
  * reaches directly, so a request naming one needs no lookup, how many
- * websites it lists besides, and the
- * instructions of every app that is connected and every web app. What changes after this
- * arrives as app events on later turns; `instrument app list` is the ground truth.
+ * websites it lists besides, and that an app's guide is read before the app
+ * is first used. A guide is read on demand rather than inlined, as a skill is
+ * loaded: a workspace with dozens of apps would otherwise send every guide on
+ * every request. What changes after this arrives as app events on later
+ * turns; `instrument app list` is the ground truth.
  */
 export async function buildAppsContextText(): Promise<string> {
   const { apps: config } = getWorkspaceConfig();
@@ -78,24 +75,12 @@ export async function buildAppsContextText(): Promise<string> {
     .join(", ");
   const websites = catalog.filter(isWebsiteEntry).length;
 
-  const standing = await Promise.all(
-    apps
-      // A web app is worked on its site whether or not this computer has
-      // seen it signed in, so its guide counts either way.
-      .filter(
-        (app) =>
-          app.manifest.type === "web" ||
-          isConnected(connections[app.slug], app.manifestHash),
-      )
-      .map(appInstructionsText),
-  );
-
   const installed = await installedNotConnected(apps);
   const toSetUp = toSetUpText(await listServicesToSetUp());
 
   const lines = [
     rows.length > 0
-      ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}${googleListed ? `\n${GOOGLE_ACCOUNTS_HERE}` : ""}`
+      ? `Apps in this workspace, by the id the \`${APP_COMMAND.name}\` command names each by (\`${APP_COMMAND.name} list\` for the current standing):\n${rows.join("\n")}\n${READ_THE_GUIDE_FIRST}${webUnnamed ? `\n${WEB_ACCOUNT_NOT_NAMED}` : ""}${googleListed ? `\n${GOOGLE_ACCOUNTS_HERE}` : ""}`
       : `No apps are connected yet. An app is a service you reach with the \`${APP_COMMAND.name}\` command once it is set up with it.`,
     `The directory (\`${APP_COMMAND.name} catalog <words>\`) knows these services and how they are reached: ${known}.${websites > 0 ? ` It also lists ${websites} websites people sign in to, such as stores, banks, airlines and streaming services. When a request is about the user's own account on a site (their orders, bills, bookings, or history there), look the site up by name with \`${APP_COMMAND.name} catalog <name>\`: its row sets it up as an app worked in the browser.` : ""}${xSearchHint(apps)}`,
     ...(installed.length > 0
@@ -106,9 +91,7 @@ export async function buildAppsContextText(): Promise<string> {
     ...(toSetUp === undefined ? [] : [toSetUp]),
   ];
 
-  return [lines.join("\n"), ...standing.filter((text) => text !== undefined)]
-    .join("\n\n")
-    .trimEnd();
+  return lines.join("\n").trimEnd();
 }
 
 /**
@@ -251,21 +234,6 @@ function xSearchHint(apps: AppInfo[]): string {
   return entry === undefined
     ? ""
     : ` Searching X and reading its threads is ${APP_NAME}'s own, on the user's Grok plan: set up \`${entry.slug}\` from the directory, then \`${APP_COMMAND.name} tools ${entry.slug}\`.`;
-}
-
-/**
- * One connected app's instructions, its guide, inlined by the same rule as a
- * project's: the whole of them up to the budget, and past it what fits with
- * the command that prints the rest. Nothing for an app with no guide.
- */
-async function appInstructionsText(app: AppInfo): Promise<string | undefined> {
-  const instructions = instructionsInContext({
-    file: `\`${APP_COMMAND.name} guide ${app.slug}\``,
-    instructions: (await readAppGuide(app.slug)) ?? undefined,
-  });
-  return instructions === undefined
-    ? undefined
-    : `The instructions for "${app.name}" (${app.slug}), its guide:\n<app_instructions>\n${instructions}\n</app_instructions>`;
 }
 
 /**

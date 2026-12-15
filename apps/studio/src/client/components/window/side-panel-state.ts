@@ -1,3 +1,4 @@
+import { visitIdOf } from "./tab-history";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import {
   atom,
@@ -221,7 +222,8 @@ export function useSidePanel(group: string | undefined) {
   const sidesFit = useAtomValue(sidesFitAtomOf(sides));
   const side = layout?.sides[layout.focused];
   const up = side?.tabs.find((tab) => tab.id === side.up);
-  const upTarget = up?.kind === "page" ? browserTargetOf(up.id) : undefined;
+  const upTarget =
+    up?.kind === "page" ? browserTargetOf(visitIdOf(up)) : undefined;
   const extensionPanel = useExtensionSidePanelOf(upTarget);
   const isRoomy = hasRoom && sidesFit;
   const isGroupOpen =
@@ -320,7 +322,7 @@ export function useSidePanelUpkeep(group: string | undefined) {
   const layout = group === undefined ? undefined : windowTabs.layoutOf(group);
   const side = layout?.sides[layout.focused];
   const up = side?.tabs.find((tab) => tab.id === side.up);
-  const upId = up === undefined ? undefined : (up.stripKey ?? up.id);
+  const upId = up?.id;
   const isNew = up !== undefined && isNewChatTab(up);
   const where =
     up === undefined ? undefined : up.kind === "screen" ? up.href : up.url;

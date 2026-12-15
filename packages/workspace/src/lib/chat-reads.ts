@@ -2,6 +2,7 @@ import { errAsync, okAsync, ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type FoldedTick } from "../schemas/checklist-tick";
+import { type FoldedCardEdit } from "../schemas/message-card-edit";
 import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
@@ -9,7 +10,11 @@ import { TypedError } from "./errors";
 import { readWithin } from "./workspace-files";
 import { type ChatRead, writingChatRecords } from "./records/chat-records";
 import { type DeviceId } from "./records/device-id";
-import { type FoldedSession, type FoldedSettings } from "./records/fold";
+import {
+  type FoldedSession,
+  type FoldedSettings,
+  type SessionHistory,
+} from "./records/fold";
 import {
   asEarlierVersion,
   withEarlierVersions,
@@ -44,22 +49,18 @@ export namespace ChatReads {
   /**
    * The session's history as it is stored, with no blob read back: where a
    * reader finds what the session was last told (`last-told.ts`), and what a
-   * model request narrows to its window. `inherited: false` reads the
-   * session's own messages alone, without those a task carries on from its
-   * chat.
+   * model request narrows to its window. A task's tells what it carries on
+   * from its chat apart from its own (`SessionHistory`), so each reader says
+   * which it reads.
    */
   export function history({
     chatId,
-    inherited,
     sessionId,
   }: {
     chatId: ChatId;
-    inherited?: boolean;
     sessionId: StoreId.Session;
-  }): ResultAsync<SessionMessage.WithParts[], Failure> {
-    return read(chatId).map((chat) =>
-      historyView(chat, sessionId, { inherited }),
-    );
+  }): ResultAsync<SessionHistory, Failure> {
+    return read(chatId).map((chat) => historyView(chat, sessionId));
   }
 
   /**
@@ -384,6 +385,22 @@ export namespace ChatReads {
     });
   }
 
+  /** Each message card edited or reverted in the session's replies, as it stands. */
+  export function cardEdits({
+    chatId,
+    sessionId,
+  }: {
+    chatId: ChatId;
+    sessionId: StoreId.Session;
+  }): ResultAsync<FoldedCardEdit[], Failure> {
+    return read(chatId).andThen((chat) => {
+      const found = chat.chat.sessions.find(({ id }) => id === sessionId);
+      return found
+        ? okAsync(found.cardEdits ?? [])
+        : errAsync(missingSession(chatId, sessionId));
+    });
+  }
+
   /** The app version that began the session, from the header of its first log. */
   export function startedWithApp({
     chatId,
@@ -417,6 +434,28 @@ export namespace ChatReads {
         ? okAsync(sessionOf(found))
         : errAsync(missingSession(chatId, sessionId));
     });
+  }
+
+  /**
+   * The chat's own session, its marks with it, as {@link session} reads it;
+   * not found for a task's.
+   */
+  export function chatSession({
+    chatId,
+    sessionId,
+  }: {
+    chatId: ChatId;
+    sessionId: StoreId.Session;
+  }): ResultAsync<Session.Chat, Failure> {
+    return session({ chatId, sessionId }).andThen((found) =>
+      found.parentId === undefined
+        ? okAsync(found)
+        : errAsync(
+            new TypedError.NotFound(
+              `Session ${sessionId} of chat ${chatId} is a task's`,
+            ),
+          ),
+    );
   }
 }
 

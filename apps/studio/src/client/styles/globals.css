@@ -1781,8 +1781,9 @@ a.cursor-pointer {
   }
 }
 
-/* Each word of a message still streaming in; see `rehype-animate-words`, which
- * is what puts the attribute there and only while the text is still growing.
+/* Each word of a message still streaming in, and each link or struck-through
+ * run whole; see `rehype-animate-words`, which is what puts the attribute there
+ * and only while the text is still growing.
  *
  * Long and eased out rather than short and linear. Tokens arrive in bursts of
  * wildly varying size, and at a couple of hundred milliseconds each burst reads

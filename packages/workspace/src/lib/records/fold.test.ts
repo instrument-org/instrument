@@ -263,7 +263,7 @@ describe("foldChat", () => {
       ),
     ]);
 
-    expect(historyOf(chat, taskSession).map(({ id }) => id)).toEqual([
+    expect(historyOf(chat, taskSession).messages.map(({ id }) => id)).toEqual([
       messageId(1),
       messageId(2),
       messageId(3),

@@ -34,7 +34,6 @@ import {
   waitFor,
 } from "xstate";
 
-import { UNTITLED_CHAT_TITLE } from "../constants";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
 import { TypedError } from "../lib/errors";
@@ -239,14 +238,10 @@ describe("llmRequestLogic", () => {
         model,
       },
     );
-    await ChatWrites.saveSession(
-      {
-        createdAt: mockDate,
-        id: sessionId,
-        title: UNTITLED_CHAT_TITLE,
-      },
-      taskConfig,
-    );
+    await ChatWrites.startSession(taskConfig, {
+      createdAt: mockDate,
+      id: sessionId,
+    });
 
     // Aborted the way the agent machine aborts a request it waits for, with
     // why: its one stop here.
@@ -1895,10 +1890,10 @@ describe("llmRequestLogic", () => {
           model: createMockAIGatewayModel(),
         },
       );
-      await ChatWrites.saveSession(
-        { createdAt: mockDate, id: sessionId, title: UNTITLED_CHAT_TITLE },
-        chatId,
-      );
+      await ChatWrites.startSession(chatId, {
+        createdAt: mockDate,
+        id: sessionId,
+      });
       const messageId = StoreId.newMessageId();
       await ChatWrites.saveMessage(
         {

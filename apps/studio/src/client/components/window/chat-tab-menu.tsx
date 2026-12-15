@@ -95,7 +95,6 @@ export function DraftTabItems({
             update: ({ projectId: _was, ...current }) => ({
               ...current,
               ...(id === null ? {} : { projectId: id }),
-              projectSource: "chosen",
             }),
           });
         },

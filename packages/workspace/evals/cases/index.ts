@@ -9,6 +9,7 @@ import { APP_OWN_FOLDERS_EVALS } from "./app-own-folders";
 import { APP_IMPORT_FILE_EVALS } from "./app-import-file";
 import { APP_OTHER_COMPUTER_EVALS } from "./app-other-computer";
 import { APP_GUIDANCE_EVALS } from "./app-guidance";
+import { APP_GUIDE_BEFORE_USE_EVALS } from "./app-guide-before-use";
 import { APP_ACCOUNT_NAMING_EVALS } from "./app-account-naming";
 import { APP_ACCOUNT_PICK_EVALS } from "./app-account-pick";
 import { APP_GUIDE_MEMORY_EVALS } from "./app-guide-memory";
@@ -36,6 +37,7 @@ import { BROWSER_DATA_EVALS } from "./browser-data";
 import { BROWSER_DROPDOWN_EVALS } from "./browser-dropdowns";
 import { BROWSER_IN_PLACE_EVALS } from "./browser-in-place";
 import { BROWSER_PAGED_ORDERS_EVALS } from "./browser-paged-orders";
+import { BROWSER_PLAYLIST_BUILD_EVALS } from "./browser-playlist-build";
 import { BROWSER_SELECTION_EVALS } from "./browser-selection";
 import { BROWSER_TYPING_EVALS } from "./browser-typing";
 import { VIEWPORT_WIDTH_EVALS } from "./viewport-width";
@@ -128,6 +130,7 @@ export const EVALS = [
   ...APP_IMPORT_FILE_EVALS,
   ...APP_OTHER_COMPUTER_EVALS,
   ...APP_GUIDANCE_EVALS,
+  ...APP_GUIDE_BEFORE_USE_EVALS,
   ...APP_GUIDE_MEMORY_EVALS,
   ...APP_ACCOUNT_NAMING_EVALS,
   ...APP_ACCOUNT_PICK_EVALS,
@@ -156,6 +159,7 @@ export const EVALS = [
   ...BROWSER_DROPDOWN_EVALS,
   ...BROWSER_IN_PLACE_EVALS,
   ...BROWSER_PAGED_ORDERS_EVALS,
+  ...BROWSER_PLAYLIST_BUILD_EVALS,
   ...BROWSER_SELECTION_EVALS,
   ...BROWSER_TYPING_EVALS,
   ...VIEWPORT_WIDTH_EVALS,

@@ -1,6 +1,9 @@
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { windowApi } from "@/client/lib/window-api";
+import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
+import { expandHomePath } from "@instrument-org/shared";
 
-import { isInside, segmentsOf } from "./host-path";
+import { isInside, joinHostPath, segmentsOf } from "./host-path";
 import { shownAddress } from "./omnibar-match";
 import { type ComputerTab, matchScreen } from "./window-href";
 
@@ -16,6 +19,38 @@ export function computerTabOf(href: string): ComputerTab | undefined {
   }
   const { kind: _computer, ...tab } = screen;
   return tab;
+}
+
+/**
+ * Where a Files address stands: a folder, by its path on the computer, or
+ * one of the places that stand where a root folder does and are no folder,
+ * the recents (`RECENTS_ROOT`) and the computer above every disk
+ * (`COMPUTER_ROOT`).
+ */
+export type FilesLocation =
+  | { kind: "computer" }
+  | { kind: "folder"; path: string }
+  | { kind: "recents" };
+
+/**
+ * Where a Files address's root and prefix stand. A root written `~` or under
+ * it (`~/Documents`), the way the home folder's addresses are written and
+ * tabs and history keep them, is spelled out below the home folder.
+ */
+export function filesLocationOf(
+  { path, root }: Pick<ComputerTab, "path" | "root">,
+  home: string | undefined = windowApi()?.homeDir,
+): FilesLocation {
+  if (root === RECENTS_ROOT) {
+    return { kind: "recents" };
+  }
+  if (root === COMPUTER_ROOT) {
+    return { kind: "computer" };
+  }
+  return {
+    kind: "folder",
+    path: joinHostPath(expandHomePath(root, home), path),
+  };
 }
 
 /**

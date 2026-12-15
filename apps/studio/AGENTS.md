@@ -97,7 +97,7 @@ Render through the helpers rather than `render` directly. Each carries the docbl
 
 Confirm an assertion fails against the unfixed code before keeping it. A DOM test passes for reasons unrelated to what it claims to cover far more easily than a node test does.
 
-Browser tests need `pnpm exec playwright install chromium` once, then `pnpm test:browser`; a failure leaves a Playwright trace under `.vitest/traces/`.
+Browser tests need `pnpm exec playwright install chromium` once, then `pnpm test:browser`; on CI a failure also leaves a Playwright trace under `.vitest/traces/`.
 
 After changing how tabs open, move, close or come back, run the two sequence checks: `tab-sequences.test.ts` (its docblock says how) plays thousands of random sequences through the tab model, and `pnpm --filter @instrument-org/studio tabs:drive` plays them through a running app's menus, catching what the model cannot see between it and the screen. A finding prints the command that replays it.
 

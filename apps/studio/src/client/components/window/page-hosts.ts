@@ -35,7 +35,11 @@ export interface PageHost {
   tabId?: string;
 }
 
-/** Every place a page is drawn besides the tab up, by the group whose page it draws. In memory only, with the elements. */
+/**
+ * Every place a page is drawn besides the tab up, by the group whose page it
+ * draws, or for a page drawn inside a surface by the surface's member
+ * (`drawnPageMember`). In memory only, with the elements.
+ */
 export const pageHostsAtom = atom<Readonly<Record<string, PageHost>>>({});
 
 /**

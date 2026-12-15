@@ -8,7 +8,6 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type AnyActorRef, createActor, setup, waitFor } from "xstate";
 
-import { UNTITLED_CHAT_TITLE } from "../../constants";
 import { ChatWrites } from "../../lib/chat-writes";
 import {
   applyFeedEvent,
@@ -94,10 +93,10 @@ async function replyFollowedByAReader() {
     aiSDKModel,
     model,
   });
-  await ChatWrites.saveSession(
-    { createdAt: new Date(), id: sessionId, title: UNTITLED_CHAT_TITLE },
-    chatId,
-  );
+  await ChatWrites.startSession(chatId, {
+    createdAt: new Date(),
+    id: sessionId,
+  });
 
   const reading = new AbortController();
   const events = await call(

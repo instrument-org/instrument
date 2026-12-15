@@ -10,10 +10,31 @@ import {
   chatGPTAccountDefaultModel,
   fetchModelResultsForProviders,
 } from "@instrument-org/ai-gateway";
-import { OUR_MODELS } from "@instrument-org/shared";
+import { OUR_MODELS, OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
+import { isSignInAccountType } from "@/shared/notices";
+import { modelWords } from "@instrument-org/workspace/electron";
 
+import { recordPersonAction } from "./actions";
 import { captureFor } from "./capture-server-exception";
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
+
+/**
+ * Makes a model the default, as the app chooses one on its own (a sign-in,
+ * a sign-out, a key added): the action log keeps it as the app's change, and
+ * only a choice that changed the default.
+ */
+function setDefaultModelAsApp(modelURI: AIGatewayModelURI.Type) {
+  if (getDefaultModelURI() === modelURI) {
+    return;
+  }
+  setDefaultModelURI(modelURI);
+  recordPersonAction({
+    by: "app",
+    kind: "setting",
+    name: "Default model",
+    value: modelWords(modelURI),
+  });
+}
 
 /**
  * Signing in with ChatGPT is asked for to use the plan, so it makes the plan's
@@ -43,7 +64,7 @@ export async function setChatGPTAccountDefaultModel({
   if (!chosen) {
     return undefined;
   }
-  setDefaultModelURI(chosen.uri);
+  setDefaultModelAsApp(chosen.uri);
   return chosen.name.trim();
 }
 
@@ -74,7 +95,7 @@ export async function setClaudeAccountDefaultModel({
   if (!chosen) {
     return undefined;
   }
-  setDefaultModelURI(chosen.uri);
+  setDefaultModelAsApp(chosen.uri);
   return chosen.name.trim();
 }
 
@@ -105,7 +126,7 @@ export async function setGrokAccountDefaultModel({
   if (!chosen) {
     return undefined;
   }
-  setDefaultModelURI(chosen.uri);
+  setDefaultModelAsApp(chosen.uri);
   return chosen.name.trim();
 }
 
@@ -141,26 +162,38 @@ export async function setDefaultModel({
   }
 
   if (selectedModel) {
-    setDefaultModelURI(selectedModel.uri);
+    setDefaultModelAsApp(selectedModel.uri);
   }
 }
 
 /**
- * The default new chats use: the one chosen, unless the connection it was
- * chosen through is turned off, when it is the model `setDefaultModel` would
- * pick from what is still on. The choice itself is kept, so turning the
- * connection back on brings it back.
+ * The default new chats use: the one chosen, unless nothing here can reach
+ * it, when it is the model `setDefaultModel` would pick from what is on.
+ * Nothing reaches it when its connection is turned off, or, for a saved key,
+ * when no connection that is on is it or of its kind (the key removed), since a model never
+ * crosses provider kinds (`routeModel`). The choice itself is kept, so turning
+ * the connection back on, or adding a key of its kind, brings it back.
  */
 export async function effectiveDefaultModelURI(): Promise<
   AIGatewayModelURI.Type | undefined
 > {
   const chosen = getDefaultModelURI();
   const parsed = chosen && AIGatewayModelURI.parse(chosen);
-  if (
-    !parsed ||
-    !parsed.ok ||
-    !getDisabledProviderConfigIds().has(parsed.value.params.providerConfigId)
-  ) {
+  if (!parsed || !parsed.ok) {
+    return chosen;
+  }
+  const { provider, providerConfigId } = parsed.value.params;
+  // An account or our own provider leaves for its own sign-in to bring back,
+  // which its notice asks for; only a key is gone for good when removed.
+  const isKey =
+    provider !== OUR_PROVIDER_CONFIG.type && !isSignInAccountType(provider);
+  const reachable =
+    !getDisabledProviderConfigIds().has(providerConfigId) &&
+    (!isKey ||
+      getAIProviderConfigs().some(
+        (config) => config.id === providerConfigId || config.type === provider,
+      ));
+  if (reachable) {
     return chosen;
   }
   return pickDefaultModel(await listModels())?.uri;

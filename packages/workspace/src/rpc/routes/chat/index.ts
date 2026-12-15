@@ -7,7 +7,7 @@ import { getChatInfo } from "../../../lib/chat-info";
 import { RECORDS_READ_PROMPTLY_MS } from "../../../lib/chat-reads";
 import { TypedError } from "../../../lib/errors";
 import { readWithin } from "../../../lib/workspace-files";
-import { getChatState } from "../../../lib/chat-record";
+import { getChatState, rateReply } from "../../../lib/chat-record";
 import { chatDir } from "../../../lib/record-folders";
 import {
   getUsageSummary,
@@ -16,7 +16,10 @@ import {
 import { StoreId } from "../../../schemas/store-id";
 import { ChatInfoSchema } from "../../../schemas/chat-info";
 import { ChatIdSchema } from "../../../schemas/chat-id";
-import { StoredChatStateSchema } from "../../../schemas/chat-state";
+import {
+  ReplyRatingSchema,
+  StoredChatStateSchema,
+} from "../../../schemas/chat-state";
 import { base, toORPCError } from "../../base";
 import { liveRead } from "../../live-read";
 import { liveChatActivity } from "./activity";
@@ -34,6 +37,20 @@ const state = base
   .input(z.object({ id: ChatIdSchema }))
   .output(StoredChatStateSchema)
   .handler(({ input }) => getChatState(chatDir(input.id)));
+
+/** The person sent feedback rating one reply: kept so its rate button shows the answer. */
+const rateReplyRoute = base
+  .input(
+    z.object({
+      id: ChatIdSchema,
+      messageId: StoreId.MessageSchema,
+      rating: ReplyRatingSchema,
+    }),
+  )
+  .output(z.void())
+  .handler(async ({ input }) => {
+    await rateReply(chatDir(input.id), input.messageId, input.rating);
+  });
 
 const info = base
   .input(z.object({ id: ChatIdSchema }))
@@ -58,6 +75,21 @@ const info = base
   });
 
 const live = {
+  /** The replies rated from this device, again on every write to its state. */
+  ratedReplies: base
+    .input(z.object({ id: ChatIdSchema }))
+    .output(eventIterator(StoredChatStateSchema.shape.ratedReplies))
+    .handler(async function* ({ input, signal }) {
+      yield* liveRead({
+        changes: [
+          recordChanges(signal, {
+            keep: (change) => change.id === input.id && change.kind === "state",
+            live: false,
+          }),
+        ],
+        read: async () => (await getChatState(chatDir(input.id))).ratedReplies,
+      });
+    }),
   info: base
     .input(z.object({ id: ChatIdSchema }))
     .output(eventIterator(ChatInfoSchema))
@@ -123,6 +155,7 @@ export const chatRoutes = {
   files: chatFiles,
   info,
   markdown: chatMarkdown,
+  rateReply: rateReplyRoute,
   live: {
     ...live,
     activity: liveChatActivity,

@@ -30,13 +30,7 @@ import { isToolPart } from "../is-tool-part";
 import { closeAgentBrowserSessionsForSessions } from "../agent-browser-cleanup";
 import { processStopsSettled } from "../background-processes";
 import { getWorkspaceConfig } from "../workspace-config";
-import {
-  isWorking,
-  latestStep,
-  leftRunning,
-  ownMessages,
-  turnStartedAt,
-} from "./activity";
+import { isWorking, latestStep, leftRunning, ownMessages } from "./activity";
 import { appWakeNote } from "../chat-app-changes";
 import { listChatIds } from "./chat-records";
 import {
@@ -50,11 +44,12 @@ import { stepInFlight } from "./in-flight";
 import { cutForNote, lastAssistantText } from "./latest-session";
 import { appClosedLine, endedWithoutWords } from "./task-status";
 import { trajectorySince } from "./steps";
+import { type CallWaitMs, lastProgressAt, stallWatch } from "./stall";
 import { replacesPendingEvent } from "./wake-event";
 import { enqueueWake, holdWake, saveNote, type WakePart } from "./wake-queue";
 import { WAKE_SUMMARY_MAX_LENGTH } from "./wake-summary";
 import { type ChatId } from "../../schemas/chat-id";
-import { awakeMs, sleepsBetween } from "../awake-clock";
+import { sleepsBetween } from "../awake-clock";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -65,20 +60,14 @@ type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
  */
 const WAKE_DEBOUNCE_MS = 1500;
 
-/**
- * How long a task works before the chat is told it is still at it,
- * and then again after as long again. Long enough that ordinary tasks never
- * trip it; short enough that one lost in a website is caught before it has
- * spent a quarter of an hour.
- */
-const OVERDUE_AFTER_MS = ms("4 minutes");
-const OVERDUE_CHECK_MS = ms("30 seconds");
+/** How often working tasks are checked for a stall. */
+const STALL_CHECK_MS = ms("30 seconds");
 
-/** How many of a turn's steps an overdue note carries, latest last. */
-const OVERDUE_STEPS = 6;
+/** How many of a turn's steps a stall note carries, latest last. */
+const STALL_STEPS = 6;
 
-/** When each task was last reported overdue, by its session, so the note comes once per stretch. */
-const overdueReportedAt = new Map<StoreId.Session, number>();
+/** Which stalls have woken their chat, so the same stall wakes it less often each time. */
+const stalls = stallWatch();
 
 /**
  * Wakes a chat about one of its tasks with an event composed elsewhere,
@@ -102,7 +91,10 @@ export function wakeChatWithTaskEvent(
  * session, which starts a turn there if it is idle and queues behind the
  * current one if it is not, the same as anything the user types.
  */
-export function startChatWake(workspaceRef: WorkspaceActorRef): void {
+export function startChatWake(
+  workspaceRef: WorkspaceActorRef,
+  { callWaitMs }: { callWaitMs?: CallWaitMs } = {},
+): void {
   // One at a time, in the order the turns ended. A task's end holds its
   // chat's wake as on its way from the moment it is heard, so the chat never
   // reads as settled while what the task said is being read for the note.
@@ -129,14 +121,14 @@ export function startChatWake(workspaceRef: WorkspaceActorRef): void {
         getWorkspaceConfig().captureException(error);
       });
   });
-  // The clock on every child: a task that has worked past the mark wakes its
-  // chat with where it is, so a task lost in the weeds is found by
-  // the agent rather than by the person.
+  // A task that stops making progress wakes its chat with where it is, so
+  // a hung model call or a task lost in the weeds is found by the agent
+  // rather than by the person. One still calling tools never does.
   const timer = setInterval(() => {
-    checkOverdue(workspaceRef).catch((error: unknown) => {
+    checkStalls(workspaceRef, callWaitMs).catch((error: unknown) => {
       getWorkspaceConfig().captureException(error);
     });
-  }, OVERDUE_CHECK_MS);
+  }, STALL_CHECK_MS);
   timer.unref();
 }
 
@@ -404,7 +396,10 @@ async function interruptedEvent(task: ChatTask): Promise<TaskEvent> {
   };
 }
 
-async function checkOverdue(workspaceRef: WorkspaceActorRef) {
+async function checkStalls(
+  workspaceRef: WorkspaceActorRef,
+  callWaitMs: CallWaitMs | undefined,
+) {
   const now = Date.now();
   // Only a chat's task reports in, and only one at work is read.
   const working = (
@@ -416,35 +411,37 @@ async function checkOverdue(workspaceRef: WorkspaceActorRef) {
         .map((chatId) => listChildTasks(chatId, (id) => isWorking(chatId, id))),
     )
   ).flat();
-  const workingIds = new Set(working.map((task) => task.id));
-  for (const id of overdueReportedAt.keys()) {
-    if (!workingIds.has(id)) {
-      overdueReportedAt.delete(id);
-    }
-  }
+  stalls.keepOnly(new Set(working.map((task) => task.id)));
   for (const task of working) {
     const { chatId } = task;
     const ref = { sessionId: task.id, chatId };
-    const reportedAt = overdueReportedAt.get(task.id);
-    const turnStart = await turnStartedAt(ref);
-    const startedAt = reportedAt ?? turnStart?.getTime();
-    if (startedAt === undefined || awakeMs(startedAt, now) < OVERDUE_AFTER_MS) {
+    const messages = await ownMessages(ref);
+    const progressAt = lastProgressAt(
+      messages,
+      now,
+      callWaitMs && ((part) => callWaitMs(part, chatId)),
+    );
+    const due =
+      progressAt === undefined
+        ? undefined
+        : stalls.check(task.id, progressAt, now);
+    if (!due) {
       continue;
     }
-    overdueReportedAt.set(task.id, now);
-    const event = await stillWorkingEvent({
+    const event = await stalledEvent({
       ...ref,
       handle: task.handle,
       title: task.title,
-      turnStart,
+      turnStart: messages.findLast((message) => message.role === "user")
+        ?.metadata.createdAt,
     });
     // The note took several reads to compose; a task that finished meanwhile
     // has already woken the chat with its finish.
     if (!isWorking(chatId, task.id)) {
       continue;
     }
-    // Since the last note about it, so a sleep is named once.
-    const slept = sleepsBetween(startedAt, now);
+    // Since the stall began or was last reported, so a sleep is named once.
+    const slept = sleepsBetween(due.since, now);
     schedule(
       chatId,
       slept.length > 0 ? { ...event, slept } : event,
@@ -782,12 +779,11 @@ export async function chatSpellingOfUrl(
 }
 
 /**
- * Where a working task stands: how long and how much so far, where it has
- * gone this turn, what it has written, and what the step running now is
- * doing. What tells a task doing deep work apart from one that is lost, which
- * its latest step alone does not.
+ * Where a stalled task stands: how long and how much so far, where it has
+ * gone this turn, and what the step running now is doing and for how long,
+ * which says what stalled.
  */
-async function stillWorkingEvent({
+async function stalledEvent({
   handle,
   sessionId,
   chatId,
@@ -809,7 +805,7 @@ async function stillWorkingEvent({
     handle,
     inFlight: await stepInFlight(ref),
     status: "overdue",
-    steps: trajectory.slice(-OVERDUE_STEPS),
+    steps: trajectory.slice(-STALL_STEPS),
     sessionId,
     summary: await latestStep(ref),
     title,

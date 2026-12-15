@@ -10,7 +10,7 @@ import { StoreId } from "../schemas/store-id";
 import { BrowserTargetIdSchema } from "../types";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { chatDir } from "./record-folders";
-import { getChatState, setChatState } from "./chat-record";
+import { getChatState, rateReply, setChatState } from "./chat-record";
 import { newDeviceId } from "./records/device-id";
 import { getWorkspaceConfig } from "./workspace-config";
 
@@ -60,6 +60,7 @@ describe("this device's state", () => {
     await expect(getChatState(chatDir(chatId))).resolves.toEqual({
       closedTabs: [],
       openedTabs: [],
+      ratedReplies: {},
     });
   });
 
@@ -94,6 +95,7 @@ describe("this device's state", () => {
     expect(await getChatState(chatDir(chatId))).toEqual({
       openedTabs: [tabB, tabD],
       closedTabs: [],
+      ratedReplies: {},
     });
     expect(await readJson(statePath(other))).toEqual({
       ...theirs,
@@ -107,6 +109,17 @@ describe("this device's state", () => {
     expect(await getChatState(chatDir(chatId))).toEqual({
       closedTabs: [],
       openedTabs: [],
+      ratedReplies: {},
+    });
+  });
+
+  it("keeps a reply's rating under its last message, and a changed answer over the first", async () => {
+    const reply = StoreId.newMessageId();
+    await rateReply(chatDir(chatId), reply, "bad");
+    await rateReply(chatDir(chatId), reply, "good");
+
+    expect(await readJson(statePath())).toEqual({
+      ratedReplies: { [reply]: "good" },
     });
   });
 

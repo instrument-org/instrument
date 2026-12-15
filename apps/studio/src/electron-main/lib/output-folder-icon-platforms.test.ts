@@ -159,6 +159,21 @@ it("supports KDE without GIO installed", async () => {
   ]);
 });
 
+it("supports KDE where GIO cannot set metadata", async () => {
+  execute
+    .mockResolvedValueOnce({ stderr: "", stdout: "attributes:\n" })
+    .mockRejectedValueOnce(
+      Object.assign(new Error("Command failed: gio set"), {
+        stderr: "gio: Setting attribute metadata::custom-icon not supported\n",
+      }),
+    );
+  await applyLinuxFolderIcon(folder);
+  expect(await fs.readdir(folder)).toEqual([
+    ".directory",
+    ".instrument-folder.svg",
+  ]);
+});
+
 it("does not rewrite GIO metadata that already points to the app's icon", async () => {
   await applyLinuxFolderIcon(folder);
   execute.mockClear().mockResolvedValue({

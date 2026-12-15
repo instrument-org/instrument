@@ -18,6 +18,7 @@ import { undoMemoryChanges } from "../../lib/memory/undo-memory-changes";
 import { changesTo } from "../../lib/live-changes";
 import { base } from "../base";
 import { liveRead } from "../live-read";
+import { recordAction } from "../../lib/actions/log";
 
 const MemoryFolderSchema = z.object({
   /** Where the files are, for a viewer that opens the folder. */
@@ -72,7 +73,17 @@ const forgetMemoryRoute = base
   .input(z.object({ names: z.array(z.string()).min(1) }))
   .output(z.object({ putBack: ForgottenMemorySchema.array().nullable() }))
   .handler(async ({ input }) => {
-    const forgotten = await forgetMemories(memoryDir(), input.names);
+    // Each recorded as it goes, so one the Trash refused leaves the rest.
+    const forgotten = await forgetMemories(memoryDir(), input.names, {
+      onForgotten: (name) => {
+        recordAction({
+          did: "forgotten",
+          kind: "change",
+          name,
+          thing: "memory",
+        });
+      },
+    });
     const putBack = forgotten.flatMap(({ at, chat, name, putBack: id }) =>
       id === null ? [] : [{ at, ...(chat ? { chat } : {}), name, putBack: id }],
     );
@@ -88,7 +99,16 @@ const forgetMemoryRoute = base
 const putBackMemoriesRoute = base
   .input(z.object({ memories: ForgottenMemorySchema.array().min(1) }))
   .handler(async ({ input }) => {
-    await putBackMemories(memoryDir(), input.memories);
+    await putBackMemories(memoryDir(), input.memories, {
+      onPutBack: (name) => {
+        recordAction({
+          did: "put back",
+          kind: "change",
+          name,
+          thing: "memory",
+        });
+      },
+    });
   });
 
 /**
@@ -114,7 +134,17 @@ const undoMemoryChangesRoute = base
   )
   .output(z.object({ skipped: z.number(), undone: z.number() }))
   .handler(async ({ input }) => {
-    const outcome = await undoMemoryChanges(input.changes);
+    const { undoneNames, ...outcome } = await undoMemoryChanges(input.changes);
+    // Recorded before the card is marked, which can fail with the memories
+    // already back.
+    if (undoneNames.length > 0) {
+      recordAction({
+        did: "undone",
+        kind: "change",
+        name: undoneNames.join(", "),
+        thing: "memory",
+      });
+    }
     if (input.card) {
       await markCardUndone(input.card, outcome, { cardOf: "memory" });
     }

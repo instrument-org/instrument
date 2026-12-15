@@ -4,6 +4,7 @@ import { tabStanding } from "../../src/lib/capabilities/window";
 import { askWindow } from "../../src/lib/chat/window-tab";
 import { ChatIdSchema } from "../../src/schemas/chat-id";
 import { StoreId } from "../../src/schemas/store-id";
+import { type SharedChrome } from "./shared-chrome";
 import { createStandInWindow } from "./stand-in-window";
 
 const chatId = ChatIdSchema.parse("2026-11-17-stand-in");
@@ -69,4 +70,44 @@ it("brings the page on a handed-over file up beside the chat, as one tab", async
       "shown": true,
     }
   `);
+});
+
+// The app reads a page a chat's agent opened with no tab as one of its tabs
+// (`readInMain`), so a task's page in no tab reads for the chat, and only
+// for the chat whose agent opened it.
+it("reads a page of the chat's with no tab, and refuses another chat's", async () => {
+  const read: string[] = [];
+  const chrome = {
+    browser: (base) => base,
+    close: () => undefined,
+    cookieDomains: () => Promise.resolve([]),
+    ensure: () => Promise.resolve(),
+    evaluate: (id) => {
+      read.push(id);
+      return Promise.resolve({ fields: [], text: "Account settings" });
+    },
+    has: () => true,
+    navigate: () => Promise.resolve(),
+    pages: () => [],
+    remove: () => Promise.resolve(),
+  } satisfies SharedChrome;
+  const window = createStandInWindow(chrome);
+  await window.lay(undefined);
+  stop = window.listen();
+  const tabId = StoreId.newTabId();
+  window.tablessPages.keep({ chatId, tabId, url: "https://example.com/" });
+  const own = await askWindow({
+    action: { kind: "read", tabId },
+    askedBy: chatId,
+    group: chatId,
+  });
+  expect(own?.text).toBe("Account settings");
+  const other = ChatIdSchema.parse("2026-11-17-other");
+  const theirs = await askWindow({
+    action: { kind: "read", tabId },
+    askedBy: other,
+    group: other,
+  });
+  expect(theirs?.error).toBe(`no tab ${tabId} is open.`);
+  expect(read).toEqual([tabId]);
 });

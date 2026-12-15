@@ -1,3 +1,4 @@
+import { visitIdOf } from "@/client/components/window/tab-history";
 import { openLogin } from "@/client/atoms/login-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { resetStudioModals } from "@/client/atoms/studio-modal";
@@ -11,6 +12,7 @@ import { sidebarRowOrderAtom } from "@/client/components/window/held-chord-hints
 import { windowTabGroupsAtom } from "@/client/components/window/open-groups";
 import {
   groupLayoutOf,
+  tabNamed,
   type WindowTabs,
 } from "@/client/components/window/tab-model";
 import {
@@ -21,14 +23,17 @@ import {
   windowTabsAtom,
 } from "@/client/components/window/window-tabs";
 import { getGuest } from "@/client/lib/browser-pool";
-import { hostGroupOf } from "@/shared/kept-state";
+import { isDrawnInTab } from "@/shared/kept-state";
 import { callsInFlight } from "@/client/lib/calls-in-flight";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { freshTabId } from "@/client/lib/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { APP_FLAVOR } from "@instrument-org/shared";
 import { openAccountStop } from "@/client/atoms/account-stop-modal";
-import { browserTargetOf } from "@instrument-org/workspace/client";
+import {
+  browserTargetOf,
+  parseBrowserTargetId,
+} from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 
 declare global {
@@ -239,7 +244,7 @@ export function initStudioDrive() {
     }
     for (const tab of layout?.sides.flatMap((side) => side.tabs) ?? []) {
       if (tab.kind === "page" && up.includes(tab.id)) {
-        const stage = getGuest(browserTargetOf(tab.id))?.loadStage();
+        const stage = getGuest(browserTargetOf(visitIdOf(tab)))?.loadStage();
         // A page still fetching after it can be read is left to itself.
         if (stage === "waiting" || stage === "committed") {
           doing.push(`a page loading (${tab.url ?? tab.openedUrl ?? ""})`);
@@ -386,14 +391,16 @@ export function initStudioDrive() {
       MODAL_OPENERS[name]();
     },
     pageOf: (tabId) => {
-      const hosted = store
-        .get(windowTabsAtom)
-        .tabs.find(
-          (tab) => tab.group === hostGroupOf(tabId) && tab.kind === "page",
-        );
-      return (
-        getGuest(browserTargetOf(hosted?.id ?? tabId))?.webContentsId ?? null
-      );
+      const { tabs } = store.get(windowTabsAtom);
+      const page =
+        tabs.find((tab) => isDrawnInTab(tab, tabId) && tab.kind === "page") ??
+        tabNamed(tabs, tabId);
+      // A page no tab shows is named by its own id.
+      const target =
+        page?.kind === "page"
+          ? browserTargetOf(visitIdOf(page))
+          : parseBrowserTargetId(tabId);
+      return (target && getGuest(target)?.webContentsId) ?? null;
     },
     openPage: (url) => {
       windowOpenPage?.(url);

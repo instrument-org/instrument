@@ -152,19 +152,6 @@
         margin: 0 auto;
         padding: 0 16px 32px;
       }
-      /* A pane beside a chat is often zoomed out, which makes a wide, tall
-         page: the page grows with it while a step still fits on screen. */
-      @media (min-width: 1000px) and (min-height: 700px) {
-        main {
-          zoom: 1.25;
-        }
-      }
-      @media (min-width: 1300px) and (min-height: 950px) {
-        main {
-          zoom: 1.5;
-        }
-      }
-
       /* Top bar */
       .bar {
         position: sticky;
@@ -2020,16 +2007,13 @@
               ) {
                 hold(null);
                 const r = el.getBoundingClientRect();
-                const zoom = r.width / el.offsetWidth || 1;
                 ghost = el.cloneNode(true);
                 ghost.removeAttribute("id");
                 ghost.classList.add("ghost");
                 ghost.setAttribute("aria-hidden", "true");
-                ghost.style.zoom = zoom;
                 ghost.style.width = el.offsetWidth + "px";
-                ghost.dataset.dx = (fromPt.x - r.left) / zoom;
-                ghost.dataset.dy = (fromPt.y - r.top) / zoom;
-                ghost.dataset.zoom = zoom;
+                ghost.dataset.dx = fromPt.x - r.left;
+                ghost.dataset.dy = fromPt.y - r.top;
                 document.body.append(ghost);
                 gap = document.createElement("div");
                 gap.className = "gap";
@@ -2041,9 +2025,8 @@
                 say(`Moving “${cardInfo(el).title}”.`);
               }
               if (!ghost) return;
-              const z = Number(ghost.dataset.zoom);
-              ghost.style.left = ev.clientX / z - ghost.dataset.dx + "px";
-              ghost.style.top = ev.clientY / z - ghost.dataset.dy + "px";
+              ghost.style.left = ev.clientX - ghost.dataset.dx + "px";
+              ghost.style.top = ev.clientY - ghost.dataset.dy + "px";
               const over = columnAt(ev.clientX, ev.clientY);
               $$(".col", board).forEach((c) =>
                 c.classList.toggle("over", c === over && c !== origin),

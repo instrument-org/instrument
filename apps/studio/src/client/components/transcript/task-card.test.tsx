@@ -198,6 +198,37 @@ describe("TaskCardRow arrivals", () => {
     expect(arrivals().name).toBe(true);
   });
 
+  it("never counts back as its call starts running and its task arrives", () => {
+    const secondsAgo = (seconds: number) =>
+      new Date(NOW.getTime() - seconds * 1000);
+    const task = single(true);
+    const arrived: ChildTask = {
+      ...task,
+      slices: task.slices.map((slice) => ({ ...slice, startedAt: NOW })),
+    };
+    const at = (startedAt: Date, withTask?: ChildTask) => (
+      <TranscriptRecordsContext
+        value={transcriptRecords({ tasks: withTask ? [withTask] : [] })}
+      >
+        <TaskCardRow {...(withTask && { sessionId })} startedAt={startedAt} />
+      </TranscriptRecordsContext>
+    );
+    const { rerender } = renderWithProviders(at(secondsAgo(5)));
+    const writing = document.body.textContent;
+    rerender(at(secondsAgo(1)));
+    const running = document.body.textContent;
+    rerender(at(secondsAgo(1), arrived));
+    expect({
+      arrived: document.body.textContent?.endsWith(" · 5s"),
+      running,
+      writing,
+    }).toStrictEqual({
+      arrived: true,
+      running: "StartingTask · 5s",
+      writing: "StartingTask · 5s",
+    });
+  });
+
   it("keeps a name the starting card already showed still as the task arrives", () => {
     const { rerender } = renderWithProviders(
       row(undefined, { name: "Pricing" }),

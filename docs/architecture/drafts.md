@@ -79,7 +79,7 @@ A launch applies the same rule to every draft still `sending` or `sent` (`settle
 
 Stop on a chat asks to take back the messages no turn has answered (`takeBackUnanswered`, `lib/chat/take-back.ts`): the one that started the turn, while nothing answered it, and those queued behind it, but not one the agent already read mid-turn. Undo send on a queued message takes that one back before the agent reads it (`takeBackQueued`): the session drops it from its queue, or refuses once the agent has begun writing it into its turn, and the window then says it was already sent. A message is retracted only when it names its draft, and the window is answered with the drafts' ids, oldest first; each draft, folder and all, is then the person's again:
 
-- A later message is released into its chat as a reply (`takeBackReplyAtom`). Its asks move back to the chat. The first goes back into the chat's box when the box is empty, and otherwise waits beside it. Others of words alone join it in the box, a paragraph each, and their drafts go; the rest wait beside the box.
+- A later message is released into its chat as a reply (`takeBackReplyAtom`). Its asks move back to the chat. The first goes back into the chat's box when the box is empty, and otherwise waits beside it. Others of words alone join it in the box, one message per line, and their drafts go; the rest wait beside the box.
 - A chat's first message, coming back alone in a tab with an empty box and no reply waiting, is released as a new chat's draft: the tab goes to `/chats?draft=<id>`, replacing the chat's address, and the chat, left with nothing, goes to the trash as Delete sends it (`trashChat`, `chat-actions.tsx`).
 
 ### A reply another device asks this one to send

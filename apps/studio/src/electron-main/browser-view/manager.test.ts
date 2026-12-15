@@ -46,6 +46,11 @@ vi.mock("./log", () => ({
   log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
 }));
 vi.mock("./guest-session", () => ({ configureGuestSession: vi.fn() }));
+// Reads the system's version, which a test's process has no call for.
+vi.mock(import("../lib/user-agent"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  applyPageIdentity: vi.fn(),
+}));
 vi.mock("./session-cookies", () => ({ forgetSessionCookies: vi.fn() }));
 vi.mock(import("../lib/load-note"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -154,6 +159,7 @@ describe("getBrowserViewManager", () => {
         index = 0,
         live = false,
         sessionStorage = [],
+        withDebugger = false,
       }: {
         entries?: { title: string; url: string }[];
         index?: number;
@@ -161,6 +167,9 @@ describe("getBrowserViewManager", () => {
         live?: boolean;
         // What the page's own origin has in `sessionStorage`.
         sessionStorage?: [string, string][];
+        // A debugger that attaches and detaches, emitting "detach" as Electron's
+        // does: at once, from inside `detach()`.
+        withDebugger?: boolean;
       } = {},
     ) => {
       const close = vi.fn();
@@ -191,12 +200,27 @@ describe("getBrowserViewManager", () => {
         src: "about:blank",
       };
       host.emit("will-attach-webview", { preventDefault: vi.fn() }, {}, params);
+      let attached = false;
+      const attachingDebugger = Object.assign(new EventEmitter(), {
+        attach: vi.fn(() => {
+          attached = true;
+        }),
+        detach: vi.fn(() => {
+          attached = false;
+          attachingDebugger.emit("detach", {}, "target closed");
+        }),
+        isAttached: () => attached,
+        sendCommand,
+      });
+      const debuggerOfGuest = withDebugger
+        ? attachingDebugger
+        : { isAttached: () => true, sendCommand };
       const guest = new Proxy(
         Object.assign(new EventEmitter(), {
           id: guestId,
           isDestroyed: () => false,
           ...(live ? { close, isCrashed: () => false } : {}),
-          debugger: { isAttached: () => true, sendCommand },
+          debugger: debuggerOfGuest,
           mainFrame,
           navigationHistory: {
             canGoBack: () => index > 0,
@@ -215,7 +239,15 @@ describe("getBrowserViewManager", () => {
         },
       );
       host.emit("did-attach-webview", {}, guest);
-      return { calls, close, guest, params, restore, sendCommand };
+      return {
+        calls,
+        close,
+        debugger: debuggerOfGuest,
+        guest,
+        params,
+        restore,
+        sendCommand,
+      };
     };
 
     it("mounts a guest only in the window that asked for it", () => {
@@ -757,6 +789,41 @@ describe("getBrowserViewManager", () => {
       guest.emit("destroyed");
       await vi.advanceTimersByTimeAsync(0);
       expect(gone).toHaveBeenCalledOnce();
+    });
+
+    it("detaches a closing page's debugger as the page closes, telling its watchers once", async () => {
+      const host = hostWith(661);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 661 })
+        .catch(() => undefined);
+      const { debugger: pageDebugger, guest } = attachGuest(
+        host,
+        targetId,
+        6601,
+        { live: true, withDebugger: true },
+      );
+      const detached = vi.fn();
+      manager.browser.subscribeEvents(targetId, detached, vi.fn());
+      if (!("attach" in pageDebugger)) {
+        throw new Error("expected a debugger that attaches");
+      }
+      expect(pageDebugger.isAttached()).toBe(true);
+      const gone = vi.fn();
+
+      void manager.browser.closeTarget(targetId).then(gone);
+      await vi.advanceTimersByTimeAsync(0);
+      // Electron's close: "close", then the guest's JS object goes.
+      guest.emit("close");
+      expect(pageDebugger.detach).toHaveBeenCalledOnce();
+      expect(pageDebugger.isAttached()).toBe(false);
+
+      guest.emit("destroyed");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(gone).toHaveBeenCalledOnce();
+      expect(detached).toHaveBeenCalledOnce();
+      expect(pageDebugger.attach).toHaveBeenCalledOnce();
     });
 
     it("closes a closing window's pages, and mounts none there again", async () => {

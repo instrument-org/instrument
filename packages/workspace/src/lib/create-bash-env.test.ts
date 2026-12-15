@@ -57,6 +57,7 @@ describe("createBashDescription", () => {
         "agent-browser",
         "ffmpeg",
         "ffprobe",
+        "7z",
         "git",
         "node",
         "office",

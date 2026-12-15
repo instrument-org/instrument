@@ -397,7 +397,7 @@ export const agentMachine = setup({
         );
       }
 
-      const run = outputLimitRun(messageResults.value);
+      const run = outputLimitRun(messageResults.value.messages);
       if (run >= MAX_OUTPUT_LIMIT_REPLIES) {
         return { continue: false, outputLimitContinuations: run - 1 };
       }
@@ -408,7 +408,7 @@ export const agentMachine = setup({
       return {
         continue: await input.agent.shouldContinue({
           chatId: input.chatId,
-          messages: messageResults.value,
+          messages: messageResults.value.messages,
           sessionId: input.sessionId,
         }),
         outputLimitContinuations: 0,
@@ -468,6 +468,13 @@ export const agentMachine = setup({
       toolCallQueue: SessionMessagePart.ToolPartInputAvailable[];
       /** Requests our platform turned away for too many running at once, in a row. */
       capacityWaitCount: number;
+      /**
+       * The last attempt was refused for size. The retry after a refusal is
+       * the one that rolls the window over (`lib/context-overflow.ts`), at
+       * most once per run of refusals, so a second refusal in a row would be
+       * answered by the same request again.
+       */
+      refusedForSize: boolean;
     },
     events: {} as AgentMachineEvent,
     input: {} as {
@@ -496,6 +503,7 @@ export const agentMachine = setup({
     parentMessageId: input.parentMessageId,
     parentRef: input.parentRef,
     partsLeftBehind: false,
+    refusedForSize: false,
     retryable: false,
     retryCount: 0,
     runningToolCallActorIds: [],
@@ -736,6 +744,7 @@ export const agentMachine = setup({
             // A reply the model finished: its calls run next.
             actions: assign(({ event: { output } }) => ({
               capacityWaitCount: 0,
+              refusedForSize: false,
               retryCount: 0,
               toolCallQueue: output.parts.filter(
                 (part): part is SessionMessagePart.ToolPartInputAvailable =>
@@ -771,9 +780,17 @@ export const agentMachine = setup({
                 return {};
               }
               const action = getErrorAction(output.message).type;
+              const error = output.message.metadata.error;
+              const refusedForSize =
+                error !== undefined &&
+                "classification" in error &&
+                error.classification === "context-overflow";
+              if (refusedForSize && context.refusedForSize) {
+                return { stopReason: "manual" as const };
+              }
               if (action === "retry") {
-                const error = output.message.metadata.error;
                 return {
+                  refusedForSize,
                   retryAfterMs:
                     error?.kind === "api-call" ? error.retryAfterMs : undefined,
                   retryable: true,

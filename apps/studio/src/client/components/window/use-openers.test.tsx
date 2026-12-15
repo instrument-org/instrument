@@ -1,5 +1,5 @@
+import { type DrawnIn } from "@/shared/kept-state";
 import { fileHref, folderHref } from "@/shared/computer-href";
-import { hostGroupOf } from "@/shared/kept-state";
 import { TabIdSchema } from "@/shared/tabs";
 import {
   type ChatId,
@@ -296,14 +296,23 @@ function windowOnTwoSides({
   browser = null,
   isSplit = true,
   newGroup = (fill, options) => spies.newGroup(fill, options),
+  noGroup = [],
   up = { href: "/chats", id: CHAT_TAB, kind: "screen" },
 }: Partial<Pick<Parameters<typeof useOpeners>[0], "browser" | "newGroup">> & {
   /** Whether the right side is there at all. */
   isSplit?: boolean;
+  /** Page tabs in no group: the pages agents opened with no tab. */
+  noGroup?: { id: string; openedBy: ChatId }[];
   /** The tab the person is in, on the left. */
   up?:
     | { href: string; id: string; kind: "screen" }
-    | { id: string; kind: "page"; openedAt: number; openedBy?: ChatId };
+    | {
+        id: string;
+        kind: "page";
+        openedAt: number;
+        openedBy?: ChatId;
+        shownToPerson?: true;
+      };
 } = {}) {
   const store = createStore();
   const queryClient = new QueryClient();
@@ -374,6 +383,11 @@ function windowOnTwoSides({
           openedAt: 5,
           url: "https://example.com/behind",
         },
+        ...noGroup.map((page) => ({
+          ...page,
+          kind: "page" as const,
+          openedAt: 6,
+        })),
       ],
     });
   });
@@ -506,12 +520,12 @@ describe("a popup an agent's page opens", () => {
         openBehind,
       } as Partial<BrowserTabsHandle> as BrowserTabsHandle,
       isSplit: false,
+      noGroup: [{ id: "tab_no_tab", openedBy: ELSEWHERE_CHAT }],
       up: { href: chatHref(ELSEWHERE_CHAT), id: CHAT_TAB, kind: "screen" },
     });
     newTabAsks.send({
       background: true,
       byAgent: true,
-      chatId: ELSEWHERE_CHAT,
       targetId: "tab_no_tab",
       url: URL,
     });
@@ -556,7 +570,7 @@ describe("a link a file tab's page opens elsewhere", () => {
     act(() => {
       result.current.change("openPageTab", {
         behind: false,
-        into: hostGroupOf(LEFT_PAGE),
+        drawnIn: { tab: LEFT_PAGE },
         newTab: false,
         page: { id: page, openedAt: 6 },
         show: false,
@@ -615,7 +629,7 @@ describe("a link a file tab's page opens elsewhere", () => {
     await waitFor(() => {
       expect(spies.showGroup).toHaveBeenCalledWith(GROUP);
     });
-    expect(spies.showGroup).not.toHaveBeenCalledWith(hostGroupOf(LEFT_PAGE));
+    expect(spies.showGroup).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1044,7 +1058,7 @@ describe("an agent and the window's other tab groups", () => {
         id: page,
         kind: "page",
         openedAt: 3,
-        past: [{ href: "/apps", id: "tab_apps", kind: "screen" }],
+        past: [{ href: "/apps", kind: "screen", visitId: "tab_apps" }],
         side: 1,
       });
     });
@@ -1057,7 +1071,7 @@ describe("an agent and the window's other tab groups", () => {
     expect(
       await answerTo({ direction: "back", kind: "step", tabId: page }, "s1"),
     ).toEqual({ requestId: "s1", stepped: "tab", tabId: page });
-    expect(tabs()).toEqual([`${RIGHT_UP} page`, "tab_apps screen"]);
+    expect(tabs()).toEqual([`${RIGHT_UP} page`, `${page} screen`]);
     expect(
       await answerTo({ direction: "forward", kind: "step", tabId: page }, "s2"),
     ).toEqual({ requestId: "s2", stepped: "tab", tabId: page });
@@ -1335,7 +1349,7 @@ describe("an agent tidying tabs and reading History", () => {
     act(() => {
       result.current.change("openPageTab", {
         behind: false,
-        into: hostGroupOf(LEFT_PAGE),
+        drawnIn: { tab: LEFT_PAGE },
         newTab: false,
         page: { id: page, openedAt: 6 },
         show: false,
@@ -2225,17 +2239,21 @@ describe("an agent naming a tab on an HTML file", () => {
   const REPORT = "/Users/mac-user/site/report.html";
 
   /** A window whose browser opens a file tab's page as the window does, and reads each page's text by its id. */
-  function windowWithPages() {
+  function windowWithPages({
+    up,
+  }: Pick<NonNullable<Parameters<typeof windowOnTwoSides>[0]>, "up"> = {}) {
     const opened: string[] = [];
     const window: { current?: ReturnType<typeof windowOnTwoSides> } = {};
     const readPageText = vi.fn(async (id: string) => `text of ${id}`);
     const browser = {
-      openOrFocus: (url: string, options?: { group?: string }) => {
+      openOrFocus: (url: string, options?: { drawnIn?: DrawnIn }) => {
         const id = StoreId.newTabId();
         opened.push(id);
         window.current?.result.current.change("openPageTab", {
           behind: false,
-          into: options?.group,
+          ...(options?.drawnIn === undefined
+            ? {}
+            : { drawnIn: options.drawnIn }),
           newTab: false,
           page: { id, openedAt: 7, url },
           show: false,
@@ -2245,7 +2263,10 @@ describe("an agent naming a tab on an HTML file", () => {
       readPageText,
       restore: () => true,
     } as Partial<BrowserTabsHandle> as BrowserTabsHandle;
-    window.current = windowOnTwoSides({ browser });
+    window.current = windowOnTwoSides({
+      browser,
+      ...(up === undefined ? {} : { up }),
+    });
     return { opened, readPageText, ...window.current };
   }
 
@@ -2325,7 +2346,7 @@ describe("an agent naming a tab on an HTML file", () => {
       "p1",
     );
     expect(answer).toMatchObject({ tabId: OTHER_BEHIND });
-    expect(fileTabOf(store)).not.toBe(OTHER_BEHIND);
+    expect(fileTabOf(store)).toBe(OTHER_BEHIND);
     const listed = await read("p2");
     expect(
       listed.read?.layout.sides.flatMap((side) =>
@@ -2334,16 +2355,44 @@ describe("an agent naming a tab on an HTML file", () => {
     ).toContain(OTHER_BEHIND);
   });
 
+  it("keeps what the chat's own page was as its agent shows a file's screen in its place", async () => {
+    const CHAT = ChatIdSchema.parse("2026-12-14-report");
+    const NOTES = "/Users/mac-user/site/notes.md";
+    const own = "tab_own_page";
+    const { result } = windowWithPages({
+      up: {
+        id: own,
+        kind: "page",
+        openedAt: 1,
+        openedBy: CHAT,
+        shownToPerson: true,
+      },
+    });
+    const answer = await answerTo(
+      { kind: "replace", tabId: own, target: { kind: "path", path: NOTES } },
+      "r1",
+      CHAT,
+    );
+    expect(answer).toMatchObject({ tabId: own });
+    const shown = result.current.windowTabs.allTabs.find(
+      (tab) => tab.kind === "screen" && tab.href === fileHref(NOTES),
+    );
+    expect(shown).toMatchObject({
+      group: GROUP,
+      openedBy: CHAT,
+      shownToPerson: true,
+    });
+  });
+
   // `agent-browser open ./report.html` in a page tab turns it into the
   // file's tab, the guest going on as the page it draws.
   it("keeps a page tab's id as its page lands on an HTML file", async () => {
     const { result } = windowWithPages();
     const before = await read("b1");
-    const file = StoreId.newTabId();
     act(() => {
       result.current.change("pageBecomesFile", {
-        file: { href: fileHref(REPORT), id: file },
-        hostGroup: hostGroupOf(file),
+        file: { href: fileHref(REPORT), id: StoreId.newTabId() },
+        hosted: StoreId.newTabId(),
         page: OTHER_BEHIND,
       });
     });

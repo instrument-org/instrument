@@ -41,7 +41,7 @@ vi.mock(import("../record-folders"), async (importOriginal) => ({
 }));
 vi.mock(import("../chat-reads"), () => ({
   ChatReads: {
-    session: () => okAsync({ project: filed.project } as never),
+    chatSession: () => okAsync({ project: filed.project } as never),
   } as never,
 }));
 

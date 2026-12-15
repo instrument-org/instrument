@@ -3,6 +3,7 @@ import { type Stopper } from "../schemas/stop-notice";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type ChecklistTick } from "../schemas/checklist-tick";
+import { type MessageCardEdit } from "../schemas/message-card-edit";
 import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -11,6 +12,8 @@ import { TypedError } from "./errors";
 import { isArriving } from "./records/arriving";
 import {
   type ChatRecords,
+  type SessionCarried,
+  type SessionStart,
   type SettingChange,
   writingChatRecords,
 } from "./records/chat-records";
@@ -31,25 +34,24 @@ import {
  */
 export namespace ChatWrites {
   /**
-   * The session's row: its header the first time, its changes after.
-   * `startedAs` is the title a new session's header starts it as, when that
-   * is not its row's title.
+   * Starts a session: its log's header, and the boundary it carries on from
+   * and the stop it starts with, when given. A session the chat already has
+   * is left as it is; each of its settings is written by {@link setting}.
    */
-  export function saveSession(
-    session: Session.Type,
+  export function startSession(
     chatId: ChatId,
-    startedAs?: string,
-  ): ResultAsync<Session.Type, TypedError.Storage> {
+    start: SessionStart,
+    carried?: SessionCarried,
+  ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
-      wrote(writing.saveSession(chatId, session, startedAs), session),
+      wrote(writing.startSession(chatId, start, carried), undefined),
     );
   }
 
   /**
    * Where the session's window was last reset, with the window it was reset
    * under and each model's verdict on it. The one write that moves an
-   * existing session's boundary: a row saved for anything else keeps the
-   * boundary on disk, whatever boundary it was read with.
+   * existing session's boundary.
    */
   export function rollover({
     after,
@@ -160,6 +162,17 @@ export namespace ChatWrites {
   ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
       wrote(writing.tick(chatId, sessionId, ticked), undefined),
+    );
+  }
+
+  /** The person editing a message card in a reply, or reverting it. */
+  export function cardEdit(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    edit: MessageCardEdit,
+  ): ResultAsync<void, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(writing.cardEdit(chatId, sessionId, edit), undefined),
     );
   }
 

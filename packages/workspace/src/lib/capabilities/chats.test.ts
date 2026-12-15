@@ -97,10 +97,14 @@ async function chat(name: string, title: string, minute: number) {
   const chatId = await chatFor(sessionId, ChatIdSchema.parse(name), {
     createdAt: at(minute),
   });
-  await ChatWrites.saveSession(
-    { createdAt: at(minute), id: sessionId, title, updatedAt: at(minute) },
-    chatId,
-  );
+  await ChatWrites.startSession(chatId, {
+    createdAt: at(minute),
+    id: sessionId,
+  });
+  await ChatWrites.setting(chatId, sessionId, {
+    field: "title",
+    value: { auto: true, text: title },
+  });
   const messageId = StoreId.newMessageId();
   const saved = await ChatWrites.saveMessageWithParts(
     {
@@ -631,7 +635,10 @@ describe("instrument chats mark-read and mark-unread", () => {
     expect((await one("instrument chats mark-read --all")).stdout).toContain(
       "groceries",
     );
-    expect(await undoChatChanges(changes)).toEqual({ skipped: 1, undone: 2 });
+    expect(await undoChatChanges(changes)).toMatchObject({
+      skipped: 1,
+      undone: 2,
+    });
     expect((await chatById(lisbon))?.unread).toBe(true);
   });
 
@@ -848,7 +855,10 @@ describe("undoChatChanges", () => {
       "instrument chats archive groceries",
       "instrument chats project Travel lisbon",
     );
-    expect(await undoChatChanges(changes)).toEqual({ skipped: 0, undone: 3 });
+    expect(await undoChatChanges(changes)).toMatchObject({
+      skipped: 0,
+      undone: 3,
+    });
 
     const porto = ChatIdSchema.parse("porto");
     expect(await chatRecordTitle(porto)).toBe("Untitled chat 2");
@@ -869,7 +879,13 @@ describe("undoChatChanges", () => {
       "instrument chats rename porto Porto, in the end",
       "instrument chats unarchive groceries",
     );
-    expect(await undoChatChanges(changes)).toEqual({ skipped: 2, undone: 1 });
+    expect(await undoChatChanges(changes)).toEqual({
+      skipped: 2,
+      undone: 1,
+      undoneChanges: [
+        expect.objectContaining({ chat: "lisbon", field: "archived" }),
+      ],
+    });
     expect(await chatRecordTitle(ChatIdSchema.parse("porto"))).toBe(
       "Porto, in the end",
     );

@@ -14,19 +14,23 @@ import {
   getAIProviderConfigs,
   getAllAIProviderConfigs,
 } from "@/electron-main/lib/get-ai-provider-configs";
+import { recordPersonAction } from "@/electron-main/lib/actions";
 import { setDefaultModel } from "@/electron-main/lib/set-default-model";
 import { base } from "@/electron-main/rpc/base";
 import { ClientAIProviderConfigSchema } from "@/shared/schemas/provider";
 import {
   AIGatewayProviderConfig,
   baseURLWithDefault,
+  CHAT_CONTEXT_LENGTH_FLOOR,
   fetchCredits,
+  fetchLocalContextLength,
   getAllProviderMetadata,
   getProviderMetadata,
   ProviderMetadataSchema,
   verifyAPIKey,
 } from "@instrument-org/ai-gateway";
 import {
+  AI_GATEWAY_API_KEY_NOT_NEEDED,
   AIProviderConfigIdSchema,
   APP_DOMAIN,
   OUR_PROVIDER_CONFIG,
@@ -49,9 +53,10 @@ const list = base.output(z.array(ClientAIProviderConfigSchema)).handler(() => {
   const providersStore = getProviderConfigsStore();
   return providersStore.get("providers").map(({ apiKey, ...provider }) => ({
     ...provider,
-    maskedApiKey: apiKey
-      ? `${apiKey.slice(0, 4)}${"·".repeat(28)}${apiKey.slice(-4)}`
-      : "",
+    maskedApiKey:
+      apiKey && apiKey !== AI_GATEWAY_API_KEY_NOT_NEEDED
+        ? `${apiKey.slice(0, 4)}${"·".repeat(28)}${apiKey.slice(-4)}`
+        : "",
   }));
 });
 
@@ -73,6 +78,11 @@ const remove = base
       providersStore.get("providers").filter((p) => p.id !== input.id),
     );
     setProviderConfigEnabled(input.id, true);
+    recordPersonAction({
+      did: "removed",
+      kind: "account",
+      name: getProviderMetadata(providerConfig.type).name,
+    });
   });
 
 /**
@@ -92,6 +102,16 @@ const setEnabled = base
       throw errors.NOT_FOUND({ message: "Provider not found" });
     }
     setProviderConfigEnabled(input.id, input.enabled);
+    const turned = getAllAIProviderConfigs().find(
+      (config) => config.id === input.id,
+    );
+    if (turned) {
+      recordPersonAction({
+        did: input.enabled ? "turned on" : "turned off",
+        kind: "account",
+        name: getProviderMetadata(turned.type).name,
+      });
+    }
     if (
       input.enabled &&
       getAIProviderConfigs().some(
@@ -113,34 +133,61 @@ const disabled = base
   .output(z.array(AIProviderConfigIdSchema))
   .handler(() => [...getDisabledProviderConfigIds()]);
 
+/**
+ * Renames a saved key's connection, or replaces its key in place: the id stays,
+ * so chats and the default model on it carry on with the new key. A new key is
+ * checked with the provider first unless `skipValidation`.
+ */
 const update = base
+  .errors({ BAD_REQUEST: {} })
   .input(
     z.object({
+      apiKey: z.string().trim().min(1).optional(),
       displayName: z.string().optional(),
       id: AIProviderConfigIdSchema,
+      skipValidation: z.boolean().optional(),
     }),
   )
-  .handler(({ errors, input }) => {
+  .handler(async ({ errors, input }) => {
     const providersStore = getProviderConfigsStore();
-    const providerConfigs = providersStore.get("providers");
-
-    const providerIndex = providerConfigs.findIndex((c) => c.id === input.id);
-
-    if (providerIndex === -1) {
+    const existingConfig = providersStore
+      .get("providers")
+      .find((c) => c.id === input.id);
+    if (!existingConfig) {
       throw errors.NOT_FOUND({ message: "Provider not found" });
     }
-
-    const updatedConfigs = [...providerConfigs];
-    const existingConfig = updatedConfigs[providerIndex];
-    if (!existingConfig) {
-      throw errors.NOT_FOUND({ message: "Provider config not found" });
+    if (input.apiKey !== undefined) {
+      if (!canSaveKeys()) {
+        throw errors.BAD_REQUEST({ message: KEYS_NOT_SAVABLE });
+      }
+      if (!input.skipValidation) {
+        const result = await verifyAPIKey({
+          ...existingConfig,
+          apiKey: input.apiKey,
+        });
+        if (!result.ok) {
+          throw errors.UNAUTHORIZED({
+            cause: result.error,
+            message: result.error.message,
+          });
+        }
+      }
     }
-    updatedConfigs[providerIndex] = {
-      ...existingConfig,
-      displayName: input.displayName,
-    };
 
-    providersStore.set("providers", updatedConfigs);
+    // Read again, since the check above waits on the network.
+    const current = providersStore.get("providers");
+    providersStore.set(
+      "providers",
+      current.map((config) =>
+        config.id === input.id
+          ? {
+              ...config,
+              ...(input.apiKey !== undefined && { apiKey: input.apiKey }),
+              displayName: input.displayName,
+            }
+          : config,
+      ),
+    );
   });
 
 /** Why a config of this type can't take this name, when one already has it. */
@@ -218,7 +265,25 @@ const create = base
     };
 
     providersStore.set("providers", [...existingConfigs, configToSave]);
+    recordPersonAction({
+      did: "added",
+      kind: "account",
+      name: providerMetadata.name,
+    });
     void setDefaultModel({ replacing: "nothing" });
+
+    // A server on this computer runs a model with whatever window it was
+    // loaded with, often far smaller than a chat's first request.
+    const contextLength =
+      !providerMetadata.requiresAPIKey || newConfig.type === "openai-compatible"
+        ? await fetchLocalContextLength(newConfig)
+        : undefined;
+    return {
+      contextTooSmall:
+        contextLength !== undefined && contextLength < CHAT_CONTEXT_LENGTH_FLOOR
+          ? { needed: CHAT_CONTEXT_LENGTH_FLOOR, reported: contextLength }
+          : undefined,
+    };
   });
 
 /**
@@ -267,15 +332,16 @@ const connectOpenRouterProvider = base
               : input.displayName,
           // The key was just created for this, so checking it again would only
           // race OpenRouter's own propagation.
-          save: (apiKey) =>
-            call(
+          save: async (apiKey) => {
+            await call(
               create,
               {
                 config: { ...input, apiKey, type: "openrouter" },
                 skipValidation: true,
               },
               { context },
-            ),
+            );
+          },
         });
       } catch (error) {
         captureServerException(

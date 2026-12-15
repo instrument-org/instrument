@@ -14,7 +14,10 @@ export const SIGNED_IN_TOKEN = "stand-in";
 export interface AppFixture {
   /** The account it is signed in as, as the manifest names it. */
   account?: string;
-  /** For a `signed-in` app, its guide. */
+  /**
+   * For a `signed-in` app, its guide; for a `web` app, what its guide says
+   * after the line saying where it is worked.
+   */
   guide?: string;
   /**
    * `api` (the default) serves the small REST tracker below; `mcp` serves
@@ -163,7 +166,7 @@ export async function seedConnectedApps(
           type: "web",
           url: site ?? "https://example.invalid",
         },
-        `Worked on the web${site === undefined ? "" : ` at ${site}`}.\n`,
+        `Worked on the web${site === undefined ? "" : ` at ${site}`}.\n${fixture.guide === undefined ? "" : `\n${fixture.guide}`}`,
       );
       if (fixture.kind === "web") {
         // The user's word, as Connect on the site's strip records it.

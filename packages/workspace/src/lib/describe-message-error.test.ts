@@ -73,8 +73,8 @@ describe("describeMessageError", () => {
           "summary": "No API key",
         },
         "a payload over the context window": {
-          "detail": "This conversation is longer than the model will accept. Starting a new task carries none of it over.",
-          "summary": "Conversation too long",
+          "detail": "This chat is longer than the model accepts. Start a new chat or switch models. For a model running on this computer, raising its context length also works.",
+          "summary": "Too long for this model",
         },
         "a rejection nothing could name": {
           "detail": "Try again, or start a new task.",

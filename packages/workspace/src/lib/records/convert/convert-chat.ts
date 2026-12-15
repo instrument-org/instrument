@@ -6,7 +6,6 @@ import { z } from "zod";
 
 import { CHAT_DB_FILE_NAME } from "../../../constants";
 import { type ChatId, ChatIdSchema } from "../../../schemas/chat-id";
-import { Session } from "../../../schemas/session";
 import { type SessionMessagePart } from "../../../schemas/session/message-part";
 import { isToolPart } from "../../is-tool-part";
 import { blobPath, isBlobName, writeBlob } from "../blobs";
@@ -37,6 +36,8 @@ import {
   type ChatDbPart,
   type ChatDbRead,
   type ChatDbSession,
+  type ChatDbRow,
+  ChatDbRowSchema,
   type ChatDbSessionRow,
   readChatDb,
 } from "./read-chat-db";
@@ -378,6 +379,7 @@ const RESTATES = {
   sites: true,
   stop: true,
   tick: false,
+  cardEdit: false,
 } satisfies Record<LogRecord["t"] | SettingRecord["t"], boolean>;
 
 /**
@@ -524,7 +526,7 @@ async function writeFile(
 }
 
 /** When the session was last updated: every record's `at`. */
-function lastUpdate(session: Session.Type): Date {
+function lastUpdate(session: ChatDbRow): Date {
   return session.updatedAt ?? session.createdAt;
 }
 
@@ -545,7 +547,7 @@ function stopOf(
  * The session row as the records keep it, for comparing with what they fold
  * to: the newest record's `at` is when the session was last updated.
  */
-function asRecordsKeepIt(row: ChatDbSessionRow): Session.Type {
+function asRecordsKeepIt(row: ChatDbSessionRow): ChatDbRow {
   return { ...row, updatedAt: lastUpdate(row) };
 }
 
@@ -633,7 +635,7 @@ async function partRecord(
  * settled.
  */
 function settingsOf(
-  session: Session.Type,
+  session: ChatDbRow,
   device: DeviceId,
 ): Unsequenced<SettingRecord>[] {
   const at = lastUpdate(session);
@@ -817,7 +819,7 @@ async function verify(
       addDifference(found, session.id, "a session", undefined);
       continue;
     }
-    const row = Session.Schema.safeParse(sessionRow(mine));
+    const row = ChatDbRowSchema.safeParse(sessionRow(mine));
     addDifferences(
       found,
       session.id,

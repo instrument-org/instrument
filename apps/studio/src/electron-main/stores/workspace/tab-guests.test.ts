@@ -1,6 +1,9 @@
 import { splitTabGroups } from "@/client/components/window/tab-members";
 import { WINDOW_TABS_KEY } from "@/shared/kept-state";
-import { browserTargetOf, StoreId } from "@instrument-org/workspace/electron";
+import {
+  browserTargetOf,
+  VisitIdSchema,
+} from "@instrument-org/workspace/electron";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/electron-main/browser-view/manager", () => ({}));
@@ -8,10 +11,10 @@ vi.mock("./kept-state", () => ({}));
 
 const { guestsToEnd, keptTabIds, NO_TAB_GUESTS } = await import("./tab-guests");
 
-const open = StoreId.TabSchema.parse("tab_01M3G55N35541T2M6SWPS72GMF");
-const closed = StoreId.TabSchema.parse("tab_01M3G55N35541T2M6SWPS72GMG");
-const visited = StoreId.TabSchema.parse("tab_01M3G55N35541T2M6SWPS72GMH");
-const hosted = StoreId.TabSchema.parse("tab_01M3G55N35541T2M6SWPS72GMJ");
+const open = VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMF");
+const closed = VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMG");
+const visited = VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMH");
+const hosted = VisitIdSchema.parse("tab_01M3G55N35541T2M6SWPS72GMJ");
 
 const PREFIX = `${WINDOW_TABS_KEY}/`;
 
@@ -21,18 +24,20 @@ describe("keptTabIds", () => {
       activeByGroup: { "group:a": open },
       tabs: [
         {
-          future: [{ href: "/files", id: "screen-2", kind: "screen" }],
+          future: [{ href: "/files", kind: "screen", visitId: "screen-2" }],
           group: "group:a",
           id: open,
           kind: "page",
           openedAt: 0,
-          past: [{ id: visited, kind: "page", openedAt: 0 }],
+          past: [{ kind: "page", openedAt: 0, visitId: visited }],
         },
       ],
     });
     const own = splitTabGroups({
-      activeByGroup: { "page:screen-1": hosted },
-      tabs: [{ group: "page:screen-1", id: hosted, kind: "page", openedAt: 0 }],
+      activeByGroup: {},
+      tabs: [
+        { drawnIn: { tab: "screen-1" }, id: hosted, kind: "page", openedAt: 0 },
+      ],
     });
     const { steps, up } = keptTabIds([
       {

@@ -8,9 +8,7 @@ import {
   type LayoutTab,
 } from "@instrument-org/workspace/client";
 
-import { computerTabOf } from "./file-tabs";
-import { joinHostPath } from "./host-path";
-import { agentIdOf } from "./tab-history";
+import { computerTabOf, filesLocationOf } from "./file-tabs";
 import { matchScreen } from "./window-href";
 import { type useWindowTabs } from "./window-tabs";
 
@@ -52,9 +50,9 @@ export function groupReadOf(
   const movedOut: Record<string, string> = {};
   for (const tab of window.windowTabs.allTabs) {
     if (tab.group === group && tab.movedFrom !== undefined) {
-      movedIn[agentIdOf(tab)] = tab.movedFrom;
+      movedIn[tab.id] = tab.movedFrom;
     } else if (tab.group !== undefined && tab.movedFrom === group) {
-      movedOut[agentIdOf(tab)] = tab.group;
+      movedOut[tab.id] = tab.group;
     }
   }
   return {
@@ -92,14 +90,14 @@ export function groupLayoutFor(
 
 /**
  * One tab as the agent reads it: what it is, what it is called, and where,
- * by the one id it has for its whole life (`agentIdOf`).
+ * by the one id it has for its whole life.
  */
 export function describedTab(
   { titleOf }: GroupAwarenessWindow,
   tab: WindowTab,
 ): LayoutTab {
   const title = titleOf(tab);
-  const id = agentIdOf(tab);
+  const id = tab.id;
   if (tab.kind === "page") {
     const filePath = hostPathOfFileUrl(tab.url);
     return filePath === undefined
@@ -115,13 +113,9 @@ export function describedTab(
   if (computer?.file !== undefined) {
     return { address: computer.file, id, kind: "file", title };
   }
-  if (computer) {
-    return {
-      address: joinHostPath(computer.root, computer.path),
-      id,
-      kind: "folder",
-      title,
-    };
+  const location = computer && filesLocationOf(computer);
+  if (location?.kind === "folder") {
+    return { address: location.path, id, kind: "folder", title };
   }
   const screen = matchScreen(tab.href);
   if (screen.kind === "inbox") {

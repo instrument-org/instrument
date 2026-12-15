@@ -9,7 +9,8 @@
     "**/out",
     "**/dist",
     "**/bin",
-    "**/coverage"
+    "**/coverage",
+    "src/electron-main/getting-started/pages"
   ],
   "jsPlugins": ["oxlint-tailwindcss", "./oxlint-rules.ts"],
   "overrides": [

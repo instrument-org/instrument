@@ -131,13 +131,13 @@ import {
 import { Spinner } from "../ui/spinner";
 import { LiveTranscriptSurface } from "../transcript/live-surface";
 import { useRunningWork } from "../transcript/transcript-data";
+import { useMessageCardEdits } from "@/client/hooks/use-message-card-edits";
 import {
   MessageKeys,
   type MessageKeysHandle,
 } from "../transcript/message-keys";
 import {
   isSameMessage,
-  messageCardEditsAtom,
   MessageCardSendsContext,
   messageCardKey,
 } from "../message-card-sends";
@@ -146,6 +146,7 @@ import { NextStepsContext } from "../transcript/next-steps";
 import { StoppedContext } from "../transcript/stopped-line";
 import { Transcript } from "../transcript/transcript";
 import { ThinkingRow } from "../transcript/turn-view";
+import { type WhenDoneActions } from "../transcript/when-done-cluster";
 import { useTranscriptFeed } from "../transcript/use-transcript-feed";
 import { UserMessage } from "../user-message";
 import { ChatSeparatorRow } from "../chat-separator";
@@ -372,7 +373,7 @@ export function ChatConversation({
     id,
     sessionId: selectedSessionId,
   });
-  const { isAgentAlive, isAgentRunning, isChatAlive, isChatRunning } =
+  const { isAgentAlive, isAgentRunning, isChatAlive, isChatRunning, whenDone } =
     useAgentSessionStatus({
       id,
       sessionId: selectedSessionId,
@@ -382,6 +383,18 @@ export function ChatConversation({
   );
   const { mutate: undoSendMessage } = useMutation(
     rpcClient.workspace.session.undoSend.mutationOptions(),
+  );
+  const { mutate: editWhenDone } = useMutation(
+    rpcClient.workspace.session.editWhenDone.mutationOptions(),
+  );
+  const { mutate: removeWhenDone } = useMutation(
+    rpcClient.workspace.session.removeWhenDone.mutationOptions(),
+  );
+  const { mutate: sendWhenDoneNow } = useMutation(
+    rpcClient.workspace.session.sendWhenDoneNow.mutationOptions(),
+  );
+  const { mutate: stopAndSend } = useMutation(
+    rpcClient.workspace.session.stopAndSend.mutationOptions(),
   );
 
   const messages = messagesQuery.data?.messages ?? [];
@@ -734,6 +747,7 @@ export function ChatConversation({
   // the message says which draft it came from, and the draft goes once that
   // message is written.
   const store = useStore();
+  const cardEdits = useMessageCardEdits(id);
   const drafts = useAtomValue(draftsAtom);
   const boxes = useAtomValue(chatBoxesAtom);
   const makeReply = useSetAtom(makeReplyAtom);
@@ -809,8 +823,8 @@ export function ChatConversation({
    * are the person's again, exactly as they were. A reply goes in the box
    * where the box is still empty, and otherwise waits beside it; its marked
    * places go back over the box either way. Words alone that come back with
-   * it join it in the box, a paragraph each, so a run of queued messages
-   * comes back as one. A chat's opening draft, coming back alone with nothing
+   * it join it in the box, one message per line, so a run of queued
+   * messages comes back as one. A chat's opening draft, coming back alone with nothing
    * typed since and no reply waiting, turns the tab back into the new chat it
    * was sent from, and the chat, left with nothing, goes to the trash as
    * Delete sends it.
@@ -880,7 +894,7 @@ export function ChatConversation({
     if (taken.inBox) {
       promptInputRef.current?.swapIn({
         items: itemsOf(taken.draft),
-        prompt: [taken.draft, ...joined].map(({ words }) => words).join("\n\n"),
+        prompt: [taken.draft, ...joined].map(({ words }) => words).join("\n"),
       });
       promptEditor?.focus();
       promptEditor?.moveCaretToEnd();
@@ -985,17 +999,14 @@ export function ChatConversation({
   ) => {
     const question = questionDock.questionOnScreen();
     // An edit Send already took is in the message that sent it.
-    const editedMessages = [...store.get(messageCardEditsAtom).values()]
-      .filter((edited) => {
-        const sent = lastSends.get(messageCardKey(edited.card));
-        return (
-          edited.chatId === id &&
-          !(sent && isSameMessage(sent, edited)) &&
-          messageCardKey(edited.card) !==
-            (sending && messageCardKey(sending.card))
-        );
-      })
-      .map(({ chatId: _, ...edited }) => edited);
+    const editedMessages = (cardEdits ?? []).filter((edited) => {
+      const sent = lastSends.get(messageCardKey(edited.card));
+      return (
+        !(sent && isSameMessage(sent, edited)) &&
+        messageCardKey(edited.card) !==
+          (sending && messageCardKey(sending.card))
+      );
+    });
     if (question === undefined && editedMessages.length === 0) {
       return viewing;
     }
@@ -1228,6 +1239,54 @@ export function ChatConversation({
   };
 
   /**
+   * What the messages waiting for the agent to be done offer. Removing one
+   * throws its draft away, as it never goes; one that went meanwhile stays
+   * sent.
+   */
+  const whenDoneActions: WhenDoneActions = {
+    onEdit: (whenDoneId, prompt) => {
+      editWhenDone(
+        { id, prompt, whenDone: whenDoneId },
+        {
+          onSuccess: ({ draftId, sent }) => {
+            // Its draft takes the new words, which a Stop gives back.
+            if (draftId !== undefined) {
+              void applyDraftOps([
+                { id: draftId, set: { words: prompt }, type: "update" },
+              ]);
+            } else if (sent) {
+              toast("Already sent");
+            }
+          },
+        },
+      );
+    },
+    onRemove: (whenDoneId) => {
+      removeWhenDone(
+        { id, whenDone: whenDoneId },
+        {
+          onSuccess: ({ draftId, sent }) => {
+            if (draftId !== undefined) {
+              void applyDraftOps([
+                { id: draftId, type: "release" },
+                { id: draftId, type: "remove" },
+              ]);
+            } else if (sent) {
+              toast("Already sent");
+            }
+          },
+        },
+      );
+    },
+    onSendNow: (whenDoneId) => {
+      sendWhenDoneNow({ id, whenDone: whenDoneId });
+    },
+    onStopAndSend: () => {
+      stopAndSend({ id });
+    },
+  };
+
+  /**
    * Whether the keyboard is in this chat (its side of the tab group has it,
    * and the caret is in the chat or on nothing there) with the caret in no
    * field but the reply box.
@@ -1450,6 +1509,7 @@ export function ChatConversation({
           modelChoice: chosen,
           modelURI,
           prompt,
+          whenDone: sendsWhenDone,
         } = staging.asStaged(sending);
         // The composer empties on submit rather than on the reply, so a send the
         // workspace rejects has to hand the prompt and its attachments back --
@@ -1477,14 +1537,20 @@ export function ChatConversation({
         // is a scroll anchor, so the scroller brings it to the top of the window
         // from wherever the reader had scrolled, and the reply grows into the
         // room reserved below it. Following is armed for a reply that outgrows
-        // that room.
-        setIsFollowingSubmit(true);
-        slideToSentRef.current();
+        // that room. A message sent to go when the agent is done waits at the
+        // chat's end unwritten, which the chat's activity draws, so there is
+        // nothing of it to draw yet nor any reply to follow.
+        if (!sendsWhenDone) {
+          setIsFollowingSubmit(true);
+          slideToSentRef.current();
+        }
         const taken = asks?.take();
         const links = outgoing === undefined ? [] : draftLinksOf(replyDraft);
         // Drawn before what goes with it is read: reading a page can take a
         // moment, and the send is only stored once that is in.
-        const dropPending = showPending(prompt, modelURI);
+        const dropPending = sendsWhenDone
+          ? () => undefined
+          : showPending(prompt, modelURI);
         const layout = layoutContext();
         // The message names the draft it came from, so the draft names the
         // chat on disk before the message is written: a launch after a crash
@@ -1499,6 +1565,7 @@ export function ChatConversation({
                 ...(outgoing ? { fromDraft: outgoing.draftId } : {}),
                 id,
                 ...(interrupt && { interrupt }),
+                ...(sendsWhenDone && { whenDone: sendsWhenDone }),
                 ...(layout ? { layout } : {}),
                 modelChoice: chosen ?? null,
                 modelURI,
@@ -1706,6 +1773,12 @@ export function ChatConversation({
                                       ? undoSend
                                       : undefined
                                   }
+                                  {...(!isLookingBack && {
+                                    whenDone: {
+                                      actions: whenDoneActions,
+                                      messages: whenDone,
+                                    },
+                                  })}
                                 />
                               </MessageCardSendsContext>
                             </MessageEditingContext>

@@ -27,8 +27,11 @@ const ModelSchema = z.object({
   version: z.string(),
 });
 
+// Entries are read one at a time, so one Google lists without a field this
+// needs (a media model with no `supportedGenerationMethods`) is left out
+// instead of failing the whole list.
 const GoogleModelsResponseSchema = z.object({
-  models: z.array(ModelSchema),
+  models: z.array(z.unknown()),
   nextPageToken: z.string().optional(),
 });
 
@@ -140,7 +143,12 @@ function fetchAllGoogleModels(config: MinimalProviderConfig) {
           ),
       );
 
-      allModels.push(...parsed.models);
+      allModels.push(
+        ...parsed.models.flatMap((entry) => {
+          const model = ModelSchema.safeParse(entry);
+          return model.success ? [model.data] : [];
+        }),
+      );
 
       // A token that has not moved is the same page again, so following it
       // asks for the models already collected for the rest of the session.

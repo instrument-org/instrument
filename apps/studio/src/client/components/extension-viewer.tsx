@@ -572,13 +572,14 @@ export function makeViewerRequest(filename: string) {
 }
 
 /**
- * Set around a file's card while {@link MakeViewerOffer} stands under it,
- * so the card leaves out its line that no app opens the file.
+ * Set around a file's card while {@link MakeViewerOffer} has one to make: the
+ * offer, which the card shows in its facts column in place of its line that
+ * no app opens the file.
  */
-export const MakeViewerOfferedContext = createContext(false);
+export const MakeViewerOfferContext = createContext<ReactNode>(undefined);
 
 /**
- * A file nothing in the app can show: its card, and under it, where the
+ * A file nothing in the app can show: its card, and in it, where the
  * Developer flag Viewers is on, a way to have a viewer made for its type,
  * which opens a chat beside the file with the request typed in its box.
  */
@@ -597,23 +598,26 @@ export function MakeViewerOffer({
     return card;
   }
   return (
-    <>
-      <MakeViewerOfferedContext value>{card}</MakeViewerOfferedContext>
-      <div className="flex max-w-xl flex-col items-center gap-3 px-8 pb-8 text-center">
-        <p className="text-sm text-muted-foreground">
-          Instrument can make a viewer so {filename} opens right here.
-        </p>
-        <Button
-          onClick={() => {
-            ask(makeViewerRequest(filename));
-          }}
-          size="sm"
-          variant="brand"
-        >
-          <InstrumentGlyph size={14} />
-          Make a viewer
-        </Button>
-      </div>
-    </>
+    <MakeViewerOfferContext
+      value={
+        <div className="flex flex-col items-center gap-3 @[480px]/file-card:items-start">
+          <p className="text-[15px] text-foreground">
+            Instrument can make a viewer so {filename} opens right here.
+          </p>
+          <Button
+            onClick={() => {
+              ask(makeViewerRequest(filename));
+            }}
+            size="sm"
+            variant="brand"
+          >
+            <InstrumentGlyph size={14} />
+            Make a viewer
+          </Button>
+        </div>
+      }
+    >
+      {card}
+    </MakeViewerOfferContext>
   );
 }

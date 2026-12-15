@@ -1,4 +1,5 @@
 import { holdKeyboardFromPages } from "@/client/lib/page-keyboard";
+import { holdPointerFromPages } from "@/client/lib/page-pointer";
 import { focusScreenHome } from "@/client/lib/keyboard-home";
 import { atom, getDefaultStore, useAtomValue } from "jotai";
 import { useEffect, useLayoutEffect, useRef } from "react";
@@ -550,9 +551,9 @@ export function pressToDrag(
   // and the release, from a press in the window: a bookmark pulled down
   // onto the page under the bar would never move far enough here to be a
   // drag. Pages let the pointer pass from the press, as the drag has them.
-  document.documentElement.toggleAttribute("data-pressing", true);
+  const letPointerGo = holdPointerFromPages("pressing");
   const stop = () => {
-    document.documentElement.removeAttribute("data-pressing");
+    letPointerGo();
     window.removeEventListener("pointermove", onMove, { capture: true });
     window.removeEventListener("pointerup", onEnd, { capture: true });
     window.removeEventListener("pointercancel", onEnd, { capture: true });
@@ -732,6 +733,9 @@ function startPointerDrag(
     evaluate(current);
     frame = requestAnimationFrame(tick);
   };
+  // A page runs in a process of its own, which would take the pointer and
+  // the release with it, so pages let it pass for the drag.
+  const letPointerGo = holdPointerFromPages("tab-held");
   const current: Session = {
     carry: undefined,
     drag: {
@@ -754,7 +758,7 @@ function startPointerDrag(
       window.removeEventListener("keydown", onKey, { capture: true });
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onHidden);
-      document.documentElement.removeAttribute("data-tab-held");
+      letPointerGo();
       letGoOfKeyboard();
       if (tookKeyboard) {
         tookKeyboard = false;
@@ -763,9 +767,6 @@ function startPointerDrag(
     },
   };
   session = current;
-  // A page runs in a process of its own, which would take the pointer and
-  // the release with it, so pages let it pass for the drag.
-  document.documentElement.toggleAttribute("data-tab-held", true);
   window.addEventListener("pointermove", onMove, { capture: true });
   window.addEventListener("pointerup", onUp, { capture: true });
   window.addEventListener("pointercancel", onCancel, { capture: true });

@@ -6,6 +6,7 @@ import {
 } from "@/client/atoms/tab-groups";
 import { type WindowTab } from "@/client/atoms/window";
 import { SCREEN_UP, sideShowingPage } from "@/client/lib/keyboard-place";
+import { holdPointerFromPages } from "@/client/lib/page-pointer";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
 import { ResizeHandle } from "@/client/components/resize-handle";
@@ -327,6 +328,8 @@ function GroupSides({
   /** The room `draggedNow` is a share of, once the rails the drag holds shut have gone. */
   const draggedRoom = useRef(0);
   const rowRef = useRef<HTMLDivElement>(null);
+  // Lets the pages take the pointer again once the gutter is let go.
+  const letGutterGo = useRef<() => void>(undefined);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const isTwo = layout.sides.length === 2;
   const sidePanel = useSidePanel(group);
@@ -899,7 +902,8 @@ function GroupSides({
               }
               push.current = undefined;
               setSidesResizing(false);
-              document.documentElement.removeAttribute("data-tab-held");
+              letGutterGo.current?.();
+              letGutterGo.current = undefined;
             }}
             onResizeStart={() => {
               const row = rowRef.current;
@@ -923,7 +927,8 @@ function GroupSides({
                   : undefined;
               setSidesResizing(true);
               // The pages under the pointer let it pass while the gutter moves.
-              document.documentElement.toggleAttribute("data-tab-held", true);
+              letGutterGo.current?.();
+              letGutterGo.current = holdPointerFromPages("tab-held");
             }}
             value={gutterAt}
             variant="grip"

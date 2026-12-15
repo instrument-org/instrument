@@ -1,4 +1,8 @@
 import { setPaintHost, showOverSlot } from "@/client/lib/browser-pool";
+import {
+  slotTakesPointer,
+  subscribePagePointer,
+} from "@/client/lib/page-pointer";
 import { rpcClient } from "@/client/rpc/client";
 import { autoUpdate } from "@floating-ui/dom";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
@@ -157,7 +161,7 @@ export function useBrowserSlot({
         // through `--guest-bottom-radius`; unsaid, the pool's own default.
         const radius =
           style.getPropertyValue("--guest-bottom-radius").trim() || undefined;
-        takesPointer = style.pointerEvents !== "none";
+        takesPointer = slotTakesPointer(slot);
         const place = JSON.stringify([
           rect,
           seen,
@@ -250,23 +254,14 @@ export function useBrowserSlot({
       capture: true,
       passive: true,
     });
-    // A modal layer opening or closing turns presses off or on for what is
-    // beneath it through an inline style, on the body or on the layers
-    // under it, and a tab or gutter held by the pointer through
-    // `data-tab-held` on the root, all of which the guest follows (see
-    // showOverSlot). A slot measured while one is on keeps the guest off
-    // presses until one goes.
-    const styles = new MutationObserver((records) => {
-      if (
-        records.some(({ target }) => target.contains(slot)) &&
-        (getComputedStyle(slot).pointerEvents !== "none") !== takesPointer
-      ) {
+    // The guest follows a hold or a modal layer turning presses off or on
+    // for the slot (see showOverSlot), so the slot is measured again as one
+    // goes on or off: measured only as it moves, a slot measured during a
+    // hold would keep the guest off presses after it.
+    const stopWatchingPointer = subscribePagePointer(() => {
+      if (slotTakesPointer(slot) !== takesPointer) {
         measure();
       }
-    });
-    styles.observe(document.documentElement, {
-      attributeFilter: ["style", "data-tab-held"],
-      subtree: true,
     });
     placeAgainRef.current = () => {
       placed = "";
@@ -275,7 +270,7 @@ export function useBrowserSlot({
     return () => {
       placeAgainRef.current = undefined;
       observer.disconnect();
-      styles.disconnect();
+      stopWatchingPointer();
       stopFollowing();
       document.removeEventListener("scroll", onScroll, { capture: true });
       setPaintHost(targetId, slotOwner);

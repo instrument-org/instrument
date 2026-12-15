@@ -194,11 +194,14 @@ export function ExtensionSidePanelView({
       } else {
         last = at;
         still = 0;
+        // Presses reach the panel's page as the body passes them on, so a
+        // held tab or gutter (`page-pointer.ts`) and an open modal layer
+        // turn them off here as they do for everything else on the body.
         Object.assign(webview.style, {
           borderRadius: getComputedStyle(slot).borderRadius,
           height: `${rect.height}px`,
           left: `${rect.x}px`,
-          pointerEvents: "auto",
+          pointerEvents: "",
           top: `${rect.y}px`,
           visibility: "visible",
           width: `${rect.width}px`,

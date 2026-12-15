@@ -1,5 +1,6 @@
 import { coveringOverlayCountAtom } from "@/client/atoms/guest-coverage";
 import { onShownPageLoaded } from "@/client/lib/browser-pool";
+import { isPointerHeld } from "@/client/lib/page-pointer";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
 import { useAtomValue, useStore } from "jotai";
@@ -112,7 +113,7 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
       Date.now() - changedAt < STILL_MS ||
       document.visibilityState === "hidden" ||
       store.get(coveringOverlayCountAtom) > 0 ||
-      document.documentElement.hasAttribute("data-tab-held") ||
+      isPointerHeld("tab-held") ||
       document.querySelector(OVER)
     ) {
       return false;

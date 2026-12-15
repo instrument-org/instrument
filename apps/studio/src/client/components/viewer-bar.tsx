@@ -17,6 +17,7 @@ import {
 import { type ViewerInfo } from "@/shared/viewers";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 
+import { ViewerMark } from "./window/viewer-mark";
 import { InstrumentGlyph } from "./wordmark";
 
 const WORD_BUTTON_CLASSNAME = cn(
@@ -25,9 +26,10 @@ const WORD_BUTTON_CLASSNAME = cn(
 );
 
 /**
- * The bar over a viewer an agent wrote: the viewer's name, whose menu picks
+ * The bar over a viewer an agent wrote: the viewer's icon and name, whose menu picks
  * what the file is shown with and asks for changes to the viewer, then the
- * controls the viewer set (`instrument.bar.set`, `shared/viewer-bar.ts`).
+ * controls the viewer set (`instrument.bar.set`, `shared/viewer-bar.ts`)
+ * after a divider.
  * Each control's tooltip shows its key.
  */
 export function ViewerBar({
@@ -59,6 +61,7 @@ export function ViewerBar({
             "flex h-7 max-w-48 items-center gap-1 px-2 text-[13px] font-medium text-foreground",
           )}
         >
+          <ViewerMark className="size-4 shrink-0" viewer={viewer} />
           <span className="truncate">{viewer.name}</span>
           <CaretDownIcon className="size-3 shrink-0 opacity-60" />
         </DropdownMenuTrigger>
@@ -89,6 +92,9 @@ export function ViewerBar({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {controls.length > 0 && (
+        <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
+      )}
       {controls.map((control) => {
         if (control.kind === "segmented") {
           return (

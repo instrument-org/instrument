@@ -11,12 +11,8 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  relaunchApp,
-  restartCommand,
-  restartNow,
-  setRestartUpdater,
-} from "./relaunch";
+import { relaunchApp, restartNow, setRestartUpdater } from "./relaunch";
+import { restartCommand } from "./restart-shell";
 
 const app = vi.hoisted(() => ({
   exit: vi.fn(),

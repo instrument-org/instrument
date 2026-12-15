@@ -18,13 +18,16 @@ const autoUpdater = vi.hoisted(() => ({
   // Not a boolean to begin with, so a test that sees one knows the wiring
   // assigned it rather than finding the value it started from.
   autoInstallOnAppQuit: undefined as boolean | undefined,
+  autoRunAppAfterInstall: undefined as boolean | undefined,
   checkForUpdates: vi.fn(),
   disableWebInstaller: false,
   downloadUpdate: vi.fn(),
   forceDevUpdateConfig: false,
   isUpdaterActive: () => true,
   logger: undefined as unknown,
+  off: vi.fn(),
   on: vi.fn<(event: string, listener: (info: object) => void) => void>(),
+  once: vi.fn<(event: string, listener: () => void) => void>(),
   quitAndInstall: vi.fn(),
   setFeedURL: vi.fn(),
 }));
@@ -116,6 +119,7 @@ afterAll(() => {
 
 beforeEach(() => {
   autoUpdater.autoInstallOnAppQuit = undefined;
+  autoUpdater.autoRunAppAfterInstall = undefined;
   vi.spyOn(os, "platform").mockReturnValue("linux");
   vi.clearAllMocks();
   fs.mkdirSync(userData, { recursive: true });
@@ -388,6 +392,63 @@ describe("installing a staged Linux update", () => {
       );
       expect(() => bad.install()).toThrow(StagedUpdateRejectedError);
       expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+    },
+  );
+
+  // electron-updater's own restart is `app.relaunch()`, and the run it starts
+  // can never authenticate the next update (electron/electron#41463).
+  it.each(["rpm\n", "pacman\n"])(
+    "starts a %j package again itself once electron-updater has installed it",
+    (packageType) => {
+      stageOnLinux(
+        packageType,
+        stagedArtifact("Instrument-2.0.0.x86_64.rpm", "rpm"),
+      ).install();
+
+      expect(autoUpdater.autoRunAppAfterInstall).toBe(false);
+      expect(autoUpdater.quitAndInstall).toHaveBeenCalledOnce();
+      expect(spawn).toHaveBeenCalledOnce();
+      expect(spawn.mock.calls[0]?.[1]).toContain(String(process.pid));
+    },
+  );
+
+  it("starts nothing again when the rpm install fails", () => {
+    autoUpdater.quitAndInstall.mockImplementationOnce(() => {
+      for (const [event, listener] of autoUpdater.once.mock.calls) {
+        if (event === "error") {
+          listener();
+        }
+      }
+    });
+
+    stageOnLinux(
+      "rpm\n",
+      stagedArtifact("Instrument-2.0.0.x86_64.rpm", "rpm"),
+    ).install();
+
+    expect(autoUpdater.quitAndInstall).toHaveBeenCalledOnce();
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it.each(["rpm\n", "deb\n"])(
+    "asks to open the app again before a %j install that could not ask for the password",
+    (packageType) => {
+      const readFileSync = fs.readFileSync;
+      vi.spyOn(fs, "readFileSync").mockImplementation((file, options) =>
+        file === "/proc/self/status"
+          ? "Name:\tinstrument\nNoNewPrivs:\t1\nSeccomp:\t0\n"
+          : readFileSync(file, options),
+      );
+
+      const staged = stageOnLinux(
+        packageType,
+        stagedArtifact("Instrument-2.0.0.x86_64.rpm", "rpm"),
+      );
+
+      expect(() => staged.install()).toThrow("open it again");
+      expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+      expect(spawn).not.toHaveBeenCalled();
+      vi.mocked(fs.readFileSync).mockRestore();
     },
   );
 

@@ -10,21 +10,25 @@ import { TypedError } from "./errors";
 import { forgetChat, placeChat } from "./record-folders";
 
 /**
- * Makes a chat's record folder under `chats/`, holding `sessionId` as its
- * one session. Its work folder is made when its agent first needs it.
+ * Makes a chat's record folder under `chats/`, or the private session's
+ * folder for a private chat, holding `sessionId` as its one session. Its
+ * work folder is made when its agent first needs it.
  */
 export function initializeChat({
   chatId,
   opening,
+  private: isPrivate = false,
   sessionId,
 }: {
   chatId: ChatId;
   /** What the chat's first message says, which its session is started as. */
   opening?: string | undefined;
+  /** Made in the private session, gone when it ends. */
+  private?: boolean;
   sessionId: StoreId.Session;
 }) {
   return initializeRecord({
-    place: () => placeChat(chatId, sessionId),
+    place: () => placeChat(chatId, sessionId, { private: isPrivate }),
     chatId,
     opening,
     sessionId,

@@ -83,6 +83,7 @@ import {
   attachChats,
   BACKGROUND_PROCESS_TEARDOWN_MS,
   closeAllAgentBrowserSessions,
+  deletePrivateChats,
   type DeviceId,
   ensurePythonBase,
   interruptTasksForQuit,
@@ -92,11 +93,13 @@ import {
   localRecordsLayout,
   lookAgainAtBundledMacApps,
   prepareBundledSkills,
+  privateChatIds,
   setBashWorkerFactory,
   setHtmlToMarkdownWorkerFactory,
   setWorkspaceInFront,
   startRecordArrivals,
   stopRecordArrivals,
+  sweepPrivateSession,
   chatRecords,
   warmBashWorker,
   workspaceMachine,
@@ -139,6 +142,7 @@ import {
   PAGES_CLOSE_MS,
   quitMachine,
 } from "./quit-machine";
+import { onPrivateSessionEnd } from "./private-session";
 import { quitPrompt, runningJobNames } from "./quit-prompt";
 import { runningDownloadNames } from "@/electron-main/browser-view/download-list";
 import { getRegistryDir } from "./registry-dir";
@@ -216,6 +220,16 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     ? startWorkspaceHost()
     : undefined;
 
+  // What a private session left when the app did not end it goes before the
+  // chat index is read, so no private chat outlives it.
+  await timeBootStep("sweepPrivateSession", () =>
+    sweepPrivateSession({
+      machineDir: workspaceMachineDir(),
+      workFoldersDir: workspaceWorkFoldersDir(),
+    }).catch((error: unknown) => {
+      captureServerException(error);
+    }),
+  );
   // Read before the actor publishes the workspace config, which every use of
   // the chat index needs, so each one after it answers from memory.
   await timeBootStep("loadChatIndex", () =>
@@ -365,6 +379,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   }
 
   const workspaceConfig = snapshot.context.config;
+  // The private chats go with the private session.
+  onPrivateSessionEnd(() =>
+    deletePrivateChats({ workspaceConfig, workspaceRef: actor }),
+  );
   // In the background, once the copier has looked: the upgrades that write
   // the synced stores, against the local copy.
   void upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir });
@@ -472,6 +490,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     const prompt = quitPrompt({
       chatCount,
       downloadNames: runningDownloadNames(),
+      hasPrivateChats: privateChatIds().length > 0,
       jobNames: runningJobNames(),
     });
     if (!prompt) {
@@ -614,6 +633,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         dictating: isDictationInProgress(),
         downloads: runningDownloadNames().length,
         jobs: runningJobNames().length,
+        privateChats: privateChatIds().length,
       }),
     },
   );

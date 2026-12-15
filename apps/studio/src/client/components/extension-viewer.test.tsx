@@ -4,6 +4,8 @@ import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
+import { ExtensionViewerFrame } from "./extension-viewer";
+
 const PIXQUARE: ViewerInfo = {
   edits: true,
   extensions: ["px"],
@@ -20,10 +22,15 @@ vi.mock("@/client/atoms/features", async () => ({
     viewers: true,
   }),
 }));
+const save = vi.hoisted(() => vi.fn());
+vi.mock("@/client/components/theme-provider", () => ({
+  useTheme: () => ({ resolvedTheme: "light" }),
+}));
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
     viewers: {
       choose: { call: () => new Promise(() => {}) },
+      save: { call: save },
       list: {
         key: () => ["viewers"],
         queryKey: () => ["viewers"],
@@ -65,4 +72,75 @@ it("shows every file of a type with what the person picked for one of them", asy
   expect(await screen.findByText("a.px: default")).toBeTruthy();
   expect(screen.getByText("b.px: default")).toBeTruthy();
   expect(screen.getByText("c.pdf: default")).toBeTruthy();
+});
+
+it("keeps a copy on the save after a refused first one", async () => {
+  // The frame hands the viewer one end of a channel it makes; the test takes
+  // the viewer's place on that end. Handed over as they are, as a frame's
+  // own realm would have them.
+  class Port extends EventTarget {
+    other: Port | undefined;
+    postMessage(data: unknown) {
+      queueMicrotask(() => {
+        this.other?.dispatchEvent(new MessageEvent("message", { data }));
+      });
+    }
+    start() {}
+  }
+  const viewerEnds: Port[] = [];
+  vi.stubGlobal(
+    "MessageChannel",
+    class {
+      port1 = new Port();
+      port2 = new Port();
+      constructor() {
+        this.port1.other = this.port2;
+        this.port2.other = this.port1;
+        viewerEnds.push(this.port2);
+      }
+    },
+  );
+  save
+    .mockRejectedValueOnce(new Error("disk full"))
+    .mockResolvedValueOnce({ hash: "h1", modified: 1 });
+  renderWithProviders(
+    <ExtensionViewerFrame
+      fallback={null}
+      file={{
+        filename: "Lantern.px",
+        hostPath: "/art/Lantern.px",
+        url: "instrument-file://art/Lantern.px",
+      }}
+      hasOwnView={false}
+      onShowWithout={() => {}}
+      viewer={PIXQUARE}
+    />,
+  );
+  fireEvent.load(screen.getByTitle("Pixquare viewer"));
+  const viewerEnd = viewerEnds[0];
+  if (!viewerEnd) {
+    throw new Error("The frame made no channel");
+  }
+  const answers: unknown[] = [];
+  viewerEnd.addEventListener("message", (event) => {
+    answers.push((event as MessageEvent).data);
+  });
+  const ask = (id: number) => {
+    viewerEnd.postMessage({
+      id,
+      jsonrpc: "2.0",
+      method: "ui/save",
+      params: { base: "h0", bytes: new Uint8Array([1, 2]) },
+    });
+  };
+  ask(1);
+  await waitFor(() => {
+    expect(answers).toHaveLength(1);
+  });
+  ask(2);
+  await waitFor(() => {
+    expect(answers).toHaveLength(2);
+  });
+  expect(save.mock.calls.map(([input]) => input.keep)).toEqual([true, true]);
+  vi.unstubAllGlobals();
 });

@@ -12,12 +12,11 @@ The commits that add this follow-up log three lines to find out. A person's own 
 
 In the main log, under `BrowserViewManager`:
 
-- `wheel missed page targetId=… asleep=… opacity=… pointerEvents=… visibility=…` (warn): a wheel over a page's element landed in the app window's own document instead of the page. The window logs it at most once every 30 seconds a page. The container's styles say what the pool had set on it at that moment.
+- `wheel missed page targetId=… asleep=… opacity=… pointerEvents=… pressesOffBy=… visibility=…` (warn): a wheel over a page's element landed in the app window's own document instead of the page. The window logs it at most once every 30 seconds a page. The container's styles say what the pool had set on it at that moment. `pressesOffBy` says what was turning presses off for the window's pages at that moment: `held` (a tab or the split gutter held by the pointer), `modal` (a menu or dialog), or `nothing`.
 - `wheel moved nothing targetId=… scrollTop=<before>-><after> room=… framed=… visibility=… shown=… asleep=…` (warn): a vertical wheel the page got while shown left the box under the pointer where it was although it had room both ways, or the page ran no animation frame in the 250 ms after it, or its document was not visible. Checked at most once every 2 seconds a page. A page that takes the wheel for itself (a map, a canvas) logs it too, so read it beside the page's address.
 - `wheel missed page … over=<element>`: the same, for a wheel aimed at another of the window's elements inside a shown page's box (not a menu, dialog or popover), named by tag, id and classes.
 - `wheel reached hidden page targetId=… asleep=… spare=… parkedFor=…` (warn): a wheel of the person's reached a page no slot shows, so Chromium sent it to a page other than the one on screen. At most once every 30 seconds a page.
 - `guest shown … pid=<n>` and `spare guest idle … pid=<n>`: the page's renderer process; a claimed spare shown with a pid other than its idle one changed process on its first page.
-- `first wheel after wake targetId=… after=<n>ms`: the first wheel a page woken from sleep got while still shown, and how long after the wake. A wake that is parked again before any wheel logs nothing.
 
 ## Where to look
 
@@ -26,11 +25,11 @@ The main log of a person's installed build that has run for a few weeks, and the
 ## What each answer means
 
 - **`wheel missed page` with `opacity=1 pointerEvents=auto visibility=visible`:** Chromium's hit testing sent the wheel to the window although the page's element is shown and takes input, so the guest's hit-test region is stale. Look at what last changed the container (wake from `visibility: hidden`, a park and show) and force a fresh one when the page is shown, then record it as a finding.
-- **`wheel missed page` with `pointerEvents=none`, `visibility=hidden` or an opacity under 1:** the pool left the page parked or asleep while its slot shows it. The bug is in `browser-pool.ts`'s show path.
-- **`first wheel after wake` with a large `after` and no miss:** the wheel arrived, late. The page's process was slow to answer, which points at memory pressure rather than routing; compare the `Load` lines' free memory and swap.
+- **`wheel missed page` with `pointerEvents=none pressesOffBy=nothing`:** the page's slot left it off presses after whatever turned them off went, the way a measure during a gutter drag did before `data-tab-held` was watched. Find what else turns a slot's `pointer-events` off that `use-browser-slot.ts` does not watch.
+- **`wheel missed page` with `visibility=hidden` or an opacity under 1:** the pool left the page parked or asleep while its slot shows it. The bug is in `browser-pool.ts`'s show path.
 - **`wheel moved nothing` with `framed=false` or `visibility=hidden`:** the page got the wheel but its renderer is not drawing: it still believes it is hidden or throttled after a wake. Look at `wakeGuest` in `guest-sleep.ts` and what tells the renderer it is visible again.
 - **`wheel moved nothing` with `framed=true visibility=visible` and `scrollTop` unchanged:** the page gets the wheel and draws, yet its scroller does not move: the compositor's scroll state for the page is stale. Force a fresh one when the page is shown.
-- **No `wheel moved nothing` during a reported freeze, with `first wheel after wake` or plain wheels logged:** the page scrolled while the window showed an old picture of it. The window's compositing of the guest is stale, not the page; look at what the show path changes on the container.
+- **No `wheel moved nothing` during a reported freeze, with the page's own wheels arriving:** the page scrolled while the window showed an old picture of it. The window's compositing of the guest is stale, not the page; look at what the show path changes on the container.
 - **`wheel reached hidden page` during a reported freeze:** Chromium's routing still points at a parked, asleep or spare page; look at what last moved that page's container away from the slot, and at the shown page's pid against its idle one.
 - **No line during a reported stuck page:** the wheel reached neither the window's document nor the page's main frame. Look for a frame or overlay taking it, and capture the next one in a dev build with input tracing.
 - **No reports and no lines by the date:** close as not recurring and take both lines out.

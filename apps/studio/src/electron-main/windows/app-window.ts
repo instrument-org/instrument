@@ -109,6 +109,7 @@ import {
   createRendererLossRecovery,
 } from "@/electron-main/windows/renderer-loss";
 import { showWhenReady } from "@/electron-main/windows/show-when-ready";
+import { logger } from "@/electron-main/lib/electron-logger";
 import { isStepsWindow } from "@/electron-main/windows/steps-window";
 import {
   appWindowOptions,
@@ -1538,7 +1539,10 @@ function createAppWindow(
       }
     },
   );
-  const recoverRenderer = createRendererLossRecovery({ ask: askToReload });
+  const recoverRenderer = createRendererLossRecovery({
+    ask: askToReload,
+    leaving: isQuitUnderWay,
+  });
   window.webContents.on("render-process-gone", (_event, { reason }) => {
     stopListening(webContentsId);
     if (spareOf(webContentsId) && !window.isDestroyed()) {
@@ -1546,7 +1550,14 @@ function createAppWindow(
       return;
     }
     if (!isQuitUnderWay()) {
-      void recoverRenderer(window, reason);
+      void recoverRenderer(window, reason).then((reloaded) => {
+        // A crash is logged by the crash diagnostics; a clean exit is not.
+        if (reloaded && reason === "clean-exit") {
+          logger.warn(
+            `Window ${String(webContentsId)}'s renderer exited cleanly with the window open; reloaded it`,
+          );
+        }
+      });
     }
   });
 

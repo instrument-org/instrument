@@ -14,7 +14,7 @@ import {
   type ViewerBarControl,
   viewerKeyAccelerator,
 } from "@/shared/viewer-bar";
-import { type ViewerInfo } from "@/shared/viewers";
+import { BUILT_IN_VIEW, type ViewerInfo } from "@/shared/viewers";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 
 import { ViewerMark } from "./window/viewer-mark";
@@ -27,7 +27,8 @@ const WORD_BUTTON_CLASSNAME = cn(
 
 /**
  * The bar over a viewer an agent wrote: the viewer's icon and name, whose menu picks
- * what the file is shown with and asks for changes to the viewer, then the
+ * what the file's type is shown with (every viewer for it, then Default or
+ * No Viewer) and asks for changes to the viewer, then the
  * controls the viewer set (`instrument.bar.set`, `shared/viewer-bar.ts`)
  * after a divider.
  * Each control's tooltip shows its key.
@@ -35,20 +36,24 @@ const WORD_BUTTON_CLASSNAME = cn(
 export function ViewerBar({
   controls,
   hasOwnView,
+  onChoose,
   onDetails,
   onImprove,
   onPress,
-  onShowWithout,
   viewer,
+  viewers,
 }: {
   controls: ViewerBarControl[];
   /** Whether the app has a view of the file's type, which the menu calls Default. */
   hasOwnView: boolean;
+  /** Picks a viewer by its id, or the app's own view (`BUILT_IN_VIEW`), for every file of the type. */
+  onChoose: (view: string) => void;
   onDetails: (() => void) | undefined;
   onImprove: (() => void) | undefined;
   onPress: (press: { id: string; value?: boolean | string }) => void;
-  onShowWithout: () => void;
   viewer: ViewerInfo;
+  /** The viewers that open the file's type, the one shown among them. */
+  viewers: readonly ViewerInfo[];
 }) {
   const hintOf = (key: string | undefined) =>
     key === undefined ? undefined : viewerKeyAccelerator(key, currentOs());
@@ -66,12 +71,24 @@ export function ViewerBar({
           <CaretDownIcon className="size-3 shrink-0 opacity-60" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          <DropdownMenuCheckboxItem checked>
-            {viewer.name}
-          </DropdownMenuCheckboxItem>
+          {viewers.map((each) => (
+            <DropdownMenuCheckboxItem
+              checked={each.id === viewer.id}
+              key={each.id}
+              onCheckedChange={() => {
+                if (each.id !== viewer.id) {
+                  onChoose(each.id);
+                }
+              }}
+            >
+              {each.name}
+            </DropdownMenuCheckboxItem>
+          ))}
           <DropdownMenuCheckboxItem
             checked={false}
-            onCheckedChange={onShowWithout}
+            onCheckedChange={() => {
+              onChoose(BUILT_IN_VIEW);
+            }}
           >
             {hasOwnView ? "Default" : "No Viewer"}
           </DropdownMenuCheckboxItem>

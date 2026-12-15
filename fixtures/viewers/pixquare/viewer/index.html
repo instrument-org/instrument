@@ -1098,6 +1098,9 @@
       // Whether the button is down now: the cel's pixels can still be on
       // their way when it comes up again.
       let pressed = false;
+      // The stroke starting, which ⌘S waits for: a quick click can still
+      // have its pixels on their way when the key comes.
+      let starting = null;
       async function beginStroke(event) {
         if (!state.editing || !state.layer || event.button !== 0) return;
         // A save in flight opens the file it wrote again when it lands, so
@@ -1364,7 +1367,9 @@
         const key = keyOf(event);
         if (key === "mod+s" && state.editing) {
           event.preventDefault();
-          void save();
+          void Promise.resolve(starting).then(() =>
+            pressed || stroke ? saveSoon() : save(),
+          );
           return;
         }
         for (const control of barControls) {
@@ -1424,7 +1429,7 @@
       };
       canvas.addEventListener("pointerdown", (event) => {
         pressed = true;
-        void beginStroke(event);
+        starting = beginStroke(event);
       });
       canvas.addEventListener("pointermove", (event) => void moveStroke(event));
       for (const type of ["pointerup", "pointercancel"])

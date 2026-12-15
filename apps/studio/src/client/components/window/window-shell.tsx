@@ -1,4 +1,5 @@
 import { DeveloperCause } from "@/client/components/developer-cause";
+import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { Button } from "@/client/components/ui/button";
 import {
   describeTabs,
@@ -233,9 +234,12 @@ export function WindowShell({
     describeTabs((tab) => tabTitle(tab, names));
   });
   // The window is called what its tab group's row is, which is how Mission
-  // Control, the Window menu and Move to Window tell windows apart.
+  // Control, the Window menu and Move to Window tell windows apart. While
+  // setup is drawn over it the window is the app's, which is also what the
+  // desktop names when it says the window wants attention.
+  const setupUp = useIsSetupUp();
   const windowTitle =
-    (groupUp === undefined
+    (setupUp || groupUp === undefined
       ? undefined
       : groupTitleOf(
           windowTabs.layoutOf(groupUp),

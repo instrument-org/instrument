@@ -22,7 +22,7 @@ node $S/run.mjs report <run>
 node $S/run.mjs stop --checkout <release worktree>
 ```
 
-Every command takes `--work <folder>` (default `~/.instrument-first-run-tester`). It holds everything a run makes and nothing the repo keeps: `sandbox/` (the stand-in home, temp folder, generated profile, the copy of the account the app signs in with), `runs/<name>/`, `bin/onscreen`. Keep account files outside the repo too, mode 600, in a folder of their own beside it. Commands that boot Studio need the agent shell's own sandbox off, as `studio-drive` does. The tester runs on whatever Claude login `claude` finds: a session started under another config folder passes its `CLAUDE_CONFIG_DIR` on, so set it to the login the run should use.
+Every command takes `--work <folder>` (default `~/.instrument-first-run-tester`). It holds everything a run makes and nothing the repo keeps: `sandbox/` (the stand-in home, temp folder, generated profile, the copy of the account the app signs in with), `runs/<name>/`, `bin/onscreen`. Keep account files outside the repo too, mode 600, in a folder of their own beside it. Commands that boot Studio need the agent shell's own sandbox off, as `studio-drive` does. The tester runs on whatever Claude login `claude` finds: a session started under another config folder passes its `CLAUDE_CONFIG_DIR` on, so set it to the login the run should use, or unset it (`env -u CLAUDE_CONFIG_DIR`) for the default `~/.claude` one. Setting it to `~/.claude` by name does not reach that login: the keychain entry is named after the variable, so `claude` reports itself signed out.
 
 ## Safety
 

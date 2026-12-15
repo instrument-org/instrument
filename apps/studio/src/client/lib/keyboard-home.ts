@@ -792,6 +792,26 @@ export function installKeyboardHome() {
     (!element.isConnected || !isShown(element));
   // A press that put away the part the keyboard is in, which keeps the
   // keyboard while it is out of sight, once the press has done its work.
+  const sendHomeAfterPress = (wasButton: boolean, wasTab: boolean) => {
+    const focused = document.activeElement;
+    const isOnNothing = focused === null || focused === document.body;
+    if (
+      isGone(focused) ||
+      (wasButton && isOnNothing) ||
+      (wasTab && (isOnNothing || isOnSideWithoutKeyboard(focused)))
+    ) {
+      focusScreenHome({ leaving: false });
+    }
+  };
+  // The page a button or tab press took the keyboard from, while its blur
+  // has yet to reach the window. The press takes it in the browser process,
+  // and the blur comes back through main, after the press's frame when the
+  // window is busy: until then the page is still the element focused here.
+  let pressedFrom: {
+    page: Element;
+    wasButton: boolean;
+    wasTab: boolean;
+  } | null = null;
   window.addEventListener(
     "click",
     () => {
@@ -801,18 +821,37 @@ export function installKeyboardHome() {
       pressedTab = false;
       requestAnimationFrame(() => {
         const focused = document.activeElement;
-        const isOnNothing = focused === null || focused === document.body;
-        if (
-          isGone(focused) ||
-          (wasButton && isOnNothing) ||
-          (wasTab && (isOnNothing || isOnSideWithoutKeyboard(focused)))
-        ) {
-          focusScreenHome({ leaving: false });
+        if ((wasButton || wasTab) && focused?.tagName === "WEBVIEW") {
+          pressedFrom = { page: focused, wasButton, wasTab };
+          return;
         }
+        sendHomeAfterPress(wasButton, wasTab);
       });
     },
     { capture: true, signal },
   );
+  document.addEventListener(
+    "blur",
+    (event) => {
+      if (pressedFrom?.page !== event.target) {
+        return;
+      }
+      const { wasButton, wasTab } = pressedFrom;
+      pressedFrom = null;
+      requestAnimationFrame(() => {
+        sendHomeAfterPress(wasButton, wasTab);
+      });
+    },
+    { capture: true, signal },
+  );
+  // A press, a key or a focus after that one says where the keyboard goes
+  // itself.
+  const forgetPressedFrom = () => {
+    pressedFrom = null;
+  };
+  for (const type of ["mousedown", "keydown", "focus"]) {
+    window.addEventListener(type, forgetPressedFrom, { capture: true, signal });
+  }
   // A part taken away with the keyboard in it, which leaves it on nothing.
   document.addEventListener(
     "focusout",

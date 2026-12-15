@@ -541,6 +541,39 @@ describe("the keyboard given back from a page", () => {
     expect(at()).toBe("Reply");
   });
 
+  // A press anywhere in the window takes the keyboard from a page in the
+  // browser process, and the page's blur comes back through main: on a busy
+  // window, after the frame that follows the click.
+  it.each([
+    { blurs: "with the press", late: false },
+    { blurs: "after the click's frame", late: true },
+  ])(
+    "goes back to the page after a button press when its blur comes $blurs",
+    async ({ late }) => {
+      const { page } = windowWithPages({ composer: false });
+      const button = document.createElement("button");
+      button.textContent = "Close Tab Group";
+      document.querySelector('[data-group-side="0"]')?.append(button);
+      if (!late) {
+        button.addEventListener("pointerdown", () => {
+          page.blur();
+        });
+      }
+      notePersonInPage(page);
+      page.focus();
+
+      await userEvent.click(button);
+      await frames(2);
+      if (late) {
+        expect(at()).toBe("Page");
+        page.blur();
+        await frames(2);
+      }
+
+      expect(at()).toBe("Page");
+    },
+  );
+
   it("goes into no page when the place it was in is gone, and lets go with no home to take it", () => {
     const { agents, rename } = windowWithPages({ composer: false });
     rename.focus();

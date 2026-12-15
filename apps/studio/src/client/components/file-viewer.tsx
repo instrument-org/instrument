@@ -1258,6 +1258,36 @@ export function FileViewer({
     </ToolbarTooltip>
   );
 
+  // As Open With lists apps: the viewers that are on for the type, then
+  // the app's own view, or no viewer at all where the app can't show the
+  // type. It follows Open With, or leads the menu where there is none.
+  const viewWith = viewers.on.length > 0 && (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>View With</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        {viewers.on.map((each) => (
+          <DropdownMenuCheckboxItem
+            checked={extensionViewer?.id === each.id}
+            key={each.id}
+            onCheckedChange={() => {
+              viewers.choose(each.id);
+            }}
+          >
+            {each.name}
+          </DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuCheckboxItem
+          checked={extensionViewer === undefined}
+          onCheckedChange={() => {
+            viewers.choose(BUILT_IN_VIEW);
+          }}
+        >
+          {fileType === "unknown" ? "No Viewer" : "Default"}
+        </DropdownMenuCheckboxItem>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+
   // In the tab's row the menu comes first, right after the star, as it
   // acts on the file the path names.
   const actions = (
@@ -1310,6 +1340,12 @@ export function FileViewer({
             onCloseAutoFocus={folded.onCloseAutoFocus}
           >
             {isInRow && folded.items}
+            {!isInRow && viewWith && (
+              <>
+                {viewWith}
+                <DropdownMenuSeparator />
+              </>
+            )}
             {/* No key beside Info: while the file is being typed in, the
                 key is the editor's. */}
             <LinkRowItems
@@ -1322,10 +1358,13 @@ export function FileViewer({
               }}
               render={{
                 openWith: (
-                  <OpenInAppMenuItems
-                    menuComponents={dropdownMenuComponents}
-                    target={{ hostPath }}
-                  />
+                  <>
+                    <OpenInAppMenuItems
+                      menuComponents={dropdownMenuComponents}
+                      target={{ hostPath }}
+                    />
+                    {viewWith}
+                  </>
                 ),
               }}
             />
@@ -1368,38 +1407,6 @@ export function FileViewer({
                 )}
                 <span>{showsSource ? `Show ${richView}` : "Edit Source"}</span>
               </DropdownMenuItem>
-            )}
-            {viewers.on.length > 0 && (
-              <>
-                <DropdownMenuSeparator />
-                {/* As Open With lists apps: the viewers that are on for the
-                    type, then the app's own view, or no viewer at all
-                    where the app can't show the type. */}
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>View With</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    {viewers.on.map((each) => (
-                      <DropdownMenuCheckboxItem
-                        checked={extensionViewer?.id === each.id}
-                        key={each.id}
-                        onCheckedChange={() => {
-                          viewers.choose(each.id);
-                        }}
-                      >
-                        {each.name}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                    <DropdownMenuCheckboxItem
-                      checked={extensionViewer === undefined}
-                      onCheckedChange={() => {
-                        viewers.choose(BUILT_IN_VIEW);
-                      }}
-                    >
-                      {fileType === "unknown" ? "No Viewer" : "Default"}
-                    </DropdownMenuCheckboxItem>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-              </>
             )}
             {showsFileText && (
               <DropdownMenuCheckboxItem

@@ -42,6 +42,17 @@ describe("ViewerManifestSchema", () => {
   });
 
   it.each([
+    [true, true],
+    [false, false],
+    ["yes", undefined],
+  ])("takes edits %o as %o", (edits, expected) => {
+    expect(
+      ViewerManifestSchema.parse({ edits, extensions: ["px"], name: "Pixel" })
+        .edits,
+    ).toBe(expected);
+  });
+
+  it.each([
     ["icon.svg", "icon.svg"],
     ["Icon.PNG", "Icon.PNG"],
     ["../icon.svg", undefined],

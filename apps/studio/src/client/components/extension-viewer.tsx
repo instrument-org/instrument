@@ -163,6 +163,7 @@ export function ExtensionViewerFrame({
   onShowWithout,
   viewer,
 }: {
+  /** What shows if the viewer fails: the app's own view of the file, or its card where the app has none. */
   fallback: ReactNode;
   file: ViewerFile;
   /** Whether the app has a view of its own for the file's type. */
@@ -467,7 +468,10 @@ export function ExtensionViewerFrame({
   );
 }
 
-/** The area given back: the file as the app shows it, under what went wrong. */
+/**
+ * The area given back, under what went wrong: the app's own view of the
+ * file's type, or the file's card where it has none.
+ */
 function ViewerFailed({
   failure,
   fallback,
@@ -498,33 +502,52 @@ function ViewerFailed({
         : `It threw:\n${failure.stack ?? failure.message ?? "(no message)"}`,
     ].join("\n\n"),
   );
+  const notice = (
+    <>
+      <p className="text-sm font-medium">
+        The {viewer.name} viewer couldn’t show this file
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">{why}</p>
+      {failure.message && (
+        <p className="mt-2 max-h-24 overflow-auto rounded-md bg-background p-2 font-mono text-xs break-words text-muted-foreground">
+          {failure.message}
+        </p>
+      )}
+      <div className="mt-3 flex gap-2">
+        {ask && (
+          <Button
+            onClick={() => {
+              ask(words);
+            }}
+            size="sm"
+          >
+            Fix the viewer
+          </Button>
+        )}
+        <Button onClick={onShowWithout} size="sm" variant="ghost">
+          {hasOwnView ? "Switch to Default" : "Switch to No Viewer"}
+        </Button>
+      </div>
+    </>
+  );
+  // The app's own view fills the area under the line; the card stands
+  // under it in the middle.
+  if (hasOwnView) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="shrink-0 border-b border-border bg-muted/40 px-4 py-3">
+          {notice}
+        </div>
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-auto">
+          {fallback}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex size-full flex-col items-center justify-center gap-2 overflow-auto scroll-fade-y p-6">
       <div className="w-full max-w-md rounded-xl border border-border bg-muted/40 p-4">
-        <p className="text-sm font-medium">
-          The {viewer.name} viewer couldn’t show this file
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">{why}</p>
-        {failure.message && (
-          <p className="mt-2 rounded-md bg-background p-2 font-mono text-xs break-words text-muted-foreground">
-            {failure.message}
-          </p>
-        )}
-        <div className="mt-3 flex gap-2">
-          {ask && (
-            <Button
-              onClick={() => {
-                ask(words);
-              }}
-              size="sm"
-            >
-              Fix the viewer
-            </Button>
-          )}
-          <Button onClick={onShowWithout} size="sm" variant="ghost">
-            {hasOwnView ? "Default" : "No Viewer"}
-          </Button>
-        </div>
+        {notice}
       </div>
       {fallback}
     </div>

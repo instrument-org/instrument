@@ -29,7 +29,11 @@ export function rememberedStateOf(id: string) {
  */
 export function appWindowOptions(
   id: string,
-  { bounds, isSpare }: { bounds: WindowBounds; isSpare: boolean },
+  {
+    bounds,
+    isPrivate = false,
+    isSpare,
+  }: { bounds: WindowBounds; isPrivate?: boolean; isSpare: boolean },
 ): BrowserWindowConstructorOptions {
   return {
     ...bounds,
@@ -66,6 +70,7 @@ export function appWindowOptions(
       // An agent's instance keeps drawing, and taking input, off screen or
       // behind other windows.
       backgroundThrottling: !isDrivenInstance(),
+      isPrivate,
     }),
   };
 }
@@ -90,14 +95,21 @@ export function pageHostOptions(): BrowserWindowConstructorOptions {
   };
 }
 
-/** The app's page's preferences, for a window of either kind. */
+/**
+ * The app's page's preferences, for a window of either kind. A private
+ * window's page reads `--private` (`window.api.isPrivate`).
+ */
 function rendererPreferences(
   windowType: "app" | "pages",
-  { backgroundThrottling }: { backgroundThrottling: boolean },
+  {
+    backgroundThrottling,
+    isPrivate = false,
+  }: { backgroundThrottling: boolean; isPrivate?: boolean },
 ): Electron.WebPreferences {
   return {
     additionalArguments: [
       `--windowType=${windowType}`,
+      ...(isPrivate ? ["--private"] : []),
       ...systemRegionArguments(),
     ],
     backgroundThrottling,

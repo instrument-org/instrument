@@ -9,6 +9,7 @@ import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { outsideOpensOf } from "@/electron-main/windows/app-window-asks";
+import { isPrivateContents } from "@/electron-main/windows/app-window-ids";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { readTabGroupsOnOtherComputers } from "@/electron-main/windows/tab-groups-file";
 import {
@@ -212,7 +213,10 @@ const tabGroupsByWindow = base
 /**
  * A window of its own, opening on the inbox, or on a tab given it. One an
  * agent opens comes up behind the app the person is in, where that is
- * another. Answers whether one opened.
+ * another. A private window's tabs open in a private window, since a tab
+ * never leaves the private windows; New Window from one opens a normal
+ * window, as Chrome's does from an Incognito window. Answers whether one
+ * opened.
  */
 const openNew = base
   .input(
@@ -224,9 +228,13 @@ const openNew = base
       .optional(),
   )
   .handler(
-    ({ input }) =>
+    ({ context, input }) =>
       openNewAppWindow(input?.tabs, {
         behindOtherApps: input?.byAgent === true,
+        isPrivate:
+          input?.tabs !== undefined &&
+          input.tabs.length > 0 &&
+          isPrivateContents(context.webContentsId),
       }) !== null,
   );
 
@@ -498,9 +506,12 @@ const openLink = base
     }
   });
 
-/** Whether the asking window is the one to open the person's recent chats as tab groups: the first ever to ask in this workspace. */
-const takeRecentChats = base.output(z.boolean()).handler(() => {
-  if (getKeptState("groups", RECENT_CHATS_KEY) !== undefined) {
+/** Whether the asking window is the one to open the person's recent chats as tab groups: the first ever to ask in this workspace, and never a private window. */
+const takeRecentChats = base.output(z.boolean()).handler(({ context }) => {
+  if (
+    isPrivateContents(context.webContentsId) ||
+    getKeptState("groups", RECENT_CHATS_KEY) !== undefined
+  ) {
     return false;
   }
   setKeptState("groups", RECENT_CHATS_KEY, true);

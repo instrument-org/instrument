@@ -8,6 +8,7 @@ import {
   getAppWindow,
   getAppWindows,
   isAppWindow,
+  isPrivateWindow,
   mergeAllWindows,
   openAppScreen,
   openNewAppWindow,
@@ -73,7 +74,8 @@ export function createApplicationMenu(): void {
     }
   });
 
-  // The Dock lists the windows itself; what it adds is one more.
+  // The Dock lists the windows itself; what it adds is one more, of
+  // either kind.
   app.dock?.setMenu(
     Menu.buildFromTemplate([
       {
@@ -81,6 +83,12 @@ export function createApplicationMenu(): void {
           openNewAppWindow();
         },
         label: "New Window",
+      },
+      {
+        click: () => {
+          openNewAppWindow([], { isPrivate: true });
+        },
+        label: "New Private Window",
       },
     ]),
   );
@@ -100,12 +108,16 @@ export function createApplicationMenu(): void {
  */
 function updateApplicationMenu(): void {
   const focusedWindow = BrowserWindow.getFocusedWindow();
+  // A private window brings nothing back, as an Incognito window has no tab
+  // restore.
+  const isPrivateFocused =
+    focusedWindow !== null && isPrivateWindow(focusedWindow);
   const template: MenuItemConstructorOptions[] = [
     ...((focusedWindow && !isAppWindow(focusedWindow)) || isSetupUp()
       ? createOtherWindowMenu()
       : createAppWindowMenu({
           canMerge: canMergeWindows(),
-          canReopenClosed: canReopenClosedAppWindow(),
+          canReopenClosed: !isPrivateFocused && canReopenClosedAppWindow(),
           // The window in front when none is focused, as one held off
           // screen is: its items show what it would act on.
           isAnswered: (id) =>
@@ -132,7 +144,12 @@ function updateApplicationMenu(): void {
               askWindow(window, { entry, type: "reopenClosed" });
             }
           },
-          openNew: openNewAppWindow,
+          openNew: () => {
+            openNewAppWindow();
+          },
+          openNewPrivate: () => {
+            openNewAppWindow([], { isPrivate: true });
+          },
           openNewWithChat: () => {
             const window = openNewAppWindow();
             if (window) {

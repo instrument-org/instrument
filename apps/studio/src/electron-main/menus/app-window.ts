@@ -469,6 +469,12 @@ const GUEST_CHORDS: WindowChord[] = [
     },
   },
   {
+    ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newPrivateWindow),
+    run: () => {
+      latestWindowActions?.openNewPrivate();
+    },
+  },
+  {
     ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.closeWindow),
     run: (window) => {
       window.close();
@@ -621,6 +627,8 @@ export interface WindowMenuActions {
   /** The command menu's actions the focused window offers now, by id, with the names it gives them (`MENU_ACTIONS`); the rest are gray. */
   offered: ReadonlyMap<MenuActionId, string>;
   openNew: () => void;
+  /** File › New Private Window: a window of the private session. */
+  openNewPrivate: () => void;
   /** A new window, with a new tab group up in it. */
   openNewWithChat: () => void;
   /** ⇧⌘T with no window focused: whatever closed last over every window. */
@@ -649,6 +657,13 @@ export function createAppWindowMenu(
         ...menuSymbol("macwindow.badge.plus"),
         click: () => {
           windows.openNew();
+        },
+      },
+      {
+        ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newPrivateWindow),
+        ...menuSymbol("eyeglasses"),
+        click: () => {
+          windows.openNewPrivate();
         },
       },
       ...menuItems(FILE_CHORDS.slice(1), windows),

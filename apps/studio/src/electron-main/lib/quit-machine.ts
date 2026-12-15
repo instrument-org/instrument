@@ -1,5 +1,7 @@
 import { assign, fromPromise, setup } from "xstate";
 
+import { endPrivateSession } from "./private-session";
+
 /**
  * How long closing the agent browser sessions may take before teardown moves
  * on without them.
@@ -31,7 +33,8 @@ export const PAGES_CLOSE_MS = 2000;
  * offering Undo, typing not yet in its draft), since `app.exit` unloads no
  * page, then closes the agent browser sessions (each bounded on its own),
  * then closes the tabs' pages so each runs its unload, as a site that keeps
- * what it writes as it leaves (a sign-in) expects, then tears down the
+ * what it writes as it leaves (a sign-in) expects, then ends the private
+ * session (its partition cleared, its chats deleted), then tears down the
  * browser views and stops the services. One deadline over everything means a
  * step that hangs still ends in an exit.
  */
@@ -53,6 +56,8 @@ export const quitMachine = setup({
     closePages: fromPromise<void>(() => Promise.resolve()),
     /** Every window's put-off writes landed in main; bounded by its own deadline. */
     finishWindows: fromPromise<void>(() => Promise.resolve()),
+    /** Ends the private session while the workspace can still delete its chats. */
+    endPrivateSession: fromPromise<void>(() => endPrivateSession()),
     stopServices: fromPromise<void>(() => Promise.resolve()),
   },
   delays: {
@@ -170,11 +175,18 @@ export const quitMachine = setup({
           },
         },
         closingPages: {
-          after: { pagesClose: "stoppingServices" },
+          after: { pagesClose: "endingPrivateSession" },
+          invoke: {
+            onDone: "endingPrivateSession",
+            onError: "endingPrivateSession",
+            src: "closePages",
+          },
+        },
+        endingPrivateSession: {
           invoke: {
             onDone: "stoppingServices",
             onError: "stoppingServices",
-            src: "closePages",
+            src: "endPrivateSession",
           },
         },
         stoppingServices: {

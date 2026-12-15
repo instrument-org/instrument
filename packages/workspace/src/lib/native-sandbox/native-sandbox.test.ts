@@ -133,6 +133,7 @@ describe.skipIf(onWindows)("seatbeltProfile", () => {
           "(deny mach-lookup (global-name "com.apple.siri.VoiceShortcuts.xpc") (global-name "com.apple.siriactionsd.xpc") (global-name "com.apple.shortcuts.systemshortcutservice.runner") (xpc-service-name "com.apple.WorkflowKit.BackgroundShortcutRunner"))",
           "(deny signal)",
           "(allow signal (target same-sandbox))",
+          "(allow signal (signal-number 0))",
         ]
       `);
     },
@@ -578,6 +579,8 @@ describe.runIf(seatbeltAvailable())("a wrapped command on this Mac", () => {
         expect(result.exitCode).not.toBe(0);
         expect(result.stderr).toContain("Operation not permitted");
       }
+      // A command line tool for a running app checks the app's pid this way.
+      expect((await run("/bin/kill", ["-0", pid])).exitCode).toBe(0);
       const own = await run("/bin/sh", [
         "-c",
         "sleep 98712 & kill $!; wait $!; echo $?",

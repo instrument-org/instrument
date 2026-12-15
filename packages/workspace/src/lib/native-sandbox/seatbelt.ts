@@ -296,7 +296,14 @@ export function seatbeltProfile(
   // children, and itself. The person's other processes, and what an earlier
   // command left running, are out of reach; the agent stops its own through
   // `kill`, which runs in the app and checks the pid is one it started.
-  texts.push("(deny signal)", "(allow signal (target same-sandbox))");
+  // Signal 0 reaches any process: it delivers nothing and only says whether
+  // the pid exists, which a running app's command line tool checks before
+  // connecting to it.
+  texts.push(
+    "(deny signal)",
+    "(allow signal (target same-sandbox))",
+    "(allow signal (signal-number 0))",
+  );
   return ["(version 1)", "(allow default)", ...texts.map(tagged)].join("\n");
 }
 

@@ -231,6 +231,8 @@ export function NewChatView({
 
   /** The draft the address stopped naming as it was emptied, which the box goes on writing into. */
   const unnamed = useRef<null | string>(null);
+  /** Whether `followAddress` has run since the box was drawn. */
+  const followed = useRef(false);
   // The address says which draft is written here: one arriving there (from
   // a window expanded, from Drafts, from back) is taken up, its words and
   // what was attached to it put in the box, and an address naming none
@@ -246,7 +248,17 @@ export function NewChatView({
     );
     const next = named?.id ?? null;
     const bound = store.get(newChatBoxesAtom)[tabId]?.draftId ?? null;
+    const mounting = !followed.current;
+    followed.current = true;
     if (next === bound || (next === null && bound === unnamed.current)) {
+      // A box drawn again over the draft it writes into (its tab moved, its
+      // side redrawn) gets back what it held besides its words, which its
+      // editor keeps on its own.
+      if (mounting && named) {
+        inputRef.current?.restoreItems(
+          snapshots[named.id]?.items ?? itemsOf(named),
+        );
+      }
       return;
     }
     bindBox({ draftId: next, tabId });

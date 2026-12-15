@@ -14,7 +14,7 @@ A bug review of everything since the 2026-12-11 deep bug audit's snapshot, calib
 
 ### B. A failed "Send when done" write strands the unwritten drafts until relaunch
 
-- Status: open
+- Status: fixed
 - Where: [session.ts:782](/packages/workspace/src/machines/session.ts#L782), [session.ts:836](/packages/workspace/src/machines/session.ts#L836), [session.ts:689](/packages/workspace/src/machines/session.ts#L689)
 - What: `SavingTogetherAndSpawningAgent` takes its messages out of `context.whenDone` on entry and keeps them only in `writingTogether`. When `saveSentTogether` throws partway (a draft folder or ask that no longer resolves, a failed record write), `onError` runs `leaveWritingTogether`, which drops `writingTogether`, and `Done`'s `letGoWhenDone` then releases only the now-empty `context.whenDone`. The drafts not yet written stay `sending`: gone from the box, absent from the chat, until the next launch settles them. The queued messages in the same batch also leave the queue unwritten. The fix is to put the sends not yet written back into `context.whenDone` (and the queue) before going to `Done`.
 

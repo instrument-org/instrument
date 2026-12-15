@@ -301,13 +301,24 @@ export const sessionMachine = setup({
         }
         ids.push(message.id);
       }
-      for (const send of input.whenDone) {
-        const [first] = ids;
-        const message = await send.write({
-          prompt: send.prompt,
-          ...(first === undefined ? {} : { sentWith: first }),
+      let written = 0;
+      try {
+        for (const send of input.whenDone) {
+          const [first] = ids;
+          const message = await send.write({
+            prompt: send.prompt,
+            ...(first === undefined ? {} : { sentWith: first }),
+          });
+          ids.push(message.id);
+          written += 1;
+        }
+      } catch (error) {
+        // The sends a failed write leaves unwritten go back to the person.
+        letGoWhenDone({
+          chatId: input.chatId,
+          whenDone: input.whenDone.slice(written),
         });
-        ids.push(message.id);
+        throw error;
       }
       return ids;
     }),
@@ -685,7 +696,7 @@ export const sessionMachine = setup({
       entry: [
         ({ context, self }) => {
           // A session that ends with messages still waiting for its turn to
-          // end, its last write having failed, sends none of them.
+          // end sends none of them.
           letGoWhenDone(context);
           if (context.subscription) {
             context.subscription.unsubscribe();

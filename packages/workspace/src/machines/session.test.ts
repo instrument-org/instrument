@@ -1592,6 +1592,30 @@ describe("sessionMachine", () => {
       expect(draftReleased).toHaveBeenCalledWith("draft-1");
     });
 
+    it("gives back the drafts a failed write leaves unsent, and only those", async () => {
+      const result = await startTurn([writeFileChunks, finishChunks]);
+      const draftReleased = vi.fn();
+      setWorkspaceConfig({ ...getWorkspaceConfig(), draftReleased });
+      result.actor.send({
+        send: whenDoneSend(result.chatId, "Then summarize it", "draft-1"),
+        type: "sendWhenDone",
+      });
+      result.actor.send({
+        send: {
+          ...whenDoneSend(result.chatId, "And draft an email", "draft-2"),
+          write: () => Promise.reject(new Error("disk full")),
+        },
+        type: "sendWhenDone",
+      });
+      result.actor.send({
+        send: whenDoneSend(result.chatId, "Then file it", "draft-3"),
+        type: "sendWhenDone",
+      });
+
+      await runTestMachine(result);
+      expect(draftReleased.mock.calls).toEqual([["draft-2"], ["draft-3"]]);
+    });
+
     describe("a message typed into a chat's working turn", () => {
       // Nothing in flight is cut: the call finishes, and the turn's next
       // step reads the message with a note that it arrived mid-turn. A typed

@@ -3,6 +3,7 @@ import { type Stopper } from "../../schemas/stop-notice";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type AskAnswer, type AskRecord } from "../../schemas/ask";
+import { type TaskAsk } from "../../schemas/task-ask";
 import { type FoldedTick, tickKey } from "../../schemas/checklist-tick";
 import {
   cardEditKey,
@@ -109,6 +110,8 @@ export interface FoldedSession {
   sites?: string[];
   /** What the chat waits on the person for, each as its newest `ask` record has it. */
   asks?: AskRecord[];
+  /** The tasks the chat asked other computers to run, each as its newest `taskAsk` record has it. */
+  taskAsks?: TaskAsk[];
   /** Every `answer` record to an ask, from every device, in log order. */
   answers?: AskAnswer[];
   /** Each task list item ticked or unticked in a reply, its newest `tick` standing. */
@@ -162,6 +165,7 @@ interface SessionState {
   sites?: Newest<string[]>;
   stopped?: Newest<NonNullable<FoldedSession["stopped"]>>;
   asks: Map<string, Newest<AskRecord>>;
+  taskAsks: Map<string, Newest<TaskAsk>>;
   answers: Newest<AskAnswer>[];
   ticks: Map<string, Newest<FoldedTick>>;
   cardEdits: Map<string, Newest<FoldedCardEdit>>;
@@ -440,6 +444,9 @@ export class ChatFold {
       case "ask":
         keepNewest(session.asks, record.ask.id, record.ask, place);
         break;
+      case "taskAsk":
+        keepNewest(session.taskAsks, record.task.id, record.task, place);
+        break;
       case "answer":
         session.answers.push({
           place,
@@ -530,6 +537,7 @@ export class ChatFold {
     const session: SessionState = {
       answers: [],
       asks: new Map(),
+      taskAsks: new Map(),
       cardEdits: new Map(),
       edits: new Map(),
       headers: new Map(),
@@ -794,6 +802,9 @@ function folded(
     ...(session.sites && { sites: session.sites.value }),
     ...(session.asks.size > 0 && {
       asks: [...session.asks.values()].map(({ value }) => value),
+    }),
+    ...(session.taskAsks.size > 0 && {
+      taskAsks: [...session.taskAsks.values()].map(({ value }) => value),
     }),
     ...(session.answers.length > 0 && {
       answers: session.answers

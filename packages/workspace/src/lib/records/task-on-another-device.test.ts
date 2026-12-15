@@ -94,4 +94,30 @@ describe("a task started on another device", () => {
       expect(history.own.map(({ id }) => id)).toEqual([messageId(3)]);
     }
   });
+
+  it("reaches the running device as the asking device last wrote it", async () => {
+    await asker.startSession(CHAT, { createdAt: at(0), id: CHAT_SESSION });
+    await asker.appendMessage(
+      CHAT,
+      userMessage(CHAT_SESSION, messageId(1), at(1)),
+    );
+    const ask = {
+      brief: "Turn off Slack sounds.",
+      device: DEVICE_B,
+      forkedAt: messageId(1),
+      handle: "t1",
+      id: TASK,
+      title: "Turn off Slack sounds",
+    };
+    await asker.taskAsk(CHAT, CHAT_SESSION, ask);
+    await asker.taskAsk(CHAT, CHAT_SESSION, { ...ask, withdrawn: true });
+
+    // Unheld on this device until something reads it.
+    await runner.read(CHAT);
+    await runner.catchUp(CHAT);
+    const { chat } = await runner.read(CHAT);
+    expect(
+      chat.sessions.find(({ id }) => id === CHAT_SESSION)?.taskAsks,
+    ).toEqual([{ ...ask, withdrawn: true }]);
+  });
 });

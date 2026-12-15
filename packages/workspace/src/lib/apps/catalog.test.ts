@@ -547,6 +547,18 @@ describe("applyServedAppCatalog", () => {
     expect(getAppCatalog()).toHaveLength(seed.entries.length);
   });
 
+  // A release build is a shallow clone, whose revision is the release
+  // commit's time, so the directory it shipped comes back served as older.
+  it("reads a served copy of the built-in entries as the same, whatever its revision", () => {
+    expect(
+      applyServedAppCatalog({
+        entries: seed.entries,
+        entriesHash: seed.entriesHash,
+        revision: "2026-01-01T00:00:00.000Z",
+      }),
+    ).toBe("same");
+  });
+
   // The served seed reaches every build installed, older ones included, so a
   // field added to an entry must leave it readable by a build that predates it.
   it("reads an entry with a field this build does not know, leaving the field out", () => {

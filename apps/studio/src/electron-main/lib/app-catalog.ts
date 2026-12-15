@@ -90,9 +90,11 @@ export function fetchAppCatalog(): Promise<void> {
       const document: unknown = await response.json();
       const outcome = applyServedAppCatalog(document);
       if (outcome !== "used") {
-        log.warn(
-          `Kept the app directory as it was: the served one is ${outcome}`,
-        );
+        if (outcome !== "same") {
+          log.warn(
+            `Kept the app directory as it was: the served one is ${outcome}`,
+          );
+        }
         writeState({ ...state, fetchedAt: Date.now() });
         return;
       }

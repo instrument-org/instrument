@@ -22,7 +22,7 @@ import {
   makeDraftFolder,
   namedByOtherDrafts,
   parseDraftFile,
-  readDrafts,
+  readDraftsIn,
   removeDraft,
   removeSentFromDraft,
   trashLeftInDraft,
@@ -116,6 +116,7 @@ interface OnDisk {
  */
 export function createDraftStore({
   deviceId,
+  draftsDir,
   onChange,
   rootDir,
   timeZone,
@@ -123,9 +124,14 @@ export function createDraftStore({
 }: {
   /** This computer's device id, written as the `sender` of each draft it sends. */
   deviceId: string;
+  /**
+   * The folder the drafts are in: the workspace's `.instrument/drafts/`, or
+   * the private windows' own, outside the workspace.
+   */
+  draftsDir?: string;
   /** Called with the drafts each time they change, from a window or from disk. */
   onChange: (snapshot: DraftsSnapshot) => void;
-  /** The workspace's own folder, whose `.instrument/drafts/` the drafts are in. */
+  /** The workspace's own folder, which a draft names its files in. */
   rootDir: string;
   /** The zone a new draft's folder is named in: this computer's own. */
   timeZone: string;
@@ -135,6 +141,7 @@ export function createDraftStore({
    */
   moveToTrash: (target: string) => Promise<void>;
 }) {
+  const draftsFolder = draftsDir ?? draftsFolderDir(rootDir);
   let drafts: Draft[] = [];
   const onDisk = new Map<string, OnDisk>();
   /** The drafts finished while the store runs, by id: each stays gone. */
@@ -274,7 +281,12 @@ export function createDraftStore({
         }
         // A draft no look or write of this store has put on disk is in no
         // folder yet.
-        const made = makeDraftFolder({ draft: file, rootDir, timeZone });
+        const made = makeDraftFolder({
+          draft: file,
+          draftsDir: draftsFolder,
+          rootDir,
+          timeZone,
+        });
         changes += 1;
         onDisk.set(draft.id, {
           dir: made.dir,
@@ -381,7 +393,7 @@ export function createDraftStore({
   const look = async (): Promise<Map<string, DraftOnDisk[]>> => {
     for (;;) {
       const at = changes;
-      const found = byDraft(await readDrafts(rootDir));
+      const found = byDraft(await readDraftsIn(draftsFolder));
       if (at === changes) {
         seen = found;
         return found;
@@ -759,7 +771,7 @@ export function createDraftStore({
         hasPhone,
       }: { hasPhone?: (signal: AbortSignal) => Promise<boolean> } = {},
     ): () => void {
-      const dir = draftsFolderDir(rootDir);
+      const dir = draftsFolder;
       // Stopping the watch stops the wait for a phone too.
       const asking = new AbortController();
       let stop = watchFolder(dir, { depth: 1, onChange: changed });

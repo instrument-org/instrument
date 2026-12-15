@@ -70,8 +70,16 @@ export function draftsFolderDir(rootDir: string): string {
  * A file is read again only once its size or modification time changes, or
  * a write here forgets it.
  */
-export async function readDrafts(rootDir: string): Promise<DraftOnDisk[]> {
-  const files = await draftFilesListed(rootDir);
+export function readDrafts(rootDir: string): Promise<DraftOnDisk[]> {
+  return readDraftsIn(draftsFolderDir(rootDir));
+}
+
+/**
+ * {@link readDrafts} from a drafts folder of its own, such as a private
+ * window's, which is outside the workspace.
+ */
+export async function readDraftsIn(draftsDir: string): Promise<DraftOnDisk[]> {
+  const files = await draftFilesListed(draftsDir);
   draftFiles.prune(files.map(({ file }) => file));
   const found = await Promise.all(
     files.map(async ({ dir, file }) => {
@@ -89,7 +97,7 @@ export async function readDrafts(rootDir: string): Promise<DraftOnDisk[]> {
  */
 export function readDraftsSync(rootDir: string): DraftOnDisk[] {
   return oldestFirst(
-    draftFilesIn(rootDir).flatMap(({ dir, file }) => {
+    draftFilesIn(draftsFolderDir(rootDir)).flatMap(({ dir, file }) => {
       const draft = readDraftFileSync(file);
       return draft === undefined ? [] : [{ dir, draft, file }];
     }),
@@ -100,8 +108,7 @@ export function readDraftsSync(rootDir: string): DraftOnDisk[] {
  * Every `DRAFT*.md` in a folder under the drafts folder, by listing alone,
  * listed synchronously for {@link readDraftsSync}.
  */
-function draftFilesIn(rootDir: string): { dir: string; file: string }[] {
-  const drafts = draftsFolderDir(rootDir);
+function draftFilesIn(drafts: string): { dir: string; file: string }[] {
   let folders: string[];
   try {
     folders = fs
@@ -128,9 +135,8 @@ function draftFilesIn(rootDir: string): { dir: string; file: string }[] {
 
 /** {@link draftFilesIn}, listed off the main thread. */
 async function draftFilesListed(
-  rootDir: string,
+  drafts: string,
 ): Promise<{ dir: string; file: string }[]> {
-  const drafts = draftsFolderDir(rootDir);
   const folders = await fs.promises
     .readdir(drafts, { withFileTypes: true })
     .then(
@@ -238,12 +244,16 @@ function readDraftFileSync(file: string): DraftFile | undefined {
   }
 }
 
-/** The draft with this id and where it is, or nothing where there is none. */
+/**
+ * The draft with this id and where it is, or nothing where there is none:
+ * in the workspace's drafts folder, or in `draftsDir` where one is given.
+ */
 export async function findDraft(
   rootDir: string,
   draftId: string,
+  draftsDir = draftsFolderDir(rootDir),
 ): Promise<DraftOnDisk | undefined> {
-  return (await readDrafts(rootDir)).find(
+  return (await readDraftsIn(draftsDir)).find(
     (entry) => entry.draft.id === draftId,
   );
 }
@@ -262,12 +272,15 @@ export async function ensureDraftFolder(
   asked: DraftFolderAsk,
 ): Promise<DraftOnDisk> {
   return (
-    (await findDraft(asked.rootDir, asked.draft.id)) ?? makeDraftFolder(asked)
+    (await findDraft(asked.rootDir, asked.draft.id, asked.draftsDir)) ??
+    makeDraftFolder(asked)
   );
 }
 
 interface DraftFolderAsk {
   draft: DraftFile;
+  /** The drafts folder, where it is not the workspace's own: a private window's. */
+  draftsDir?: string;
   /** What to name the folder, for a draft nobody is typing into. */
   named?: string;
   rootDir: string;
@@ -283,12 +296,13 @@ interface DraftFolderAsk {
  */
 export function makeDraftFolder({
   draft,
+  draftsDir,
   named,
   rootDir,
   timeZone,
 }: DraftFolderAsk): DraftOnDisk {
   const claimed = claimFolderNamedSync(
-    draftsFolderDir(rootDir),
+    draftsDir ?? draftsFolderDir(rootDir),
     named === undefined ? dayName(draft.created, timeZone) : safeName(named),
   );
   const file = path.join(claimed.path, DRAFT_FILE_NAME);

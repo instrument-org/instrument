@@ -11,7 +11,12 @@ import { z } from "zod";
 import { changedMessageBatches } from "../../lib/changed-message-batches";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
-import { resolveChat, sessionOfChat } from "../../lib/record-folders";
+import {
+  isPrivateChat,
+  privateDraftsDirIn,
+  resolveChat,
+  sessionOfChat,
+} from "../../lib/record-folders";
 import { withCopiesHere } from "../../lib/chat/turn-file-versions";
 import { withVersionNumbers } from "../../lib/chat/version-records";
 import { asNewVersion, beginEdit } from "../../lib/chat/edit-message";
@@ -398,6 +403,11 @@ const create = base
           // A draft's folder is read now, so what landed in it a beat before
           // the press goes too, whatever the window had seen of it.
           const sending = await withDraftFolder({
+            ...(isPrivateChat(chatId) && {
+              draftsDir: privateDraftsDirIn(
+                context.workspaceConfig.workspaceMachineDir,
+              ),
+            }),
             files,
             folders,
             fromDraft,
@@ -494,7 +504,10 @@ const create = base
           if (picked?.card === "folder") {
             await dismissAsk(chatId, picked.ask);
           }
-          context.workspaceConfig.lookUpSentLinkTitles?.(words);
+          // A private chat's links stay out of the history's titles.
+          if (!isPrivateChat(chatId)) {
+            context.workspaceConfig.lookUpSentLinkTitles?.(words);
+          }
           // Before the turn it starts, which may look at that window. A message
           // a phone asked this computer to send comes from no window.
           if (context.webContentsId !== undefined) {

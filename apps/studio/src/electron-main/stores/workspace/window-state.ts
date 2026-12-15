@@ -1,4 +1,5 @@
 import { workspaceWindowDir } from "@/electron-main/lib/get-workspace-folder";
+import { isPrivateAppWindow } from "@/electron-main/windows/app-window-ids";
 import { screen } from "electron";
 import Store from "@/electron-main/stores/store";
 
@@ -130,8 +131,14 @@ export function windowClosedAt(id: string) {
   return getStore().store.closedAt?.[id] ?? 0;
 }
 
-/** Records a window open, and in front of the others. */
+/**
+ * Records a window open, and in front of the others. A private window is
+ * never recorded here, or anywhere on disk, so no launch brings it back.
+ */
 export function rememberWindowInFront(id: string) {
+  if (isPrivateAppWindow(id)) {
+    return;
+  }
   const { closedAt = {}, closedIds = [], openIds = [] } = getStore().store;
   getStore().set({
     closedAt: withoutKeys(closedAt, [id]),
@@ -145,6 +152,9 @@ export function rememberWindowInFront(id: string) {
  * pushed off the end of what can, whose kept state is the caller's to remove.
  */
 export function rememberWindowClosed(id: string): string[] {
+  if (isPrivateAppWindow(id)) {
+    return [];
+  }
   const {
     closedAt = {},
     closedIds = [],
@@ -229,7 +239,11 @@ export function rememberWorkAreaFromMaximized(bounds: WindowBounds) {
   });
 }
 
+/** Keeps a window's size and place; never a private window's. */
 export function setWindowState(name: WindowStateName, value: WindowState) {
+  if (isPrivateAppWindow(name)) {
+    return;
+  }
   getStore().set({ windows: { ...getStore().store.windows, [name]: value } });
 }
 

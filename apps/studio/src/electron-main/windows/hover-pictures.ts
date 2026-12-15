@@ -1,6 +1,7 @@
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import { captureFrame } from "@/electron-main/browser-view/capture-frame";
+import { isPrivateContents } from "@/electron-main/windows/app-window-ids";
 import {
   HOVER_PICTURE_NAME_PATTERN,
   hoverPictureUrl,
@@ -79,14 +80,15 @@ const TAKEN_MAX = 4;
  * with, and the window may have moved on before it did, so they are kept
  * only once the window says what it shows never changed meanwhile
  * (`keepHoverPictures`). Answers what to keep them by, or nothing when no
- * frame came.
+ * frame came. A private window's screens are never pictured, since every
+ * picture is kept on disk.
  */
 export async function takeHoverPictures(
   contents: WebContents,
   asked: PictureAsked[],
 ): Promise<null | number> {
   const [first] = asked;
-  if (!first || contents.isDestroyed()) {
+  if (!first || contents.isDestroyed() || isPrivateContents(contents.id)) {
     return null;
   }
   captures += 1;

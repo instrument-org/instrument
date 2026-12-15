@@ -966,3 +966,108 @@ describe("an agent's close on the closed list", () => {
     expect(getKeptState("layout", "closes-waiting.v2")).toHaveLength(1);
   });
 });
+
+describe("a private window's kept state", () => {
+  const handlers = new Map<string, (...args: unknown[]) => void>();
+  const group = { focused: 0, sides: [{ tabs: [{ id: "p1", kind: "page" }] }] };
+
+  /** A launch with the window `open` open on `group:a`, and the private window `secret` beside it. */
+  async function launchWithPrivate() {
+    vi.resetModules();
+    handlers.clear();
+    fs.mkdirSync(path.join(dir, "windows"));
+    fs.writeFileSync(
+      path.join(dir, "windows/open.json"),
+      JSON.stringify({ "tab-group-list.v3": ["group:a"] }),
+    );
+    fs.writeFileSync(
+      path.join(dir, "groups.json"),
+      JSON.stringify({ "tab-groups.v4/group:a": group }),
+    );
+    const launchedIn = dir;
+    vi.doMock("@/electron-main/lib/get-workspace-folder", () => ({
+      workspaceWindowDir: () => launchedIn,
+    }));
+    vi.doMock("electron", () => ({
+      BrowserWindow: { getAllWindows: () => [] },
+      ipcMain: {
+        on: (channel: string, handler: (...args: unknown[]) => void) => {
+          handlers.set(channel, handler);
+        },
+      },
+    }));
+    const kept = await import("./kept-state");
+    const ids = await import("@/electron-main/windows/app-window-ids");
+    ids.nameAppWindow(1, "open");
+    ids.notePrivateAppWindow("secret");
+    ids.nameAppWindow(2, "secret");
+    kept.serveKeptState();
+    return kept;
+  }
+
+  afterEach(() => {
+    vi.doUnmock("@/electron-main/lib/get-workspace-folder");
+    vi.doUnmock("electron");
+  });
+
+  const load = (sender: number) => {
+    const event = { returnValue: undefined as unknown, sender: { id: sender } };
+    handlers.get("kept-state:load")?.(event);
+    return z
+      .object({ groups: z.record(z.string(), z.unknown()) })
+      .parse(event.returnValue).groups;
+  };
+
+  it("never reaches the disk, and keeps its groups apart from every other window's", async () => {
+    const kept = await launchWithPrivate();
+    kept.keepTabChanges("secret", [
+      ["groups", `${WINDOW_TABS_KEY}/group:p`, group],
+      ["window", TAB_GROUPS_KEY, ["group:p"]],
+    ]);
+    kept.setWindowKeptState("secret", SIDEBAR_OPEN_KEY, false);
+    kept.flushKeptState();
+
+    expect(fs.readdirSync(path.join(dir, "windows"))).toEqual(["open.json"]);
+    // Groups' tabs only: main's own markers sit beside them in the file.
+    const groupKeys = (stored: object) =>
+      Object.keys(stored).filter((key) =>
+        key.startsWith(`${WINDOW_TABS_KEY}/`),
+      );
+    expect(groupKeys(read("groups.json") as object)).toEqual([
+      `${WINDOW_TABS_KEY}/group:a`,
+    ]);
+    expect(groupKeys(load(2))).toEqual([`${WINDOW_TABS_KEY}/group:p`]);
+    expect(groupKeys(load(1))).toEqual([`${WINDOW_TABS_KEY}/group:a`]);
+    expect(kept.getWindowKeptState("secret", TAB_GROUPS_KEY)).toEqual([
+      "group:p",
+    ]);
+  });
+
+  it("keeps nothing it closes to reopen", async () => {
+    const kept = await launchWithPrivate();
+    kept.changeAppTabs(
+      "secret",
+      appTabCommand("closedChanged", {
+        added: [
+          { closedAt: 1, id: TabIdSchema.parse("gone"), pathname: "/files" },
+        ],
+        forgotten: [],
+      }),
+    );
+    expect(
+      TabsModelSchema.parse(kept.getWindowKeptState("secret", APP_TABS_KEY))
+        .recentlyClosed,
+    ).toEqual([]);
+  });
+
+  it("lets its groups go with the last private window", async () => {
+    const kept = await launchWithPrivate();
+    kept.keepTabChanges("secret", [
+      ["groups", `${WINDOW_TABS_KEY}/group:p`, group],
+      ["window", TAB_GROUPS_KEY, ["group:p"]],
+    ]);
+    kept.forgetWindowKeptState("secret");
+    expect(kept.keptTabsOf("secret").groups).toEqual({});
+    expect(fs.readdirSync(path.join(dir, "windows"))).toEqual(["open.json"]);
+  });
+});

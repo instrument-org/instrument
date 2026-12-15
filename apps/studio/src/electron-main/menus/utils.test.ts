@@ -97,6 +97,23 @@ describe("the app menu and the Window menu", () => {
     expect(createWindowMenu()).toEqual([]);
   });
 
+  it("off the Mac, Maximize restores a window that is already maximized", async () => {
+    const { createWindowMenu } = await menusOn("win32");
+    const window = {
+      isMaximized: () => true,
+      maximize: vi.fn(),
+      unmaximize: vi.fn(),
+    };
+    native.window = window;
+    const [menu] = createWindowMenu([{ label: "Merge All Windows" }]);
+    const submenu = Array.isArray(menu?.submenu) ? menu.submenu : [];
+    submenu
+      .find((item) => item.label === "Maximize")
+      ?.click?.({} as never, undefined, {} as never);
+    expect(window.unmaximize).toHaveBeenCalledOnce();
+    expect(window.maximize).not.toHaveBeenCalled();
+  });
+
   it("put the app's rows where each system keeps them, binding only its own chords", async () => {
     const menus: Record<string, unknown> = {};
     for (const platform of ["darwin", "win32", "linux"] as const) {

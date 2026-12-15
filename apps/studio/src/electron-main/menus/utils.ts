@@ -396,7 +396,9 @@ export function createWindowMenu(
           },
           {
             click: () => {
-              BrowserWindow.getFocusedWindow()?.maximize();
+              const window = BrowserWindow.getFocusedWindow();
+              if (window?.isMaximized()) window.unmaximize();
+              else window?.maximize();
             },
             label: "Maximize",
           },

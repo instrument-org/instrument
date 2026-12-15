@@ -1525,18 +1525,30 @@ function GroupRowPicture({
 }
 
 /**
- * The sidebar's top row, which drags the window, centered on a Mac on the tab
- * strips beside it, and elsewhere on the ground above their card: room for
- * the window's corner, then search, which takes the room the connection's
- * pill leaves it while one shows.
+ * The sidebar's top: on a Mac a row that drags the window, centered on the
+ * tab strips beside it, with room for the traffic lights, then search, which
+ * takes the room the connection's pill leaves it while one shows. Elsewhere
+ * the window's own menu bar has the band above the card, so search is the
+ * first row under it.
  */
 function SidebarTop() {
+  return isMacOS() ? (
+    <MacSidebarTop />
+  ) : (
+    <>
+      <div className="h-8 shrink-0 [-webkit-app-region:drag]" />
+      <div className="flex shrink-0 items-center gap-1.5 pr-1 pb-1 pl-2">
+        <SidebarSearch />
+        <NetworkStatusIndicator isSlim />
+      </div>
+    </>
+  );
+}
+
+function MacSidebarTop() {
   return (
     <div
-      className={cn(
-        "relative flex shrink-0 items-center gap-1.5 pr-1 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]",
-        isMacOS() ? "h-12 pt-2" : "h-8",
-      )}
+      className="relative flex h-12 shrink-0 items-center gap-1.5 pt-2 pr-1 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]"
       style={{ paddingLeft: useSidebarTopInset() }}
     >
       <SidebarSearch />

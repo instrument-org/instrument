@@ -241,6 +241,8 @@ interface PublisherEvents {
   // does what the picked one says.
   "window.open-menu-link": { id: LinkMenuRowId; webContentsId: number };
   "window.state-changed": null;
+  // Main built the window's menu again.
+  "menu.updated": null;
 }
 
 /** What one window is asked to do; see `window.command`. */
@@ -295,6 +297,8 @@ export type WindowCommand =
   | AppWindowAsk
   /** A menu bar row that runs the command menu's action for what is in front, by its id there. */
   | { id: MenuActionId; type: "menuAction" }
+  /** F10 where the window draws its own menu bar: its first menu, opened from the keyboard. */
+  | { type: "openMenuBar" }
   /**
    * A chat a phone started here, or given its tab group with no window open
    * (`group`): into a tab group behind the one up, and say so

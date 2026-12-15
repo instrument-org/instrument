@@ -111,7 +111,7 @@ function menuBarSection(menus: MenuItemConstructorOptions[]) {
   const lines = [
     "## Menu bar",
     "",
-    `On a Mac these are the menu bar’s menus, the first named for ${APP_NAME}; on Windows and Linux the same menus open from the Menu button in the window’s bar, with Settings and Quit at the end of File and updates and About at the end of Help.`,
+    `On a Mac these are the menu bar’s menus, the first named for ${APP_NAME}; on Windows and Linux the same menus are across the top of the window, opened by a click or F10, with Settings and Quit at the end of File and updates and About at the end of Help.`,
     "",
   ];
   for (const menu of menus) {

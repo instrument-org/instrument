@@ -151,4 +151,5 @@ function updateApplicationMenu(): void {
 
   const menu = Menu.buildFromTemplate(template);
   Menu.setApplicationMenu(menu);
+  publisher.publish("menu.updated", null);
 }

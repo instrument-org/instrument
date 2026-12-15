@@ -4,13 +4,12 @@ import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { useSidebarAlert } from "@/client/hooks/use-sidebar-alert";
-import { toast } from "@/client/lib/toast";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
-import { ListIcon } from "@phosphor-icons/react/List";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { useQuery } from "@tanstack/react-query";
+import { AppMenuBar } from "./app-menu-bar";
 import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useRef } from "react";
 
@@ -158,51 +157,20 @@ export function TrafficLightsWithSidebar() {
   return null;
 }
 
-/** The window's top left corner: the traffic lights on a Mac, the app's menu elsewhere. */
+/** The window's top left corner: the traffic lights on a Mac, the app's menu bar elsewhere. */
 export function WindowCorner() {
-  return isMacOS() ? <TrafficLightsWithSidebar /> : <AppMenuButton />;
+  return isMacOS() ? <TrafficLightsWithSidebar /> : <AppMenuBar />;
 }
 
 /**
- * The app's menu, off the Mac, where no menu bar shows it, past the system's
- * caption buttons where a Linux desktop keeps them on the left.
- */
-function AppMenuButton() {
-  return (
-    <button
-      aria-label="Menu"
-      className="absolute top-1 z-30 grid size-6 shrink-0 place-items-center rounded-lg text-muted-foreground [-webkit-app-region:no-drag] hover:bg-foreground/5 hover:text-foreground"
-      onClick={({ currentTarget }) => {
-        const { bottom, left } = currentTarget.getBoundingClientRect();
-        void rpcClient.window.showAppMenu
-          .call({ x: left, y: bottom })
-          .catch((error: unknown) =>
-            toast.error("Couldn’t open the menu", { cause: error }),
-          );
-      }}
-      style={{
-        left: "calc(env(titlebar-area-x, 0px) / var(--app-zoom, 1) + 12px)",
-      }}
-      title="Menu"
-      type="button"
-    >
-      <ListIcon className="size-4" />
-    </button>
-  );
-}
-
-/**
- * How far the sidebar's top row starts from the window's left edge: past
- * the window's corner, whose system buttons keep their size whatever the
- * app's zoom. A Mac window in full screen has no lights there, since the
- * dropped title bar has them, so the row starts where the list does.
+ * How far a Mac's sidebar top row starts from the window's left edge: past
+ * the traffic lights, which keep their size whatever the app's zoom. A
+ * window in full screen has no lights there, since the dropped title bar
+ * has them, so the row starts where the list does.
  */
 export function useSidebarTopInset() {
   const { data: windowState } = useQuery(
     rpcClient.utils.live.windowState.experimental_liveOptions(),
   );
-  if (!isMacOS()) {
-    return "calc(env(titlebar-area-x, 0px) / var(--app-zoom, 1) + 42px)";
-  }
   return windowState?.fullScreen ? "0.5rem" : "calc(5rem / var(--app-zoom, 1))";
 }

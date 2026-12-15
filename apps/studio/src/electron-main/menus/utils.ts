@@ -15,6 +15,7 @@ import {
   type MenuItemConstructorOptions,
 } from "electron";
 
+import { drawsMenuBar } from "./menu-bar";
 import { shortcutMenuItem } from "./shortcuts";
 import { menuSymbol } from "./symbol";
 
@@ -174,14 +175,21 @@ export function withAppMenu(
 
 /**
  * F10 as a hidden row, so it reaches the menu from a focused page guest too:
- * it opens the window's menu under the bar's left corner, told it came from
- * the keyboard, where the arrows walk it and a letter opens a menu.
+ * it opens the first menu of the bar a window draws for itself, and in a
+ * window without one the window's menu under its left corner, told it came
+ * from the keyboard, where the arrows walk it and a letter opens a menu.
  */
 function menuKeyItem(): MenuItemConstructorOptions {
   return {
     accelerator: "F10",
     click: (_item, focusedWindow) => {
       if (!focusedWindow) {
+        return;
+      }
+      // The click's window is typed as any window; the bar's is a browser one.
+      const window = BrowserWindow.getFocusedWindow();
+      if (window && drawsMenuBar(window.webContents.id)) {
+        commandWindow(window, { type: "openMenuBar" });
         return;
       }
       const zoom = getAppZoom();

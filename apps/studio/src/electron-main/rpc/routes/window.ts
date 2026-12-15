@@ -54,6 +54,11 @@ import {
   liveRead,
 } from "@instrument-org/workspace/electron";
 import {
+  menuBarRowsOf,
+  noteDrawsMenuBar,
+  pressMenuBarRow,
+} from "@/electron-main/menus/menu-bar";
+import {
   noteCommandsAnswered as noteAnswered,
   noteMenuActions as noteOffered,
 } from "@/electron-main/menus/surface-answers";
@@ -426,17 +431,31 @@ const bringForward = base.handler(({ context }) => {
   window.focus();
 });
 
-/** The window's menu, drawn by the system at a point of the window, where no bar of the system's shows it. */
-const showAppMenu = base.input(PointSchema).handler(({ context, input }) => {
-  const window = getCallingWindow(context.webContentsId);
-  if (window) {
-    Menu.getApplicationMenu()?.popup({
-      window,
-      x: Math.round(input.x),
-      y: Math.round(input.y),
+/**
+ * The window's menu as rows, for the menu bar the window draws for itself
+ * where the system shows none, again each time main builds the menu. While
+ * it is read, F10 and Alt open that bar.
+ */
+const menuBar = base.handler(async function* ({ context, signal }) {
+  const stop = noteDrawsMenuBar(context.webContentsId);
+  try {
+    yield* liveRead({
+      changes: [publisher.subscribe("menu.updated", { signal })],
+      read: () => menuBarRowsOf(Menu.getApplicationMenu()),
     });
+  } finally {
+    stop();
   }
 });
+
+/** Runs the row of the window's menu with this id, pressed in the bar the window draws; false where the menu has no such row enabled. */
+const pressMenuBar = base
+  .input(z.object({ id: z.number() }))
+  .output(z.boolean())
+  .handler(({ context, input }) => {
+    const window = getCallingWindow(context.webContentsId);
+    return window ? pressMenuBarRow(input.id, window) : false;
+  });
 
 /** Where a tab group's tab held over this window lands here, from the window: none where it lands nowhere. */
 const placeGroupTabCarry = base
@@ -488,7 +507,7 @@ export const window = {
   closedElsewhere,
   endTabCarry,
   events,
-  live: { others, tabGroupsElsewhere },
+  live: { menuBar, others, tabGroupsElsewhere },
   mergeAll,
   moveTab,
   noteCommandsAnswered,
@@ -502,7 +521,7 @@ export const window = {
   reopenClosed,
   tabGroupsOnOtherComputers,
   tabGroupsByWindow,
-  showAppMenu,
+  pressMenuBar,
   showInOtherWindow,
   startTabCarry,
   phoneChatListed,

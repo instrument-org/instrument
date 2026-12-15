@@ -1,6 +1,6 @@
 # One shortcut table: in-app menu bar and a shortcut guide
 
-Status: open. Phases 1-3 landed, phase 4 not started (the Radix menubar primitive went with the developer panel that was its only user, so phase 4 adds it back; the table, binder, and guide carried over into the 2.0 app window). Owner: TBD. The table is [shared/shortcuts.ts](../../apps/studio/src/shared/shortcuts.ts), the native menu is a projection over it, and the shortcut guide reads the same descriptors. What remains is the in-app menu bar for Windows/Linux.
+Status: done. Phases 1-4 landed; phase 4 draws the menu main builds rather than the table, so it went differently from its plan (below). Owner: TBD. The table is [shared/shortcuts.ts](../../apps/studio/src/shared/shortcuts.ts), the native menu is a projection over it, and the shortcut guide reads the same descriptors. What remains is the in-app menu bar for Windows/Linux.
 
 ## Problem
 
@@ -61,13 +61,14 @@ Descriptors are a static shared import; actions are a main-side `Record<Shortcut
 
 [shortcut-guide-modal.tsx](../../apps/studio/src/client/components/studio-modals/shortcut-guide-modal.tsx): an app-wide modal, grouped and searchable through the same uFuzzy + `FuzzyHighlight` pairing the command menu and skill search use ([shortcut-search.ts](../../apps/studio/src/client/lib/shortcut-search.ts)), with chords rendered per platform into `Kbd` caps. Opened by its chord ([window-shortcuts.ts](../../apps/studio/src/shared/window-shortcuts.ts)), by Help > Keyboard Shortcuts, or by the command menu.
 
-### Phase 4 - In-app menu bar
+### Phase 4 - In-app menu bar (done)
 
-Render the same descriptors as a Radix `Menubar` in the custom title bar, gated like `WindowControls` (Windows/Linux, plus a debug override on macOS). Firing an item dispatches its `AppCommand` in the renderer or calls the main-side handler over RPC. Then decide whether `Menu.setApplicationMenu` still runs on those platforms: the binder already owns every menu chord, so the native menu is now only the visible surface plus the fallback for a focused browser guest.
+Off the Mac the window draws a Radix `Menubar` across the band above the card ([app-menu-bar.tsx](../../apps/studio/src/client/components/window/app-menu-bar.tsx)), in place of the Menu button that popped the native menu. It draws the menu main built rather than the table: main serializes the application menu into rows each time it builds it (`window.live.menuBar`, [menus/menu-bar.ts](../../apps/studio/src/electron-main/menus/menu-bar.ts)), and a pick sends the row's command id back, which main runs as a press in the system's menu would, roles on the page that has the keyboard (`runMenuItem`). So the bar has every row the native menu has, the gray and the checks included, with nothing to keep in step. The pick waits until the keyboard is back where it was when the menu opened, so Copy and Paste act there. F10 opens the bar's first menu. Search moved out of the band into the sidebar's first row.
+
+`Menu.setApplicationMenu` still runs there: the native menu is invisible but stays the fallback for chords a focused page guest holds.
 
 ## Open questions
 
-- Does dropping the native menu on Windows/Linux cost us accelerators that only `Menu` delivers, or does `before-input-event` cover every chord? This decides whether phase 4 ends with two menu systems or one.
 - Should the command menu (`Cmd+K`) read the same table so actions there show their chords?
 - The Edit roles are the one gap in the guide. Listing them needs a per-platform chord for redo; worth it, or is the Edit menu enough?
 

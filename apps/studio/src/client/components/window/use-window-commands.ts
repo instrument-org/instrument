@@ -49,6 +49,7 @@ import { type GroupTabLanding, type Tab } from "@/shared/tabs";
 import { safe } from "@orpc/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDefaultStore } from "jotai";
+import { MENU_BAR_FIRST, menuBarOpenAtom } from "@/client/atoms/menu-bar";
 import { useEffect, useRef } from "react";
 
 /** How long the window waits before listening again to a stream that dropped. */
@@ -556,6 +557,8 @@ export function useWindowCommands(
               if (!isWindowHeld()) {
                 runMenuAction(command.id);
               }
+            } else if (command.type === "openMenuBar") {
+              getDefaultStore().set(menuBarOpenAtom, MENU_BAR_FIRST);
             } else if (command.type === "openExtensionPopup") {
               openExtensionPopup(command.extensionId);
             } else if (command.type === "receiveTab") {

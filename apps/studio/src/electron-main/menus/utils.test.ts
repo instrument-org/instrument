@@ -1,16 +1,22 @@
 import { type MenuItemConstructorOptions } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const native = vi.hoisted(() => ({
+  menu: null as { popup: () => void } | null,
+  window: null as unknown,
+}));
 vi.mock("electron", () => ({
   app: { getName: () => "Instrument" },
-  Menu: { getApplicationMenu: () => null },
+  BrowserWindow: { getFocusedWindow: () => native.window },
+  Menu: { getApplicationMenu: () => native.menu },
 }));
 vi.mock("@/electron-main/stores/workspace/window-state", () => ({
   getAppZoom: () => 1,
 }));
 vi.mock("@/electron-main/lib/open-external", () => ({ openExternal: vi.fn() }));
+const { publish } = vi.hoisted(() => ({ publish: vi.fn() }));
 vi.mock("@/electron-main/rpc/publisher", () => ({
-  publisher: { publish: vi.fn() },
+  publisher: { publish },
 }));
 vi.mock("./symbol", () => ({ menuSymbol: () => ({}) }));
 vi.mock("./shortcuts", () => ({
@@ -204,6 +210,39 @@ describe("the app menu and the Window menu", () => {
     }
     expect(each.win32).toEqual(each.darwin);
     expect(each.linux).toEqual(each.darwin);
+  });
+});
+
+describe("F10 off the Mac", () => {
+  it("opens the menu bar a window draws for itself, and the system's menu in a window without one", async () => {
+    const { withAppMenu } = await menusOn("win32");
+    const { noteDrawsMenuBar } = await import("./menu-bar");
+    const window = { isDestroyed: () => false, webContents: { id: 4 } };
+    native.window = window;
+    const popup = vi.fn<() => void>();
+    native.menu = { popup };
+    const [file] = withAppMenu([{ label: "File", submenu: [] }]);
+    const f10 = (Array.isArray(file?.submenu) ? file.submenu : []).find(
+      (item) => item.accelerator === "F10",
+    );
+    const press = () => {
+      f10?.click?.({} as never, window as never, {} as never);
+    };
+
+    const stop = noteDrawsMenuBar(4);
+    publish.mockClear();
+    press();
+    expect(publish).toHaveBeenCalledWith("window.command", {
+      command: { type: "openMenuBar" },
+      webContentsId: 4,
+    });
+    expect(popup).not.toHaveBeenCalled();
+
+    stop();
+    publish.mockClear();
+    press();
+    expect(publish).not.toHaveBeenCalled();
+    expect(popup).toHaveBeenCalledOnce();
   });
 });
 

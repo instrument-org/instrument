@@ -9,6 +9,7 @@ const defaultFeatures: Features = {
   guides: false,
   other_computers: false,
   workspace_process: false,
+  viewers: false,
 };
 
 async function listen(

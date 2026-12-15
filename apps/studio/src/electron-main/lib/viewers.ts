@@ -1,4 +1,7 @@
-import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
+import {
+  getWorkspaceFeatures,
+  getWorkspacePreferences,
+} from "@/electron-main/stores/workspace/preferences";
 import { extensionOf } from "@/shared/rendered-kinds";
 import {
   VIEWER_CONTENT_SECURITY_POLICY,
@@ -37,8 +40,20 @@ interface Viewer extends ViewerInfo {
   icon?: string;
 }
 
+/**
+ * Whether viewers run at all: the Developer flag Viewers. Off, the workspace
+ * has no viewers as far as the app goes (none offered, served, drawing
+ * pictures or saving), while who turned which on stays kept for when it is on.
+ */
+function viewersAllowed(): boolean {
+  return getWorkspaceFeatures().viewers;
+}
+
 /** Every viewer the workspace has, turned on or not; one that does not read is left out. */
 export async function listViewers(): Promise<Viewer[]> {
+  if (!viewersAllowed()) {
+    return [];
+  }
   const parent = path.join(getWorkspaceFolder(), VIEWERS_PARENT);
   const folders = await fs
     .readdir(parent, { withFileTypes: true })
@@ -181,6 +196,7 @@ export async function handleViewerRequest({
     decoded === undefined ||
     !VIEWER_ID_PATTERN.test(decoded) ||
     (rest !== "" && rest !== ENTRY && rest !== VIEWER_ICON_PATH) ||
+    !viewersAllowed() ||
     !enabledViewerIds().includes(decoded)
   ) {
     return new Response(null, { status: 404 });

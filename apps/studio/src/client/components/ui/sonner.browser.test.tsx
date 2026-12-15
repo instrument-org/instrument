@@ -120,3 +120,18 @@ it("keeps a loading toast's spinner beside its words", async () => {
     title!.getBoundingClientRect().left,
   );
 });
+
+it("shows one toast at a time, keeping a loading one behind a newer one", async () => {
+  await renderInBrowser(
+    <ThemeProvider>
+      <AppToaster />
+    </ThemeProvider>,
+  );
+  toast.loading("Syncing chats");
+  toast("Copied the link");
+  await expect.element(page.getByText("Copied the link")).toBeVisible();
+
+  toast("Moved the file to the Trash");
+  await expect.poll(() => page.getByText("Copied the link").query()).toBeNull();
+  expect(page.getByText("Syncing chats").query()).not.toBeNull();
+});

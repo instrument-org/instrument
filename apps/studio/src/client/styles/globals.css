@@ -2961,11 +2961,86 @@ code[data-stream-frame=""] {
   [data-sonner-toast]
   [data-close-button] {
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--toast-muted, var(--muted-foreground));
 
   &:hover {
-    background: var(--accent);
-    color: var(--foreground);
+    background: var(--toast-fill, var(--accent));
+    color: var(--toast-fg, var(--foreground));
+  }
+}
+
+/* A toast is the theme's inverse: smoked dark glass in light mode, frosted
+   light in dark mode, so it stands apart from a page or chat under it of
+   either shade. Its green and red are the other theme's, the ones drawn on a
+   surface like it. */
+.toast-hud {
+  --toast-bg: rgb(28 28 32 / 0.76);
+  --toast-fg: rgb(255 255 255 / 0.94);
+  --toast-muted: rgb(255 255 255 / 0.6);
+  --toast-fill: rgb(255 255 255 / 0.12);
+  --toast-fill-hover: rgb(255 255 255 / 0.2);
+  --toast-edge: rgb(255 255 255 / 0.1);
+  --toast-shine: rgb(255 255 255 / 0.08);
+  --toast-shadow: rgb(0 0 0 / 0.35);
+  --toast-success: var(--success-300);
+  /* Dark mode's `--destructive`. */
+  --toast-error: #ef6b82;
+
+  border-radius: 12px;
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  box-shadow:
+    inset 0 0 0 1px var(--toast-edge),
+    inset 0 1px 0 var(--toast-shine),
+    0 16px 40px var(--toast-shadow);
+  backdrop-filter: blur(30px) saturate(1.6);
+}
+
+.dark .toast-hud {
+  --toast-bg: rgb(250 249 247 / 0.84);
+  --toast-fg: #1c1a19;
+  --toast-muted: rgb(28 26 25 / 0.6);
+  --toast-fill: rgb(0 0 0 / 0.07);
+  --toast-fill-hover: rgb(0 0 0 / 0.12);
+  --toast-edge: rgb(0 0 0 / 0.08);
+  --toast-shine: rgb(255 255 255 / 0.9);
+  --toast-shadow: rgb(0 0 0 / 0.45);
+  --toast-success: var(--success-700);
+  --toast-error: var(--error-500);
+}
+
+/* A toast springs up into place, and one that goes, or that a newer one
+   covers, shrinks a little as it fades where it stands. The extra attributes
+   lift these past Sonner's own rules, injected at runtime after this
+   stylesheet. */
+[data-sonner-toaster][data-y-position] [data-sonner-toast].toast-hud {
+  transition:
+    transform 460ms
+      linear(
+        0,
+        0.18 9%,
+        0.56 22%,
+        0.86 34%,
+        1.03 46%,
+        1.07 54%,
+        1.04 66%,
+        1 80%,
+        1
+      ),
+    opacity 200ms,
+    height 400ms;
+
+  &[data-mounted="false"] {
+    --y: translateY(14px) scale(0.94);
+  }
+
+  &[data-front="false"],
+  &[data-removed="true"][data-swipe-out="false"] {
+    --y: scale(0.94);
+    opacity: 0;
+    transition:
+      transform 180ms cubic-bezier(0.4, 0, 1, 1),
+      opacity 180ms;
   }
 }
 

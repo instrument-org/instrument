@@ -208,13 +208,14 @@ async function iconBytes(
       const host = decodeURIComponent(url.pathname.slice(1)).toLowerCase();
       const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
       const pageUrl = url.searchParams.get("page");
+      const deps = siteIconDeps({ readOnly: url.searchParams.has("private") });
       const icon = await (
         url.searchParams.get("variant") === "mark"
-          ? siteMarkFor(host, theme, siteIconDeps())
+          ? siteMarkFor(host, theme, deps)
           : (async () =>
               (pageUrl
-                ? await recordedPageIcon({ host, pageUrl }, siteIconDeps())
-                : undefined) ?? siteIconFor(host, theme, siteIconDeps()))()
+                ? await recordedPageIcon({ host, pageUrl }, deps)
+                : undefined) ?? siteIconFor(host, theme, deps))()
       ).catch(() => undefined);
       return icon && { bytes: icon.bytes, type: icon.type };
     }

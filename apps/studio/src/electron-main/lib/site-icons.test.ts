@@ -109,6 +109,21 @@ describe("siteIconFor", () => {
     });
   });
 
+  it("answers a private window's ask from disk and keeps nothing it fetched", async () => {
+    site.light = image("for light");
+    site.dark = image("for dark");
+    expect(await iconOf()).toBe("for light");
+    deps = { ...deps, readOnly: true };
+
+    expect(await iconOf()).toBe("for light");
+    expect(await iconOf("dark")).toBe("for dark");
+    expect(await siteIconFor("example.org", "light", deps)).toBeDefined();
+    expect((await fs.readdir(dir)).toSorted()).toEqual([
+      "example.com_served-light.icon",
+      "example.com_served-light.kept.json",
+    ]);
+  });
+
   it("keeps a site having none for as long as the service says", async () => {
     site.light = none;
     expect(await iconOf()).toBeUndefined();

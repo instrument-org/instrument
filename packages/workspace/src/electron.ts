@@ -288,9 +288,11 @@ export {
 } from "./lib/records/device-id";
 export {
   DEVICE_FILE_NAME,
+  readComputerForm,
   readComputerName,
   readDeviceFile,
   readDeviceName,
+  whenWorkspaceHasOtherDevice,
   whenWorkspaceHasPhone,
   writeDeviceFile,
 } from "./lib/records/device-file";

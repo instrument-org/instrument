@@ -3,6 +3,7 @@ import { z } from "zod";
 export const FeatureNameSchema = z.enum([
   "context_ring",
   "guides",
+  "other_computers",
   "workspace_process",
 ]);
 export type FeatureName = z.output<typeof FeatureNameSchema>;
@@ -24,6 +25,11 @@ export const FEATURE_METADATA: Record<
     description:
       "Let local pages that declare themselves a guide write each step's request into a chat's box.",
     title: "Guides",
+  },
+  other_computers: {
+    description:
+      "Let chats start tasks on your other computers, and run tasks they ask of this one.",
+    title: "Other Computers",
   },
   workspace_process: {
     description:

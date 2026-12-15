@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   DEVICE_FILE_NAME,
+  formFromBatteryCount,
+  formFromPmset,
+  formFromPowerSupplies,
+  whenWorkspaceHasOtherDevice,
   whenWorkspaceHasPhone,
+  workspaceHasOtherDevice,
   workspaceHasPhone,
   writeDeviceFile,
 } from "./device-file";
@@ -103,6 +108,102 @@ describe("writeDeviceFile", () => {
   });
 });
 
+describe("writeDeviceFile's form", () => {
+  it("writes the form, and keeps it through a launch that could not read one", async () => {
+    await writeDeviceFile({
+      device,
+      devicesDir,
+      file: { form: "laptop", name: "Studio", platform: "darwin" },
+      now: launch,
+    });
+    expect(read()).toMatchObject({ form: "laptop" });
+
+    await writeDeviceFile({
+      device,
+      devicesDir,
+      // As the launch passes what it read: nothing.
+      file: { form: undefined, name: "Studio", platform: "darwin" },
+      now: later(8),
+    });
+    expect(read()).toMatchObject({
+      form: "laptop",
+      seenAt: later(8).toISOString(),
+    });
+  });
+
+  it("writes again when the form changes within the week", async () => {
+    await writeDeviceFile({
+      device,
+      devicesDir,
+      file: { name: "Studio", platform: "darwin" },
+      now: launch,
+    });
+    await writeDeviceFile({
+      device,
+      devicesDir,
+      file: { form: "desktop", name: "Studio", platform: "darwin" },
+      now: later(1),
+    });
+    expect(read()).toMatchObject({ form: "desktop" });
+  });
+});
+
+describe("formFromPmset", () => {
+  it.each([
+    {
+      form: "laptop",
+      output:
+        "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=4653155)\t87%; discharging; 5:12 remaining present: true\n",
+    },
+    { form: "desktop", output: "Now drawing from 'AC Power'\n" },
+    // A UPS plugged into a desktop is a battery, not a built-in one.
+    {
+      form: "desktop",
+      output:
+        "Now drawing from 'AC Power'\n -Back-UPS 600 (id=1234)\t100%; charged; 0:00 remaining present: true\n",
+    },
+    { form: undefined, output: "" },
+  ])("reads $form from $output", ({ form, output }) => {
+    expect(formFromPmset(output)).toBe(form);
+  });
+});
+
+describe("formFromBatteryCount", () => {
+  it.each([
+    { form: "laptop", output: "1\r\n" },
+    { form: "desktop", output: "0\r\n" },
+    { form: undefined, output: "Get-CimInstance : Access denied\r\n" },
+  ])("reads $form from $output", ({ form, output }) => {
+    expect(formFromBatteryCount(output)).toBe(form);
+  });
+});
+
+describe("formFromPowerSupplies", () => {
+  const supply = (name: string, files: Record<string, string>) => {
+    fs.mkdirSync(path.join(devicesDir, name), { recursive: true });
+    for (const [file, text] of Object.entries(files)) {
+      fs.writeFileSync(path.join(devicesDir, name, file), `${text}\n`);
+    }
+  };
+
+  it("reads a laptop from a battery that powers the system", async () => {
+    supply("AC", { type: "Mains" });
+    supply("BAT0", { type: "Battery" });
+    expect(await formFromPowerSupplies(devicesDir)).toBe("laptop");
+  });
+
+  it("reads a desktop where the only battery is a wireless mouse's", async () => {
+    supply("hidpp_battery_0", { scope: "Device", type: "Battery" });
+    expect(await formFromPowerSupplies(devicesDir)).toBe("desktop");
+  });
+
+  it("reads nothing where there is no power supply folder", async () => {
+    expect(
+      await formFromPowerSupplies(path.join(devicesDir, "missing")),
+    ).toBeUndefined();
+  });
+});
+
 const phone = DeviceIdSchema.parse("dev_P40NE111");
 
 /** Writes a device's `device.json` as its own app would. */
@@ -180,5 +281,70 @@ describe("whenWorkspaceHasPhone", () => {
     });
     controller.abort();
     expect(await answer).toBe(false);
+  });
+});
+
+const otherComputer = DeviceIdSchema.parse("dev_0THERC0M");
+
+/** Writes a computer's `device.json` as its app would, last run at `seenAt`. */
+function computerRan(id: string, seenAt: Date | undefined) {
+  fs.mkdirSync(path.join(devicesDir, id), { recursive: true });
+  fs.writeFileSync(
+    path.join(devicesDir, id, DEVICE_FILE_NAME),
+    JSON.stringify({
+      name: "Somebody's computer",
+      platform: "win32",
+      ...(seenAt === undefined ? {} : { seenAt: seenAt.toISOString() }),
+    }),
+  );
+}
+
+describe("workspaceHasOtherDevice", () => {
+  const now = later(0).getTime();
+  const answer = () => workspaceHasOtherDevice({ device, devicesDir, now });
+
+  it("answers false while this computer is alone", async () => {
+    computerRan(device, launch);
+    expect(await answer()).toBe(false);
+  });
+
+  it("answers true for a second computer that ran the app within the month", async () => {
+    computerRan(device, launch);
+    computerRan(otherComputer, later(-20));
+    expect(await answer()).toBe(true);
+  });
+
+  it.each([
+    { seenAt: later(-40), why: "ran the app over a month ago" },
+    { seenAt: undefined, why: "says nothing of when it ran" },
+  ])("answers false for a second computer that $why", async ({ seenAt }) => {
+    computerRan(device, launch);
+    computerRan(otherComputer, seenAt);
+    expect(await answer()).toBe(false);
+  });
+
+  it("answers true for a phone", async () => {
+    computerRan(device, launch);
+    says(phone, "ios");
+    expect(await answer()).toBe(true);
+  });
+});
+
+describe("whenWorkspaceHasOtherDevice", () => {
+  it("answers once a second computer's device file arrives", async () => {
+    computerRan(device, new Date());
+    let found: boolean | undefined;
+    void whenWorkspaceHasOtherDevice({ device, devicesDir, settleMs: 10 }).then(
+      (answer) => {
+        found = answer;
+      },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(found).toBeUndefined();
+
+    computerRan(otherComputer, new Date());
+    await vi.waitFor(() => {
+      expect(found).toBe(true);
+    });
   });
 });

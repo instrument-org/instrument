@@ -4,6 +4,7 @@ import {
   DEVICE_FILE_NAME,
   type DeviceId,
   newDeviceId,
+  readComputerForm,
   readComputerName,
   readMachineId,
   runningDevicesFolder,
@@ -98,6 +99,7 @@ async function describeDevice(deviceId: DeviceId): Promise<void> {
       device: deviceId,
       devicesDir,
       file: {
+        form: await readComputerForm(),
         home: os.homedir(),
         name: await readComputerName(),
         platform: process.platform,

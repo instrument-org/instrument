@@ -1,12 +1,9 @@
 import { computerName } from "../chat/asks";
-import { readDeviceFile } from "../records/device-file";
+import { DEVICE_IN_USE_MS, readDeviceFile } from "../records/device-file";
 import { type DeviceId } from "../records/device-id";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type AppInfo, signInsElsewhere } from "./store";
-
-/** How long since a computer last ran the app before its sign-ins are set aside. */
-const IN_USE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * Where each app is connected on the workspace's other computers, by slug,
@@ -30,7 +27,7 @@ export async function connectedElsewhere(
     if (answer === undefined) {
       answer = readDeviceFile({ device, devicesDir }).then((file) => {
         const seenAt = Date.parse(file?.seenAt ?? "");
-        return Number.isNaN(seenAt) || now - seenAt <= IN_USE_MS;
+        return Number.isNaN(seenAt) || now - seenAt <= DEVICE_IN_USE_MS;
       });
       inUse.set(device, answer);
     }

@@ -13,6 +13,7 @@ describe("the feature flags in a workspace's preferences", () => {
     expect(WorkspacePreferencesSchema.parse({ features }).features).toEqual({
       context_ring: true,
       guides: false,
+      other_computers: false,
       workspace_process: false,
     });
   });
@@ -24,6 +25,7 @@ describe("the feature flags in a workspace's preferences", () => {
     ).toEqual({
       context_ring: false,
       guides: false,
+      other_computers: false,
       workspace_process: false,
     });
   });
@@ -32,6 +34,7 @@ describe("the feature flags in a workspace's preferences", () => {
     expect(WorkspacePreferencesSchema.parse({}).features).toEqual({
       context_ring: false,
       guides: false,
+      other_computers: false,
       workspace_process: false,
     });
   });

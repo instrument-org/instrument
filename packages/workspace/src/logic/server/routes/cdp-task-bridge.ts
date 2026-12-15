@@ -306,8 +306,16 @@ export function handleTaskCdpClient(
   const openPage = async (): Promise<string | Tab> => {
     const tabId = StoreId.newTabId();
     const targetId = browserTargetOf(tabId);
+    // In the chat's window, as a tabless page is: a private chat's page
+    // runs in a private window's browser session, and a normal chat's in
+    // a normal window's.
+    const host = workspaceConfig.windowForChat?.(chatId);
     const made = await browser
-      .createTarget(targetId, getBrowserSessionDir())
+      .createTarget(
+        targetId,
+        getBrowserSessionDir(),
+        host === undefined ? undefined : { webContentsId: host },
+      )
       .then(() => true)
       .catch(() => false);
     if (!made) {

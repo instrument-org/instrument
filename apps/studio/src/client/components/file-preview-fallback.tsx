@@ -53,13 +53,10 @@ export function FilePreviewFallback({
   fallbackExtension,
   file,
   filename,
-  offer,
 }: {
   fallbackExtension?: string;
   file?: ViewerFile;
   filename: string;
-  /** A viewer that can show the file, offered first under the rule; Open With steps back beside it. */
-  offer?: ReactNode;
 }) {
   const openControl = useFileOpenControl(file);
   // Set when a document viewer threw and this card stands in for it.
@@ -135,7 +132,6 @@ export function FilePreviewFallback({
           )}
           {file && (
             <div className="mt-4 w-full border-t pt-4">
-              {offer && <div className="mb-4">{offer}</div>}
               {openControl.isPending ? (
                 // Held at the button's height while the app is looked up, so
                 // nothing moves when it arrives.
@@ -158,7 +154,6 @@ export function FilePreviewFallback({
                   iconClassName="size-5"
                   labeled
                   size="sm"
-                  variant={offer ? "outline" : "default"}
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">

@@ -53,7 +53,7 @@ export const RPC_ERROR_CODES = {
   NAME_INVALID: "expected",
   NAME_IN_USE: "expected",
   NOT_A_FOLDER: "expected",
-  // A viewer's save its manifest or the person never allowed.
+  // A viewer's save its manifest never allowed.
   NOT_ALLOWED: "expected",
   NOTHING_TO_UNDO: "expected",
   // A system folder, or the workspace's own, that Files leaves in place.

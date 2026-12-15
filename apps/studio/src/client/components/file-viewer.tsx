@@ -89,7 +89,6 @@ import {
   useSetViewerEnabled,
   useViewAs,
   useViewersFor,
-  ViewerOffer,
 } from "./extension-viewer";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { FileLoading } from "./file-loading";
@@ -1031,18 +1030,13 @@ export function FileViewer({
 
   const readType = useFileType(file);
   const fileType = readType ?? "unknown";
-  // A viewer an agent wrote for the file's type: drawn in place of the app's
-  // own view once the person has turned it on, and offered in the empty state
-  // of a file the app has no view of until then. A thumbnail never runs one.
+  // A viewer an agent wrote for the file's type, drawn in place of the app's
+  // own view unless the person turned it off. A thumbnail never runs one.
   const viewers = useViewersFor(filename, { skip: silent });
   const [viewAs, setViewAs] = useViewAs(hostPath);
   const setViewerEnabled = useSetViewerEnabled();
   const extensionViewer =
     viewers.enabled && viewAs !== BUILT_IN_VIEW ? viewers.enabled : undefined;
-  const offeredViewer =
-    viewers.enabled === undefined && fileType === "unknown"
-      ? viewers.offered[0]
-      : undefined;
   // The source is where a file with a view of its own goes to be edited as
   // its text; it is out of the way, in the menu, because the view is how the
   // file is meant to be read and edited.
@@ -1223,7 +1217,6 @@ export function FileViewer({
         fallbackExtension={fileType === "image" ? "jpg" : "bin"}
         file={file}
         filename={filename}
-        offer={offeredViewer && <ViewerOffer viewer={offeredViewer} />}
       />
     ),
     file,

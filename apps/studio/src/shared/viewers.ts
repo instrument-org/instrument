@@ -3,7 +3,7 @@ import { z } from "zod";
 
 /**
  * Viewers an agent writes: one self-contained HTML file that draws a file
- * type the app has no view of, turned on per computer by the person, and
+ * type the app has no view of, on unless the person turned it off, and
  * drawn in a file tab's viewer area (`extension-viewer.tsx`) and in the
  * pictures of the file's cards (`rendered-pictures.ts`).
  *
@@ -14,8 +14,7 @@ import { z } from "zod";
  * scheme's viewer host, the HTML framed sandboxed with scripts alone, so its
  * origin is opaque and the policy it is served with keeps it off the network.
  * It reaches the file it draws only through the bridge below, and writes it
- * only where its manifest says it edits and the person turned it on knowing
- * that: through the bridge's save, which writes nothing but the file it was
+ * only where its manifest says it edits: through the bridge's save, which writes nothing but the file it was
  * handed, and only while that is still the version it was handed
  * (`viewer-saves.ts`).
  */
@@ -50,11 +49,7 @@ export interface ViewerInfo {
   description?: string;
   /** Whether its manifest says it changes the files it opens. */
   edits: boolean;
-  /**
-   * Whether the person turned it on here, for what its manifest says it does
-   * now: one turned on to show files that has since said it edits them is
-   * off until the person turns it on again.
-   */
+  /** Whether it is on here: every viewer is, until the person turns it off. */
   enabled: boolean;
   extensions: string[];
   /** Its folder, from the workspace's top: `Skills/pixquare/viewer`. */
@@ -175,7 +170,7 @@ export type ViewerSaveRefusalReason = "changed" | "failed" | "not-allowed";
  * - `on("theme", fn)`: the app's theme changed; the tokens are already set.
  * - `mode`: `"tab"` or `"thumbnail"`.
  * - `canSave`: whether `save` may write, known once `file()` resolves: a
- *   viewer whose manifest says it edits, turned on, drawn in a tab.
+ *   viewer whose manifest says it edits, drawn in a tab.
  * - `save(bytes, file)`: writes `bytes` over the file, where `file` is the
  *   one the edit started from (or its `hash`). Resolves `{ hash, modified }`,
  *   the version now on disk, which the next save names; rejects with an

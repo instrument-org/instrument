@@ -42,14 +42,14 @@ interface Viewer extends ViewerInfo {
 
 /**
  * Whether viewers run at all: the Developer flag Viewers. Off, the workspace
- * has no viewers as far as the app goes (none offered, served, drawing
- * pictures or saving), while who turned which on stays kept for when it is on.
+ * has no viewers as far as the app goes (none served, drawing pictures or
+ * saving), while which ones the person turned off stays kept for when it is on.
  */
 function viewersAllowed(): boolean {
   return getWorkspaceFeatures().viewers;
 }
 
-/** Every viewer the workspace has, turned on or not; one that does not read is left out. */
+/** Every viewer the workspace has, on or off; one that does not read is left out. */
 export async function listViewers(): Promise<Viewer[]> {
   if (!viewersAllowed()) {
     return [];
@@ -58,8 +58,7 @@ export async function listViewers(): Promise<Viewer[]> {
   const folders = await fs
     .readdir(parent, { withFileTypes: true })
     .catch(() => []);
-  const enabled = new Set(enabledViewerIds());
-  const editing = new Set(getWorkspacePreferences().get("viewersThatEdit"));
+  const off = new Set(offViewerIds());
   const read = await Promise.all(
     folders
       .filter(
@@ -97,13 +96,12 @@ export async function listViewers(): Promise<Viewer[]> {
           icon === undefined
             ? undefined
             : await fs.stat(icon).catch(() => undefined);
-        const edits = parsed.data.edits === true;
         return {
           ...(parsed.data.description === undefined
             ? {}
             : { description: parsed.data.description }),
-          edits,
-          enabled: enabled.has(id) && (!edits || editing.has(id)),
+          edits: parsed.data.edits === true,
+          enabled: !off.has(id),
           entry,
           extensions: parsed.data.extensions,
           folder: [VIEWERS_PARENT, id, VIEWER_FOLDER].join("/"),
@@ -121,12 +119,12 @@ export async function listViewers(): Promise<Viewer[]> {
     .toSorted((a, b) => a.id.localeCompare(b.id));
 }
 
-/** The viewer turned on for a file's extension, if one is. The first by id wins. */
+/** The viewer on for a file's extension, if one is. The first by id wins. */
 export async function enabledViewerFor(
   hostPath: string,
 ): Promise<undefined | Viewer> {
   const extension = extensionOf(hostPath);
-  if (extension === "" || enabledViewerIds().length === 0) {
+  if (extension === "") {
     return undefined;
   }
   const viewers = await listViewers();
@@ -135,34 +133,21 @@ export async function enabledViewerFor(
   );
 }
 
-/** The viewers the person turned on in this workspace, on this computer. */
-function enabledViewerIds(): string[] {
-  return getWorkspacePreferences().get("viewers");
+/** The viewers the person turned off in this workspace, on this computer. */
+function offViewerIds(): string[] {
+  return getWorkspacePreferences().get("viewersOff");
 }
 
-/**
- * Turns a viewer on or off. `edits` is whether the person was told it
- * changes the files it opens: a viewer whose manifest says so is on only
- * when they were.
- */
-export function setViewerEnabled(
-  id: string,
-  enabled: boolean,
-  edits = false,
-): void {
-  const preferences = getWorkspacePreferences();
-  const others = enabledViewerIds().filter((entry) => entry !== id);
-  preferences.set("viewers", enabled ? [...others, id] : others);
-  const editing = preferences
-    .get("viewersThatEdit")
-    .filter((entry) => entry !== id);
-  preferences.set(
-    "viewersThatEdit",
-    enabled && edits ? [...editing, id] : editing,
+/** Turns a viewer on or off for this workspace on this computer. */
+export function setViewerEnabled(id: string, enabled: boolean): void {
+  const others = offViewerIds().filter((entry) => entry !== id);
+  getWorkspacePreferences().set(
+    "viewersOff",
+    enabled ? others : [...others, id],
   );
 }
 
-/** The viewer `id` where it may save `hostPath`: turned on, saying it edits, and opening its type. */
+/** The viewer `id` where it may save `hostPath`: on, saying it edits, and opening its type. */
 export async function viewerThatSaves(
   id: string,
   hostPath: string,
@@ -177,9 +162,9 @@ export async function viewerThatSaves(
 
 /**
  * The viewer's HTML, with the bridge at its head, served on the app scheme's
- * viewer host at `/<id>/`, and its icon at `/<id>/icon`. Only a viewer the
- * person turned on is served, and only those two files: there is no path
- * into its folder.
+ * viewer host at `/<id>/`, and its icon at `/<id>/icon`. Only a viewer that
+ * is on is served, and only those two files: there is no path into its
+ * folder.
  */
 export async function handleViewerRequest({
   request,
@@ -197,7 +182,7 @@ export async function handleViewerRequest({
     !VIEWER_ID_PATTERN.test(decoded) ||
     (rest !== "" && rest !== ENTRY && rest !== VIEWER_ICON_PATH) ||
     !viewersAllowed() ||
-    !enabledViewerIds().includes(decoded)
+    offViewerIds().includes(decoded)
   ) {
     return new Response(null, { status: 404 });
   }
@@ -220,7 +205,7 @@ export async function handleViewerRequest({
   });
 }
 
-/** The icon a turned-on viewer's manifest names, as an SVG or PNG under the viewer's policy. */
+/** The icon an on viewer's manifest names, as an SVG or PNG under the viewer's policy. */
 async function viewerIcon(id: string): Promise<Response> {
   const icon = (await listViewers()).find((viewer) => viewer.id === id)?.icon;
   const bytes =

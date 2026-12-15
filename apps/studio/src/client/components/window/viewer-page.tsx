@@ -1,7 +1,9 @@
+import { typedWordsAtom } from "@/client/atoms/prompt-value";
+import { viewerChangeRequest } from "@/client/components/extension-viewer";
 import {
-  useAskInNewChat,
-  viewerChangeRequest,
-} from "@/client/components/extension-viewer";
+  PromptInput,
+  type PromptInputRef,
+} from "@/client/components/prompt-input";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
@@ -11,18 +13,26 @@ import {
 } from "@/client/components/ui/dropdown-menu";
 import { featuresAtom } from "@/client/atoms/features";
 import { WindowContext } from "@/client/components/window/context";
+import { createDraftAtom } from "@/client/drafts/store";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useViewerList } from "@/client/hooks/use-viewers";
 import { extensionOf } from "@/shared/rendered-kinds";
-import { type ViewerInfo } from "@/shared/viewers";
+import { type Draft } from "@/shared/drafts";
+import { type ViewerInfo, viewerIconUrl } from "@/shared/viewers";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
-import { useAtomValue } from "jotai";
-import { useContext } from "react";
+import { EyeIcon } from "@phosphor-icons/react/Eye";
+import { useAtomValue, useSetAtom } from "jotai";
+import { useContext, useRef } from "react";
+import { ulid } from "ulid";
 
+import { AppIcon, PLATE_EDGE } from "./app-icon";
 import { shortActivityLabel } from "./chats";
 import { FileMark } from "./file-mark";
+import { useGroupTab } from "./group-tab";
+import { useShell } from "./shell-context";
+import { isChatTab, isNewChatTab } from "@/shared/window/tab-model";
 import { useMinuteClock } from "./use-minute-clock";
-import { ViewerMark } from "./viewer-mark";
+import { useWindowTabs } from "./window-tabs";
 
 /** Where Settings › Skills is, which lists the skill a viewer is beside. */
 const SKILLS_HREF = "/settings/skills";
@@ -31,10 +41,10 @@ const SKILLS_HREF = "/settings/skills";
 const RECENT_FILES_SHOWN = 5;
 
 /**
- * A viewer's page, as an app has one: its mark and name, the files it
- * opens, its sample opened beside the page in a file tab of its own (the
- * viewer is never drawn on the page itself), a way to ask for changes to
- * it, and the files of its types the person opened last.
+ * A viewer's page, as an app has one: its icon on a plate and its name, the
+ * files it opens, its sample opened beside the page in a file tab of its own
+ * (the viewer is never drawn on the page itself), a box that asks for
+ * changes to it, and the files of its types the person opened last.
  */
 export function ViewerPage({ id }: { id: string }) {
   const isOn = useAtomValue(featuresAtom).viewers;
@@ -63,7 +73,17 @@ export function ViewerPage({ id }: { id: string }) {
 
 function ViewerPageBody({ viewer }: { viewer: ViewerInfo }) {
   const appWindow = useContext(WindowContext);
-  const ask = useAskInNewChat();
+  // As on an app's page: beside a chat or a new chat, that chat's own box
+  // is the place to ask; beside anything else the page has its own box.
+  const groupTabId = useGroupTab()?.id;
+  const windowTabs = useWindowTabs();
+  const beside =
+    groupTabId === undefined ? undefined : windowTabs.besideOf(groupTabId);
+  const boxTabId =
+    groupTabId !== undefined &&
+    (beside === undefined || !(isChatTab(beside) || isNewChatTab(beside)))
+      ? groupTabId
+      : undefined;
   const opens = viewer.extensions.map((extension) => `.${extension}`);
   const sample = viewer.sample;
   return (
@@ -74,7 +94,26 @@ function ViewerPageBody({ viewer }: { viewer: ViewerInfo }) {
     >
       <div className="mx-auto w-full max-w-2xl">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
-          <ViewerMark className="size-12" viewer={viewer} />
+          {viewer.iconVersion === undefined ? (
+            // A viewer with no icon wears the eye on the plate an app's
+            // page puts an app's initial on.
+            <span
+              className="grid size-16 shrink-0 place-items-center rounded-[22.37%] bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300"
+              style={PLATE_EDGE}
+            >
+              <EyeIcon className="size-8" />
+            </span>
+          ) : (
+            <AppIcon
+              icon={viewerIconUrl({
+                id: viewer.id,
+                version: viewer.iconVersion,
+              })}
+              name={viewer.name}
+              plate
+              size="xl"
+            />
+          )}
           <div className="min-w-40 flex-1">
             <h1 className="truncate font-serif text-3xl leading-tight font-normal tracking-tight">
               {viewer.name}
@@ -125,16 +164,10 @@ function ViewerPageBody({ viewer }: { viewer: ViewerInfo }) {
             {viewer.description}
           </p>
         ) : null}
-        {ask && (
-          <button
-            className="mt-8 flex h-11 w-full items-center rounded-xl px-4 text-left text-[15px] text-muted-foreground ring-1 ring-foreground/12 ring-inset hover:bg-foreground/4"
-            onClick={() => {
-              ask(viewerChangeRequest(viewer));
-            }}
-            type="button"
-          >
-            Ask for changes to {viewer.name}
-          </button>
+        {boxTabId === undefined ? null : (
+          <div className="mt-8">
+            <ViewerAskBox tabId={boxTabId} viewer={viewer} />
+          </div>
         )}
         <RecentFiles viewer={viewer} />
       </div>
@@ -142,13 +175,82 @@ function ViewerPageBody({ viewer }: { viewer: ViewerInfo }) {
   );
 }
 
-/** The files of the viewer's types the person opened, newest first; each opens on a press. */
+/**
+ * The box on a viewer's page, as an app's page has one: a new chat's
+ * composer, whose words go as a request to change the viewer. What it
+ * sends starts a chat in this tab, the page turning into the chat, with
+ * back going to the page.
+ */
+function ViewerAskBox({
+  tabId,
+  viewer,
+}: {
+  tabId: string;
+  viewer: ViewerInfo;
+}) {
+  const shell = useShell();
+  const createDraft = useSetAtom(createDraftAtom);
+  const setWords = useSetAtom(typedWordsAtom);
+  const inputRef = useRef<PromptInputRef>(null);
+  // Words are kept per viewer, so a tab moving between pages never carries
+  // one viewer's words into another's box.
+  const key = {
+    id: `viewer:${tabId}:${viewer.id}`,
+    scope: "transient" as const,
+  };
+  return (
+    <PromptInput
+      draftKey={key}
+      isLoading={false}
+      modelChoice={shell.defaultModelChoice}
+      modelURI={shell.defaultModelURI}
+      onModelChange={shell.setDefaultModelURI}
+      onModelChoiceChange={shell.setDefaultModelChoice}
+      onSubmit={(sending) => {
+        if (
+          sending.prompt.trim() === "" &&
+          sending.files === undefined &&
+          sending.folders === undefined
+        ) {
+          return;
+        }
+        const now = Date.now();
+        const asked = {
+          ...sending,
+          prompt: viewerChangeRequest(viewer, sending.prompt.trim()),
+        };
+        const draft: Draft = {
+          createdAt: now,
+          id: ulid(),
+          updatedAt: now,
+          words: asked.prompt,
+        };
+        createDraft(draft);
+        shell.startChat(draft.id, asked, tabId, { fromPage: true });
+        // The page comes back to this tab with an empty box.
+        setWords({ key, words: "" });
+      }}
+      placeholder={`Ask for changes to ${viewer.name}`}
+      ref={inputRef}
+    />
+  );
+}
+
+/**
+ * The files of the viewer's types the person opened, newest first, each
+ * opening on a press; none from the viewer's own folder, such as its sample.
+ */
 function RecentFiles({ viewer }: { viewer: ViewerInfo }) {
   const appWindow = useContext(WindowContext);
   const { files } = useRecentFiles();
   const now = useMinuteClock();
+  const ownFolder = `/${viewer.folder}/`;
   const shown = files
-    .filter((file) => viewer.extensions.includes(extensionOf(file.path)))
+    .filter(
+      (file) =>
+        viewer.extensions.includes(extensionOf(file.path)) &&
+        !file.path.replaceAll("\\", "/").includes(ownFolder),
+    )
     .slice(0, RECENT_FILES_SHOWN);
   if (!appWindow || shown.length === 0) {
     return null;

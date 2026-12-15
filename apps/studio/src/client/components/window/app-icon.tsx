@@ -332,7 +332,7 @@ function fitStyle(
 }
 
 /** A white plate's edge: a hairline and a soft shadow under it, as the plate sits on the page. */
-const PLATE_EDGE = {
+export const PLATE_EDGE = {
   boxShadow: "0 0 0 0.5px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.07)",
 };
 

@@ -9,11 +9,11 @@ import { z } from "zod";
  *
  * Each lives in a folder of its own beside a skill (`viewers.ts` in the
  * main process says where), as a `viewer.json` naming it and the extensions
- * it opens, and an `index.html`. The app serves that one file and nothing
- * else of the folder, on its own scheme's viewer host, framed sandboxed with
- * scripts alone, so its origin is opaque and the policy it is served with
- * keeps it off the network. It reaches the file it draws only through the
- * bridge below.
+ * it opens, an `index.html`, and the icon its files wear, where it names one.
+ * The app serves those files and nothing else of the folder, on its own
+ * scheme's viewer host, the HTML framed sandboxed with scripts alone, so its
+ * origin is opaque and the policy it is served with keeps it off the network.
+ * It reaches the file it draws only through the bridge below.
  */
 
 /** The manifest, `viewer.json`. Kept plain so it can follow a published shape later. */
@@ -27,6 +27,15 @@ export const ViewerManifestSchema = z.object({
         .transform((extension) => extension.replace(/^\./, "").toLowerCase()),
     )
     .min(1),
+  /**
+   * An SVG or PNG in the viewer's folder that its files wear wherever the app
+   * draws a file's type: `"icon.svg"`. One that names anything else is left out.
+   */
+  icon: z
+    .string()
+    .regex(/^[^./\\][^/\\]*\.(?:png|svg)$/i)
+    .optional()
+    .catch(undefined),
   name: z.string().min(1),
 });
 
@@ -37,6 +46,8 @@ export interface ViewerInfo {
   extensions: string[];
   /** Its folder, from the workspace's top: `Skills/pixquare/viewer`. */
   folder: string;
+  /** When its icon was last written, where its manifest names one that is there. */
+  iconVersion?: number;
   /** Its skill's folder name, which is how it is named everywhere else. */
   id: string;
   name: string;
@@ -66,6 +77,20 @@ export function viewerFrameUrl({
   version: number;
 }) {
   return `${APP_PROTOCOL}://${VIEWER_HOST}/${encodeURIComponent(id)}/?mode=${mode}&theme=${theme}&v=${String(version)}`;
+}
+
+/** The path on the viewer host its icon is served at, whatever the file is named. */
+export const VIEWER_ICON_PATH = "icon";
+
+/** Where a viewer's icon loads from. */
+export function viewerIconUrl({
+  id,
+  version,
+}: {
+  id: string;
+  version: number;
+}) {
+  return `${APP_PROTOCOL}://${VIEWER_HOST}/${encodeURIComponent(id)}/${VIEWER_ICON_PATH}?v=${String(version)}`;
 }
 
 /** Whether the viewer is drawing a file tab or a card's picture. */

@@ -34,7 +34,9 @@ const log = createScopedLogger("FileThumbnails");
  * points cut short. So is a file of a type a viewer the person turned on
  * opens (`viewers.ts`), which that viewer draws, kept under the viewer's
  * version as well. One drawing at the largest size is kept, and the smaller
- * sizes are scaled from it.
+ * sizes are scaled from it. A file that viewer fails to draw has no picture
+ * where the viewer names an icon, so it wears that icon as its type does,
+ * rather than the system's picture of a file it can't read.
  *
  * Where the system draws nothing (Linux, or a picture it would not read), a
  * PNG or JPEG is scaled down here instead, which still spares the renderer
@@ -88,9 +90,10 @@ export interface Deps {
   viewerFor?: (hostPath: string) => Promise<undefined | ViewerDrawing>;
 }
 
-/** A viewer as a thumbnail is drawn through it: its HTML, and what names its version. */
+/** A viewer as a thumbnail is drawn through it: its HTML, what names its version, and its icon, if any. */
 interface ViewerDrawing {
   entry: string;
+  icon?: string;
   id: string;
   version: number;
 }
@@ -175,6 +178,9 @@ export async function fileThumbnail(
     const rendered = isRendered
       ? await renderedAt(hostPath, stats.mtimeMs, size, theme, deps, viewer)
       : null;
+    if (rendered === null && viewer?.icon !== undefined) {
+      return null;
+    }
     const complete = rendered?.complete ?? true;
     const image = isFolder
       ? await withTurn(() => iconOf(hostPath, size))

@@ -57,6 +57,7 @@ import {
   BOOKMARKS_NOT_READ,
   browserTargetOrNull,
   type ChatId,
+  isPrivateChat,
   StoreId,
   type WindowTabAnswer,
   type WindowTabRequest,
@@ -96,10 +97,14 @@ export async function answerAgentTabAsk(
   request: Omit<WindowTabRequest, "requestId">,
 ): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
   const isWindowOpen = getAppWindows().length > 0;
+  const isPrivate = isPrivateAsk(request.chatId);
   const answer =
-    (await readInMain(keptGroups(), groupsWorkedInBy(request.chatId), request, {
-      isWindowOpen,
-    })) ?? (await answerInMain(request, { isWindowOpen }));
+    (await readInMain(
+      keptGroups(isPrivate),
+      groupsWorkedInBy(request.chatId),
+      request,
+      { isWindowOpen },
+    )) ?? (await answerInMain(request, { isPrivate, isWindowOpen }));
   return answer ?? (isWindowOpen ? undefined : { error: NO_WINDOW_OPEN });
 }
 
@@ -108,17 +113,29 @@ export async function answerAgentTabAsk(
  * which an ask a window answers carries (`WorkspaceConfig.chatTabOf`).
  */
 export function agentChatTab(chat: ChatId): string | undefined {
-  return workingTabOf(keptGroupsTabs(), chat, groupsWorkedInBy(chat))?.id;
+  return workingTabOf(
+    keptGroupsTabs(isPrivateAsk(chat)),
+    chat,
+    groupsWorkedInBy(chat),
+  )?.id;
+}
+
+/**
+ * Whether an agent's ask is of the private windows' groups: a private
+ * chat's tabs are only ever there, and every other chat's never are.
+ */
+function isPrivateAsk(chat: ChatId | undefined) {
+  return chat !== undefined && isPrivateChat(chat);
 }
 
 /** The asks main answers whether or not a window is open (`answerAgentTabAsk`). */
 async function answerInMain(
   request: Omit<WindowTabRequest, "requestId">,
-  { isWindowOpen }: { isWindowOpen: boolean },
+  { isPrivate, isWindowOpen }: { isPrivate: boolean; isWindowOpen: boolean },
 ): Promise<Omit<WindowTabAnswer, "requestId"> | undefined> {
   const { action, chatId: chat } = request;
   if (action.kind === "close" || action.kind === "closeGroup") {
-    return closeForAgent(request);
+    return closeForAgent(request, isPrivate);
   }
   if (action.kind === "reopenClosed" && isWindowOpen) {
     return reopenForAgent(action);
@@ -129,11 +146,11 @@ async function answerInMain(
     action.kind === "nameGroup" ||
     action.kind === "setGroupProject"
   ) {
-    const change = agentGroupChange(keptGroups(), action);
+    const change = agentGroupChange(keptGroups(isPrivate), action);
     if ("error" in change) {
       return change;
     }
-    askTabsInMain(change.command);
+    askTabsInMain(change.command, { isPrivate });
     if (change.wells !== undefined) {
       changeProjectWells(change.wells);
     }
@@ -143,7 +160,7 @@ async function answerInMain(
     return changeBookmarksForAgent(action);
   }
   if (action.kind === "restore") {
-    const tab = namedTab(action.tabId);
+    const tab = tabNamed(keptGroupsTabs(isPrivate), action.tabId);
     const host = guestHostOf(tab?.group, chat);
     // A file's page is its window's. With no window open, a page comes back
     // out of sight.
@@ -164,7 +181,7 @@ async function answerInMain(
   const made = { id: StoreId.newTabId(), now: Date.now() };
   const placeOpen = () =>
     agentPageOpen(
-      keptGroupsTabs(),
+      keptGroupsTabs(isPrivate),
       groupsWorkedInBy(chat),
       request,
       made,
@@ -182,18 +199,19 @@ async function answerInMain(
         chat,
         front: action.front === true,
         group: action.group,
+        isPrivate,
         url: action.target.url,
       },
       made,
     );
   }
   if (!isWindowOpen && chat !== undefined && open && "error" in open) {
-    const given = chatGroupGiven(keptGroupsTabs(), chat, {
+    const given = chatGroupGiven(keptGroupsTabs(isPrivate), chat, {
       group: newGroupKey(),
       id: StoreId.newTabId(),
     });
     if (given !== undefined) {
-      askTabsInMain(given);
+      askTabsInMain(given, { isPrivate });
       listChatGroupInNextWindow(chat);
       open = placeOpen();
     }
@@ -219,7 +237,7 @@ async function answerInMain(
           ? { guest: { ...command.guest, allowSound: true } }
           : {}),
       },
-      { host },
+      { host, isPrivate },
     ) as TabOpValue<"adoptPageBesideChat" | "openPageBesideChat">;
     if (placed === undefined) {
       return { error: "the window did not open a tab." };
@@ -229,15 +247,15 @@ async function answerInMain(
       return placed;
     }
     if ("given" in placed) {
-      rememberGivenGroup(placed.given);
+      rememberGivenGroup(placed.given, { isPrivate });
     }
     tabId = placed.id;
     behind = !placed.front;
   }
   if (chat !== undefined) {
-    askTabsInMain({ args: [tabId, chat], op: "markOpenedBy" });
+    askTabsInMain({ args: [tabId, chat], op: "markOpenedBy" }, { isPrivate });
   }
-  const kept = keptGroupsTabs().find((tab) => tab.id === tabId);
+  const kept = keptGroupsTabs(isPrivate).find((tab) => tab.id === tabId);
   return {
     ...(behind === undefined || action.kind !== "open" ? {} : { behind }),
     tabId: kept === undefined ? tabId : kept.id,
@@ -254,28 +272,30 @@ function openInNamedGroup(
     chat,
     front,
     group,
+    isPrivate,
     url,
   }: {
     chat: ChatId | undefined;
     front: boolean;
     group: string;
+    isPrivate: boolean;
     url: string | undefined;
   },
   made: { id: StoreId.Tab; now: number },
 ): Omit<WindowTabAnswer, "requestId"> {
   const open = agentPageInNamedGroup(
-    keptGroups(),
+    keptGroups(isPrivate),
     { front, group, isOnScreen: isGroupOnScreen(group), url },
     made,
   );
   if ("error" in open) {
     return open;
   }
-  askTabsInMain(open.command, { host: guestHostOf(group, chat) });
+  askTabsInMain(open.command, { host: guestHostOf(group, chat), isPrivate });
   if (chat !== undefined) {
-    askTabsInMain({ args: [made.id, chat], op: "markOpenedBy" });
+    askTabsInMain({ args: [made.id, chat], op: "markOpenedBy" }, { isPrivate });
   }
-  const kept = keptGroupsTabs().find((tab) => tab.id === made.id);
+  const kept = keptGroupsTabs(isPrivate).find((tab) => tab.id === made.id);
   return kept === undefined
     ? { error: "the window did not open a tab." }
     : { behind: open.behind, tabId: kept.id, targetId: made.id };
@@ -349,7 +369,8 @@ function reopenForAgent({
   const group =
     closedSideOf(found.closed)?.group ?? closedGroupTabOf(found.closed)?.group;
   const isOpenStill =
-    group !== undefined && keptGroups().tabs.some((tab) => tab.group === group);
+    group !== undefined &&
+    keptGroupsTabs(false).some((tab) => tab.group === group);
   askWindow(found.window, {
     ...(isPersonsTurn === true
       ? {}
@@ -371,8 +392,11 @@ function reopenForAgent({
  * lists its group, else the next window to open's, so every close an agent
  * makes has an Undo.
  */
-function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
-  const state = keptGroups();
+function closeForAgent(
+  request: Omit<WindowTabRequest, "requestId">,
+  isPrivate: boolean,
+) {
+  const state = keptGroups(isPrivate);
   const close = agentTabClose(state, request, {
     hostedPageOwner,
     hostedPagesOf: hostedPagesOfTab,
@@ -394,11 +418,12 @@ function closeForAgent(request: Omit<WindowTabRequest, "requestId">) {
     closed === undefined
       ? undefined
       : agentCloseOnList(state, closed, freshTabId());
-  if (closed !== undefined && onList !== undefined) {
+  // A private window keeps no closed list, as Incognito keeps no tab restore.
+  if (closed !== undefined && onList !== undefined && !isPrivate) {
     putOnClosedList(closed.group, onList);
   }
   for (const command of commands) {
-    askTabsInMain(command);
+    askTabsInMain(command, { isPrivate });
   }
   return answer;
 }
@@ -413,7 +438,7 @@ function isWorkedIn(group: string) {
 
 /** The groups a chat's agent works in, as main keeps them (`groupsWorkedIn`). */
 function groupsWorkedInBy(chat: ChatId | undefined) {
-  return groupsWorkedIn(keptGroupsTabs(), chat, {
+  return groupsWorkedIn(keptGroupsTabs(isPrivateAsk(chat)), chat, {
     isInClosedWindow: isGroupInClosedWindow,
     isOpen: isWorkedIn,
   });
@@ -432,21 +457,21 @@ function guestHostOf(group: string | undefined, chat: string | undefined) {
   );
 }
 
-/** The groups every window shares, as main keeps them. */
-function keptGroups() {
+/**
+ * The groups every window of one kind shares, as main keeps them: the
+ * normal windows', or the private windows' (`isPrivate`).
+ */
+function keptGroups(isPrivate: boolean) {
   return joinTabGroups(
-    new Map(tabMembersIn("groups", keptTabsOf(undefined).groups)),
+    new Map(
+      tabMembersIn("groups", keptTabsOf(undefined, { isPrivate }).groups),
+    ),
   );
 }
 
-/** The tabs of the groups every window shares, as main keeps them. */
-function keptGroupsTabs() {
-  return keptGroups().tabs;
-}
-
-/** The tab an id an agent holds names. */
-function namedTab(id: string) {
-  return tabNamed(keptGroupsTabs(), id);
+/** The tabs of the groups every window of one kind shares (`keptGroups`). */
+function keptGroupsTabs(isPrivate: boolean) {
+  return keptGroups(isPrivate).tabs;
 }
 
 /** Whether the window a guest goes to has the focus. */

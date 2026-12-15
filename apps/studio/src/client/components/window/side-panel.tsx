@@ -894,10 +894,14 @@ function ToSetUpRow({
   );
 }
 
-type OwnApp = ReturnType<typeof useOwnApps>[number];
+export type OwnApp = ReturnType<typeof useOwnApps>[number];
 
 /** What a press on an app does: its site where it has one, else its page in Instrument, and a drag takes it as a shortcut. */
-function appClicks(app: OwnApp, open: OpenAddress, openScreen: OpenAddress) {
+export function appClicks(
+  app: OwnApp,
+  open: OpenAddress,
+  openScreen: OpenAddress,
+) {
   const page = `/apps/${app.slug}`;
   return {
     ...(app.opensAt === undefined
@@ -920,7 +924,7 @@ function appClicks(app: OwnApp, open: OpenAddress, openScreen: OpenAddress) {
  * where a press goes to its site instead, then the app's own menu
  * (`AppContextMenu`), the one its tile on the Apps page has.
  */
-function AppMenu({
+export function AppMenu({
   app,
   children,
   open,

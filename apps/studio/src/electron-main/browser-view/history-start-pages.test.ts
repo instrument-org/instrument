@@ -107,6 +107,21 @@ describe("browser start pages", () => {
     ).toEqual([]);
   });
 
+  it("leaves an app's site out of the frequent sites and keeps its pages in recents", () => {
+    const { history, visit } = setup();
+    for (const day of [1, 2]) {
+      visit("https://www.mail.example/inbox", NOW - day * DAY);
+      visit("https://shop.example/orders", NOW - day * DAY);
+    }
+    const pages = history.startPages([], NOW, ["https://mail.example/"]);
+    expect(pages.frequent.map((p) => p.url)).toEqual([
+      "https://shop.example/orders",
+    ]);
+    expect(pages.recent.map((p) => p.url)).toContain(
+      "https://www.mail.example/inbox",
+    );
+  });
+
   it("ranks return visits across days above a burst and counts a host's day once", () => {
     const { history, visit } = setup();
     for (const day of [1, 2, 3])

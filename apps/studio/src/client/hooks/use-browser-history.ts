@@ -29,12 +29,15 @@ export function useRecentPages({
   return recent.data ?? [];
 }
 
-/** Start-page selections, re-read when the tab becomes active or bookmarks change. */
-export function useBrowserStartPages(excludedUrls: string[]) {
+/** Start-page selections, re-read when the tab becomes active or the bookmarks or apps change. */
+export function useBrowserStartPages(
+  excludedUrls: string[],
+  appSites: string[],
+) {
   const isActiveTab = useIsActiveTab();
   const pages = useQuery(
     rpcClient.history.live.startPages.experimental_liveOptions({
-      input: isActiveTab ? { excludedUrls } : skipToken,
+      input: isActiveTab ? { appSites, excludedUrls } : skipToken,
     }),
   );
   return pages.data ?? { frequent: [], recent: [] };

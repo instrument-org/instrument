@@ -8,13 +8,19 @@ const RECENT_LIMIT = 12;
 const HOST_LIMIT = 2;
 const FREQUENT_LIMIT = 6;
 
-/** The browser start's selections over existing history; nothing is written. */
+/**
+ * The browser start's selections over existing history; nothing is written.
+ * The hosts of `appSites`, the person's own apps' sites, are left out of
+ * the frequent sites, which the start page's line of apps already opens.
+ */
 export function readStartPages(
   database: DatabaseSync,
   excludedUrls: readonly string[],
   now: number,
+  appSites: readonly string[] = [],
 ): { frequent: HistoryPage[]; recent: HistoryPage[] } {
   const excluded = new Set(excludedUrls);
+  const appHosts = new Set(appSites.map(hostnameOf));
   const recent: HistoryPage[] = [];
   const hostCounts = new Map<string, number>();
   // Iterate past a crowded host until the list is full or history runs out.
@@ -67,7 +73,12 @@ export function readStartPages(
   for (const row of days.iterate(now - 30 * DAY_MS, now)) {
     const page = pageOf(row);
     const host = hostnameOf(page.url);
-    if (excluded.has(page.url) || !host || hidden.has(host)) {
+    if (
+      excluded.has(page.url) ||
+      !host ||
+      hidden.has(host) ||
+      appHosts.has(host)
+    ) {
       continue;
     }
     const site = hosts.get(host) ?? {

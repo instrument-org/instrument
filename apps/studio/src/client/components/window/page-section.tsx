@@ -1,6 +1,6 @@
 import { cn } from "@/client/lib/utils";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
-import { type ReactNode } from "react";
+import { type ComponentProps, type ReactNode } from "react";
 
 /**
  * A shelf of a start page, labeled with a quiet name on a hairline that
@@ -15,16 +15,24 @@ import { type ReactNode } from "react";
  *
  * A shelf that shows only the first of what it has says how many there are
  * at the hairline's end, always, as the way to the rest (`more`).
+ *
+ * A shelf whose name opens a page of its own draws the name as a button
+ * with a caret (`opens`), as the side panel's headings are.
  */
 export function PageSection({
   action,
   children,
   more,
+  opens,
   title,
 }: {
   action?: { icon: ReactNode; label: string; onPress: () => void };
   children: ReactNode;
   more?: { className?: string; label: string; onPress: () => void };
+  opens?: Pick<
+    ComponentProps<"button">,
+    "onAuxClick" | "onClick" | "onContextMenu" | "onPointerDown"
+  >;
   title: string;
 }) {
   return (
@@ -33,7 +41,19 @@ export function PageSection({
           to find without moving anything around it. */}
       <div className="group/head -my-2 flex h-10 items-center gap-3">
         <h2 className="shrink-0 text-[13px] font-medium text-muted-foreground">
-          {title}
+          {opens ? (
+            // Out by its padding, so the name stays in line with the column.
+            <button
+              className="group/title -ml-2 flex h-6 cursor-default items-center gap-0.5 rounded-md px-2 hover:bg-foreground/6 hover:text-foreground"
+              type="button"
+              {...opens}
+            >
+              {title}
+              <CaretRightIcon className="size-3 opacity-60 group-hover/title:opacity-100" />
+            </button>
+          ) : (
+            title
+          )}
         </h2>
         <span aria-hidden className="h-px flex-1 bg-border" />
         {more ? (

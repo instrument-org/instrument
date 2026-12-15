@@ -765,6 +765,8 @@
         color: [255, 255, 255, 255],
         layer: null,
         undo: [],
+        // Steps undone, newest last, which a new stroke throws away.
+        redo: [],
         // Pixels as last opened or saved, by content id, for the ones drawn on since.
         saved: new Map(),
         saving: false,
@@ -935,7 +937,10 @@
         tiles.clear();
         raws.clear();
         state.file = file;
-        if (!saved) state.undo = [];
+        if (!saved) {
+          state.undo = [];
+          state.redo = [];
+        }
         state.saved.clear();
         state.layer = state.layer && art.byId.get(state.layer.id);
         if (state.layer?.kind !== "layer") state.layer = null;
@@ -960,10 +965,13 @@
       }
 
       // ---- Editing ----
-      // A mode the person enters with Edit. Pencil and eraser change the
+      // Where the app lets it save (`instrument.canSave`), the viewer edits
+      // from the start, with no mode to enter. Pencil and eraser change the
       // picked layer's cel at the frame shown; a cel several frames share
-      // changes on all of them, as it does in Pixquare. Save writes the file
-      // through the app, which refuses it when the file changed since.
+      // changes on all of them, as it does in Pixquare. Each change is saved
+      // through the app quietly once the stroke settles (⌘S saves at once),
+      // and the app refuses a save when the file changed since. Undo and
+      // Redo are the viewer's own.
 
       const hex = (rgba) =>
         "#" +
@@ -1092,13 +1100,23 @@
       let pressed = false;
       async function beginStroke(event) {
         if (!state.editing || !state.layer || event.button !== 0) return;
+        // A save in flight opens the file it wrote again when it lands, so
+        // the stroke draws on that.
+        if (state.playing) stop();
+        await savingNow;
+        if (!state.layer) return;
         const contentId = frameOf(state.layer).content;
         const raw = await rawOf(state.art, contentId);
         if (!raw) return;
-        canvas.setPointerCapture(event.pointerId);
+        try {
+          canvas.setPointerCapture(event.pointerId);
+        } catch {
+          // The button came up while the save landed.
+        }
         if (!state.saved.has(contentId))
           state.saved.set(contentId, raw.slice());
         state.undo.push({ contentId, before: raw.slice() });
+        state.redo = [];
         stroke = { contentId, raw, last: pixelAt(event) };
         paint(raw, ...stroke.last);
         await redraw(contentId);
@@ -1143,6 +1161,7 @@
         updateTools();
         void buildLayers();
         void buildFrames();
+        saveSoon();
       }
 
       // A content drawn back to how it was saved is not a change.
@@ -1169,19 +1188,26 @@
         await render();
       }
 
-      async function undo() {
-        const step = state.undo.pop();
-        if (!step) return;
-        const raw = await rawOf(state.art, step.contentId);
-        if (!state.saved.has(step.contentId))
-          state.saved.set(step.contentId, raw.slice());
-        raw.set(step.before);
-        forgetIfSaved(step.contentId);
-        await redraw(step.contentId);
+      // Takes the newest step off one stack, puts the pixels it replaces on
+      // the other, and saves: Undo from `undo` to `redo`, Redo back.
+      async function restore(from, to) {
+        await savingNow;
+        const change = from.pop();
+        if (!change) return;
+        const raw = await rawOf(state.art, change.contentId);
+        if (!state.saved.has(change.contentId))
+          state.saved.set(change.contentId, raw.slice());
+        to.push({ contentId: change.contentId, before: raw.slice() });
+        raw.set(change.before);
+        forgetIfSaved(change.contentId);
+        await redraw(change.contentId);
         updateTools();
         void buildLayers();
         void buildFrames();
+        saveSoon();
       }
+      const undo = () => restore(state.undo, state.redo);
+      const redo = () => restore(state.redo, state.undo);
 
       function notice(text, { offerReload = false } = {}) {
         $("notice").textContent = text;
@@ -1190,10 +1216,32 @@
         syncBar();
       }
 
-      async function save() {
-        if (!isDirty() || state.saving) return;
+      // Saves a beat after the last change, never in the middle of a stroke.
+      const SAVE_AFTER_MS = 600;
+      let saveTimer = 0;
+      function saveSoon() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          if (pressed || stroke) saveSoon();
+          else void save();
+        }, SAVE_AFTER_MS);
+      }
+
+      // The save in flight, which a stroke or an undo waits for.
+      let savingNow = null;
+      function save() {
+        clearTimeout(saveTimer);
+        if (!isDirty() || state.saving) return savingNow;
+        savingNow = write().finally(() => {
+          savingNow = null;
+          // Changes made while it was writing go in the next one.
+          if (isDirty() && !state.offerReload) saveSoon();
+        });
+        return savingNow;
+      }
+
+      async function write() {
         state.saving = true;
-        updateTools();
         try {
           const changed = new Map();
           for (const contentId of state.saved.keys())
@@ -1211,7 +1259,6 @@
           else newest = null;
         } catch (error) {
           state.saving = false;
-          updateTools();
           notice(
             error.reason === "changed"
               ? "The file changed since you started editing, so your changes weren’t saved."
@@ -1233,8 +1280,9 @@
       // Every control lives in the app's bar over the viewer, set again
       // whenever what they show changes; the viewer draws no bar of its own.
       // A control's key is a hint its tooltip shows, and the viewer answers
-      // it below. ⌘S is the app's, so Save has none. The bar takes 8, so
-      // Play and Fit give way to the drawing controls in Edit.
+      // it below. Saving has no control: it happens by itself. The bar
+      // takes 8, so Fit gives way to the drawing controls where the viewer
+      // edits, and Play to Reload.
       let barControls = [];
       function syncBar() {
         if (instrument.mode === "thumbnail" || !state.art) return;
@@ -1248,7 +1296,7 @@
             label: "Previous",
           },
         ];
-        if (!state.editing)
+        if (!state.offerReload)
           controls.push({
             disabled: single,
             id: "play",
@@ -1270,14 +1318,6 @@
         );
         if (!state.editing)
           controls.push({ id: "fit", key: "0", kind: "button", label: "Fit" });
-        if (instrument.canSave)
-          controls.push({
-            id: "edit",
-            key: "mod+e",
-            kind: "toggle",
-            label: "Edit",
-            pressed: state.editing,
-          });
         if (state.editing)
           controls.push(
             {
@@ -1291,22 +1331,22 @@
               value: state.tool,
             },
             {
-              disabled: state.undo.length === 0 || state.saving,
+              disabled: state.undo.length === 0,
               id: "undo",
               key: "mod+z",
               kind: "button",
               label: "Undo",
             },
+            {
+              disabled: state.redo.length === 0,
+              id: "redo",
+              key: "mod+shift+z",
+              kind: "button",
+              label: "Redo",
+            },
           );
         if (state.offerReload)
           controls.push({ id: "reload", kind: "button", label: "Reload" });
-        else if (state.editing)
-          controls.push({
-            disabled: !isDirty() || state.saving,
-            id: "save",
-            kind: "button",
-            label: state.saving ? "Saving…" : "Save",
-          });
         barControls = controls;
         void instrument.bar.set(controls);
       }
@@ -1322,6 +1362,11 @@
       addEventListener("keydown", (event) => {
         if (event.repeat || event.target instanceof HTMLInputElement) return;
         const key = keyOf(event);
+        if (key === "mod+s" && state.editing) {
+          event.preventDefault();
+          void save();
+          return;
+        }
         for (const control of barControls) {
           const option = control.options?.find((each) => each.key === key);
           if (control.disabled || (control.key !== key && !option)) continue;
@@ -1339,12 +1384,11 @@
         if (id === "prev") prevFrame();
         else if (id === "next") nextFrame();
         else if (id === "play") value ? play() : stop();
-        else if (id === "edit") setEditing(value);
         else if (id === "tool") {
           state.tool = value;
           updateTools();
         } else if (id === "undo") void undo();
-        else if (id === "save") void save();
+        else if (id === "redo") void redo();
         else if (id === "reload") void reload();
         else if (id === "zoomIn") zoomBy(1);
         else if (id === "zoomOut") zoomBy(-1);
@@ -1414,7 +1458,10 @@
       instrument
         .file()
         .then(show)
-        .then(() => instrument.ready());
+        .then(() => {
+          if (instrument.canSave) setEditing(true);
+          instrument.ready();
+        });
     </script>
   </body>
 </html>

@@ -6,7 +6,9 @@ import { base } from "../base";
 
 /** The workspace's viewers, each with whether it is on here. */
 const list = base.handler(async () =>
-  (await listViewers()).map(({ entry: _entry, ...viewer }) => viewer),
+  (await listViewers()).map(
+    ({ entry: _entry, icon: _icon, ...viewer }) => viewer,
+  ),
 );
 
 /** Turns a viewer on or off for this workspace on this computer: the person's press, never an agent's. */

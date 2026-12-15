@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { type StackItem, stackOf } from "./file-stack";
+
+// File icons read the viewers' icons through the client, which needs a window.
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({}),
+}));
 
 const PICTURED = /\.(?:jpg|md|pdf|png)$/;
 

@@ -40,4 +40,18 @@ describe("ViewerManifestSchema", () => {
         .extensions,
     ).toEqual(["px", "ase"]);
   });
+
+  it.each([
+    ["icon.svg", "icon.svg"],
+    ["Icon.PNG", "Icon.PNG"],
+    ["../icon.svg", undefined],
+    ["art/icon.svg", undefined],
+    [".icon.svg", undefined],
+    ["index.html", undefined],
+  ])("takes the icon %o as %o", (icon, expected) => {
+    expect(
+      ViewerManifestSchema.parse({ extensions: ["px"], icon, name: "Pixel" })
+        .icon,
+    ).toBe(expected);
+  });
 });

@@ -1238,10 +1238,12 @@ function ListDropLine({
 /**
  * New, under which a tab held over it stands as a group of its own. A right
  * click opens History's popover under it, as a right click on a strip's plus
- * lists the tabs closed lately.
+ * lists the tabs closed lately; in a private window, which offers no
+ * History, nothing.
  */
 function NewRow({ onNew }: { onNew: () => void }) {
   const [isHistoryOpen, setHistoryOpen] = useState(false);
+  const offersHistory = !isPrivateWindow();
   return (
     <HistoryPopover
       isOpen={isHistoryOpen}
@@ -1254,7 +1256,7 @@ function NewRow({ onNew }: { onNew: () => void }) {
           onClick={onNew}
           onContextMenu={(event) => {
             event.preventDefault();
-            setHistoryOpen(true);
+            setHistoryOpen(offersHistory);
           }}
           type="button"
         >
@@ -1694,7 +1696,9 @@ function SidebarFoot() {
         )}
       </button>
       <UpdateStatusIndicator />
-      <HistoryButton />
+      {/* A private window offers no History, as an Incognito window shows
+          no history. */}
+      {!isPrivateWindow() && <HistoryButton />}
       <HelpButton />
       <NoticeToasts />
     </div>

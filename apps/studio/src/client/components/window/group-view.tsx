@@ -1,3 +1,4 @@
+import { isPrivateWindow } from "@/client/lib/window-api";
 import { visitIdOf } from "./tab-history";
 import { newTabHrefOn } from "./beside-chat";
 import {
@@ -1604,7 +1605,8 @@ const SideCard = memo(function SideCard({
           onDuplicate={stripWays.onDuplicate}
           onNew={stripWays.onNew}
           onSelect={stripWays.onSelect}
-          newMenu={<RecentlyClosedMenu />}
+          // A private window keeps nothing closed and offers no History.
+          newMenu={isPrivateWindow() ? undefined : <RecentlyClosedMenu />}
           reopen={shell.reopenTab}
           onTabPress={stripWays.onTabPress}
           pressedId={drawn.chosenId === undefined ? pressedId : undefined}

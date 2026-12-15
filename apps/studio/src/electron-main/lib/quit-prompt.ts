@@ -33,18 +33,26 @@ function namedList(lead: string, names: string[]): string {
  * The quit alert's words and its button, or nothing when quitting stops
  * nothing: the chats with an agent at work, counted, and every job a chat
  * left running and every download still running, named so the person knows
- * what goes with the app.
+ * what goes with the app, and the private chats, which go with it whether
+ * or not they are at work.
  */
 export function quitPrompt({
   chatCount,
   downloadNames,
+  hasPrivateChats = false,
   jobNames,
 }: {
   chatCount: number;
   downloadNames: string[];
+  hasPrivateChats?: boolean;
   jobNames: string[];
 }): { confirm: string; detail: string; message: string } | undefined {
-  if (chatCount === 0 && jobNames.length === 0 && downloadNames.length === 0) {
+  if (
+    chatCount === 0 &&
+    jobNames.length === 0 &&
+    downloadNames.length === 0 &&
+    !hasPrivateChats
+  ) {
     return undefined;
   }
   const parts: string[] = [];
@@ -70,6 +78,13 @@ export function quitPrompt({
         ? `Quitting${also} cancels this download:`
         : `Quitting${also} cancels these downloads:`;
     parts.push(namedList(lead, downloadNames));
+  }
+  if (hasPrivateChats) {
+    parts.push(
+      parts.length > 0
+        ? "Quitting also deletes your private chats."
+        : "Quitting deletes your private chats.",
+    );
   }
   return chatCount > 0
     ? {

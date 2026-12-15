@@ -114,4 +114,36 @@ describe("quitPrompt", () => {
       zendesk-plans.csv"
     `);
   });
+
+  it("asks for the private chats alone, and names them last", () => {
+    expect([
+      quitPrompt({
+        chatCount: 0,
+        downloadNames: [],
+        hasPrivateChats: true,
+        jobNames: [],
+      }),
+      quitPrompt({
+        chatCount: 1,
+        downloadNames: [],
+        hasPrivateChats: true,
+        jobNames: [],
+      }),
+    ]).toMatchInlineSnapshot(`
+      [
+        {
+          "confirm": "Quit",
+          "detail": "Quitting deletes your private chats.",
+          "message": "Quit Instrument?",
+        },
+        {
+          "confirm": "Stop and Quit",
+          "detail": "Quitting stops what it's working on.
+
+      Quitting also deletes your private chats.",
+          "message": "Stop 1 chat and quit?",
+        },
+      ]
+    `);
+  });
 });

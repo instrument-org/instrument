@@ -359,7 +359,7 @@ Offline is two states. A scenario's `network` (`INSTRUMENT_NETWORK_STATUS`) move
 
 ## Ordering bugs: a slow window and real input
 
-An idle Mac runs the window's renderer fast enough that events from main and the pages land in one order; a person with fifty tabs gets the other. `run --slow <rate>` slows the app window's renderer that many times (`Emulation.setCPUThrottlingRate`) for the run, through reloads, and sets it back when the run ends; main and the pages' guests keep their speed, which is what puts the window behind them. `tabs:drive --slow <rate>` does the same for the tab sequences (apps/studio `CLAUDE.md`, Tests); compare a slowed run with an unslowed one of the same seed, since a slow window also stretches every settle the check waits for. Rates of 6 to 20 are the useful range.
+An idle Mac runs the window's renderer fast enough that events from main and the pages land in one order; a person with fifty tabs gets the other. `run --slow <rate>` slows the app window's renderer that many times (`Emulation.setCPUThrottlingRate`) for the run, through reloads, and sets it back when the run ends; main and the pages' guests keep their speed, which is what puts the window behind them. `tabs:drive --slow <rate>` does the same for the tab sequences (apps/studio `CLAUDE.md`, Tests) and stretches its waits for the window by the rate, so a finding is a window that drew the wrong thing, not one still drawing; it plays about a third as many sequences a minute, so give it longer, and replay a finding unslowed. A script of your own waits on what it expects (`until`, `see`) rather than a fixed pause, for the same reason. Rates of 6 to 20 are the useful range.
 
 ```bash
 scripts/studio-drive run $F --slow 20 sequence.js

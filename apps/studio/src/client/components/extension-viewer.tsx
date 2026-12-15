@@ -515,7 +515,7 @@ function ViewerFailed({
       </p>
       <p className="mt-1 text-sm text-muted-foreground">{why}</p>
       {failure.message && (
-        <p className="mt-2 max-h-24 overflow-auto rounded-md bg-background p-2 font-mono text-xs break-words text-muted-foreground">
+        <p className="mt-2 max-h-24 overflow-auto rounded-md bg-background p-2 font-mono text-xs break-words text-muted-foreground scroll-fade-none">
           {failure.message}
         </p>
       )}
@@ -544,7 +544,7 @@ function ViewerFailed({
         <div className="shrink-0 border-b border-border bg-muted/40 px-4 py-3">
           {notice}
         </div>
-        <div className="relative flex min-h-0 flex-1 flex-col overflow-auto">
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-auto scroll-fade-none">
           {fallback}
         </div>
       </div>
@@ -564,7 +564,7 @@ function ViewerFailed({
  * Opens a draft with the words in it beside the tab, and `attach` given to
  * its composer, or `undefined` outside the app window.
  */
-export function useAskInNewChat() {
+function useAskInNewChat() {
   const appWindow = useContext(WindowContext);
   const from = useGroupTab()?.id;
   if (!appWindow) {

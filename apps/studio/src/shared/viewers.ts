@@ -42,6 +42,15 @@ export const ViewerManifestSchema = z.object({
     .optional()
     .catch(undefined),
   name: z.string().min(1),
+  /**
+   * A file in the viewer's folder it opens, for the viewer's page to show
+   * it at work: `"sample.px"`. One that names anything else is left out.
+   */
+  sample: z
+    .string()
+    .regex(/^[^./\\][^/\\]*$/)
+    .optional()
+    .catch(undefined),
 });
 
 /** A viewer the workspace has, as the window lists it. */
@@ -59,6 +68,8 @@ export interface ViewerInfo {
   /** Its skill's folder name, which is how it is named everywhere else. */
   id: string;
   name: string;
+  /** Where its sample file is on this computer, where its manifest names one that is there. */
+  sample?: string;
   /** When its HTML was last written, so a frame of an older one loads again. */
   version: number;
 }

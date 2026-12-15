@@ -96,6 +96,14 @@ export async function listViewers(): Promise<Viewer[]> {
           icon === undefined
             ? undefined
             : await fs.stat(icon).catch(() => undefined);
+        const sample =
+          parsed.data.sample === undefined
+            ? undefined
+            : path.join(dir, parsed.data.sample);
+        const sampleStats =
+          sample === undefined
+            ? undefined
+            : await fs.stat(sample).catch(() => undefined);
         return {
           ...(parsed.data.description === undefined
             ? {}
@@ -110,6 +118,7 @@ export async function listViewers(): Promise<Viewer[]> {
             : {}),
           id,
           name: parsed.data.name,
+          ...(sample !== undefined && sampleStats?.isFile() ? { sample } : {}),
           version: stats.mtimeMs,
         };
       }),

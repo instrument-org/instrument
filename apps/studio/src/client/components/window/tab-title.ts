@@ -7,6 +7,8 @@ import { pageTabTitle } from "@/shared/window/file-tabs";
 import { useProjectsById } from "./projects-by-id";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
 import { useTaskTitles } from "./task-titles";
+import { rpcClient } from "@/client/rpc/client";
+import { useQuery } from "@tanstack/react-query";
 
 /**
  * What a tab is called, in the strip, the sidebar, the chips, History and the
@@ -26,12 +28,14 @@ export function useTabNames(chatTitles: Map<ChatId, string>) {
   const volumes = useComputerVolumes();
   const iCloudApps = useKnownICloudApps();
   const projects = useProjectsById();
+  const viewers = useViewersById();
   return {
     appsBySlug,
     chatTitles,
     iCloudApps,
     projects,
     taskTitles,
+    viewers,
     ...(volumes ? { volumes } : {}),
   } satisfies ScreenNames;
 }
@@ -40,4 +44,13 @@ export function useTabNames(chatTitles: Map<ChatId, string>) {
 export function useTabTitle(chatTitles: Map<ChatId, string>) {
   const names = useTabNames(chatTitles);
   return (tab: WindowTab) => tabTitle(tab, names);
+}
+
+/** The workspace's viewers by id, which name a tab on a viewer's page. */
+function useViewersById() {
+  const { data } = useQuery({
+    ...rpcClient.viewers.list.queryOptions(),
+    select: (viewers) => new Map(viewers.map((viewer) => [viewer.id, viewer])),
+  });
+  return data;
 }

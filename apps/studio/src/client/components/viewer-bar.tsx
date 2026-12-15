@@ -18,6 +18,8 @@ import {
 import { type ViewerInfo } from "@/shared/viewers";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 
+import { InstrumentGlyph } from "./wordmark";
+
 const WORD_BUTTON_CLASSNAME = cn(
   TOOLBAR_CONTROL_CLASSNAME,
   "h-7 px-2 text-[13px] aria-pressed:bg-foreground/8 aria-pressed:text-foreground",
@@ -33,6 +35,7 @@ export function ViewerBar({
   controls,
   hasOwnView,
   keys,
+  onDetails,
   onImprove,
   onPress,
   onShowWithout,
@@ -42,6 +45,7 @@ export function ViewerBar({
   /** Whether the app has a view of the file's type, which the menu calls Default. */
   hasOwnView: boolean;
   keys: ViewerBarKey[];
+  onDetails: (() => void) | undefined;
   onImprove: (() => void) | undefined;
   onPress: (press: { id: string; value?: boolean | string }) => void;
   onShowWithout: () => void;
@@ -75,13 +79,20 @@ export function ViewerBar({
           >
             {hasOwnView ? "Default" : "No Viewer"}
           </DropdownMenuCheckboxItem>
+          {(onImprove ?? onDetails) && <DropdownMenuSeparator />}
           {onImprove && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onImprove}>
-                Improve {viewer.name}…
-              </DropdownMenuItem>
-            </>
+            <DropdownMenuItem onClick={onImprove}>
+              <InstrumentGlyph
+                className="text-brand-600 dark:text-brand-400"
+                size={14}
+              />
+              Improve {viewer.name}…
+            </DropdownMenuItem>
+          )}
+          {onDetails && (
+            <DropdownMenuItem onClick={onDetails}>
+              {viewer.name} Details…
+            </DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>

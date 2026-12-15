@@ -1,11 +1,10 @@
 // Puts a fixture's skill and its viewer into a workspace, at `Skills/<id>/`,
 // and generated sample files into a folder beside it: `Pixel art/` for
-// Pixquare, `Photoshop files/` for Photoshop. `--viewer` picks the fixture
-// (Pixquare unless named). `--samples-from <folder>` copies that viewer's
-// files in that folder there too (copies only: the folder is read, never
-// written).
+// Pixquare. `--viewer` picks the fixture (Pixquare unless named).
+// `--samples-from <folder>` copies that viewer's files in that folder there
+// too (copies only: the folder is read, never written).
 //
-//   node fixtures/viewers/install.mjs <workspace folder> [--viewer pixquare|photoshop] [--samples-from <folder>]
+//   node fixtures/viewers/install.mjs <workspace folder> [--viewer pixquare] [--samples-from <folder>]
 //
 // The viewer is on as soon as it is there, as long as the Developer flag
 // Viewers is.
@@ -19,11 +18,6 @@ import { fileURLToPath } from "node:url";
 // `sample` is the generated file copied into the viewer's folder as the
 // one its manifest's `sample` names, for its page's Open Sample.
 const FIXTURES = {
-  photoshop: {
-    folder: "Photoshop files",
-    extensions: [".psd", ".psb"],
-    sample: ["Sunset poster.psd", "sample.psd"],
-  },
   pixquare: {
     folder: "Pixel art",
     extensions: [".px"],

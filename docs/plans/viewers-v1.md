@@ -26,6 +26,7 @@ Not in v1: a File types page in Settings (after a spike on taking the Mac's defa
 4. The viewer's page, `sample`, Open Sample.
 5. Loading files and workers from the viewer's own folder.
 6. The bridge call that writes into the chat box.
-7. `docs/architecture/viewers.md`, the short reference for the manifest, the bridge and the bar; the Pixquare and Photoshop fixtures moved onto the bar, with a sample each.
+7. `docs/architecture/viewers.md`, the short reference for the manifest, the bridge and the bar; the Pixquare fixture moved onto the bar, with a sample.
 8. The skill that teaches an agent to make a viewer, ending in a required test: open the sample, edit, save, read it back, and check what `bar.set` answered.
-9. Scope audit: remove anything more complex than v1 needs. List every capability against the one story (make a viewer for a file Instrument can't show, view and edit it, improve it) and cut what the story doesn't use.
+9. Scope audit: remove anything more complex than v1 needs. List every capability against the one story (make a viewer for a file Instrument can't show, view and edit it, improve it) and cut what the story doesn't use. Cut so far:
+   - Pixquare is the one example fixture; the Photoshop fixture is out.

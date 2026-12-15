@@ -8,6 +8,7 @@ import { computerTabOf } from "./file-tabs";
 import { isInVersionsFolder, VersionTabMark } from "./file-versions";
 import { useProjectsById } from "./projects-by-id";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
+import { useViewersById } from "./tab-title";
 
 /**
  * A screen's small mark: a file's type, or the number of the version of it
@@ -25,12 +26,14 @@ export function ScreenMark({
   href: string;
 }) {
   const projects = useProjectsById();
+  const viewers = useViewersById();
   // The strip and the sidebar draw a file by its type alone, with the number
   // of the version a chat's tab has up over it, and a folder as a folder.
   const { icon: own, location } = screenIdentity(href, {
     appsBySlug,
     chatTitles,
     projects,
+    ...(viewers ? { viewers } : {}),
   });
   if (location.kind === "file") {
     const icon = <FileTypeIcon className="size-3.5" fileName={location.name} />;

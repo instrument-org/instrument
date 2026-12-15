@@ -4,70 +4,59 @@ Status: open. Not started.
 
 ## Why
 
-People who run Instrument on more than one computer ask for work that belongs on another one: "change this setting on both my computers", "check the installer on Windows". Today the agent can only say so. The phone already sends work to a named computer: its Send writes a draft with `send: <device id>`, and that computer sends it and runs the turn ([drafts.md](../architecture/drafts.md)). This plan lets the agent, and the person on a computer, do the same, without a live connection: everything goes through files each device already writes alone in the synced Instrument folder.
-
-It ships behind a Developer flag, `other_computers` ([`features.ts`](../../apps/studio/src/shared/features.ts)), and shows nothing until a second computer uses the folder.
+People who run Instrument on more than one computer ask for work that belongs on another one: "change this setting on both my computers", "check the installer on Windows". Today the agent can only say so. The phone already sends work to a named computer: its Send writes a draft with `send: <device id>`, and that computer sends it and runs the turn ([drafts.md](../architecture/drafts.md)). This plan lets the agent, and the person at a computer, do the same, with no live connection: everything goes through files each device already writes alone in the synced Instrument folder.
 
 ## Rules that hold throughout
 
-- **One computer runs a session.** A task names the computer it runs on when it is asked, and only that computer writes its log. Other devices write messages and answers into a chat as they do today, never turns.
-- **The agent sends work elsewhere only when the person asks, or when the work can't be done on this computer** (Windows-only checks, a file only there). Never for speed. A chat on a computer with two computers must never be worse than one on a computer alone.
+- **One computer runs a session.** A task names its computer when it is asked, and only that computer writes its log. Other devices write messages and answers into a chat as they do today, never turns.
+- **The agent sends work elsewhere only when the person asks, or when the work can't be done on this computer** (a Windows-only check, a file only there). Never for speed. A chat on a computer with a second one must never be worse than on a computer alone.
 - **Nothing waits in silence.** A task not started is reported, and one never started ends.
 - **Results go where they sync.** A chat's work folder stays on its computer; anything the person should see goes in the Instrument folder.
+- **A computer is its device.** The `DeviceId` every record already carries is the only id; "computer" is the word people read, and `c2` is a per-chat handle over it, as `t1` is over a session.
 
-## The data
+## Feature flag
 
-What exists and what is new, all in the Instrument folder unless said:
+One Developer flag, `other_computers` ([`features.ts`](../../apps/studio/src/shared/features.ts)), kept per computer in its machine folder's `preferences.json`. It is also the opt-in: a computer runs tasks other computers ask of it only while its own flag is on, and says so in its `status.json`, so there is no separate switch in v1. With the flag off a computer writes no `taskAsk`, shows no picker, ignores asks for it, and its build behaves as today. Settings › Computers lists the computers either way once a second one uses the folder.
 
-| File | Writer | Change |
+## What changes on disk
+
+No new files. Two fields, one record type, and one condition, all in files each device already writes alone:
+
+| Where | Change | Older builds |
 | --- | --- | --- |
-| `.instrument/devices/<device>/device.json` | that device | New field `form`: `laptop` or `desktop`, from whether the computer has a battery (macOS power sources, Windows' battery flag, Linux `power_supply`). The phone already writes its own with platform `ios`. |
-| `.instrument/devices/<device>/status.json` | that computer | Written once a second computer uses the folder, not only a phone ([`device-status.ts`](../../apps/studio/src/electron-main/lib/device-status.ts)). New field `takesTasks`, false when the person turned it off on that computer. |
-| `<chat session>.<asking device>.jsonl` | the asking computer | New record type `taskAsk`: the task's session id, the device id it runs on, the brief, `at`. An older build skips it. |
-| `<task session>.<running device>.jsonl` | the running computer | Unchanged; its header arriving is how the asker knows the task started. |
-| `ask` and `answer` records | ask: its computer; answer: any device | Unchanged ([chat-records.md](../architecture/chat-records.md)). |
-| `.instrument/drafts/<day>/DRAFT.md` `send:` | the device that wrote it | Unchanged; the composer's computer picker writes it as the phone does. |
-| machine folder `preferences.json` | this computer | The flag, and whether other computers may start tasks here. |
+| `devices/<device>/device.json` | `form`: `laptop` or `desktop`, from whether the computer has a battery, for its icon. | Keep the field (`json-record-file.ts`). |
+| `devices/<device>/status.json` | Written once a second computer uses the folder, not only a phone ([`device-status.ts`](../../apps/studio/src/electron-main/lib/device-status.ts)); `takesTasks: true` while the flag is on. | A missing `takesTasks` reads as no. |
+| the chat's own log, `<chat session>.<asking device>.jsonl` | `taskAsk` record: the task's session id, the device id it runs on, the brief, `at`. | Skip an unknown record type. |
+| `drafts/<day>/DRAFT.md` | None: the composer's picker writes `send:` as the phone does. | Already send it. |
 
-## How a task runs elsewhere
+## What the code needs
 
-1. `instrument task new --on <computer>` writes `taskAsk` in the chat's own log. The computer is named by a per-chat handle (`c2`), resolved to its device id when the command runs, as `t1` is to a session.
-2. The running computer's main process notices the chat's arrivals (`RecordArrivals`) and finds a `taskAsk` naming it, fresh by `SEND_FRESH_MS` and with `takesTasks` on. It starts the task as a fork of the chat's session up to the ask, in its own work folder, and writes its log.
-3. Cards the task raises are answered from any device unless `answerableElsewhere` says otherwise ([`asks.ts`](../../packages/workspace/src/lib/chat/asks.ts)); a macOS prompt stays on its computer, and the card says which computer and which button.
-4. When the task ends, the asking computer wakes the chat as it does for a local task.
+Reused as they are: asked drafts (`send-asked-drafts.ts`) and their one-hour freshness (`SEND_FRESH_MS`), asks answered from another device (`answerableElsewhere` in [`asks.ts`](../../packages/workspace/src/lib/chat/asks.ts)), arrivals of another device's records (`records/arrivals.ts`), and the crash sweep, which already settles only this device's own cut-off turns, since "another device's are its own to settle" (`chat-records.ts`).
 
-Wakes the asker adds (`wake.ts`), beside the stall wake, which stays as it is:
+New:
 
-- **Not started after two minutes:** once, naming the computer's state from `status.json` (asleep since, closed, app too old).
-- **Never started within the hour:** the task ends as not started, and the chat is told.
+1. **Running an asked task.** On the running computer, a `taskAsk` naming it, fresh and with the flag on, starts the task as a fork of the chat's session up to the ask, in its own work folder. It waits until the chat's log up to the ask has arrived.
+2. **A task running elsewhere.** Today "running" means a turn in this process. The asker reads a remote task's state from its log as it arrives and from its computer's `status.json`, and wakes the chat when that log ends, as `onSessionDone` does for a local task. This is the one change to existing shapes, in `task-status.ts` and `wake.ts`.
+3. **Two wakes** beside the stall wake (a9471f654), which stays as it is: not started after two minutes, once, naming the computer's state; and never started within the hour, which ends the task.
+4. **The agent's surface.** `instrument task new --on <computer>`, refused for this computer or one not taking tasks; `instrument computer list`; and the context message's list of computers, when to use one, and that a work folder stays put. Eval cases: asked for both computers, needs Windows, and an ordinary request that must stay local.
+5. **Screens.** Settings › Computers; the task card naming its computer and its not-started and never-started states; a card from another computer naming it, and a macOS prompt saying where to click Allow; the composer's computer chip beside +, shown with the flag on and a second computer.
 
-## What the agent reads
-
-The context message lists the other computers by handle, platform, form and state, says when to start a task on one, and that a work folder stays on its computer. `instrument computer list` prints the same now. The rule about when to send work is a command-side check where it can be (a refused `--on` to a computer with `takesTasks` off or the same computer) and prompt text where it can't, with an eval case for each side of it: one asking for both computers, one that needs Windows, and one ordinary request that must stay local.
-
-## Screens
-
-- **Settings › Computers**: every computer and phone using the folder, with an icon by form and its state. With the flag on, one switch: Start tasks from other computers.
-- **Composer**: a chip beside + names the computer the next message runs on, shown only with the flag on and a second computer. Picking another computer sends the message as a draft with `send:`; the bubble says it is waiting for that computer until it takes it. It folds to its icon when narrow.
-- **Task card**: names its computer, and the not-started and never-started states.
+Watching a turn run on another computer shows its steps as they settle and sync, with no live line or streaming; that is accepted for v1.
 
 ## Getting there sooner
 
-A computer notices a draft or a record through its folder watch, re-read every 15 seconds once a phone has used the folder (`PHONE_DRAFTS_RECHECK_MS`); the rest is the sync service's own delay, and an asleep computer sees nothing until it wakes. In order of cost:
-
-1. Re-read the chats folder on the same 15-second interval when a `taskAsk` for this computer could be on its way (a second computer present), as the drafts folder is.
-2. A nudge channel beside the folder: the writer sends a silent push (APNs through the API, or a CloudKit database subscription) and the target re-reads its folder at once. Apple allows CloudKit and push for Developer ID apps, but the entitlements must be on the main binary with an embedded provisioning profile, and a push reaches only a running app; it does not wake a sleeping Mac.
+A computer re-reads the drafts folder every 15 seconds once a phone has used the folder (`PHONE_DRAFTS_RECHECK_MS`); the rest of the delay is the sync service's, and an asleep computer sees nothing until it wakes. First, re-read the chats folder on the same interval while a second computer is present. Then measure. A silent push (APNs through the API, or a CloudKit subscription) can nudge a running app at once, but reaches only a running app, does not wake a sleeping Mac, and needs entitlements and an embedded provisioning profile on the main binary.
 
 ## Out of scope
 
-- Pairing and signed requests. Every write already comes through the person's own synced folder.
-- Running the agent on the phone, and sending tasks to the phone.
+- Pairing and signed requests: every write already comes through the person's own synced folder.
+- Running the agent on the phone, or sending tasks to it.
 - A live connection that drives another computer's shell mid-turn.
 
 ## Order
 
 1. The flag, `status.json` with a second computer, `device.json` `form`, Settings › Computers.
-2. `taskAsk`, the running side, the two wakes, the task card's computer, `instrument computer list`, the context text and its evals.
+2. `taskAsk`, running it, a task running elsewhere, the two wakes, the task card, `instrument computer list`, the context text and its evals.
 3. Card wording for asks from another computer.
-4. The composer picker.
-5. The re-read interval for chats; then measure delivery before deciding on a nudge channel.
+4. The composer chip.
+5. The chats folder re-read; then measure delivery before deciding on a push.

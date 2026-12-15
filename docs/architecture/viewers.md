@@ -2,7 +2,7 @@
 
 A viewer is a web page an agent writes so a file type the app can't show opens in a file tab, and can be edited there. It lives in the workspace beside the skill that knows the format, and runs only while the Developer flag Viewers is on.
 
-The code: `apps/studio/src/shared/viewers.ts` (manifest, bridge, policy), `shared/viewer-bar.ts` (the bar's controls and keys), `electron-main/lib/viewers.ts` (listing and serving), `electron-main/lib/viewer-saves.ts` (writes), `client/components/extension-viewer.tsx` and `viewer-bar.tsx` (the frame and its bar), `client/components/window/viewer-page.tsx` (its page). Working examples: `fixtures/viewers/pixquare` and `fixtures/viewers/photoshop`.
+The code: `apps/studio/src/shared/viewers.ts` (manifest, bridge, policy), `shared/viewer-bar.ts` (the bar's controls and keys), `electron-main/lib/viewers.ts` (listing and serving), `electron-main/lib/viewer-saves.ts` (writes), `client/components/extension-viewer.tsx` and `viewer-bar.tsx` (the frame and its bar), `client/components/window/viewer-page.tsx` (its page). Working example: `fixtures/viewers/pixquare`.
 
 ## Where it lives
 

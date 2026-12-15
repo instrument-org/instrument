@@ -1174,12 +1174,23 @@ export function FileViewer({
     }
   };
 
+  const ownViewer: ViewerEntry = showsSource
+    ? SOURCE_VIEWER
+    : readType === undefined
+      ? READING_VIEWER
+      : VIEWERS[fileType];
   const viewer: ViewerEntry = extensionViewer
     ? {
         hasToolbar: true,
-        render: ({ fallback }) => (
+        // A viewer that fails gives the area back to the app's own view of
+        // the type, or to the file's card where the app has none.
+        render: (context) => (
           <ExtensionViewerFrame
-            fallback={fallback}
+            fallback={
+              fileType === "unknown"
+                ? context.fallback
+                : ownViewer.render(context)
+            }
             file={file}
             hasOwnView={fileType !== "unknown"}
             key={`${extensionViewer.id}\0${String(extensionViewer.version)}`}
@@ -1191,11 +1202,7 @@ export function FileViewer({
         ),
         scrolls: "self",
       }
-    : showsSource
-      ? SOURCE_VIEWER
-      : readType === undefined
-        ? READING_VIEWER
-        : VIEWERS[fileType];
+    : ownViewer;
   const viewerContext: ViewerContext = {
     ...(atPage === undefined ? {} : { atPage }),
     editable,

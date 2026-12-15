@@ -117,7 +117,8 @@ function reasonOf(error: unknown): ViewerSaveRefusalReason {
 
 /**
  * Saves the bytes a viewer sent over the file its frame was handed. `keep`
- * is set on the frame's first save, which keeps what it replaces.
+ * is set until one of the frame's saves has gone through, and keeps what it
+ * replaces.
  */
 async function saveThroughViewer({
   base,
@@ -185,7 +186,9 @@ export function ExtensionViewerFrame({
   const [port, setPort] = useState<MessagePort>();
   const [isReady, setIsReady] = useState(false);
   const [failure, setFailure] = useState<Failure>();
-  // Whether this opening has saved yet: only its first save keeps a copy.
+  // Whether a save of this opening has gone through: until one has, each
+  // save keeps a copy of what it replaces, so a refused first save still
+  // leaves the next one to take it.
   const hasSaved = useRef(false);
   // Read by the port's handler, which outlives renders.
   const latest = useRef({ file, isReady, theme: resolvedTheme, viewer });
@@ -288,7 +291,6 @@ export function ExtensionViewerFrame({
               return;
             }
             const keep = !hasSaved.current;
-            hasSaved.current = true;
             saveThroughViewer({
               base,
               bytes: new Uint8Array(
@@ -301,6 +303,7 @@ export function ExtensionViewerFrame({
               viewer: shown,
             }).then(
               (saved) => {
+                hasSaved.current = true;
                 answer(id, saved);
               },
               (error: unknown) => {

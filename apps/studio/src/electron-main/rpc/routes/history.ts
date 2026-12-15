@@ -19,6 +19,7 @@ import {
   countClosedSince,
   forgetClosedSince,
 } from "@/electron-main/windows/app-window";
+import { isPrivateWindowContents } from "@/electron-main/browser-view/private-browsing";
 import { pickLogSchema } from "@/shared/remembered-picks";
 import { distinct, liveRead, where } from "@instrument-org/workspace/electron";
 import { eventIterator } from "@orpc/server";
@@ -94,23 +95,28 @@ const LimitSchema = z.object({
 /**
  * Tells history the person is opening a page by its address, typed in the
  * address field or picked from a bookmark, which a guest's events cannot
- * say. Said before the load starts.
+ * say. Said before the load starts. Nothing from a private window, whose
+ * visits are not recorded.
  */
 const noteTypedPage = base
   .input(z.object({ url: z.string() }))
-  .handler(({ input }) => {
-    noteTyped(input.url);
+  .handler(({ context, input }) => {
+    if (!isPrivateWindowContents(context.webContentsId)) {
+      noteTyped(input.url);
+    }
   });
 
 /**
  * Tells history the person is opening a service's own site from its app in
  * Instrument, which the Apps page's suggestions don't count as using it.
- * Said before the load starts.
+ * Said before the load starts. Nothing from a private window.
  */
 const noteAppHomePage = base
   .input(z.object({ url: z.string() }))
-  .handler(({ input }) => {
-    noteAppHome(input.url);
+  .handler(({ context, input }) => {
+    if (!isPrivateWindowContents(context.webContentsId)) {
+      noteAppHome(input.url);
+    }
   });
 
 /**
@@ -127,12 +133,14 @@ const noteHttpsByDefault = base
 /**
  * The person opened a file in one of the app's tabs. Every way in lands on
  * the file screen, which says so once each time they stay on a file in a tab
- * they are looking at.
+ * they are looking at. Not recorded from a private window.
  */
 const noteFileOpened = base
   .input(z.object({ path: z.string() }))
-  .handler(({ input }) => {
-    recordFileOpen(input.path, "tab");
+  .handler(({ context, input }) => {
+    if (!isPrivateWindowContents(context.webContentsId)) {
+      recordFileOpen(input.path, "tab");
+    }
   });
 
 /** Takes a page off the person's history, for "Remove from Recent Pages". */
@@ -159,11 +167,13 @@ const setFrequentHidden = base
  */
 const searchPicks = base.output(pickLogSchema).handler(() => readSearchPicks());
 
-/** The person ran a search's row after typing words: `picked` is the row's id. */
+/** The person ran a search's row after typing words: `picked` is the row's id. Not kept from a private window. */
 const noteSearchPicked = base
   .input(z.object({ picked: z.string(), typed: z.string() }))
-  .handler(({ input }) => {
-    noteSearchPick(input);
+  .handler(({ context, input }) => {
+    if (!isPrivateWindowContents(context.webContentsId)) {
+      noteSearchPick(input);
+    }
   });
 
 /**
@@ -172,11 +182,13 @@ const noteSearchPicked = base
  */
 const fieldPicks = base.output(pickLogSchema).handler(() => readFieldPicks());
 
-/** The person ran a row of the address field after typing words: `picked` is the row's id. */
+/** The person ran a row of the address field after typing words: `picked` is the row's id. Not kept from a private window. */
 const noteFieldPicked = base
   .input(z.object({ picked: z.string(), typed: z.string() }))
-  .handler(({ input }) => {
-    noteFieldPick(input);
+  .handler(({ context, input }) => {
+    if (!isPrivateWindowContents(context.webContentsId)) {
+      noteFieldPick(input);
+    }
   });
 
 const OpenedFileSchema = z.object({
@@ -203,13 +215,21 @@ const live = {
         }),
       ),
     )
-    .handler(async function* ({ input, signal }) {
+    .handler(async function* ({ context, input, signal }) {
       const store = getHistoryStore();
+      // A private window shows no Most visited.
+      const isPrivate = isPrivateWindowContents(context.webContentsId);
       yield* distinct(
         liveRead({
           changes: [store.changes.subscribe("pages", { signal })],
-          read: () =>
-            store.startPages(input.excludedUrls, Date.now(), input.appSites),
+          read: () => {
+            const pages = store.startPages(
+              input.excludedUrls,
+              Date.now(),
+              input.appSites,
+            );
+            return isPrivate ? { ...pages, frequent: [] } : pages;
+          },
         }),
       );
     }),

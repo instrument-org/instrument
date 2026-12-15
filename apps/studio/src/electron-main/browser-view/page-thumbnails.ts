@@ -1,6 +1,7 @@
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
 import { captureFrame } from "@/electron-main/browser-view/capture-frame";
 import { log } from "@/electron-main/browser-view/log";
+import { isPrivateContents } from "@/electron-main/browser-view/private-browsing";
 import { webContents } from "electron";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
@@ -46,7 +47,8 @@ const fileWork = new Map<string, Promise<void>>();
  * A picture of a browser guest's page as it is drawn now, kept under `key`
  * (the tab's id) in memory and on disk, so a rail reopened later, or after
  * the app was quit, shows the page at once without loading it. Only a
- * `<webview>` guest is captured; any other contents is refused. The window
+ * `<webview>` guest outside a private window is captured; any other
+ * contents is refused. The window
  * is kept drawing while the picture is taken, so a page behind another app's
  * window or a minimized one still gives a frame. Nothing when the guest is
  * gone, drew nothing, moved to another address while it was taken, or a newer
@@ -60,7 +62,13 @@ export async function capturePageThumbnail({
   webContentsId: number;
 }): Promise<null | PagePicture> {
   const guest = webContents.fromId(webContentsId);
-  if (!guest || guest.isDestroyed() || guest.getType() !== "webview") {
+  // A private window's page leaves no picture of itself.
+  if (
+    !guest ||
+    guest.isDestroyed() ||
+    guest.getType() !== "webview" ||
+    isPrivateContents(guest)
+  ) {
     return null;
   }
   const page = guest.getURL();

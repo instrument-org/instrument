@@ -7,9 +7,23 @@ import {
   type WebContents,
 } from "electron";
 
+import { isPrivateContents } from "./private-browsing";
+
 // Guests with a question on screen. A page firing its link again while one is
 // open is refused rather than stacking a second sheet on the window.
 const asking = new Set<number>();
+
+/**
+ * The sites a private window's page was told always may open a kind of link,
+ * for the private session alone: one told so in normal browsing is asked
+ * about again there, and one told so there is never written back.
+ */
+let privateAllowed: { origin: string; scheme: string }[] = [];
+
+/** Forgets what private windows' pages were told, as the private session ends. */
+export function forgetPrivateAppLinks() {
+  privateAllowed = [];
+}
 
 /**
  * The question a page's link to another app puts to the person, or null when
@@ -58,14 +72,13 @@ export async function askToOpenInAnotherApp(
       ? { origin: page.origin, scheme }
       : null;
   const store = getExternalAppLinksStore();
+  const isPrivate = isPrivateContents(wc);
   if (
     remembered &&
-    store
-      .get("allowed")
-      .some(
-        ({ origin, scheme: allowed }) =>
-          origin === remembered.origin && allowed === scheme,
-      )
+    (isPrivate ? privateAllowed : store.get("allowed")).some(
+      ({ origin, scheme: allowed }) =>
+        origin === remembered.origin && allowed === scheme,
+    )
   ) {
     return true;
   }
@@ -87,7 +100,11 @@ export async function askToOpenInAnotherApp(
       return false;
     }
     if (checkboxChecked && remembered) {
-      store.set("allowed", [...store.get("allowed"), remembered]);
+      if (isPrivate) {
+        privateAllowed = [...privateAllowed, remembered];
+      } else {
+        store.set("allowed", [...store.get("allowed"), remembered]);
+      }
     }
     return true;
   } finally {

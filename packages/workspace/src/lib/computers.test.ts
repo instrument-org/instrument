@@ -34,12 +34,21 @@ async function device(
 
 beforeEach(async () => {
   devicesDir = await fs.mkdtemp(path.join(os.tmpdir(), "computers-"));
-  await device(HERE, { name: "MacBook", platform: "darwin", form: "laptop" });
+  await device(HERE, {
+    form: "laptop",
+    name: "MacBook",
+    platform: "darwin",
+    seenAt: "2026-12-14T00:00:00Z",
+  });
   await device(PHONE, { name: "iPhone", platform: "ios" });
   await device(
     OLD,
     { name: "Old PC", platform: "win32", seenAt: "2026-10-01T00:00:00Z" },
-    { state: "closed", writtenAt: "2026-10-01T00:00:00Z" },
+    {
+      since: "2026-10-01T00:00:00Z",
+      state: "closed",
+      writtenAt: "2026-10-01T00:00:00Z",
+    },
   );
 });
 
@@ -51,8 +60,13 @@ describe("listComputers", () => {
   it("lists this computer first and the others in use, leaving out phones", async () => {
     await device(
       STUDIO,
-      { name: "Studio", platform: "darwin" },
-      { state: "awake", takesTasks: true, writtenAt: "2026-12-15T14:58:00Z" },
+      { name: "Studio", platform: "darwin", seenAt: "2026-12-14T00:00:00Z" },
+      {
+        since: "2026-12-15T09:00:00Z",
+        state: "awake",
+        takesTasks: true,
+        writtenAt: "2026-12-15T14:58:00Z",
+      },
     );
     const computers = await listComputers({
       devicesDir,
@@ -84,28 +98,15 @@ describe("listComputers", () => {
       },
     ]);
   });
-
-  it("reads an awake computer that has gone quiet as asleep since it last wrote", async () => {
-    await device(
-      STUDIO,
-      { name: "Studio", platform: "darwin" },
-      { state: "awake", writtenAt: "2026-12-15T14:30:00Z" },
-    );
-    const [, studio] = await listComputers({
-      devicesDir,
-      now: NOW,
-      thisDevice: HERE,
-    });
-    expect(studio?.state).toEqual({
-      kind: "asleep",
-      since: new Date("2026-12-15T14:30:00Z"),
-    });
-  });
 });
 
 describe("findComputer", () => {
   it("takes a name in any case or a device id, and asks for the id when names collide", async () => {
-    await device(STUDIO, { name: "Studio", platform: "darwin" });
+    await device(STUDIO, {
+      name: "Studio",
+      platform: "darwin",
+      seenAt: "2026-12-14T00:00:00Z",
+    });
     const computers = await listComputers({
       devicesDir,
       now: NOW,

@@ -128,6 +128,9 @@ function windowWithCloses() {
             },
           ],
           id: CLOSED_WHOLE,
+          // Named for the draft in it, as Getting started names its group.
+          name: "Plan a trip",
+          namedForDraft: "draft_trip",
           pathname: groupHref(CLOSED_GROUP),
         },
       ],
@@ -229,6 +232,18 @@ describe("a closed tab group reopened", () => {
     const group = settingsGroup(store);
     expect(group).toBeDefined();
     expect(history.location.href).toBe(groupHref(group ?? ""));
+  });
+
+  it("keeps its name standing for its draft, for the chat's name to take over", () => {
+    const { reopens, store } = windowWithCloses();
+    act(() => {
+      reopens().reopenClosed(CLOSED_WHOLE);
+    });
+    const group = settingsGroup(store) ?? "";
+    expect(store.get(windowTabsAtom).groups?.[group]).toMatchObject({
+      name: "Plan a trip",
+      namedForDraft: "draft_trip",
+    });
   });
 
   it("is listed for an agent with the window left on the group it shows", () => {

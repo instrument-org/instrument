@@ -32,7 +32,7 @@ A bug review of everything since the 2026-12-11 deep bug audit's snapshot, calib
 
 ### E. The Getting started group's draft name sticks after a close and reopen
 
-- Status: open
+- Status: fixed
 - Where: [use-window-closes.ts:88](/apps/studio/src/client/components/window/use-window-closes.ts#L88), [use-reopen-closed.ts:144](/apps/studio/src/client/components/window/use-reopen-closed.ts#L144), [draft-names.ts:17](/apps/studio/src/client/components/window/draft-names.ts#L17)
 - What: a closed group keeps `name` and `namedByLink` but not `namedForDraft`, and the reopen sets the name alone, which `withGroupOwn` takes as the group's own name. After closing and reopening a Getting started group with text in its draft, sending the draft no longer swaps the row's name for the chat's: `useDraftNameUpkeep` skips a group with no `namedForDraft`. The fix is to carry `namedForDraft` through the closed entry as `namedByLink` already is.
 

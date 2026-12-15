@@ -858,5 +858,35 @@
         "text": "${lastTotal.current} chat"
       }
     ]
+  },
+  {
+    "id": 53,
+    "question": "How do I make a model think harder before I pick it?",
+    "answer": "In the model picker at the bottom right of the reply box, point at or arrow to the model's row and press its sliders button (Change effort and speed), or → on the highlighted row; choosing a level there picks that model at that level in one step, and Fast toggles in the same menu. The chosen row always shows the button.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/model-picker.tsx",
+        "text": "Change effort and speed for ${model.name.trim()}"
+      },
+      {
+        "file": "apps/studio/src/client/components/model-picker.tsx",
+        "text": "group-data-[selected=true]/row:grid"
+      }
+    ]
+  },
+  {
+    "id": 54,
+    "question": "Can I get to my apps from a new browser tab?",
+    "answer": "Yes: the browser's start page opens on an Apps line above Frequently visited, every app set up, A to Z; pressing one opens its site, or its page in Instrument where it has none, and the Apps heading opens the Apps page. The side panel's Web section (Browse the web) lists the same Frequently visited sites.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/web-start.tsx",
+        "text": "title=\"Apps\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/side-panel.tsx",
+        "text": "Browse the web"
+      }
+    ]
   }
 ]

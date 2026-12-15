@@ -1421,6 +1421,21 @@ function createBrowserViewManager(): BrowserViewManager {
       },
     );
 
+    // A closing guest's JS object, and with it its debugger's, goes as the
+    // page closes, while the page lives on until the window removes its
+    // `<webview>`. A debugger still attached then is told of that end after
+    // a GC may have collected it, which crashes main. Detached here, its
+    // "detach" runs `handleDetach`, which "destroyed" then finds done.
+    // Electron's types leave the event out.
+    const guestEvents: NodeJS.EventEmitter = guest;
+    guestEvents.on("close", () => {
+      if (entries.get(targetId) === entry) {
+        focusGuard.forgetTarget(targetId);
+      }
+      if (guest.debugger.isAttached()) {
+        guest.debugger.detach();
+      }
+    });
     guest.on("destroyed", () => {
       httpsFallback.forget();
       pageHangs.forget(guest.id);

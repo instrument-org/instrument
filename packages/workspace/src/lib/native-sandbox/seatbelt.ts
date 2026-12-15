@@ -233,7 +233,23 @@ export function seatbeltProfile(
   // Keychains folder closes the service too. Certificate checks go through a
   // different one, so https still works.
   const keychains = path.join(home, "Library", "Keychains");
-  if (
+  const { keychainFor } = reach;
+  if (keychainFor) {
+    // Writable, since a sign-in is renewed by spending the one on disk: kept
+    // from saving the new one, the program would sign the person out. What
+    // it may start is named last, so no plugin, pager or editor it would run
+    // has the keychain open to it.
+    texts.push(
+      ...[keychains, ...keychainFor.folders]
+        .flatMap((folder) => spellings(folder))
+        .map(
+          (spelled) =>
+            `(allow file-read* file-read-data file-read-metadata file-write* (subpath ${sbplString(spelled)}))`,
+        ),
+      "(deny process-exec*)",
+      `(allow process-exec* (literal ${sbplString(keychainFor.program)}) (literal "/usr/bin/security"))`,
+    );
+  } else if (
     rules.some(
       (rule) =>
         rule.place === "passwords" &&

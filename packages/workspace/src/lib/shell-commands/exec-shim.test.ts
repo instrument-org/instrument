@@ -8,7 +8,6 @@ import {
   execShim,
   mapStreams,
   hiddenProcessNote,
-  hiddenSignInNote,
   openRefusalNote,
   selfSandboxNote,
   setuidRefusalNote,
@@ -162,41 +161,6 @@ describe("signalRefusalNote", () => {
   });
 });
 
-describe("hiddenSignInNote", () => {
-  it.each([
-    [
-      "an account whose token gh could not find",
-      "X Failed to log in to github.com account sam (default)\n- The token in default is invalid.",
-      true,
-    ],
-    [
-      "a request gh sent with no token",
-      "HTTP 401: Requires authentication (https://api.github.com/graphql)",
-      true,
-    ],
-    [
-      "a token GitHub turned down",
-      "X Failed to log in to github.com using token (GH_TOKEN)\n- The token in GH_TOKEN is invalid.",
-      false,
-    ],
-    [
-      "nobody signed in",
-      "You are not logged into any GitHub hosts. To log in, run: gh auth login",
-      false,
-    ],
-  ])("%s", (_, output, noted) => {
-    expect(hiddenSignInNote("/opt/homebrew/bin/gh", output) !== undefined).toBe(
-      noted,
-    );
-  });
-
-  it("is only gh's", () => {
-    expect(
-      hiddenSignInNote("/usr/bin/curl", "HTTP 401: Requires authentication"),
-    ).toBeUndefined();
-  });
-});
-
 describe("hiddenProcessNote", () => {
   const output = `{ "code": "not-running", "message": "Hex is not running" }`;
 
@@ -214,23 +178,22 @@ describe("hiddenProcessNote", () => {
   });
 });
 
-describe("withShimNotes", () => {
+// A program on macOS finds other processes, so there is nothing to say there.
+describe.skipIf(process.platform === "darwin")("withShimNotes", () => {
   const failed = {
     exitCode: 1,
-    file: "/opt/homebrew/bin/gh",
-    stderr: "The token in default is invalid.",
+    file: "/usr/bin/hex",
+    stderr: `{ "code": "not-running", "message": "Hex is not running" }`,
     stdout: "",
   };
 
-  it("tells only a program a sandbox held about a hidden sign-in", () => {
+  it("tells only a program a sandbox held about hidden processes", () => {
     const reach: NativeReach = {
       readOnly: [],
       readWrite: [],
       rules: { dangerouslyAllowEveryFolder: false, home: "/nope", rules: [] },
     };
-    expect(withShimNotes({ ...failed, reach }).stderr).toContain(
-      "don't ask them to sign in again",
-    );
+    expect(withShimNotes({ ...failed, reach }).stderr).not.toBe(failed.stderr);
     expect(withShimNotes({ ...failed, reach: undefined }).stderr).toBe(
       failed.stderr,
     );

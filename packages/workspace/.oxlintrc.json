@@ -68,6 +68,7 @@
         // app programs and icons, an app's local server, CUPS, the browser
         // CLI's own config, temp folders, the programs the shell runs.
         "src/lib/apps/app-program.ts",
+        "src/lib/apps/command-sign-ins.ts",
         "src/lib/chat/branch-chat.ts",
         "src/lib/chat/output-folder.ts",
         "src/lib/chat/turn-file-versions.ts",

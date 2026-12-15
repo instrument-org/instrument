@@ -33,6 +33,7 @@ import { SITE_GUIDE_EVALS } from "./site-guides";
 import { X_SEARCH_EVALS } from "./x-search";
 import { BACKGROUND_PROCESS_EVALS } from "./background-processes";
 import { PROCESS_CONTROL_EVALS } from "./process-control";
+import { COMMAND_SIGN_IN_EVALS } from "./command-sign-in";
 import { BROWSER_DATA_EVALS } from "./browser-data";
 import { BROWSER_DROPDOWN_EVALS } from "./browser-dropdowns";
 import { BROWSER_IN_PLACE_EVALS } from "./browser-in-place";
@@ -155,6 +156,7 @@ export const EVALS = [
   ...BACKGROUND_PROCESS_EVALS,
   ...WAIT_ON_OUTSIDE_EVENT_EVALS,
   ...PROCESS_CONTROL_EVALS,
+  ...COMMAND_SIGN_IN_EVALS,
   ...BROWSER_DATA_EVALS,
   ...BROWSER_DROPDOWN_EVALS,
   ...BROWSER_IN_PLACE_EVALS,

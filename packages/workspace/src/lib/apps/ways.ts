@@ -31,8 +31,8 @@ import { catalogKeyPlacement } from "./way-in";
  * Mac's own app is `mac-app`; a Chrome extension
  * is `extension` and nothing else; and the site is `site`, for an entry with
  * no interface or a web app of its own. A command on this computer (`cli`)
- * is a way only where the entry writes it, since one such as `gh` keeps its
- * sign-in where the agent's shell cannot reach it.
+ * is a way only where the entry writes it: one such as `gh`, whose sign-in
+ * the sandbox hides, is an app of its own (`commandSignIn`).
  */
 export function catalogWays(entry: AppCatalogEntry): AppWay[] {
   const written = entry.ways ?? [];

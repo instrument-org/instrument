@@ -4,10 +4,18 @@ import {
   type ExternalCommandResolver,
 } from "just-bash";
 import { open, realpath } from "node:fs/promises";
+import os from "node:os";
 import nodePath from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
-import { appCommandRefusal } from "../apps/command-gate";
+import { ranWithoutSignIn } from "../../model-text/commands/command-sign-in-model-text";
+import { appCommandGate } from "../apps/command-gate";
+import {
+  type CommandSignIn,
+  commandSignIn,
+  programTakingSignIn,
+  readCommandToken,
+} from "../apps/command-sign-ins";
 import { type Asker } from "../chat/asks";
 import { appRefusal, type MacApp, REACHABLE_APPS } from "../permissions/apps";
 import { filterShellOutput } from "../filter-shell-output";
@@ -16,6 +24,7 @@ import {
   pathExtensions,
   programsOnPath,
 } from "../programs-on-path";
+import { heldNativeReach, withNativeReach } from "../native-sandbox";
 import { nodeToolsEnv } from "../tool-isolation";
 import { uvSubprocessEnv } from "../uv";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -176,6 +185,67 @@ export function batchFileLaunch(
   return [comspec, ["/d", "/s", "/c", `"${line}"`]];
 }
 
+/** How a command whose sign-in the sandbox hides (`commandSignIn`) runs this time. */
+type SignInRun =
+  | {
+      env: Record<string, string>;
+      kind: "token";
+      program: string;
+      token: string;
+    }
+  | {
+      kind: "keychain";
+      program: string;
+      way: Extract<CommandSignIn["way"], { kind: "keychain" }>;
+    }
+  | { kind: "without"; note: string }
+  | { kind: "refused"; refusal: string };
+
+/**
+ * How to run `hostPath` where it is the person's own copy of a command whose
+ * sign-in the sandbox hides: with the sign-in once they connected it, and
+ * otherwise refused, or run without and said so. Undefined for any other
+ * program, a copy that gets no sign-in, and a run given one of its own.
+ */
+async function signInRun(
+  hostPath: string,
+  env: Record<string, string | undefined>,
+): Promise<SignInRun | undefined> {
+  const signIn = commandSignIn(nodePath.parse(hostPath).name);
+  if (signIn === undefined || signIn.ownVariables.some((name) => env[name])) {
+    return undefined;
+  }
+  const program = await programTakingSignIn(signIn, hostPath);
+  const gate = program && (await appCommandGate(signIn.command));
+  if (!gate) {
+    return undefined;
+  }
+  if ("refusal" in gate) {
+    return { kind: "refused", refusal: gate.refusal };
+  }
+  if (gate.signIn !== "use") {
+    return { kind: "without", note: ranWithoutSignIn(signIn, gate.signIn) };
+  }
+  const { way } = signIn;
+  if (way.kind === "keychain") {
+    return { kind: "keychain", program: program.file, way };
+  }
+  const token = await readCommandToken(program, way);
+  return token === undefined
+    ? { kind: "without", note: ranWithoutSignIn(signIn, "signed-out") }
+    : {
+        env: {
+          // Its own folder is closed to it, which it fails on rather than
+          // passing over; a folder that is not there reads as a fresh start.
+          [way.configVariable]: nodePath.join(os.tmpdir(), "no-command-config"),
+          [way.tokenVariable]: token,
+        },
+        kind: "token",
+        program: program.path,
+        token,
+      };
+}
+
 /**
  * The program at `hostPath` as a native command: in the shell's working
  * directory, with the environment and sandbox every native command gets.
@@ -190,8 +260,20 @@ function createPathProgramCommand(
 ): Command {
   const command = defineCommand(name, async (args, ctx) => {
     // By the program's file name, since a path names it as well as a bare name does.
-    const waits = await appCommandRefusal(nodePath.posix.basename(name));
-    if (waits) {
+    const programName = nodePath.posix.basename(name);
+    const { env, hostCwd } = resolveCommandContext(chatId, ctx);
+    const signedIn = await signInRun(hostPath, env);
+    const gate =
+      commandSignIn(programName) === undefined
+        ? await appCommandGate(programName)
+        : undefined;
+    const waits =
+      signedIn?.kind === "refused"
+        ? signedIn.refusal
+        : gate && "refusal" in gate
+          ? gate.refusal
+          : undefined;
+    if (waits !== undefined) {
       return {
         exitCode: 1,
         stderr: `${name}: refused: ${waits}\n`,
@@ -207,7 +289,6 @@ function createPathProgramCommand(
         stdout: "",
       };
     }
-    const { env, hostCwd } = resolveCommandContext(chatId, ctx);
     const stdin = subprocessStdin(ctx.stdin);
     // cmd.exe runs a batch file; CreateProcess cannot.
     const batch = /\.(?:bat|cmd)$/i.test(hostPath);
@@ -218,32 +299,70 @@ function createPathProgramCommand(
           hostPathArgs(args),
         )
       : [hostPath, hostPathArgs(args)];
-    const programEnv = {
-      ...getWorkspaceConfig().nodeExecEnv,
-      ...env,
-      // A program that builds or installs packages uses the app's own npm
-      // config, store and node-gyp headers, never the person's.
-      ...nodeToolsEnv(),
-    };
-    return runNative(
-      ctx,
-      file,
-      fileArgs,
-      {
-        cancelSignal: ctx.signal,
-        cwd: hostCwd,
-        env: programEnv,
-        ...(batch ? { windowsVerbatimArguments: true } : {}),
-        ...(stdin ? { input: stdin } : { stdin: "ignore" as const }),
-      },
-      (result) => ({
-        exitCode: result.exitCode ?? 1,
-        ...mapStreams(shimOutput(result, name), (text) =>
-          filterShellOutput(collapseProgress(text)),
-        ),
-        ...binaryStdout(result),
-      }),
-    );
+    const keychain = signedIn?.kind === "keychain" ? signedIn : undefined;
+    const programEnv = keychain
+      ? // Nothing else of the shell's: a variable can load code into the
+        // program or name one for it to start, with the keychain open.
+        Object.fromEntries(
+          keychain.way.passes.flatMap((passed) =>
+            env[passed] === undefined ? [] : [[passed, env[passed]]],
+          ),
+        )
+      : {
+          ...getWorkspaceConfig().nodeExecEnv,
+          ...env,
+          // A program that builds or installs packages uses the app's own npm
+          // config, store and node-gyp headers, never the person's.
+          ...nodeToolsEnv(),
+          ...(signedIn?.kind === "token" ? signedIn.env : {}),
+        };
+    const token = signedIn?.kind === "token" ? signedIn.token : undefined;
+    const run = () =>
+      runNative(
+        ctx,
+        signedIn !== undefined && "program" in signedIn
+          ? signedIn.program
+          : file,
+        fileArgs,
+        {
+          cancelSignal: ctx.signal,
+          cwd: hostCwd,
+          env: programEnv,
+          ...(batch ? { windowsVerbatimArguments: true } : {}),
+          ...(stdin ? { input: stdin } : { stdin: "ignore" as const }),
+        },
+        (result) => {
+          const streams = mapStreams(shimOutput(result, name), (text) => {
+            const shown = filterShellOutput(collapseProgress(text));
+            return token === undefined
+              ? shown
+              : shown.replaceAll(token, "<token>");
+          });
+          return {
+            exitCode: result.exitCode ?? 1,
+            ...streams,
+            ...(signedIn?.kind === "without"
+              ? { stderr: `${streams.stderr}${signedIn.note}\n` }
+              : {}),
+            ...binaryStdout(result),
+          };
+        },
+      );
+    const reach = heldNativeReach();
+    return keychain && reach
+      ? withNativeReach(
+          {
+            ...reach,
+            keychainFor: {
+              folders: keychain.way.folders.map((folder) =>
+                nodePath.join(reach.rules.home, folder),
+              ),
+              program: keychain.program,
+            },
+          },
+          run,
+        )
+      : run();
   });
   return { ...command, acceptsPipeHandoff: true };
 }

@@ -1,5 +1,13 @@
 import { Button } from "@/client/components/ui/button";
+import { ButtonGroup } from "@/client/components/ui/button-group";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
 import { cn, osConventions } from "@/client/lib/utils";
+import { findApp } from "@/client/components/window/apps-by-slug";
 import { KeyForm } from "@/client/components/window/key-form";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
@@ -23,6 +31,7 @@ import {
   type FailedSignIn,
   SITE_SIGN_IN_WORDS,
 } from "@instrument-org/workspace/client";
+import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtom, useSetAtom } from "jotai";
 import { signInsDueAtom } from "@/client/components/window/use-connect-from-directory";
@@ -104,7 +113,7 @@ export function ConnectControls({
   /** The button's words, where they differ from what it does by default. */
   label?: string;
   name: string;
-  /** Shows the ways to connect besides the sign-in, from its menu. */
+  /** Shows the other ways to connect, from a sign-in's or a server's menu. */
   onOtherWays?: (() => void) | undefined;
   /** Whether a sign-in's or a server's button is lit as the one to press next. */
   primary?: boolean;
@@ -144,7 +153,7 @@ export function ConnectControls({
   const fixRef = useRef<HTMLButtonElement>(null);
   const [fixInMenu, setFixInMenu] = useState(false);
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
-  const listed = apps.data?.apps.find((app) => app.slug === slug);
+  const listed = findApp(apps.data, slug);
   // Where a key or sign-in given here goes. It is shown, and sent back with
   // the key or the sign-in, so main refuses if the app was pointed elsewhere
   // after the user read it.
@@ -258,21 +267,48 @@ export function ConnectControls({
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            disabled={busy}
-            onClick={() => {
-              allow.mutate({ ...inChat, slug });
-            }}
-            size="sm"
-            {...(!primary && {
-              className: "text-foreground",
-              variant: "outline",
-            })}
-          >
-            {allow.isPending
-              ? "Setting it up…"
-              : (label ?? "Allow and connect")}
-          </Button>
+          <ButtonGroup>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                allow.mutate({ ...inChat, slug });
+              }}
+              size="sm"
+              {...(!primary && {
+                className: "text-foreground",
+                variant: "outline",
+              })}
+            >
+              {allow.isPending
+                ? "Setting it up…"
+                : (label ?? "Allow and connect")}
+            </Button>
+            {onOtherWays ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    aria-label="Other ways to connect"
+                    className={cn(
+                      "w-auto rounded-l-none px-2 has-[>svg]:px-2",
+                      primary
+                        ? "border-l border-white/25"
+                        : "-ml-px text-foreground",
+                    )}
+                    disabled={busy}
+                    size="sm"
+                    {...(!primary && { variant: "outline" })}
+                  >
+                    <CaretDownIcon className="size-3" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={onOtherWays}>
+                    Other Ways to Connect
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </ButtonGroup>
           {alongside}
         </div>
       </div>

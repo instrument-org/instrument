@@ -1215,8 +1215,8 @@ export function catalogEntryIconApp(
 /**
  * The command on this computer an entry is worked through, when a way it
  * writes reaches the service that way (`cli`): an interface of that format
- * is a way only where `ways` names it, since a command such as `gh` keeps
- * its sign-in where the agent's shell cannot reach it.
+ * is a way only where `ways` names it: one such as `gh`, whose sign-in the
+ * sandbox hides, is an app of its own (`commandSignIn`).
  */
 export function catalogEntryCli(
   entry: AppCatalogEntry,

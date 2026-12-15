@@ -111,6 +111,9 @@ import {
   ChatIdSchema,
   findAppIcon,
   type AppManifest,
+  commandSignInFor,
+  isConnected,
+  isServicesOnlyApp,
   isXApp,
   waitInChat,
 } from "@instrument-org/workspace/electron";
@@ -306,6 +309,8 @@ const AppListItemSchema = z.discriminatedUnion("type", [
   AppListItemBaseSchema.extend({
     /** The command a chat runs, as it is typed. */
     command: z.string(),
+    /** Whether connecting it gives chats the sign-in the command has, as `gh` does (`commandSignIn`). */
+    givesSignIn: z.boolean(),
     type: z.literal("cli"),
   }),
   AppListItemBaseSchema.extend({
@@ -407,6 +412,12 @@ function withService(service: string | undefined): { service?: string } {
 
 const AppListSchema = z.object({
   apps: z.array(AppListItemSchema),
+  /**
+   * Command lines that give chats their sign-in and are no app of their own
+   * in a list: one beside another app of its service, or not connected here.
+   * Their service's page and the card asking for them show them.
+   */
+  commandLines: z.array(AppListItemSchema),
   invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
   /** The directory's services the person means to set up on this computer, oldest first. */
   toSetUp: z.array(z.string()),
@@ -419,90 +430,109 @@ const list = base.output(AppListSchema).handler(async () => {
     await appConnectionStore.list(),
   );
   const elsewhere = await connectedElsewhere(apps);
-  return {
-    apps: await Promise.all(
-      apps.map(async (app) => {
-        const connection = connections[app.slug];
-        const status = statusOf(connection, app.manifestHash);
-        const elsewhereClause =
-          status === "connected" ? undefined : elsewhere.get(app.slug);
-        const entry = catalogEntryForApp(app.slug, app.manifest);
-        const listed = {
-          ...(app.manifest.account ? { account: app.manifest.account } : {}),
-          connection,
-          credentialOrigin: credentialOrigin(app.manifest),
-          ...(elsewhereClause === undefined
-            ? {}
-            : { elsewhere: elsewhereClause }),
-          hasCredential: getAppCredentials(app.slug).length > 0,
-          keys: shownKeys(app.slug, app.manifest),
-          ...(app.neverConnected && { neverConnected: true }),
-          ...(app.neverConnected &&
-            (app.manifest.type === "api" || app.manifest.type === "mcp") &&
-            entry !== undefined &&
-            directoryKeyWay(entry) !== undefined && { hasOtherWays: true }),
-          home: appHomeFor(app.slug, app.manifest),
-          ...(await iconFor(app)),
-          name: shownAppName(app.name, entry?.name),
-          ...withService(entry?.slug),
-          site: appSiteFor(app.slug, app.manifest),
-          slug: app.slug,
-          status,
-        };
-        const { manifest } = app;
-        switch (manifest.type) {
-          case "api": {
-            return {
-              ...listed,
-              authKind: manifest.auth.kind,
-              endpoint: manifest.url,
-              ...keyHelpFor(app.slug, manifest),
-              type: manifest.type,
-            };
-          }
-          case "cli": {
-            return {
-              ...listed,
-              command: manifest.command,
-              endpoint: manifest.command,
-              type: manifest.type,
-            };
-          }
-          case "mcp": {
-            return {
-              ...listed,
-              authKind: manifest.auth.kind,
-              endpoint: manifest.url,
-              ...keyHelpFor(app.slug, manifest),
-              type: manifest.type,
-            };
-          }
-          case "mcp-local": {
-            return {
-              ...listed,
-              authKind: manifest.auth.kind,
-              bundled: manifest.runtime === "bundled",
-              endpoint: manifest.package,
-              inApp: manifest.runtime === "app",
-              ...keyHelpFor(app.slug, manifest),
-              runs: describeLocalLaunch(manifest, app.name),
-              type: manifest.type,
-            };
-          }
-          case "web": {
-            // A web app has no auth binding: the user signs in on the site.
-            return {
-              ...listed,
-              endpoint: manifest.url,
-              ...(isXApp(manifest) && { plan: "grok" as const }),
-              signIn: manifest.signIn ?? manifest.url,
-              type: manifest.type,
-              ...updateOf(app, listed.status),
-            };
-          }
+  const items = await Promise.all(
+    apps.map(async (app) => {
+      const connection = connections[app.slug];
+      const status = statusOf(connection, app.manifestHash);
+      const elsewhereClause =
+        status === "connected" ? undefined : elsewhere.get(app.slug);
+      const entry = catalogEntryForApp(app.slug, app.manifest);
+      const signIn = commandSignInFor(app.manifest);
+      const listed = {
+        ...(app.manifest.account ? { account: app.manifest.account } : {}),
+        connection,
+        credentialOrigin: credentialOrigin(app.manifest),
+        ...(elsewhereClause === undefined
+          ? {}
+          : { elsewhere: elsewhereClause }),
+        hasCredential: getAppCredentials(app.slug).length > 0,
+        keys: shownKeys(app.slug, app.manifest),
+        ...(app.neverConnected && { neverConnected: true }),
+        ...(app.neverConnected &&
+          (app.manifest.type === "api" || app.manifest.type === "mcp") &&
+          entry !== undefined &&
+          directoryKeyWay(entry) !== undefined && { hasOtherWays: true }),
+        home: appHomeFor(app.slug, app.manifest),
+        ...(await iconFor(app)),
+        name:
+          signIn !== undefined && isServicesOnlyApp(signIn, apps)
+            ? (entry?.name ?? app.name)
+            : shownAppName(app.name, entry?.name),
+        ...withService(entry?.slug),
+        site: appSiteFor(app.slug, app.manifest),
+        slug: app.slug,
+        status,
+      };
+      const { manifest } = app;
+      switch (manifest.type) {
+        case "api": {
+          return {
+            ...listed,
+            authKind: manifest.auth.kind,
+            endpoint: manifest.url,
+            ...keyHelpFor(app.slug, manifest),
+            type: manifest.type,
+          };
         }
-      }),
-    ),
+        case "cli": {
+          return {
+            ...listed,
+            command: manifest.command,
+            givesSignIn: signIn !== undefined,
+            endpoint: manifest.command,
+            type: manifest.type,
+          };
+        }
+        case "mcp": {
+          return {
+            ...listed,
+            authKind: manifest.auth.kind,
+            endpoint: manifest.url,
+            ...keyHelpFor(app.slug, manifest),
+            type: manifest.type,
+          };
+        }
+        case "mcp-local": {
+          return {
+            ...listed,
+            authKind: manifest.auth.kind,
+            bundled: manifest.runtime === "bundled",
+            endpoint: manifest.package,
+            inApp: manifest.runtime === "app",
+            ...keyHelpFor(app.slug, manifest),
+            runs: describeLocalLaunch(manifest, app.name),
+            type: manifest.type,
+          };
+        }
+        case "web": {
+          // A web app has no auth binding: the user signs in on the site.
+          return {
+            ...listed,
+            endpoint: manifest.url,
+            ...(isXApp(manifest) && { plan: "grok" as const }),
+            signIn: manifest.signIn ?? manifest.url,
+            type: manifest.type,
+            ...updateOf(app, listed.status),
+          };
+        }
+      }
+    }),
+  );
+  const commandLines = new Set<string>(
+    apps
+      .filter(({ manifest, manifestHash, slug }) => {
+        const signIn = commandSignInFor(manifest);
+        return (
+          signIn !== undefined &&
+          (!isConnected(connections[slug], manifestHash) ||
+            !isServicesOnlyApp(signIn, apps))
+        );
+      })
+      .map(({ slug }) => slug),
+  );
+  return {
+    apps: items.filter(({ slug }) => !commandLines.has(slug)),
+    commandLines: items.filter(({ slug }) => commandLines.has(slug)),
     invalid,
     toSetUp: await listServicesToSetUp(),
   };
@@ -1473,7 +1503,9 @@ async function allowApp(
   }
   await appChanged(slug, {
     detail: report.passed
-      ? "its server was installed and started"
+      ? manifest.type === "cli"
+        ? undefined
+        : "its server was installed and started"
       : failure?.detail.split("\n")[0],
     event: report.passed ? "connected" : "failed",
   });

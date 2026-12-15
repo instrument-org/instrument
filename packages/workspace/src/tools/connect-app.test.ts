@@ -29,7 +29,12 @@ import { ChatWrites } from "../lib/chat-writes";
 import { ConnectApp } from "./connect-app";
 
 // The apps this computer has installed, in place of the ones really on it.
-const here = vi.hoisted(() => ({ installed: [] as string[] }));
+const here = vi.hoisted(() => ({
+  command: { kind: "signed-in" } as
+    | { account?: string; kind: "signed-in" }
+    | { kind: "signed-out" },
+  installed: [] as string[],
+}));
 
 vi.mock("../lib/apps/step-probes", () => ({
   stepProbesHere: (): Promise<StepProbes> =>
@@ -42,6 +47,13 @@ vi.mock("../lib/apps/step-probes", () => ({
       platform: "mac",
       run: () => Promise.resolve({ exitCode: 1, output: "" }),
     }),
+}));
+
+// What the command says of itself, in place of asking one on this computer.
+vi.mock(import("../lib/apps/command-sign-ins"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  canGiveSignIn: () => true,
+  commandStanding: () => Promise.resolve(here.command),
 }));
 
 // Every ask here comes from a chat's own session, where the card is seen.
@@ -201,6 +213,46 @@ describe("connect_app", () => {
     });
     expect(await readConnection("fantastical")).toMatchObject({
       status: "needs-approval",
+    });
+  });
+
+  describe("for a command line", () => {
+    it("sets it up and asks for it by its service, signed in or not", async () => {
+      here.command = { account: "sam", kind: "signed-in" };
+      expect(await ask(await chat(), ["github-cli"])).toMatchObject({
+        apps: [{ command: "gh", kind: "run", name: "GitHub", state: "asked" }],
+      });
+      expect(await readConnection("github-cli")).toMatchObject({
+        account: "sam",
+        status: "needs-approval",
+      });
+
+      here.command = { kind: "signed-out" };
+      expect(await ask(await chat(), ["github-cli"])).toMatchObject({
+        apps: [
+          {
+            message: expect.stringContaining("`gh auth login`"),
+            state: "failure",
+          },
+        ],
+      });
+    });
+
+    it("asks for it as a command line beside its service's own app", async () => {
+      here.command = { kind: "signed-in" };
+      await writeApp({
+        guide: "",
+        manifest: { ...manifest, url: "https://api.githubcopilot.com/mcp/" },
+        name: "GitHub",
+        slug: AppSlugSchema.parse("github"),
+      });
+      await recordConnection("github", {
+        connectedAt: 1,
+        status: "connected",
+      });
+      expect(await ask(await chat(), ["github-cli"])).toMatchObject({
+        apps: [{ name: "GitHub command line" }],
+      });
     });
   });
 

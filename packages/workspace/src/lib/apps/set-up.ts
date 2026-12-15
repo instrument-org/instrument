@@ -29,6 +29,7 @@ import { bundledMacAppHere } from "./mac-app";
 import { describeLocalLaunch } from "./mcp/local-server";
 import { catalogWays } from "./ways";
 import { wayOfApp } from "./app-way";
+import { type CommandSignIn } from "./command-sign-ins";
 import {
   appProgramWayIn,
   catalogKeyPlacement,
@@ -202,6 +203,26 @@ export async function setUpFromDirectory({
   }
   await appChanged(slug);
   return { kind: "set-up", slug };
+}
+
+/**
+ * Sets up the app a command's sign-in is connected as (`commandSignIn`),
+ * beside any app of its service: each is connected and taken away alone.
+ */
+export async function setUpCommand(signIn: CommandSignIn): Promise<void> {
+  const entry = getAppCatalog().find(({ slug }) => slug === signIn.service);
+  const slug = AppSlugSchema.parse(signIn.slug);
+  const manifest = AppManifestSchema.parse({
+    command: signIn.command,
+    service: signIn.service,
+    type: "cli",
+  });
+  await writeApp({
+    guide: guideSkeleton(manifest, entry, slug),
+    manifest,
+    name: `${entry?.name ?? signIn.service} command line`,
+    slug,
+  });
 }
 
 /**

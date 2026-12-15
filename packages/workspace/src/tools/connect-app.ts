@@ -15,7 +15,18 @@ import { lookupAppKeys } from "../lib/apps/credential-origin";
 import { connectionAsMacosSays } from "../lib/apps/mac-app";
 import { type LocalMcpAppManifest } from "../lib/apps/manifest";
 import { describeLocalLaunch } from "../lib/apps/mcp/local-server";
+import { commandCannotConnect } from "../model-text/commands/command-sign-in-model-text";
 import { wayOfApp } from "../lib/apps/app-way";
+import { catalogEntryForApp } from "../lib/apps/catalog";
+import {
+  canGiveSignIn,
+  type CommandSignIn,
+  commandSignInFor,
+  isServicesOnlyApp,
+  commandSignInOfApp,
+  commandStanding,
+} from "../lib/apps/command-sign-ins";
+import { setUpCommand } from "../lib/apps/set-up";
 import { onSameSite } from "../lib/apps/same-site";
 import { appSiteFor } from "../lib/apps/site";
 import { webSignInStanding } from "../lib/apps/browser-site-data";
@@ -27,7 +38,9 @@ import {
 } from "../lib/apps/x-site";
 import { type ChatId } from "../schemas/chat-id";
 import {
+  type AppInfo,
   guidePlaceholdersLeft,
+  listApps,
   loadApp,
   readAppGuide,
 } from "../lib/apps/store";
@@ -156,6 +169,11 @@ async function askFor(
   },
 ): Promise<ConnectAppResult> {
   const config = getWorkspaceConfig();
+  // A command the app knows is set up by asking for it.
+  const known = commandSignInOfApp(requested);
+  if (known !== undefined && (await loadApp(requested)).isErr()) {
+    await setUpCommand(known);
+  }
   const loaded = await loadApp(requested);
   if (loaded.isErr()) {
     return {
@@ -165,6 +183,10 @@ async function askFor(
     };
   }
   const { manifest, manifestHash, name, slug } = loaded.value;
+  const signIn = commandSignInFor(manifest);
+  if (signIn !== undefined) {
+    return askForCommand(signIn, loaded.value);
+  }
   const connection = await connectionAsMacosSays(
     manifest,
     await readConnection(slug),
@@ -309,6 +331,44 @@ async function askFor(
   };
 }
 
+/**
+ * Asks for a command whose sign-in the sandbox hides. A card goes up even
+ * when the command is ready, since using the sign-in is what the person is
+ * asked; one that is not ready is for the agent to say, as a press on the
+ * card could only fail.
+ */
+async function askForCommand(
+  signIn: CommandSignIn,
+  { manifest, manifestHash, name, slug }: AppInfo,
+): Promise<ConnectAppResult> {
+  if (isConnected(await readConnection(slug), manifestHash)) {
+    return { name, slug, state: "connected" };
+  }
+  const standing = canGiveSignIn(signIn)
+    ? await commandStanding(signIn)
+    : { kind: "unsupported" as const };
+  const cannot = commandCannotConnect(signIn, standing);
+  if (cannot !== undefined) {
+    return { message: cannot, slug, state: "failure" };
+  }
+  await recordConnection(slug, {
+    account: standing.kind === "signed-in" ? standing.account : undefined,
+    // An earlier yes ended with whatever has it asked for again.
+    approvedManifestHash: undefined,
+    status: "needs-approval",
+  });
+  return {
+    command: signIn.command,
+    kind: "run",
+    name: isServicesOnlyApp(signIn, (await listApps()).apps)
+      ? (catalogEntryForApp(slug, manifest)?.name ?? name)
+      : name,
+    site: appSiteFor(slug, manifest),
+    slug,
+    state: "asked",
+  };
+}
+
 /** A local server asks to be allowed first, then for the key it reads, where it reads one it does not have. */
 async function localServerNeeds(
   slug: string,
@@ -349,6 +409,12 @@ function oneAppModelOutput(output: ConnectAppResult): ToolResultPart["output"] {
       };
     }
     case "run": {
+      if (output.command !== undefined) {
+        return {
+          type: "text",
+          value: `A card asking the user to connect ${output.name} is in the conversation. Your turn ended on it: you will be woken with a note when they connect it or decline, and \`${output.command}\` works in bash then. Do not poll.`,
+        };
+      }
       return {
         type: "text",
         value: `A card asking the user to let ${output.name}'s server run on this machine is in the conversation. Your turn ended on it: you will be woken with a note when they allow it or decline, and the app installs and connects on its own when they do. Do not poll, and do not test before the note.`,

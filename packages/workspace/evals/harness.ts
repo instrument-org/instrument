@@ -1234,8 +1234,8 @@ export async function runEvals(
         // `memory forget` an agent runs.
         trashItem: (target) =>
           fs.promises.rm(target, { force: true, recursive: true }),
-        uvBinPath: await execa({ reject: false })`which uv`.then(
-          (result) => result.stdout.trim() || "uv",
+        uvBinPath: await uvInItsOwnFolder(
+          path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME, "uv-bin"),
         ),
         // The uutils Studio vendors, so the shell's GNU text commands are the
         // app's; EVAL_BUILTINS_ONLY=1 leaves them the shell's own, to compare.
@@ -1848,8 +1848,13 @@ export async function runEvals(
                 part.state === "output-available"
               ) {
                 for (const row of askedOnCard(part.output)) {
-                  // A web app's row is a sign-in too, on its site.
-                  if (row.kind === "sign-in" || row.kind === "web") {
+                  // A web app's row is a sign-in too, on its site, and a
+                  // command line's is leave to use the one it has.
+                  if (
+                    row.kind === "sign-in" ||
+                    row.kind === "web" ||
+                    row.command !== undefined
+                  ) {
                     signInCards.add(row.slug);
                   }
                 }
@@ -2474,6 +2479,24 @@ function privateFoldersFor(evalCase: EvalCase) {
     fs.cpSync(folder.path, root, { recursive: true });
     return { ...folder, path: root };
   });
+}
+
+/**
+ * This computer's `uv`, linked in a folder with nothing else in it, as the
+ * app ships it: the shell looks for programs beside `uv` first, and beside
+ * Homebrew's is everything Homebrew installed, ahead of a case's stand-ins.
+ */
+async function uvInItsOwnFolder(folder: string): Promise<string> {
+  const { stdout } = await execa({ reject: false })`which uv`;
+  const found = stdout.trim();
+  if (!found) {
+    return "uv";
+  }
+  fs.mkdirSync(folder, { recursive: true });
+  const link = path.join(folder, path.basename(found));
+  fs.rmSync(link, { force: true });
+  fs.symlinkSync(fs.realpathSync(found), link);
+  return link;
 }
 
 /**

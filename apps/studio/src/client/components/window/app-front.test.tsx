@@ -10,6 +10,7 @@ import { connectsDueAtom, signInsDueAtom } from "./use-connect-from-directory";
 
 const served = vi.hoisted(() => ({
   apps: [] as unknown[],
+  commandLines: [] as unknown[],
   calls: [] as [string, unknown][],
   catalog: [] as unknown[],
   extensions: [] as unknown[],
@@ -21,7 +22,12 @@ const served = vi.hoisted(() => ({
 vi.mock("@/client/rpc/client", () => {
   const answers: Record<string, () => unknown> = {
     "apps.live.catalog": () => served.catalog,
-    "apps.live.list": () => ({ apps: served.apps, invalid: [], toSetUp: [] }),
+    "apps.live.list": () => ({
+      apps: served.apps,
+      commandLines: served.commandLines,
+      invalid: [],
+      toSetUp: [],
+    }),
     "browserExtensions.live.list": () => served.extensions,
     "apps.live.catalogMarks": () => served.catalog,
   };
@@ -162,6 +168,7 @@ function setApps(
 
 beforeEach(() => {
   served.calls = [];
+  served.commandLines = [];
   served.mutations = [];
 });
 
@@ -221,6 +228,70 @@ describe("a service with several accounts", () => {
     expect(onToApps).not.toHaveBeenCalled();
     // Its address moves to the account left, which the tab is titled by.
     expect(onToAccount).toHaveBeenCalledWith("gmail");
+  });
+});
+
+describe("a service's command line", () => {
+  const commandLine = {
+    ...gmail,
+    account: undefined,
+    command: "gmail",
+    connection: { account: "sam", status: "connected", updatedAt: 3 },
+    givesSignIn: true,
+    slug: "gmail-cli",
+    type: "cli",
+  };
+
+  it("is a row beside the one account, which disconnects it alone", async () => {
+    const { onToApps, wrap } = setUp([gmail]);
+    served.commandLines = [commandLine];
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    expect(
+      await screen.findByText(/^gmail · Signed in as sam on/),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Gmail" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    await waitFor(() => {
+      expect(served.mutations).toEqual([
+        ["apps.disconnect", { slug: "gmail-cli" }],
+      ]);
+    });
+  });
+
+  it("is what the page stands on when opened as the service", async () => {
+    const { onToApps, wrap } = setUp([commandLine]);
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    expect(await screen.findByText("Command line")).toBeTruthy();
+    expect(screen.queryByText("Connect Gmail")).toBeNull();
+  });
+
+  it("is what the page stands on alone, and the service is offered again once it goes", async () => {
+    const { onToApps, wrap } = setUp([commandLine]);
+    const { queryClient } = renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="gmail-cli" />,
+      ),
+    );
+    expect(await screen.findByText("Command line")).toBeTruthy();
+    expect(screen.queryByText("Connect Gmail")).toBeNull();
+
+    act(() => {
+      queryClient.setQueryData(["apps.live.list"], {
+        apps: [],
+        commandLines: [
+          { ...commandLine, connection: undefined, status: "untested" },
+        ],
+        invalid: [],
+        toSetUp: [],
+      });
+    });
+    expect(await screen.findByText("Connect Gmail")).toBeTruthy();
+    expect(screen.queryByText("Command line")).toBeNull();
   });
 });
 

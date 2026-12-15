@@ -16,7 +16,7 @@ import {
 } from "../capabilities/channel";
 import { type ScriptShell } from "../capabilities/context";
 import { createLocalBashEnv } from "../create-bash-env";
-import { setAppCommandGate } from "../apps/command-gate";
+import { type AppCommandGate, setAppCommandGate } from "../apps/command-gate";
 import { setVenvCreator, type VenvError } from "../venv";
 import { setOriginalForwarder } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
@@ -87,7 +87,7 @@ let nextChunkSeq = 0;
 let nextVenvRequestId = 0;
 const appCommandRequests = new Map<
   number,
-  (refusal: string | undefined) => void
+  (gate: AppCommandGate | undefined) => void
 >();
 let nextAppCommandRequestId = 0;
 /** Writes waiting on main to keep what they replace, by request. */
@@ -233,7 +233,7 @@ port.on("message", (message: ToWorker) => {
       return;
     }
     case "app-command-result": {
-      appCommandRequests.get(message.requestId)?.(message.refusal);
+      appCommandRequests.get(message.requestId)?.(message.gate);
       appCommandRequests.delete(message.requestId);
       return;
     }

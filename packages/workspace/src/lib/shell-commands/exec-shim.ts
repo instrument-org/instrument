@@ -22,7 +22,6 @@ import {
 } from "../native-sandbox";
 
 import { watchSubprocessTree } from "../subprocess-tree";
-import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { WINDOW_COMMAND } from "../../model-text/commands/window-command";
 import {
   collectAndForward,
@@ -349,8 +348,8 @@ export function binaryStdout(
 /**
  * A finished program's exit code and stderr with what the app adds to them:
  * the notes for a package.json, a setuid program, a signal, a program that
- * sandboxes itself or an `open` the sandbox refused, for a sign-in or an app
- * the sandbox hides from it, and the note for a developer tool stub on a Mac
+ * sandboxes itself or an `open` the sandbox refused, for an app the sandbox
+ * hides from it, and the note for a developer tool stub on a Mac
  * without the tools.
  */
 export function withShimNotes({
@@ -385,8 +384,7 @@ export function withShimNotes({
         openRefusalNote(file, `${stderr}\n${stdout}`));
   const hidden =
     reach && exitCode !== 0
-      ? (hiddenSignInNote(file, `${stderr}\n${stdout}`) ??
-        hiddenProcessNote(file, `${stderr}\n${stdout}`))
+      ? hiddenProcessNote(file, `${stderr}\n${stdout}`)
       : undefined;
   // A program that reached a developer tool stub on a Mac without the tools
   // fails with the stub's own error, which does not say what to do.
@@ -497,28 +495,6 @@ export function openRefusalNote(
     (process.platform === "linux" && name === "xdg-open");
   return refused
     ? `\`${name}\` can't start apps from here. To show the person a file, folder or page, use \`${WINDOW_COMMAND.name} show <path or url>\`. To hand something to another app, link its address in your reply (\`feed://...\`, \`obsidian://...\`): the person's click opens it there.`
-    : undefined;
-}
-
-/**
- * What `gh` prints when it found no token anywhere for an account its config
- * names: `default` is the source it gives for that, where a token GitHub
- * turned down has `keyring`, the file or the variable it came from.
- */
-const GH_FOUND_NO_TOKEN =
-  /The token in default is invalid|HTTP 401: Requires authentication/;
-
-/**
- * The note for GitHub's command line held in a sandbox. It keeps its token in
- * the system's keychain, which the sandbox closes on every platform, and
- * reports the missing token as an invalid one and says to sign in again.
- */
-export function hiddenSignInNote(
-  file: string,
-  output: string,
-): string | undefined {
-  return path.parse(file).name === "gh" && GH_FOUND_NO_TOKEN.test(output)
-    ? `\`gh\` can't read the person's GitHub sign-in from here: it is in the system's keychain, which commands can't open. This doesn't mean they are signed out or the token is bad, so don't ask them to sign in again. Use GitHub as a connected app (\`${APP_COMMAND.name}\`), or ask them to run the command in their own terminal.`
     : undefined;
 }
 

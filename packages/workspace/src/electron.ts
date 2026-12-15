@@ -77,6 +77,10 @@ export {
   type SignInEnd,
   type SignInOpensIn,
 } from "./lib/apps/connection";
+export {
+  commandSignInFor,
+  isServicesOnlyApp,
+} from "./lib/apps/command-sign-ins";
 export { waitInChat } from "./lib/chat/asks";
 export { computerPlaces } from "./lib/chat/computer-places";
 export {

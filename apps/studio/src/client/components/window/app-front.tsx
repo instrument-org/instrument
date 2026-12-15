@@ -31,7 +31,11 @@ import {
   ThingsToDo,
 } from "@/client/components/window/app-page-parts";
 import { PageSection } from "@/client/components/window/page-section";
-import { AppWaysIn, hasWaysIn } from "@/client/components/window/app-ways-in";
+import {
+  AppWaysIn,
+  CommandLineRow,
+  hasWaysIn,
+} from "@/client/components/window/app-ways-in";
 import { AppMenuButton } from "@/client/components/window/app-menu";
 import {
   AppStepsCard,
@@ -149,7 +153,8 @@ export function AppFront({
     askWindow(line, { from: groupTabId });
   };
   const list = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
-  const openedApp = list.data?.apps.find((entry) => entry.slug === openedFor);
+  const all = [...(list.data?.apps ?? []), ...(list.data?.commandLines ?? [])];
+  const openedApp = all.find((entry) => entry.slug === openedFor);
   // The service stays the page's once the account it was opened for is
   // removed, so the person stays on it with the accounts left.
   const [kept, setKept] = useState(openedApp?.service);
@@ -157,23 +162,37 @@ export function AppFront({
     setKept(openedApp.service);
   }
   // Every account of the service here: each is its own app, and any of
-  // them opens this one page.
-  const serviceOf = openedApp?.service ?? kept;
-  const accounts = (list.data?.apps ?? []).filter(
+  // them opens this one page, as the service's own slug does with none by it.
+  const serviceOf =
+    openedApp?.service ??
+    kept ??
+    (openedApp === undefined ? openedFor : undefined);
+  const ofService = all.filter(
     (each) =>
       each === openedApp ||
       (serviceOf !== undefined && each.service === serviceOf),
+  );
+  const accounts = ofService.filter((each) => !givesSignIn(each));
+  // The service's command line has a row of its own under the accounts, and
+  // is what the page stands on where it is all that is connected.
+  const command = ofService.find(
+    (each) => givesSignIn(each) && each.status === "connected",
   );
   // The account the page stands for where one has to be (its menu, its
   // set-up card, its keys): the one it was opened for, unless that is an
   // account still being added beside a connected one.
   const app =
-    openedApp !== undefined && !isNewAccount(openedApp)
+    openedApp !== undefined &&
+    !isNewAccount(openedApp) &&
+    !givesSignIn(openedApp)
       ? openedApp
       : (accounts.find((each) => each.status === "connected") ??
-        openedApp ??
+        command ??
+        accounts.find((each) => each === openedApp) ??
         accounts[0]);
-  const slug = app?.slug ?? openedFor;
+  const slug =
+    app?.slug ??
+    (openedApp !== undefined ? (openedApp.service ?? openedFor) : openedFor);
   // Once the account the page was opened for is gone, the page's address
   // names one still here, so the tab is titled by an app that exists.
   const isGone =
@@ -184,7 +203,7 @@ export function AppFront({
     }
   }, [isGone, onToAccount, slug]);
   const recentChats = useAppRecentChats(
-    accounts.length > 0 ? accounts.map((each) => each.slug) : [slug],
+    ofService.length > 0 ? ofService.map((each) => each.slug) : [slug],
   );
   const openMacApp = useMutation(
     rpcClient.mac.openApp.mutationOptions({
@@ -555,7 +574,7 @@ export function AppFront({
           </div>
         ) : null}
 
-        {rows.length > 0 && !isOnlyAccount ? (
+        {(rows.length > 0 && !isOnlyAccount) || command !== undefined ? (
           <AccountsCard>
             {rows.map((each) =>
               isNewAccount(each) ? (
@@ -585,6 +604,7 @@ export function AppFront({
                 />
               ),
             )}
+            {command?.type === "cli" ? <CommandLineRow app={command} /> : null}
             {entry && !isBundled ? (
               <AddAccountRow
                 disabled={isConnecting}
@@ -721,6 +741,11 @@ export function AppFront({
       </div>
     </div>
   );
+}
+
+/** Whether an app is a command line connected for the sign-in it has. */
+function givesSignIn(app: App): boolean {
+  return app.type === "cli" && app.givesSignIn;
 }
 
 /** Whether what an app waits for is a sign-in, which its row can offer. */

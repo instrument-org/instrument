@@ -1,5 +1,15 @@
-import { rpcClient } from "@/client/rpc/client";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { useQuery } from "@tanstack/react-query";
+
+/** The app a slug names, a command line that no list shows included. */
+export function findApp(
+  list: RPCOutput["apps"]["list"] | undefined,
+  slug: string,
+) {
+  return [...(list?.apps ?? []), ...(list?.commandLines ?? [])].find(
+    (app) => app.slug === slug,
+  );
+}
 
 /** What a screen needs to draw an app it only has the slug of. */
 export type AppsBySlug = Map<string, AppOfSlug>;
@@ -41,6 +51,9 @@ export function useAppsBySlug(): AppsBySlug {
             site: `https://${entry.domain}`,
           },
         ] as const,
+    ),
+    ...(apps.data?.commandLines ?? []).map(
+      ({ icon, name, site, slug }) => [slug, { icon, name, site }] as const,
     ),
     ...(apps.data?.apps ?? []).map((app, _, all) => {
       const shared =

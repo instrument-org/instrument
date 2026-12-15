@@ -1,6 +1,9 @@
 import { Button } from "@/client/components/ui/button";
 import { AppIcon } from "@/client/components/window/app-icon";
-import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
+import {
+  findApp,
+  useAppsBySlug,
+} from "@/client/components/window/apps-by-slug";
 import {
   ConnectControls,
   localServerLine,
@@ -29,7 +32,7 @@ import { signInsWaitingAtom } from "@/client/components/window/use-sign-in-landi
 import { connectLine } from "@/client/lib/connect-copy";
 import { macAppPermission } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
-import { cn } from "@/client/lib/utils";
+import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import {
   type ChatId,
@@ -113,8 +116,7 @@ export function ConnectAppCard({
   const dismiss = useMutation(rpcClient.apps.dismiss.mutationOptions());
   const appWindow = useContext(WindowContext);
 
-  const appOf = (slug: string) =>
-    apps.data?.apps.find((entry) => entry.slug === slug);
+  const appOf = (slug: string) => findApp(apps.data, slug);
   const statuses = rows.map((row): RowStatus => {
     if (apps.data === undefined) {
       return "open";
@@ -386,13 +388,17 @@ function siteSignInLine(
 function kindNow(row: Row, app: ListedApp | undefined): Row["kind"] {
   return app?.type === "web"
     ? "web"
-    : app?.type === "cli" || app?.status === "needs-steps"
-      ? "steps"
-      : app?.type === "mcp-local" && app.status === "needs-key"
-        ? "key"
-        : app?.type === "mcp-local" && app.status === "needs-approval"
-          ? "run"
-          : row.kind;
+    : app?.type === "cli"
+      ? app.givesSignIn
+        ? "run"
+        : "steps"
+      : app?.status === "needs-steps"
+        ? "steps"
+        : app?.type === "mcp-local" && app.status === "needs-key"
+          ? "key"
+          : app?.type === "mcp-local" && app.status === "needs-approval"
+            ? "run"
+            : row.kind;
 }
 
 /**
@@ -522,8 +528,10 @@ function ConnectRow({
     status === "refused";
   const failure =
     status === "failed" || status === "refused" ? status : undefined;
-  const app = apps.data?.apps.find((entry) => entry.slug === row.slug);
+  const app = findApp(apps.data, row.slug);
   const kind = kindNow(row, app);
+  const command = app?.type === "cli" && app.givesSignIn ? app : undefined;
+  const service = command?.service;
   const { fix, isFixing } = useFixConnection({
     name: row.name,
     slug: row.slug,
@@ -573,8 +581,22 @@ function ConnectRow({
         })}
         askedIn={askedIn}
         kind="run"
-        label={app?.type === "mcp-local" && app.bundled ? "Connect" : "Allow"}
+        label={
+          command !== undefined || (app?.type === "mcp-local" && app.bundled)
+            ? "Connect"
+            : "Allow"
+        }
         name={row.name}
+        {...(service !== undefined && {
+          onOtherWays: () => {
+            appWindow?.openScreen(`/apps/${service}`, {
+              gesture: "split",
+              ...(askedIn !== undefined && {
+                from: { chat: askedIn, kind: "chat" },
+              }),
+            });
+          },
+        })}
         primary={isLit}
         slug={row.slug}
       />
@@ -605,7 +627,16 @@ function ConnectRow({
           runs: row.runs,
         })
       : undefined;
-  const shownLine = line ?? runsLine;
+  // Whose sign-in a command would give chats, said before Connect gives it.
+  const commandLine =
+    actionable && command !== undefined
+      ? `Signed in${
+          command.connection?.account === undefined
+            ? ""
+            : ` as ${command.connection.account}`
+        } with ${command.command} on ${osConventions().thisComputer}`
+      : undefined;
+  const shownLine = line ?? commandLine ?? runsLine;
 
   return (
     <div

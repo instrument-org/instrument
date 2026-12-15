@@ -11,6 +11,7 @@ import {
 } from "../../src/lib/apps/connection";
 import { type McpOAuthStore } from "../../src/lib/apps/mcp/oauth-provider";
 import { loadApp } from "../../src/lib/apps/store";
+import { runAppTest } from "../../src/lib/apps/test-app";
 import { getWorkspaceConfig } from "../../src/lib/workspace-config";
 import {
   credentialOrigin,
@@ -99,6 +100,20 @@ export async function answerSignIn(
       origin: credentialOrigin(manifest),
       value: { access_token: SIGNED_IN_TOKEN, token_type: "Bearer" },
     });
+  }
+  // A command line's card gives leave to use the sign-in the command has,
+  // which the app then reads from the command itself.
+  if (manifest.type === "cli") {
+    await recordConnection(slug, {
+      approvedManifestHash: loaded.value.manifestHash,
+      status: "needs-approval",
+    });
+    const report = await runAppTest({
+      signal: AbortSignal.timeout(30_000),
+      slug,
+    });
+    await appChanged(slug, { event: report.passed ? "connected" : "failed" });
+    return;
   }
   await recordConnection(slug, {
     ...(account === undefined ? {} : { account }),

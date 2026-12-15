@@ -5,6 +5,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
+import { foldedActivityLines } from "./activity-lines";
 import { cardsOf, workCardOf, workCardTurnOf } from "./work-card";
 import {
   type TranscriptMessage,
@@ -215,6 +216,47 @@ describe("turnsOf", () => {
         "activity: Writing x4",
       ]
     `);
+  });
+
+  it("keeps each opened call's own line when a newer name joins the run", () => {
+    const run = (calls: Record<string, string>[]) => {
+      const [turn] = turnsOf(
+        [
+          typed("Make the page"),
+          message("assistant", (id) =>
+            calls.map((input) =>
+              call(id, "bash", { command: "ls", ...input }, { exitCode: 0 }),
+            ),
+          ),
+        ],
+        { isRunning: true },
+      );
+      const row = turn?.rows.find((each) => each.kind === "activity");
+      return (
+        row?.kind === "activity" &&
+        foldedActivityLines(row).lines.map((line) =>
+          line.kind === "call" ? line.label : line.part.text,
+        )
+      );
+    };
+    const building = [
+      { activity: "Building the page", explanation: "Loading instructions" },
+      { activity: "Building the page", explanation: "Finding sources" },
+    ];
+    expect(run(building)).toEqual(["Loading instructions", "Finding sources"]);
+    expect(
+      run([
+        ...building,
+        { activity: "Checking the page", explanation: "Opening the browser" },
+        // Handoff notes and the like carry a name and no words of their own.
+        { activity: "Saving notes" },
+      ]),
+    ).toEqual([
+      "Loading instructions",
+      "Finding sources",
+      "Opening the browser",
+      "Saving notes",
+    ]);
   });
 
   it("takes the words said between calls into the run's row, and keeps the last words as the reply", () => {

@@ -99,7 +99,9 @@ export type ActivityLine =
  * said between them. A run under one name takes that name as a heading over
  * its calls' own lines, and a named activity of one call is that call's row
  * under the name, with no heading over it. A run of calls named differently
- * has no heading, and each call keeps the name the agent gave it.
+ * has no heading: each call keeps its own line, and one with no words of its
+ * own (a handoff notes write) takes its name. A call's words never give way to
+ * its name, so an opened row keeps its lines as a newer name joins the run.
  */
 export function foldedActivityLines(row: ActivityRow): {
   heading?: string;
@@ -117,7 +119,9 @@ export function foldedActivityLines(row: ActivityRow): {
     label:
       row.title && onlyStep && row.steps.length === 1
         ? row.title
-        : isOneName
+        : isOneName ||
+            step.couldnt !== undefined ||
+            step.explanation !== undefined
           ? stepLine(step)
           : (step.activity ?? stepLine(step)),
     step,

@@ -403,7 +403,12 @@ async function carryOut(
       }
     }
     if (ask.on === "app" || ask.on === "folder") {
-      const denied = await setDenied(chatId, ask.on, ask.target, true).then(
+      const denied = await setDenied(
+        chatId,
+        ask.on,
+        ask.bundleId ?? ask.target,
+        true,
+      ).then(
         () => true,
         (error: unknown) => {
           getWorkspaceConfig().captureException(error);
@@ -1674,7 +1679,7 @@ async function grant(
   if (on === "page" || on === "admin" || on === "location") {
     return;
   }
-  await setDenied(chatId, on, target, false);
+  await setDenied(chatId, on, ask.bundleId ?? target, false);
   if (on === "folder" && ask.file) {
     await grantFile({ chatId, path: target, source: "card" });
     await recordAnswer(chatId, { did: "allowed", path: target });
@@ -1696,7 +1701,7 @@ async function grant(
     await grantFolder({ chatId, path: target, source: "card" });
     await recordAnswer(chatId, { did: "allowed", path: target });
   } else {
-    await grantApp(chatId, target);
+    await grantApp(chatId, target, ask.bundleId);
     await recordAnswer(chatId, { app: target, did: "allowed" });
   }
   if (decision === "always") {
@@ -1725,7 +1730,7 @@ async function setEveryChatLevel(
   if (on !== "app") {
     return;
   }
-  const bundleId = await appBundleId(target);
+  const bundleId = ask.bundleId ?? (await appBundleId(target));
   await updatePermissionSettings((settings) => ({
     ...settings,
     apps: [

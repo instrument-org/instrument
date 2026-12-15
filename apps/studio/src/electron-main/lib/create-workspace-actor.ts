@@ -61,6 +61,7 @@ import {
   seatbeltHelperPath,
   resolveAlias,
 } from "@/electron-main/lib/mac-native";
+import { computerUseHost } from "@/electron-main/lib/computer-use";
 import {
   isQuitApproving,
   isQuitGuardForcedInDev,
@@ -82,6 +83,7 @@ import {
   attachChats,
   BACKGROUND_PROCESS_TEARDOWN_MS,
   closeAllAgentBrowserSessions,
+  endComputerSessions,
   type DeviceId,
   ensurePythonBase,
   interruptTasksForQuit,
@@ -233,6 +235,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       resolveAlias,
       // Files refuses what the viewers' file channel refuses, by one rule.
       isRefusedFile: (hostPath) => isRefusedFile(hostPath),
+      computerUse: computerUseHost(),
       ...(process.platform === "darwin"
         ? {
             macAppAccess,
@@ -543,7 +546,12 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
               quitAsksAgain = 0;
             });
         }),
-        closeBrowserSessions: fromPromise(() => closeAllAgentBrowserSessions()),
+        closeBrowserSessions: fromPromise(async () => {
+          await Promise.all([
+            closeAllAgentBrowserSessions(),
+            endComputerSessions(),
+          ]);
+        }),
         closePages: fromPromise(() => browserViewManager.closePagesForQuit()),
         finishWindows: fromPromise(() => {
           browserViewManager.saveHistoriesForQuit();

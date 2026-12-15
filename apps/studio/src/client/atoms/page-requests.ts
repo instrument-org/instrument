@@ -6,6 +6,7 @@ export type SettingsTab =
   | "Account"
   | "Activity"
   | "Apps"
+  | "Computer"
   | "Developer"
   | "General"
   | "Memory"

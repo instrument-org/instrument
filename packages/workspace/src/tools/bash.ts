@@ -75,6 +75,12 @@ import {
   withBrowserFollowUp,
 } from "../lib/shell-commands/agent-browser-follow-up";
 import {
+  WindowAfterSchema,
+  windowAfterText,
+  WindowFollowUp,
+  withWindowFollowUp,
+} from "../lib/computer/window-after";
+import {
   CommandRunSchema,
   CommandRuns,
   keptStderr,
@@ -327,6 +333,11 @@ const bashOutputSchema = z.object({
    */
   pageAfter: PageAfterSchema.optional(),
   /**
+   * The window after the call's `instrument computer` actions changed it,
+   * when nothing in the call read it afterwards.
+   */
+  windowAfter: WindowAfterSchema.optional(),
+  /**
    * Where the tab the call's agent-browser commands last put a page in
    * stands in the user's window when the call ended, and whether they see it.
    */
@@ -535,6 +546,7 @@ const bashCapability = defineCapability({
         // command reports none, which is what the empty default stands for.
         let commands: string[] = [];
         const browserFollowUp = new BrowserFollowUp();
+        const windowFollowUp = new WindowFollowUp();
         const handOffs: HandOff[] = [];
         const asks: string[] = [];
         const appGuides: RecordedAppGuide[] = [];
@@ -558,7 +570,9 @@ const bashCapability = defineCapability({
                     withAppGuideHandOffs(appGuides, () =>
                       withBrowserFollowUp(browserFollowUp, () =>
                         withWindowPictures(windowPictures, () =>
-                          bash.exec(input.command, { signal: runSignal }),
+                          withWindowFollowUp(windowFollowUp, () =>
+                            bash.exec(input.command, { signal: runSignal }),
+                          ),
                         ),
                       ),
                     ),
@@ -737,6 +751,7 @@ const bashCapability = defineCapability({
           browserFollowUp.take(signal),
           browserFollowUp.takePlace(signal),
         ]);
+        const windowAfter = await windowFollowUp.take(signal);
         const screenshotPath = browserFollowUp.takeScreenshot();
         const screenshot =
           screenshotPath !== undefined && model.features.includes("inputImage")
@@ -791,6 +806,7 @@ const bashCapability = defineCapability({
           ...(pageDownloads.length > 0 ? { pageDownloads } : {}),
           output,
           ...(pageAfter ? { pageAfter } : {}),
+          ...(windowAfter ? { windowAfter } : {}),
           ...ran(),
           ...(outcome.exitCode !== 0 && stderr ? { stderr } : {}),
           ...(unshownRefusals.length > 0 ? { unshownRefusals } : {}),
@@ -977,6 +993,9 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.tabPlace ? ["", tabPlaceText(output.tabPlace)] : []),
       ...(output.pageAfter ? ["", pageAfterText(output.pageAfter)] : []),
     ];
+    const windowAfterSection = output.windowAfter
+      ? ["", windowAfterText(output.windowAfter)]
+      : [];
     const browserSkillSection = output.browserSkill
       ? ["", browserSkillText(output.browserSkill)]
       : [];
@@ -995,6 +1014,7 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
           "",
           durationLine,
           ...pageAfterSection,
+          ...windowAfterSection,
           ...browserSkillSection,
         ].join("\n"),
       };
@@ -1023,6 +1043,7 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
         "",
         durationLine,
         ...pageAfterSection,
+        ...windowAfterSection,
         ...browserSkillSection,
       ].join("\n"),
     };

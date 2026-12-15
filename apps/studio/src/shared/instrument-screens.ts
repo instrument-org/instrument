@@ -117,6 +117,7 @@ export const SETTINGS_SECTIONS = {
   memory: "Memory",
   skills: "Skills",
   permissions: "Permissions",
+  computer: "Computer Use",
   activity: "History",
   storage: "Storage",
   about: "About",

@@ -70,6 +70,12 @@ Which folders and places on this computer Instrument may use.
 - **Folders every chat can use** (`always-open`): Your Instrument folder, each chat’s files, past chats and caches, which every chat can use because Instrument needs them.
 - **Reset permissions** (`reset-permissions`): Put every folder and app back the way they were when you installed Instrument.
 
+### Computer Use (`computer`)
+
+What Instrument needs from your computer to work in your other apps.
+
+The sidebar lists this page only when the Computer Use feature flag is on, though a link opens it either way.
+
 ### History (`activity`)
 
 Whether Instrument keeps a history of what you do in it, whether chats can use it, and clearing it.

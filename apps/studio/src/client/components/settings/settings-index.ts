@@ -428,6 +428,10 @@ export const SETTINGS_PAGES: Record<
   Permissions: {
     detail: `Which folders and places on this computer ${APP_NAME} may use.`,
   },
+  Computer: {
+    detail: `What ${APP_NAME} needs from your computer to work in your other apps.`,
+    shownWhen: "the Computer Use feature flag is on",
+  },
   Activity: {
     detail: `Whether ${APP_NAME} keeps a history of what you do in it, whether chats can use it, and clearing it.`,
   },

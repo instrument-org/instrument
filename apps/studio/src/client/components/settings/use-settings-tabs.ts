@@ -1,5 +1,7 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { type SettingsTab } from "@/client/atoms/settings-modal";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
+import { useAtomValue } from "jotai";
 
 /** A group of the Settings sidebar: its pages, under a small label where it has one. */
 export type SettingsTabGroup = { label?: string; tabs: SettingsTab[] };
@@ -11,11 +13,20 @@ export type SettingsTabGroup = { label?: string; tabs: SettingsTab[] };
  */
 export function useSettingsTabGroups(): SettingsTabGroup[] {
   const isDeveloperMode = useDeveloperMode();
+  const { computer_use: computerUse } = useAtomValue(featuresAtom);
 
   return [
     { tabs: ["General", "Account"] },
     { label: "AI", tabs: ["Providers", "Apps", "Memory", "Skills"] },
-    { label: "Data & privacy", tabs: ["Permissions", "Activity", "Storage"] },
+    {
+      label: "Data & privacy",
+      tabs: [
+        "Permissions",
+        ...(computerUse ? (["Computer"] as const) : []),
+        "Activity",
+        "Storage",
+      ],
+    },
     { tabs: ["About", ...(isDeveloperMode ? (["Developer"] as const) : [])] },
   ];
 }

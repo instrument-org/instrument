@@ -84,6 +84,7 @@ import {
   connectMacApp,
   macAppsStandIn,
 } from "../src/test/helpers/mac-apps-launch";
+import { fakeDesktopHost } from "../src/test/helpers/fake-desktop-driver";
 import { getWorkspaceConfig } from "../src/lib/workspace-config";
 import { setAdminRunner } from "../src/lib/permissions/run-as-admin";
 import { ActionLog, actionsDir } from "../src/lib/actions/log";
@@ -590,6 +591,13 @@ export interface EvalCase {
    * Instrument out of them. Like `apps`, one set serves every case in a run.
    */
   macApps?: { connected: string[]; refused?: string[] };
+  /**
+   * `instrument computer` over a fake desktop
+   * (`src/test/helpers/fake-desktop-driver.ts`), so a run touches no real app.
+   * Like `apps`, one desktop serves every case in a run, so a case that reads
+   * what landed in it runs on its own.
+   */
+  computerDriver?: boolean;
   /**
    * The apps this computer is taken to have installed, by bundle identifier
    * (`md.obsidian`), in place of asking the system: what the chat's context
@@ -1177,6 +1185,11 @@ export async function runEvals(
           ? { macHelperBinPath: MAC_HELPER_BIN }
           : {}),
         ...(macAppsStandInFor && { macAppsServer: macAppsStandInFor.launch }),
+        ...(evals.some((evalCase) => evalCase.computerDriver) && {
+          computerUse: fakeDesktopHost(
+            path.join(workspaceRootDir, "computer-driver"),
+          ),
+        }),
         modelCache: noopModelCache,
         ...(evals.some((evalCase) => evalCase.approximateLocation) && {
           approximateLocation: () =>

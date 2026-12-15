@@ -22,6 +22,7 @@ import {
 } from "../native-sandbox";
 
 import { watchSubprocessTree } from "../subprocess-tree";
+import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { WINDOW_COMMAND } from "../../model-text/commands/window-command";
 import {
   collectAndForward,
@@ -348,8 +349,9 @@ export function binaryStdout(
 /**
  * A finished program's exit code and stderr with what the app adds to them:
  * the notes for a package.json, a setuid program, a signal, a program that
- * sandboxes itself or an `open` the sandbox refused, and the note for a
- * developer tool stub on a Mac without the tools.
+ * sandboxes itself or an `open` the sandbox refused, for a sign-in or an app
+ * the sandbox hides from it, and the note for a developer tool stub on a Mac
+ * without the tools.
  */
 export function withShimNotes({
   exitCode,
@@ -381,6 +383,11 @@ export function withShimNotes({
       ? undefined
       : (selfSandboxNote(file, `${stderr}\n${stdout}`) ??
         openRefusalNote(file, `${stderr}\n${stdout}`));
+  const hidden =
+    reach && exitCode !== 0
+      ? (hiddenSignInNote(file, `${stderr}\n${stdout}`) ??
+        hiddenProcessNote(file, `${stderr}\n${stdout}`))
+      : undefined;
   // A program that reached a developer tool stub on a Mac without the tools
   // fails with the stub's own error, which does not say what to do.
   // `xcode-select --install` reports a request the sandbox refused and still
@@ -397,6 +404,7 @@ export function withShimNotes({
     ...(setuid ? [`${setuid}\n`] : []),
     ...(signals ? [`${signals}\n`] : []),
     ...(selfSandbox ? [`${selfSandbox}\n`] : []),
+    ...(hidden ? [`${hidden}\n`] : []),
     ...(missingTools ? [missingTools] : []),
   ].join("");
   return {
@@ -490,6 +498,51 @@ export function openRefusalNote(
   return refused
     ? `\`${name}\` can't start apps from here. To show the person a file, folder or page, use \`${WINDOW_COMMAND.name} show <path or url>\`. To hand something to another app, link its address in your reply (\`feed://...\`, \`obsidian://...\`): the person's click opens it there.`
     : undefined;
+}
+
+/**
+ * What `gh` prints when it found no token anywhere for an account its config
+ * names: `default` is the source it gives for that, where a token GitHub
+ * turned down has `keyring`, the file or the variable it came from.
+ */
+const GH_FOUND_NO_TOKEN =
+  /The token in default is invalid|HTTP 401: Requires authentication/;
+
+/**
+ * The note for GitHub's command line held in a sandbox. It keeps its token in
+ * the system's keychain, which the sandbox closes on every platform, and
+ * reports the missing token as an invalid one and says to sign in again.
+ */
+export function hiddenSignInNote(
+  file: string,
+  output: string,
+): string | undefined {
+  return path.parse(file).name === "gh" && GH_FOUND_NO_TOKEN.test(output)
+    ? `\`gh\` can't read the person's GitHub sign-in from here: it is in the system's keychain, which commands can't open. This doesn't mean they are signed out or the token is bad, so don't ask them to sign in again. Use GitHub as a connected app (\`${APP_COMMAND.name}\`), or ask them to run the command in their own terminal.`
+    : undefined;
+}
+
+/**
+ * The note for a program that says its app is not running where the sandbox
+ * hides other processes from it: bubblewrap's process namespace on Linux and
+ * MXC's container on Windows. A command line tool that checks its app's pid
+ * before connecting to it finds none there. Seatbelt answers that check.
+ */
+export function hiddenProcessNote(
+  file: string,
+  output: string,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined {
+  if (
+    (platform !== "linux" && platform !== "win32") ||
+    !/\bnot[- ]running\b|\bisn['’]t running\b|\bno server running\b/i.test(
+      output,
+    )
+  ) {
+    return undefined;
+  }
+  const lister = platform === "win32" ? "tasklist" : "ps aux";
+  return `\`${path.parse(file).name}\` may be wrong about what is running: a program here sees only the processes its own command started. Check with \`${lister}\` before starting anything or telling the person it is not running.`;
 }
 
 /**

@@ -7,12 +7,16 @@ import { describe, expect, it } from "vitest";
 import {
   execShim,
   mapStreams,
+  hiddenProcessNote,
+  hiddenSignInNote,
   openRefusalNote,
   selfSandboxNote,
   setuidRefusalNote,
   shimOutput,
   signalRefusalNote,
+  withShimNotes,
 } from "./exec-shim";
+import { type NativeReach } from "../native-sandbox";
 import { withShellOutputSink } from "./output-sink";
 
 const runNode = (code: string) => execShim(process.execPath, ["-e", code], {});
@@ -154,6 +158,81 @@ describe("signalRefusalNote", () => {
       signalRefusalNote("/usr/bin/pkill", "Operation not permitted"),
     ).toMatchInlineSnapshot(
       `"pkill reaches only processes started in this same command. Stop one you started earlier with the shell's \`kill <pid>\` or \`kill bg_1\`; any other process belongs to the person."`,
+    );
+  });
+});
+
+describe("hiddenSignInNote", () => {
+  it.each([
+    [
+      "an account whose token gh could not find",
+      "X Failed to log in to github.com account sam (default)\n- The token in default is invalid.",
+      true,
+    ],
+    [
+      "a request gh sent with no token",
+      "HTTP 401: Requires authentication (https://api.github.com/graphql)",
+      true,
+    ],
+    [
+      "a token GitHub turned down",
+      "X Failed to log in to github.com using token (GH_TOKEN)\n- The token in GH_TOKEN is invalid.",
+      false,
+    ],
+    [
+      "nobody signed in",
+      "You are not logged into any GitHub hosts. To log in, run: gh auth login",
+      false,
+    ],
+  ])("%s", (_, output, noted) => {
+    expect(hiddenSignInNote("/opt/homebrew/bin/gh", output) !== undefined).toBe(
+      noted,
+    );
+  });
+
+  it("is only gh's", () => {
+    expect(
+      hiddenSignInNote("/usr/bin/curl", "HTTP 401: Requires authentication"),
+    ).toBeUndefined();
+  });
+});
+
+describe("hiddenProcessNote", () => {
+  const output = `{ "code": "not-running", "message": "Hex is not running" }`;
+
+  it.each([
+    ["linux", "ps aux"],
+    ["win32", "tasklist"],
+  ] as const)("on %s says to check with %s", (platform, lister) => {
+    expect(hiddenProcessNote("/usr/bin/hex", output, platform)).toContain(
+      `\`${lister}\``,
+    );
+  });
+
+  it("says nothing on macOS, where a program finds other processes", () => {
+    expect(hiddenProcessNote("/usr/bin/hex", output, "darwin")).toBeUndefined();
+  });
+});
+
+describe("withShimNotes", () => {
+  const failed = {
+    exitCode: 1,
+    file: "/opt/homebrew/bin/gh",
+    stderr: "The token in default is invalid.",
+    stdout: "",
+  };
+
+  it("tells only a program a sandbox held about a hidden sign-in", () => {
+    const reach: NativeReach = {
+      readOnly: [],
+      readWrite: [],
+      rules: { dangerouslyAllowEveryFolder: false, home: "/nope", rules: [] },
+    };
+    expect(withShimNotes({ ...failed, reach }).stderr).toContain(
+      "don't ask them to sign in again",
+    );
+    expect(withShimNotes({ ...failed, reach: undefined }).stderr).toBe(
+      failed.stderr,
     );
   });
 });

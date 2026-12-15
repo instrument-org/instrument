@@ -42,6 +42,7 @@ import {
   draftOfTab,
   groupLayoutOf,
   groupsOfOneTab,
+  isBlankNewTab,
   isNewChatTab,
   isProjectsTab,
   newTabHrefIn,
@@ -1051,9 +1052,11 @@ export function useTabGroupActions() {
    * Lists Getting started's groups, one per draft, in its project's well,
    * top to bottom in the order given, each holding one new chat on its
    * draft and named for it until that chat starts (`namedForDraft`). The groups this window lists showing a draft it replaces
-   * close first. With `show` the window comes up on the first; otherwise
-   * the group up stays up. The project's well shows the starter note from
-   * here on (`starterNoteAtom`).
+   * close first. With `show` the window comes up on the first, which takes
+   * the place of the group up when that is a lone new tab nobody wrote in
+   * (a new person's window opens on one); otherwise the group up stays up.
+   * The project's well shows the starter note from here on
+   * (`starterNoteAtom`).
    */
   const listGettingStarted = ({
     groups,
@@ -1065,6 +1068,7 @@ export function useTabGroupActions() {
     "groups" | "project" | "replacing" | "show"
   >) => {
     store.set(starterNoteAtom, project);
+    const blank = isShown ? loneBlankGroupUp() : undefined;
     const replaced = new Set(replacing);
     const listed = store.get(windowTabGroupsAtom) ?? [];
     const old = new Set(
@@ -1095,7 +1099,27 @@ export function useTabGroupActions() {
     }
     if (isShown && first !== undefined) {
       show(first);
+      if (blank !== undefined) {
+        closeAll([blank], first);
+      }
     }
+  };
+
+  /** The group up, where it is one new tab nobody wrote in or walked from, outside any project and not pinned. */
+  const loneBlankGroupUp = (): string | undefined => {
+    const up = groupUp();
+    if (up === undefined) {
+      return undefined;
+    }
+    const state = store.get(windowTabsAtom);
+    const [only, ...more] = tabsIn(state, up);
+    return only !== undefined &&
+      more.length === 0 &&
+      isBlankNewTab(only) &&
+      state.groups?.[up]?.pinned !== true &&
+      state.groups?.[up]?.project === undefined
+      ? up
+      : undefined;
   };
 
   /**

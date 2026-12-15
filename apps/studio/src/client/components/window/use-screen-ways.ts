@@ -79,13 +79,13 @@ export function useScreenWays({
     // asked, adds to it, and sends it themselves. Beside a chat or a new
     // chat, it goes on the end of that box, which takes the caret; else a
     // draft opens with the line in it.
-    ask: (prompt, { from } = {}) => {
+    ask: (prompt, { attach, from } = {}) => {
       const box =
         from === undefined
           ? undefined
           : composerBeside(store.get(windowTabsAtom), from);
       if (box === undefined) {
-        draftWith(prompt, showDraftFrom(from));
+        draftWith(prompt, showDraftFrom(from), attach);
         return;
       }
       store.get(promptDraftRefAtom(box))?.moveCaretToEnd();

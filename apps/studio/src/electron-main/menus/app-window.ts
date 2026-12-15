@@ -574,7 +574,7 @@ export function passCommandMenuChordToPage(pageId: number) {
 }
 
 /** An app window as the Window menu lists it. */
-export type OpenWindowRow = {
+type OpenWindowRow = {
   focus: () => void;
   isFocused: boolean;
   title: string;

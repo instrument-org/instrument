@@ -61,12 +61,7 @@ export function noteMenuActions(
     was &&
     was.size === now.size &&
     [...now].every(([id, label]) => was.get(id) === label) &&
-    wasClosed?.length === closed.length &&
-    closed.every(
-      (each, index) =>
-        wasClosed[index]?.id === each.id &&
-        wasClosed[index]?.label === each.label,
-    )
+    JSON.stringify(wasClosed) === JSON.stringify(closed)
   ) {
     return;
   }

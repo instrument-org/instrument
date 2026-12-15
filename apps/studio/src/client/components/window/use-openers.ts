@@ -35,7 +35,7 @@ import { toast } from "@/client/lib/toast";
 import { type useAppTabs } from "./app-tabs";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { chatListOptions } from "./chat-list-query";
-import { type OpenAllTab } from "./context";
+import { type OpenAllTab, type OpenTabsTarget } from "./context";
 import {
   askedOfBookmark,
   asksOwnPlace,
@@ -950,6 +950,56 @@ export function useOpeners({
         openScreen(href, options);
       }
     });
+  };
+  /**
+   * Opens several pages and paths beside the chat the ask is from, together:
+   * the first in front across from the chat, the rest waiting behind it in
+   * the order given. Every path's address is found before any tab opens, so
+   * where each lands reads the group as the ones before it left it: a page
+   * placed ahead of the first tab would find a chat alone and wait behind
+   * the chat on its own side.
+   */
+  const openTabsBesideChat = async (
+    targets: readonly OpenTabsTarget[],
+    ask: OpenAsk,
+  ) => {
+    const chat = fromChatOf(ask);
+    if (chat === undefined) {
+      return;
+    }
+    const found = await Promise.all(
+      targets.map(async (target) =>
+        target.kind === "page"
+          ? target
+          : {
+              href: await hrefOfNamedPath(target.path, chat),
+              kind: "screen" as const,
+            },
+      ),
+    );
+    const opening = found.filter(
+      (target) => target.kind === "page" || target.href !== undefined,
+    );
+    const open = (
+      target: (typeof opening)[number],
+      gesture: "background" | "newTab",
+    ) => {
+      if (target.kind === "page") {
+        openPage(target.url, { ...ask, gesture });
+      } else if (target.href !== undefined) {
+        openScreen(target.href, { ...ask, gesture });
+      }
+    };
+    const [first, ...rest] = opening;
+    if (first === undefined) {
+      return;
+    }
+    open(first, "newTab");
+    // Each waits right after the tab up across from the chat, the first, so
+    // the last goes first and they stand in the order given.
+    for (const target of rest.toReversed()) {
+      open(target, "background");
+    }
   };
   /**
    * Brings a tab group up where the person can see it: its window in front,
@@ -2262,6 +2312,9 @@ export function useOpeners({
     openAll,
     openNamedPath,
     openPage,
+    openTabs: (targets: readonly OpenTabsTarget[], ask: OpenAsk = {}) => {
+      void openTabsBesideChat(targets, ask);
+    },
     openScreen: (href: string, options?: OpenAsk) => {
       openScreen(href, reuseBlankOf(options ?? {}, placing));
     },

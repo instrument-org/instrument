@@ -9,6 +9,11 @@ export type OpenAllTab =
   | { kind: "page"; url: string }
   | { href: string; kind: "screen" };
 
+/** One tab of several opened beside a chat together (`WindowContextValue.openTabs`): a site, or a path the chat named. */
+export type OpenTabsTarget =
+  | { kind: "page"; url: string }
+  | { kind: "path"; path: string };
+
 /** What every screen of the window shares. */
 export interface WindowContextValue {
   /**
@@ -34,6 +39,12 @@ export interface WindowContextValue {
    * bookmark folder's Open All asks.
    */
   openAll?: (tabs: readonly OpenAllTab[], into: "group" | "window") => void;
+  /**
+   * Opens several pages and paths beside the chat the ask is from, together:
+   * the first in front across from the chat and the rest waiting behind it,
+   * in the order given.
+   */
+  openTabs?: (targets: readonly OpenTabsTarget[], ask?: OpenAsk) => void;
   /** Opens a page where the ask lands (`OpenAsk`). Answers the tab the page is in, by its id, where it opened in one. */
   openPage: (url: string, ask?: OpenAsk) => string | undefined;
   /** Opens a path the conversation named: a file in its viewer, a folder as the folder view standing in it. */

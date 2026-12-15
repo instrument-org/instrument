@@ -3132,3 +3132,70 @@ describe("where every open asked of a tab lands", () => {
     );
   });
 });
+
+describe("tabs opened beside a chat together", () => {
+  const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
+
+  it("opens across from a chat alone in the order asked, the first up, a page after a file included", async () => {
+    let change: ReturnType<typeof useWindowTabsChange> | undefined;
+    const { result, store } = windowOnTwoSides({
+      browser: {
+        openBeside: (
+          url: string,
+          {
+            id: _id,
+            isLoaded: _isLoaded,
+            openedBy: _by,
+            ...ask
+          }: Record<string, unknown>,
+        ) =>
+          change?.("openPageBesideChat", {
+            ask: ask as never,
+            id: StoreId.newTabId(),
+            openedAt: 1,
+            url,
+          }),
+      } as unknown as BrowserTabsHandle,
+      isSplit: false,
+      up: { href: chatHref(CHAT), id: CHAT_TAB, kind: "screen" },
+    });
+    change = result.current.change;
+    act(() => {
+      result.current.openers.openTabs(
+        [
+          { kind: "path", path: "/Users/mac-user/plan.pdf" },
+          { kind: "page", url: "https://oscar.example/" },
+          { kind: "path", path: "/Users/mac-user/scan.png" },
+          { kind: "page", url: "https://mail.example/" },
+        ],
+        { from: { chat: CHAT, kind: "chat", tab: CHAT_TAB } },
+      );
+    });
+    const named = () =>
+      result.current.windowTabs.layoutOf(GROUP).sides.map((side) =>
+        side.tabs.map((tab) => {
+          const name =
+            tab.kind === "page"
+              ? (tab.url ?? tab.id)
+              : tab.href.includes("plan.pdf")
+                ? "plan.pdf"
+                : tab.href.includes("scan.png")
+                  ? "scan.png"
+                  : tab.id;
+          return tab.id === side.up ? `${name}*` : name;
+        }),
+      );
+    await waitFor(() => {
+      expect(store.get(windowTabsAtom).tabs).toHaveLength(8);
+    });
+    expect(named()).toEqual([
+      [`${CHAT_TAB}*`, LEFT_PAGE],
+      [
+        "plan.pdf*",
+        "https://oscar.example/",
+        "scan.png",
+        "https://mail.example/",
+      ],
+    ]);
+  });
+});

@@ -249,55 +249,57 @@ export function WindowShell({
   useEffect(() => {
     document.title = windowTitle;
   }, [windowTitle]);
-  const { openAll, openNamedPath, openPage, openScreen } = useOpeners({
-    appTabs,
-    browser,
-    closedEntryOf: (kind, id) =>
-      store.get(appTabsAtom).recentlyClosed.find((entry) => {
-        const closedTabs = closedTabsOf(entry);
-        return kind === "group"
-          ? closedTabs.some((each) => each.group === id)
-          : tabNamed(closedTabs, id) !== undefined;
-      })?.id,
-    groupTabs: (ids) => {
-      const onScreen = groups.groupUp();
-      const made = groups.make({
-        fill: (group) => {
-          for (const id of ids) {
-            groups.moveTab(id, group, undefined, { keepsPinned: true });
-          }
-        },
-        isShownHere: false,
-      });
-      groups.place(made, {});
-      // The person's screen goes where its tabs went when none stayed.
-      if (onScreen !== undefined && !groups.hasTabs(onScreen)) {
-        groups.show(made);
-      }
-      return made;
+  const { openAll, openNamedPath, openPage, openScreen, openTabs } = useOpeners(
+    {
+      appTabs,
+      browser,
+      closedEntryOf: (kind, id) =>
+        store.get(appTabsAtom).recentlyClosed.find((entry) => {
+          const closedTabs = closedTabsOf(entry);
+          return kind === "group"
+            ? closedTabs.some((each) => each.group === id)
+            : tabNamed(closedTabs, id) !== undefined;
+        })?.id,
+      groupTabs: (ids) => {
+        const onScreen = groups.groupUp();
+        const made = groups.make({
+          fill: (group) => {
+            for (const id of ids) {
+              groups.moveTab(id, group, undefined, { keepsPinned: true });
+            }
+          },
+          isShownHere: false,
+        });
+        groups.place(made, {});
+        // The person's screen goes where its tabs went when none stayed.
+        if (onScreen !== undefined && !groups.hasTabs(onScreen)) {
+          groups.show(made);
+        }
+        return made;
+      },
+      moveTabs: (ids, group, placing) => {
+        groups.moveTabs(ids, group, placing);
+      },
+      isOpen: opened !== undefined,
+      names,
+      newGroup: (fill, options) => groups.make({ fill, ...options }),
+      newWindow: (moving) => groups.openWindowFor(moving, groupList.open),
+      openChat: (chat) => {
+        groups.openChat(chat, { returns: "untilUnrelated" });
+      },
+      reopenClosed: (entry, options) => {
+        reopenClosed(TabIdSchema.parse(entry), options);
+      },
+      showGroup: (group, { newWindow = false } = {}) => {
+        if (newWindow) {
+          groups.moveToNewWindow(group, groupList.open);
+        } else {
+          groups.show(group);
+        }
+      },
+      windowTabs,
     },
-    moveTabs: (ids, group, placing) => {
-      groups.moveTabs(ids, group, placing);
-    },
-    isOpen: opened !== undefined,
-    names,
-    newGroup: (fill, options) => groups.make({ fill, ...options }),
-    newWindow: (moving) => groups.openWindowFor(moving, groupList.open),
-    openChat: (chat) => {
-      groups.openChat(chat, { returns: "untilUnrelated" });
-    },
-    reopenClosed: (entry, options) => {
-      reopenClosed(TabIdSchema.parse(entry), options);
-    },
-    showGroup: (group, { newWindow = false } = {}) => {
-      if (newWindow) {
-        groups.moveToNewWindow(group, groupList.open);
-      } else {
-        groups.show(group);
-      }
-    },
-    windowTabs,
-  });
+  );
   // A driving script opens its pages the way an address typed here would,
   // and closes groups the way a row's menu does.
   useEffect(() => {
@@ -450,6 +452,7 @@ export function WindowShell({
     openNamedPath,
     openPage,
     openScreen,
+    openTabs,
     windowTabs,
   });
   const listedDrafts = useListedDrafts({

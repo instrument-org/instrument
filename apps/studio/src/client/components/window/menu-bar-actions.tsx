@@ -2,6 +2,7 @@ import { commandMenuOpenAtom } from "@/client/atoms/command-menu";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { rpcClient } from "@/client/rpc/client";
 import {
+  type ClosedMenuEntry,
   MENU_ACTIONS,
   type MenuActionId,
   type OfferedMenuAction,
@@ -18,15 +19,20 @@ import { useMenuCommands } from "./command-menu-commands";
 import { useFrontTabActions } from "./tab-actions";
 import { chatOfTab } from "./tab-model";
 import { useTabTitle } from "./tab-title";
+import { useRecentlyClosed } from "./window-space-menu";
 import { useWindowTabs } from "./window-tabs";
+
+/** How many closes History's Recently Closed lists, as the sidebar's reopen menu does. */
+const MOST_LISTED = 10;
 
 const isMenuAction = (id: string): id is MenuActionId => id in MENU_ACTIONS;
 
 /**
  * Tells the menu bar which of its rows for the chat, tab and tab group in
  * front this window can run, from the same actions the command menu offers
- * for them, so a row and its pick there never differ. Mounted once per
- * window; draws nothing.
+ * for them, so a row and its pick there never differ, and what it closed
+ * lately for History's Recently Closed. Mounted once per window; draws
+ * nothing.
  */
 export function MenuBarActions({
   closeGroups,
@@ -40,6 +46,7 @@ export function MenuBarActions({
   const { data: chats = [] } = useQuery(chatListOptions());
   const chatTitles = new Map(chats.map((chat) => [chat.id, chat.title]));
   const { active: tab } = useWindowTabs();
+  const recentlyClosed = useRecentlyClosed();
   const titleOfTab = useTabTitle(chatTitles);
   const developerMode = useDeveloperMode();
   const front = useFrontTabActions({
@@ -132,10 +139,19 @@ export function MenuBarActions({
   useEffect(() => {
     setMenuActionRuns(new Map([...now].map(([id, { run }]) => [id, run])));
   });
+  const closed: ClosedMenuEntry[] = recentlyClosed
+    .slice(0, MOST_LISTED)
+    .map((entry) => {
+      const title = titleOfTab(entry.tab);
+      return {
+        id: entry.id,
+        label: entry.tabCount > 1 ? `${title} (${entry.tabCount} tabs)` : title,
+      };
+    });
   const report = useEffectEvent(() => {
-    void safe(rpcClient.window.noteMenuActions.call({ offered }));
+    void safe(rpcClient.window.noteMenuActions.call({ closed, offered }));
   });
-  const said = JSON.stringify(offered);
+  const said = JSON.stringify([closed, offered]);
   useEffect(() => {
     report();
   }, [said]);

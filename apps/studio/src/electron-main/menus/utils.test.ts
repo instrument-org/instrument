@@ -58,12 +58,36 @@ function bar(menus: MenuItemConstructorOptions[]) {
 }
 
 describe("the app menu and the Window menu", () => {
-  it("off the Mac, is only the items it is given, with none of Electron's chords", async () => {
+  it("off the Mac, lists Minimize, Maximize, the items given and the open windows, with none of Electron's chords", async () => {
     const { createWindowMenu } = await menusOn("linux");
-    const items = [{ label: "Merge All Windows" }];
-    expect(createWindowMenu(items)).toEqual([
-      { label: "Window", submenu: items },
-    ]);
+    const focus = vi.fn<() => void>();
+    const [menu] = createWindowMenu(
+      [{ label: "Merge All Windows" }],
+      [
+        { focus: () => {}, isFocused: true, title: "Help desk pricing" },
+        { focus, isFocused: false, title: "Q3 hiring plan" },
+      ],
+    );
+    const submenu = Array.isArray(menu?.submenu) ? menu.submenu : [];
+    expect(
+      submenu.map((item) =>
+        item.type === "separator"
+          ? "---"
+          : `${item.label}${item.checked ? " ✓" : ""}${item.accelerator || item.role ? " (bound)" : ""}`,
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "Minimize",
+        "Maximize",
+        "---",
+        "Merge All Windows",
+        "---",
+        "Help desk pricing ✓",
+        "Q3 hiring plan",
+      ]
+    `);
+    submenu.at(-1)?.click?.({} as never, undefined, {} as never);
+    expect(focus).toHaveBeenCalledOnce();
     expect(createWindowMenu()).toEqual([]);
   });
 

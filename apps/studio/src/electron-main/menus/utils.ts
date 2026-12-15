@@ -301,9 +301,12 @@ export function createEditMenu(
  * The order matches the links on the app's Help page.
  */
 export function createHelpMenu({
+  openHelp,
   reportProblem,
   shortcutGuide,
 }: {
+  /** The app's own Help page, first, as a Mac app's Help menu opens its help. */
+  openHelp?: () => void;
   reportProblem?: () => void;
   /** Its menu row, chord and all, which the app window draws from its own chords. */
   shortcutGuide?: MenuItemConstructorOptions;
@@ -312,6 +315,20 @@ export function createHelpMenu({
     label: "Help",
     role: "help" as const,
     submenu: [
+      ...(openHelp
+        ? ([
+            {
+              // Not the function itself: a menu click passes it the menu item.
+              click: () => {
+                openHelp();
+              },
+              label: "Instrument Help",
+              ...menuSymbol("book.closed"),
+            },
+            ...(shortcutGuide ? [shortcutGuide] : []),
+            { type: "separator" },
+          ] satisfies MenuItemConstructorOptions[])
+        : []),
       ...(reportProblem
         ? ([
             {
@@ -328,7 +345,7 @@ export function createHelpMenu({
         label: "Support",
         ...menuSymbol("questionmark.circle"),
       },
-      ...(shortcutGuide
+      ...(shortcutGuide && !openHelp
         ? ([
             { type: "separator" },
             shortcutGuide,
@@ -347,11 +364,52 @@ export function createHelpMenu({
  */
 export function createWindowMenu(
   windowItems: MenuItemConstructorOptions[] = [],
+  openWindows: readonly {
+    focus: () => void;
+    isFocused: boolean;
+    title: string;
+  }[] = [],
 ): MenuItemConstructorOptions[] {
   if (!IS_MAC) {
-    return windowItems.length > 0
-      ? [{ label: "Window", submenu: windowItems }]
-      : [];
+    if (windowItems.length === 0) {
+      return [];
+    }
+    // What a Mac's Window menu has without asking, with no chords, so the
+    // system's own keys stay the system's.
+    return [
+      {
+        label: "Window",
+        submenu: [
+          {
+            click: () => {
+              BrowserWindow.getFocusedWindow()?.minimize();
+            },
+            label: "Minimize",
+          },
+          {
+            click: () => {
+              BrowserWindow.getFocusedWindow()?.maximize();
+            },
+            label: "Maximize",
+          },
+          { type: "separator" },
+          ...windowItems,
+          ...(openWindows.length > 0
+            ? [
+                { type: "separator" as const },
+                ...openWindows.map(({ focus, isFocused, title }) => ({
+                  checked: isFocused,
+                  click: () => {
+                    focus();
+                  },
+                  label: title,
+                  type: "checkbox" as const,
+                })),
+              ]
+            : []),
+        ],
+      },
+    ];
   }
   return [
     {

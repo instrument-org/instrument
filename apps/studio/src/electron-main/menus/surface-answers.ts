@@ -1,4 +1,5 @@
 import {
+  type ClosedMenuEntry,
   type MenuActionId,
   type OfferedMenuAction,
 } from "@/shared/menu-actions";
@@ -39,25 +40,52 @@ export function noteCommandsAnswered(
 
 /** What each app window last said it offers of the menu's actions (`MENU_ACTIONS`), by its web contents. */
 const offeredBy = new Map<number, ReadonlyMap<MenuActionId, string>>();
+/** What each app window last listed as closed lately, for History's Recently Closed. */
+const closedBy = new Map<number, readonly ClosedMenuEntry[]>();
 
-/** Notes the actions a window offers and their names; tells the menu when that changed. */
+/** Notes the actions a window offers and their names, and what it closed lately; tells the menu when either changed. */
 export function noteMenuActions(
   webContentsId: number,
-  offered: readonly OfferedMenuAction[],
+  {
+    closed,
+    offered,
+  }: {
+    closed: readonly ClosedMenuEntry[];
+    offered: readonly OfferedMenuAction[];
+  },
 ) {
   const was = offeredBy.get(webContentsId);
   const now = new Map(offered.map(({ id, label }) => [id, label]));
+  const wasClosed = closedBy.get(webContentsId);
   if (
     was &&
     was.size === now.size &&
-    [...now].every(([id, label]) => was.get(id) === label)
+    [...now].every(([id, label]) => was.get(id) === label) &&
+    wasClosed?.length === closed.length &&
+    closed.every(
+      (each, index) =>
+        wasClosed[index]?.id === each.id &&
+        wasClosed[index]?.label === each.label,
+    )
   ) {
     return;
   }
   offeredBy.set(webContentsId, now);
+  closedBy.set(webContentsId, closed);
   for (const listener of listeners) {
     listener(webContentsId);
   }
+}
+
+/** What a window closed lately, newest first; none for no window. */
+export function recentlyClosedOf(
+  window:
+    | (Pick<BrowserWindow, "isDestroyed"> & { webContents: { id: number } })
+    | null,
+): readonly ClosedMenuEntry[] {
+  return window === null || window.isDestroyed()
+    ? []
+    : (closedBy.get(window.webContents.id) ?? []);
 }
 
 /** The menu's actions a window offers now, by id, with their names; none for no window. */
@@ -75,6 +103,7 @@ export function menuActionsOf(
 export function forgetCommandsAnswered(webContentsId: number) {
   answeredBy.delete(webContentsId);
   offeredBy.delete(webContentsId);
+  closedBy.delete(webContentsId);
 }
 
 /** Calls `listener` with a window's web contents whenever what it answers changes. */

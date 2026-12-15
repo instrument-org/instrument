@@ -20,6 +20,12 @@ export const MENU_ACTIONS = {
   rename: { label: "Rename Chat…" },
   "stop-all-chats": { label: "Stop All Chats" },
   "stop-chat": { label: "Stop Chat" },
+  "toggle-bookmarks-bar": {
+    label: "Show Bookmarks Bar",
+    takesWindowLabel: true,
+  },
+  "toggle-side-panel": { label: "Show Side Panel", takesWindowLabel: true },
+  "toggle-sidebar": { label: "Show Sidebar", takesWindowLabel: true },
 } as const satisfies Record<string, { label: string; takesWindowLabel?: true }>;
 
 export type MenuActionId = keyof typeof MENU_ACTIONS;
@@ -32,3 +38,6 @@ export const MENU_ACTION_IDS = Object.keys(MENU_ACTIONS) as [
 
 /** An action the window offers now, under the name it gives it. */
 export type OfferedMenuAction = { id: MenuActionId; label: string };
+
+/** A tab or tab group on the window's closed list, by its entry id, under its title, newest first. */
+export type ClosedMenuEntry = { id: string; label: string };

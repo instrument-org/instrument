@@ -53,9 +53,13 @@ async function macMenuBar() {
       isAnswered: () => true,
       mergeAll: () => {},
       offered: new Map(),
+      openHelp: () => {},
+      openWindows: [],
       openNew: () => {},
       openNewWithChat: () => {},
       reopenClosed: () => {},
+      reopenEntry: () => {},
+      recentlyClosed: [],
       reopenClosedWindow: () => {},
     });
   } finally {

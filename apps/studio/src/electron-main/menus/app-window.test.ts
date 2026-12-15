@@ -65,9 +65,13 @@ const NO_WINDOW_ACTIONS = {
   isAnswered: () => true,
   mergeAll: () => {},
   offered: new Map(),
+  openHelp: () => {},
+  openWindows: [],
   openNew: () => {},
   openNewWithChat: () => {},
   reopenClosed: () => {},
+  reopenEntry: () => {},
+  recentlyClosed: [],
   reopenClosedWindow: () => {},
 };
 
@@ -271,6 +275,7 @@ describe("the items acting on the tab up", () => {
         isAnswered: (id) => isMenuItemAnswered(window, id),
         // Every action offered, so only the rows the surfaces answer gray.
         offered: new Map(MENU_ACTION_IDS.map((id) => [id, id])),
+        recentlyClosed: [{ id: "closed-1", label: "Help desk pricing" }],
       })
         .flatMap(submenuRows)
         .filter((item) => item.enabled === false && item.visible !== false)
@@ -370,6 +375,37 @@ describe("a row running the command menu's action", () => {
       command: { id: "rename", type: "menuAction" },
       webContentsId: 7,
     });
+  });
+});
+
+describe("the View and History rows the window names", () => {
+  it("say what the sidebar and side panel rows will do, and reopen a closed entry by its id", async () => {
+    vi.resetModules();
+    const { createAppWindowMenu } = await import("./app-window");
+    const reopenEntry = vi.fn<(id: string) => void>();
+    const menus = createAppWindowMenu({
+      ...NO_WINDOW_ACTIONS,
+      offered: new Map<MenuActionId, string>([
+        ["toggle-side-panel", "Hide Side Panel"],
+        ["toggle-sidebar", "Hide Sidebar"],
+      ]),
+      recentlyClosed: [{ id: "closed-1", label: "Help desk pricing" }],
+      reopenEntry,
+    });
+    const labels = menus.flatMap(submenuRows).map((item) => item.label);
+    expect(labels).toContain("Hide Sidebar");
+    expect(labels).toContain("Hide Side Panel");
+    // A window that has said nothing names neither as hiding.
+    const silent = createAppWindowMenu(NO_WINDOW_ACTIONS)
+      .flatMap(submenuRows)
+      .map((item) => item.label);
+    expect(silent).toContain("Show Sidebar");
+
+    const closed = menus
+      .flatMap(submenuRows)
+      .find((item) => item.label === "Help desk pricing");
+    (closed?.click as ((...args: unknown[]) => void) | undefined)?.({}, {}, {});
+    expect(reopenEntry).toHaveBeenCalledWith("closed-1");
   });
 });
 
@@ -576,9 +612,13 @@ describe("a tab chord sent to a page", () => {
       isAnswered: () => true,
       mergeAll: () => {},
       offered: new Map(),
+      openHelp: () => {},
+      openWindows: [],
       openNew,
       openNewWithChat: () => {},
       reopenClosed: () => {},
+      reopenEntry: () => {},
+      recentlyClosed: [],
       reopenClosedWindow: () => {},
     });
     quit.mockClear();

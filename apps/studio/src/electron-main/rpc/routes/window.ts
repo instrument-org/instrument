@@ -337,17 +337,18 @@ const noteCommandsAnswered = base
     noteAnswered(context.webContentsId, input.answered);
   });
 
-/** Which of the menu's actions (`MENU_ACTIONS`) the calling window offers now, and their names. */
+/** Which of the menu's actions (`MENU_ACTIONS`) the calling window offers now and their names, and what it closed lately. */
 const noteMenuActions = base
   .input(
     z.object({
+      closed: z.array(z.object({ id: z.string(), label: z.string() })),
       offered: z.array(
         z.object({ id: z.enum(MENU_ACTION_IDS), label: z.string() }),
       ),
     }),
   )
   .handler(({ context, input }) => {
-    noteOffered(context.webContentsId, input.offered);
+    noteOffered(context.webContentsId, input);
   });
 
 /** Whether this window is the one to clear what the launch left over. */

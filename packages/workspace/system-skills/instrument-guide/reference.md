@@ -124,13 +124,13 @@ On a Mac these are the menu bar’s menus, the first named for Instrument; on Wi
 - **Instrument**: Check for Updates…, Settings…
 - **File**: New Tab Group, New Tab, New Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…
 - **Edit**: Find, Speech
-- **View**: Toggle Sidebar, Toggle Side Panel, Show Bookmarks Bar, Command Menu, Next Tab Group, Previous Tab Group, Reload Page, View Page Source, Actual Size, Zoom In, Zoom Out
+- **View**: Show Sidebar, Show Side Panel, Hide Bookmarks Bar, Command Menu, Next Tab Group, Previous Tab Group, Reload Page, View Page Source, Actual Size, Zoom In, Zoom Out
 - **Chat**: Choose Model, Dictate, Stop Chat, Stop All Chats, Rename Chat…, Add to Project…, Copy, Delete Chat
-- **History**: Back, Forward, Show History, Clear Browsing Data…
+- **History**: Back, Forward, Show History, Recently Closed, Clear Browsing Data…
 - **Bookmarks**: Bookmark Manager, Bookmark This Tab…, Bookmark All Tabs…
 - **Tab**: Show Next Tab, Show Previous Tab, Duplicate Tab, Move Tab to Tab Group…, Move Tab to New Window, Close Other Tabs, New Tab in Split, Close Split, Move Tab to Other Side, Focus Left Side, Focus Right Side, Pin Tab Group, Duplicate Tab Group, Close Other Tab Groups
 - **Window**: Merge All Windows
-- **Help**: Send Feedback…, Support, Keyboard Shortcuts
+- **Help**: Instrument Help, Keyboard Shortcuts, Send Feedback…, Support
 
 ## Keyboard shortcuts
 

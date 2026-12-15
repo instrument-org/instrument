@@ -8,7 +8,11 @@ import {
   toggleBookmarksBar,
 } from "@/electron-main/stores/workspace/preferences";
 import { CODE_EDITOR_FOCUS_CHANNEL } from "@/shared/constants";
-import { MENU_ACTIONS, type MenuActionId } from "@/shared/menu-actions";
+import {
+  type ClosedMenuEntry,
+  MENU_ACTIONS,
+  type MenuActionId,
+} from "@/shared/menu-actions";
 import { OS_CONVENTIONS, osOf } from "@/shared/os-conventions";
 import {
   type PageChordOwner,
@@ -227,9 +231,11 @@ const SHORTCUT_GUIDE_CHORD = chord("openShortcutGuide", (window) => {
 });
 
 /** The sidebar of tab groups put away and brought back, on the usual sidebar chord, and the side panel at the right edge. */
+const SIDEBAR_CHORD = chord("toggleSidebar");
+const SIDE_PANEL_CHORD = chord("toggleSidePanel");
 const VIEW_CHORDS: WindowChord[] = [
-  chord("toggleSidebar"),
-  chord("toggleSidePanel"),
+  SIDEBAR_CHORD,
+  SIDE_PANEL_CHORD,
   // The page in front of the user, never the window: reloading the window
   // takes every browser guest down with its document. The window decides
   // which page that is (page-chords.ts).
@@ -567,6 +573,13 @@ export function passCommandMenuChordToPage(pageId: number) {
   guest.sendInputEvent({ keyCode: "K", modifiers, type: "keyUp" });
 }
 
+/** An app window as the Window menu lists it. */
+export type OpenWindowRow = {
+  focus: () => void;
+  isFocused: boolean;
+  title: string;
+};
+
 /** What the menu does with the windows themselves, which the windows' own module answers. */
 export interface WindowMenuActions {
   canMerge: boolean;
@@ -574,6 +587,14 @@ export interface WindowMenuActions {
   /** Whether the focused window has something to act on for a chord's item (`isMenuItemAnswered`); the rest are gray. */
   isAnswered: (id: WindowShortcutId | undefined) => boolean;
   mergeAll: () => void;
+  /** Help › Instrument Help: the app's Help page, in the window in front. */
+  openHelp: () => void;
+  /** The app windows open, in the order they opened, for the Window menu where the system lists none. */
+  openWindows: readonly OpenWindowRow[];
+  /** What the focused window closed lately, newest first, for History › Recently Closed. */
+  recentlyClosed: readonly ClosedMenuEntry[];
+  /** One entry of the focused window's closed list back, by its id. */
+  reopenEntry: (id: string) => void;
   /** The command menu's actions the focused window offers now, by id, with the names it gives them (`MENU_ACTIONS`); the rest are gray. */
   offered: ReadonlyMap<MenuActionId, string>;
   openNew: () => void;
@@ -723,6 +744,21 @@ export function createAppWindowMenu(
       ...menuItems(HISTORY_ALIAS_CHORDS, windows),
       { type: "separator" },
       ...menuItems(ACTIVITY_CHORDS, windows),
+      // The list the sidebar's reopen menu shows, where Safari and Chrome
+      // keep theirs.
+      {
+        label: "Recently Closed",
+        submenu:
+          windows.recentlyClosed.length === 0
+            ? [{ enabled: false, label: "No Closed Tabs" }]
+            : windows.recentlyClosed.map(({ id, label }) => ({
+                click: () => {
+                  windows.reopenEntry(id);
+                },
+                label,
+              })),
+        ...menuSymbol("clock.arrow.circlepath"),
+      },
       { type: "separator" },
       {
         click: () => {
@@ -767,16 +803,29 @@ export function createAppWindowMenu(
   const viewMenu: MenuItemConstructorOptions = {
     ...shared,
     submenu: [
-      ...menuItems(VIEW_CHORDS.slice(0, 2), windows),
-      // Ticked while the bar shows, as Chrome's View menu has it. A preference
-      // the main process keeps for every window at once, so no window is asked.
+      // Named for what each will do, as the command menu names them.
       {
-        checked: showsBookmarksBar(),
+        ...menuItem(SIDEBAR_CHORD, windows),
+        label:
+          windows.offered.get("toggle-sidebar") ??
+          MENU_ACTIONS["toggle-sidebar"].label,
+      },
+      {
+        ...menuItem(SIDE_PANEL_CHORD, windows),
+        label:
+          windows.offered.get("toggle-side-panel") ??
+          MENU_ACTIONS["toggle-side-panel"].label,
+      },
+      // A preference the main process keeps for every window at once, so no
+      // window is asked; the window's report of its label is what rebuilds
+      // the menu when the bar is turned on or off elsewhere.
+      {
         click: () => {
           toggleBookmarksBar();
         },
-        label: "Show Bookmarks Bar",
-        type: "checkbox" as const,
+        label: showsBookmarksBar()
+          ? "Hide Bookmarks Bar"
+          : "Show Bookmarks Bar",
         ...menuSymbol("book"),
       },
       { type: "separator" },
@@ -817,17 +866,21 @@ export function createAppWindowMenu(
     historyMenu,
     bookmarksMenu,
     tabMenu,
-    ...createWindowMenu([
-      {
-        click: () => {
-          windows.mergeAll();
+    ...createWindowMenu(
+      [
+        {
+          click: () => {
+            windows.mergeAll();
+          },
+          enabled: windows.canMerge,
+          label: "Merge All Windows",
+          ...menuSymbol("rectangle.stack"),
         },
-        enabled: windows.canMerge,
-        label: "Merge All Windows",
-        ...menuSymbol("rectangle.stack"),
-      },
-    ]),
+      ],
+      windows.openWindows,
+    ),
     createHelpMenu({
+      openHelp: windows.openHelp,
       reportProblem: () => {
         const window = BrowserWindow.getFocusedWindow();
         window?.webContents.focus();

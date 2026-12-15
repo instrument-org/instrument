@@ -1082,7 +1082,7 @@ export function createWords(app, config = {}) {
     async isOpen() {
       return (await look()).sidebarOpen;
     },
-    toggle: () => menuWord("View", "Toggle Sidebar"),
+    toggle: async () => menuWord("View", (await look()).sidebarOpen ? "Hide Sidebar" : "Show Sidebar"),
     async width(px) {
       const edge = find("separator", "Resize the sidebar");
       const box = await edge.box();

@@ -8,7 +8,10 @@ import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { bookmarksAtom } from "@/client/bookmarks/store";
 import { versionLabel } from "@/client/lib/release-notes";
-import { type ScreenName } from "@/shared/instrument-screens";
+import {
+  type ScreenName,
+  SETTINGS_SECTIONS,
+} from "@/shared/instrument-screens";
 import { type Draft } from "@/shared/drafts";
 import { safe } from "@orpc/client";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -322,6 +325,9 @@ export function useRowLines(
     case "newTab":
     case "page": {
       return title === "New Tab" ? newTabLines(undefined) : quiet(title, "");
+    }
+    case "viewer": {
+      return quiet(title, SETTINGS_SECTIONS.skills);
     }
   }
 }

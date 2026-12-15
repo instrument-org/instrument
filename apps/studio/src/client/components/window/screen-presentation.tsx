@@ -299,21 +299,18 @@ export function screenIdentity(
         title: "Context",
       };
     }
-    // A viewer's page is under Settings › Skills, where its skill is listed.
+    // A viewer's page is under Skills, where its skill is listed.
     case "viewer": {
       const viewer = viewers?.get(screen.id);
+      const name = viewer?.name ?? screen.id;
       return {
         icon: viewer ? (
           <ViewerMark className="size-3.5" viewer={viewer} />
         ) : (
           <EyeIcon className="size-3.5" />
         ),
-        location: {
-          kind: "builtin",
-          part: SETTINGS_SECTIONS.skills,
-          screen: "settings",
-        },
-        title: viewer?.name ?? screen.id,
+        location: { kind: "viewer", name, viewer: viewer ?? { id: screen.id } },
+        title: name,
       };
     }
     // A debug page says its own address, which the field takes back.

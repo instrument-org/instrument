@@ -2960,3 +2960,242 @@ describe("a pick", () => {
     });
   });
 });
+
+/**
+ * Where every open asked of a tab lands today, through the window's own
+ * openers: each surface up on the left, in a group of one side and of two,
+ * asked from that tab as the surface asks, as a ⌘K pick over it, and with
+ * nothing named, by each gesture, for each kind of thing. One line per
+ * case, kept in a file so a change to placement shows as the lines it
+ * moves; a refactor of placement keeps every line, and a change meant to
+ * move one says which.
+ *
+ * A screen's line draws the group after it, its sides in brackets, `*` on
+ * the tab up on its side, `+` on the tab the open made, `⌨` on the side
+ * with the keyboard; the tabs there before are `up` (the surface), `left`
+ * behind it, and `right` and `right2` across. A web page's line is what the
+ * window asks its pages of, which `placement-record/beside-chat.txt`
+ * follows on from for a page beside a chat.
+ */
+describe("where every open asked of a tab lands", () => {
+  const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
+  const OTHER_CHAT = ChatIdSchema.parse("2026-11-20-budget");
+  type Up = NonNullable<Parameters<typeof windowOnTwoSides>[0]>["up"];
+  const SURFACES: [string, Up, OpenAsk][] = [
+    [
+      "chat",
+      { href: chatHref(CHAT), id: CHAT_TAB, kind: "screen" },
+      { from: { chat: CHAT, kind: "chat", tab: CHAT_TAB } },
+    ],
+    [
+      "file",
+      {
+        href: fileHref("/Users/mac-user/notes.md"),
+        id: CHAT_TAB,
+        kind: "screen",
+      },
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
+    [
+      "New Tab",
+      { href: newChatHref(), id: CHAT_TAB, kind: "screen" },
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
+    [
+      "Help",
+      { href: "/help", id: CHAT_TAB, kind: "screen" },
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
+    [
+      "History",
+      { href: "/activity", id: CHAT_TAB, kind: "screen" },
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
+    [
+      "web page",
+      { id: CHAT_TAB, kind: "page", openedAt: 0 },
+      { from: { kind: "tab", tab: CHAT_TAB } },
+    ],
+  ];
+  const ASKED: [string, (own: OpenAsk) => OpenAsk][] = [
+    ["from it", (own) => own],
+    ["⌘K pick over it", () => ({ from: { kind: "pick", tab: CHAT_TAB } })],
+    ["from nowhere", () => ({})],
+  ];
+  const GESTURES = ["click", "background", "newTab", "split"] as const;
+  const SCREENS: [string, string][] = [
+    ["chat", chatHref(OTHER_CHAT)],
+    ["app", "/apps/github"],
+    ["file", fileHref("/Users/mac-user/plan.md")],
+  ];
+  const NAMES: Record<string, string> = {
+    [CHAT_TAB]: "up",
+    [LEFT_PAGE]: "left",
+    [RIGHT_BEHIND]: "right2",
+    [RIGHT_UP]: "right",
+  };
+
+  function screenLine(up: Up, isSplit: boolean, href: string, asked: OpenAsk) {
+    const { result, store } = windowOnTwoSides({ isSplit, up });
+    const groupsBefore = spies.newGroup.mock.calls.length;
+    const windowsBefore = spies.newWindow.mock.calls.length;
+    const before = new Set(store.get(windowTabsAtom).tabs.map((tab) => tab.id));
+    act(() => {
+      result.current.openers.openScreen(href, asked);
+    });
+    const { tabs } = store.get(windowTabsAtom);
+    const made = tabs.find((tab) => !before.has(tab.id));
+    if (spies.newGroup.mock.calls.length > groupsBefore) {
+      return "a new tab group";
+    }
+    if (spies.newWindow.mock.calls.length > windowsBefore) {
+      return "a new window";
+    }
+    if (made !== undefined && made.group !== GROUP) {
+      return `a tab in ${made.group ?? "no group"}`;
+    }
+    const layout = result.current.windowTabs.layoutOf(GROUP);
+    const walked =
+      made === undefined &&
+      tabs.some(
+        (tab) =>
+          tab.id === CHAT_TAB && tab.kind === "screen" && tab.href === href,
+      );
+    return (
+      layout.sides
+        .map(
+          (side, index) =>
+            `[${index === layout.focused ? "⌨ " : ""}${side.tabs
+              .map(
+                (tab) =>
+                  `${NAMES[tab.id] ?? "new"}${tab.id === side.up ? "*" : ""}${tab.id === made?.id ? "+" : ""}`,
+              )
+              .join(" ")}]`,
+        )
+        .join(" ") + (walked ? " (up walked there)" : "")
+    );
+  }
+
+  function pageLine(up: Up, isSplit: boolean, asked: OpenAsk) {
+    const asks: string[] = [];
+    const say = (name: string) => (_url?: string, options?: object) => {
+      asks.push(
+        `${name} ${JSON.stringify(options ?? {}, (key, value: unknown) => (key === "replacing" ? "the tab up" : value))}`,
+      );
+      return name === "openBeside"
+        ? { front: true, id: StoreId.newTabId() }
+        : StoreId.newTabId();
+    };
+    const groupsBefore = spies.newGroup.mock.calls.length;
+    const { result } = windowOnTwoSides({
+      browser: {
+        navigate: say("navigate"),
+        open: say("open"),
+        openBeside: say("openBeside"),
+        openOrFocus: say("openOrFocus"),
+      } as unknown as BrowserTabsHandle,
+      isSplit,
+      up,
+    });
+    act(() => {
+      result.current.openers.openPage("https://example.com/", asked);
+    });
+    if (spies.newGroup.mock.calls.length > groupsBefore) {
+      asks.push("a new tab group");
+    }
+    return asks
+      .join("; ")
+      .replaceAll(CHAT_TAB, "up")
+      .replaceAll(GROUP, "group");
+  }
+
+  it("keeps every case where it lands today", async () => {
+    const lines = SURFACES.flatMap(([surface, up, own]) =>
+      [false, true].flatMap((isSplit) =>
+        ASKED.flatMap(([asking, askOf]) =>
+          GESTURES.flatMap((gesture) => {
+            const asked = { ...askOf(own), gesture };
+            const head = `${surface}${isSplit ? " | 2 pages" : " alone"} · ${asking} · ${gesture}`;
+            return [
+              ...SCREENS.map(
+                ([kind, href]) =>
+                  `${head} · ${kind} → ${screenLine(up, isSplit, href, asked)}`,
+              ),
+              `${head} · web page → ${pageLine(up, isSplit, asked)}`,
+            ];
+          }),
+        ),
+      ),
+    );
+    await expect(`${lines.join("\n")}\n`).toMatchFileSnapshot(
+      "./placement-record/openers.txt",
+    );
+  });
+});
+
+describe("tabs opened beside a chat together", () => {
+  const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
+
+  it("opens across from a chat alone in the order asked, the first up, a page after a file included", async () => {
+    let change: ReturnType<typeof useWindowTabsChange> | undefined;
+    const { result, store } = windowOnTwoSides({
+      browser: {
+        openBeside: (
+          url: string,
+          {
+            id: _id,
+            isLoaded: _isLoaded,
+            openedBy: _by,
+            ...ask
+          }: Record<string, unknown>,
+        ) =>
+          change?.("openPageBesideChat", {
+            ask: ask as never,
+            id: StoreId.newTabId(),
+            openedAt: 1,
+            url,
+          }),
+      } as unknown as BrowserTabsHandle,
+      isSplit: false,
+      up: { href: chatHref(CHAT), id: CHAT_TAB, kind: "screen" },
+    });
+    change = result.current.change;
+    act(() => {
+      result.current.openers.openTabs(
+        [
+          { kind: "path", path: "/Users/mac-user/plan.pdf" },
+          { kind: "page", url: "https://oscar.example/" },
+          { kind: "path", path: "/Users/mac-user/scan.png" },
+          { kind: "page", url: "https://mail.example/" },
+        ],
+        { from: { chat: CHAT, kind: "chat", tab: CHAT_TAB } },
+      );
+    });
+    const named = () =>
+      result.current.windowTabs.layoutOf(GROUP).sides.map((side) =>
+        side.tabs.map((tab) => {
+          const name =
+            tab.kind === "page"
+              ? (tab.url ?? tab.id)
+              : tab.href.includes("plan.pdf")
+                ? "plan.pdf"
+                : tab.href.includes("scan.png")
+                  ? "scan.png"
+                  : tab.id;
+          return tab.id === side.up ? `${name}*` : name;
+        }),
+      );
+    await waitFor(() => {
+      expect(store.get(windowTabsAtom).tabs).toHaveLength(8);
+    });
+    expect(named()).toEqual([
+      [`${CHAT_TAB}*`, LEFT_PAGE],
+      [
+        "plan.pdf*",
+        "https://oscar.example/",
+        "scan.png",
+        "https://mail.example/",
+      ],
+    ]);
+  });
+});

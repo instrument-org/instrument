@@ -510,6 +510,10 @@ export function useWindowTabs() {
     joinSides: (group: string) => {
       run("joinSides", group);
     },
+    /** A group's two sides traded places, the keyboard staying with its tab (`swapSides`). */
+    swapSides: (group: string) => {
+      run("swapSides", group);
+    },
     /** The side with the keyboard, in a group of two sides, moved to the other. */
     focusSide: (group: string, side: 0 | 1) => {
       run("focusSide", group, side);
@@ -699,10 +703,7 @@ export function useWindowTabs() {
       {
         openedBy,
         ...ask
-      }: Pick<
-        BesideAsk,
-        "behind" | "chatTab" | "front" | "isOnScreen" | "isShown"
-      > & {
+      }: Pick<BesideAsk, "agent" | "chatTab" | "isOnScreen"> & {
         openedBy: ChatId | undefined;
       },
     ): undefined | { front: boolean; id: string } | { unopened: true } => {
@@ -755,7 +756,7 @@ export function useWindowTabs() {
      * as a link opened in a new tab lands: up at once, or waiting behind
      * when asked.
      */
-    openBeside: (
+    openScreenInNewTab: (
       to: string,
       {
         atEnd = false,
@@ -773,7 +774,7 @@ export function useWindowTabs() {
       if (href === undefined) {
         return undefined;
       }
-      return run("openBeside", {
+      return run("openScreenInNewTab", {
         atEnd,
         behind,
         from,

@@ -15,6 +15,7 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { StarIcon } from "@phosphor-icons/react/Star";
 import { type ReactNode, useRef, useState } from "react";
 
+import { type PaneTop, paneTopOfRow, usePaneTop } from "./pane-top";
 import { type RowFold, rowFoldsOf } from "./tab-row-folds";
 
 /** How each control a row folds reads in its ⋮ menu, in the menu's order. */
@@ -64,7 +65,9 @@ const pending = new Set<() => void>();
  * as the menu opens, and the items that stand in for them at the menu's top.
  * A press on one presses the control itself once the menu has gone, so it
  * does all the control does, and a card it opens (the star's, the
- * downloads') shows the control again to hang from.
+ * downloads') shows the control again to hang from. Over a side of one
+ * tab, which draws no strip, where its tab's menu can put the tab comes
+ * first (`PaneTop`).
  */
 export function useFoldedRowItems({
   extensions,
@@ -75,13 +78,16 @@ export function useFoldedRowItems({
     onPress: (press: () => void) => void,
   ) => ReactNode;
 } = {}) {
+  const top = usePaneTop();
   const trigger = useRef<HTMLButtonElement>(null);
-  // What the row had folded as the menu last opened, and the row.
+  // What the row had folded as the menu last opened, the row, and its pane
+  // top, for a menu drawn into the row from outside the pane.
   const [opened, setOpened] = useState<{
     folds: ReturnType<typeof rowFoldsOf>;
     row: Element | null;
-  }>(() => ({ folds: new Map(), row: null }));
-  const { folds, row } = opened;
+    rowTop: PaneTop | undefined;
+  }>(() => ({ folds: new Map(), row: null, rowTop: undefined }));
+  const { folds, row, rowTop } = opened;
   const onPress = (press: () => void) => {
     pending.clear();
     pending.add(press);
@@ -115,17 +121,24 @@ export function useFoldedRowItems({
     ];
   });
   const hasExtensions = extensions !== undefined && folds.has("extensions");
+  // A side of one tab draws no strip, so the tab's row's menu leads with
+  // where the tab's menu can put it.
+  const placeItems = row === null ? null : (top ?? rowTop)?.placeItems;
   return {
     /** The extensions submenu's items while the row has folded its group, for the menu to put where its Extensions submenu is. */
     extensionItems: hasExtensions ? extensions(row, onPress) : null,
-    /** The folded controls, with a separator under them, for the menu's top. */
-    items:
-      items.length > 0 ? (
-        <>
-          {items}
-          <DropdownMenuSeparator />
-        </>
-      ) : null,
+    /** Where the tab can go, for a side of one tab, then the folded controls, each with a separator under them, for the menu's top. */
+    items: (
+      <>
+        {placeItems}
+        {items.length > 0 && (
+          <>
+            {items}
+            <DropdownMenuSeparator />
+          </>
+        )}
+      </>
+    ),
     /** For the menu's content: runs a press once the menu has gone. */
     onCloseAutoFocus: (event: Event) => {
       const [press] = pending;
@@ -138,9 +151,12 @@ export function useFoldedRowItems({
     /** For the menu: reads what the row has folded as it opens. */
     onOpenChange: (open: boolean) => {
       if (open) {
+        const opensFrom =
+          trigger.current?.closest("[data-tab-location]") ?? null;
         setOpened({
           folds: rowFoldsOf(trigger.current),
-          row: trigger.current?.closest("[data-tab-location]") ?? null,
+          row: opensFrom,
+          rowTop: opensFrom ? paneTopOfRow(opensFrom) : undefined,
         });
       }
     },

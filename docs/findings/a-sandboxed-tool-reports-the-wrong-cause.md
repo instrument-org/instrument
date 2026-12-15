@@ -1,0 +1,37 @@
+# A sandboxed tool reports the wrong cause
+
+**Status:** two cases fixed, the rest listed below, checked 2026-12-15.
+
+## Context
+
+A program the sandbox refuses something rarely says so. It maps the refusal to the nearest failure it knows, and the agent believes it: Hex's command line said Hex was not running while it was, and `gh` said a good token was invalid, which had the agent tell the person to sign in again and stop a release.
+
+## What we found
+
+The macOS profile's service rules were run against about forty commands, beside the same commands with no sandbox, then one rule at a time where the answer differed. These gave a wrong or empty answer rather than a refusal:
+
+| What is closed | What the tool says | What the agent gets |
+| --- | --- | --- |
+| Signals, which closed `kill(pid, 0)` too | `hex status`: "Hex is not running" | macOS answers signal 0. On Linux and Windows the process is hidden, and `hiddenProcessNote` says so |
+| The Keychain, and on Linux the session bus its secret service is on | `gh auth status`: "The token in default is invalid"; `gh repo view`: HTTP 401 | `hiddenSignInNote` |
+| The same | `gh api` on a public endpoint: exit 0, signed out, 60 requests an hour rather than 5,000 | nothing |
+| The same | `security find-identity`: "0 valid identities found" | nothing |
+| Apple Events, refused to any sandboxed sender | `utmctl list`: exit 0 and an empty list | nothing |
+
+`gh` names the source of the token it tried, and `default` is what it says when it found none, so that text is never a token GitHub turned down.
+
+Unaffected on macOS: https in `curl`, Python and Node, `git` over https, `xcodebuild -version`, `swift`, ad-hoc `codesign`, `mdfind`, `defaults read`, `system_profiler`, `pbpaste`, and Claude Code's and Codex's own sign-ins, which were in files on the Mac measured.
+
+On Linux, loopback and the system bus answer, and `systemctl --user` fails saying it cannot reach the bus. On Windows nothing was run for this: Hex's check there is `OpenProcess`, and [windows-sandbox.md](../architecture/windows-sandbox.md) records that a held program sees only its own processes and an empty credential store.
+
+## How other agents' sandboxes compare
+
+- The macOS profiles of Codex, Grok Build (a copy of Codex's), Anthropic's sandbox-runtime and MXC all deny by default and allow `signal (target same-sandbox)`, so the same pid check fails in each. None lets signal 0 through.
+- They also list the sysctls, Mach services and IOKit classes a program may use, and their comments record what broke before each was added (Python's semaphores, OpenMP, Java, Go's certificate checks). Our profile allows by default, so none of those apply to it.
+- Codex, sandbox-runtime, MXC and DeepSeek's harness give a Linux command its own process namespace, as ours does.
+
+## What might resolve the rest
+
+macOS reports each Keychain refusal to the system log by process, and of ten commands tried only `gh`'s two and `security`'s caused one, so `SeatbeltRefusals` could carry the refusal of a service as it does a file's, which would reach `gh api` and any other tool.
+
+When a tool the agent runs says something is missing, signed out or not running, run it outside the sandbox before believing it.

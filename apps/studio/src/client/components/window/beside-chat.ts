@@ -201,37 +201,60 @@ export function pageTypeOf(tab: WindowTab): PageType {
 export type ChatGesture = "background" | "click" | "newTab";
 
 /**
+ * What a chat's agent asks of an open beside its chat, from least in the
+ * person's way to most (`agentPlacementOf`):
+ *
+ * - `work`: a page it opens to work in (`window open`), which waits behind.
+ * - `handOver`: a file a reply handed over, shown without the agent asking,
+ *   which opens only where no tab the person opened is up across from the
+ *   chat.
+ * - `behind`: what it shows (`window show --behind`), which waits behind
+ *   the tab the person is working in where it would otherwise open nowhere.
+ * - `show`: what it shows (`window show`), up where that covers nothing of
+ *   the person's and nowhere otherwise.
+ * - `front`: what it shows (`window show --front`), up over the tab the
+ *   person is working in.
+ */
+export type AgentOpen = "behind" | "front" | "handOver" | "show" | "work";
+
+/** What an agent's `open` or `show` asks for, by the flags it came with (`AgentOpen`). */
+export function agentOpenOf({
+  behind = false,
+  front = false,
+  show,
+}: {
+  behind?: boolean;
+  front?: boolean;
+  show: boolean;
+}): AgentOpen {
+  if (!show) {
+    return "work";
+  }
+  if (front) {
+    return "front";
+  }
+  return behind ? "behind" : "show";
+}
+
+/** Whether an agent's open is one it shows the person: every one but a page it opens to work in. */
+export function isShownByAgent(agent: AgentOpen | undefined): boolean {
+  return agent !== undefined && agent !== "work";
+}
+
+/**
  * An open placed against a chat's tab: what the person opened in the chat
- * (`gesture`), or what the chat's agent opened (no `gesture`).
+ * (`gesture`), or what the chat's agent opened (`agent`, a page to work in
+ * where neither is given).
  */
 export interface BesideAsk {
-  /**
-   * What the agent shows opens behind the tab up on the side the person is
-   * working on, where it otherwise does not open (`window show --behind`).
-   */
-  behind?: boolean;
+  /** What the chat's agent asked; left out for what the person opens. */
+  agent?: AgentOpen;
   /** The chat's tab it is placed against. */
   chatTab: string;
-  /**
-   * What the agent shows comes up over the tab up on the side the person is
-   * working on, where it otherwise does not open (`window show --front`).
-   */
-  front?: boolean;
   /** What the person did; left out for what the chat's agent opens. */
   gesture?: ChatGesture;
-  /**
-   * What is shown is a file a reply handed over, which opens only where no
-   * tab the person opened is up across from the chat, in a group on screen
-   * (`agentPlacementOf`).
-   */
-  isHandedOver?: boolean;
   /** False for a group no window has on screen, where what is shown comes up whatever is up (`agentPlacementOf`). */
   isOnScreen?: boolean;
-  /**
-   * An agent's open asked to be seen (`window show`). Its own working page
-   * opened after the chat on the chat's side stays behind.
-   */
-  isShown?: boolean;
   /** The agent's last page in the group, which its next one goes right after, in the same side. */
   previous?: string;
   /**
@@ -387,7 +410,7 @@ function personPlacementOf(
  * and wait behind as well, and only when asked to (`front`) does it come up
  * over the tab the person is working in.
  *
- * A file a reply handed over (`isHandedOver`) is shown without the agent
+ * A file a reply handed over (`handOver`) is shown without the agent
  * having asked for it, so it opens only where nothing of the person's is
  * up across from the chat: over the agent's own page there, and nowhere
  * over a tab the person opened, wherever the keyboard is. The reply's card
@@ -401,16 +424,12 @@ function personPlacementOf(
  */
 export function agentPlacementOf(
   layout: GroupLayout,
-  {
-    behind = false,
-    chatTab,
-    front: isAskedInFront = false,
-    isHandedOver = false,
-    isOnScreen = true,
-    isShown = false,
-    previous,
-  }: BesideAsk,
+  { agent = "work", chatTab, isOnScreen = true, previous }: BesideAsk,
 ): BesidePlacement {
+  const isShown = isShownByAgent(agent);
+  const isHandedOver = agent === "handOver";
+  const behind = agent === "behind";
+  const isAskedInFront = agent === "front";
   const across = acrossFrom(layout, chatTab);
   const chatTabEntry = layout.sides
     .flatMap((side) => side.tabs)
@@ -727,8 +746,7 @@ export function handOverBesideChat(
     { group, href, id, kind: "screen", openedBy },
     {
       chatTab,
-      isHandedOver: true,
-      isShown: true,
+      agent: "handOver",
       ...(isOnScreen === undefined ? {} : { isOnScreen }),
     },
   );

@@ -23,6 +23,7 @@ import {
 } from "electron-builder";
 
 import { runAfterPack } from "./electron-builder/after-pack";
+import { debUpdateInstallerFiles } from "./electron-builder/deb-update-installer";
 import { DMG_LAYOUT } from "./electron-builder/dmg-layout";
 import {
   macFileAssociations,
@@ -322,6 +323,12 @@ const config: Configuration = {
       "libsecret-1-0",
       "bubblewrap",
     ],
+    // The update installer and its polkit action, so the password prompt for
+    // an update says what it is for (`DEB_UPDATE_INSTALLER`).
+    fpm:
+      isPreview || process.platform !== "linux"
+        ? []
+        : debUpdateInstallerFiles(),
   },
   rpm: {
     depends: [

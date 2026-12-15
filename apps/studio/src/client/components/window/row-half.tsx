@@ -32,7 +32,7 @@ import { useTasksOf } from "./child-tasks-query";
 import { FadeTitle } from "./fade-title";
 import { useFileTabTitles } from "./file-tab-titles";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";
-import { ScreenMark } from "./pane-tabs";
+import { ScreenMark } from "./screen-mark";
 import { useProjectsById } from "./projects-by-id";
 import { RowActionBar } from "./row-action-bar";
 import {

@@ -2,7 +2,7 @@
 
 Run after a stable release is on the update feed: install the build a new person downloads, on a machine that has never seen Instrument, and walk the first minutes of use. It answers "does a new person's first run work", not "does every feature work": no edge cases, no migrations, no recent fixes for their own sake.
 
-Tiers run in order, each building on the last; stop at the first that fails and report it. Tiers 1 and 2 are macOS in a UTM clone on this Mac (`test-studio-on-mac`); tier 3 repeats them on the Windows test host (`test-studio-on-windows`). Studio's own window is driven over CDP with `scripts/studio-drive ... --port <tunnel port>`; everything outside it (Gatekeeper, macOS privacy prompts, Safari during sign-in, the Windows installer) with `drive-host-desktop`. A packaged build takes `--remote-debugging-port`; only `--inspect` is fused off.
+Tiers run in order, each building on the last; stop at the first that fails and report it. Tiers 1 and 2 are macOS in a UTM clone on this Mac (`test-studio-on-mac`); tier 3 repeats them on the Windows test host (`test-studio-on-windows`) and tier 4 on the Linux VM (`test-studio-on-linux`). Studio's own window is driven over CDP with `scripts/studio-drive ... --port <tunnel port>`; everything outside it (Gatekeeper, macOS privacy prompts, Safari during sign-in, the Windows installer, the Linux password prompt) with `drive-host-desktop`. A packaged build takes `--remote-debugging-port`; only `--inspect` is fused off.
 
 ```bash
 V=<version>                     # as on the feed, such as 3.1.0
@@ -10,14 +10,15 @@ MAC_HOST=.agents/skills/test-studio-on-mac/scripts/mac-studio-host.mjs
 DESK=.agents/skills/drive-host-desktop/scripts/desk.mjs
 ```
 
-For each step record a screenshot (`studio-drive shot`) and what went wrong, if anything. At the end of each tier, read the app's `main.log` for errors and warnings (`~/Library/Application Support/Instrument/logs/main.log` on macOS, `%APPDATA%\Instrument\logs\main.log` on Windows).
+For each step record a screenshot (`studio-drive shot`) and what went wrong, if anything. At the end of each tier, read the app's `main.log` for errors and warnings (`~/Library/Application Support/Instrument/logs/main.log` on macOS, `%APPDATA%\Instrument\logs\main.log` on Windows, `~/.config/Instrument/logs/main.log` on Linux, or `<copy>/logs/main.log` in a test copy of its own).
 
 ## Tier 0: the published files (no setup, a minute)
 
 From this Mac:
 
-- `curl -s https://releases.instrument.work/mac/latest-mac.yml | head -3` and `curl -s https://releases.instrument.work/velopack/releases.latest.json | head -c 400` both name `$V`.
+- `curl -s https://releases.instrument.work/mac/latest-mac.yml | head -3`, `curl -s https://releases.instrument.work/velopack/releases.latest.json | head -c 400`, `.../latest-linux.yml` and `.../latest-linux-arm64.yml` all name `$V`.
 - `curl -sI https://releases.instrument.work/mac/Instrument-mac-$V-arm64.dmg` and `.../velopack/Instrument-latest-Setup.exe` answer 200.
+- Every download link on `https://instrument.work/download` (Mac, Windows, and Linux .deb, .rpm and AppImage for x64 and arm64; the home page shows only the one for the visitor's system) resolves to a `$V` file: `curl -sL -r 0-0 -o /dev/null -w '%{http_code} %{url_effective}\n' <link>`.
 
 ## Tier 1: macOS, a clean first launch, no account (about 10 minutes)
 
@@ -66,13 +67,29 @@ Install and start as in tier 1, walk steps 1 and 2, then:
 
 ## Tier 3: Windows (about 30 minutes)
 
-On the Windows test host (`cubetop`), which must be awake. Its installed app and data are someone's, so a first run puts them aside rather than deleting them, and puts them back after.
+On the Windows test host, which must be awake. Its installed app and data are someone's, so a first run puts them aside rather than deleting them, and puts them back after.
 
 1. Quit Instrument there, then rename `%LOCALAPPDATA%\Instrument`, `%APPDATA%\Instrument` and `Documents\Instrument` with a `.before-first-run-check` suffix.
 2. Download `https://releases.instrument.work/velopack/Instrument-latest-Setup.exe` on the host, check `Get-AuthenticodeSignature` is Valid and signed by the company, and run it with `--silent` (which installs without launching).
 3. The installed task (`windows-studio-host.mjs status`) must set `INSTRUMENT_TEST_COPY=1` and `--remote-debugging-port`; re-enroll it per the skill if not. `start --target installed`, `tunnel --target installed`.
 4. Walk tier 1's steps, then tier 2's with the host's default browser for sign-in and Outlook or a web app in place of Calendar.
 5. Afterward quit, remove the new folders, and rename the old ones back.
+
+## Tier 4: Linux (about 20 minutes)
+
+The Linux VM is long-lived and its installed app (a .deb, run by a systemd unit with `INSTRUMENT_TEST_COPY=1`) is on the previous stable, so it covers the update first and then a first run in a test copy of its own. It is arm64: it says nothing about the x64 packages.
+
+```bash
+LINUX_HOST=.agents/skills/test-studio-on-linux/scripts/linux-studio-host.mjs
+node "$LINUX_HOST" vm-start --host <linux-host> --vm "<UTM name>"   # with the Mac's screen locked: utmctl start --hide "<UTM name>"
+node "$LINUX_HOST" start --host <linux-host> --target installed
+node "$LINUX_HOST" tunnel --host <linux-host> --target installed --local-port 49181   # run_in_background
+```
+
+1. Command menu › Check for updates: it downloads `$V` and shows Update in the sidebar's foot. Press it: the app quits and the desktop asks for the account password to install the package (polkit). Cancel it once: the app comes back on the old version. Then install as a person who typed the password would: `sudo -n apt-get install -y ~/.cache/instrument-updater/pending/*.deb`, `start` again, and check the user agent says `$V`, the chats are there, and a new chat gets a reply.
+2. `stop`, then start a first run beside it: `mkdir -p ~/<copy>-home` (the copy's stand-in home folder must exist), `systemd-run --user --unit=<copy> -p ExitType=cgroup -E INSTRUMENT_TEST_COPY=$HOME/<copy> /opt/Instrument/instrument --remote-debugging-port=48172`, and tunnel that port with `ssh -N -L`.
+3. Walk tier 1's steps and tier 2's. The folder step says there is no Documents folder and offers the home folder; Continue takes it. Sign-in hands off to Firefox and back. Linux has no notifications step.
+4. Quit with `systemctl --user kill -s TERM --kill-whom=main <copy>`, start it again, check the chats came back, then quit and delete `~/<copy>` and `~/<copy>-home`.
 
 ## Report
 

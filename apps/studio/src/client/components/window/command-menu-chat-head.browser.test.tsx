@@ -48,7 +48,10 @@ const HOUSE: Project = {
   name: "House",
 };
 
-vi.mock("@/client/components/window/shell-context", () => ({
+vi.mock("@/client/components/window/shell-context", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/client/components/window/shell-context")
+  >()),
   useShell: () => ({
     goToPlace: () => undefined,
     newGroup: () => undefined,

@@ -1,4 +1,5 @@
 import { DeveloperCause } from "@/client/components/developer-cause";
+import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { Button } from "@/client/components/ui/button";
 import {
   describeTabs,
@@ -233,9 +234,12 @@ export function WindowShell({
     describeTabs((tab) => tabTitle(tab, names));
   });
   // The window is called what its tab group's row is, which is how Mission
-  // Control, the Window menu and Move to Window tell windows apart.
+  // Control, the Window menu and Move to Window tell windows apart. While
+  // setup is drawn over it the window is the app's, which is also what the
+  // desktop names when it says the window wants attention.
+  const setupUp = useIsSetupUp();
   const windowTitle =
-    (groupUp === undefined
+    (setupUp || groupUp === undefined
       ? undefined
       : groupTitleOf(
           windowTabs.layoutOf(groupUp),
@@ -245,55 +249,57 @@ export function WindowShell({
   useEffect(() => {
     document.title = windowTitle;
   }, [windowTitle]);
-  const { openAll, openNamedPath, openPage, openScreen } = useOpeners({
-    appTabs,
-    browser,
-    closedEntryOf: (kind, id) =>
-      store.get(appTabsAtom).recentlyClosed.find((entry) => {
-        const closedTabs = closedTabsOf(entry);
-        return kind === "group"
-          ? closedTabs.some((each) => each.group === id)
-          : tabNamed(closedTabs, id) !== undefined;
-      })?.id,
-    groupTabs: (ids) => {
-      const onScreen = groups.groupUp();
-      const made = groups.make({
-        fill: (group) => {
-          for (const id of ids) {
-            groups.moveTab(id, group, undefined, { keepsPinned: true });
-          }
-        },
-        isShownHere: false,
-      });
-      groups.place(made, {});
-      // The person's screen goes where its tabs went when none stayed.
-      if (onScreen !== undefined && !groups.hasTabs(onScreen)) {
-        groups.show(made);
-      }
-      return made;
+  const { openAll, openNamedPath, openPage, openScreen, openTabs } = useOpeners(
+    {
+      appTabs,
+      browser,
+      closedEntryOf: (kind, id) =>
+        store.get(appTabsAtom).recentlyClosed.find((entry) => {
+          const closedTabs = closedTabsOf(entry);
+          return kind === "group"
+            ? closedTabs.some((each) => each.group === id)
+            : tabNamed(closedTabs, id) !== undefined;
+        })?.id,
+      groupTabs: (ids) => {
+        const onScreen = groups.groupUp();
+        const made = groups.make({
+          fill: (group) => {
+            for (const id of ids) {
+              groups.moveTab(id, group, undefined, { keepsPinned: true });
+            }
+          },
+          isShownHere: false,
+        });
+        groups.place(made, {});
+        // The person's screen goes where its tabs went when none stayed.
+        if (onScreen !== undefined && !groups.hasTabs(onScreen)) {
+          groups.show(made);
+        }
+        return made;
+      },
+      moveTabs: (ids, group, placing) => {
+        groups.moveTabs(ids, group, placing);
+      },
+      isOpen: opened !== undefined,
+      names,
+      newGroup: (fill, options) => groups.make({ fill, ...options }),
+      newWindow: (moving) => groups.openWindowFor(moving, groupList.open),
+      openChat: (chat) => {
+        groups.openChat(chat, { returns: "untilUnrelated" });
+      },
+      reopenClosed: (entry, options) => {
+        reopenClosed(TabIdSchema.parse(entry), options);
+      },
+      showGroup: (group, { newWindow = false } = {}) => {
+        if (newWindow) {
+          groups.moveToNewWindow(group, groupList.open);
+        } else {
+          groups.show(group);
+        }
+      },
+      windowTabs,
     },
-    moveTabs: (ids, group, placing) => {
-      groups.moveTabs(ids, group, placing);
-    },
-    isOpen: opened !== undefined,
-    names,
-    newGroup: (fill, options) => groups.make({ fill, ...options }),
-    newWindow: (moving) => groups.openWindowFor(moving, groupList.open),
-    openChat: (chat) => {
-      groups.openChat(chat, { returns: "untilUnrelated" });
-    },
-    reopenClosed: (entry, options) => {
-      reopenClosed(TabIdSchema.parse(entry), options);
-    },
-    showGroup: (group, { newWindow = false } = {}) => {
-      if (newWindow) {
-        groups.moveToNewWindow(group, groupList.open);
-      } else {
-        groups.show(group);
-      }
-    },
-    windowTabs,
-  });
+  );
   // A driving script opens its pages the way an address typed here would,
   // and closes groups the way a row's menu does.
   useEffect(() => {
@@ -446,6 +452,7 @@ export function WindowShell({
     openNamedPath,
     openPage,
     openScreen,
+    openTabs,
     windowTabs,
   });
   const listedDrafts = useListedDrafts({
@@ -632,7 +639,12 @@ export function WindowShell({
               entries={[...groupList.open, ...groupList.elsewhere]}
               projects={projects}
             />
-            <WindowPage ref={setBrowser} />
+            {/* A page's ⋮ menu over a side of one tab lists the window's
+              groups to move the tab to, which it reads from the shell
+              (`useFoldedRowItems`). */}
+            <ShellContext value={shell}>
+              <WindowPage ref={setBrowser} />
+            </ShellContext>
             <KeptComposerReads />
             <SeedProjectWells projects={projectsQuery.data} />
             <KeepUnpinnedWells

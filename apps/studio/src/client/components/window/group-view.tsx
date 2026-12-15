@@ -74,7 +74,13 @@ import { GroupNameChip } from "./group-name-chip";
 import { GroupProjectMark } from "./group-project-mark";
 import { SidebarToggle } from "./inbox-toggle";
 import { pagePlacementAtom, sideKey } from "./page-placement";
-import { PaneTabs, type SplitMenuActions } from "./pane-tabs";
+import {
+  OneTabMenu,
+  OneTabPlaceItems,
+  PaneTabs,
+  type SplitMenuActions,
+} from "./pane-tabs";
+import { useMoveTabToGroup } from "./move-to-group";
 import { PaneTopContext } from "./pane-top";
 import { TabRowControl } from "./tab-location-row";
 import {
@@ -1097,6 +1103,7 @@ const SideCard = memo(function SideCard({
   const windowTabs = useWindowTabs();
   const groups = useTabGroupActions();
   const moves = useGroupTabMoves();
+  const moveTabToGroup = useMoveTabToGroup();
   const listedGroups = useAtomValue(windowTabGroupsAtom);
   const isActive = useIsActiveTab();
   // Read at a press, live, rather than drawn from.
@@ -1360,6 +1367,9 @@ const SideCard = memo(function SideCard({
       : (tab) => {
           moves.toNewWindow(tab.id);
         },
+    onMoveToGroup: (tab, to) => {
+      moveTabToGroup(tab.id, to);
+    },
     onMoveToWindow: (tab, windowId) => {
       moves.toWindow(tab.id, windowId);
     },
@@ -1388,6 +1398,12 @@ const SideCard = memo(function SideCard({
     onOpenInSplit: (tab) => {
       copyOf(tab, { side: otherSide });
     },
+    onSwapSides:
+      layout.sides.length === 2
+        ? () => {
+            windowTabs.swapSides(group);
+          }
+        : undefined,
   });
   const stripWays = useSteadyCallbacks<
     Pick<
@@ -1657,6 +1673,18 @@ const SideCard = memo(function SideCard({
                             </div>
                           ),
                           lead: isFirst ? <SidebarToggle /> : undefined,
+                          placeItems: (
+                            <OneTabPlaceItems split={split} tab={tab} />
+                          ),
+                          tabMenu: (title) => (
+                            <OneTabMenu
+                              onClose={shell.requestClose}
+                              onDuplicate={stripWays.onDuplicate}
+                              split={split}
+                              tab={tab}
+                              title={title}
+                            />
+                          ),
                         }
                   }
                 >

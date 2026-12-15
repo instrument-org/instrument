@@ -48,7 +48,13 @@ import { CodeIcon } from "@phosphor-icons/react/Code";
 import { LinkBreakIcon } from "@phosphor-icons/react/LinkBreak";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useContext, useState } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { showChatsInPanel } from "./chats-ask";
 import {
@@ -69,7 +75,8 @@ import {
   locationSeparator,
   type TabLocation,
 } from "./tab-location";
-import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
+import { keepPaneTopOfRow, PANE_TOP_ROW, usePaneTop } from "./pane-top";
+import { TabMenuAtPoint } from "./tab-menu-items";
 import { rowFold, type RowFold } from "./tab-row-folds";
 
 /**
@@ -161,6 +168,12 @@ export function TabLocationRow({
   trailing?: ReactNode;
 }) {
   const top = usePaneTop();
+  const rowRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (rowRef.current) {
+      keepPaneTopOfRow(rowRef.current, top);
+    }
+  });
   // The web's start is where an address is typed: its field is empty and
   // takes the caret, as a new tab's does, with nothing to star.
   const isWebStart =
@@ -171,6 +184,8 @@ export function TabLocationRow({
   // Whether the field's words have the caret, where a press selects in them
   // rather than carrying the address out.
   const [isEditing, setIsEditing] = useState(false);
+  // Where the field was right-clicked for the tab's menu, while it is up.
+  const [tabMenuAt, setTabMenuAt] = useState<{ x: number; y: number }>();
   const fieldKey = `${location.kind}:${place}`;
   // The field's key from when words were typed into it until the caret
   // leaves them: a place that changes under words half typed, as a page its
@@ -227,6 +242,7 @@ export function TabLocationRow({
         className,
       )}
       data-tab-location=""
+      ref={rowRef}
     >
       {top?.lead}
       {/* Back, forward and a page's reload together, the way a browser
@@ -278,6 +294,16 @@ export function TabLocationRow({
                 ),
           )}
           {...fieldDrag}
+          onContextMenu={(event) => {
+            // A side with no strip has no tab to right-click, so the field
+            // raises the tab's menu, where no part of the place raised its
+            // own and the words are not being edited.
+            if (!top || isEditing || event.defaultPrevented) {
+              return;
+            }
+            event.preventDefault();
+            setTabMenuAt({ x: event.clientX, y: event.clientY });
+          }}
           onBlur={(event) => {
             if (event.target instanceof HTMLInputElement) {
               setIsEditing(false);
@@ -389,6 +415,16 @@ export function TabLocationRow({
       {trailing}
       {chat}
       {top?.corner}
+      {top && (
+        <TabMenuAtPoint
+          at={tabMenuAt}
+          onDismiss={() => {
+            setTabMenuAt(undefined);
+          }}
+        >
+          {top.tabMenu(title || bookmarkTitleOf(location, iCloudApps))}
+        </TabMenuAtPoint>
+      )}
     </div>
   );
 }

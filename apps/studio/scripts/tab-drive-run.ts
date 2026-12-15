@@ -67,10 +67,30 @@ export default async (app: App, args: Args) => {
 };
 
 async function drive(
-  app: App,
+  appAsGiven: App,
   args: Args,
   opened: (socket: WebSocket) => void,
 ) {
+  // A window with no renderer never answers an eval, which would hold the run
+  // until tab-drive's own deadline with no word of where it stopped.
+  const app: App = {
+    ...appAsGiven,
+    eval: (source) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      return Promise.race([
+        appAsGiven.eval(source).finally(() => {
+          clearTimeout(timer);
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(
+              new Error(`the window did not answer: ${source.slice(0, 120)}`),
+            );
+          }, 30_000);
+        }),
+      ]);
+    },
+  };
   const [target] = z
     .array(z.object({ webSocketDebuggerUrl: z.string() }))
     .parse(await (await fetch(`http://127.0.0.1:${args.inspect}/json`)).json());

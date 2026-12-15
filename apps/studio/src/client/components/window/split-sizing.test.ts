@@ -53,7 +53,7 @@ describe("which side of a split is sized as a chat", () => {
 
   it.each([
     ["the person's click", { chatTab: "a", gesture: "click" }, undefined],
-    ["the agent", { chatTab: "a", isShown: true }, "a"],
+    ["the agent", { agent: "show", chatTab: "a" }, "a"],
   ])("is set whoever opens the page: %s", (_, ask, openedBy) => {
     const state = run(tabsOf([chat("a")]), "openPageBesideChat", {
       ask,
@@ -90,7 +90,7 @@ describe("which side of a split is sized as a chat", () => {
       tabsOf([chat("a"), newTab("blank", 1)]),
       "openPageBesideChat",
       {
-        ask: { chatTab: "a", isShown: true },
+        ask: { agent: "show", chatTab: "a" },
         id: "b",
         openedAt: 1,
         url: "https://example.com/",

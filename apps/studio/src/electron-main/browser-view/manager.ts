@@ -107,13 +107,7 @@ import {
 } from "./guest-security";
 import { guestCost } from "./guest-cost";
 import { configureGuestSession } from "./guest-session";
-import {
-  forgetWake,
-  mayGuestSleep,
-  noteWheelAfterWake,
-  sleepGuest,
-  wakeGuest,
-} from "./guest-sleep";
+import { mayGuestSleep, sleepGuest, wakeGuest } from "./guest-sleep";
 import {
   noteRestored,
   noteTyped,
@@ -1295,7 +1289,6 @@ function createBrowserViewManager(): BrowserViewManager {
         notePersonInput("mouseWheel");
         const wheeled = entries.get(targetId);
         if (wheeled) {
-          noteWheelAfterWake(wheeled);
           if (
             "x" in input &&
             "y" in input &&
@@ -2826,7 +2819,6 @@ function createBrowserViewManager(): BrowserViewManager {
         if (changed) {
           if (!shown) {
             entry.parkedAt = Date.now();
-            forgetWake(entry);
           }
           log.info(
             `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)} pid=${entry.webContents && !entry.webContents.isDestroyed() ? entry.webContents.getOSProcessId() : "none"}`,

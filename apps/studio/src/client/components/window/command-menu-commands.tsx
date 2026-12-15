@@ -4,6 +4,7 @@ import { JoinSidesIcon } from "@/client/components/icons/join-sides-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { type WindowTab } from "@/client/atoms/window";
 import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
+import { commandMenuMovingTabAtom } from "@/client/atoms/command-menu";
 import { getGuest } from "@/client/lib/browser-pool";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -37,7 +38,7 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { XSquareIcon } from "@phosphor-icons/react/XSquare";
 import { projectWellCommand } from "@/shared/project-wells";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 
 import { copying, writePath } from "./chat-copy-menu";
 import { type Chat } from "./chats";
@@ -61,7 +62,11 @@ import { useWindowTabs } from "./window-tabs";
 /** What a command acts on, which a search names beside it; none for the window's own. */
 type CommandScope = "chat" | "page" | "tab" | "tab group";
 
-export type ScopedCommand = TabAction & { scope?: CommandScope };
+export type ScopedCommand = TabAction & {
+  /** Whether the command menu stays up for what it asks next, rather than going as it runs. */
+  leavesItself?: true;
+  scope?: CommandScope;
+};
 
 const ICON = "size-4";
 
@@ -100,6 +105,7 @@ export function useMenuCommands({
   const [wells, changeWells] = useAtom(projectWellsAtom);
   const unpinnedWells = useAtomValue(unpinnedWellsAtom);
   const sidePanel = useSidePanel(tab?.group);
+  const moveTabToGroup = useSetAtom(commandMenuMovingTabAtom);
   const preferences = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
@@ -333,6 +339,17 @@ export function useMenuCommands({
           }
         : undefined,
     ),
+    // Lists the groups in the menu itself, which stays up for the pick.
+    group !== undefined &&
+      (groupTabCount > 1 || open.some((each) => each.group !== group)) && {
+        icon: <TabGroupIcon className={ICON} />,
+        id: "move-tab-to-group",
+        label: "Move Tab to Tab Group…",
+        leavesItself: true,
+        run: () => {
+          moveTabToGroup(tab.id);
+        },
+      },
     action(
       "move-tab-to-new-window",
       "Move Tab to New Window",

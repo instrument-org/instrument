@@ -60,7 +60,7 @@ import { z } from "zod";
 import { AskTray } from "./ask-tray";
 import { WindowContext } from "./context";
 import { askedFromTab } from "./open-ask";
-import { type BesideAsk } from "./beside-chat";
+import { type BesideAsk, isShownByAgent } from "./beside-chat";
 import { pageHostsAtom, type PageHost } from "./page-hosts";
 import { pagePlacementAtom } from "./page-placement";
 import {
@@ -681,7 +681,7 @@ export function BrowserTabs({
         // it is; the window browser keeps its lifetime from here. A tab
         // already showing the page has its guest, and main makes none.
         const guest = {
-          ...((ask.isShown === true || ask.gesture !== undefined) &&
+          ...((isShownByAgent(ask.agent) || ask.gesture !== undefined) &&
           url !== undefined &&
           document.hasFocus()
             ? { allowSound: true }

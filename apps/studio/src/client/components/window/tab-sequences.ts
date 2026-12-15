@@ -56,6 +56,7 @@ export const RULES = {
   idUnique: "No two tabs go by one id",
   history: "A tab’s history says where the tab is",
   joinKeeps: "Joining two sides keeps every tab and what is up",
+  swapKeeps: "Swapping two sides trades their places and keeps what is up",
   kept: "Relaunching brings back the same layout",
   moveKeepsRest: "Moving a tab leaves the others in order",
   moveLands: "A moved tab lands on the side asked for",
@@ -124,6 +125,7 @@ export const actionArb = fc.oneof(
   fc.record({ t: fc.constant("moveToGroup" as const), n: num, g: num }),
   fc.record({ t: fc.constant("reorder" as const), g: num, s: num, by: num }),
   fc.record({ t: fc.constant("join" as const), g: num }),
+  fc.record({ t: fc.constant("swap" as const), g: num }),
   fc.record({ t: fc.constant("close" as const), n: num }),
   fc.record({ t: fc.constant("closeReopen" as const), n: num }),
   fc.record({ t: fc.constant("closeSide" as const), g: num, s: num }),
@@ -479,7 +481,7 @@ export class Window {
           ask:
             action.t === "chatLink"
               ? { chatTab: chat.id, gesture: action.gesture }
-              : { chatTab: chat.id, isShown: action.shown },
+              : { chatTab: chat.id, agent: action.shown ? "show" : "work" },
           id,
           openedAt: 0,
           ...(action.t === "agentOpen" ? { openedBy: CHAT } : {}),
@@ -523,7 +525,7 @@ export class Window {
         }
         const kept = Object.fromEntries(splitTabGroups(this.state));
         const placed = this.run(group, "adoptPageBesideChat", {
-          ask: { chatTab: chat.id, isShown: false },
+          ask: { chatTab: chat.id, agent: "work" },
           id: page.id,
         });
         const after = this.state.tabs.filter((tab) => tab.id === page.id);
@@ -724,6 +726,24 @@ export class Window {
           "joined",
         );
         return { label: `Join ${group}’s sides`, touched: [group] };
+      }
+      case "swap": {
+        const group = this.group(action.g);
+        if (group === undefined) {
+          return undefined;
+        }
+        const was = this.seeOne(group);
+        if (was.sides.length < 2) {
+          return undefined;
+        }
+        this.run(group, "swapSides", group);
+        this.same(
+          "swapKeeps",
+          this.seeOne(group),
+          { focused: 1 - was.focused, sides: was.sides.toReversed() },
+          "swapped",
+        );
+        return { label: `Swap ${group}’s sides`, touched: [group] };
       }
       case "close":
       case "closeReopen": {

@@ -232,6 +232,9 @@ function ChatScreenOfRecord({
             openScreen: (href, options) => {
               appWindow.openScreen(href, intoOr(options));
             },
+            openTabs: (targets, options) => {
+              appWindow.openTabs?.(targets, intoOr(options));
+            },
             chatId,
           }}
         >

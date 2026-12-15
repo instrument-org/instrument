@@ -24,6 +24,7 @@ export function useScreenWays({
   openNamedPath,
   openPage,
   openScreen,
+  openTabs,
   windowTabs,
 }: {
   appTabs: ReturnType<typeof useAppTabs>;
@@ -33,6 +34,7 @@ export function useScreenWays({
   openNamedPath: Openers["openNamedPath"];
   openPage: Openers["openPage"];
   openScreen: Openers["openScreen"];
+  openTabs: Openers["openTabs"];
   windowTabs: ReturnType<typeof useWindowTabs>;
 }) {
   const store = useStore();
@@ -68,6 +70,7 @@ export function useScreenWays({
       | "openPage"
       | "openPath"
       | "openScreen"
+      | "openTabs"
       | "showTab"
     >
   >({
@@ -99,6 +102,7 @@ export function useScreenWays({
     openPage,
     openPath: openNamedPath,
     openScreen,
+    openTabs,
     showTab: (id) => {
       const tab = windowTabs.allTabs.find((entry) => entry.id === id);
       if (tab === undefined) {

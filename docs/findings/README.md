@@ -22,6 +22,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A part the store took is not a record yet](a-part-the-store-took-is-not-a-record-yet.md): closed 2026-10-15.
 - [A refused show leaves a page with no tab as a hidden tab](a-refused-show-leaves-a-tabless-page-a-hidden-tab.md): fixed, checked 2026-12-14.
 - [A reply that arrives twice](a-reply-that-arrives-twice.md): fixed in f35744340, checked 2026-10-02.
+- [A sandboxed tool reports the wrong cause](a-sandboxed-tool-reports-the-wrong-cause.md): two cases fixed, the rest listed below, checked 2026-12-15.
 - [A script's python at a first launch is not the shell's](a-scripts-python-at-a-first-launch-is-not-the-shells.md): open.
 - [A sleeping Mac answers in dark wakes, late and with no promise](a-sleeping-mac-answers-in-dark-wakes.md): working as the platform designs it, researched and observed 2026-11-12.
 - [A stalled disk parks whatever reads it, the app and a test run alike](a-stalled-disk-parks-the-whole-test-run.md): the app path is bounded;

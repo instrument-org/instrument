@@ -118,7 +118,7 @@ gh run list --workflow=release.yml --limit 3
 gh run watch <id> --exit-status
 ```
 
-Five platform legs, about fifteen minutes. Each leg smoke tests the app it just signed, and **publishing is gated on every leg succeeding**, so a build that cannot start never reaches the update feed. The smoke test boots the packaged app, runs a bash command from inside the archive, and exercises the vendored binaries the sandbox shells out to.
+Five platform legs (macOS arm64 and x64, Windows x64, Linux x64 and arm64), about fifteen minutes. Each leg smoke tests the app it just signed, and **publishing is gated on every leg succeeding**, so a build that cannot start never reaches the update feed. The smoke test boots the packaged app, runs a bash command from inside the archive, and exercises the vendored binaries the sandbox shells out to.
 
 `fail-fast: false`, so one leg's flake does not discard the other legs' artifacts. Re-run the failed jobs rather than the whole workflow.
 
@@ -129,7 +129,7 @@ Five platform legs, about fifteen minutes. Each leg smoke tests the app it just 
 
 A beta or alpha tag publishes immediately as a prerelease. **A stable tag lands as a draft**: the release page and the app's changelog stay hidden until someone publishes it, but the update feed on releases.tryinstrument.com serves the new version as soon as the workflow passes, so the build is shipped then.
 
-Once a stable release is on the feed, [first-run-check.md](first-run-check.md) installs it as a new person would, on a clean macOS VM and the Windows test host, and walks the first minutes of use.
+Once a stable release is on the feed, [first-run-check.md](first-run-check.md) installs it as a new person would, on a clean macOS VM, the Windows test host and the Linux VM, and walks the first minutes of use.
 
 Until `docs/plans/winget-first-submission.md` is done, the package is not in winget yet and `winget.yml` submits nothing: on a stable release, raise the first submission in the report. Publishing a stable draft also starts `winget.yml`, which opens the winget-pkgs pull request for the version: `gh run list --workflow=winget.yml --limit 1`, and put the pull request's link (in the run's log) in the report. A failed run is retried with `gh workflow run winget.yml -f tag=v<version>`. The one-time setup, and submitting by hand, are in `docs/architecture/releasing.md#winget`.
 
@@ -173,6 +173,8 @@ When asked to follow the release with What's new pictures or videos, the notes g
 ```bash
 curl -s https://releases.instrument.work/mac/beta-mac.yml | head -3
 curl -s https://releases.instrument.work/mac/latest-mac.yml | head -3
+curl -s https://releases.instrument.work/beta-linux.yml | head -2
+curl -s https://releases.instrument.work/latest-linux.yml | head -2
 ```
 
 The channel you cut shows the new version. Every other channel shows what it showed before, unless you cut a stable release. The Mac feeds at the bucket's root (`https://releases.instrument.work/latest-mac.yml`) are what Mac builds from before 3.0 read, and stay at the last of those builds whatever you cut ([releasing.md](../../../docs/architecture/releasing.md#the-mac-feeds)).

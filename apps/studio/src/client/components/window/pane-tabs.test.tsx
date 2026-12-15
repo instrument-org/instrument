@@ -185,9 +185,11 @@ describe("PaneTabs", () => {
             onMoveToNewGroup: undefined,
             onMoveToNewWindow: undefined,
             onMoveToOtherSide: () => {},
+            onMoveToGroup: () => {},
             onMoveToWindow: () => {},
             onNewChatInSplit,
             onOpenInSplit: () => {},
+            onSwapSides: undefined,
           }}
           tabs={[tab("a"), tab("b")]}
           taskTitles={new Map()}

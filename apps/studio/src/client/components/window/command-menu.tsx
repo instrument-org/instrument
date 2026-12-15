@@ -8,6 +8,7 @@ import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
 import {
   commandMenuOpenAtom,
+  commandMenuMovingTabAtom,
   commandMenuPageAtom,
 } from "@/client/atoms/command-menu";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
@@ -62,6 +63,11 @@ import { GroupRowLines } from "@/client/components/window/group-row-lines";
 import { HoldMarks } from "@/client/components/window/hold-marks";
 import { websiteOfApp } from "@/client/components/window/app-website";
 import { type OpenGroupRow } from "@/client/components/window/open-group-rows";
+import {
+  useGroupsToMoveTo,
+  useMoveTabToGroup,
+  useMoveTabToNewGroup,
+} from "@/client/components/window/move-to-group";
 import { chatOfTab } from "@/client/components/window/tab-model";
 import { showsSame } from "@/client/components/window/window-href";
 import { settingsHrefOf } from "@/client/components/settings/settings-href";
@@ -115,7 +121,12 @@ import {
   isSearchWords,
   pastSearches,
 } from "@/client/components/window/omnibar-match";
-import { foldWords, MATCH_STEPS, NO_MATCH } from "@/shared/name-match";
+import {
+  foldWords,
+  MATCH_STEPS,
+  matchName,
+  NO_MATCH,
+} from "@/shared/name-match";
 import { rememberedPick } from "@/shared/remembered-picks";
 import { RowText, whereOfAddress } from "@/client/components/window/row-text";
 import {
@@ -236,12 +247,15 @@ function rangesWithin(ranges: null | number[], start: number, length: number) {
 }
 
 const COMMAND_MENU_PLACEHOLDER = "Search or type an address";
+const MOVE_TAB_PLACEHOLDER = "Move tab to tab group";
 
 type Item = {
   chord?: ShortcutAccelerator;
   detail?: string | undefined;
   /** What a row ends with: a chat's marks and the day it was last talked to, or when a page was last visited. */
   ending?: ReactNode;
+  /** The project the row's group wears as a badge, as its sidebar row does outside a well. */
+  groupBadge?: Project | undefined;
   /** The tab group the row is drawn as, as the sidebar draws it, in place of its icon and label. */
   groupRow?: OpenGroupRow;
   /** Whether the row is the group on screen. */
@@ -318,6 +332,7 @@ export function useCommandMenuRows({
   active,
   closeGroups,
   done,
+  movingTab,
   openPage,
   openScreen,
   showTab,
@@ -325,6 +340,8 @@ export function useCommandMenuRows({
 }: {
   /** Whether the menu is on screen, for what it reads off the disk or asks the model. */
   active: boolean;
+  /** The tab, by its id, whose tab group to move it to the rows list in place of their own (Move Tab to Tab Group…). */
+  movingTab?: string | undefined;
   /** Closes the tab groups named, asking first when that stops a chat in them. */
   closeGroups: (groups: string[], keep?: string) => void;
   /** Wraps a row's action: the dialog gets out of the way first. */
@@ -365,6 +382,16 @@ export function useCommandMenuRows({
   const picks = useSearchPicks({ enabled: active });
   const showChatGroup = useShowChatGroup();
   const { allTabs, select: selectTab } = useWindowTabs();
+  const groupsToMoveTo = useGroupsToMoveTo(
+    allTabs.find((tab) => tab.id === movingTab)?.group,
+    {
+      chatTitles: shell.chatTitles,
+      enabled: movingTab !== undefined,
+      projects: shell.projects,
+    },
+  );
+  const moveTabToGroup = useMoveTabToGroup();
+  const moveTabToNewGroup = useMoveTabToNewGroup();
   const now = useMinuteClock();
   // The pages and files open in this window's other tabs, whose rows end
   // with Switch to tab.
@@ -1057,12 +1084,13 @@ export function useCommandMenuRows({
         })),
         ...menuCommands.commands
           .filter((command) => command.id !== menuCommands.split?.id)
-          .map(({ chord, icon, id, label, run, scope }) => ({
+          .map(({ chord, icon, id, label, leavesItself, run, scope }) => ({
             ...(chord === undefined ? {} : { chord }),
             detail: scope && `This ${scope}`,
             icon: <span className="contents [&_svg]:size-4">{icon}</span>,
             id: `command:${id}`,
             label,
+            ...(leavesItself ? { leavesItself } : {}),
             run,
           })),
         ...commands,
@@ -1487,7 +1515,60 @@ export function useCommandMenuRows({
     };
   }
 
-  const rows: Row[] = sections
+  // Move Tab to Tab Group… lists, in place of everything else, a new group
+  // and the window's other groups as the sidebar orders them, found by the
+  // group's title or its project's name.
+  const moving = allTabs.find((tab) => tab.id === movingTab);
+  const movingFrom = moving?.group;
+  const fromCount = allTabs.filter((tab) => tab.group === movingFrom).length;
+  const moveRows: Item[] =
+    moving === undefined || movingFrom === undefined
+      ? []
+      : [
+          ...(fromCount > 1 &&
+          (words === "" || matchName("New Tab Group", folded) !== null)
+            ? [
+                {
+                  icon: <PlusIcon />,
+                  id: "move-to:new",
+                  label: "New Tab Group",
+                  ranges: null,
+                  run: () => {
+                    moveTabToNewGroup(moving.id, movingFrom);
+                  },
+                  type: "item" as const,
+                },
+              ]
+            : []),
+          ...groupsToMoveTo.flatMap((target): Item[] => {
+            const { row } = target;
+            const title = words === "" ? null : matchName(row.name, folded);
+            const project =
+              words === "" || target.project === undefined
+                ? null
+                : matchName(target.project.name, folded);
+            if (words !== "" && title === null && project === null) {
+              return [];
+            }
+            return [
+              {
+                groupBadge: target.badge,
+                groupRow: row,
+                icon: null,
+                id: `move-to:${row.entry.group}`,
+                label: row.name,
+                ranges: row.name === row.title ? (title?.ranges ?? null) : null,
+                run: () => {
+                  moveTabToGroup(moving.id, row.entry.group);
+                },
+                type: "item",
+              },
+            ];
+          }),
+        ];
+  const rows: Row[] = (
+    moving === undefined ? sections : [{ items: moveRows, label: "" }]
+  )
     .filter((section) => section.items.length > 0)
     .flatMap((section, index): Row[] => [
       // A section with no name has no heading, and nothing else sets it
@@ -1828,10 +1909,12 @@ function CommandMenuList({
 
 /** A tab group in the list, as its row in the sidebar (`GroupRowLines`). */
 function GroupRowText({
+  badge,
   isHere,
   ranges,
   row,
 }: {
+  badge: Project | undefined;
   isHere: boolean;
   ranges: null | number[];
   row: OpenGroupRow;
@@ -1840,6 +1923,7 @@ function GroupRowText({
   const own = useWindowTabs().groupOwn[row.entry.group];
   return (
     <GroupRowLines
+      badge={badge}
       chatTitles={chatTitles}
       held={own?.lead}
       isOnScreen={isHere}
@@ -1897,14 +1981,17 @@ export function CommandMenu({
   // Where a pick made now would go by the keys held, which the picked row says.
   const held = useHeldPickPlace(open);
   const page = useAtomValue(commandMenuPageAtom);
+  const movingTab = useAtomValue(commandMenuMovingTabAtom);
   const [search, setSearch] = useState("");
   const listId = useId();
 
   // Each opening starts empty, however the last one closed, and even where it
-  // is still on its way out.
+  // is still on its way out; so does the list of groups to move a tab to.
   const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
+  const [wasMoving, setWasMoving] = useState(movingTab);
+  if (open !== wasOpen || movingTab !== wasMoving) {
     setWasOpen(open);
+    setWasMoving(movingTab);
     if (open) {
       setSearch("");
     }
@@ -1929,6 +2016,7 @@ export function CommandMenu({
     openScreen: (href, place = "here") => {
       openScreen(href, place);
     },
+    movingTab,
     showTab,
     words: search.trim(),
   });
@@ -1967,7 +2055,11 @@ export function CommandMenu({
             containerClassName="h-13"
             listId={listId}
             onValueChange={setSearch}
-            placeholder={COMMAND_MENU_PLACEHOLDER}
+            placeholder={
+              movingTab === undefined
+                ? COMMAND_MENU_PLACEHOLDER
+                : MOVE_TAB_PLACEHOLDER
+            }
             rows={rows}
             selection={selection}
             value={search}
@@ -2115,6 +2207,7 @@ function ResultRows({
                 >
                   {row.groupRow ? (
                     <GroupRowText
+                      badge={row.groupBadge}
                       isHere={row.isHere === true}
                       ranges={row.ranges}
                       row={row.groupRow}

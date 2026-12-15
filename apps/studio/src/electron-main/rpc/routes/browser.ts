@@ -540,13 +540,19 @@ const noteWheelMissedPage = base
       /** The window's own element the wheel was aimed at, when not the page's. */
       over: z.string().max(200).optional(),
       pointerEvents: z.string(),
+      /**
+       * What turned presses off for the window's pages as the wheel came: a
+       * held tab or gutter, a modal layer, or nothing. A page off presses
+       * with nothing turning them off was left so by its slot.
+       */
+      pressesOffBy: z.enum(["held", "modal", "nothing"]),
       targetId: BrowserTargetIdSchema,
       visibility: z.string(),
     }),
   )
   .handler(({ input }) => {
     log.warn(
-      `wheel missed page targetId=${input.targetId} asleep=${String(input.asleep)} opacity=${input.opacity} pointerEvents=${input.pointerEvents} visibility=${input.visibility}${input.over ? ` over=${input.over}` : ""}`,
+      `wheel missed page targetId=${input.targetId} asleep=${String(input.asleep)} opacity=${input.opacity} pointerEvents=${input.pointerEvents} pressesOffBy=${input.pressesOffBy} visibility=${input.visibility}${input.over ? ` over=${input.over}` : ""}`,
     );
   });
 

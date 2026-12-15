@@ -26,6 +26,7 @@ import { useGroupTab } from "../window/group-tab";
 import { nameOf } from "../window/host-path";
 import { type OpenAsk } from "../window/open-ask";
 import { useWindowTabs } from "../window/window-tabs";
+import { WindowContext } from "../window/context";
 import { withoutWww } from "@instrument-org/shared";
 
 /** A tab as the chat's records last saw it beside the chat. */
@@ -64,6 +65,7 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
   );
   const openPage = use(PageOpenContext);
   const openFile = use(FileOpenContext);
+  const openTabs = use(WindowContext)?.openTabs;
   const groupTab = useGroupTab();
   const windowTabs = useWindowTabs();
   const groupTabs =
@@ -110,6 +112,7 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
     !missing ||
     isTabRecorded ||
     reopenedAt === data.at.getTime() ||
+    !openTabs ||
     (!openPage && !openFile)
   ) {
     return null;
@@ -126,22 +129,27 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
   if (counted.length === 0) {
     return null;
   }
+  const pathOf = (tab: LeftOpenTab) =>
+    tab.kind === "folder" && !tab.address.endsWith("/")
+      ? `${tab.address}/`
+      : tab.address;
   const open = (tab: LeftOpenTab, ask: OpenAsk) => {
     if (tab.kind === "website") {
       openPage?.(tab.address, ask);
     } else {
-      openFile?.(
-        tab.kind === "folder" && !tab.address.endsWith("/")
-          ? `${tab.address}/`
-          : tab.address,
-        ask,
-      );
+      openFile?.(pathOf(tab), ask);
     }
   };
+  // Together, so a page is never placed before the file asked ahead of it
+  // has found its address (`openTabs`).
   const reopen = (tabs: readonly LeftOpenTab[]) => {
-    tabs.forEach((tab, index) => {
-      open(tab, { gesture: index === 0 ? "newTab" : "background" });
-    });
+    openTabs(
+      tabs.map((tab) =>
+        tab.kind === "website"
+          ? { kind: "page", url: tab.address }
+          : { kind: "path", path: pathOf(tab) },
+      ),
+    );
   };
   // Reopen and Reopen All take the line away with them.
   const reopenCounted = () => {

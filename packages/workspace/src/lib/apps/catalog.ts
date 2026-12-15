@@ -551,16 +551,18 @@ export function appCatalogEntriesHash(entries: unknown[]): string {
 }
 
 type Catalog = { entries: AppCatalogEntry[]; revision: string };
+type BuiltInCatalog = Catalog & { entriesHash: string };
 
-let builtIn: Catalog | undefined;
+let builtIn: BuiltInCatalog | undefined;
 let served: Catalog | undefined;
 
 /** The directory this build ships, parsed and validated once. */
-function builtInCatalog(): Catalog {
+function builtInCatalog(): BuiltInCatalog {
   if (builtIn === undefined) {
     const document = AppCatalogDocumentSchema.parse(catalogSeed);
     builtIn = {
       entries: z.array(AppCatalogEntrySchema).parse(document.entries),
+      entriesHash: document.entriesHash,
       revision: document.revision,
     };
   }
@@ -575,21 +577,26 @@ export function builtInAppCatalogRevision(): string {
 /**
  * Use a directory our API served in place of the built-in one, so a fix to
  * the directory reaches builds already installed. One older than the
- * built-in is refused, since it would undo what this build shipped with. An
+ * built-in is refused, since it would undo what this build shipped with,
+ * unless its entries are the built-in's: a release build's revision is its
+ * own commit's time (`directoryRevision`), so the served copy of the
+ * entries it shipped reads as older and changes nothing. An
  * entry this build cannot read keeps the built-in entry of the same slug,
  * when there is one, rather than dropping the service. A Mac app's scripts
  * are never taken from a served entry (`withBuiltInScripts`).
  */
 export function applyServedAppCatalog(
   document: unknown,
-): "older" | "unreadable" | "used" {
+): "older" | "same" | "unreadable" | "used" {
   const parsed = AppCatalogDocumentSchema.safeParse(document);
   if (!parsed.success) {
     return "unreadable";
   }
   const own = builtInCatalog();
   if (Date.parse(parsed.data.revision) < Date.parse(own.revision)) {
-    return "older";
+    return appCatalogEntriesHash(parsed.data.entries) === own.entriesHash
+      ? "same"
+      : "older";
   }
   const entries = parsed.data.entries.flatMap((raw) => {
     const entry = AppCatalogEntrySchema.safeParse(raw);

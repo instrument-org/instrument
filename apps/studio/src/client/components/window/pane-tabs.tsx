@@ -2,10 +2,6 @@ import { visitIdOf } from "./tab-history";
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { type WindowTab } from "@/client/atoms/window";
 import { PageFavicon } from "@/client/components/favicon";
-import {
-  FileSystemFolderGlyph,
-  FileTypeIcon,
-} from "@/client/components/extend/file-system-icons";
 import { dropdownMenuComponents } from "@/client/components/ui/menu-components";
 import { draftsAtom } from "@/client/drafts/store";
 import { useTargetsAgentActivity } from "@/client/hooks/use-target-agent-activity";
@@ -18,7 +14,7 @@ import {
 import { rpcClient } from "@/client/rpc/client";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useContext, useRef, useState } from "react";
 
 import { tabTooltip } from "./app-tab-strip";
 import { useAppsBySlug } from "./apps-by-slug";
@@ -29,7 +25,8 @@ import {
 } from "./chat-tab-menu";
 import { chatListOptions } from "./chat-list-query";
 import { chatDotOf, ChatMarkIcon, isAsking } from "./chat-mark";
-import { type Chat } from "./chats";
+import { type Chat, type Project } from "./chats";
+import { ShellContext } from "./shell-context";
 import { useTasksOf } from "./child-tasks-query";
 import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
 import { useDeleteChat } from "./delete-chat";
@@ -45,16 +42,17 @@ import {
 } from "./page-media-mark";
 import { usePageWaits } from "./page-wait";
 import { useProjectsById } from "./projects-by-id";
-import { computerTabOf } from "./file-tabs";
-import { isInVersionsFolder, VersionTabMark } from "./file-versions";
-import { type ScreenNames, screenIdentity } from "./screen-presentation";
+import { type ScreenNames } from "./screen-presentation";
 import { tabTitle } from "./tab-title";
 import { siteTabTitles } from "./site-tab-titles";
 import { tasksOfHref } from "./tab-location";
 import { useTabActionsFor } from "./tab-actions";
 import { chatOfTab, draftOfTab } from "./tab-model";
-import { TabMenuAtPoint, TabMenuItems } from "./tab-menu-items";
+import { askChatHead } from "./chat-head-requests";
+import { TabMenuAtPoint, TabMenuItems, TabPlaceItems } from "./tab-menu-items";
+import { ScreenMark } from "./screen-mark";
 import { type StripTab, TabStrip } from "./tab-strip";
+import { GroupToMoveToRow, useGroupsToMoveTo } from "./move-to-group";
 import { useChatsUpIn, useWindowTabs } from "./window-tabs";
 import { isOnEmptySpace, WindowSpaceMenu } from "./window-space-menu";
 
@@ -493,6 +491,9 @@ export function PaneTabs({
   );
 }
 
+const NO_CHAT_TITLES = new Map<ChatId, string>();
+const NO_PROJECTS: readonly Project[] = [];
+
 /** What a tab's menu does with the sides of its group, each for the tab it was raised on. */
 export interface SplitMenuActions {
   /** Whether the group has a second side. */
@@ -507,6 +508,8 @@ export interface SplitMenuActions {
   onMoveToNewWindow: ((tab: WindowTab) => void) | undefined;
   /** The tab to the other side, made where the group has one side. */
   onMoveToOtherSide: (tab: WindowTab) => void;
+  /** The tab to the end of another of the window's tab groups, the window staying where it is (`useMoveTabToGroup`). */
+  onMoveToGroup: (tab: WindowTab, group: string) => void;
   /** The tab to another open window, by its id. */
   onMoveToWindow: (tab: WindowTab, windowId: string) => void;
   /** A new chat on the other side, made where the group has one side. */
@@ -517,13 +520,112 @@ export interface SplitMenuActions {
   hasKeyboard: boolean;
   /** A copy of the tab on the other side, made where the group has one side. */
   onOpenInSplit: (tab: WindowTab) => void;
+  /** The group's two sides traded; none for a group of one side. */
+  onSwapSides: (() => void) | undefined;
 }
 
 /**
- * A group tab's menu (`TabMenuItems`): the tab moved to the other side, or a
- * copy of it opened there when it is the group's only tab and moving it
- * would leave nothing behind; then the rest of what places it, copies it
- * and closes it or the tabs around it. A chat's tab has the chat's own
+ * Where a tab's menu can put the tab, for the tab it was raised on: to the
+ * other side, or, for its side's only tab, the sides swapped, since moving
+ * it over would join them; a copy on the other side where the group has one
+ * side and one tab; the sides joined; another tab group or a new one;
+ * another window or a new one.
+ */
+function useTabPlacing({
+  split,
+  tab,
+  tabs,
+}: {
+  split: SplitMenuActions | undefined;
+  tab: WindowTab;
+  /** The tabs of the side the tab is on. */
+  tabs: readonly WindowTab[];
+}) {
+  const otherWindows = useQuery(
+    rpcClient.window.live.others.experimental_liveOptions(),
+  ).data;
+  // A strip drawn outside the app window's tabs (a debug page) has no
+  // window's groups to list.
+  const shell = useContext(ShellContext);
+  const groups = useGroupsToMoveTo(split?.group, {
+    chatTitles: shell?.chatTitles ?? NO_CHAT_TITLES,
+    enabled: shell !== null,
+    projects: shell?.projects ?? NO_PROJECTS,
+  });
+  if (split === undefined) {
+    return {
+      moveToGroup: undefined,
+      moveToWindow: undefined,
+      onJoinSides: undefined,
+      onMoveToNewGroup: undefined,
+      onMoveToNewWindow: undefined,
+      onMoveToOtherSide: undefined,
+      onOpenInSplit: undefined,
+      onSwapSides: undefined,
+    };
+  }
+  const {
+    hasOtherSide,
+    onJoinSides,
+    onMoveToGroup,
+    onMoveToNewGroup,
+    onMoveToNewWindow,
+    onMoveToWindow,
+    onSwapSides,
+  } = split;
+  // A side's only tab moved over would leave the side it was on empty:
+  // beside another side the sides trade places instead, and alone in its
+  // group a copy goes over.
+  const isOnlyOnSide = tabs.length < 2;
+  return {
+    moveToGroup: {
+      groups: (shell === null ? [] : groups).map(({ badge, row }) => ({
+        group: row.entry.group,
+        row: <GroupToMoveToRow badge={badge} row={row} />,
+      })),
+      onMove: (group: string) => {
+        onMoveToGroup(tab, group);
+      },
+    },
+    moveToWindow:
+      otherWindows && otherWindows.length > 0
+        ? {
+            onMove: (windowId: string) => {
+              onMoveToWindow(tab, windowId);
+            },
+            windows: otherWindows,
+          }
+        : undefined,
+    onJoinSides,
+    onMoveToNewGroup:
+      onMoveToNewGroup &&
+      (() => {
+        onMoveToNewGroup(tab);
+      }),
+    onMoveToNewWindow:
+      onMoveToNewWindow &&
+      (() => {
+        onMoveToNewWindow(tab);
+      }),
+    onMoveToOtherSide: isOnlyOnSide
+      ? undefined
+      : () => {
+          split.onMoveToOtherSide(tab);
+        },
+    onOpenInSplit:
+      isOnlyOnSide && !hasOtherSide
+        ? () => {
+            split.onOpenInSplit(tab);
+          }
+        : undefined,
+    onSwapSides: isOnlyOnSide ? onSwapSides : undefined,
+  };
+}
+
+/**
+ * A group tab's menu (`TabMenuItems`): where it can put the tab
+ * (`useTabPlacing`), then what copies it and closes it or the tabs around
+ * it. A chat's tab has the chat's own
  * items after those, and a new chat's tab with a draft has the draft's.
  */
 function PaneTabMenu({
@@ -560,20 +662,13 @@ function PaneTabMenu({
             onClose(each.id);
           }
         };
-  // A side's only tab moved over would leave the side it was on empty and
-  // the group one side again, standing where it was: a copy goes instead.
-  const canMove =
-    split !== undefined && (split.hasOtherSide || tabs.length > 1);
+  const placing = useTabPlacing({ split, tab, tabs });
   const chat = chatOfTab(tab);
   const draftId = draftOfTab(tab);
   const draft = useAtomValue(draftsAtom).find((each) => each.id === draftId);
-  const { onJoinSides, onMoveToNewGroup, onMoveToNewWindow, onMoveToWindow } =
-    split ?? {};
-  const otherWindows = useQuery(
-    rpcClient.window.live.others.experimental_liveOptions(),
-  ).data;
   return (
     <TabMenuItems
+      {...placing}
       actions={actions}
       components={dropdownMenuComponents}
       isSelected={isChosen}
@@ -586,45 +681,8 @@ function PaneTabMenu({
       onDuplicate={() => {
         onDuplicate(tab);
       }}
-      onJoinSides={onJoinSides}
-      onMoveToNewGroup={
-        onMoveToNewGroup &&
-        (() => {
-          onMoveToNewGroup(tab);
-        })
-      }
-      onMoveToNewWindow={
-        onMoveToNewWindow &&
-        (() => {
-          onMoveToNewWindow(tab);
-        })
-      }
-      moveToWindow={
-        onMoveToWindow && otherWindows && otherWindows.length > 0
-          ? {
-              onMove: (windowId) => {
-                onMoveToWindow(tab, windowId);
-              },
-              windows: otherWindows,
-            }
-          : undefined
-      }
-      onMoveToOtherSide={
-        split && canMove
-          ? () => {
-              split.onMoveToOtherSide(tab);
-            }
-          : undefined
-      }
       onNewChatInSplit={split?.onNewChatInSplit}
       onCloseSplit={split?.onCloseSplit}
-      onOpenInSplit={
-        split && !canMove
-          ? () => {
-              split.onOpenInSplit(tab);
-            }
-          : undefined
-      }
       own={
         chat !== undefined ? (
           <ChatTabItems
@@ -645,42 +703,65 @@ function PaneTabMenu({
 }
 
 /**
- * A screen's small mark: a file's type, or the number of the version of it
- * a chat's tab has up, a folder, or the screen's own icon.
+ * The menu of a side's only tab, which draws no strip, for a right click on
+ * its row's field: what the tab's menu in a strip offers (`PaneTabMenu`),
+ * its chat renamed in the chat's head.
  */
-export function ScreenMark({
-  appsBySlug,
-  chatId,
-  chatTitles,
-  href,
+export function OneTabMenu({
+  onClose,
+  onDuplicate,
+  split,
+  tab,
+  title,
 }: {
-  appsBySlug: ScreenNames["appsBySlug"];
-  chatId: ChatId | undefined;
-  chatTitles: ScreenNames["chatTitles"];
-  href: string;
+  onClose: (id: string) => void;
+  onDuplicate: (tab: WindowTab) => void;
+  split: SplitMenuActions;
+  tab: WindowTab;
+  title: string;
 }) {
-  const projects = useProjectsById();
-  // The strip and the sidebar draw a file by its type alone, with the number
-  // of the version a chat's tab has up over it, and a folder as a folder.
-  const { icon: own, location } = screenIdentity(href, {
-    appsBySlug,
-    chatTitles,
-    projects,
-  });
-  if (location.kind === "file") {
-    const icon = <FileTypeIcon className="size-3.5" fileName={location.name} />;
-    // A copy is over its file, or in its place for a page's file.
-    const copy =
-      computerTabOf(href)?.version ??
-      (isInVersionsFolder(location.path) ? location.path : undefined);
-    return chatId === undefined || copy === undefined ? (
-      icon
-    ) : (
-      <VersionTabMark chatId={chatId} copy={copy} fallback={icon} />
-    );
-  }
-  if (location.kind === "folder") {
-    return <FileSystemFolderGlyph className="h-3 w-auto" />;
-  }
-  return own;
+  const deleteChat = useDeleteChat();
+  return (
+    <PaneTabMenu
+      isChosen
+      onClose={onClose}
+      onDelete={(chat) => {
+        deleteChat(chat, {
+          onDeleted: () => {
+            onClose(tab.id);
+          },
+        });
+      }}
+      onDuplicate={onDuplicate}
+      onRename={() => {
+        askChatHead(tab.id, "rename");
+      }}
+      split={split}
+      tab={tab}
+      tabs={[tab]}
+      title={title}
+    />
+  );
+}
+
+/** Where the menu of a side's only tab can put it, for the top of its page's ⋮ menu (`TabPlaceItems`). */
+export function OneTabPlaceItems({
+  split,
+  tab,
+}: {
+  split: SplitMenuActions;
+  tab: WindowTab;
+}) {
+  const placing = useTabPlacing({ split, tab, tabs: [tab] });
+  return (
+    <TabPlaceItems
+      components={dropdownMenuComponents}
+      moveToGroup={placing.moveToGroup}
+      moveToWindow={placing.moveToWindow}
+      onJoinSides={placing.onJoinSides}
+      onMoveToNewGroup={placing.onMoveToNewGroup}
+      onMoveToNewWindow={placing.onMoveToNewWindow}
+      onSwapSides={placing.onSwapSides}
+    />
+  );
 }

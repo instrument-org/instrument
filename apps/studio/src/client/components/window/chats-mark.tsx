@@ -23,7 +23,7 @@ import { byLastUserMessage, type Chat } from "./chats";
 import { useShowChatGroup } from "./chat-group";
 import { useDeleteChat } from "./delete-chat";
 import { pressShortcut } from "./drag/press-bookmark";
-import { ScreenMark } from "./pane-tabs";
+import { ScreenMark } from "./screen-mark";
 import { useShell } from "./shell-context";
 import { useMinuteClock } from "./use-minute-clock";
 import { useSetChatProject } from "./use-set-chat-project";

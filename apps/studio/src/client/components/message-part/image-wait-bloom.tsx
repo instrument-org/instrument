@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useScreenTheme } from "@/client/lib/favicon-url";
+
 /**
  * What the image box shows while a picture is being made and no frame of it has
  * arrived: a grid of faint dots that open into pluses in uneven patches, each
@@ -12,6 +14,9 @@ import { useEffect, useRef, useState } from "react";
 export function ImageWaitBloom({ fallback }: { fallback: React.ReactNode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [unavailable, setUnavailable] = useState(false);
+  // The ink is the theme's, so a switch of theme draws the bloom again, on a
+  // canvas of its own: the one before gave its context back as it went.
+  const theme = useScreenTheme();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -43,10 +48,7 @@ export function ImageWaitBloom({ fallback }: { fallback: React.ReactNode }) {
     const time = gl.getUniformLocation(program, "T");
     const pixelRatio = gl.getUniformLocation(program, "DPR");
     const ink = gl.getUniformLocation(program, "INK");
-    gl.uniform3fv(
-      ink,
-      document.documentElement.classList.contains("dark") ? INK_DARK : INK,
-    );
+    gl.uniform3fv(ink, theme === "dark" ? INK_DARK : INK);
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame = 0;
@@ -94,12 +96,19 @@ export function ImageWaitBloom({ fallback }: { fallback: React.ReactNode }) {
       // whenever the canvas is collected.
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, []);
+  }, [theme]);
 
   if (unavailable) {
     return fallback;
   }
-  return <canvas aria-hidden className="block size-full" ref={canvasRef} />;
+  return (
+    <canvas
+      aria-hidden
+      className="block size-full"
+      key={theme}
+      ref={canvasRef}
+    />
+  );
 }
 
 const START_SECONDS = 4;

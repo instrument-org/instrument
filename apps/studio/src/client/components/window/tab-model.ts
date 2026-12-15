@@ -753,6 +753,41 @@ export function joinSides(state: WindowTabs, group: string): WindowTabs {
   );
 }
 
+/**
+ * A group's two sides traded places: the left side's tabs on the right and
+ * the right's on the left, each side's tab up still up, and the keyboard on
+ * the tab that had it. The share or width the person dragged the gutter
+ * to, and the side sized as a chat, go with the sides.
+ */
+export function swapSides(state: WindowTabs, group: string): WindowTabs {
+  const layout = groupLayoutOf(state, group);
+  if (layout.sides.length < 2) {
+    return state;
+  }
+  const tabs = state.tabs.map((tab) => {
+    if (tab.group !== group) {
+      return tab;
+    }
+    const { side: _side, ...rest } = tab;
+    return sideOf(tab) === 0 ? { ...rest, side: 1 as const } : rest;
+  });
+  const own = state.groups?.[group];
+  return withGroupOwn({ ...state, tabs }, group, {
+    ...(own?.share === undefined ? {} : { share: 1 - own.share }),
+    ...(own?.chatSide === undefined
+      ? {}
+      : { chatSide: own.chatSide === 0 ? 1 : 0 }),
+    ...(own?.sideWidth === undefined
+      ? {}
+      : {
+          sideWidth: {
+            ...own.sideWidth,
+            at: own.sideWidth.at === 0 ? 1 : 0,
+          },
+        }),
+  });
+}
+
 /** The side with the keyboard moved to a side of a group, its tab up there now up with it. */
 export function focusSide(
   state: WindowTabs,

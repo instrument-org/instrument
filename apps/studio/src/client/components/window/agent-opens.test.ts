@@ -91,9 +91,9 @@ describe("an agent never makes a tab group", () => {
   // `openBesideChat` puts it, which only ever adds to the chat's group.
   const AGENT: BesideAsk = {
     chatTab: `chat-${G}`,
-    isShown: false,
+    agent: "work",
   };
-  const SHOWN: BesideAsk = { ...AGENT, isShown: true };
+  const SHOWN: BesideAsk = { ...AGENT, agent: "show" };
   it.each<[string, WindowTab[], BesideAsk]>([
     ["chat alone, shown", [chatTab()], SHOWN],
     ["chat alone, working page", [chatTab()], AGENT],
@@ -102,7 +102,7 @@ describe("an agent never makes a tab group", () => {
     [
       "chat on the right, shown behind the tab the person is in",
       [page("a"), chatTab(G, 1)],
-      { ...SHOWN, behind: true },
+      { ...SHOWN, agent: "behind" },
     ],
     ["chat on the right, working page", [page("a"), chatTab(G, 1)], AGENT],
     [

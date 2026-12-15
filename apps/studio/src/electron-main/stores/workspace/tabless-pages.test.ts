@@ -97,7 +97,7 @@ describe("a page an agent opened with no tab", () => {
   it("stays as its guest goes once it has its group", () => {
     tablessPages.keep({ chatId, tabId, url });
     change({
-      args: [{ ask: { chatTab: "chat-tab", isShown: false }, id: tabId }],
+      args: [{ ask: { chatTab: "chat-tab", agent: "work" }, id: tabId }],
       op: "adoptPageBesideChat",
     });
 

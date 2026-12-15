@@ -161,7 +161,7 @@ describe("the one owner of every tab", () => {
         command: {
           args: [
             {
-              ask: { chatTab: "t1", isShown: true },
+              ask: { chatTab: "t1", agent: "show" },
               id: "shown",
               openedAt: 1,
               url: "https://example.org/",

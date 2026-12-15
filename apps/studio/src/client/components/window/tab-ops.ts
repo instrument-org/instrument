@@ -4,6 +4,7 @@ import { type ChatId } from "@instrument-org/workspace/client";
 
 import {
   type BesideAsk,
+  isShownByAgent,
   handOverBesideChat,
   openBesideChat,
 } from "./beside-chat";
@@ -54,6 +55,7 @@ import {
   startedOver,
   stepTrail,
   stepVisit,
+  swapSides,
   tabShowing,
   tabToScreen,
   type WindowTabs,
@@ -122,6 +124,7 @@ export const TAB_OPS = {
   joinSides: plain(joinSides),
   keepPageWithNoGroup: plain(keepPageWithNoGroup),
   pageBackToNoGroup: plain(pageBackToNoGroup),
+  swapSides: plain(swapSides),
   markOpenedBy: plain(markOpenedBy),
   markPrompted: plain(markPrompted),
   markSignIn: plain(markSignIn),
@@ -249,7 +252,7 @@ export const TAB_OPS = {
    * it was opened from, else the side with the keyboard. Answers its tab, or
    * nothing with no group on screen.
    */
-  openBeside: (
+  openScreenInNewTab: (
     state: WindowTabs,
     { onScreen }: TabOpContext,
     ask: {
@@ -345,7 +348,7 @@ export const TAB_OPS = {
         kind: "page",
         openedAt: ask.openedAt,
         ...(ask.openedBy === undefined ? {} : { openedBy: ask.openedBy }),
-        ...(ask.openedBy !== undefined && ask.ask.isShown === true
+        ...(ask.openedBy !== undefined && isShownByAgent(ask.ask.agent)
           ? { shownToPerson: true }
           : {}),
         ...(ask.url ? { openedUrl: ask.url, url: ask.url } : {}),

@@ -106,16 +106,16 @@ describe("a change to the tabs, by name", () => {
 describe("a page opened beside a chat", () => {
   const chat = ChatIdSchema.parse("2026-11-14-example-com");
   it.each([
-    ["an agent showing it to the person", true, chat, true],
-    ["an agent working in it", false, chat, undefined],
-    ["the person's link in the chat", true, undefined, undefined],
-  ])(
+    ["an agent showing it to the person", "show", chat, true],
+    ["an agent working in it", "work", chat, undefined],
+    ["the person's link in the chat", "show", undefined, undefined],
+  ] as const)(
     "is marked shown to the person only for %s",
-    (_, isShown, openedBy, marked) => {
+    (_, agent, openedBy, marked) => {
       const { state } = applyTabCommand(tabs, here, {
         args: [
           {
-            ask: { chatTab: "t1", isShown },
+            ask: { agent, chatTab: "t1" },
             id: "b",
             openedAt: 1,
             ...(openedBy === undefined ? {} : { openedBy }),
@@ -183,7 +183,7 @@ describe("a new tab asked from a tab on the side without the keyboard", () => {
             id: "new",
           },
         ],
-        op: "openBeside",
+        op: "openScreenInNewTab",
       });
       expect(sidesOf(state)).toEqual([["chat"], ["file", "new", "page"]]);
     },
@@ -223,7 +223,7 @@ describe("a new tab asked from a tab on the side without the keyboard", () => {
           id: "new",
         },
       ],
-      op: "openBeside",
+      op: "openScreenInNewTab",
     });
     expect(sidesOf(state)).toEqual([["chat"], ["file", "page", "new"]]);
   });

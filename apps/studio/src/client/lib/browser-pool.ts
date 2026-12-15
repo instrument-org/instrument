@@ -2085,6 +2085,11 @@ function followMissedWheels(signal: AbortSignal) {
             opacity: style.opacity,
             over: onPage || !target ? undefined : describeElement(target),
             pointerEvents: style.pointerEvents,
+            pressesOffBy: document.documentElement.hasAttribute("data-tab-held")
+              ? "held"
+              : getComputedStyle(document.body).pointerEvents === "none"
+                ? "modal"
+                : "nothing",
             targetId: pooled.targetId,
             visibility: style.visibility,
           }),

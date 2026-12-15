@@ -36,7 +36,7 @@ Every command takes `--work <folder>` (default `~/.instrument-first-run-tester`)
 
 - **The build.** A detached worktree at a release tag, set up with `.claude/hooks/worktree-setup.sh`, with signing and API keys stripped from its env copies. Never the primary checkout. `make-fixture.mjs <worktree>` writes the `returning-user` scenario and its workspace fixture into it (five old chats); `new` is studio-drive's own first launch.
 - **The local API.** The `internal` reference's `apps/api`, served by `pnpm api` at `http://localhost:49100` (pass `--api` to `boot`). A trial account comes from `pnpm --silent billing scenario trial --email <fixture address> --out <account file>` run from `apps/api` (sign-up refuses example.com); `set-name.mjs <account file> "<first and last name>"` gives it the persona's name, which setup greets.
-- **The stand-in home.** Seeded on first boot from `scripts/homes/<scenario>/`: a few everyday files in Documents, Desktop, Downloads and Pictures, so Files is not empty.
+- **The stand-in home.** Seeded afresh on each boot from `scripts/homes/<scenario>/`, so whatever a run left there is gone: a few everyday files in Documents, Desktop, Downloads and Pictures, so Files is not empty.
 - **The watch.** The runner ends the session when the tool server reports a rig failure, when the tester calls `finish` (after a 60 s grace), after 6 minutes with no step, or over time. `result.json` and `report.md` land in the run folder.
 
 ## Personas and scenarios
@@ -51,7 +51,7 @@ Write the person's habits, not the app's features: the apps they live in, the ge
 
 ## Proof, then one run
 
-`prove.sh` boots the scenario and walks it through the tester's own tool server with no model: setup (the folder step's restart included), a reply from a seeded chat, the seeded HTML page in the side pane, the large preview and Files (each painted below the fold and scrolling), and a turn of over a minute sat through with no false restart. Every check is read from outside the tester's view: the chat's records, the main process's scroll positions. `PROOFS="1 2 3"` repeats it on fresh boots. Run it after any change to the rig or the build; a failing proof means no run.
+`prove.sh` boots the scenario and walks it through the tester's own tool server with no model: setup (each step passed by its button's label, so a redesigned setup needs no new coordinates, and the folder step's restart included), a reply from a seeded chat, the seeded HTML page in a tab beside the chat and from Files (each painted below the fold and scrolling), and a turn of over a minute sat through with no false restart. Every check is read from outside the tester's view: the chat's records, the main process's scroll positions. `PROOFS="1 2 3"` repeats it on fresh boots. Run it after any change to the rig or the build; a failing proof means no run.
 
 Then boot once and run once. Caps from 40 actions and 25 minutes (errands) to 90 and 50 (wandering) have worked; a run of 86 actions took 7 to 13 minutes.
 

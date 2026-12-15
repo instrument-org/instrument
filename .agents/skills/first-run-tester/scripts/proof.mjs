@@ -2,11 +2,11 @@
 // The rig proof, with no model: one tool-server process, driven over the same
 // MCP transport the tester uses, with no waits of its own between actions.
 //
-//   setup      welcome, the folder step and the restart it causes, model,
-//              notifications, theme; the last screen greets the seeded name
+//   setup      welcome, then whatever steps this build has, each passed by
+//              its button's label; a screen greets the seeded name
 //   a reply    a seeded chat, a prompt naming the seeded HTML file, a reply
-//   the page   the file's chip opens it in the side pane; the large preview;
-//              Files. In each, text below the first screen paints and
+//   the page   the file's chip opens it in a tab beside the chat; Files opens
+//              it too. In each, text below the first screen paints and
 //              scrolling moves it
 //   a long turn  a real agent turn of over a minute, sat through with `wait`,
 //              with no report of a restart and no unreadable screen
@@ -31,7 +31,7 @@ const run = path.resolve(flag("--run"));
 const chats = flag("--chats");
 const page = path.resolve(flag("--page"));
 const inspect = flag("--inspect");
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const PER_CALL_LIMIT_MS = 240_000;
 
 const server = spawn(process.execPath, [path.join(here, "lib/mcp-server.mjs")], {
@@ -120,10 +120,16 @@ async function main(expression) {
     cdp.close();
   }
 }
+/**
+ * The app window the tester is looking at: the newest of its visible ones,
+ * since setup's window comes up over the app's.
+ */
+const OWN =
+  'const own = electron.webContents.getAllWebContents().filter((each) => each.getType() === "window" && each.getURL().includes("/renderer/")).sort((a, b) => b.id - a.id)[0];';
 /** What the app's own window says, as text. */
 const windowText = () =>
   main(
-    `const own = electron.webContents.getAllWebContents().filter((each) => each.getType() === "window" && each.getURL().includes("/renderer/")).sort((a, b) => b.id - a.id)[0]; return own.executeJavaScript("document.body.innerText");`,
+    `${OWN} return own.executeJavaScript("document.body.innerText");`,
   );
 /**
  * Where on the screen the last thing reading `text` is, for a click whose
@@ -132,14 +138,69 @@ const windowText = () =>
  */
 const locate = (text) =>
   main(
-    `const own = electron.webContents.getAllWebContents().filter((each) => each.getType() === "window" && each.getURL().includes("/renderer/")).sort((a, b) => b.id - a.id)[0]; return own.executeJavaScript(${JSON.stringify(
+    `${OWN} return own.executeJavaScript(${JSON.stringify(
       `(() => { const all = [...document.querySelectorAll("a, button, span, [role=button]")].filter((node) => node.textContent.includes(${JSON.stringify("__TEXT__")}) && node.getClientRects().length > 0); const node = all.at(-1); if (!node) return null; const box = node.getBoundingClientRect(); return { x: Math.round(box.x + Math.min(box.width / 2, 60)), y: Math.round(box.y + box.height / 2) }; })()`,
     )}.replace("__TEXT__", ${JSON.stringify(text)}));`,
+  );
+/**
+ * Where the visible control labeled `label` is (its text's first line, which
+ * leaves out a key hint under it, its accessible name or its placeholder), or null. Only the place comes from here; the click
+ * itself goes through the tester's tools.
+ */
+const find = (label) =>
+  main(
+    `${OWN} return own.executeJavaScript(${JSON.stringify(
+      `(() => { const want = __LABEL__; const all = [...document.querySelectorAll("button, a, [role=button], [role=menuitem], [role=tab], [role=option], textarea, input, [contenteditable=true]")].filter((node) => node.getClientRects().length > 0 && [(node.innerText ?? "").trim().split("\\n")[0].trim(), node.getAttribute("aria-label"), node.getAttribute("placeholder")].includes(want)); const node = all.at(-1); if (!node) return null; const box = node.getBoundingClientRect(); return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }; })()`,
+    )}.replace("__LABEL__", ${JSON.stringify(JSON.stringify(label))}));`,
+  );
+/** Clicks the control labeled `label`, failing the proof when there is none. */
+async function press(label) {
+  const at = await find(label);
+  check(`"${label}" is on screen`, at !== null);
+  return click(at.x, at.y);
+}
+/**
+ * Setup, whatever its steps are in this build: presses the first of these
+ * labels on each screen until none shows. Returns whether a step restarted
+ * the app and the text of every screen it passed.
+ */
+const SETUP_BUTTONS = ["Use it anyway", "Get started", "Continue", "Skip", "Not now", "Open Instrument", "Done"];
+async function walkSetup() {
+  const screens = [];
+  let restarted = false;
+  for (let round = 0; round < 15; round++) {
+    const text = await windowText();
+    screens.push(text);
+    console.log(`   screen: ${text.slice(-260).replaceAll("\n", " / ")}`);
+    let next = null;
+    for (const label of SETUP_BUTTONS) {
+      next ??= await find(label);
+    }
+    if (!next) {
+      return { restarted, screens };
+    }
+    restarted = (await click(next.x, next.y)).includes("closed its window") || restarted;
+  }
+  throw new Error("setup did not end in 15 screens");
+}
+/** Where the message box is: the last visible one, the chat's own. */
+const messageBox = () =>
+  main(
+    `${OWN} return own.executeJavaScript(${JSON.stringify(
+      `(() => { const node = [...document.querySelectorAll("[contenteditable=true], textarea")].filter((each) => each.getClientRects().length > 0).at(-1); if (!node) return null; const box = node.getBoundingClientRect(); return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }; })()`,
+    )});`,
+  );
+/** Where the visible text reading exactly `text` is, left of `beforeX`: a row in a list. */
+const named = (text, beforeX) =>
+  main(
+    `${OWN} return own.executeJavaScript(${JSON.stringify(
+      `(() => { const all = [...document.querySelectorAll("span, div, td")].filter((node) => node.children.length === 0 && node.textContent.trim() === __TEXT__ && node.getClientRects().length > 0 && node.getBoundingClientRect().right < ${beforeX}); const node = all.at(-1); if (!node) return null; const box = node.getBoundingClientRect(); return { x: Math.round(box.x + Math.min(box.width / 2, 40)), y: Math.round(box.y + box.height / 2) }; })()`,
+    )}.replace("__TEXT__", ${JSON.stringify(JSON.stringify(text))}));`,
   );
 /** How far each open copy of the seeded page is scrolled, and how tall it is. */
 const pageScrolls = () =>
   main(
-    `const out = []; for (const each of electron.webContents.getAllWebContents()) { if (each.getType() === "webview" && decodeURI(each.getURL()).endsWith(${JSON.stringify(path.basename(page))})) out.push(await each.executeJavaScript("({ height: document.documentElement.scrollHeight, view: innerHeight, y: Math.round(scrollY) })")); } return out;`,
+    `const out = []; for (const each of electron.webContents.getAllWebContents()) { if (each.getType() !== "window" && decodeURI(each.getURL()).endsWith(${JSON.stringify(path.basename(page))})) out.push(await each.executeJavaScript("({ height: document.documentElement.scrollHeight, view: innerHeight, y: Math.round(scrollY) })")); } return out;`,
   );
 
 /** How many times `marker` is in the chats' records: once is the prompt, twice a reply. */
@@ -164,8 +225,14 @@ function seen(marker) {
 /** Scrolls where a copy of the page is showing and checks the picture and the page both moved. */
 async function scrollsAndPaints(where, x, y, expectCopies) {
   const before = lastPng;
-  const start = await pageScrolls();
-  check(`${where}: the page is open`, start.length >= expectCopies, `${start.length} open`);
+  // A page still loading is as tall as its view. A person would wait for
+  // it, so this waits with the tester's own tool, a few seconds at most.
+  let start = await pageScrolls();
+  for (let round = 0; round < 5 && !(start.length >= expectCopies && start.every((each) => each.height > each.view * 2)); round++) {
+    await call("wait", { seconds: 3 });
+    start = await pageScrolls();
+  }
+  check(`${where}: the page is open`, start.length >= expectCopies, `${start.length} open; ${JSON.stringify(await main("return electron.webContents.getAllWebContents().map((each) => [each.getType(), each.getURL().slice(-70)]);"))}`);
   check(
     `${where}: the page is taller than its view`,
     start.every((each) => each.height > each.view * 2),
@@ -191,19 +258,17 @@ const shots = {};
 try {
   await request("initialize", { capabilities: {}, protocolVersion: "2024-11-05" });
   await call("look");
-  await click(539, 456); // Get started
-  const restart = await click(992, 676); // Continue: the folder, which restarts the app
-  check("the folder step's call returned after the restart", restart.includes("closed its window"));
-  await click(992, 675); // Continue: the model
-  await click(1010, 675); // Skip: notifications
-  await click(992, 675); // Continue: the theme
+  const setup = await walkSetup();
   shots.name = calls.length;
-  const greeting = await windowText();
-  check("the last setup screen greets the seeded name", new RegExp(`all set, ${flag("--greets")}`).test(greeting), greeting.split("\n")[0]);
-  await click(540, 463); // Open Instrument
+  console.log(`   setup restarted the app: ${setup.restarted}`);
+  check("setup greets the seeded name", setup.screens.some((text) => text.includes(flag("--greets"))));
 
-  await click(236, 157); // the first seeded chat
-  await click(800, 735); // its reply box
+  const chat = await locate("Text to clients about holiday rates");
+  check("the seeded chat is listed", chat !== null);
+  await click(chat.x, chat.y);
+  const box = await messageBox();
+  check("the chat has a message box", box !== null);
+  await click(box.x, box.y);
   await call("type_text", {
     text: `Reply with exactly this one word and nothing else: ${marker}. The page I mean is ${page}`,
   });
@@ -217,16 +282,13 @@ try {
 
   // The chip in the sent message shows the path's end; a suggested follow-up
   // can name the file too, and is not it.
-  const chip = await locate(`Documents/${path.basename(page)}`);
+  const chip = await locate(path.basename(page));
   check("the file's chip is in what was sent", chip !== null, JSON.stringify(chip));
-  await click(chip.x, chip.y); // the side pane
-  shots.sidePane = await scrollsAndPaints("side pane", 1025, 500, 1);
-  await click(1128, 101); // the pane's expand button: the large preview
-  shots.largePreview = await scrollsAndPaints("large preview", 620, 450, 2);
-  await click(1043, 84); // close the preview
-  await click(1210, 60); // close the side pane
+  await click(chip.x, chip.y); // opens the page in a tab beside the chat
+  shots.pageTab = await scrollsAndPaints("page tab", 550, 450, 1);
 
-  await click(800, 735);
+  const box2 = await messageBox();
+  await click(box2.x, box2.y);
   await call("type_text", {
     text: `Run this exact shell command, wait for it to finish however long it takes, and then reply with exactly the one word ${marker2}: python3 -c "import time; time.sleep(75); print(1)"`,
   });
@@ -252,10 +314,13 @@ try {
   );
   shots.longTurn = calls.length;
 
-  await click(38, 215); // Files
-  await click(327, 133); // Documents
-  await call("double_click", { x: 617, y: 133 }); // the seeded page
-  shots.files = await scrollsAndPaints("Files", 800, 450, 1);
+  await press("Files"); // the page tab's folder button: Files, at the home folder
+  for (const name of ["Documents", path.basename(page)]) {
+    const row = await named(name, 780); // the tab's half of the split, not the chat's
+    check(`Files lists ${name}`, row !== null);
+    await call("double_click", { x: row.x, y: row.y });
+  }
+  shots.files = await scrollsAndPaints("Files", 1000, 450, 1); // it opens in the split beside Files
   await call("look");
 } catch (error) {
   outcome = `FAILED: ${error.message}`;

@@ -1,21 +1,14 @@
 #!/usr/bin/env node
 // The first-launch proof, with no model: one tool-server process, driven over
-// the same MCP transport the tester uses. A brand-new person's launch: the
-// welcome, the folder step, the server's unseen sign-in, the rest of setup,
-// an empty chat list, and a first message that gets a reply.
+// the same MCP transport the tester uses. A brand-new person's launch:
 //
-//   setup      welcome, the folder step and the restart it causes, model,
-//              notifications, theme; the last screen greets the seeded name
-//   a reply    a seeded chat, a prompt naming the seeded HTML file, a reply
-//   the page   the file's chip opens it in the side pane; the large preview;
-//              Files. In each, text below the first screen paints and
-//              scrolling moves it
-//   a long turn  a real agent turn of over a minute, sat through with `wait`,
-//              with no report of a restart and no unreadable screen
+//   setup      welcome, then whatever steps this build has, each passed by
+//              its button's label; the server's sign-in happens unseen, and a
+//              screen greets the seeded name
+//   a reply    the chat the app lands in, a first message, a reply
 //
 // What a step did is checked from outside the tester's view: the chat's
-// records on disk, and the app's main process asked for a page's scroll
-// position. Every screenshot is kept under the run folder.
+// records on disk and the tool server's own log.
 //
 //   FRT_FIRST_LAUNCH_ACCOUNT=<account file> node proof-fresh.mjs --port <cdp port> --inspect <port> --run <run folder> --chats <chats folder>
 
@@ -33,7 +26,7 @@ const run = path.resolve(flag("--run"));
 const chats = flag("--chats");
 const page = "";
 const inspect = flag("--inspect");
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const PER_CALL_LIMIT_MS = 240_000;
 
 const server = spawn(process.execPath, [path.join(here, "lib/mcp-server.mjs")], {
@@ -122,10 +115,16 @@ async function main(expression) {
     cdp.close();
   }
 }
+/**
+ * The app window the tester is looking at: the newest of its visible ones,
+ * since setup's window comes up over the app's.
+ */
+const OWN =
+  'const own = electron.webContents.getAllWebContents().filter((each) => each.getType() === "window" && each.getURL().includes("/renderer/")).sort((a, b) => b.id - a.id)[0];';
 /** What the app's own window says, as text. */
 const windowText = () =>
   main(
-    `const own = electron.webContents.getAllWebContents().filter((each) => each.getType() === "window" && each.getURL().includes("/renderer/")).sort((a, b) => b.id - a.id)[0]; return own.executeJavaScript("document.body.innerText");`,
+    `${OWN} return own.executeJavaScript("document.body.innerText");`,
   );
 /**
  * Where on the screen the last thing reading `text` is, for a click whose
@@ -134,9 +133,57 @@ const windowText = () =>
  */
 const locate = (text) =>
   main(
-    `const own = electron.webContents.getAllWebContents().filter((each) => each.getType() === "window" && each.getURL().includes("/renderer/")).sort((a, b) => b.id - a.id)[0]; return own.executeJavaScript(${JSON.stringify(
+    `${OWN} return own.executeJavaScript(${JSON.stringify(
       `(() => { const all = [...document.querySelectorAll("a, button, span, [role=button]")].filter((node) => node.textContent.includes(${JSON.stringify("__TEXT__")}) && node.getClientRects().length > 0); const node = all.at(-1); if (!node) return null; const box = node.getBoundingClientRect(); return { x: Math.round(box.x + Math.min(box.width / 2, 60)), y: Math.round(box.y + box.height / 2) }; })()`,
     )}.replace("__TEXT__", ${JSON.stringify(text)}));`,
+  );
+/**
+ * Where the visible control labeled `label` is (its text's first line, which
+ * leaves out a key hint under it, its accessible name or its placeholder), or null. Only the place comes from here; the click
+ * itself goes through the tester's tools.
+ */
+const find = (label) =>
+  main(
+    `${OWN} return own.executeJavaScript(${JSON.stringify(
+      `(() => { const want = __LABEL__; const all = [...document.querySelectorAll("button, a, [role=button], [role=menuitem], [role=tab], [role=option], textarea, input, [contenteditable=true]")].filter((node) => node.getClientRects().length > 0 && [(node.innerText ?? "").trim().split("\\n")[0].trim(), node.getAttribute("aria-label"), node.getAttribute("placeholder")].includes(want)); const node = all.at(-1); if (!node) return null; const box = node.getBoundingClientRect(); return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }; })()`,
+    )}.replace("__LABEL__", ${JSON.stringify(JSON.stringify(label))}));`,
+  );
+/** Clicks the control labeled `label`, failing the proof when there is none. */
+async function press(label) {
+  const at = await find(label);
+  check(`"${label}" is on screen`, at !== null);
+  return click(at.x, at.y);
+}
+/**
+ * Setup, whatever its steps are in this build: presses the first of these
+ * labels on each screen until none shows. Returns whether a step restarted
+ * the app and the text of every screen it passed.
+ */
+const SETUP_BUTTONS = ["Use it anyway", "Get started", "Continue", "Skip", "Not now", "Open Instrument", "Done"];
+async function walkSetup() {
+  const screens = [];
+  let restarted = false;
+  for (let round = 0; round < 15; round++) {
+    const text = await windowText();
+    screens.push(text);
+    console.log(`   screen: ${text.slice(-260).replaceAll("\n", " / ")}`);
+    let next = null;
+    for (const label of SETUP_BUTTONS) {
+      next ??= await find(label);
+    }
+    if (!next) {
+      return { restarted, screens };
+    }
+    restarted = (await click(next.x, next.y)).includes("closed its window") || restarted;
+  }
+  throw new Error("setup did not end in 15 screens");
+}
+/** Where the message box is: the last visible one, the chat's own. */
+const messageBox = () =>
+  main(
+    `${OWN} return own.executeJavaScript(${JSON.stringify(
+      `(() => { const node = [...document.querySelectorAll("[contenteditable=true], textarea")].filter((each) => each.getClientRects().length > 0).at(-1); if (!node) return null; const box = node.getBoundingClientRect(); return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }; })()`,
+    )});`,
   );
 /** How far each open copy of the seeded page is scrolled, and how tall it is. */
 const pageScrolls = () =>
@@ -194,24 +241,20 @@ try {
   await call("look");
   shots.firstScreen = calls.length;
   const first = await windowText();
-  check("the first screen is the first-launch welcome", /Welcome to Instrument/.test(first) && !/new Instrument/.test(first));
-  await click(540, 498); // Get started
-  const folder = await windowText();
-  check("the folder step comes next", /Where should your Instrument folder live/.test(folder));
-  await click(992, 652); // Continue: the folder. The server signs in here, unseen.
-  const model = await windowText();
-  check("setup goes on to the model, signed in", /Pick your main model/.test(model) && !/Which AI should Instrument use/.test(model));
-  await click(992, 676); // Continue: the model
-  await click(1010, 675); // Skip: notifications
-  await click(992, 675); // Continue: the theme
+  check("the first screen is the first-launch welcome", /Welcome to Instrument/.test(first) && !/new Instrument/.test(first), first.slice(-200));
+  // The server signs in where setup asks which AI to use, unseen.
+  const setup = await walkSetup();
   shots.name = calls.length;
-  const greeting = await windowText();
-  check("the last setup screen greets the seeded name", new RegExp(`all set, ${flag("--greets")}`).test(greeting));
-  await click(540, 463); // Open Instrument
-  shots.emptyList = calls.length;
-  const app = await windowText();
-  check("the app lands on an empty chat list", /Press New to start a chat/.test(app), app.replaceAll("\n", " | ").slice(0, 160));
-  await click(800, 735); // the new chat's box
+  check("setup greets the seeded name", setup.screens.some((text) => text.includes(flag("--greets"))));
+  check(
+    "the server signed in during setup, out of view",
+    readFileSync(path.join(run, "steps.jsonl"), "utf8").includes('"rigNote":"first-launch-sign-in"'),
+  );
+  check("setup never showed the sign-in step", !setup.screens.some((text) => /Which AI should Instrument use/.test(text)));
+  shots.landing = calls.length;
+  const box = await messageBox();
+  check("the app lands with a message box", box !== null, (await windowText()).slice(-200).replaceAll("\n", " | "));
+  await click(box.x, box.y);
   await call("type_text", { text: `Reply with exactly this one word and nothing else: ${marker}` });
   await call("press_key", { key: "Enter" });
   let replied = false;

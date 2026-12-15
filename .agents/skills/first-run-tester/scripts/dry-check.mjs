@@ -23,7 +23,7 @@ const standIn = flag("--stand-in");
 const maxActions = flag("--max-actions");
 const calls = argv.map((each) => JSON.parse(each));
 
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = import.meta.dirname;
 const server = spawn(process.execPath, [path.join(here, "lib/mcp-server.mjs")], {
   env: {
     ...process.env,

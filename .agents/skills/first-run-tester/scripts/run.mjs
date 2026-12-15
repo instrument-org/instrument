@@ -35,6 +35,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -44,7 +45,7 @@ import path from "node:path";
 import { allowProgramsUnderOuterSandbox } from "./lib/prepare.mjs";
 import { openScreen } from "./lib/screen.mjs";
 
-const HERE = path.dirname(new URL(import.meta.url).pathname);
+const HERE = import.meta.dirname;
 const argv = process.argv.slice(2);
 const command = argv.shift();
 const flag = (name, fallback) => {
@@ -76,7 +77,7 @@ const SCENARIO = flag("--scenario", "returning-user");
 // Everything the app under test may write, and all of this user's files it
 // may read: a stand-in home folder, a temp folder, and the account file.
 const SANDBOX = path.join(WORK, "sandbox");
-// The stand-in home, seeded from homes/<name>/ on first use.
+// The stand-in home, seeded afresh from homes/<name>/ on each boot.
 const HOME_NAME = flag("--home", SCENARIO === "new" ? "first-launch" : SCENARIO);
 const SANDBOX_HOME = path.join(SANDBOX, "home", HOME_NAME);
 const RUNS = path.join(WORK, "runs");
@@ -184,7 +185,10 @@ async function boot() {
   const account = flag("--account");
   mkdirSync(path.join(SANDBOX, "tmp"), { recursive: true });
   const seed = path.join(HERE, "homes", HOME_NAME);
-  if (!existsSync(SANDBOX_HOME) && existsSync(seed)) {
+  // Afresh, so a run never starts in what an earlier run or another
+  // persona's files left there.
+  if (existsSync(seed)) {
+    rmSync(SANDBOX_HOME, { force: true, recursive: true });
     cpSync(seed, SANDBOX_HOME, { recursive: true });
   }
   // The app reads the account from inside the sandbox, the only place it may.

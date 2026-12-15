@@ -25,6 +25,7 @@ export function forgetAppWindowName(webContentsId: number) {
   const windowId = idsByContents.get(webContentsId);
   if (windowId !== undefined) {
     spareIds.delete(windowId);
+    privateIds.delete(windowId);
   }
   idsByContents.delete(webContentsId);
 }
@@ -43,4 +44,25 @@ export function noteSpareAppWindow(windowId: string, isSpare: boolean) {
   } else {
     spareIds.delete(windowId);
   }
+}
+
+/**
+ * The ids of the private windows open now: windows of the private session,
+ * whose tabs, groups and bounds are never written to disk
+ * (`lib/private-session.ts`).
+ */
+const privateIds = new Set<string>();
+
+/** Whether an app window is a private window. */
+export function isPrivateAppWindow(windowId: string): boolean {
+  return privateIds.has(windowId);
+}
+
+/** Whether any private window is open. */
+export function anyPrivateAppWindow(): boolean {
+  return privateIds.size > 0;
+}
+
+export function notePrivateAppWindow(windowId: string) {
+  privateIds.add(windowId);
 }

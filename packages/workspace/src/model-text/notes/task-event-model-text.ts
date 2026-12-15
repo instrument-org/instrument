@@ -146,7 +146,7 @@ export function taskEventModelNote(
     return systemNote`
       ${data.events.length === 1 ? "A task you asked another computer to run has not started:" : "Tasks you asked other computers to run have not started:"}
       ${lines.join("\n")}
-      Nobody typed anything; this note is why you are awake. Tell the user in a line, and offer to run it here instead with \`${TASK_COMMAND.name} new\` without --on when it does not need that computer. You will be told if it starts and finishes later, unless the ask was taken back.
+      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only the reason above, and offer to run it here instead with \`${TASK_COMMAND.name} new\` without --on when it does not need that computer. You will be told if it starts and finishes later, unless the ask was taken back.
     `;
   }
 

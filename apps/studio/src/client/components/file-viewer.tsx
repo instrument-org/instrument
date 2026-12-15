@@ -88,9 +88,8 @@ import {
 import { ViewerSurface } from "./document-viewers/viewer-surface";
 import {
   ExtensionViewerFrame,
-  makeViewerRequest,
   MakeViewerOffer,
-  useAskInNewChat,
+  useMakeViewer,
 } from "./extension-viewer";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { FileLoading } from "./file-loading";
@@ -770,11 +769,7 @@ const VIEWERS = {
     hasToolbar: false,
     render: ({ fallback, file, silent }) => (
       <div className="flex size-full flex-col items-center justify-center">
-        {silent ? (
-          fallback
-        ) : (
-          <MakeViewerOffer card={fallback} filename={file.filename} />
-        )}
+        {silent ? fallback : <MakeViewerOffer card={fallback} file={file} />}
       </div>
     ),
     scrolls: "container",
@@ -1028,7 +1023,7 @@ export function FileViewer({
   const extensionViewer = viewers.shown;
   const canMakeViewer =
     useAtomValue(featuresAtom).viewers && extensionOf(filename) !== "";
-  const askInNewChat = useAskInNewChat();
+  const makeViewer = useMakeViewer(file);
   // The source is where a file with a view of its own goes to be edited as
   // its text; it is out of the way, in the menu, because the view is how the
   // file is meant to be read and edited.
@@ -1423,16 +1418,12 @@ export function FileViewer({
               </DropdownMenuCheckboxItem>
             )}
             {canMakeViewer &&
-              askInNewChat &&
+              makeViewer &&
               fileType !== "unknown" &&
               viewers.on.length === 0 && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => {
-                      askInNewChat(makeViewerRequest(filename));
-                    }}
-                  >
+                  <DropdownMenuItem onClick={makeViewer}>
                     <span>
                       Make a Viewer for .{extensionOf(filename)} Files…
                     </span>

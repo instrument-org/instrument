@@ -1,10 +1,12 @@
 import { featuresAtom } from "@/client/atoms/features";
+import { mimeTypeForFile } from "@/client/components/extend/file-system-kinds";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useTheme } from "@/client/components/theme-provider";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { useViewersFor } from "@/client/hooks/use-viewers";
 import { rpcClient } from "@/client/rpc/client";
+import { type DraftAttachment } from "@/shared/drafts";
 import { extensionOf } from "@/shared/rendered-kinds";
 import {
   type ViewerBarControl,
@@ -20,7 +22,9 @@ import {
   type ViewerSaveRefusalReason,
   type ViewerSaveResult,
 } from "@/shared/viewers";
+import { WINDOW_ID } from "@instrument-org/workspace/client";
 import { ORPCError } from "@orpc/client";
+import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import {
   createContext,
@@ -556,21 +560,54 @@ function ViewerFailed({
   );
 }
 
-/** Opens a draft with the words in it beside the tab, or `undefined` outside the app window. */
+/**
+ * Opens a draft with the words in it beside the tab, and `attach` given to
+ * its composer, or `undefined` outside the app window.
+ */
 export function useAskInNewChat() {
   const appWindow = useContext(WindowContext);
   const from = useGroupTab()?.id;
   if (!appWindow) {
     return;
   }
-  return (words: string) => {
-    appWindow.ask(words, { from });
+  return (words: string, attach?: DraftAttachment[]) => {
+    appWindow.ask(words, { ...(attach ? { attach } : {}), from });
   };
 }
 
 /** What a chat is asked when the person asks for a viewer of `filename`'s type. */
-export function makeViewerRequest(filename: string) {
+function makeViewerRequest(filename: string) {
   return `Make a viewer for .${extensionOf(filename)} files like ${filename}.`;
+}
+
+/**
+ * Asks for a viewer of the file's type: a chat beside the file with the
+ * request typed and the file attached, for the person to send. `undefined`
+ * outside the app window.
+ */
+export function useMakeViewer(file: ViewerFile) {
+  const ask = useAskInNewChat();
+  // What the disk says of the file, which the file's card has already read.
+  const { data } = useQuery(
+    rpcClient.workspace.computer.describe.queryOptions({
+      input: { id: WINDOW_ID, paths: [file.hostPath] },
+    }),
+  );
+  const facts = data?.[0];
+  if (!ask) {
+    return;
+  }
+  return () => {
+    ask(makeViewerRequest(file.filename), [
+      {
+        kind: "file",
+        mediaType: facts?.mimeType ?? mimeTypeForFile({ name: file.filename }),
+        name: file.filename,
+        path: file.hostPath,
+        size: facts?.size ?? 0,
+      },
+    ]);
+  };
 }
 
 /**
@@ -587,16 +624,17 @@ export const MakeViewerOfferContext = createContext<ReactNode>(undefined);
  */
 export function MakeViewerOffer({
   card,
-  filename,
+  file,
 }: {
   card: ReactNode;
-  filename: string;
+  file: ViewerFile;
 }) {
+  const { filename } = file;
   const isOn = useAtomValue(featuresAtom).viewers;
-  const ask = useAskInNewChat();
+  const makeViewer = useMakeViewer(file);
   // Where one is there and the person picked No Viewer, View With has it.
   const hasViewer = useViewersFor(filename).on.length > 0;
-  if (!isOn || !ask || hasViewer || extensionOf(filename) === "") {
+  if (!isOn || !makeViewer || hasViewer || extensionOf(filename) === "") {
     return card;
   }
   return (
@@ -606,13 +644,7 @@ export function MakeViewerOffer({
           <p className="text-[15px] text-foreground">
             Instrument can make a viewer so {filename} opens right here.
           </p>
-          <Button
-            onClick={() => {
-              ask(makeViewerRequest(filename));
-            }}
-            size="sm"
-            variant="brand"
-          >
+          <Button onClick={makeViewer} size="sm" variant="brand">
             <InstrumentGlyph size={14} />
             Make a viewer
           </Button>

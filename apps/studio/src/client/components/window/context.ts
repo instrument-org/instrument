@@ -1,3 +1,4 @@
+import { type DraftAttachment } from "@/shared/drafts";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { createContext, useContext } from "react";
 
@@ -22,9 +23,15 @@ export interface WindowContextValue {
    * group's tab (`from`) with a chat or a new chat up beside it, the line
    * goes on the end of that box instead, which takes the caret; with
    * anything else beside, the draft opens beside that tab, as a click in a
-   * chat opens what it names (`openBesideChat`).
+   * chat opens what it names (`openBesideChat`). `attach` goes with a
+   * draft it opens as files given to its composer, a chip each; a box
+   * already beside the tab takes the words alone, the tab across going
+   * with its message as it is.
    */
-  ask: (prompt: string, options?: { from?: string }) => void;
+  ask: (
+    prompt: string,
+    options?: { attach?: DraftAttachment[]; from?: string },
+  ) => void;
   /** The window's browser, mounted once by the layout and kept across screens; null until it is. */
   browser: BrowserTabsHandle | null;
   /**

@@ -652,9 +652,15 @@ export const PromptInput = ({
   );
   const selectedModel = reached.model;
   const readModelChoice = readChoice(selectedModel, modelChoice);
-  // A model's choices go with it: another starts on its defaults.
-  const changeModel = (uri: AIGatewayModelURI.Type) => {
-    if (uri !== reached.uri) {
+  // A model's choices go with it: another starts on its defaults, unless it
+  // was picked with a choice of its own.
+  const changeModel = (
+    uri: AIGatewayModelURI.Type,
+    picked?: { choice: ModelChoice | undefined },
+  ) => {
+    if (picked) {
+      onModelChoiceChange?.(picked.choice);
+    } else if (uri !== reached.uri) {
       onModelChoiceChange?.(undefined);
     }
     onModelChange(uri);
@@ -1514,10 +1520,10 @@ export const PromptInput = ({
                         void modelsRefetch();
                       }
                     }}
-                    onValueChange={(uri) => {
+                    onValueChange={(uri, picked) => {
                       hasPicked.current = true;
                       setAfterNotePick(undefined);
-                      changeModel(uri);
+                      changeModel(uri, picked);
                       if (afterNotePick && uri !== reached.uri) {
                         afterNotePick.onPick(uri);
                       }

@@ -195,9 +195,14 @@ function DefaultModelRow({ onAddProvider }: { onAddProvider: () => void }) {
             void refetch();
           }
         }}
-        onValueChange={(uri) => {
-          // A model's choices go with it: another starts on its defaults.
-          const nextChoice = uri === reached.uri ? choice : undefined;
+        onValueChange={(uri, picked) => {
+          // A model's choices go with it: another starts on its defaults,
+          // unless it was picked with a choice of its own.
+          const nextChoice = picked
+            ? picked.choice
+            : uri === reached.uri
+              ? choice
+              : undefined;
           setModelURI(uri);
           setChoice(nextChoice);
           saveModelURI(uri, nextChoice);

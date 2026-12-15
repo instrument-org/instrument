@@ -74,7 +74,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   type PointerEvent,
-  type ReactNode,
   type RefObject,
   type SyntheticEvent,
   useLayoutEffect,
@@ -178,7 +177,11 @@ export function ModelPicker({
   onChoiceClosed?: () => void;
   onClose?: () => void;
   onOpenChange?: (open: boolean) => void;
-  onValueChange: (value: AIGatewayModelURI.Type) => void;
+  /** `picked` is there when the model was picked with a level or Fast from its row, which goes with it. */
+  onValueChange: (
+    value: AIGatewayModelURI.Type,
+    picked?: { choice: ModelChoice | undefined },
+  ) => void;
   /** Open from outside, for a surface that offers the picker from a menu rather than its own button. */
   open?: boolean;
   selectedModel?: AIGatewayModel.Type;
@@ -407,38 +410,46 @@ export function ModelPicker({
               onValueChange(model.uri);
               closePopover();
             }}
-            selectedModel={selectedModel}
-            settings={
-              selectedModel?.choices &&
-              onChoiceChange && (
-                <ModelChoiceMenu
-                  choice={choice}
-                  model={selectedModel}
-                  onChange={onChoiceChange}
-                  // Back to the search, where the panel's keys are: on the
-                  // button, its tooltip would take the next Escape.
-                  onClosed={() => {
-                    panelRef.current?.querySelector("input")?.focus();
-                  }}
-                  side="bottom"
-                  tooltip="Change effort and speed"
-                >
-                  <button
-                    aria-label={`Change effort and speed for ${selectedModel.name.trim()}`}
-                    className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-black/5 hover:text-foreground data-[state=open]:text-foreground dark:hover:bg-white/10"
-                    type="button"
-                  >
-                    <SlidersHorizontalIcon className="size-4" />
-                  </button>
-                </ModelChoiceMenu>
-              )
+            rowChoices={
+              onChoiceChange && {
+                choice,
+                onChoose: (model, next) => {
+                  if (model.uri === selectedModel?.uri) {
+                    onChoiceChange(next);
+                  } else {
+                    onValueChange(model.uri, { choice: next });
+                  }
+                },
+                onLevelChosen: closePopover,
+              }
             }
+            selectedModel={selectedModel}
           />
         )}
       </PopoverContent>
     </Popover>
   );
 }
+
+/** What the picker offers a row for choosing its model's level and Fast. */
+type RowChoices = {
+  /** The chosen model's choice; any other row starts on Default. */
+  choice: ModelChoice | undefined;
+  /** A row's choice, which picks its model when another is chosen. */
+  onChoose: (
+    model: AIGatewayModel.Type,
+    choice: ModelChoice | undefined,
+  ) => void;
+  /** A level closes the picker; Fast leaves it up. */
+  onLevelChosen: () => void;
+};
+
+/** RowChoices, with the one row whose levels are open and where the focus goes when they close. */
+type RowLevels = RowChoices & {
+  onClosed: () => void;
+  openFor: string | undefined;
+  setOpenFor: (uri: string | undefined) => void;
+};
 
 /**
  * The panel's insides, mounted only while it is open, so each opening starts
@@ -454,8 +465,8 @@ function PickerPanel({
   onAddProvider,
   onOpenLink,
   onPick,
+  rowChoices,
   selectedModel,
-  settings,
 }: {
   errors: ListError[];
   isError: boolean;
@@ -467,9 +478,9 @@ function PickerPanel({
   /** Closes the panel as a link in it opens a page. */
   onOpenLink: () => void;
   onPick: (model: AIGatewayModel.Type) => void;
+  /** Lets a row choose its model's level and Fast. */
+  rowChoices?: RowChoices;
   selectedModel?: AIGatewayModel.Type;
-  /** Opens what can be chosen about the selected model, on its row. */
-  settings?: ReactNode;
 }) {
   const listed = connectionsOf(models);
   const rail: RailEntry[] = [
@@ -510,6 +521,9 @@ function PickerPanel({
       rail.find((entry) => entry.id === chosenConnection)?.id ?? rail[0]?.id,
   );
   const [query, setQuery] = useState("");
+  // The row whose levels are open, which → opens from the search.
+  const [levelsFor, setLevelsFor] = useState<string>();
+  const searchRef = useRef<HTMLDivElement>(null);
   // A chosen model the recommendations leave out opens the whole list,
   // since the picker's first answer is what is chosen.
   const [showAll, setShowAll] = useState(
@@ -581,14 +595,35 @@ function PickerPanel({
 
   return (
     <Command
-      className="flex min-h-0 flex-1 flex-col [&:not([data-engaged])_[data-selected=true]:not([data-chosen]):not([data-solid])]:bg-transparent"
+      className="flex min-h-0 flex-1 flex-col [&:not([data-engaged])_[data-levels]:not([data-chosen])]:hidden [&:not([data-engaged])_[data-selected=true]:not([data-chosen]):not([data-solid])]:bg-transparent"
       data-engaged={engaged || undefined}
       label="Search models"
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowRight" || !rowChoices) {
+          return;
+        }
+        // Only past the end of the search, so → still moves the caret in it.
+        const field = event.target;
+        if (
+          field instanceof HTMLInputElement &&
+          (field.selectionStart !== field.value.length ||
+            field.selectionEnd !== field.value.length)
+        ) {
+          return;
+        }
+        const uri = event.currentTarget
+          .querySelector('[data-slot="command-item"][data-selected="true"]')
+          ?.getAttribute("data-value");
+        if (models.find((model) => model.uri === uri)?.choices) {
+          event.preventDefault();
+          setLevelsFor(uri ?? undefined);
+        }
+      }}
       onKeyDownCapture={engage}
       onPointerMoveCapture={engageOnRow}
       shouldFilter={false}
     >
-      <div className="shrink-0 border-b p-2">
+      <div className="shrink-0 border-b p-2" ref={searchRef}>
         <CommandInput
           autoFocus
           className="h-8 py-0"
@@ -756,10 +791,21 @@ function PickerPanel({
                   onAction={onAction}
                   onPick={onPick}
                   onShowAll={setShowAll}
+                  rowLevels={
+                    rowChoices && {
+                      ...rowChoices,
+                      // Back to the search, where the panel's keys are: on the
+                      // button, its tooltip would take the next Escape.
+                      onClosed: () => {
+                        searchRef.current?.querySelector("input")?.focus();
+                      },
+                      openFor: levelsFor,
+                      setOpenFor: setLevelsFor,
+                    }
+                  }
                   rows={rows}
                   scrollRef={scrollRef}
                   selectedModel={selectedModel}
-                  settings={settings}
                 />
               )}
             </CommandList>
@@ -989,20 +1035,20 @@ function VirtualRows({
   onAction,
   onPick,
   onShowAll,
+  rowLevels,
   rows,
   scrollRef,
   selectedModel,
-  settings,
 }: {
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
   onPick: (model: AIGatewayModel.Type) => void;
   onShowAll: (showAll: boolean) => void;
+  rowLevels?: RowLevels;
   rows: PickerRow[];
   /** The list's scroll, which also holds the notice above the rows. */
   scrollRef: RefObject<HTMLDivElement | null>;
   selectedModel?: AIGatewayModel.Type;
-  settings?: ReactNode;
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
@@ -1141,9 +1187,7 @@ function VirtualRows({
                 onAction={onAction}
                 onPick={onPick}
                 row={row}
-                settings={
-                  selectedModel?.uri === row.model.uri ? settings : undefined
-                }
+                rowLevels={rowLevels}
               />
             )}
           </div>
@@ -1292,7 +1336,7 @@ function ModelRow({
   onAction,
   onPick,
   row,
-  settings,
+  rowLevels,
 }: {
   chosen: boolean;
   /** On the chosen row, the newer release to switch to, beside what replaced it. */
@@ -1300,7 +1344,7 @@ function ModelRow({
   onAction: (action: ModelAction) => void;
   onPick: (model: AIGatewayModel.Type) => void;
   row: Extract<PickerRow, { type: "model" }>;
-  settings?: ReactNode;
+  rowLevels?: RowLevels;
 }) {
   const { model } = row;
   // Other models show their recommendations as a group of their own; our
@@ -1312,7 +1356,7 @@ function ModelRow({
     <CommandItem
       data-chosen={chosen || undefined}
       className={cn(
-        "flex items-center gap-2.5 rounded-xl px-2.5",
+        "group/row flex items-center gap-2.5 rounded-xl px-2.5",
         row.sub ? "py-1.5" : "min-h-9",
         chosen && CHOSEN,
       )}
@@ -1376,7 +1420,45 @@ function ModelRow({
           </span>
         )}
       </span>
-      {settings}
+      {rowLevels && model.choices && (
+        <>
+          <span
+            aria-hidden
+            className="hidden shrink-0 text-muted-foreground group-data-[selected=true]/row:flex"
+            data-levels
+          >
+            <ShortcutKeys accelerator="Right" />
+          </span>
+          <ModelChoiceMenu
+            choice={chosen ? rowLevels.choice : undefined}
+            model={model}
+            onChange={(next) => {
+              rowLevels.onChoose(model, next);
+            }}
+            onClosed={rowLevels.onClosed}
+            onLevelChosen={rowLevels.onLevelChosen}
+            onOpenChange={(open) => {
+              rowLevels.setOpenFor(open ? model.uri : undefined);
+            }}
+            open={rowLevels.openFor === model.uri}
+            side="bottom"
+            tooltip="Change effort and speed"
+          >
+            <button
+              aria-label={`Change effort and speed for ${model.name.trim()}`}
+              className={cn(
+                "size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-black/5 hover:text-foreground data-[state=open]:grid data-[state=open]:text-foreground dark:hover:bg-white/10",
+                chosen ? "grid" : "hidden group-data-[selected=true]/row:grid",
+              )}
+              data-chosen={chosen || undefined}
+              data-levels
+              type="button"
+            >
+              <SlidersHorizontalIcon className="size-4" />
+            </button>
+          </ModelChoiceMenu>
+        </>
+      )}
       {chosen && (
         <>
           <CheckIcon aria-hidden className="size-4 shrink-0 text-foreground" />

@@ -151,6 +151,8 @@ import {
   type BrowserTargetId,
   browserTargetOf,
   type ChatId,
+  ChatIdSchema,
+  isPrivateChat,
 } from "@instrument-org/workspace/electron";
 import { app, BrowserWindow, powerMonitor } from "electron";
 import { statSync } from "node:fs";
@@ -614,22 +616,28 @@ function stripsOf(among: readonly BrowserWindow[]) {
 
 /**
  * Which window answers what a chat asks of its tabs and mounts the guests it
- * makes: of the windows whose page can hear it, the one showing the chat, else
- * the one in front that is not a private window, so a chat no private window
- * shows never opens a page in the private session. Named once for each ask,
- * so one opens one page, and named with none hearing, or a spare, which hears
- * everything named to no one, would host it out of sight.
+ * makes: a private window for a private chat and a normal one for any other,
+ * so a page never opens in the other kind's browser session. Of those whose
+ * page can hear it, the one showing the chat, else the one in front. Named
+ * once for each ask, so one opens one page, and named with none hearing, or
+ * a spare, which hears everything named to no one, would host it out of
+ * sight. None for a private chat with no private window open.
  */
 export function appWindowForChat(chatId: string | undefined) {
-  const hearing = getAppWindows().filter((window) =>
+  const chat = ChatIdSchema.safeParse(chatId).data;
+  const isPrivate = chat !== undefined && isPrivateChat(chat);
+  const ofKind = getAppWindows().filter(
+    (window) => isPrivateWindow(window) === isPrivate,
+  );
+  const hearing = ofKind.filter((window) =>
     listening.has(window.webContents.id),
   );
   const window =
     (chatId === undefined
       ? null
       : appWindowShowing(`/chats/${chatId}`, hearing)) ??
-    hearing.find((each) => !isPrivateWindow(each)) ??
-    getNormalAppWindow();
+    hearing[0] ??
+    ofKind[0];
   return window?.webContents.id;
 }
 

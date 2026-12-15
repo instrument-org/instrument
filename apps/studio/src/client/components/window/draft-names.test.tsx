@@ -108,6 +108,14 @@ describe("a Getting started group once its chat starts", () => {
     );
   });
 
+  it("drops its name once another chat opens beside the draft", () => {
+    const state = listed();
+    const beside = { ...chatTab, id: "screen-2" };
+    expect(
+      groupsPastTheirDraft(state.groups ?? {}, [...state.tabs, beside]),
+    ).toEqual([GROUP]);
+  });
+
   it("keeps its name while its tab is still on the draft", () => {
     const state = listed();
     expect(groupsPastTheirDraft(state.groups ?? {}, state.tabs)).toEqual([]);

@@ -96,8 +96,8 @@ export interface GroupOwn {
   namedByLink?: true;
   /**
    * The draft its name stands for, as Getting started names its groups:
-   * once its chat starts from the draft, the name goes and the row goes by
-   * the chat (`useDraftNameUpkeep`). Naming the group any other way takes it off.
+   * once the group shows a chat, the draft's own or another opened beside it,
+   * the name goes and the row goes by the chat (`useDraftNameUpkeep`). Naming the group any other way takes it off.
    */
   namedForDraft?: string;
   pinned?: true;

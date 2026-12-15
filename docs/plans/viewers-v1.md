@@ -1,6 +1,6 @@
 # Plan: viewers v1
 
-Status: open. Phase 0 (this plan) written; phases 1-8 and the scope audit not started.
+Status: open. Phases 1-7 landed on the branch; the viewer-writing skill (phase 8) is drafted outside the repo; the scope audit is not done.
 
 A viewer is one HTML file an agent writes into `Skills/<id>/viewer/` that shows (and, where it says so, edits) a file type Instrument can't show. Version 1 does one job: a person meets a file nothing shows, asks Instrument to make a viewer for it, and then views, edits and improves it. Everything else waits until people use that.
 

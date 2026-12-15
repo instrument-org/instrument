@@ -425,7 +425,7 @@ export function withViewerBridge(html: string, before = ""): string {
 }
 
 /** Where a viewer's folder is served, which its HTML may load from. */
-export function viewerFolderUrl(id: string) {
+function viewerFolderUrl(id: string) {
   return `${APP_PROTOCOL}://${VIEWER_HOST}/${encodeURIComponent(id)}/`;
 }
 

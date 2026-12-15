@@ -10,16 +10,22 @@ import { oneWriterAt, writeWhole } from "./write-whole";
  * still the version the viewer started from, and only once what it replaces
  * is kept. A viewer is a program an agent wrote, so its save is checked the
  * way a stranger's would be: a save over a file written since, or of no
- * bytes at all, is refused, and nothing it writes loses what was there.
+ * bytes at all, is refused.
  *
- * What a save replaced is kept in `<versions>/<file name> <id>/v<n><ext>`,
- * the id telling apart files of one name in different folders, numbered
- * from 1 and the newest {@link KEPT_PER_FILE} kept. Contents the newest
- * copy already has are not kept twice.
+ * The first save of each opening keeps what it replaces, so a viewer that
+ * saves on every stroke still leaves the file as it was before that
+ * opening: in `<versions>/<file name> <id>/v<n><ext>`, the id telling apart
+ * files of one name in different folders, numbered from 1 and the newest
+ * {@link KEPT_PER_FILE} kept. Contents the newest copy already has are not
+ * kept twice, and a file over {@link KEPT_MAX_BYTES} keeps no copy. Nothing
+ * shows the copies yet; they are there to put a file back by hand.
  */
 
 /** How many of one file's replaced versions are kept; past it the oldest go. */
 const KEPT_PER_FILE = 20;
+
+/** The largest file a save keeps a copy of. */
+export const KEPT_MAX_BYTES = 50 * 1024 * 1024;
 
 /** Why a save was not written, in words the viewer can show, and which of the reasons it is. */
 export class ViewerSaveRefusal extends Error {
@@ -36,28 +42,30 @@ export function contentHash(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** What a save wrote: its hash, when it was written, and the copy of what it replaced. */
+/** What a save wrote: its hash and when it was written. */
 export interface ViewerSaved {
   hash: string;
-  kept: string;
   modified: number;
 }
 
 /**
  * Writes `bytes` over `file` when the file still hashes to `base`, the
- * version the viewer was handed, keeping what it replaces in `versions`
- * first. Throws {@link ViewerSaveRefusal} when the file is gone, has changed
- * since, or `bytes` is empty.
+ * version the viewer was handed, first keeping what it replaces in
+ * `versions` where `keep` asks (the first save of an opening). Throws
+ * {@link ViewerSaveRefusal} when the file is gone, has changed since, or
+ * `bytes` is empty.
  */
 export function saveViewerFile({
   base,
   bytes,
   file,
+  keep,
   versions,
 }: {
   base: string;
   bytes: Uint8Array;
   file: string;
+  keep: boolean;
   versions: string;
 }): Promise<ViewerSaved> {
   return oneWriterAt(file, async () => {
@@ -82,41 +90,12 @@ export function saveViewerFile({
         "The file changed since the viewer opened it, so it wasn’t saved. Open it again to see the changes.",
       );
     }
-    const kept = await keepReplaced({ bytes: current, file, versions });
+    if (keep && current.length <= KEPT_MAX_BYTES) {
+      await keepReplaced({ bytes: current, file, versions });
+    }
     await writeWhole(file, bytes);
     const { mtimeMs } = await fs.stat(file);
-    return { hash: contentHash(bytes), kept, modified: mtimeMs };
-  });
-}
-
-/**
- * Puts a copy {@link saveViewerFile} kept back over its file, as a save of
- * its own: only while the file is still `base`, what the save wrote, and
- * keeping that first. Refuses a copy from anywhere but `versions`.
- */
-export async function restoreViewerVersion({
-  base,
-  copy,
-  file,
-  versions,
-}: {
-  base: string;
-  copy: string;
-  file: string;
-  versions: string;
-}): Promise<ViewerSaved> {
-  const inside = path.relative(
-    await fs.realpath(versions),
-    await fs.realpath(copy),
-  );
-  if (inside.startsWith("..") || path.isAbsolute(inside)) {
-    throw new Error("That is not a version a viewer's save kept.");
-  }
-  return saveViewerFile({
-    base,
-    bytes: await fs.readFile(copy),
-    file,
-    versions,
+    return { hash: contentHash(bytes), modified: mtimeMs };
   });
 }
 
@@ -129,7 +108,7 @@ async function keepReplaced({
   bytes: Uint8Array;
   file: string;
   versions: string;
-}): Promise<string> {
+}): Promise<void> {
   const resolved = await fs.realpath(file).catch(() => path.resolve(file));
   const id = createHash("sha256").update(resolved).digest("hex").slice(0, 8);
   const folder = path.join(versions, `${path.basename(resolved)} ${id}`);
@@ -147,7 +126,7 @@ async function keepReplaced({
     // oxlint-disable-next-line studio/no-read-error-as-missing -- a copy that won't read is only not deduplicated; a new one is written beside it
     const held = await fs.readFile(at).catch(() => undefined);
     if (held !== undefined && contentHash(held) === contentHash(bytes)) {
-      return at;
+      return;
     }
   }
   for (let number = (newest?.number ?? 0) + 1; ; number++) {
@@ -167,7 +146,7 @@ async function keepReplaced({
     for (const old of numbered.slice(0, -(KEPT_PER_FILE - 1))) {
       await fs.rm(path.join(folder, old.name), { force: true });
     }
-    return at;
+    return;
   }
 }
 

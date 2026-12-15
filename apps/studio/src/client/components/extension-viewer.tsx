@@ -2,8 +2,6 @@ import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useTheme } from "@/client/components/theme-provider";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import { toast, spokenMessage } from "@/client/lib/toast";
-import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { rpcClient } from "@/client/rpc/client";
 import { extensionOf } from "@/shared/rendered-kinds";
 import {
@@ -18,7 +16,7 @@ import {
 } from "@/shared/viewers";
 import { ORPCError } from "@orpc/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { atom, useAtom, useAtomValue, useSetAtom } from "jotai";
+import { atom, useAtom, useSetAtom } from "jotai";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 import { Button } from "./ui/button";
@@ -31,19 +29,17 @@ import { Button } from "./ui/button";
  * drawn within {@link VIEWER_READY_MS}, gives the area back: the file shows
  * as it would with no viewer, under a line saying what went wrong and a way
  * to have it fixed. A viewer that edits saves through the frame's port too,
- * only ever over the file it was handed, each save said in a toast with
- * Undo.
+ * only ever over the file it was handed, quietly: undo is the viewer's own.
  */
 
 const VIEWERS_POLL_MS = 3000;
 
-/** The viewers for a file's type: the one turned on, and those that are not and were not put off with Not now. */
+/** The viewers for a file's type: the one that is on, if one is. */
 export function useViewersFor(
   filename: string,
   { skip = false }: { skip?: boolean } = {},
 ) {
   const extension = extensionOf(filename);
-  const notNow = useAtomValue(notNowAtom);
   const query = useQuery({
     ...rpcClient.viewers.list.queryOptions(),
     enabled: !skip && extension !== "",
@@ -56,16 +52,11 @@ export function useViewersFor(
       : (query.data ?? []).filter((viewer) =>
           viewer.extensions.includes(extension),
         );
-  return {
-    enabled: matching.find((viewer) => viewer.enabled),
-    offered: matching.filter(
-      (viewer) => !viewer.enabled && !notNow.has(viewer.id),
-    ),
-  };
+  return { enabled: matching.find((viewer) => viewer.enabled) };
 }
 
 /**
- * The extensions a turned-on viewer opens, each with that viewer's version,
+ * The extensions an on viewer opens, each with that viewer's version,
  * for the listings that ask for a file's picture only where there is one.
  */
 export function useViewerVersions(): Partial<Record<string, number>> {
@@ -87,8 +78,6 @@ export function useViewerVersions(): Partial<Record<string, number>> {
 
 /** What a file is shown as, where the person picked from View as: a viewer's id, or the app's own view. */
 const viewAsAtom = atom<Partial<Record<string, string>>>({});
-/** Viewers the person said Not now to, this run. */
-const notNowAtom = atom<ReadonlySet<string>>(new Set<string>());
 export const BUILT_IN_VIEW = "built-in";
 
 /** What `hostPath` is shown as, and a way to change it. */
@@ -103,19 +92,17 @@ export function useViewAs(hostPath: string) {
 }
 
 /**
- * Turns a viewer on or off, for what the person was shown it does: one that
- * edits is turned on to edit, as its offer says. Turning one on drops any
- * file of its types the person had put on the app's own view, so its files
- * show through it.
+ * Turns a viewer on or off. Turning one on drops any file of its types the
+ * person had put on the app's own view, so its files show through it.
  */
 export function useSetViewerEnabled() {
   const queryClient = useQueryClient();
   const setViewAs = useSetAtom(viewAsAtom);
   return async (
-    { edits, extensions, id }: Pick<ViewerInfo, "edits" | "extensions" | "id">,
+    { extensions, id }: Pick<ViewerInfo, "extensions" | "id">,
     enabled: boolean,
   ) => {
-    await rpcClient.viewers.setEnabled.call({ edits, enabled, id });
+    await rpcClient.viewers.setEnabled.call({ enabled, id });
     if (enabled) {
       setViewAs((current) =>
         Object.fromEntries(
@@ -185,50 +172,30 @@ function reasonOf(error: unknown): ViewerSaveRefusalReason {
   return "failed";
 }
 
-const SAVE_ERROR_CODES = ["CHANGED", "FORBIDDEN", "NOT_ALLOWED", "REFUSED"];
-
 /**
- * Saves the bytes a viewer sent over the file its frame was handed, then
- * says so in a toast whose Undo puts back what the save replaced.
+ * Saves the bytes a viewer sent over the file its frame was handed. `keep`
+ * is set on the frame's first save, which keeps what it replaces.
  */
 async function saveThroughViewer({
   base,
   bytes,
   file,
+  keep,
   viewer,
 }: {
   base: string;
   bytes: Uint8Array<ArrayBuffer>;
   file: ViewerFile;
+  keep: boolean;
   viewer: ViewerInfo;
 }): Promise<ViewerSaveResult> {
-  const saved = await rpcClient.viewers.save.call({
+  return rpcClient.viewers.save.call({
     base,
     bytes: new Blob([bytes]),
     id: viewer.id,
+    keep,
     path: file.hostPath,
   });
-  toast(`“${file.filename}” saved`, {
-    action: {
-      label: UNDO_LABEL,
-      onClick: () => {
-        rpcClient.viewers.restore
-          .call({ base: saved.hash, copy: saved.kept, path: file.hostPath })
-          .then(
-            () => {
-              toast("Undone");
-            },
-            (error: unknown) => {
-              toast.error("Couldn’t undo the save", {
-                cause: error,
-                description: spokenMessage(error, SAVE_ERROR_CODES),
-              });
-            },
-          );
-      },
-    },
-  });
-  return { hash: saved.hash, modified: saved.modified };
 }
 
 type Message = {
@@ -269,6 +236,8 @@ export function ExtensionViewerFrame({
   const [port, setPort] = useState<MessagePort>();
   const [isReady, setIsReady] = useState(false);
   const [failure, setFailure] = useState<Failure>();
+  // Whether this opening has saved yet: only its first save keeps a copy.
+  const hasSaved = useRef(false);
   // Read by the port's handler, which outlives renders.
   const latest = useRef({ file, isReady, theme: resolvedTheme, viewer });
   useEffect(() => {
@@ -357,6 +326,8 @@ export function ExtensionViewerFrame({
               refuse(id, "ui/save takes { bytes, base }", "failed");
               return;
             }
+            const keep = !hasSaved.current;
+            hasSaved.current = true;
             saveThroughViewer({
               base,
               bytes: new Uint8Array(
@@ -365,6 +336,7 @@ export function ExtensionViewerFrame({
                 bytes.length,
               ),
               file: shownFile,
+              keep,
               viewer: shown,
             }).then(
               (saved) => {
@@ -555,51 +527,4 @@ function useAskInNewChat() {
   return (words: string) => {
     appWindow.ask(words, { from });
   };
-}
-
-/**
- * The part of a file's empty state that turns a viewer on: what the viewer
- * shows, Turn on and Not now. Turning one on is the person's press on this
- * computer: an agent can write a viewer but never switch it on.
- */
-export function ViewerOffer({ viewer }: { viewer: ViewerInfo }) {
-  const setNotNow = useSetAtom(notNowAtom);
-  const setEnabled = useSetViewerEnabled();
-  return (
-    // Centered with the file card's facts, and left-aligned once the card
-    // sets them beside the picture.
-    <div className="flex flex-col items-center gap-3 @[480px]/file-card:items-start">
-      <div>
-        <p className="text-sm">
-          The {viewer.name} viewer can {viewer.edits ? "show and edit" : "show"}{" "}
-          this file.
-        </p>
-        {viewer.description && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {viewer.description}
-          </p>
-        )}
-      </div>
-      <div className="flex gap-2">
-        <Button
-          onClick={() => {
-            void setEnabled(viewer, true);
-          }}
-          size="sm"
-        >
-          Turn on
-        </Button>
-        <Button
-          className="text-muted-foreground"
-          onClick={() => {
-            setNotNow((current) => new Set(current).add(viewer.id));
-          }}
-          size="sm"
-          variant="ghost"
-        >
-          Not now
-        </Button>
-      </div>
-    </div>
-  );
 }

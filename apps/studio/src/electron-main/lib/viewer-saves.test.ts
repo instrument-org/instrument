@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   contentHash,
-  restoreViewerVersion,
+  KEPT_MAX_BYTES,
   saveViewerFile,
   ViewerSaveRefusal,
 } from "./viewer-saves";
@@ -51,11 +51,12 @@ async function refusal(work: Promise<unknown>) {
 }
 
 describe("saveViewerFile", () => {
-  it("writes the save and keeps what it replaced, once per contents", async () => {
+  it("keeps the file as it was before an opening's first save, and nothing for the saves after it", async () => {
     const first = await saveViewerFile({
       base: hashOf("one"),
       bytes: bytes("two"),
       file,
+      keep: true,
       versions,
     });
     expect(first.hash).toBe(hashOf("two"));
@@ -64,24 +65,45 @@ describe("saveViewerFile", () => {
       base: hashOf("two"),
       bytes: bytes("three"),
       file,
+      keep: false,
       versions,
     });
-    // Saved again with what is already there: nothing new to keep.
+    // The next opening's first save, then one saving what is already there.
     await saveViewerFile({
       base: hashOf("three"),
-      bytes: bytes("three"),
+      bytes: bytes("four"),
       file,
+      keep: true,
+      versions,
+    });
+    await saveViewerFile({
+      base: hashOf("four"),
+      bytes: bytes("four"),
+      file,
+      keep: false,
       versions,
     });
     expect(await kept()).toMatchInlineSnapshot(`
       {
         "Lantern.px <id>/v1.px": "one",
-        "Lantern.px <id>/v2.px": "two",
-        "Lantern.px <id>/v3.px": "three",
+        "Lantern.px <id>/v2.px": "three",
       }
     `);
     // No staging file left beside it.
     expect(await fs.readdir(path.dirname(file))).toEqual(["Lantern.px"]);
+  });
+
+  it("keeps no copy of a file too large to keep", async () => {
+    const large = new Uint8Array(KEPT_MAX_BYTES + 1);
+    await fs.writeFile(file, large);
+    await saveViewerFile({
+      base: contentHash(large),
+      bytes: bytes("small"),
+      file,
+      keep: true,
+      versions,
+    });
+    expect(await kept()).toEqual({});
   });
 
   it("refuses a save over a file written since, and leaves it as it is", async () => {
@@ -92,6 +114,7 @@ describe("saveViewerFile", () => {
           base: hashOf("one"),
           bytes: bytes("two"),
           file,
+          keep: true,
           versions,
         }),
       ),
@@ -107,6 +130,7 @@ describe("saveViewerFile", () => {
           base: hashOf("one"),
           bytes: new Uint8Array(),
           file,
+          keep: true,
           versions,
         }),
       ),
@@ -119,6 +143,7 @@ describe("saveViewerFile", () => {
           base: hashOf("one"),
           bytes: bytes("two"),
           file,
+          keep: true,
           versions,
         }),
       ),
@@ -131,6 +156,7 @@ describe("saveViewerFile", () => {
       base: hashOf("one"),
       bytes: bytes("two"),
       file,
+      keep: true,
       versions,
     });
     expect((await fs.stat(file)).mode & 0o777).toBe(0o600);
@@ -142,6 +168,7 @@ describe("saveViewerFile", () => {
         base: hashOf(n === 0 ? "one" : String(n - 1)),
         bytes: bytes(String(n)),
         file,
+        keep: true,
         versions,
       });
     }
@@ -151,44 +178,5 @@ describe("saveViewerFile", () => {
       true,
     ]);
     expect(names.includes("Lantern.px <id>/v5.px")).toBe(false);
-  });
-});
-
-describe("restoreViewerVersion", () => {
-  it("puts back what a save replaced, keeping the save", async () => {
-    const saved = await saveViewerFile({
-      base: hashOf("one"),
-      bytes: bytes("two"),
-      file,
-      versions,
-    });
-    const restored = await restoreViewerVersion({
-      base: saved.hash,
-      copy: saved.kept,
-      file,
-      versions,
-    });
-    expect(await fs.readFile(file, "utf8")).toBe("one");
-    expect(restored.hash).toBe(hashOf("one"));
-    expect(await kept()).toMatchInlineSnapshot(`
-      {
-        "Lantern.px <id>/v1.px": "one",
-        "Lantern.px <id>/v2.px": "two",
-      }
-    `);
-  });
-
-  it("refuses a copy from anywhere else", async () => {
-    const elsewhere = path.join(root, "elsewhere.px");
-    await fs.writeFile(elsewhere, "not kept");
-    await expect(
-      restoreViewerVersion({
-        base: hashOf("one"),
-        copy: elsewhere,
-        file,
-        versions,
-      }),
-    ).rejects.toThrow("not a version");
-    expect(await fs.readFile(file, "utf8")).toBe("one");
   });
 });

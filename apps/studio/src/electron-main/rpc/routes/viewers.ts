@@ -1,6 +1,5 @@
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import {
-  restoreViewerVersion,
   saveViewerFile,
   type ViewerSaved,
   ViewerSaveRefusal,
@@ -25,21 +24,16 @@ const list = base.handler(async () =>
   ),
 );
 
-/**
- * Turns a viewer on or off for this workspace on this computer: the
- * person's press, never an agent's. `edits` is whether what they pressed
- * said the viewer changes files.
- */
+/** Turns a viewer on or off for this workspace on this computer. */
 const setEnabled = base
   .input(
     z.object({
-      edits: z.boolean().optional(),
       enabled: z.boolean(),
       id: z.string().regex(VIEWER_ID_PATTERN),
     }),
   )
   .handler(({ input }) => {
-    setViewerEnabled(input.id, input.enabled, input.edits);
+    setViewerEnabled(input.id, input.enabled);
   });
 
 const HashSchema = z.string().regex(/^[0-9a-f]{64}$/);
@@ -65,6 +59,8 @@ function versionsFolder() {
  * A viewer's save of the file a window handed it (`viewer-saves.ts`). The
  * window sends only the file its frame was given; this checks the viewer
  * may write that type at all, and the file is not the app's own data.
+ * `keep` is set on the first save of an opening, which keeps a copy of what
+ * it replaces.
  */
 const save = base
   .errors(SAVE_ERRORS)
@@ -73,6 +69,7 @@ const save = base
       base: HashSchema,
       bytes: z.instanceof(Blob),
       id: z.string().regex(VIEWER_ID_PATTERN),
+      keep: z.boolean(),
       path: HostPathSchema,
     }),
   )
@@ -90,31 +87,7 @@ const save = base
         base: input.base,
         bytes,
         file,
-        versions: versionsFolder(),
-      }),
-    );
-    if ("code" in done) {
-      throw errors[done.code]({ message: done.message });
-    }
-    return done;
-  });
-
-/** Puts back what a viewer's save replaced, the person's Undo: only while the file is still what the save wrote. */
-const restore = base
-  .errors(SAVE_ERRORS)
-  .input(
-    z.object({ base: HashSchema, copy: HostPathSchema, path: HostPathSchema }),
-  )
-  .handler(async ({ errors, input }) => {
-    const file = await followAliases(input.path);
-    if (await isClosed(input.path, file)) {
-      throw errors.FORBIDDEN();
-    }
-    const done = await attempt(() =>
-      restoreViewerVersion({
-        base: input.base,
-        copy: input.copy,
-        file,
+        keep: input.keep,
         versions: versionsFolder(),
       }),
     );
@@ -147,4 +120,4 @@ async function attempt(
   }
 }
 
-export const viewers = { list, restore, save, setEnabled };
+export const viewers = { list, save, setEnabled };

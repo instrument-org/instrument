@@ -7,7 +7,8 @@
 //
 //   node fixtures/viewers/install.mjs <workspace folder> [--viewer pixquare|photoshop] [--samples-from <folder>]
 //
-// The viewer is off until the person turns it on in the app.
+// The viewer is on as soon as it is there, as long as the Developer flag
+// Viewers is.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

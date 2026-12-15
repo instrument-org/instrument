@@ -42,7 +42,6 @@ beforeEach(async () => {
     JSON.stringify({ extensions: ["px"], name: "Pixquare" }),
   );
   await fs.writeFile(path.join(folder, "index.html"), "<p>art</p>");
-  setViewerEnabled("pixquare", true);
 });
 
 afterEach(async () => {
@@ -58,7 +57,7 @@ const served = async () =>
   ).status;
 
 describe("the Viewers flag", () => {
-  it("lists and serves a turned-on viewer while it is on", async () => {
+  it("lists and serves a viewer the person never turned off", async () => {
     expect((await listViewers()).map(({ enabled, id }) => ({ enabled, id })))
       .toMatchInlineSnapshot(`
         [
@@ -71,10 +70,21 @@ describe("the Viewers flag", () => {
     expect(await served()).toBe(200);
   });
 
-  it("leaves the workspace with no viewers while it is off, keeping who turned which on", async () => {
+  it("leaves the workspace with no viewers while it is off, keeping which were turned off", async () => {
+    setViewerEnabled("pixquare", false);
     state.viewersFlag = false;
     expect(await listViewers()).toEqual([]);
     expect(await served()).toBe(404);
-    expect(state.preferences.viewers).toEqual(["pixquare"]);
+    expect(state.preferences.viewersOff).toEqual(["pixquare"]);
+  });
+});
+
+describe("turning a viewer off", () => {
+  it("stops serving it until it is turned on again", async () => {
+    setViewerEnabled("pixquare", false);
+    expect(await served()).toBe(404);
+    expect((await listViewers())[0]?.enabled).toBe(false);
+    setViewerEnabled("pixquare", true);
+    expect(await served()).toBe(200);
   });
 });

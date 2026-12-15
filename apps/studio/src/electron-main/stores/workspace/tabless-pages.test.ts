@@ -11,7 +11,10 @@ const kept = vi.hoisted(() => ({ groups: {} as Record<string, unknown> }));
 const going = vi.hoisted(() => new Map<string, () => void>());
 
 vi.mock("./kept-state", () => ({
-  keptTabsOf: () => ({ groups: kept.groups, own: {} }),
+  keptTabsOf: (
+    _windowId: string | undefined,
+    { isPrivate }: { isPrivate?: boolean } = {},
+  ) => ({ groups: isPrivate === true ? {} : kept.groups, own: {} }),
 }));
 vi.mock("./serve-tab-asks", async () => {
   const { outcomeOfAsk: apply, tabMembersIn: membersIn } =

@@ -10,21 +10,29 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { WindowContext } from "@/client/components/window/context";
+import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useViewerList } from "@/client/hooks/use-viewers";
+import { extensionOf } from "@/shared/rendered-kinds";
 import { type ViewerInfo } from "@/shared/viewers";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { useContext } from "react";
 
+import { shortActivityLabel } from "./chats";
+import { FileMark } from "./file-mark";
+import { useMinuteClock } from "./use-minute-clock";
 import { ViewerMark } from "./viewer-mark";
 
 /** Where Settings › Skills is, which lists the skill a viewer is beside. */
 const SKILLS_HREF = "/settings/skills";
 
+/** How many of the files of its types the person opened a viewer's page lists. */
+const RECENT_FILES_SHOWN = 5;
+
 /**
  * A viewer's page, as an app has one: its mark and name, the files it
  * opens, its sample opened beside the page in a file tab of its own (the
- * viewer is never drawn on the page itself), and a way to ask for changes
- * to it.
+ * viewer is never drawn on the page itself), a way to ask for changes to
+ * it, and the files of its types the person opened last.
  */
 export function ViewerPage({ id }: { id: string }) {
   const list = useViewerList();
@@ -117,8 +125,51 @@ function ViewerPageBody({ viewer }: { viewer: ViewerInfo }) {
             Ask for changes to {viewer.name}
           </button>
         )}
+        <RecentFiles viewer={viewer} />
       </div>
     </div>
+  );
+}
+
+/** The files of the viewer's types the person opened, newest first; each opens on a press. */
+function RecentFiles({ viewer }: { viewer: ViewerInfo }) {
+  const appWindow = useContext(WindowContext);
+  const { files } = useRecentFiles();
+  const now = useMinuteClock();
+  const shown = files
+    .filter((file) => viewer.extensions.includes(extensionOf(file.path)))
+    .slice(0, RECENT_FILES_SHOWN);
+  if (!appWindow || shown.length === 0) {
+    return null;
+  }
+  return (
+    <section className="mt-8">
+      <h2 className="px-1 text-[13px] leading-5 font-medium text-muted-foreground">
+        Recent files
+      </h2>
+      <div className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card">
+        {shown.map((file) => (
+          <button
+            className="flex w-full items-center gap-3 px-5 py-3 text-left first:rounded-t-2xl last:rounded-b-2xl hover:bg-muted/50"
+            key={file.path}
+            onClick={() => {
+              appWindow.openPath(file.path);
+            }}
+            type="button"
+          >
+            <FileMark
+              className="size-4 shrink-0"
+              hostPath={file.path}
+              name={file.name}
+            />
+            <span className="min-w-0 flex-1 truncate text-sm">{file.name}</span>
+            <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+              {shortActivityLabel(new Date(file.openedAt), now)}
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

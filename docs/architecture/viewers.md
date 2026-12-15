@@ -60,7 +60,7 @@ instrument.on("file", (file) => draw(file.bytes)); // the file was written
 | `ready()` | Says it has drawn. Without it within 3 seconds, or with an error thrown first, the area shows the file as the app would, with a way to ask for a fix. |
 | `on("file", fn)` | The file changed on disk; `fn` gets it again. |
 | `on("theme", fn)` | The app's theme changed; the CSS variables are already set. |
-| `on("bar", fn)` | A bar control was pressed, or its key: `{ id, value }`. |
+| `on("bar", fn)` | A bar control was pressed: `{ id, value }`. |
 | `mode` | `"tab"`, or `"thumbnail"` while drawing a card's picture. |
 | `theme` | `"light"` or `"dark"`. |
 | `canSave` | Whether `save` may write: a manifest with `edits`, drawn in a tab. Known once `file()` resolves. |
@@ -91,7 +91,7 @@ The app draws a bar over the viewer: its name first, whose menu picks the viewer
 A viewer draws no toolbar of its own: every button, toggle and choice of tool goes through `bar.set`, and the page itself is the file and its panels (layers, frames, colors).
 
 ```js
-const { refused } = await instrument.bar.set([
+instrument.bar.set([
   { id: "prev", kind: "button", label: "Previous", key: "," },
   { id: "play", kind: "toggle", label: "Play", pressed: playing, key: "space" },
   {
@@ -117,14 +117,8 @@ instrument.on("bar", ({ id, value }) => {
 
 - Kinds: `button`, `toggle` (`pressed`), `segmented` (2 to 6 `options`, `value`). Every control has `id` and `label` (text, 24 characters at most) and may be `disabled`.
 - At most 8 controls; a longer list is refused. `bar.set` replaces the last set; call it again whenever what a control shows changes.
-- `key` is a chord: modifiers `mod` (⌘ on a Mac, Ctrl elsewhere), `ctrl` (Control on a Mac), `alt`, `shift`, then one character or a named key (`space`, `enter`, `escape`, `tab`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown`, `f1` to `f12`). Keys work while the viewer has the keyboard. A key with no modifier is left alone while a field in the viewer has the caret.
-- A key the app or the system uses (⌘T, ⌘S, ⌘W, ⌘1 to ⌘9, ⌘Q, ⌘H, ...) is refused: the control is kept without it, and the answer says so. The person never sees a refusal.
-
-```js
-// refused: [{ id: "save", key: "mod+s", reason: "key kept by the app or system" }]
-```
-
-The tooltip of each control shows its key.
+- `key` is a hint the control's tooltip shows: modifiers `mod` (⌘ on a Mac, Ctrl elsewhere), `ctrl` (Control on a Mac), `alt`, `shift`, then one character or a named key (`space`, `enter`, `escape`, `tab`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup`, `pagedown`, `f1` to `f12`). A key that doesn't read shows no hint.
+- The viewer answers its own keys with a `keydown` listener while it has the keyboard. A key the app binds (⌘T, ⌘W, ⌘1 to ⌘9, ...) reaches the app first.
 
 ### Files and workers
 

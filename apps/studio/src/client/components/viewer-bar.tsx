@@ -9,10 +9,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
-import { cn } from "@/client/lib/utils";
+import { cn, currentOs } from "@/client/lib/utils";
 import {
   type ViewerBarControl,
-  type ViewerBarKey,
   viewerKeyAccelerator,
 } from "@/shared/viewer-bar";
 import { type ViewerInfo } from "@/shared/viewers";
@@ -34,7 +33,6 @@ const WORD_BUTTON_CLASSNAME = cn(
 export function ViewerBar({
   controls,
   hasOwnView,
-  keys,
   onDetails,
   onImprove,
   onPress,
@@ -44,19 +42,14 @@ export function ViewerBar({
   controls: ViewerBarControl[];
   /** Whether the app has a view of the file's type, which the menu calls Default. */
   hasOwnView: boolean;
-  keys: ViewerBarKey[];
   onDetails: (() => void) | undefined;
   onImprove: (() => void) | undefined;
   onPress: (press: { id: string; value?: boolean | string }) => void;
   onShowWithout: () => void;
   viewer: ViewerInfo;
 }) {
-  const keyOf = (id: string, value?: string) => {
-    const chord = keys.find(
-      (each) => each.id === id && each.value === value,
-    )?.chord;
-    return chord === undefined ? undefined : viewerKeyAccelerator(chord);
-  };
+  const hintOf = (key: string | undefined) =>
+    key === undefined ? undefined : viewerKeyAccelerator(key, currentOs());
   return (
     <ViewerToolbar>
       <DropdownMenu>
@@ -107,7 +100,7 @@ export function ViewerBar({
             >
               {control.options.map((option) => (
                 <ToolbarTooltip
-                  accelerator={keyOf(control.id, option.value)}
+                  accelerator={hintOf(option.key)}
                   key={option.value}
                   label={option.label}
                 >
@@ -129,7 +122,7 @@ export function ViewerBar({
         }
         return (
           <ToolbarTooltip
-            accelerator={keyOf(control.id)}
+            accelerator={hintOf(control.key)}
             key={control.id}
             label={control.label}
           >

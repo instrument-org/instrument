@@ -5,13 +5,10 @@ import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { useViewersFor } from "@/client/hooks/use-viewers";
 import { rpcClient } from "@/client/rpc/client";
-import { currentOs } from "@/client/lib/utils";
 import { extensionOf } from "@/shared/rendered-kinds";
 import {
-  checkBarControls,
   type ViewerBarControl,
   ViewerBarControlsSchema,
-  type ViewerBarKey,
 } from "@/shared/viewer-bar";
 import {
   VIEWER_READY_MS,
@@ -168,10 +165,7 @@ export function ExtensionViewerFrame({
 }) {
   const ask = useAskInNewChat();
   const appWindow = useContext(WindowContext);
-  const [bar, setBar] = useState<{
-    controls: ViewerBarControl[];
-    keys: ViewerBarKey[];
-  }>({ controls: [], keys: [] });
+  const [barControls, setBarControls] = useState<ViewerBarControl[]>([]);
   const { resolvedTheme } = useTheme();
   const [src] = useState(() =>
     viewerFrameUrl({
@@ -263,12 +257,8 @@ export function ExtensionViewerFrame({
               refuse(id, `ui/bar: ${parsed.error.message}`);
               return;
             }
-            const { controls, keys, refused } = checkBarControls(
-              parsed.data,
-              currentOs(),
-            );
-            setBar({ controls, keys });
-            answer(id, { keys, refused });
+            setBarControls(parsed.data);
+            answer(id, {});
             return;
           }
           case "ui/save": {
@@ -385,9 +375,8 @@ export function ExtensionViewerFrame({
 
   const head = (
     <ViewerBar
-      controls={failure ? [] : bar.controls}
+      controls={failure ? [] : barControls}
       hasOwnView={hasOwnView}
-      keys={bar.keys}
       onDetails={
         appWindow === null
           ? undefined

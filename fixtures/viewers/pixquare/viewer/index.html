@@ -1232,9 +1232,10 @@
       // ---- The bar ----
       // Every control lives in the app's bar over the viewer, set again
       // whenever what they show changes; the viewer draws no bar of its own.
-      // Their keys work while the viewer has the keyboard; the app refuses
-      // one it keeps for itself (⌘S is the app's), so Save has none. The bar
-      // takes 8, so Play and Fit give way to the drawing controls in Edit.
+      // A control's key is a hint its tooltip shows, and the viewer answers
+      // it below. ⌘S is the app's, so Save has none. The bar takes 8, so
+      // Play and Fit give way to the drawing controls in Edit.
+      let barControls = [];
       function syncBar() {
         if (instrument.mode === "thumbnail" || !state.art) return;
         const single = state.art.frameCount < 2;
@@ -1306,11 +1307,35 @@
             kind: "button",
             label: state.saving ? "Saving…" : "Save",
           });
-        instrument.bar.set(controls).then(({ refused }) => {
-          if (refused.length) console.warn("The bar refused", refused);
-        });
+        barControls = controls;
+        void instrument.bar.set(controls);
       }
-      instrument.on("bar", ({ id, value }) => {
+      // A key as the bar writes it: `mod` for ⌘ (Ctrl elsewhere).
+      function keyOf(event) {
+        const parts = [];
+        if (event.altKey) parts.push("alt");
+        if (event.metaKey || event.ctrlKey) parts.push("mod");
+        if (event.shiftKey) parts.push("shift");
+        parts.push(event.key === " " ? "space" : event.key.toLowerCase());
+        return parts.join("+");
+      }
+      addEventListener("keydown", (event) => {
+        if (event.repeat || event.target instanceof HTMLInputElement) return;
+        const key = keyOf(event);
+        for (const control of barControls) {
+          const option = control.options?.find((each) => each.key === key);
+          if (control.disabled || (control.key !== key && !option)) continue;
+          event.preventDefault();
+          pressBar(
+            control.kind === "toggle"
+              ? { id: control.id, value: !control.pressed }
+              : { id: control.id, value: option?.value },
+          );
+          return;
+        }
+      });
+      instrument.on("bar", pressBar);
+      function pressBar({ id, value }) {
         if (id === "prev") prevFrame();
         else if (id === "next") nextFrame();
         else if (id === "play") value ? play() : stop();
@@ -1327,7 +1352,7 @@
           state.fitted = true;
           applyZoom();
         }
-      });
+      }
       function zoomBy(direction) {
         state.fitted = false;
         const step = Math.max(1, Math.floor(state.zoom / 4));

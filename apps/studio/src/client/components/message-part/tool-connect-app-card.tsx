@@ -636,7 +636,9 @@ function ConnectRow({
             : ` as ${command.connection.account}`
         } with ${command.command} on ${osConventions().thisComputer}`
       : undefined;
-  const shownLine = line ?? commandLine ?? runsLine;
+  // Said whenever the action is on screen, a skipped or failed row's
+  // included, beside the line saying where the row stands.
+  const consentLine = commandLine ?? runsLine;
 
   return (
     <div
@@ -667,14 +669,23 @@ function ConnectRow({
           >
             {row.name}
           </span>
-          {looksForAnother || shownLine !== undefined ? (
+          {looksForAnother ? (
             <span className="text-xs leading-4 text-muted-foreground">
-              {looksForAnother ? (
-                <WaitingLine>Looking for another way to connect</WaitingLine>
-              ) : (
-                shownLine
-              )}
+              <WaitingLine>Looking for another way to connect</WaitingLine>
             </span>
+          ) : line !== undefined || consentLine !== undefined ? (
+            <>
+              {line === undefined ? null : (
+                <span className="text-xs leading-4 text-muted-foreground">
+                  {line}
+                </span>
+              )}
+              {consentLine === undefined ? null : (
+                <span className="text-xs leading-4 text-muted-foreground">
+                  {consentLine}
+                </span>
+              )}
+            </>
           ) : kind === "steps" && live ? (
             <StepsLine slug={row.slug} />
           ) : null}

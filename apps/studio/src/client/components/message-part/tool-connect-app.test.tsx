@@ -311,6 +311,40 @@ describe("the card for a local server that reads a key", () => {
       expect(reads()).toContain("Sent only to the npm package service-mcp.");
     }
   });
+
+  it("says what Allow runs on a skipped row too", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          authKind: "env",
+          bundled: false,
+          connection: { status: "declined", updatedAt: 1 },
+          credentialOrigin: "node-package:service-mcp",
+          endpoint: "service-mcp",
+          hasCredential: false,
+          keys: [],
+          name: "Local",
+          runs: "the npm package service-mcp",
+          slug: "outlook",
+          status: "declined",
+          type: "mcp-local",
+        },
+      ],
+    });
+    renderCard(undefined, {
+      kind: "run",
+      name: "Local",
+      runs: "the npm package service-mcp",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    expect(await screen.findByText("Skipped")).toBeTruthy();
+    expect(reads()).toContain("[Allow]");
+    expect(
+      screen.getByText(/^Instrument will install and run the npm package/),
+    ).toBeTruthy();
+  });
 });
 
 describe("the card for a command line", () => {

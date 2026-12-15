@@ -20,7 +20,7 @@ A bug review of everything since the 2026-12-11 deep bug audit's snapshot, calib
 
 ### C. Allow on a skipped or failed app row no longer says what it will install and run
 
-- Status: open
+- Status: fixed
 - Where: [tool-connect-app-card.tsx:639](/apps/studio/src/client/components/message-part/tool-connect-app-card.tsx#L639), [tool-connect-app-card.tsx:541](/apps/studio/src/client/components/message-part/tool-connect-app-card.tsx#L541)
 - What: `actionable` includes `declined` rows, so a skipped row keeps its Allow or Connect button, but `shownLine = line ?? commandLine ?? runsLine` shows the run line only when `line` is undefined, and `rowLine` answers "Skipped" or "X didn't connect." for those rows. `ConnectControls kind="run"` no longer gets `runs`, so nothing else says it. Pressing Allow on a skipped local server installs and runs a package, and pins its manifest as approved, without the card ever naming the command; a `cli` row's Connect hands chats its sign-in the same way. Before this range the folded card passed `runs={row.runs}`. The fix is to show the run or command line beside the status line whenever the action is on screen.
 

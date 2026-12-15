@@ -457,7 +457,7 @@ async function reportedHere(tasks: ChatTask[]): Promise<ChatTask[]> {
  * started a few minutes on; and one not started within the hour, which is
  * taken back. Stops checking the chat once none of its asks is open.
  */
-export async function checkTasksElsewhere(
+async function checkTasksElsewhere(
   id: ChatId,
   workspaceRef: WorkspaceActorRef,
   now = getCurrentDate(),

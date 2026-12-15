@@ -36,7 +36,7 @@ export async function taskAsks(chatId: ChatId): Promise<TaskAsk[]> {
 }
 
 /** The ask a task of a chat was started from, when another computer was asked to run it. */
-export async function taskAskOf(
+async function taskAskOf(
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<TaskAsk | undefined> {

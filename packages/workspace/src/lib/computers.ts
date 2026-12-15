@@ -38,7 +38,7 @@ export interface Computer {
   here: boolean;
 }
 
-export type ComputerState =
+type ComputerState =
   | { kind: "asleep" | "closed"; since: Date }
   | { kind: "awake" }
   /** A computer whose build writes no status, or whose status is not here yet. */

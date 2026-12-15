@@ -554,7 +554,7 @@ function ViewerFailed({
     failure.reason === "slow"
       ? `It didn’t call instrument.ready() within ${String(VIEWER_READY_MS / 1000)} seconds.`
       : `It threw:\n${failure.stack ?? failure.message ?? "(no message)"}`,
-    "Fix the viewer so it shows this file. Keep it one self-contained index.html.",
+    "Fix the viewer so it shows this file.",
   ].join("\n\n");
   return (
     <div className="flex size-full flex-col items-center justify-center gap-2 overflow-auto scroll-fade-y p-6">

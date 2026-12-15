@@ -192,6 +192,11 @@ export type ViewerSaveRefusalReason = "changed" | "failed" | "not-allowed";
  *   control or key the bar left out and why. A control's `key` works while
  *   the viewer has the keyboard; a key with no modifier is left to a field
  *   that has the caret.
+ * - `worker(path, options)`: a `Worker` running a script in the viewer's
+ *   folder (`"decode.js"`), by way of a `blob:` URL, since a frame with an
+ *   opaque origin can't start one from its folder's URL. Its own imports
+ *   go by full URL (`instrument.folder + "lib.js"`).
+ * - `folder`: the URL of the viewer's folder, which its files load from.
  * - `on("bar", fn)`: a control was pressed, or its key: `fn` gets
  *   `{ id, value }`, `value` a toggle's new state or the segment picked.
  *   The bar draws what the last `bar.set` said, so the viewer sets it again
@@ -357,6 +362,14 @@ const VIEWER_BRIDGE_SCRIPT = String.raw`(() => {
     get theme() {
       return context ? context.theme : firstTheme;
     },
+    folder: local ? undefined : new URL(".", location.href).href,
+    worker: (relative, options) => {
+      if (local) return Promise.reject(new Error("A thumbnail can't start a worker"));
+      return fetch(new URL(relative, location.href)).then((response) => {
+        if (!response.ok) throw new Error("No " + relative + " in the viewer's folder");
+        return response.blob();
+      }).then((blob) => new Worker(URL.createObjectURL(new Blob([blob], { type: "text/javascript" })), options));
+    },
     bar: Object.freeze({
       set: (controls) => {
         if (local) return Promise.resolve({ refused: [] });
@@ -401,10 +414,17 @@ export function withViewerBridge(html: string, before = ""): string {
   return tag + html;
 }
 
+/** Where a viewer's folder is served, which its HTML may load from. */
+export function viewerFolderUrl(id: string) {
+  return `${APP_PROTOCOL}://${VIEWER_HOST}/${encodeURIComponent(id)}/`;
+}
+
 /**
  * What a viewer's HTML may do: its own inline scripts and styles, pictures
- * and media it makes itself, and nothing from anywhere, no frames, forms or
- * workers of its own.
+ * and media it makes itself, and nothing from anywhere, no frames or forms.
+ * Served, it may also load the files of its own folder (scripts, styles,
+ * WASM, data) and run a worker from one, made into a `blob:` URL since its
+ * origin is opaque (`instrument.worker`); nothing else is reachable.
  */
 const VIEWER_POLICY = [
   "default-src 'none'",
@@ -422,13 +442,36 @@ const VIEWER_POLICY = [
 ];
 
 /**
- * The policy a viewer's HTML is served with. `sandbox` makes its origin
+ * The policy a viewer's files are served with: {@link VIEWER_POLICY} with
+ * its own folder added where it loads from. `sandbox` makes its origin
  * opaque even loaded on its own, outside the window's frame.
  */
-export const VIEWER_CONTENT_SECURITY_POLICY = [
-  ...VIEWER_POLICY,
-  "sandbox allow-scripts",
-].join("; ");
+export function viewerContentSecurityPolicy(id: string): string {
+  const own = viewerFolderUrl(id);
+  const loads = new Set([
+    "connect-src",
+    "font-src",
+    "img-src",
+    "media-src",
+    "script-src",
+    "style-src",
+  ]);
+  return [
+    ...VIEWER_POLICY.map((directive) => {
+      const [name = ""] = directive.split(" ");
+      if (name === "worker-src") {
+        return "worker-src blob:";
+      }
+      if (!loads.has(name)) {
+        return directive;
+      }
+      return directive.endsWith("'none'")
+        ? `${name} ${own}`
+        : `${directive} ${own}`;
+    }),
+    "sandbox allow-scripts",
+  ].join("; ");
+}
 
 /**
  * The same policy written into the page, for the window that photographs

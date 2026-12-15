@@ -6,6 +6,12 @@
 //
 //   pnpm --filter @instrument-org/studio tabs:drive [--seconds 120] [--seed 1]
 //   pnpm --filter @instrument-org/studio tabs:drive --replay split,next,closeReopen
+//   pnpm --filter @instrument-org/studio tabs:drive --slow 10 [--seed 1]
+//
+// `--slow <rate>` runs the window's renderer that many times slower for the
+// run (studio-drive's `run --slow`), as a busy computer's would be, so an order
+// between the window, main and the pages that holds on an idle machine is
+// tried the other way round.
 //
 // Boots its own instance on the `documents` fixture (studio-drive), serves the
 // pages it opens from 127.0.0.1, and stops the instance when it ends.
@@ -148,6 +154,7 @@ async function main() {
       replay: { type: "string" },
       seconds: { default: "120", type: "string" },
       seed: { default: "1", type: "string" },
+      slow: { type: "string" },
     },
   });
   const rules: Record<string, string> = { ...modelRules(), ...APP_RULES };
@@ -179,7 +186,7 @@ async function main() {
     console.error(
       values.replay
         ? `Replaying ${values.replay}…`
-        : `Playing sequences for ${values.seconds}s from seed ${values.seed}…`,
+        : `Playing sequences for ${values.seconds}s from seed ${values.seed}${values.slow ? `, the window ${values.slow}x slower` : ""}…`,
     );
     const run = RunSchema.parse(
       JSON.parse(
@@ -192,6 +199,7 @@ async function main() {
             `@${argsFile}`,
             // A step reloads the window, as a launch brings it back.
             "--allow-reload",
+            ...(values.slow ? ["--slow", values.slow] : []),
           ],
           (Number(values.seconds) + 240) * 1000,
         ).catch((error: unknown) => {
@@ -222,7 +230,7 @@ async function main() {
         console.log(`  ${detail}`);
       }
       console.log(
-        `  replay: pnpm --filter @instrument-org/studio tabs:drive --replay ${finding.names.join(",")}${finding.seed === undefined ? "" : `  (seed ${String(finding.seed)})`}`,
+        `  replay: pnpm --filter @instrument-org/studio tabs:drive --replay ${finding.names.join(",")}${values.slow ? ` --slow ${values.slow}` : ""}${finding.seed === undefined ? "" : `  (seed ${String(finding.seed)})`}`,
       );
     }
     process.exitCode = Object.keys(found).length > 0 ? 1 : 0;

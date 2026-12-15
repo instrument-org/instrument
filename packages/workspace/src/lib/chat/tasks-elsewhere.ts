@@ -265,3 +265,31 @@ async function holdsMessage(
   const ids = await ChatReads.messageIds({ chatId, sessionId });
   return ids.isOk() && ids.value.includes(messageId);
 }
+
+/**
+ * Whether a task another computer runs is at work, as its log says: it has
+ * started and its latest turn has not ended. This computer holds no agent
+ * of it, so `isWorking` never says so.
+ */
+export async function workingElsewhere(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<boolean> {
+  if (!(await runsElsewhere(chatId, sessionId))) {
+    return false;
+  }
+  const ref = { chatId, sessionId };
+  const session = await ChatReads.session(ref);
+  const messages = await ChatReads.transcript({ ...ref, inherited: false });
+  if (session.isErr() || messages.isErr() || messages.value.length === 0) {
+    return false;
+  }
+  return (
+    turnEndedAt(
+      messages.value,
+      session.value.stoppedBy
+        ? { at: session.value.updatedAt ?? session.value.createdAt }
+        : undefined,
+    ) === undefined
+  );
+}

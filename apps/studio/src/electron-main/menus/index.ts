@@ -23,6 +23,7 @@ import {
 } from "electron";
 
 import { SCREENS } from "@/shared/instrument-screens";
+import { type WindowShortcutId } from "@/shared/window-shortcuts";
 import { createAppWindowMenu } from "./app-window";
 import { createOtherWindowMenu } from "./other-window";
 import {
@@ -102,6 +103,15 @@ export function createApplicationMenu(): void {
 }
 
 /**
+ * What a private window offers none of, as an Incognito window shows no
+ * history: History's page and the search over every chat.
+ */
+const NOT_IN_PRIVATE: ReadonlySet<WindowShortcutId | undefined> = new Set([
+  "searchChats",
+  "showActivity",
+]);
+
+/**
  * The app window's menu while it or nothing is focused: with no window
  * focused on macOS, the menu bar still belongs to the app. While setup is up
  * the app behind it is out of reach, so the menu is the minimal one.
@@ -121,6 +131,7 @@ function updateApplicationMenu(): void {
           // The window in front when none is focused, as one held off
           // screen is: its items show what it would act on.
           isAnswered: (id) =>
+            !(isPrivateFocused && NOT_IN_PRIVATE.has(id)) &&
             isMenuItemAnswered(focusedWindow ?? getAppWindow(), id),
           mergeAll: mergeAllWindows,
           offered: menuActionsOf(focusedWindow ?? getAppWindow()),

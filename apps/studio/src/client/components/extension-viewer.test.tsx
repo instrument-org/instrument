@@ -1,0 +1,63 @@
+import { type ViewerInfo } from "@/shared/viewers";
+import { renderWithProviders } from "@/tests/render";
+import { act, screen, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+
+import { BUILT_IN_VIEW, useViewersFor } from "./extension-viewer";
+
+const PIXQUARE: ViewerInfo = {
+  edits: true,
+  enabled: true,
+  extensions: ["px"],
+  folder: "Skills/pixquare/viewer",
+  id: "pixquare",
+  name: "Pixquare",
+  version: 1,
+};
+
+vi.mock("@/client/rpc/client", () => ({
+  rpcClient: {
+    viewers: {
+      list: {
+        key: () => ["viewers"],
+        queryOptions: () => ({
+          queryFn: () => [PIXQUARE],
+          queryKey: ["viewers"],
+        }),
+      },
+    },
+  },
+}));
+
+let chooseFromA: ((next: string) => void) | undefined;
+
+function Shown({ filename }: { filename: string }) {
+  const viewers = useViewersFor(filename);
+  if (filename === "a.px") {
+    chooseFromA = viewers.choose;
+  }
+  return (
+    <p>
+      {filename}: {viewers.shown?.name ?? "default"}
+    </p>
+  );
+}
+
+it("shows every file of a type with what the person picked for one of them", async () => {
+  renderWithProviders(
+    <>
+      <Shown filename="a.px" />
+      <Shown filename="b.px" />
+      <Shown filename="c.pdf" />
+    </>,
+  );
+  await waitFor(() => {
+    expect(screen.getByText("b.px: Pixquare")).toBeTruthy();
+  });
+  act(() => {
+    chooseFromA?.(BUILT_IN_VIEW);
+  });
+  expect(screen.getByText("a.px: default")).toBeTruthy();
+  expect(screen.getByText("b.px: default")).toBeTruthy();
+  expect(screen.getByText("c.pdf: default")).toBeTruthy();
+});

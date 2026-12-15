@@ -15,6 +15,7 @@ import { ChartDonutIcon } from "@phosphor-icons/react/ChartDonut";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { CodeIcon } from "@phosphor-icons/react/Code";
+import { EyeIcon } from "@phosphor-icons/react/Eye";
 import { LinkBreakIcon } from "@phosphor-icons/react/LinkBreak";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
@@ -33,6 +34,8 @@ import { joinHostPath, segmentsOf } from "./host-path";
 import { askedAddressOf } from "./missing-page";
 import { type Project } from "./chats";
 import { ProjectMark } from "./project-mark";
+import { ViewerMark } from "./viewer-mark";
+import { type ViewerInfo } from "@/shared/viewers";
 import {
   type ICloudApp,
   locationCrumbs,
@@ -67,6 +70,11 @@ export interface ScreenNames {
   iCloudApps?: readonly ICloudApp[];
   /** The disks the sidebar lists, which name a folder tab at the top of one. */
   volumes?: Volume[];
+  /** The workspace's viewers by id, for a tab on a viewer's page; one not in it goes by its id. */
+  viewers?: ReadonlyMap<
+    string,
+    Pick<ViewerInfo, "iconVersion" | "id" | "name">
+  >;
 }
 
 /** What a screen is called, drawn with, and where it is, read off its address. */
@@ -92,6 +100,7 @@ export function screenIdentity(
     iCloudApps,
     projects,
     taskTitles,
+    viewers,
     volumes,
   }: ScreenNames,
 ): ScreenIdentity {
@@ -284,6 +293,23 @@ export function screenIdentity(
           kind: "context",
         },
         title: "Context",
+      };
+    }
+    // A viewer's page is under Settings › Skills, where its skill is listed.
+    case "viewer": {
+      const viewer = viewers?.get(screen.id);
+      return {
+        icon: viewer ? (
+          <ViewerMark className="size-3.5" viewer={viewer} />
+        ) : (
+          <EyeIcon className="size-3.5" />
+        ),
+        location: {
+          kind: "builtin",
+          part: SETTINGS_SECTIONS.skills,
+          screen: "settings",
+        },
+        title: viewer?.name ?? screen.id,
       };
     }
     // A debug page says its own address, which the field takes back.

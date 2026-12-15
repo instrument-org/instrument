@@ -65,4 +65,15 @@ describe("ViewerManifestSchema", () => {
         .icon,
     ).toBe(expected);
   });
+
+  it.each([
+    ["sample.px", "sample.px"],
+    ["../sample.px", undefined],
+    ["art/sample.px", undefined],
+  ])("takes the sample %o as %o", (sample, expected) => {
+    expect(
+      ViewerManifestSchema.parse({ extensions: ["px"], name: "Pixel", sample })
+        .sample,
+    ).toBe(expected);
+  });
 });

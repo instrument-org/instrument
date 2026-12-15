@@ -57,6 +57,11 @@ const viewWithAtom = atomWithStorage<Partial<Record<string, string>>>(
 );
 export const BUILT_IN_VIEW = "built-in";
 
+/** Where a viewer's page is. */
+export function viewerPageHref(id: string) {
+  return `/viewers/${encodeURIComponent(id)}`;
+}
+
 /**
  * The viewers that are on for a file's type, the one it is shown with
  * (`shown`, none where the person picked the app's own view), and a way to
@@ -234,6 +239,7 @@ export function ExtensionViewerFrame({
   viewer: ViewerInfo;
 }) {
   const ask = useAskInNewChat();
+  const appWindow = useContext(WindowContext);
   const [bar, setBar] = useState<{
     controls: ViewerBarControl[];
     keys: ViewerBarKey[];
@@ -455,6 +461,15 @@ export function ExtensionViewerFrame({
       controls={failure ? [] : bar.controls}
       hasOwnView={hasOwnView}
       keys={bar.keys}
+      onDetails={
+        appWindow === null
+          ? undefined
+          : () => {
+              appWindow.openScreen(viewerPageHref(viewer.id), {
+                gesture: "newTab",
+              });
+            }
+      }
       onImprove={
         ask &&
         (() => {

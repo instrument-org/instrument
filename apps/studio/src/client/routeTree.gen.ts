@@ -39,6 +39,7 @@ import { Route as AppHelpWhatsNewRouteImport } from './routes/_app/help/whats-ne
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsSectionRouteImport } from './routes/_app/settings/$section'
 import { Route as AppTasksSessionIdRouteImport } from './routes/_app/tasks/$sessionId'
+import { Route as AppViewersIdRouteImport } from './routes/_app/viewers/$id'
 import { Route as DebugComponentsIndexRouteImport } from './routes/debug/components/index'
 import { Route as DebugComponentsAlertsRouteImport } from './routes/debug/components/alerts'
 import { Route as DebugComponentsAppIconsRouteImport } from './routes/debug/components/app-icons'
@@ -208,6 +209,11 @@ const AppTasksSessionIdRoute = AppTasksSessionIdRouteImport.update({
   path: '/tasks/$sessionId',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppViewersIdRoute = AppViewersIdRouteImport.update({
+  id: '/viewers/$id',
+  path: '/viewers/$id',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const DebugComponentsIndexRoute = DebugComponentsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -338,6 +344,7 @@ export interface FileRoutesByFullPath {
   '/help/whats-new': typeof AppHelpWhatsNewRoute
   '/settings/$section': typeof AppSettingsSectionRoute
   '/tasks/$sessionId': typeof AppTasksSessionIdRoute
+  '/viewers/$id': typeof AppViewersIdRoute
   '/debug/components/alerts': typeof DebugComponentsAlertsRoute
   '/debug/components/app-icons': typeof DebugComponentsAppIconsRoute
   '/debug/components/colors': typeof DebugComponentsColorsRoute
@@ -386,6 +393,7 @@ export interface FileRoutesByTo {
   '/help/whats-new': typeof AppHelpWhatsNewRoute
   '/settings/$section': typeof AppSettingsSectionRoute
   '/tasks/$sessionId': typeof AppTasksSessionIdRoute
+  '/viewers/$id': typeof AppViewersIdRoute
   '/debug/components/alerts': typeof DebugComponentsAlertsRoute
   '/debug/components/app-icons': typeof DebugComponentsAppIconsRoute
   '/debug/components/colors': typeof DebugComponentsColorsRoute
@@ -438,6 +446,7 @@ export interface FileRoutesById {
   '/_app/help/whats-new': typeof AppHelpWhatsNewRoute
   '/_app/settings/$section': typeof AppSettingsSectionRoute
   '/_app/tasks/$sessionId': typeof AppTasksSessionIdRoute
+  '/_app/viewers/$id': typeof AppViewersIdRoute
   '/debug/components/alerts': typeof DebugComponentsAlertsRoute
   '/debug/components/app-icons': typeof DebugComponentsAppIconsRoute
   '/debug/components/colors': typeof DebugComponentsColorsRoute
@@ -490,6 +499,7 @@ export interface FileRouteTypes {
     | '/help/whats-new'
     | '/settings/$section'
     | '/tasks/$sessionId'
+    | '/viewers/$id'
     | '/debug/components/alerts'
     | '/debug/components/app-icons'
     | '/debug/components/colors'
@@ -538,6 +548,7 @@ export interface FileRouteTypes {
     | '/help/whats-new'
     | '/settings/$section'
     | '/tasks/$sessionId'
+    | '/viewers/$id'
     | '/debug/components/alerts'
     | '/debug/components/app-icons'
     | '/debug/components/colors'
@@ -589,6 +600,7 @@ export interface FileRouteTypes {
     | '/_app/help/whats-new'
     | '/_app/settings/$section'
     | '/_app/tasks/$sessionId'
+    | '/_app/viewers/$id'
     | '/debug/components/alerts'
     | '/debug/components/app-icons'
     | '/debug/components/colors'
@@ -832,6 +844,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTasksSessionIdRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/viewers/$id': {
+      id: '/_app/viewers/$id'
+      path: '/viewers/$id'
+      fullPath: '/viewers/$id'
+      preLoaderRoute: typeof AppViewersIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/debug/components/': {
       id: '/debug/components/'
       path: '/'
@@ -987,6 +1006,7 @@ interface AppRouteRouteChildren {
   AppHelpWhatsNewRoute: typeof AppHelpWhatsNewRoute
   AppSettingsSectionRoute: typeof AppSettingsSectionRoute
   AppTasksSessionIdRoute: typeof AppTasksSessionIdRoute
+  AppViewersIdRoute: typeof AppViewersIdRoute
   AppAppsIndexRoute: typeof AppAppsIndexRoute
   AppChatsIndexRoute: typeof AppChatsIndexRoute
   AppHelpIndexRoute: typeof AppHelpIndexRoute
@@ -1012,6 +1032,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppHelpWhatsNewRoute: AppHelpWhatsNewRoute,
   AppSettingsSectionRoute: AppSettingsSectionRoute,
   AppTasksSessionIdRoute: AppTasksSessionIdRoute,
+  AppViewersIdRoute: AppViewersIdRoute,
   AppAppsIndexRoute: AppAppsIndexRoute,
   AppChatsIndexRoute: AppChatsIndexRoute,
   AppHelpIndexRoute: AppHelpIndexRoute,

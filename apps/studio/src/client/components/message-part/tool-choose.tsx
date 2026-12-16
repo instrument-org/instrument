@@ -592,7 +592,7 @@ function QuestionStep({
   }
   return (
     // Wide enough, the detail sits beside the choices at their height;
-    // narrower, it sits under them, short until the pointer is on it.
+    // narrower, it sits under them at a fixed height.
     <div className="flex flex-col gap-3 @2xl/question:flex-row @2xl/question:items-stretch">
       <div className="min-w-0 @2xl/question:w-[46%] @2xl/question:shrink-0">
         {choices}
@@ -608,10 +608,12 @@ function QuestionStep({
  * label and description, so the area never stands empty. Its open button
  * shows the detail in Quick Look, with room to read it.
  *
- * Narrow, it is as tall as the tallest of `choices` would make it, so showing
- * another choice's detail never moves the choices above it: the card sits on
- * the composer, and a change in its height would slide another choice under
- * a pointer at rest, which would then show its own detail, and so on.
+ * Narrow, it is as tall as the tallest of `choices` would make it, up to a
+ * share of the chat's height, and never changes height under the pointer:
+ * the card sits on the composer, so any change in its height moves the
+ * choices above it, and would slide another choice under a pointer at rest,
+ * which would then show its own detail, and so on. A longer detail scrolls
+ * inside the area or opens in Quick Look.
  */
 function DetailArea({
   choice,
@@ -633,7 +635,7 @@ function DetailArea({
         aria-hidden
         className={cn(
           "invisible grid overflow-hidden p-4 pr-11 *:col-start-1 *:row-start-1",
-          "max-h-24 transition-[max-height] duration-200 group-hover/detail:max-h-72 motion-reduce:transition-none",
+          "max-h-[min(18rem,calc(var(--conversation-height,40rem)*0.25))]",
           "@2xl/question:hidden",
         )}
         inert

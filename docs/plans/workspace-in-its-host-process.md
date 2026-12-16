@@ -1,0 +1,182 @@
+# Run the workspace in its host process
+
+Status: open. Planned, not started. This is step 5 of [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), the step that moves the workspace actor into the utility process step 3 built, plus what steps 6 and 7 need from it. That plan owns the direction and the survey; this one owns the build: what crosses the boundary, in what order, what happens to the protections main has grown, and how the move is measured before it becomes the default.
+
+## Why
+
+Main runs the whole workspace: the actor, every tool, the records and `workspace.db`, the model stream, the workspace server with the CDP bridge and the mounted ai-gateway. Any synchronous stall in that code freezes every window, and a runaway one (a turn whose memory grows without bound, a parse that never yields) takes the app down with it. Every comparable app surveyed runs its agent outside the Electron main process. After the move, the same stall makes one workspace slow while the windows, menus, dictation pastes and quit stay responsive, and a runaway host can be killed and restarted without the app.
+
+## What the move does not change
+
+The host is still one JavaScript thread serving every chat in its workspace. A synchronous walk in one chat's turn still delays every other chat's stream, Stop and record writes in that workspace. So the move protects the window, not one chat from another, and almost every protection below stays.
+
+## The boundary, measured
+
+Counted over the 527 non-test files under `apps/studio/src/electron-main`: 176 import the workspace package through 18 entry points, using 400 distinct symbols (326 values, 74 types). By what each needs:
+
+| Class | Symbols | Import sites | What happens |
+| --- | --- | --- | --- |
+| Pure (schemas, path math, formatting) | 181 | 302 | Imported by both processes, unchanged. |
+| Types | 74 | 159 | Unchanged. |
+| Reaches the running workspace | 100 | 143 in 51 files | Becomes a call to the host. About 14 of them only read config main itself supplied and become pure once the values are arguments. |
+| Lifecycle that moves with the actor | 45 | 45 in 5 files | Moves into the host: actor start and teardown in `create-workspace-actor.ts`, the boot migrations in `upgrade-workspace.ts` (`settleDrafts` stays, since main owns drafts). |
+
+`src/shared` and the preload import only types and schemas.
+
+Main also reaches the running workspace without importing a symbol: nine in-process `call(workspaceRouter.*)` sites, the actor ref (`workspaceRef.send` in `stores/workspace/tab-guests.ts`, `interruptTasksForQuit(actor)`, `attachChats(actor)`), and Studio routes that read main's own callbacks back out of `context.workspaceConfig` (`rpc/routes/gateway.ts`, `apps.ts`, `debug.ts`).
+
+The other direction is larger than the parent plan says. The actor's input (`WorkspaceConfig`, `packages/workspace/src/types.ts`) carries about 44 functions and services from main, not nine, and many are synchronous.
+
+## Interfaces
+
+Both directions are oRPC over the port step 3 established, so each side gets a typed client from a router it already has or a small new one. That replaces the parent plan's `ProxyChannel` idea: the typed interface already exists, and the renderer already speaks it. Buffers travel as transferred `ArrayBuffer`s on the `MessagePort`, never Base64.
+
+### Host serves, main calls
+
+The workspace router, plus internal procedures main needs and the renderer must never reach. Grouped by who uses them:
+
+- **Apps** (41 symbols, 11 files; `rpc/routes/apps.ts` alone uses 40): listing, adding, removing and renaming apps, setup steps, tests, MCP tool calls (one `callMcpTool` in place of the `withAppMcpClient` closure), OAuth state, Mac app status. One owner because it is `heldStore("apps")` plus module state the agent's capabilities read. The route keeps its main-only half (opening a browser, the auth callback server, the steps window, sign-in cookies) and calls the host for the rest.
+- **Chat reads** (12 symbols): chat folders, sessions, asks, drafts in a chat, the developer-details text, plus the nine router calls main makes today (`chats.byId`, `chats.ensure`, the alive counts, `message.list`, `message.create`, `window.ensure`, `permissions.answer`).
+- **Projects**: list, create, update, details. `heldStore("projects")`.
+- **Activity log**: record, read, count, clear, CSV. The action log writer plus the `workspace.db` activity table.
+- **Settings that rewrite the running config**: `allowProgramsWithoutSandbox` and the sandbox simulation.
+- **Host control**: start, the boot migrations, interrupt tasks for quit, kill background processes, list them, dispose records, shut down.
+
+### Host to main, one way
+
+An event stream for what main reacts to today through `publisher`: record changes, chat settles, turn ends, task asks opening, app list and catalog changes, and agent activity on a tab.
+
+### Main to host, one way
+
+An inbox for what main tells the workspace: signed in, a connection noted, which workspace is in front, the served app catalog, a person's action, a tab the person used or a page opened, a page download or refused picker, look again at bundled Mac apps.
+
+### Main serves, host calls
+
+The 44 entries of `WorkspaceConfig`, grouped into services: browser views (all of `BrowserConfig`, about 30 methods), tab host (window for a chat, a chat's tab, tabless pages, the window camera), app credentials and OAuth storage, models (provider configs, model cache and routes, the hosted limiter, web search, token refresh, the signed-in user), preferences and flags, the Mac bridge, trash, person data (history, browser sites, location), drafts, printing, telemetry, refused files. Paths and binaries stay plain values in the start message.
+
+## The hard parts
+
+### Synchronous answers across the boundary
+
+A cross-process call is asynchronous, and both sides make synchronous calls today.
+
+The host asks main synchronously for: provider configs (`getAIProviderConfigs`, 84 references across the workspace and ai-gateway), model cache and route reads, preferences (`may*`) and feature flags, `windowForChat`, `chatTabOf`, `tablessPages.list`, the browser getters (`getTargetMeta` runs on every inbound CDP command), person history, the hosted limiter's snapshot, the OAuth URL builders.
+
+Main asks the host synchronously for: the save path of an agent's download inside `will-download`, which must be set before the handler returns (`browser-view/downloads.ts`), and the last agent activity on a tab, read by the history recorder (`manager.ts`) and an IPC handler (`page-edits.ts`).
+
+Rule: state that changes rarely is pushed as a snapshot the receiving side reads synchronously (provider configs, preferences, flags, model routes, which chat drives which tab, the work folders root, per-tab agent activity). State that changes per call becomes an `await` at the call site. Each conversion is done in-process first (stage A below), where a wrong ordering shows up as a test failure rather than a race.
+
+### Objects shared by reference
+
+Closures passed as arguments (`notePersonUsedTab(targetId, () => keptOpenerOfTab(...))`, `openTabGuest`'s `register`, `registerInstalledApps(findInstalledMacApps)`, `startRecordArrivals({ onError })`, the browser `subscribeEvents` and `onTargetDestroyed` listeners) become values or event subscriptions. `windowCamera.capture` returns a `masked(mask) => Buffer` function, which becomes a second call carrying the mask. The `hostedLimiter` is shared with main's other hosted calls, so acquire and release become a two-step call that carries the abort signal. A call can come back into the host on its way out (`disconnectApp` calls `appChanged`), so neither side may hold a lock across a call.
+
+### Process-wide state
+
+- **`getWorkspaceConfig`** is set where the actor starts and read by 169 workspace files. Every main-side workspace call relies on it being set in main today; `hasWorkspaceConfig` changes behavior silently when it is not (`nativeSandboxOff`, `recordsCopyOf`). After the move main has none, so each such call becomes a host call or takes its values as arguments.
+- **Synced stores.** Main opens `bookmarks`, `guides` and `onboarding`; the workspace opens `apps`, `projects`, `memory` and `dismissals`. But main also calls `listApps` and `listProjects` directly, which opens the workspace's domains in main. After the move that is two processes appending to one device file, which loses data. Those calls go through the host before the host owns the stores.
+- **Chat records.** Main must stop calling `chatRecords()`, or two processes write one device's logs. Its guard refuses only worker threads, and main is a main thread too, so the import guard below is what catches this.
+- **The records copier** is spawned by main and both sides use its one client. The host gets its own channel to it, or main relays the host's sends.
+- **The app catalog** is read by both: each keeps a copy, and main forwards the served catalog.
+- **Module state that moves**: the actor ref global, the tab-activity maps, browser agent activity, connection drops, the in-front workspace, the sandbox simulation, the action log writer. Main writes to them through the inbox.
+- **Per-process setup the host repeats**: the undici proxy dispatcher (with an asynchronous proxy lookup that asks main, since `session.resolveProxy` is main's), `installAISDKWarningLogger`, `startLoginShellPath`, the bash and html-to-markdown worker factories.
+
+### Utility process differences
+
+- **`process.execPath` is likely the Helper binary** in a utility process. The workspace uses it to run `node`, pnpm, the agent-browser plugin, the Mac apps server, and in the Seatbelt program list. Log it from the step-3 host first; pass main's path in the start message if it differs.
+- **`PATH`**: main rewrites `process.env.PATH` after setting up its bin directory (`setup-bin-directory.ts`), and the login shell's answer rewrites it again. The host inherits the environment at fork, so it forks after the bin directory is set and runs the login-shell lookup itself.
+- **Thread pool**: the host inherits `UV_THREADPOOL_SIZE` (16); main plus host is 32, under libuv's 64 cap.
+- **No `session`**: the model proxy's requests have no HTTP cache, which is fine for streamed POSTs. Decide it on purpose for anything else the host fetches.
+- **Logs**: the host's stdout and stderr are inherited, so the workspace's `console.warn` lines bypass electron-log. Forward them over the port to main's logger.
+- **Never `disclaim`**, which would put the host outside the app's folder grants. **stdin is `ignore`.**
+- **Native code** stays in main: `instrument-mac.node` and koffi are reached through the Mac bridge. The workspace package has none of its own; `node:sqlite`, worker threads, child processes and a loopback listen all work in a utility process.
+
+### Large payloads
+
+CDP results (screenshots, accessibility trees) and screencast frames cross the port once the workspace server moves, as do printed PDFs, page pictures, app icons, the activity CSV and feedback pictures. Transferred buffers make that a copy, not an encode. If screencast frames show up in measurement, the alternative is main serving the CDP WebSocket itself so only the address crosses; do not build it ahead of a number.
+
+### Quit, crash and processes the agent started
+
+- **Quit** (`create-workspace-actor.ts`): today interrupt tasks, kill background processes, stop record arrivals, dispose records, flush the copier (one second), stop the host. The first four become one host call that replies "drained"; main flushes the copier only after that reply, then asks the host to exit, then kills it after `HOST_SHUTDOWN_WAIT_MS`. `QUIT_TEARDOWN_MS` already includes that wait. A host that does not answer counts as drained for the quit's busy check (today `runningWork` throws when the host is down, which an unasked quit reads as busy).
+- **Crash**: main sees `child-process-gone` for the host's name and the port's close. An open turn is read back as interrupted from its records (the records already make this a read, not a recovery). The supervisor restarts the host within `HOST_RESTART_LIMIT`; windows reconnect rather than reload. `live.*` streams resubscribe cleanly because they start with a snapshot; `events.*` lose what fired in the gap, so each `events.*` consumer either tolerates a gap or gets a `live.*` mirror.
+- **Processes the agent started**: the bash worker and the background process registry move with the host, and so does whatever owns the process range, since a killed host does not reap re-parented descendants. Main keeps a list of the host's reported process trees, as it does for the bash worker today, so it can end them if the host dies.
+
+## Order
+
+Each stage ships on its own and keeps the old path working.
+
+### A. Untangle, in one process
+
+No process work and no behavior change. Main reaches the running workspace only through the interfaces above, implemented in process by direct calls.
+
+1. Main stops opening the workspace's synced stores and chat records: apps, projects and chat reads go through the host interface.
+2. The 14 config-only helpers take their values as arguments.
+3. Synchronous calls in both directions become snapshots or `await`s, per the rule above. Closures become values or subscriptions.
+4. An import guard: `electron-main` imports from the workspace package only pure symbols, types, and the interface clients. Built like the step-4 build guard, so a new import that reaches the running workspace fails the build.
+
+Most of the work is here, and all of it lands on `main` without a flag. It is also where the move gets cheap to reason about: once the guard passes, the boundary is a list of interfaces rather than 143 call sites.
+
+### B. The actor in the host, main forwarding
+
+Behind the Developer flag Workspace Process. With it on, the host starts the actor, serves the workspace router and the internal procedures over the port, and calls main's services back. Main forwards the renderer's workspace calls to the host. Quit drain, crash restart and host log forwarding are built here, since the flag is unusable without them.
+
+### C. The renderer's own port (parent step 6)
+
+Main makes a `MessageChannelMain` per window per host run, sends one end to the host and the other through the preload to the page with a nonce. The renderer's client gets a second link for `workspace.*`; types do not change, since the client already types against the merged router. Calls made before the port arrives queue instead of hitting the not-started stand-ins. A host restart reconnects the port rather than reloading the window. The host runs its own handler with its own interceptors (stall tracking, breadcrumbs, error capture, payload metering).
+
+### D. Default on, then delete (parent step 7)
+
+Flip the flag's default after measurement clears it on a preview build, ship a release with the old path still there, then delete the in-process path, the `INSTRUMENT_BASH_WORKER=0` switch, and the "main thread" comments that no longer describe where code runs.
+
+## The protections main has grown
+
+Each was added because one stall froze the window. After the move a stall costs a slow workspace instead, but the host is one thread for every chat in it, so the verdict is about that thread.
+
+| Protection | Verdict | Why |
+| --- | --- | --- |
+| Bash worker thread | Keep, add `resourceLimits` | Keeps a long walk off the thread every chat's stream shares. A heap cap turns a runaway into one failed command. |
+| `du` worker, html-to-markdown worker, program runner | Keep | Same reason; they are cheap and already isolated. |
+| Traversal budgets (300,000; 20,000 over the home folder) | Keep | They bound one call's cost to the host thread and to the agent's time. |
+| 256 MiB output ceiling | Keep, revisit the number | A huge string still stalls the host and every chat in it. Lowering it is a separate decision about what work needs the headroom. |
+| ripgrep's 8 MB cap, edit_file's budget, read_file's chunking, the held body, decode once, image limits, JPEG screenshots | Keep | These bound model requests and memory, not just main's thread. |
+| Async access to the workspace folder | Keep | A synchronous read of an evicted file blocks the host and every chat in it. |
+| Thread pool size | Keep | Each process sizes its own; the sum stays under the cap. |
+| Freeze watchdog, stall monitor, event-loop delay sampling | Keep in main, add a copy in the host | Main's copy now watches the window; the host's copy is the only way to see a held workspace. |
+| The load line in logs | Split by process | Memory and event-loop delay per process, so a report says which one was held. |
+| `process-holds` | Simplify | Fewer reasons main is held once the workspace is gone. |
+| Records thread guard (`chatRecords()` refuses off the main thread) | Keep, and add the import guard | It still keeps the host's worker threads from opening records, but the host's main thread passes it, and so does main, so it cannot catch main opening them too. |
+| `INSTRUMENT_BASH_WORKER=0` | Delete at stage D | The in-process path it falls back to goes away. |
+
+## Measuring it
+
+Every comparison runs the same build twice with the Workspace Process flag toggled, in ABBA order (off, on, on, off), so drift in the machine cancels out. Counts beat timings where both exist: frames dropped, pastes lost, stalls over 100 ms.
+
+| Scenario | What to read |
+| --- | --- |
+| A broad search in one chat while another streams | Main's event-loop delay and the window's frame times (should drop to idle); the streaming chat's part gaps (should not change: same host thread) |
+| Seven chats with long histories streaming at once | Main and host event-loop delay, memory of each |
+| A large web_fetch | Main delay (already off main through the html worker; a control) |
+| Composer key to frame | Key-to-paint from outside the page; dictated pastes lost |
+| Stop | Time from Stop to the turn's end, both paths |
+| Startup | Cold and warm launch to first chat paint, with `launch-ab.mjs` |
+| Memory | Idle and under load, main plus host against main alone |
+| Quit | Time to exit with a turn running and with background processes |
+| Host crash | Recovery time, the open turn's state, windows still usable |
+| Host held on purpose | A test seam that blocks the host thread for ten seconds: windows, menus and quit must stay responsive |
+
+A development build answers most of these. A preview build is needed for what only a packaged, signed app shows: folder access without `disclaim`, the asar and code signing, Windows Defender scanning the host, the host's name in Activity Monitor, the stack sampler with the inspect fuse off, and absolute numbers.
+
+Tooling to build alongside stage B: the host's watchdog and stall monitor, host memory in the load line, `studio-drive --inspect-host` to attach a debugger to the host, the hold and crash seam above (development builds only), fixture workspaces for the seven-chat case, `launch-ab.mjs` taking the flag, a host entry in `check-startup-bundle.ts`, and a log reader that splits main and host lines.
+
+## Open questions
+
+- Whether the protocol plan's first step (its envelope and sync positions, served from main) lands before stage B. Stage B only moves the transport under the existing oRPC router, so it does not depend on it; doing the protocol first would let stage C's reconnect use positions instead of `live.*` snapshots.
+- Whether CDP screencast frames cost enough across the port to move the CDP WebSocket into main.
+- Whether the host's heap gets its own `--max-old-space-size`, so a runaway is killed at a number rather than at the system's limit.
+
+## Related
+
+- [Move the agent turn off the main thread](agent-turn-off-the-main-thread.md): the direction, the survey, steps 1 to 4.
+- [The workspace as a host every client attaches to](workspace-host-and-protocol.md): the protocol and command line this transport later carries.
+- [The agent's filesystem work stalls the window](../findings/agent-filesystem-work-stalls-the-window.md): the measured problem.
+- [Quit teardown can livelock](../findings/quit-teardown-can-livelock-the-app.md): the teardown constraint.
+- [Async access to the synced workspace folder](async-workspace-file-access.md): keeps synchronous reads from blocking the host.

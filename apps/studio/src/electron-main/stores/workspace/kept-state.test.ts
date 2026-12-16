@@ -671,15 +671,23 @@ describe("a tab group's lifetime", () => {
     const { serveKeptState } = await import("./kept-state");
     serveKeptState();
     const set = handlers.get("kept-state:set");
+    // The recorder is loaded when a write comes, so each call lands a beat on.
     set?.({ sender: { id: 1 } }, "view", "zoom.v1", 1.5);
+    await vi.waitFor(() => {
+      expect(recordPersonAction.mock.calls).toEqual([
+        [{ kind: "setting", name: "Zoom", value: "150%" }],
+      ]);
+    });
     // Any other view the person likes is no setting with a name.
     set?.({ sender: { id: 1 } }, "view", "side-panel-width.v1", 300);
     // Back at the default, the window clears what it kept.
     set?.({ sender: { id: 1 } }, "view", "zoom.v1", undefined);
-    expect(recordPersonAction.mock.calls).toEqual([
-      [{ kind: "setting", name: "Zoom", value: "150%" }],
-      [{ kind: "setting", name: "Zoom", value: "100%" }],
-    ]);
+    await vi.waitFor(() => {
+      expect(recordPersonAction.mock.calls).toEqual([
+        [{ kind: "setting", name: "Zoom", value: "150%" }],
+        [{ kind: "setting", name: "Zoom", value: "100%" }],
+      ]);
+    });
   });
 });
 

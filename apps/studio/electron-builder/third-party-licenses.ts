@@ -313,6 +313,18 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: packageVersion,
   },
   {
+    // The FFI library main reads Windows' foreground window through, and its
+    // addon in the platform package beside it.
+    files: ["LICENSE.txt"],
+    id: "koffi",
+    license: () => "MIT",
+    name: "Koffi (koffi)",
+    origin: { from: "studio", package: "koffi" },
+    platforms: ["win32"],
+    ships: ["node_modules/koffi/", "node_modules/@koromix/"],
+    version: packageVersion,
+  },
+  {
     files: ["LICENSE"],
     id: "tailwindcss-browser",
     license: () => "MIT",

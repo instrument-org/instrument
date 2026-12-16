@@ -162,6 +162,16 @@ describe("instrument activity", () => {
       [ago(40), { did: "signed in", kind: "app", name: "Gmail" }],
       [ago(39), { did: "sign-in failed", kind: "app", name: "Linear" }],
       [ago(38), { did: "disconnected", kind: "app", name: "Gmail" }],
+      [
+        ago(37),
+        {
+          did: "moved",
+          kind: "change",
+          name: "Home",
+          thing: "workspace",
+          to: `${HOME}/Documents/Instrument`,
+        },
+      ],
     ]);
     const original = getWorkspaceConfig();
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
@@ -200,6 +210,7 @@ describe("instrument activity", () => {
           1:50 PM  signed in to the app "Gmail"
           1:51 PM  couldn't sign in to the app "Linear"
           1:52 PM  disconnected the app "Gmail"
+          1:53 PM  moved the workspace "Home" to /Users/mac-user/Documents/Instrument
           2:00 PM  allowed the chat "Kitchen remodel quotes" to use /Users/mac-user/Downloads
           2:10 PM  allowed the chat "Kitchen remodel quotes" to use Mail
           2:20 PM  refused the chat "Kitchen remodel quotes" /Users/mac-user

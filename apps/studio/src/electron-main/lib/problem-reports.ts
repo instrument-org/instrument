@@ -1085,7 +1085,9 @@ export function redactedAction(action: Action): Action {
 
 /**
  * A change to one of the app's own things without the person's names for
- * them: a chat's, project's, memory's or workspace's name becomes its kind.
+ * them: a chat's, project's, memory's or workspace's name becomes its kind,
+ * the name a project had before a rename is dropped, and the folder a
+ * workspace moved to becomes `a folder`.
  * An extension, what browsing data was cleared and a model are no one's own
  * words and stay.
  */
@@ -1106,7 +1108,14 @@ function redactedChange(action: Extract<Action, { kind: "change" }>): Action {
     case "memory":
     case "workspace":
     case "folder": {
-      return { ...action, name: `a ${action.thing}` };
+      const { from: _from, ...rest } = action;
+      return {
+        ...rest,
+        name: `a ${action.thing}`,
+        ...(action.to === undefined || action.thing !== "workspace"
+          ? {}
+          : { to: "a folder" }),
+      };
     }
     default: {
       return action;

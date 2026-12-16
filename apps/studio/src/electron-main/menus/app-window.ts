@@ -830,6 +830,17 @@ export function createAppWindowMenu(
       {
         click: () => {
           toggleBookmarksBar();
+          const value = showsBookmarksBar() ? "On" : "Off";
+          // The action log is the workspace's, which the window's chords
+          // load ahead of, so it is loaded here.
+          void import("@/electron-main/lib/actions").then(
+            ({ recordPersonAction }) =>
+              recordPersonAction({
+                kind: "setting",
+                name: "Show bookmarks bar",
+                value,
+              }),
+          );
         },
         label: showsBookmarksBar()
           ? "Hide Bookmarks Bar"

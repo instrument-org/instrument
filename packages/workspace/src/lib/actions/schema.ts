@@ -132,11 +132,12 @@ const LOGGED = [
    * Something of the app's own the person changed, by its name: a chat
    * (with its id) trashed, put back, archived, renamed (`from` its old
    * title), moved to a project (`to` it, or out of one without), or given
-   * another model (`to` it); a project created, removed or restored; a
-   * memory forgotten or put back; a browser extension added, removed, or
-   * turned on or off; a workspace created, opened or removed; the
-   * browser's data cleared, its name what went and `to` the site or the
-   * time it was cleared for; a new folder taken back by Undo, by its path;
+   * another model (`to` it); a project created, removed, restored or
+   * renamed (`from` its old name); a memory forgotten or put back; a
+   * browser extension added, removed, or turned on or off; a workspace
+   * created, opened, removed or moved (`to` its new folder); the browser's
+   * data cleared, its name what went and `to` the site or the time it was
+   * cleared for; a new folder taken back by Undo, by its path;
    * or a card's changes an agent made undone.
    */
   z.object({

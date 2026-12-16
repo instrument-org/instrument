@@ -116,6 +116,31 @@ it("records a project made, and nothing for a name already in use", async () => 
   ).toEqual(["created Garden", "created Pantry"]);
 });
 
+it("records a project renamed, and nothing for a change that keeps its name", async () => {
+  const garden = await call(
+    projects.create,
+    { name: "Garden" },
+    { context: createContext() },
+  );
+  forgetRecordedActions();
+  const update = (change: { emoji?: string; name?: string }) =>
+    call(
+      projects.update,
+      { ...change, projectId: garden.id },
+      { context: createContext() },
+    );
+  await update({ emoji: "🌱" });
+  await update({ name: "Garden" });
+  await update({ name: "Yard" });
+  expect(
+    (await readActions({ since: 0 })).flatMap((action) =>
+      action.kind === "change"
+        ? [`${action.did} ${action.name} from ${action.from ?? ""}`]
+        : [],
+    ),
+  ).toEqual(["renamed Yard from Garden"]);
+});
+
 it("makes a project on a folder the person picked, writing nothing into it", async () => {
   fs.writeFileSync(path.join(folder, "notes.txt"), "seeds");
 

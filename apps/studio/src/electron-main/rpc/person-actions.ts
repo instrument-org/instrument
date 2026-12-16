@@ -290,6 +290,18 @@ const ROUTES: Record<string, Mapper> = {
     Enabled,
     ({ enabled }) => onOff(enabled),
   ),
+  // A link type the person ticked "Always open" for, as Settings lists it.
+  "utils.openAppLink": mapper(
+    z.object({ answer: z.literal("always"), url: z.url() }),
+    z.object({ opened: z.literal(true) }),
+    ({ url }) => [
+      {
+        kind: "setting",
+        name: "Open links without asking",
+        value: `Always open ${new URL(url).protocol} links`,
+      },
+    ],
+  ),
   "utils.forgetAlwaysOpenAppLinks": setting(
     "Open links without asking",
     z.object({ scheme: z.string() }),

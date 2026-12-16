@@ -863,6 +863,16 @@ describe("feedback", () => {
     ],
     [{ kind: "screen", name: "Tasks › Draft the lease" }, { name: "Tasks" }],
     [
+      {
+        did: "moved",
+        kind: "change",
+        name: "Home",
+        thing: "workspace",
+        to: "/Users/mac-user/Documents/Instrument",
+      },
+      { name: "a workspace", to: "a folder" },
+    ],
+    [
       { kind: "setting", name: "Theme", value: "Dark" },
       { name: "Theme", value: "Dark" },
     ],
@@ -873,6 +883,25 @@ describe("feedback", () => {
         typeof reports.redactedAction
       >[0]),
     ).toMatchObject(kept);
+  });
+
+  it("drops the name a project had before a rename", () => {
+    expect(
+      reports.redactedAction({
+        at: "2026-11-05T22:18:00.000Z",
+        did: "renamed",
+        from: "Garden",
+        kind: "change",
+        name: "Yard",
+        thing: "project",
+      }),
+    ).toEqual({
+      at: "2026-11-05T22:18:00.000Z",
+      did: "renamed",
+      kind: "change",
+      name: "a project",
+      thing: "project",
+    });
   });
 
   it.each([

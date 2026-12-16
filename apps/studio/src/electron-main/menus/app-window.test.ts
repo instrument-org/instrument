@@ -31,11 +31,18 @@ const publish = vi.hoisted(() =>
   vi.fn<(name: string, data: unknown) => void>(),
 );
 vi.mock("@/electron-main/rpc/publisher", () => ({ publisher: { publish } }));
+const bookmarksBar = vi.hoisted(() => ({ shown: true }));
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
   isDeveloperMode: () => false,
-  showsBookmarksBar: () => true,
-  toggleBookmarksBar: () => undefined,
+  showsBookmarksBar: () => bookmarksBar.shown,
+  toggleBookmarksBar: () => {
+    bookmarksBar.shown = !bookmarksBar.shown;
+  },
 }));
+const recordPersonAction = vi.hoisted(() =>
+  vi.fn<(action: unknown) => boolean>(),
+);
+vi.mock("@/electron-main/lib/actions", () => ({ recordPersonAction }));
 vi.mock("@/electron-main/lib/setup-state", () => ({ isSetupUp: () => false }));
 vi.mock("./other-window", () => ({
   createOtherWindowViewMenu: () => ({ label: "View", submenu: [] }),
@@ -77,6 +84,8 @@ const NO_WINDOW_ACTIONS = {
 
 afterEach(() => {
   Object.defineProperty(process, "platform", { value: PLATFORM });
+  bookmarksBar.shown = true;
+  recordPersonAction.mockClear();
 });
 
 /** The command a publish on the window's stream carried. */
@@ -406,6 +415,22 @@ describe("the View and History rows the window names", () => {
       .find((item) => item.label === "Help desk pricing");
     (closed?.click as ((...args: unknown[]) => void) | undefined)?.({}, {}, {});
     expect(reopenEntry).toHaveBeenCalledWith("closed-1");
+  });
+});
+
+describe("Hide Bookmarks Bar", () => {
+  it("records the bar hidden as the setting Settings changes", async () => {
+    vi.resetModules();
+    const { createAppWindowMenu } = await import("./app-window");
+    const row = createAppWindowMenu(NO_WINDOW_ACTIONS)
+      .flatMap(submenuRows)
+      .find((item) => item.label === "Hide Bookmarks Bar");
+    (row?.click as ((...args: unknown[]) => void) | undefined)?.({}, {}, {});
+    await vi.waitFor(() => {
+      expect(recordPersonAction.mock.calls).toEqual([
+        [{ kind: "setting", name: "Show bookmarks bar", value: "Off" }],
+      ]);
+    });
   });
 });
 

@@ -188,6 +188,8 @@ const updateProjectRoute = base
     }),
   )
   .handler(async ({ input }) => {
+    const from =
+      input.name === undefined ? undefined : await projectName(input.projectId);
     await sayingRefusals(() =>
       updateProject(input.projectId, {
         ...(input.color === undefined ? {} : { color: input.color }),
@@ -198,6 +200,17 @@ const updateProjectRoute = base
         ...(input.name === undefined ? {} : { name: input.name }),
       }),
     );
+    const name =
+      from === undefined ? undefined : await projectName(input.projectId);
+    if (name !== undefined && name !== from) {
+      recordAction({
+        did: "renamed",
+        from,
+        kind: "change",
+        name,
+        thing: "project",
+      });
+    }
   });
 
 /**

@@ -163,6 +163,11 @@ function changeSentence(
       return `moved ${what} to the Trash`;
     }
     case "moved": {
+      if (action.thing === "workspace") {
+        return action.to === undefined
+          ? `moved ${what}`
+          : `moved ${what} to ${shellPath(action.to)}`;
+      }
       return action.to === undefined
         ? `took ${what} out of its project`
         : `moved ${what} to the project "${action.to}"`;

@@ -107,6 +107,24 @@ describe("actionsOfCall", () => {
     ],
     ["chatgptAccount.signIn", {}, { outcome: "canceled" }, []],
     [
+      "utils.openAppLink",
+      { answer: "always", url: "slack://channel?team=T1&id=C1" },
+      { opened: true },
+      [
+        {
+          kind: "setting",
+          name: "Open links without asking",
+          value: "Always open slack: links",
+        },
+      ],
+    ],
+    [
+      "utils.openAppLink",
+      { answer: "once", url: "slack://channel?team=T1&id=C1" },
+      { opened: true },
+      [],
+    ],
+    [
       "preferences.setReleaseChannel",
       {},
       undefined,

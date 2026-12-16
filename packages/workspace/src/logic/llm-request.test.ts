@@ -1741,7 +1741,8 @@ describe("llmRequestLogic", () => {
     it.each([
       {
         chunks: [
-          ...reasoningParts(300, (index) => `Thought ${index}. `),
+          // One past the wordless cap of 100.
+          ...reasoningParts(101, (index) => `Thought ${index}. `),
           {
             input: JSON.stringify({ content: "a", filePath: "a.txt" }),
             toolCallId: "call-1",

@@ -34,6 +34,9 @@ const ORDERLY_EXIT_CODES = new Set(["0", "75"]);
 /** A current log shorter than this may be missing the launches just before it, which are in the previous one. */
 const FEW_LAUNCHES_BYTES = 8 * 1024;
 
+/** The most of a log that is read, past the size it starts over at (`startup-stages.ts`). */
+const MAX_READ_BYTES = 128 * 1024;
+
 const LINE = /^(\S+) (\d+)@(\S+) \+\d+ms (.*)$/;
 const STAGE = /^stage ([\w-]+)/;
 
@@ -77,21 +80,43 @@ export function parseLaunches(text: string): PastLaunch[] {
   return [...launches.values()];
 }
 
+/**
+ * The end of a log, at most {@link MAX_READ_BYTES} of it however long the file
+ * has got: reading a file too big for memory would end the process, which
+ * nothing here could catch.
+ */
+function readEnd(file: string): string {
+  let fd: number | undefined;
+  try {
+    // oxlint-disable-next-line studio/no-sync-content-read -- a bounded read on local disk, once before the app loads
+    fd = fs.openSync(file, "r");
+    const { size } = fs.fstatSync(fd);
+    const buffer = Buffer.alloc(Math.min(size, MAX_READ_BYTES));
+    // oxlint-disable-next-line studio/no-sync-content-read -- as above
+    const read = fs.readSync(
+      fd,
+      buffer,
+      0,
+      buffer.length,
+      size - buffer.length,
+    );
+    return buffer.toString("utf8", 0, read);
+  } catch {
+    return "";
+  } finally {
+    if (fd !== undefined) {
+      fs.closeSync(fd);
+    }
+  }
+}
+
 /** The launches the stage log still has, oldest first; none when it can't be read. */
 export function readPastLaunches(diagnosticsDir: string): PastLaunch[] {
-  const read = (name: string) => {
-    try {
-      // oxlint-disable-next-line studio/no-sync-content-read -- at most 64 KB on local disk, read once before the app loads
-      return fs.readFileSync(path.join(diagnosticsDir, name), "utf8");
-      // oxlint-disable-next-line studio/no-read-error-as-missing -- nothing is written from it, and with no log the app opens as usual
-    } catch {
-      return "";
-    }
-  };
-  const current = read(STARTUP_STAGES_FILE);
+  const current = readEnd(path.join(diagnosticsDir, STARTUP_STAGES_FILE));
   return parseLaunches(
     current.length < FEW_LAUNCHES_BYTES
-      ? read(PREVIOUS_STARTUP_STAGES_FILE) + current
+      ? readEnd(path.join(diagnosticsDir, PREVIOUS_STARTUP_STAGES_FILE)) +
+          current
       : current,
   );
 }
@@ -183,6 +208,19 @@ function failuresSinceLastStart(
     }
   }
   return failures;
+}
+
+/** Whether a recovery window is up in a process other than this launch's. */
+export function isRecoveryElsewhere(
+  launches: readonly PastLaunch[],
+  context: LaunchContext,
+): boolean {
+  return launches.some(
+    (launch) =>
+      launch.id !== context.launchId &&
+      !has(launch, STARTUP_NOTES.handedOver) &&
+      isRecoveryUp(launch, context),
+  );
 }
 
 /** Whether a launch is a recovery window still up in a process of its own. */

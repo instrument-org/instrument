@@ -428,9 +428,28 @@ describe("a strip that scrolls", () => {
       .poll(() => tab("t2").getBoundingClientRect().width)
       .toBe(whole);
 
+    // A slow machine can finish the collapse and drop the tab before the
+    // rerender returns, so the close is watched for as it happens, and a
+    // tab already gone counts as collapsed.
+    const closed = () =>
+      document.querySelector('[data-tab-key="t2"]') ?? undefined;
+    let isClosing = false;
+    const watchClose = new MutationObserver(() => {
+      const t2 = closed();
+      isClosing ||= !t2 || t2.getAttribute("aria-hidden") === "true";
+    });
+    watchClose.observe(document.body, {
+      attributeFilter: ["aria-hidden"],
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
     await screen.rerender(<Scrolling selectedKey="t0" shown={few} />);
-    expect(tab("t2").getAttribute("aria-hidden")).toBe("true");
-    await expect.poll(() => tab("t2").getBoundingClientRect().width).toBe(0);
+    watchClose.disconnect();
+    expect(isClosing).toBe(true);
+    await expect
+      .poll(() => closed()?.getBoundingClientRect().width ?? 0)
+      .toBe(0);
   });
 });
 

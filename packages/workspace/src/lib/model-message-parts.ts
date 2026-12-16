@@ -31,8 +31,16 @@ type MediaSource = FilePart["data"] | ImagePart["image"];
 
 /** One media part, as a pass sees it whatever shape it had in the message. */
 interface ModelMediaPart {
-  /** Decoded bytes, or undefined for media the provider fetches itself. */
-  bytes: Buffer | undefined;
+  /**
+   * The length of the decoded bytes, or undefined where there are none. Read
+   * without decoding once any pass has decoded the same part.
+   */
+  readonly byteLength: number | undefined;
+  /**
+   * Decoded bytes, or undefined for media the provider fetches itself.
+   * Decoded when first read, so a pass that never reads them costs nothing.
+   */
+  readonly bytes: Buffer | undefined;
   /**
    * The type the part claims, which the bytes are free to contradict, and which
    * an image part is free to omit. A pass that cannot act without one says so
@@ -270,6 +278,7 @@ async function mapFilePart(
   const edit = await visitMedia({
     data: part.data,
     mediaType: part.mediaType,
+    source: part,
     visit,
   });
   if (edit.state === "dropped") {
@@ -277,7 +286,7 @@ async function mapFilePart(
   }
   if (edit.state === "replaced") {
     const { data } = part;
-    return {
+    return withDecodedLength(edit, {
       ...part,
       data: isTaggedFileData(data)
         ? {
@@ -289,7 +298,7 @@ async function mapFilePart(
           }
         : encodeLikeSource(data, edit.bytes, edit.mediaType),
       mediaType: edit.mediaType,
-    };
+    });
   }
   return part;
 }
@@ -301,17 +310,18 @@ async function mapImagePart(
   const edit = await visitMedia({
     data: part.image,
     mediaType: part.mediaType,
+    source: part,
     visit,
   });
   if (edit.state === "dropped") {
     return { text: edit.note, type: "text" };
   }
   if (edit.state === "replaced") {
-    return {
+    return withDecodedLength(edit, {
       ...part,
       image: encodeLikeSource(part.image, edit.bytes, edit.mediaType),
       mediaType: edit.mediaType,
-    };
+    });
   }
   return part;
 }
@@ -372,12 +382,15 @@ async function mapToolOutputItem(
       const edit = await visitMedia({
         data: view.data,
         mediaType: view.mediaType,
+        source: item,
         visit,
       });
       if (edit.state === "dropped") {
         return { text: edit.note, type: "text" };
       }
-      return edit.state === "replaced" ? view.replace(edit) : item;
+      return edit.state === "replaced"
+        ? withDecodedLength(edit, view.replace(edit))
+        : item;
     }
     case "opaque": {
       return item;
@@ -479,17 +492,56 @@ function toBuffer(base64: string) {
   }
 }
 
+/**
+ * How long each part's media decodes to, by the part (or tool output item)
+ * that carries it, once a pass has decoded it. The passes before a request
+ * each walk every image in the window, and most need at most the size, so
+ * this keeps one request to one decode per image. Parts are never edited in
+ * place, only copied, so a part's length cannot go stale.
+ */
+const DECODED_LENGTHS = new WeakMap<object, number | undefined>();
+
+/** A part made from a pass's new bytes, with their length known. */
+function withDecodedLength<Part extends object>(
+  edit: { bytes: Buffer },
+  part: Part,
+): Part {
+  DECODED_LENGTHS.set(part, edit.bytes.byteLength);
+  return part;
+}
+
 async function visitMedia({
   data,
   mediaType,
+  source,
   visit,
 }: {
   data: MediaSource;
   mediaType: string | undefined;
+  /** The part or tool output item that carries the media. */
+  source: object;
   visit: ModelPartVisitor;
 }): Promise<ModelMediaEdit> {
   if (!visit.media) {
     return { state: "unchanged" };
   }
-  return visit.media({ bytes: decodeMediaData(data), mediaType });
+  let decoded: { bytes: Buffer | undefined } | undefined;
+  const decode = () => {
+    if (decoded === undefined) {
+      decoded = { bytes: decodeMediaData(data) };
+      DECODED_LENGTHS.set(source, decoded.bytes?.byteLength);
+    }
+    return decoded.bytes;
+  };
+  return visit.media({
+    get byteLength() {
+      return DECODED_LENGTHS.has(source)
+        ? DECODED_LENGTHS.get(source)
+        : decode()?.byteLength;
+    },
+    get bytes() {
+      return decode();
+    },
+    mediaType,
+  });
 }

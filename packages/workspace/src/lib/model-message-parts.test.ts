@@ -1,8 +1,13 @@
 import type { ModelMessage } from "ai";
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
+import { pngHeaderBytes } from "../test/helpers/png-header";
+import { filterUnsupportedMedia } from "./filter-unsupported-media";
+import { limitModelImages } from "./limit-model-images";
 import { mapModelMessageParts } from "./model-message-parts";
+import { normalizeModelImages } from "./normalize-model-images";
 
 /** One message per role, holding every text and media slot the union allows. */
 const everySlot: ModelMessage[] = [
@@ -366,5 +371,95 @@ describe("mapModelMessageParts", () => {
     await expect(mapModelMessageParts(everySlot, {})).resolves.toEqual(
       everySlot,
     );
+  });
+});
+
+describe("decoding media", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Bytes decoded from base64 while `run` runs. */
+  async function bytesDecodedWhile(run: () => Promise<unknown>) {
+    const from = vi.spyOn(Buffer, "from");
+    await run();
+    let total = 0;
+    for (const [index, call] of from.mock.calls.entries()) {
+      const args: unknown[] = call;
+      const result = from.mock.results[index];
+      if (args[1] === "base64" && result?.type === "return") {
+        total += result.value.byteLength;
+      }
+    }
+    return total;
+  }
+
+  /** A tool result carrying one screenshot, as `agent-browser` returns it. */
+  function screenshotResult(index: number, bytes: Buffer): ModelMessage {
+    return {
+      content: [
+        {
+          output: {
+            type: "content",
+            value: [
+              { text: `shot ${index}`, type: "text" },
+              {
+                data: { data: bytes.toString("base64"), type: "data" },
+                mediaType: "image/png",
+                type: "file",
+              },
+            ],
+          },
+          toolCallId: `call-${index}`,
+          toolName: "bash",
+          type: "tool-result",
+        },
+      ],
+      role: "tool",
+    };
+  }
+
+  // Every request walks the whole window, screenshots and all, through each
+  // of these passes, so each decode is megabytes per image per step.
+  it("decodes each image once across a request's passes", async () => {
+    const screenshot = pngHeaderBytes({ height: 600, width: 800 });
+    const messages = [0, 1].map((index) => screenshotResult(index, screenshot));
+    const model = createMockAIGatewayModel({
+      features: ["inputImage", "inputText", "outputText", "tools"],
+    });
+
+    const decoded = await bytesDecodedWhile(async () => {
+      const filtered = await filterUnsupportedMedia({ messages, model });
+      const normalized = await normalizeModelImages({ messages: filtered });
+      await limitModelImages(normalized);
+    });
+
+    expect(decoded).toBe(2 * screenshot.byteLength);
+  });
+
+  it("knows the length of bytes a pass put in without decoding them", async () => {
+    const replaced = await mapModelMessageParts(
+      [screenshotResult(0, Buffer.from("old"))],
+      {
+        media: () => ({
+          bytes: Buffer.alloc(10),
+          mediaType: "image/png",
+          state: "replaced",
+        }),
+      },
+    );
+    const lengths: (number | undefined)[] = [];
+
+    const decoded = await bytesDecodedWhile(() =>
+      mapModelMessageParts(replaced, {
+        media: ({ byteLength }) => {
+          lengths.push(byteLength);
+          return { state: "unchanged" };
+        },
+      }),
+    );
+
+    expect(lengths).toEqual([10]);
+    expect(decoded).toBe(0);
   });
 });

@@ -95,7 +95,7 @@
         },
         "openwork": {
           "source": "github:different-ai/openwork",
-          "description": "OpenWork: an open-source Electron desktop agent for work on a person's own files, pitched as a Claude Cowork alternative and built on opencode. The nearest product to Studio here. apps/desktop is the Electron shell, apps/app the React UI, apps/server its server; packages/ splits by feature, among them browser-tabs, computer-use, automations (scheduled runs), mcp-apps, sandbox and its providers, and the documents, workbook and presentation viewers. ee/ is source-available, not MIT."
+          "description": "OpenWork: an opencode-based Electron desktop agent, the nearest product to Studio, with an org control plane in ee/ (source-available, not MIT). Browser secrets the agent never sees: docs/private-values.md and apps/desktop/electron/private-values.mjs. MCP Apps drawn in chat: apps/app/src/components/chat/mcp-app-frame.tsx. Computer use: packages/computer-use (Swift, C#, X11). Scheduled runs: packages/automations and apps/desktop/electron/automation-runner.mjs. The opt-in microVM sandbox: packages/sandbox-microsandbox and apps/server/src/local-sandbox-runtime.ts. xlsx tools for the agent: packages/workbook. TLA+ models of its state machines: specs/formal."
         }
       }
     },

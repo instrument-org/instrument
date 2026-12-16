@@ -306,6 +306,58 @@ describe("EditFile", () => {
     });
   });
 
+  it("replaces every place a loose match finds with replaceAll", async () => {
+    setupMockFs({ "calls.ts": "a();  \nb();\na();\t\nb();\n" });
+
+    const result = await runTool(
+      TOOLS.EditFile,
+      makeExecuteArgs({
+        filePath: "./calls.ts",
+        newString: "c();",
+        oldString: "a();\nb();",
+        replaceAll: true,
+      }),
+    );
+
+    expect(result._unsafeUnwrap().replacements).toBe(2);
+    await expect(readBack("calls.ts")).resolves.toBe("c();\nc();\n");
+  });
+
+  // An oldString found in more than one place is ambiguous however loosely
+  // the later matchers would read it: one of them finding a single place
+  // among those picks one the model never chose.
+  it.each([
+    {
+      content: "a\n  foo();\nb\n    foo();\n",
+      name: "twice exactly, once more deeply indented",
+      oldString: "foo();",
+    },
+    {
+      content: "if (a) {\n  run(1);  \n}\nif (a) {\n  run(1);\n}\n",
+      name: "twice by trimmed lines, once with trailing spaces",
+      oldString: "if (a) {\n run(1);\n}",
+    },
+  ])(
+    "refuses an oldString found $name, leaving the file as it was",
+    async ({ content, oldString }) => {
+      setupMockFs({ "twice.ts": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./twice.ts",
+          newString: "bar();",
+          oldString,
+        }),
+      );
+
+      expect(result._unsafeUnwrapErr().message).toContain(
+        "Found multiple matches",
+      );
+      await expect(readBack("twice.ts")).resolves.toBe(content);
+    },
+  );
+
   describe("file encoding", () => {
     it("refuses a file that is not UTF-8 and leaves its bytes as they were", async () => {
       // "Zoë,Köln" in Latin-1, on a line the edit does not touch.

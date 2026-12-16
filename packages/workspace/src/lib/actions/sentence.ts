@@ -150,42 +150,48 @@ function changeSentence(
   action: Change,
   shellPath: (hostPath: string) => string,
 ): string {
-  const what =
-    action.thing === "folder"
-      ? `the empty folder ${shellPath(action.name)}`
-      : action.thing === "browsing data"
-        ? `the browser's ${action.name.toLowerCase()}`
-        : action.thing === "bookmarks"
-          ? action.name
-          : `the ${action.thing} "${action.name}"`;
   if (action.thing === "folder") {
     const folder = `the folder ${shellPath(action.name)}`;
-    if (action.did === "loaded") {
-      return `let ${APP_NAME} load the skills in ${folder}`;
-    }
-    if (action.to !== undefined) {
-      return `added ${folder} to the project "${action.to}"`;
-    }
-    if (action.from !== undefined) {
-      return `removed ${folder} from the project "${action.from}"`;
+    switch (action.did) {
+      case "loaded": {
+        return `let ${APP_NAME} load the skills in ${folder}`;
+      }
+      case "added": {
+        return `added ${folder} to the project "${action.to}"`;
+      }
+      case "removed": {
+        return action.from === undefined
+          ? `removed the empty folder ${shellPath(action.name)}`
+          : `removed ${folder} from the project "${action.from}"`;
+      }
     }
   }
+  const what =
+    action.thing === "browsing data"
+      ? `the browser's ${action.name.toLowerCase()}`
+      : action.thing === "bookmarks"
+        ? action.name
+        : `the ${action.thing} "${action.name}"`;
+  // Each verb is listed, and each thing where the verb reads differently by
+  // it, so a new one does not compile until it is worded here.
   switch (action.did) {
     case "trashed": {
       return `moved ${what} to the Trash`;
     }
     case "moved": {
-      if (action.thing === "workspace") {
-        return action.to === undefined
-          ? `moved ${what}`
-          : `moved ${what} to ${shellPath(action.to)}`;
+      switch (action.thing) {
+        case "chat": {
+          return action.to === undefined
+            ? `took ${what} out of its project`
+            : `moved ${what} to the project "${action.to}"`;
+        }
+        case "workspace": {
+          return `moved ${what} to ${shellPath(action.to)}`;
+        }
       }
-      return action.to === undefined
-        ? `took ${what} out of its project`
-        : `moved ${what} to the project "${action.to}"`;
     }
     case "model changed": {
-      return `changed the model of ${what} to ${action.to ?? "another"}`;
+      return `changed the model of ${what} to ${action.to}`;
     }
     case "renamed": {
       return action.from === undefined
@@ -199,14 +205,30 @@ function changeSentence(
       return `undid what an agent changed in ${what}`;
     }
     case "removed": {
-      return action.thing === "project" || action.thing === "workspace"
-        ? `deleted ${what}`
-        : `removed ${what}`;
+      switch (action.thing) {
+        case "project":
+        case "workspace": {
+          return `deleted ${what}`;
+        }
+        case "bookmark":
+        case "bookmarks":
+        case "extension": {
+          return `removed ${what}`;
+        }
+      }
     }
     case "forgotten": {
       return `forgot ${what}`;
     }
-    default: {
+    case "added":
+    case "archived":
+    case "created":
+    case "opened":
+    case "put back":
+    case "restored":
+    case "turned off":
+    case "turned on":
+    case "unarchived": {
       return `${action.did} ${what}`;
     }
   }

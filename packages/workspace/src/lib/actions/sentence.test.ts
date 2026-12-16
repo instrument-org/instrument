@@ -5,34 +5,64 @@ import { actionSentence } from "./sentence";
 
 type Change = Extract<ActionInput, { kind: "change" }>;
 
-const change = (
-  did: Change["did"],
-  thing: Change["thing"],
-  name: string,
-  more: Pick<Change, "from" | "to"> = {},
-): Change => ({ did, kind: "change", name, thing, ...more });
+const chat = {
+  id: "c1",
+  kind: "change",
+  name: "Roof quotes",
+  thing: "chat",
+} as const;
 
 /** A change of each wording the app records, by what was changed. */
 const CHANGES: Change[] = [
-  change("archived", "chat", "Roof quotes"),
-  change("renamed", "chat", "Roof quotes", { from: "New chat" }),
-  change("moved", "chat", "Roof quotes", { to: "House" }),
-  change("moved", "chat", "Roof quotes"),
-  change("model changed", "chat", "Roof quotes", { to: "GPT-6 via ChatGPT" }),
-  change("trashed", "chat", "Roof quotes"),
-  change("undone", "chat", "Roof quotes"),
-  change("removed", "project", "House"),
-  change("forgotten", "memory", "Prefers metric units"),
-  change("turned off", "extension", "Dark Reader"),
-  change("removed", "extension", "Dark Reader"),
-  change("moved", "workspace", "Home", { to: "/Users/mac-user/Instrument" }),
-  change("cleared", "browsing data", "Cookies and site data", {
+  { ...chat, did: "archived" },
+  { ...chat, did: "renamed", from: "New chat" },
+  { ...chat, did: "moved", to: "House" },
+  { ...chat, did: "moved" },
+  { ...chat, did: "model changed", to: "GPT-6 via ChatGPT" },
+  { ...chat, did: "trashed" },
+  { did: "undone", kind: "change", name: "Roof quotes", thing: "chat" },
+  { did: "removed", kind: "change", name: "House", thing: "project" },
+  {
+    did: "forgotten",
+    kind: "change",
+    name: "Prefers metric units",
+    thing: "memory",
+  },
+  {
+    did: "turned off",
+    kind: "change",
+    name: "Dark Reader",
+    thing: "extension",
+  },
+  { did: "removed", kind: "change", name: "Dark Reader", thing: "extension" },
+  {
+    did: "moved",
+    kind: "change",
+    name: "Home",
+    thing: "workspace",
+    to: "/Users/mac-user/Instrument",
+  },
+  {
+    did: "cleared",
+    kind: "change",
+    name: "Cookies and site data",
+    thing: "browsing data",
     to: "example.com",
-  }),
-  change("cleared", "browsing data", "Browsing history"),
-  change("removed", "folder", "/Users/mac-user/Desktop/untitled folder"),
-  change("undone", "bookmarks", "3 bookmarks"),
-  change("added", "bookmark", "Harbor timetable"),
+  },
+  {
+    did: "cleared",
+    kind: "change",
+    name: "Browsing history",
+    thing: "browsing data",
+  },
+  {
+    did: "removed",
+    kind: "change",
+    name: "/Users/mac-user/Desktop/untitled folder",
+    thing: "folder",
+  },
+  { did: "undone", kind: "change", name: "3 bookmarks", thing: "bookmarks" },
+  { did: "added", kind: "change", name: "Harbor timetable", thing: "bookmark" },
 ];
 
 describe("actionSentence", () => {

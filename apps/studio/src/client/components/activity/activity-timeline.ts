@@ -457,27 +457,40 @@ function changeContext(
 ): string {
   const thing = THING_WORDS[action.thing];
   if (action.thing === "folder") {
-    if (action.did === "loaded") {
-      return "Skills folder loaded";
-    }
-    if (action.to !== undefined) {
-      return `Folder added to ${action.to}`;
-    }
-    if (action.from !== undefined) {
-      return `Folder removed from ${action.from}`;
+    switch (action.did) {
+      case "loaded": {
+        return "Skills folder loaded";
+      }
+      case "added": {
+        return `Folder added to ${action.to}`;
+      }
+      case "removed": {
+        return action.from === undefined
+          ? "Folder removed"
+          : `Folder removed from ${action.from}`;
+      }
     }
   }
+  // Each verb is listed, and each thing where the verb reads differently by
+  // it, so a new one does not compile until it is worded here.
   switch (action.did) {
     case "trashed": {
       return `${thing} moved to the ${words.trash}`;
     }
     case "moved": {
-      return action.to === undefined
-        ? `${thing} taken out of its project`
-        : `${thing} moved to ${action.to}`;
+      switch (action.thing) {
+        case "chat": {
+          return action.to === undefined
+            ? `${thing} taken out of its project`
+            : `${thing} moved to ${action.to}`;
+        }
+        case "workspace": {
+          return `${thing} moved to ${action.to}`;
+        }
+      }
     }
     case "model changed": {
-      return `${thing} model changed to ${action.to ?? "another"}`;
+      return `${thing} model changed to ${action.to}`;
     }
     case "renamed": {
       return action.from === undefined
@@ -491,11 +504,28 @@ function changeContext(
       return `${thing} changes undone`;
     }
     case "removed": {
-      return action.thing === "project" || action.thing === "workspace"
-        ? `${thing} deleted`
-        : `${thing} removed`;
+      switch (action.thing) {
+        case "project":
+        case "workspace": {
+          return `${thing} deleted`;
+        }
+        case "bookmark":
+        case "bookmarks":
+        case "extension": {
+          return `${thing} removed`;
+        }
+      }
     }
-    default: {
+    case "added":
+    case "archived":
+    case "created":
+    case "forgotten":
+    case "opened":
+    case "put back":
+    case "restored":
+    case "turned off":
+    case "turned on":
+    case "unarchived": {
       return `${thing} ${action.did}`;
     }
   }
@@ -610,7 +640,10 @@ function actionHaystack(action: ListedAction, words: Words): string[] {
       break;
     }
     case "change": {
-      found.push(action.from ?? "", action.to ?? "");
+      found.push(
+        "from" in action ? (action.from ?? "") : "",
+        "to" in action ? (action.to ?? "") : "",
+      );
       break;
     }
     default: {
@@ -766,7 +799,7 @@ export function placeOf(action: ListedAction): OpenTarget | undefined {
           kind: "screen",
         };
       }
-      const id = ChatIdSchema.safeParse(action.id);
+      const id = ChatIdSchema.safeParse("id" in action ? action.id : undefined);
       return id.success
         ? { href: chatHref(id.data), kind: "screen" }
         : undefined;

@@ -282,7 +282,13 @@ const ListedAtSchema = z
   .object({ epoch: z.string(), rev: z.number() })
   .nullable();
 
-type ChatChange = Extract<ActionInput, { kind: "change" }>;
+/** What was done to one chat, and what it was renamed from or moved or changed to. */
+type ChatChange =
+  Extract<ActionInput, { id: string; thing: "chat" }> extends infer Change
+    ? Change extends unknown
+      ? Omit<Change, "id" | "kind" | "name" | "thing">
+      : never
+    : never;
 
 /**
  * Records a change the person made to a chat, under the title given; a chat
@@ -291,7 +297,7 @@ type ChatChange = Extract<ActionInput, { kind: "change" }>;
 function recordChatChange(
   chatId: ChatId,
   title: string | undefined,
-  change: Pick<ChatChange, "did" | "from" | "to">,
+  change: ChatChange,
 ) {
   if (title !== undefined) {
     recordAction({

@@ -35,7 +35,8 @@ function noteKindOf(action: Action): Row["kind"] | undefined {
     case "change": {
       // A folder added to a project or removed from one changed the project.
       return action.thing === "folder" &&
-        (action.to ?? action.from) !== undefined
+        (action.did === "added" ||
+          (action.did === "removed" && action.from !== undefined))
         ? "change-project"
         : CHANGE_NOTE_KINDS[action.thing];
     }

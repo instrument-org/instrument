@@ -1093,40 +1093,117 @@ export function redactedAction(action: Action): Action {
  * model are no one's own words and stay.
  */
 function redactedChange(action: Extract<Action, { kind: "change" }>): Action {
+  // Each thing and what was done to it is listed, with no default, so a new
+  // one does not compile until it is said here which of its words are the
+  // person's.
   switch (action.thing) {
     case "chat": {
-      const { from: _from, ...rest } = action;
-      return {
-        ...rest,
-        ...(action.id === undefined ? {} : { id: "" }),
-        name: "a chat",
-        ...(action.to === undefined || action.did !== "moved"
-          ? {}
-          : { to: "a project" }),
-      };
+      switch (action.did) {
+        case "undone": {
+          return { ...action, name: "a chat" };
+        }
+        case "renamed": {
+          const { from: _from, ...rest } = action;
+          return { ...rest, id: "", name: "a chat" };
+        }
+        case "moved": {
+          return {
+            ...action,
+            id: "",
+            name: "a chat",
+            ...(action.to === undefined ? {} : { to: "a project" }),
+          };
+        }
+        case "archived":
+        case "model changed":
+        case "put back":
+        case "trashed":
+        case "unarchived": {
+          return { ...action, id: "", name: "a chat" };
+        }
+      }
     }
-    case "bookmark":
-    case "project":
-    case "memory":
-    case "workspace":
+    case "bookmark": {
+      switch (action.did) {
+        case "added":
+        case "removed": {
+          return { ...action, name: "a bookmark" };
+        }
+      }
+    }
+    case "memory": {
+      switch (action.did) {
+        case "forgotten":
+        case "put back":
+        case "undone": {
+          return { ...action, name: "a memory" };
+        }
+      }
+    }
+    case "project": {
+      switch (action.did) {
+        case "renamed": {
+          const { from: _from, ...rest } = action;
+          return { ...rest, name: "a project" };
+        }
+        case "created":
+        case "removed":
+        case "restored":
+        case "undone": {
+          return { ...action, name: "a project" };
+        }
+      }
+    }
+    case "workspace": {
+      switch (action.did) {
+        case "moved": {
+          return { ...action, name: "a workspace", to: "a folder" };
+        }
+        case "created":
+        case "opened":
+        case "removed": {
+          return { ...action, name: "a workspace" };
+        }
+      }
+    }
     case "folder": {
-      const { from, to, ...rest } = action;
-      const isFolder = action.thing === "folder";
-      return {
-        ...rest,
-        name: `a ${action.thing}`,
-        ...(from === undefined || !isFolder ? {} : { from: "a project" }),
-        ...(to === undefined
-          ? {}
-          : { to: isFolder ? "a project" : "a folder" }),
-      };
+      switch (action.did) {
+        case "added": {
+          return { ...action, name: "a folder", to: "a project" };
+        }
+        case "removed": {
+          return {
+            ...action,
+            name: "a folder",
+            ...(action.from === undefined ? {} : { from: "a project" }),
+          };
+        }
+        case "loaded": {
+          return { ...action, name: "a folder" };
+        }
+      }
     }
-    // Listed, with no default, so a new thing does not compile until it is
-    // said here whether its name is the person's.
-    case "bookmarks":
-    case "browsing data":
+    case "bookmarks": {
+      switch (action.did) {
+        case "added":
+        case "removed":
+        case "undone": {
+          return action;
+        }
+      }
+    }
+    case "browsing data": {
+      return action satisfies { did: "cleared" };
+    }
     case "extension": {
-      return action;
+      switch (action.did) {
+        case "added":
+        case "removed":
+        case "turned off":
+        case "turned on": {
+          return action;
+        }
+      }
     }
   }
 }

@@ -528,41 +528,82 @@ describe("actionText", () => {
   // Kept as a snapshot so review shows a change to the exact words a row
   // of History says for a change.
   it("says what was done with each of the app's own things", () => {
-    const change = (
-      did: Extract<PersonAction, { kind: "change" }>["did"],
-      thing: Extract<PersonAction, { kind: "change" }>["thing"],
-      name: string,
-      more: { from?: string; to?: string } = {},
-    ): PersonAction => ({
+    const chat = {
       at: time,
-      did,
+      id: "c1",
       kind: "change",
-      name,
-      thing,
-      ...more,
-    });
+      name: "Roof quotes",
+      thing: "chat",
+    } as const;
+    const changes: PersonAction[] = [
+      { ...chat, did: "archived" },
+      { ...chat, did: "renamed", from: "New chat" },
+      { ...chat, did: "renamed" },
+      { ...chat, did: "moved", to: "House" },
+      { ...chat, did: "moved" },
+      { ...chat, did: "model changed", to: "GPT-6 via ChatGPT" },
+      { ...chat, did: "trashed" },
+      {
+        at: time,
+        did: "undone",
+        kind: "change",
+        name: "Roof quotes",
+        thing: "chat",
+      },
+      {
+        at: time,
+        did: "removed",
+        kind: "change",
+        name: "House",
+        thing: "project",
+      },
+      {
+        at: time,
+        did: "removed",
+        kind: "change",
+        name: "Dark Reader",
+        thing: "extension",
+      },
+      {
+        at: time,
+        did: "moved",
+        kind: "change",
+        name: "Home",
+        thing: "workspace",
+        to: "/Users/sam/Instrument",
+      },
+      {
+        at: time,
+        did: "cleared",
+        kind: "change",
+        name: "Cookies and site data",
+        thing: "browsing data",
+        to: "example.com",
+      },
+      {
+        at: time,
+        did: "cleared",
+        kind: "change",
+        name: "Browsing history",
+        thing: "browsing data",
+      },
+      {
+        at: time,
+        did: "removed",
+        kind: "change",
+        name: "/Users/sam/Desktop/untitled folder",
+        thing: "folder",
+      },
+      {
+        at: time,
+        did: "added",
+        kind: "change",
+        name: "Harbor timetable",
+        thing: "bookmark",
+      },
+    ];
     expect(
-      [
-        change("archived", "chat", "Roof quotes"),
-        change("renamed", "chat", "Roof quotes", { from: "New chat" }),
-        change("renamed", "chat", "Roof quotes"),
-        change("moved", "chat", "Roof quotes", { to: "House" }),
-        change("moved", "chat", "Roof quotes"),
-        change("model changed", "chat", "Roof quotes", {
-          to: "GPT-6 via ChatGPT",
-        }),
-        change("trashed", "chat", "Roof quotes"),
-        change("undone", "chat", "Roof quotes"),
-        change("removed", "project", "House"),
-        change("removed", "extension", "Dark Reader"),
-        change("moved", "workspace", "Home", { to: "/Users/sam/Instrument" }),
-        change("cleared", "browsing data", "Cookies and site data", {
-          to: "example.com",
-        }),
-        change("cleared", "browsing data", "Browsing history"),
-        change("removed", "folder", "/Users/sam/Desktop/untitled folder"),
-        change("added", "bookmark", "Harbor timetable"),
-      ].map((each) => {
+      changes.map((each) => {
         const { context, title } = actionText(each, { trash: "Trash" });
         return `${title} | ${context}`;
       }),

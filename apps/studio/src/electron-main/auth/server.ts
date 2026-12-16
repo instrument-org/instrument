@@ -181,10 +181,6 @@ export function createAuthCallbackApp() {
   get(AUTH_CALLBACK_PATHS.instrument, async (c) => {
     const finished = receiveInstrumentCallback(new URL(c.req.url).searchParams);
     if (!finished) {
-      captureServerException(
-        new Error("Sign-in callback received with invalid state"),
-        { area: "auth" },
-      );
       focusAppWindow();
       return c.html(renderAuthPage({ kind: "expired" }), 400);
     }

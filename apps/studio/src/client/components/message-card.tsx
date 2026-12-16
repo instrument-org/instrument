@@ -982,7 +982,7 @@ function InlineField({
     <textarea
       aria-label={label}
       className={cn(
-        "field-sizing-content -mx-1 -my-0.5 min-w-0 resize-none rounded bg-foreground/[0.04] px-1 py-0.5 outline-none focus:bg-brand-500/8 focus:ring-1 focus:ring-brand-500/30",
+        "-mx-1 -my-0.5 field-sizing-content min-w-0 resize-none rounded bg-foreground/[0.04] px-1 py-0.5 outline-none focus:bg-brand-500/8 focus:ring-1 focus:ring-brand-500/30",
         block ? "block w-[calc(100%+0.5rem)]" : "flex-1",
         className,
       )}

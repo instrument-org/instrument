@@ -80,7 +80,7 @@ overrides:
 patchedDependencies:
   '@extend-ai/react-docx@0.15.0': e7a6a5a08d4a4e777d68fa74bd5f232beb75c8aa3e10a0acf1c51abcf4c9d04d
   '@milkdown/plugin-block@7.22.3': b9318632951eb16125b92ecbd278cb0ec78cb55b6d3470261e4d68edb9b61a4c
-  '@openrouter/ai-sdk-provider@3.1.0': 52449520559b6940d9c04e41eb241f288f289c1b79364212465afb5b9138ed2e
+  '@openrouter/ai-sdk-provider@3.1.0': 77b20f8d66122bc047bb8fcfbc842cb8fc154048b98d182417217f3b1e3ff60c
   conf@14.0.0: 56254a98f20461a96d6b30db95d31a459ca15443a73844e166da79dcb6392d02
   just-bash@3.6.4: c1b76c8db317ad90fb8d37834b53a1f114fba90e2a0cec42b39e0b3bfd463b9e
   sonner@2.0.7: 818c476ad2cc99c02030f98fa6a5bfe80737406b81613aeb90e545efb7e4ecdf
@@ -834,7 +834,7 @@ importers:
         version: 1.32.1(supports-color@10.1.0)(zod@4.6.7)
       '@openrouter/ai-sdk-provider':
         specifier: ^3.1.0
-        version: 3.1.0(patch_hash=52449520559b6940d9c04e41eb241f288f289c1b79364212465afb5b9138ed2e)(ai@7.0.179(zod@4.6.7))(zod@4.6.7)
+        version: 3.1.0(patch_hash=77b20f8d66122bc047bb8fcfbc842cb8fc154048b98d182417217f3b1e3ff60c)(ai@7.0.179(zod@4.6.7))(zod@4.6.7)
       '@types/ms':
         specifier: ^2.1.0
         version: 2.1.0
@@ -11692,7 +11692,7 @@ snapshots:
   '@open-draft/until@2.1.0':
     optional: true
 
-  '@openrouter/ai-sdk-provider@3.1.0(patch_hash=52449520559b6940d9c04e41eb241f288f289c1b79364212465afb5b9138ed2e)(ai@7.0.179(zod@4.6.7))(zod@4.6.7)':
+  '@openrouter/ai-sdk-provider@3.1.0(patch_hash=77b20f8d66122bc047bb8fcfbc842cb8fc154048b98d182417217f3b1e3ff60c)(ai@7.0.179(zod@4.6.7))(zod@4.6.7)':
     dependencies:
       ai: 7.0.179(zod@4.6.7)
       zod: 4.6.7

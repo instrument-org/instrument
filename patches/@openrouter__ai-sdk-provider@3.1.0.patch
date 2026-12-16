@@ -7,7 +7,7 @@ index 00ced03ce48e0a77fff23e5969cf3b92c4e107f7..a72cdb1e5b131d0f8b6d62e2a76a526a
      },
      cancel(reason) {
 -      reader.cancel(reason);
-+      return reader.cancel(reason);
++      return reader.cancel(reason).catch(() => {});
      }
    });
  }
@@ -20,7 +20,7 @@ index 5598f8d295ea0d3759d1b3ce31c4e651fa01b08e..13e1feb5ab6dfacb2d5fd59d8cc704b1
      },
      cancel(reason) {
 -      reader.cancel(reason);
-+      return reader.cancel(reason);
++      return reader.cancel(reason).catch(() => {});
      }
    });
  }

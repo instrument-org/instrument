@@ -58,7 +58,11 @@ const CONTEXT = {
   version: "3.2.0",
 };
 const read = (launches: string[]) => parseLaunches(launches.join("\n"));
-const decide = (launches: string[]) => recoveryReason(read(launches), CONTEXT);
+/** What a launch decides after these, its own first lines last in the log. */
+const decide = (launches: string[]) => {
+  const all = read([...launches, launch([])]);
+  return recoveryReason(all, { ...CONTEXT, launchId: all.at(-1)?.id });
+};
 
 beforeEach(() => {
   count = 0;
@@ -128,6 +132,18 @@ describe("recoveryReason", () => {
     expect(decide([died(), died(), up, another])).toBe("stopped-twice");
   });
 
+  it("opens the app after a restart that cut the window off, though its process id is in use again", () => {
+    const cutOff = launch(["stage open-recovery-window"], {
+      at: "2026-12-16T07:59:00.000Z",
+      pid: ALIVE,
+    });
+    expect(decide([cutOff])).toBeUndefined();
+  });
+
+  it("opens the app when this launch can't write the log, which would show the window on every launch", () => {
+    expect(recoveryReason(read([died(), died()]), CONTEXT)).toBeUndefined();
+  });
+
   it("leaves this launch's own lines out", () => {
     const launches = read([died(), died()]);
     expect(
@@ -190,9 +206,10 @@ describe("readPastLaunches", () => {
     );
     fs.writeFileSync(path.join(dir, "startup-stages.log"), `${died()}\n`);
 
-    expect(recoveryReason(readPastLaunches(dir), CONTEXT)).toBe(
+    expect(reasonAfterFailing(readPastLaunches(dir), CONTEXT)).toBe(
       "stopped-twice",
     );
+    expect(readPastLaunches(dir)).toHaveLength(3);
   });
 
   it("has none where there is no log, and skips a line cut short", () => {

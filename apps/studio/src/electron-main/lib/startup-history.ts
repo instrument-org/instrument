@@ -132,6 +132,11 @@ export function isRunning(pid: number) {
   }
 }
 
+/** When the computer last started, as a time. */
+function bootTime() {
+  return Date.now() - os.uptime() * 1000;
+}
+
 export type LaunchContext = {
   /** When the computer last started, as a time. */
   bootedAt?: number;
@@ -151,7 +156,7 @@ export type LaunchContext = {
 function failuresSinceLastStart(
   launches: readonly PastLaunch[],
   {
-    bootedAt = Date.now() - os.uptime() * 1000,
+    bootedAt = bootTime(),
     isAlive = isRunning,
     launchId,
     version,
@@ -183,10 +188,13 @@ function failuresSinceLastStart(
 /** Whether a launch is a recovery window still up in a process of its own. */
 function isRecoveryUp(
   launch: PastLaunch,
-  isAlive: (pid: number) => boolean = isRunning,
+  { bootedAt = bootTime(), isAlive = isRunning }: LaunchContext,
 ) {
   return (
     showedRecovery(launch) &&
+    // One from before the computer last started is gone, whatever has its
+    // process id since.
+    Date.parse(launch.startedAt) >= bootedAt &&
     !failed(launch) &&
     !launch.lines.some(({ text }) => text.startsWith(STARTUP_NOTES.exited)) &&
     isAlive(launch.pid)
@@ -204,12 +212,17 @@ export function recoveryReason(
   launches: readonly PastLaunch[],
   context: LaunchContext,
 ): RecoveryReason | undefined {
+  // A launch that can't write the log can't say it showed the window either,
+  // so the next would read the same failures and show it again, for good.
+  if (!launches.some(({ id }) => id === context.launchId)) {
+    return undefined;
+  }
   const [last, before] = failuresSinceLastStart(launches, context);
   if (!last) {
     return undefined;
   }
   if (showedRecovery(last)) {
-    return isRecoveryUp(last, context.isAlive) ? "stopped-twice" : undefined;
+    return isRecoveryUp(last, context) ? "stopped-twice" : undefined;
   }
   if (!before) {
     return undefined;

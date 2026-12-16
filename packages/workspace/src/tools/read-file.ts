@@ -493,13 +493,18 @@ const readFileCapability = defineCapability({
           let rawContent = processedLines.join("\n");
 
           if (Buffer.byteLength(rawContent, "utf8") > MAX_BYTES) {
-            let trimmed = [...processedLines];
-            while (
-              trimmed.length > 0 &&
-              Buffer.byteLength(trimmed.join("\n"), "utf8") > MAX_BYTES
-            ) {
-              trimmed = trimmed.slice(0, -1);
+            // The lines that fit, each measured once with the newline before
+            // it.
+            let bytes = 0;
+            let fits = 0;
+            for (const line of processedLines) {
+              bytes += Buffer.byteLength(line, "utf8") + (fits > 0 ? 1 : 0);
+              if (bytes > MAX_BYTES) {
+                break;
+              }
+              fits++;
             }
+            const trimmed = processedLines.slice(0, fits);
             selectedLines = trimmed;
             rawContent = trimmed.join("\n");
             hasMoreLines = true;

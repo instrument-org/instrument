@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { FFMPEG_PATH } from "../lib/ffmpeg";
 import { type RegionInput } from "../lib/image-preview";
@@ -217,6 +217,30 @@ describe("ReadFile", () => {
       content,
     );
     expect(content).toContain(`${"a".repeat(1999)}...`);
+  });
+
+  it("measures each line once when cutting a read to the byte cap", async () => {
+    // Re-measuring every remaining line once per line dropped took a second
+    // on this file (three with CJK text), on the thread that paints the
+    // window. Counted rather than timed: the characters measured stay a
+    // small multiple of the file's.
+    const text = `${"a".repeat(2000)}\n`.repeat(2000);
+    const filePath = await probe("byte-cap-probe.txt", text);
+    const byteLength = vi.spyOn(Buffer, "byteLength");
+    try {
+      const value = await readText({ filePath });
+      expect(value).toMatchObject({
+        displayedLines: 25,
+        truncatedByBytes: true,
+      });
+      const measured = byteLength.mock.calls.reduce(
+        (sum, [input]) => sum + (typeof input === "string" ? input.length : 0),
+        0,
+      );
+      expect(measured).toBeLessThan(3 * text.length);
+    } finally {
+      byteLength.mockRestore();
+    }
   });
 
   it("tells the model which media it can read", async () => {

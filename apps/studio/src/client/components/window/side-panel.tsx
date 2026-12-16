@@ -38,7 +38,12 @@ import {
 } from "@/client/components/ui/tooltip";
 import { useWindow } from "@/client/components/window/context";
 import { askedOfBookmark } from "@/client/components/window/open-ask";
-import { APPS_HREF, BROWSER_HREF, rowWidthAtom } from "@/client/atoms/window";
+import {
+  APPS_HREF,
+  BROWSER_HREF,
+  rowWidthAtom,
+  sidePanelLayoutWidthAtom,
+} from "@/client/atoms/window";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import {
   SIDE_PANEL_WIDTH_DEFAULT,
@@ -290,9 +295,9 @@ export function SidePanelRail({
 }) {
   const setSlot = useSetAtom(sidePanelSlotAtom);
   const rowWidth = useAtomValue(rowWidthAtom);
-  const panelWidth = useAtomValue(sidePanelWidthAtom);
-  // The row the group and the panel share, in CSS px.
-  const width = rowWidth + (isOpen ? panelWidth : 0);
+  const layoutWidth = useAtomValue(sidePanelLayoutWidthAtom);
+  // The row the group and the panel share, in CSS px, as measured together.
+  const width = rowWidth + layoutWidth;
   useExtensionSidePanelPages();
   return (
     <StudioSidebarRail

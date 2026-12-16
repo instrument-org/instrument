@@ -1,6 +1,10 @@
 import { writeKept } from "@/client/lib/kept-state";
 import { CARD_INSETS_KEY } from "@/shared/kept-state";
-import { rowWidthAtom, sidebarRoomAtom } from "@/client/atoms/window";
+import {
+  rowWidthAtom,
+  sidebarLayoutWidthAtom,
+  sidePanelLayoutWidthAtom,
+} from "@/client/atoms/window";
 import { useSetAtom } from "jotai";
 import { useEffect, useState } from "react";
 
@@ -8,7 +12,8 @@ export function useRowElement() {
   // The card the tabs are drawn in, measured in layout px (`rowWidthAtom`).
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null);
   const setRowWidth = useSetAtom(rowWidthAtom);
-  const setSidebarRoom = useSetAtom(sidebarRoomAtom);
+  const setSidebarLayoutWidth = useSetAtom(sidebarLayoutWidthAtom);
+  const setSidePanelLayoutWidth = useSetAtom(sidePanelLayoutWidthAtom);
   useEffect(() => {
     if (!rowElement) {
       return;
@@ -18,8 +23,15 @@ export function useRowElement() {
     let written = "";
     const measure = () => {
       setRowWidth(rowElement.offsetWidth);
-      // The card's column starts where the sidebar's room ends.
-      setSidebarRoom(rowElement.parentElement?.offsetLeft ?? 0);
+      // The card's column starts where the sidebar ends and ends where the
+      // side panel starts.
+      const column = rowElement.parentElement;
+      const frame = column?.parentElement;
+      const left = column && frame ? column.offsetLeft - frame.offsetLeft : 0;
+      setSidebarLayoutWidth(left);
+      setSidePanelLayoutWidth(
+        column && frame ? frame.offsetWidth - left - column.offsetWidth : 0,
+      );
       const box = rowElement.getBoundingClientRect();
       const kept = {
         left: Math.round(box.left),
@@ -36,6 +48,6 @@ export function useRowElement() {
     return () => {
       observer.disconnect();
     };
-  }, [rowElement, setRowWidth, setSidebarRoom]);
+  }, [rowElement, setRowWidth, setSidebarLayoutWidth, setSidePanelLayoutWidth]);
   return { rowElement, setRowElement };
 }

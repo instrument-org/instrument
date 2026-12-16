@@ -23,11 +23,14 @@ import { keptAtom } from "@/client/lib/kept-state";
 export const rowWidthAtom = atom(0);
 
 /**
- * The room the sidebar takes beside that card, in layout px, measured with
- * the card: the two add up to the width they share, whatever width the
- * sidebar is drawn at or sliding through.
+ * The width the sidebar takes in the layout beside that card, in layout px,
+ * measured with the card: the two add up to the width they share, whatever
+ * width the sidebar is drawn at or sliding through.
  */
-export const sidebarRoomAtom = atom(0);
+export const sidebarLayoutWidthAtom = atom(0);
+
+/** The width the side panel takes in the layout at the card's other edge, measured the same way. */
+export const sidePanelLayoutWidthAtom = atom(0);
 
 /** The files cut in this window, by host path: a paste of exactly these moves them. */
 export const filesCutAtom = atom<readonly string[]>([]);

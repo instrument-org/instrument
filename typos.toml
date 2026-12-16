@@ -38,6 +38,8 @@ sprin = "sprin"
 exclud = "exclud"
 # A preview build name cut at its length cap in a test.
 wel = "wel"
+# htmlparser2's text callback, which the converter copied from opencode implements.
+ontext = "ontext"
 # The `b a` branch in a sed one-liner, written `$!ba`.
 ba = "ba"
 # tasklist's output-format switch, `/FO CSV`.

@@ -3,7 +3,7 @@
 // Kept as a single file for now so we can easily merge changes from upstream.
 import { isUtf8 } from "node:buffer";
 
-import { createTwoFilesPatch } from "diff";
+import { createTwoFilesPatch, formatPatch } from "diff";
 import ms from "ms";
 import { err, ok } from "neverthrow";
 import { dedent } from "radashi";
@@ -915,6 +915,54 @@ function changedLines(before: string, after: string) {
   };
 }
 
+/**
+ * Most lines a diff of an edit may add and remove before it is drawn as
+ * one block. The diff's cost grows with the square of this, and it runs on
+ * the app's main thread: a 5,000-line rewrite took two seconds.
+ */
+const DIFF_MAX_EDIT_LENGTH = 1000;
+
+/**
+ * A patch showing the lines an edit changed as removed and then added in
+ * one hunk, for an edit too large to diff line by line.
+ */
+function changedSpanPatch(
+  fileName: string,
+  before: string,
+  after: string,
+  { end, oldEnd, start }: ReturnType<typeof changedLines>,
+): string {
+  const old = linesOf(before);
+  const now = linesOf(after);
+  const contextStart = Math.max(1, start - 4);
+  const leading = old.slice(contextStart - 1, start - 1);
+  const removed = old.slice(start - 1, oldEnd);
+  const added = now.slice(start - 1, end);
+  const trailing = old.slice(oldEnd, oldEnd + 4);
+  const oldLines = leading.length + removed.length + trailing.length;
+  const newLines = leading.length + added.length + trailing.length;
+  return formatPatch({
+    hunks: [
+      {
+        lines: [
+          ...leading.map((line) => ` ${line}`),
+          ...removed.map((line) => `-${line}`),
+          ...added.map((line) => `+${line}`),
+          ...trailing.map((line) => ` ${line}`),
+        ],
+        newLines,
+        newStart: newLines === 0 ? contextStart - 1 : contextStart,
+        oldLines,
+        oldStart: oldLines === 0 ? contextStart - 1 : contextStart,
+      },
+    ],
+    newFileName: fileName,
+    newHeader: undefined,
+    oldFileName: fileName,
+    oldHeader: undefined,
+  });
+}
+
 function lineWords(start: number, end: number): string {
   return start === end ? `line ${start}` : `lines ${start}-${end}`;
 }
@@ -1156,22 +1204,25 @@ const editFileCapability = defineCapability({
           return files.failure(error, target);
         }
 
+        const before = normalizeLineEndings(contentOld);
+        const after = normalizeLineEndings(contentNew);
+        const lines = changedLines(before, after);
         const diff = trimDiff(
           createTwoFilesPatch(
             fixedPath,
             fixedPath,
-            normalizeLineEndings(contentOld),
-            normalizeLineEndings(contentNew),
-          ),
+            before,
+            after,
+            undefined,
+            undefined,
+            { maxEditLength: DIFF_MAX_EDIT_LENGTH },
+          ) ?? changedSpanPatch(fixedPath, before, after, lines),
         );
 
         return ok({
           diff,
           filePath: fixedPath,
-          lines: changedLines(
-            normalizeLineEndings(contentOld),
-            normalizeLineEndings(contentNew),
-          ),
+          lines,
           modifiedAt,
           replacements,
         });

@@ -183,6 +183,29 @@ describe("EditFile", () => {
     `);
   });
 
+  // Diffing line by line costs the square of the lines changed, on the
+  // app's main thread, so a large edit shows as one removed and added block.
+  it("shows an edit that changes over a thousand lines as one block", async () => {
+    const content = Array.from({ length: 1200 }, (_, i) => `line ${i}`);
+    setupMockFs({ "big.txt": content.join("\n") + "\n" });
+
+    const result = await runTool(
+      TOOLS.EditFile,
+      makeExecuteArgs({
+        filePath: "./big.txt",
+        newString: content
+          .map((line, i) => (i === 600 ? line : `${line}!`))
+          .join("\n"),
+        oldString: content.join("\n"),
+      }),
+    );
+
+    const diff = result._unsafeUnwrap().diff ?? "";
+    expect(diff).toContain("@@ -1,1200 +1,1200 @@");
+    expect(diff).toContain("\n-line 600\n");
+    expect(diff).toContain("\n+line 600\n");
+  });
+
   it("reads a result stored before the counts were kept as it did then", () => {
     expect(
       TOOLS.EditFile.toModelOutput({

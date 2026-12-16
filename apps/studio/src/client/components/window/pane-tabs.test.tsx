@@ -238,7 +238,7 @@ describe("PaneTabs", () => {
     });
   });
 
-  it("shimmers a task's tab, name and mark, only while the task works", () => {
+  it("spins a task's tab mark and shimmers its name, only while the task works", () => {
     const working = StoreId.SessionSchema.parse(TASKS.working);
     const done = StoreId.SessionSchema.parse(TASKS.done);
     renderWithProviders(
@@ -263,12 +263,12 @@ describe("PaneTabs", () => {
     );
     const [atWork, finished] = screen.getAllByRole("tab");
 
-    expect(atWork?.querySelector(".brand-shiny-text")?.textContent).toContain(
+    expect(atWork?.querySelector(".shiny-text")?.textContent).toContain(
       "Compare plans",
     );
-    expect(atWork?.querySelector(".brand-shiny-icon")).not.toBeNull();
-    expect(finished?.querySelector(".brand-shiny-text")).toBeNull();
-    expect(finished?.querySelector(".brand-shiny-icon")).toBeNull();
+    expect(atWork?.querySelector("[data-chat-working]")).not.toBeNull();
+    expect(finished?.querySelector(".shiny-text")).toBeNull();
+    expect(finished?.querySelector("[data-chat-working]")).toBeNull();
   });
 
   // As a window's tab on the earlier strip wears its chat's state: the
@@ -370,8 +370,8 @@ function lookOf(
   drawn: HTMLElement,
 ): "plain" | "shimmer" | "unread" | "asking" | "asking, unread" | "both" {
   const isShimmering =
-    drawn.querySelector(".brand-shiny-text") !== null &&
-    drawn.querySelector(".brand-shiny-icon") !== null;
+    drawn.querySelector(".shiny-text") !== null &&
+    drawn.querySelector("[data-chat-working]") !== null;
   const dot =
     drawn.querySelector<HTMLElement>("[data-chat-mark]")?.dataset.chatMark;
   if (isShimmering) {

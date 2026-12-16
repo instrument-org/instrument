@@ -69,11 +69,11 @@ export interface StripTab {
   /** Drawn first and held there: not dragged, not closed. */
   isFixed?: boolean;
   /**
-   * A second drawing of a one-color icon, which takes the shimmer's color and
-   * its glint while the tab works or waits. Left out for a picture, which stays as it is.
+   * A second drawing of a one-color icon, which takes the amber glint while
+   * the tab waits on the person. Left out for a picture, which stays as it is.
    */
   glintIcon?: ReactNode;
-  /** An agent is at work in it: its name shimmers, and its icon with `glintIcon`. */
+  /** An agent is at work in it: its name shimmers gray. A chat's icon is the spinner by then (`ChatMarkIcon`). */
   isWorking?: boolean;
   /** A chat waits on the person in it: its icon glints amber with `glintIcon`, and its name stays still. */
   isWaiting?: boolean;
@@ -1059,19 +1059,14 @@ function Tab({
   };
 
   const hasIcon = tab.icon !== null && tab.icon !== undefined;
-  const glints =
-    (tab.isWorking === true || tab.isWaiting === true) &&
-    tab.glintIcon !== undefined;
+  const glints = tab.isWaiting === true && tab.glintIcon !== undefined;
   const contents = (
     <>
       {hasIcon && (
         <span
           className={cn(
             "relative flex size-4 shrink-0 items-center justify-center",
-            glints &&
-              (tab.isWaiting === true
-                ? "waiting-shiny-icon"
-                : "brand-shiny-icon"),
+            glints && "waiting-shiny-icon",
           )}
         >
           {tab.icon}
@@ -1099,7 +1094,7 @@ function Tab({
         <span
           className={cn(
             "min-w-0 whitespace-nowrap",
-            tab.isWorking && "brand-shiny-text",
+            tab.isWorking && "shiny-text",
           )}
         >
           {tab.title}
@@ -1121,7 +1116,7 @@ function Tab({
                   (isSelected
                     ? "title-fade-under-close"
                     : "group-hover/pane-tab:title-fade-under-close")),
-            tab.isWorking && "brand-shiny-text",
+            tab.isWorking && "shiny-text",
           )}
         >
           {tab.title}

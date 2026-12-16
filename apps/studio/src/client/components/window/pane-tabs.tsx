@@ -238,6 +238,14 @@ export function PaneTabs({
     // A page a chat waits on the person in wears the asking bubble in place
     // of its favicon, as the page's banner does.
     const isWaiting = waiting.has(tab.id);
+    // A chat or a task at work shows the spinner in its mark's place and
+    // shimmers its tab's name, as a page its agent is using does, the tab up
+    // included. A chat with a question waiting is not at work: its bubble
+    // asks instead.
+    const task = taskOf(tab);
+    const isScreenWorking =
+      listed?.status === "working" ||
+      (task !== undefined && tasks.get(task.task)?.working === true);
     const target =
       (tab.kind === "page" && parseBrowserTargetId(visitIdOf(tab))) ||
       undefined;
@@ -270,6 +278,7 @@ export function PaneTabs({
           isUnread={
             chat !== undefined && tab.id !== chosenId && listed?.unread === true
           }
+          isWorking={isScreenWorking}
           icon={
             chatStateIcon(listed, "size-3.5 shrink-0") ?? (
               <ScreenMark
@@ -285,13 +294,6 @@ export function PaneTabs({
         />
       );
     }
-    // A chat or a task at work shimmers its tab's name, as a page its agent
-    // is using does, and its mark with it, the tab up included. A chat with
-    // a question waiting is not at work: its bubble asks instead.
-    const task = taskOf(tab);
-    const isScreenWorking =
-      listed?.status === "working" ||
-      (task !== undefined && tasks.get(task.task)?.working === true);
     const chord = chords?.get(tab.id);
     return {
       ...(chord === undefined ? {} : { chord }),
@@ -303,20 +305,6 @@ export function PaneTabs({
                 onDone={() => {
                   setRenaming(undefined);
                 }}
-              />
-            ),
-          }
-        : {}),
-      ...(isScreenWorking && tab.kind !== "page"
-        ? {
-            glintIcon: (
-              <ScreenMark
-                appsBySlug={appsBySlug}
-                chatId={
-                  tab.group === undefined ? undefined : chatUpIn(tab.group)
-                }
-                chatTitles={chatTitles}
-                href={tab.href}
               />
             ),
           }

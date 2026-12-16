@@ -2873,23 +2873,11 @@ code[data-stream-frame=""] {
     animation: border-sweep 3s steps(45) infinite;
   }
 
-  /* The shimmer for a one-color icon (`IconGlint`): the icon takes the base
-   * green of a shimmering name, and a second drawing of it in the glint's color
-   * lies over it. Only that drawing's `opacity` animates, so the GPU fades it and
-   * the icon is never repainted for it. */
-  .brand-shiny-icon {
-    --shimmer-base: #17604a;
-    --shimmer-glint: #55e8bb;
-    color: var(--shimmer-base);
-  }
-
-  .dark .brand-shiny-icon {
-    --shimmer-base: #2e9e79;
-  }
-
-  /* The amber sibling, for the icon of a page waiting on the person: off the
-   * warning ramp the page's waiting glow is drawn in, a dark base under a
-   * bright glint as the green has. */
+  /* The glint for the one-color icon of a page waiting on the person
+   * (`IconGlint`), off the warning ramp the page's waiting glow is drawn in:
+   * the icon takes a dark base, and a second drawing of it in a bright glint
+   * lies over it. Only that drawing's `opacity` animates, so the GPU fades it
+   * and the icon is never repainted for it. */
   .waiting-shiny-icon {
     --shimmer-base: var(--warning-700);
     --shimmer-glint: var(--warning-300);

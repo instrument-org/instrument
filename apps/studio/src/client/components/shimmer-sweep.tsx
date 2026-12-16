@@ -29,7 +29,7 @@ export function BorderSweep({ className }: { className?: string }) {
 
 /**
  * The glint for a one-color icon, placed after the icon in a positioned
- * `brand-shiny-icon` box of its size: a second drawing of the icon in the
+ * `waiting-shiny-icon` box of its size: a second drawing of the icon in the
  * glint's color, faded in and out as the glint of a name beside it sets off.
  */
 export function IconGlint({ children }: { children: ReactNode }) {

@@ -55,7 +55,13 @@ export async function snapshotSetup(
         if (!entry.isDirectory() && !entry.isSymbolicLink()) {
           continue;
         }
-        const files = await filesUnder(path.join(dir, entry.name));
+        // Only the marker's contents count: the catalog reads it, so it is
+        // on disk whenever a session's skills are first stamped, while a
+        // skill's other files can sit in the cloud until something reads
+        // them down, which would change the stamp of a skill nobody edited.
+        const files = await filesUnder(path.join(dir, entry.name), {
+          hashed: (file) => file === marker,
+        });
         add({
           fingerprint: fingerprintOf(files),
           kind: "skill",

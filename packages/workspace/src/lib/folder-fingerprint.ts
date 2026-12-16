@@ -49,10 +49,19 @@ const SKIPPED = new Set([...SKILL_ARTIFACT_IGNORE, ".git"]);
  * below it, so a capped folder still counts its top level, where a skill's
  * `SKILL.md` or a project's `AGENTS.md` is. `depth` stops it that many folders
  * down (0 for the folder's own files).
+ *
+ * `hashed` picks the files whose contents count; the rest go by size and
+ * time alone. A file kept in the cloud goes by size and time until something
+ * reads it down, and is hashed after, so its stamp moves with no change to
+ * it: a caller that compares stamps taken across that keeps the files
+ * nothing else reads down out of `hashed`.
  */
 export async function filesUnder(
   dir: string,
-  { depth = Number.POSITIVE_INFINITY }: { depth?: number } = {},
+  {
+    depth = Number.POSITIVE_INFINITY,
+    hashed = () => true,
+  }: { depth?: number; hashed?: (path: string) => boolean } = {},
 ): Promise<FileStamp[]> {
   const files: FileStamp[] = [];
   const queue: { level: number; relative: string }[] = [
@@ -66,7 +75,7 @@ export async function filesUnder(
     const stamped = await Promise.all(
       ownFiles.slice(0, room).map(async (entry) => {
         const child = relative ? `${relative}/${entry.name}` : entry.name;
-        const content = await contentOf(path.join(dir, child));
+        const content = await contentOf(path.join(dir, child), hashed(child));
         return content === undefined ? undefined : { content, path: child };
       }),
     );
@@ -113,12 +122,15 @@ const CONTENT_CACHE = new Map<
 >();
 const CACHE_LIMIT = 20_000;
 
-async function contentOf(file: string): Promise<string | undefined> {
+async function contentOf(
+  file: string,
+  hashed: boolean,
+): Promise<string | undefined> {
   const stats = await fs.lstat(file).catch(() => undefined);
   if (!stats) {
     return undefined;
   }
-  if (!stats.isFile() || stats.size > LARGEST_READ) {
+  if (!hashed || !stats.isFile() || stats.size > LARGEST_READ) {
     return `${stats.size}:${stats.mtimeMs}`;
   }
   const cached = CONTENT_CACHE.get(file);

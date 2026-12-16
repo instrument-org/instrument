@@ -1,6 +1,9 @@
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import { useChatNote } from "@/client/components/billing/chat-note";
-import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
+import {
+  noteHttpsByDefault,
+  noteTypedPage,
+} from "@/client/hooks/use-browser-history";
 import { AnimatedOutlineBrandIconGlyph } from "@/client/components/brand-icon";
 import { APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
@@ -674,6 +677,8 @@ export function NewChatView({
     }
     takeBackWords();
     if (target.kind === "page") {
+      // Opened from the box, as from the address field, so it completes.
+      noteTypedPage(target.url);
       groupTab?.showPage(target.url);
     } else {
       windowTabs.visitHref(tabId, hrefOfTarget(target));
@@ -716,7 +721,9 @@ export function NewChatView({
   const searchWeb = () => {
     if (searchWords !== undefined) {
       takeBackWords();
-      groupTab?.showPage(webSearchUrl(searchWords));
+      const url = webSearchUrl(searchWords);
+      noteTypedPage(url);
+      groupTab?.showPage(url);
     }
   };
   /** What a row under the box does, as Return does it while the row is lit. */

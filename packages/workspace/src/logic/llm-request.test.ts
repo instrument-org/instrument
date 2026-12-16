@@ -729,6 +729,47 @@ describe("llmRequestLogic", () => {
       });
     });
 
+    // A "don't retry" header arrives before the body, so on a 200 it predates
+    // a stream that drops later and would end the turn with no retry.
+    it.each([
+      [200, {}],
+      [429, { retryAfterMs: 1000, shouldRetry: false }],
+    ])(
+      "reads retry headers only from a failed response (status %i)",
+      async (statusCode, expected) => {
+        const { messages } = await createAndRunTestMachine({
+          beforeStream: () => {
+            throw new APICallError({
+              cause: Object.assign(new Error("read ECONNRESET"), {
+                code: "ECONNRESET",
+              }),
+              isRetryable: true,
+              message: "Failed to process successful response",
+              requestBodyValues: {},
+              responseHeaders: {
+                "retry-after": "1",
+                "x-should-retry": "false",
+              },
+              statusCode,
+              url: "https://api.anthropic.com/v1/messages",
+            });
+          },
+          chunks: [],
+        });
+        const error = replyEnd(messages)?.error;
+        expect(
+          error?.kind === "api-call" && {
+            retryAfterMs: error.retryAfterMs,
+            shouldRetry: error.shouldRetry,
+          },
+        ).toEqual({
+          retryAfterMs: undefined,
+          shouldRetry: undefined,
+          ...expected,
+        });
+      },
+    );
+
     it("does not report a provider's refusal", async () => {
       const testMachine = await createTestMachine({
         beforeStream: () => {

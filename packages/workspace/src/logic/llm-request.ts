@@ -1204,7 +1204,12 @@ export const llmRequestLogic = fromPromise<
           message: error.message,
           name: error.name,
           responseBody: error.responseBody,
-          ...readRetryHeaders(error.responseHeaders),
+          // Only a response that itself failed speaks to retrying: a 200's
+          // headers were sent before a stream that dropped later, and say
+          // nothing about the drop.
+          ...(error.statusCode !== undefined &&
+            error.statusCode >= 400 &&
+            readRetryHeaders(error.responseHeaders)),
           statusCode: error.statusCode,
           url: error.url,
         };

@@ -271,11 +271,18 @@ export function screenIdentity(
         title: SCREENS.help.title,
       };
     }
-    // A Labs page: the field shows its address, as a debug page's does.
+    // A chat's Context page (Labs), under the chat it reads.
     case "context": {
+      const chatTitle = chatTitles?.get(screen.chat);
       return {
         icon: <ChartDonutIcon className="size-3.5" />,
-        location: { address: href, kind: "debug" },
+        location: {
+          chat: {
+            id: screen.chat,
+            title: chatTitle === undefined ? "Chat" : stripMarkdown(chatTitle),
+          },
+          kind: "context",
+        },
         title: "Context",
       };
     }

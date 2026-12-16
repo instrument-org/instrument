@@ -19,6 +19,8 @@ import {
   EVERY_MESSAGE_PARTS,
   limitLine,
   nextLine,
+  nextModelLine,
+  percentOf,
   rolloverLine,
 } from "./session-context-breakdown";
 import { Button } from "./ui/button";
@@ -90,7 +92,7 @@ export function ContextPage(input: Input) {
                 ratio >= 0.9 && "text-destructive",
               )}
             >
-              {Math.round(ratio * 100)}%
+              {percentOf(ratio)}
             </span>
           )}
         </div>
@@ -113,6 +115,7 @@ export function ContextPage(input: Input) {
           {limit
             ? limitLine(limit, data.modelName)
             : "This provider doesn’t share model limits."}
+          {data.nextModel && ` ${nextModelLine(data.nextModel)}`}
         </p>
 
         {data.replies.length > 0 && (
@@ -290,6 +293,7 @@ function ByPart({
                       input={input}
                       key={result.callId}
                       result={result}
+                      turnLabel={turnLabelOf(breakdown.turns[result.turn])}
                     />
                   ))}
                 </div>
@@ -305,9 +309,8 @@ function ByPart({
                   <Opens
                     head={
                       <ItemHead
-                        label={turn.label ?? turn.note ?? "Started by the app"}
+                        label={turnLabelOf(turn)}
                         muted={turn.label === undefined}
-                        note={`Turn ${index + 1}`}
                         tokens={turn.tokens}
                       />
                     }
@@ -359,9 +362,8 @@ function ByReply({
           <Opens
             head={
               <ItemHead
-                label={turn.label ?? turn.note ?? "Started by the app"}
+                label={turnLabelOf(turn)}
                 muted={turn.label === undefined}
-                note={`Turn ${index + 1}`}
                 tokens={added}
               />
             }
@@ -405,11 +407,14 @@ function ToolResultRow({
   input,
   result,
   showTool = false,
+  turnLabel,
 }: {
   input: Input;
   result: ContextBreakdown["toolResults"][number];
   /** Whether to name the tool after what it was about. */
   showTool?: boolean;
+  /** The words of the turn it came in, when the row is not under that turn. */
+  turnLabel?: string | undefined;
 }) {
   return (
     <Opens
@@ -418,9 +423,11 @@ function ToolResultRow({
           color={showTool ? CONTEXT_PARTS.toolResults.color : undefined}
           label={result.about ?? result.toolName}
           note={
-            showTool && result.about !== undefined
-              ? result.toolName
-              : `Turn ${result.turn + 1}`
+            showTool
+              ? result.about === undefined
+                ? undefined
+                : result.toolName
+              : turnLabel
           }
           tokens={result.tokens}
         />
@@ -432,6 +439,13 @@ function ToolResultRow({
       />
     </Opens>
   );
+}
+
+/** What a person knows a turn by: their first line, or the note the app started it with. */
+function turnLabelOf(
+  turn: ContextBreakdown["turns"][number] | undefined,
+): string {
+  return turn?.label ?? turn?.note ?? "Started by the app";
 }
 
 /** How many of a part's pieces there are, for its heading. */

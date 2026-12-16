@@ -120,4 +120,32 @@ describe("SessionContextBreakdown", () => {
     expect(screen.queryByText("Free")).toBeNull();
     expect(screen.getByText("30K")).toBeDefined();
   });
+
+  it("never reads past the limit, and names a next model with another limit", async () => {
+    renderWithProviders(
+      <SessionContextBreakdown
+        counted={{
+          inputTokens: 120_000,
+          limit: { reason: "replyReserve", tokens: 100_000 },
+          modelName: "Claude Sonnet 5.5",
+          nextModel: {
+            limit: { reason: "priceStep", tokens: 85_000 },
+            name: "Auto",
+          },
+        }}
+        id={ChatIdSchema.parse("breakdown")}
+        model={model}
+        onShowDetails={vi.fn()}
+        selectedSessionId={StoreId.newSessionId()}
+      />,
+    );
+
+    await screen.findByRole("button", { name: /Tool results/ });
+    expect(screen.getByText("100%")).toBeDefined();
+    expect(
+      screen.getByText(
+        "Your next message goes to Auto, which makes room at 85K.",
+      ),
+    ).toBeDefined();
+  });
 });

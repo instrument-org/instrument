@@ -3,7 +3,7 @@ import { expandHomePath } from "@instrument-org/shared";
 /**
  * What a tab's address shows, as one thing of which there is only one: a file
  * by its path, a folder in Files by its path, a chat, a draft, a task, the
- * apps, one app, the release notes, the extensions, each built-in page
+ * apps, one app, a chat's Context page, the release notes, the extensions, each built-in page
  * (Settings at any of its parts, Memory, Skills, Chats, Activity), and the
  * debug pages at any of theirs. Two addresses with the
  * same identity show the same thing however each tab has walked since (its
@@ -85,6 +85,10 @@ export function tabIdentityOf(
     }
     case "tasks": {
       return second === undefined ? undefined : `task:${second}`;
+    }
+    // One Context page per chat, whichever session or model it reads.
+    case "context": {
+      return second === undefined ? undefined : `context:${second}`;
     }
     default: {
       return undefined;

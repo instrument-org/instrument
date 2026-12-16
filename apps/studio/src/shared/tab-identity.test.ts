@@ -33,6 +33,11 @@ describe("isSameTabIdentity", () => {
     ["a chat", "/chats/2026-10-01-roofer", "/chats/2026-10-01-roofer?x=1"],
     ["a draft", "/chats?draft=d1", "/chats/?draft=d1"],
     ["a task", "/tasks/s1?chat=c1", "/tasks/s1"],
+    [
+      "a chat's Context page, whatever session or model it reads",
+      "/context/c1?session=s1&model=a",
+      "/context/c1?session=s2",
+    ],
     ["the apps", "/apps", "/apps/"],
     ["an app", "/apps/github", "/apps/github/"],
     ["Help, whichever page is up", "/help", "/help/whats-new"],

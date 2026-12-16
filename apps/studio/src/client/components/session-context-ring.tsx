@@ -10,6 +10,7 @@ import { useContext, useState } from "react";
 
 import {
   NEARLY_FULL,
+  percentOf,
   SessionContextBreakdown,
 } from "./session-context-breakdown";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
@@ -127,7 +128,7 @@ export function SessionContextRing({
               <div className="flex items-baseline justify-between gap-6">
                 <span className="opacity-80">Usage:</span>
                 <span className="font-medium tabular-nums">
-                  {Math.round((tokens / limit) * 100)}%
+                  {percentOf(tokens / limit)}
                 </span>
               </div>
             )}

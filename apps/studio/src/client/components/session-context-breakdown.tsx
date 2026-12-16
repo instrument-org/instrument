@@ -3,7 +3,7 @@ import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { cn } from "@/client/lib/utils";
 import { type AIGatewayModel } from "@instrument-org/ai-gateway/client";
 import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
-import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/ArrowsOutSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns/format";
@@ -12,6 +12,7 @@ import { useState } from "react";
 
 import { runWindowCommand } from "./window/use-window-commands";
 import { Button } from "./ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 export type ContextBreakdown =
   RPCOutput["workspace"]["session"]["contextBreakdown"];
@@ -52,7 +53,10 @@ export const EVERY_MESSAGE_PARTS = new Set<ContextPartKind>([
 export const NEARLY_FULL = 0.9;
 
 /** What the session's count and limit read (`session.live.contextTokens`). */
-type Counted = Pick<ContextBreakdown, "inputTokens" | "limit" | "modelName">;
+type Counted = Pick<
+  ContextBreakdown,
+  "inputTokens" | "limit" | "modelName" | "nextModel"
+>;
 
 /**
  * What the chat's next request is made of, read while the popover is open:
@@ -94,21 +98,30 @@ export function SessionContextBreakdown({
     data?.next && nextLine(data.next),
     limit && limitLine(limit, modelName),
     limit === undefined && "This provider doesn’t share model limits.",
+    counted.nextModel && nextModelLine(counted.nextModel),
   ].filter((line) => typeof line === "string");
 
   return (
     <div className="flex flex-col text-sm">
-      <div className="flex items-center gap-2">
-        <span className="font-medium">Context</span>
-        <span className="flex-1 font-medium text-muted-foreground tabular-nums">
-          {ratio === undefined
-            ? formatNumber(tokens)
-            : `${Math.round(ratio * 100)}%`}
+      <div className="flex h-5 items-center gap-2">
+        <span className="flex-1 font-medium">Context</span>
+        <span className="font-medium tabular-nums">
+          {ratio === undefined ? formatNumber(tokens) : percentOf(ratio)}
         </span>
-        <Button className="-my-1" onClick={onShowDetails} size="xs">
-          Show details
-          <ArrowRightIcon />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              aria-label="Show details"
+              className="-my-1 -mr-1.5 size-7 text-muted-foreground hover:text-foreground"
+              onClick={onShowDetails}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <ArrowsOutSimpleIcon />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="top">Show details</TooltipContent>
+        </Tooltip>
       </div>
       <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
         {limit === undefined
@@ -328,6 +341,23 @@ export function limitLine(
       return `${fits}${at}, leaving space for the reply.`;
     }
   }
+}
+
+/**
+ * A share of the limit, at most 100%: past the limit the next message makes
+ * room first, so more than all of it is never what it sends.
+ */
+export function percentOf(ratio: number) {
+  return `${Math.round(Math.min(ratio, 1) * 100)}%`;
+}
+
+/** Where the next message goes when that is another model than the one measured. */
+export function nextModelLine(
+  next: NonNullable<ContextBreakdown["nextModel"]>,
+) {
+  return next.limit
+    ? `Your next message goes to ${next.name}, which makes room at ${formatNumber(next.limit.tokens)}.`
+    : `Your next message goes to ${next.name}.`;
 }
 
 /** What the next message does first, when it makes room. */

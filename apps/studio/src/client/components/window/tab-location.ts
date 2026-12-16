@@ -101,6 +101,8 @@ export type TabLocation =
       kind: "task";
       title: string;
     }
+  /** A chat's Context page (Labs), under the chat it reads. */
+  | { chat: { id: ChatId; title: string }; kind: "context" }
   | { icon?: string; kind: "app"; name: string; site?: string }
   /** The Apps page, at the part of it shown where one is (a category, what is ready to set up), by the name the field reads it by. */
   | { kind: "apps"; part?: string }
@@ -208,6 +210,17 @@ export function locationCrumbs(
     case "page": {
       return [];
     }
+    // The Context page is under the chat it reads, which the crumb goes
+    // back to.
+    case "context": {
+      return [
+        {
+          label: location.chat.title,
+          to: { href: chatHref(location.chat.id), kind: "screen" as const },
+        },
+        { label: "Context" },
+      ];
+    }
     // A task is under the chat it was started in, which the crumb goes
     // back to.
     case "task": {
@@ -268,6 +281,7 @@ export function locationChip(location: TabLocation): BuiltInApp | undefined {
     }
     case "chat":
     case "chats":
+    case "context":
     case "task": {
       return "chat";
     }

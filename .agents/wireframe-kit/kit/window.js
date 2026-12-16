@@ -31,11 +31,16 @@ const avatar = (name = "Sam Rivera", { size = "size-6", tint = "#5b8a72" } = {})
 const groupWorkLine = (line) =>
   `<span class="bg-[linear-gradient(105deg,var(--muted-foreground)_20%,var(--foreground)_45%,var(--muted-foreground)_70%)] bg-clip-text text-transparent">${line || "Working"}</span>`;
 
+/**
+ * A chat's mark in a group row (ChatMarkIcon): the green dot is for a reply unseen alone. A
+ * chat at work with no line to say so (`showWork`) glints its mark in the row's gray ink,
+ * drawn here as a still: the mark a step darker.
+ */
 const groupChatMark = (icon, { ask, unread, working }, { showWork, visible }) => {
-  const mark = ask ? `<span class="relative grid size-3.5 shrink-0 place-items-center" data-chat-asks><i class="ph ph-chat-circle text-[14px]"></i><span class="absolute text-[8px] leading-none font-bold">?</span></span>` : icon;
-  const dot = showWork && working && !ask ? "working" : unread && !visible ? "unread" : "";
-  return dot
-    ? `<span class="relative flex shrink-0"><span class="flex mask-[radial-gradient(circle_5.5px_at_100%_2px,transparent_5px,black)]">${mark}</span><span data-chat-mark="${dot}" class="absolute -top-0.5 -right-1 size-2 rounded-full bg-brand-500 ${dot === "working" ? "motion-safe:animate-pulse" : ""}"></span></span>`
+  const asked = ask ? `<span class="relative grid size-3.5 shrink-0 place-items-center" data-chat-asks><i class="ph ph-chat-circle text-[14px]"></i><span class="absolute text-[8px] leading-none font-bold">?</span></span>` : icon;
+  const mark = showWork && working && !ask ? `<span class="flex shrink-0 text-foreground" data-chat-working>${asked}</span>` : asked;
+  return unread && !visible
+    ? `<span class="relative flex shrink-0"><span class="flex mask-[radial-gradient(circle_5.5px_at_100%_2px,transparent_5px,black)]">${mark}</span><span data-chat-mark="unread" class="absolute -top-0.5 -right-1 size-2 rounded-full bg-brand-500"></span></span>`
     : mark;
 };
 

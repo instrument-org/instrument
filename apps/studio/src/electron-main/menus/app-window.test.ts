@@ -426,11 +426,10 @@ describe("Hide Bookmarks Bar", () => {
       .flatMap(submenuRows)
       .find((item) => item.label === "Hide Bookmarks Bar");
     (row?.click as ((...args: unknown[]) => void) | undefined)?.({}, {}, {});
-    await vi.waitFor(() => {
-      expect(recordPersonAction.mock.calls).toEqual([
-        [{ kind: "setting", name: "Show bookmarks bar", value: "Off" }],
-      ]);
-    });
+    await vi.dynamicImportSettled();
+    expect(recordPersonAction.mock.calls).toEqual([
+      [{ kind: "setting", name: "Show bookmarks bar", value: "Off" }],
+    ]);
   });
 });
 

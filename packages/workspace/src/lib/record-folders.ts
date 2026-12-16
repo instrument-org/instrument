@@ -635,19 +635,24 @@ function listDirs(dir: string): string[] {
 }
 
 /**
- * Whether a device appended to one of its logs in a chat's folder at or
- * after `since` (epoch milliseconds), by the logs' modified times.
+ * Whether a device, or any device when none is named, appended to one of its
+ * logs in a chat's folder at or after `since` (epoch milliseconds), by the
+ * logs' modified times.
  */
 export async function chatLoggedSince(
   id: ChatId,
-  device: DeviceId,
+  device: DeviceId | undefined,
   since: number,
 ): Promise<boolean> {
   const dir = chatDir(id);
   const names = await fs.promises.readdir(dir).catch(() => []);
   for (const name of names) {
     const file = parseRecordFileName(name);
-    if (file?.kind !== "log" || file.device !== device || file.copy) {
+    if (
+      file?.kind !== "log" ||
+      (device !== undefined && file.device !== device) ||
+      file.copy
+    ) {
       continue;
     }
     const stats = await fs.promises

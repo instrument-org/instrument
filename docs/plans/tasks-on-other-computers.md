@@ -38,7 +38,7 @@ New:
 1. **Running an asked task.** On the running computer, a `taskAsk` naming it, fresh and with the flag on, starts the task as a fork of the chat's session up to the ask, in its own work folder. It waits until the chat's log up to the ask has arrived.
 2. **A task running elsewhere.** Today "running" means a turn in this process. The asker reads a remote task's state from its log as it arrives and from its computer's `status.json`, and wakes the chat when that log ends, as `onSessionDone` does for a local task. This is the one change to existing shapes, in `task-status.ts` and `wake.ts`.
 3. **Two wakes** beside the stall wake (a9471f654), which stays as it is: not started after two minutes, once, naming the computer's state; and never started within the hour, which ends the task.
-4. **The agent's surface.** `instrument task new --on <computer>`, refused for this computer or one not taking tasks; `instrument computer list`; and the context message's list of computers, when to use one, and that a work folder stays put. Eval cases: asked for both computers, needs Windows, and an ordinary request that must stay local.
+4. **The agent's surface.** `instrument task new --on <computer>`, refused for this computer or one not taking tasks; `instrument computers`; and the context message's list of computers, when to use one, and that a work folder stays put. Eval cases: asked for both computers, needs Windows, and an ordinary request that must stay local.
 5. **Screens.** Settings › Computers; the task card naming its computer and its not-started and never-started states; a card from another computer naming it, and a macOS prompt saying where to click Allow; the composer's computer chip beside +, shown with the flag on and a second computer.
 
 Watching a turn run on another computer shows its steps as they settle and sync, with no live line or streaming; that is accepted for v1.
@@ -56,7 +56,7 @@ A computer re-reads the drafts folder every 15 seconds once a phone has used the
 ## Order
 
 1. The flag, `status.json` with a second computer, `device.json` `form`, Settings › Computers.
-2. `taskAsk`, running it, a task running elsewhere, the two wakes, the task card, `instrument computer list`, the context text and its evals.
+2. `taskAsk`, running it, a task running elsewhere, the two wakes, the task card, `instrument computers`, the context text and its evals.
 3. Card wording for asks from another computer.
 4. The composer chip.
 5. The chats folder re-read; then measure delivery before deciding on a push.

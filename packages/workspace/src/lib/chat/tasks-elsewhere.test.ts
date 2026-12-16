@@ -1,13 +1,15 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { type TaskAsk } from "../../schemas/task-ask";
 import { chatFor } from "../../test/helpers/chat-record";
+import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
+import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { chatDir, forgetChatFolders } from "../record-folders";
 import { DEVICE_A, DEVICE_B } from "../records/test-records";
@@ -16,6 +18,7 @@ import {
   ASK_EXPIRES_MS,
   askStep,
   newsOfAsks,
+  startTasksLeftAskedHere,
   UNSTARTED_WAKE_MS,
   unwatchAsks,
   watchAsksLeftOpen,
@@ -115,19 +118,25 @@ describe("asks this computer made", () => {
     await removeChatsDir(rootDir);
   });
 
-  async function chatAsking(
-    fields: Partial<TaskAsk> = {},
-  ): Promise<{ chatId: Awaited<ReturnType<typeof chatFor>> }> {
+  async function chatAsking(fields: Partial<TaskAsk> = {}): Promise<{
+    chatId: Awaited<ReturnType<typeof chatFor>>;
+    sessionId: StoreId.Session;
+  }> {
     const sessionId = StoreId.newSessionId();
     const chatId = await chatFor(sessionId);
+    await writtenIn(chatId);
+    const forkedAt = (
+      await ChatReads.messageIds({ chatId, sessionId })
+    )._unsafeUnwrap()[0]!;
     const written = await ChatWrites.taskAsk(chatId, sessionId, {
       ...ask,
+      forkedAt,
       from: getWorkspaceConfig().deviceId,
       id: StoreId.newSessionId(),
       ...fields,
     });
     expect(written.isOk()).toBe(true);
-    return { chatId };
+    return { chatId, sessionId };
   }
 
   it("watches again, after a launch, the chats with an ask still open", async () => {
@@ -167,5 +176,54 @@ describe("asks this computer made", () => {
       },
     ]);
     expect(watchedAsks()).toEqual([chatId]);
+  });
+
+  it("tells the chat of a task's ended turn once", async () => {
+    const id = StoreId.newSessionId();
+    const { chatId } = await chatAsking({ device: DEVICE_B, id });
+    await chatTaskFor(chatId, { sessionId: id });
+    const createdAt = new Date();
+    const messageId = StoreId.newMessageId();
+    const written = await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        metadata: {
+          createdAt,
+          finishReason: "stop",
+          finishedAt: createdAt,
+          modelId: "test-model",
+          providerId: "test-provider",
+          sessionId: id,
+        },
+        parts: [],
+        role: "assistant",
+      },
+      chatId,
+    );
+    if (written.isErr()) throw written.error;
+
+    expect(await newsOfAsks(chatId)).toEqual([
+      { kind: "ended", sessionId: id },
+    ]);
+    // Until the chat's note is written, as a runner whose clock is ahead
+    // leaves it: said once all the same.
+    expect(await newsOfAsks(chatId)).toEqual([]);
+  });
+
+  it("starts, at launch, a task asked of this computer within the hour", async () => {
+    const here = getWorkspaceConfig().deviceId;
+    const asked = { at: new Date(), device: here, from: DEVICE_B };
+    const recent = await chatAsking(asked);
+    const old = await chatAsking(asked);
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const dir = chatDir(old.chatId);
+    for (const name of await fs.readdir(dir)) {
+      await fs.utimes(path.join(dir, name), twoHoursAgo, twoHoursAgo);
+    }
+    const start = vi.fn((chatId: string) => Promise.resolve(chatId));
+
+    await startTasksLeftAskedHere(start);
+
+    expect(start.mock.calls.map(([chatId]) => chatId)).toEqual([recent.chatId]);
   });
 });

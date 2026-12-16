@@ -52,10 +52,13 @@ import { type ChatId } from "../../schemas/chat-id";
 import { sleepsBetween } from "../awake-clock";
 import { startAskedTask } from "../capabilities/task/fork";
 import { onChatArrival } from "../records/take-arrivals";
+import { otherComputersOn } from "../computers";
 import {
   askedFromElsewhere,
   newsOfAsks,
+  runsElsewhere,
   startTasksAskedHere,
+  startTasksLeftAskedHere,
   watchAsksLeftOpen,
   watchedAsks,
 } from "./tasks-elsewhere";
@@ -133,6 +136,9 @@ export function startChatWake(
   // Another computer's files bring the tasks this one asked it to run, and
   // the asks other computers made of this one.
   onChatArrival((chatId) => {
+    if (!otherComputersOn()) {
+      return;
+    }
     previous = previous
       .then(async () => {
         await startTasksAskedHere(chatId, startAskedTask);
@@ -142,12 +148,29 @@ export function startChatWake(
         getWorkspaceConfig().captureException(error);
       });
   });
-  // Asks open when the app last closed are watched again from launch.
-  previous = previous
-    .then(() => watchAsksLeftOpen())
-    .catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error);
-    });
+  // What no arrival brings again is looked for once the flag is on, at
+  // launch or when it is turned on: this computer's asks left open, and
+  // asks of this computer that reached it while it was closed or off.
+  let lookedWhileOn = false;
+  const lookOnceOn = () => {
+    if (!otherComputersOn()) {
+      lookedWhileOn = false;
+      return;
+    }
+    if (lookedWhileOn) {
+      return;
+    }
+    lookedWhileOn = true;
+    previous = previous
+      .then(async () => {
+        await watchAsksLeftOpen();
+        await startTasksLeftAskedHere(startAskedTask);
+      })
+      .catch((error: unknown) => {
+        getWorkspaceConfig().captureException(error);
+      });
+  };
+  lookOnceOn();
   // A task that stops making progress wakes its chat with where it is, so
   // a hung model call or a task lost in the weeds is found by the agent
   // rather than by the person. One still calling tools never does.
@@ -155,6 +178,7 @@ export function startChatWake(
     checkStalls(workspaceRef, callWaitMs).catch((error: unknown) => {
       getWorkspaceConfig().captureException(error);
     });
+    lookOnceOn();
     // An ask another computer has not started is news only with time, so
     // the clock checks the asks this process has seen.
     for (const chatId of watchedAsks()) {
@@ -461,8 +485,14 @@ async function tellOfAsks(
 ): Promise<void> {
   for (const news of await newsOfAsks(chatId)) {
     if (news.kind === "ended") {
+      // The person's stop leaves a note that starts no turn, as one here
+      // does; the app closing there is news this computer tells.
+      const notice = news.stoppedBy && {
+        by: news.stoppedBy,
+        wakesChat: true,
+      };
       await onSessionDone(
-        { id: chatId, sessionId: news.sessionId },
+        { id: chatId, sessionId: news.sessionId, ...(notice && { notice }) },
         workspaceRef,
       );
     } else {
@@ -487,7 +517,8 @@ async function checkStalls(
     )
   ).flat();
   stalls.keepOnly(new Set(working.map((task) => task.id)));
-  for (const task of working) {
+  // A task another computer asked for is that computer's to report.
+  for (const task of await reportedHere(working)) {
     const { chatId } = task;
     const ref = { sessionId: task.id, chatId };
     const messages = await ownMessages(ref);
@@ -567,7 +598,8 @@ async function onSessionDone(
     ...(said === undefined ? [] : needsNamedIn(said)),
     ...(stop ? [] : (await openAsksOf(chatId, sessionId)).map(cardNeed)),
   ];
-  if (stop) {
+  // The computer running it marks its own stop.
+  if (stop && !(await runsElsewhere(chatId, sessionId))) {
     await markTaskStopped(chatId, sessionId, stop.by);
   }
   // The pages it leaves open, which the chat may show the user.

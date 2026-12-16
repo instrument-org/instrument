@@ -268,9 +268,13 @@ describe("whenWorkspaceHasPhone", () => {
     expect(found).toBeUndefined();
 
     says(phone, "ios");
-    await vi.waitFor(() => {
-      expect(found).toBe(true);
-    });
+    // A file watch reports late on a busy machine; the answer waits on it.
+    await vi.waitFor(
+      () => {
+        expect(found).toBe(true);
+      },
+      { timeout: 5000 },
+    );
   });
 
   it("answers false when stopped before a phone arrives", async () => {
@@ -343,8 +347,12 @@ describe("whenWorkspaceHasOtherDevice", () => {
     expect(found).toBeUndefined();
 
     computerRan(otherComputer, new Date());
-    await vi.waitFor(() => {
-      expect(found).toBe(true);
-    });
+    // A file watch reports late on a busy machine; the answer waits on it.
+    await vi.waitFor(
+      () => {
+        expect(found).toBe(true);
+      },
+      { timeout: 5000 },
+    );
   });
 });

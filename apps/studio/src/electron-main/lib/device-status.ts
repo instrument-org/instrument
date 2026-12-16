@@ -129,21 +129,31 @@ export function startDeviceStatus({
     }
   });
 
-  void whenWorkspaceHasOtherDevice({
-    device: deviceId,
-    devicesDir,
-    signal: stopLookingForDevice.signal,
-  }).then((found) => {
-    if (found) {
-      hasOtherDevice = true;
-      update("other device", {}, { always: true });
+  // Looked for only once the flag is on, since only then is it read.
+  let lookingForDevice = false;
+  const lookForDevice = () => {
+    if (lookingForDevice || !takesTasks()) {
+      return;
     }
-  });
+    lookingForDevice = true;
+    void whenWorkspaceHasOtherDevice({
+      device: deviceId,
+      devicesDir,
+      signal: stopLookingForDevice.signal,
+    }).then((found) => {
+      if (found) {
+        hasOtherDevice = true;
+        update("other device", {}, { always: true });
+      }
+    });
+  };
+  lookForDevice();
 
   const stopHearingPreferences = publisher.subscribe(
     "preferences.updated",
     () => {
       if (takesTasks() !== status.takesTasks) {
+        lookForDevice();
         update("other_computers flag", {}, { reread: false });
       }
     },

@@ -4,6 +4,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
+import { type Stopper } from "../../schemas/stop-notice";
 import { type TaskAsk } from "../../schemas/task-ask";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
@@ -104,7 +105,10 @@ function turnEndedAt(
   return undefined;
 }
 
-/** What the chat has been told of a task through its notes: when last, and whether that it had not started. */
+/**
+ * What the chat has been told of a task through its notes: when it was last
+ * told of a turn's end, and whether it was told the task had not started.
+ */
 export interface Told {
   lastAt?: Date;
   unstarted: boolean;
@@ -125,8 +129,11 @@ function toldOf(
         if (event.sessionId !== sessionId) {
           continue;
         }
-        told.lastAt = message.metadata.createdAt;
-        told.unstarted ||= event.status === "unstarted";
+        if (event.status === "unstarted") {
+          told.unstarted = true;
+        } else {
+          told.lastAt = message.metadata.createdAt;
+        }
       }
     }
   }
@@ -220,8 +227,15 @@ type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
 /** What a chat is to be told of a task this computer asked another to run. */
 export type AskNews =
-  | { kind: "ended"; sessionId: StoreId.Session }
+  | { kind: "ended"; sessionId: StoreId.Session; stoppedBy?: Stopper }
   | { event: TaskEvent; kind: "unstarted" };
+
+/**
+ * The end of each asked task's latest turn this process has told its chat
+ * of, so a runner whose clock is ahead of this one's is not reported again
+ * until this clock passes its own.
+ */
+const reportedEnds = new Map<StoreId.Session, number>();
 
 /**
  * What a chat is to be told of the tasks this computer asked others to run,
@@ -250,7 +264,8 @@ export async function newsOfAsks(
   let open = false;
   for (const ask of ours) {
     const started = await hasStarted(chatId, ask.id);
-    const endedAt = started ? await taskTurnEndedAt(chatId, ask.id) : undefined;
+    const ended = started ? await taskTurnEnd(chatId, ask.id) : undefined;
+    const endedAt = ended?.at;
     const step = askStep({
       ask,
       endedAt,
@@ -259,8 +274,16 @@ export async function newsOfAsks(
       told: toldOf(chatMessages, ask.id),
     });
     open ||= !ask.withdrawn && (!started || endedAt === undefined);
-    if (step.kind === "ended") {
-      news.push({ kind: "ended", sessionId: ask.id });
+    if (
+      step.kind === "ended" &&
+      reportedEnds.get(ask.id) !== step.at.getTime()
+    ) {
+      reportedEnds.set(ask.id, step.at.getTime());
+      news.push({
+        kind: "ended",
+        sessionId: ask.id,
+        ...(ended?.stoppedBy && { stoppedBy: ended.stoppedBy }),
+      });
     } else if (step.kind === "unstarted" || step.kind === "expired") {
       if (step.kind === "expired") {
         await withdrawAsk(chatId, chatSessionId, ask);
@@ -293,19 +316,26 @@ async function asksMadeHere(
   return asks.isOk() ? asks.value.filter(({ from }) => from === here) : [];
 }
 
-/** When a task's latest turn ended, as its log says (`turnEndedAt`). */
-async function taskTurnEndedAt(
+/**
+ * When a task's latest turn ended, as its log says (`turnEndedAt`), and who
+ * stopped it when a stop ended it.
+ */
+async function taskTurnEnd(
   chatId: ChatId,
   sessionId: StoreId.Session,
-): Promise<Date | undefined> {
+): Promise<{ at: Date; stoppedBy?: Stopper } | undefined> {
   const ref = { chatId, sessionId };
   const session = await ChatReads.session(ref);
-  return turnEndedAt(
-    await ownMessages(ref),
-    session.isOk() && session.value.stoppedBy
+  const stoppedBy = session.isOk() ? session.value.stoppedBy : undefined;
+  const stop =
+    session.isOk() && stoppedBy
       ? { at: session.value.updatedAt ?? session.value.createdAt }
-      : undefined,
-  );
+      : undefined;
+  const at = turnEndedAt(await ownMessages(ref), stop);
+  if (at === undefined) {
+    return undefined;
+  }
+  return stop && at === stop.at ? { at, stoppedBy } : { at };
 }
 
 /** Why an asked task has not started, in the line its note gives. */
@@ -366,14 +396,34 @@ export async function watchAsksLeftOpen(now = getCurrentDate()): Promise<void> {
   }
 }
 
-/** Asks being started here now, so two arrivals together start one task. */
-const starting = new Set<StoreId.Session>();
+/**
+ * Starts the tasks other computers asked this one to run in the chats any
+ * computer wrote to within the hour, for asks that reached this computer
+ * while the app was closed, or while its flag was off, which no arrival
+ * brings again. Nothing while the flag is off.
+ */
+export async function startTasksLeftAskedHere(
+  start: Parameters<typeof startTasksAskedHere>[1],
+  now = getCurrentDate(),
+): Promise<void> {
+  if (!otherComputersOn()) {
+    return;
+  }
+  for (const chatId of chatIds()) {
+    if (
+      await chatLoggedSince(chatId, undefined, now.getTime() - ASK_EXPIRES_MS)
+    ) {
+      await startTasksAskedHere(chatId, start, now);
+    }
+  }
+}
 
 /**
  * Starts the tasks of a chat that other computers asked this one to run,
  * once its records hold what each carries on from: those not taken back,
  * asked within the hour, and not already started. Nothing while this
- * computer's flag is off.
+ * computer's flag is off. Callers run it one call at a time, so one ask
+ * starts one task.
  */
 export async function startTasksAskedHere(
   chatId: ChatId,
@@ -382,7 +432,7 @@ export async function startTasksAskedHere(
     chatSessionId: StoreId.Session,
     ask: TaskAsk,
   ) => Promise<unknown>,
-  now = new Date(),
+  now = getCurrentDate(),
 ): Promise<void> {
   if (!otherComputersOn()) {
     return;
@@ -401,18 +451,12 @@ export async function startTasksAskedHere(
       ask.device !== here ||
       ask.withdrawn ||
       now.getTime() - ask.at.getTime() >= ASK_EXPIRES_MS ||
-      starting.has(ask.id) ||
       (await hasStarted(chatId, ask.id)) ||
       !(await holdsMessage(chatId, chatSessionId, ask.forkedAt))
     ) {
       continue;
     }
-    starting.add(ask.id);
-    try {
-      await start(chatId, chatSessionId, ask);
-    } finally {
-      starting.delete(ask.id);
-    }
+    await start(chatId, chatSessionId, ask);
   }
 }
 

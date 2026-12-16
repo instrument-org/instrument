@@ -74,6 +74,7 @@ import { isWorking } from "./activity";
 import { listChatIds } from "./chat-records";
 import { chatAskStatesOf } from "./chats";
 import { grantFile, grantFolder } from "./grants";
+import { askedFromElsewhere } from "./tasks-elsewhere";
 import { wakeChatForApp } from "./wake";
 import { enqueueWake, saveNote, type WakePart } from "./wake-queue";
 import { askWindow } from "./window-tab";
@@ -909,7 +910,11 @@ async function wake(
       await wakeChatForApp(events, workspaceRef, chatId, {
         ask: ask.id,
         ...(notOnCard && { notOnCard }),
-        quiet,
+        // A task another computer asked for starts no turn in the chat
+        // here: the chat runs on that computer.
+        quiet:
+          quiet ||
+          (await askedFromElsewhere(chatId, asker.sessionId)) !== undefined,
         ...(signIns && { signIns }),
       });
       continue;

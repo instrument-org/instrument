@@ -5,7 +5,7 @@ import {
   searchDirectory,
 } from "@instrument-org/shared/app-directory";
 import { createHash } from "node:crypto";
-import { cluster, isEqual } from "radashi";
+import { cluster, isEqual, omit } from "radashi";
 import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
@@ -424,6 +424,13 @@ const AppCatalogEntryFieldsSchema = z.object({
    */
   homePathOnly: z.boolean().optional(),
   /**
+   * For a Mac-only entry, the web app that reaches the same service off the
+   * Mac (iCloud's page for Apple's own apps), where it stands in for the
+   * Mac app (`catalogEntryOn`). Kept apart from `home` so a build that does
+   * not know it still reads the entry as the Mac app alone.
+   */
+  homeOffMac: z.string().optional(),
+  /**
    * Where signing in on the web starts, when that is not `home`: signed out,
    * a service's home is often its marketing page, with the sign-in a click
    * away the user should not have to find.
@@ -625,7 +632,7 @@ export function applyServedAppCatalog(
   }
   // A copy with the entries already in use (the one kept from the last
   // launch, served again after a sign-in) changes nothing a reader shows.
-  const changed = !isEqual(entries, getAppCatalog());
+  const changed = !isEqual(entries, listedCatalog());
   served = { entries, revision: parsed.data.revision };
   if (changed) {
     publisher.publish("app.catalogChanged", null);
@@ -1145,15 +1152,37 @@ function isMacOnly(entry: AppCatalogEntry): boolean {
 }
 
 /**
+ * An entry as a platform reaches it. Off the Mac, a Mac-only entry with a
+ * web app (`homeOffMac`, else `home`) is that web app alone, as an entry
+ * with no interfaces is. Anything else is as listed, without `homeOffMac`.
+ */
+function catalogEntryOn(
+  entry: AppCatalogEntry,
+  platform: NodeJS.Platform,
+): AppCatalogEntry {
+  const listed = omit(entry, ["homeOffMac"]);
+  const home = entry.homeOffMac ?? entry.home;
+  if (platform === "darwin" || home === undefined || !isMacOnly(entry)) {
+    return entry.homeOffMac === undefined ? entry : listed;
+  }
+  return { ...omit(listed, ["ways"]), home, interfaces: [] };
+}
+
+/**
  * Whether an entry is offered on a platform: what setup, the Apps page and
- * the agent's directory suggest. A Mac-only entry is offered only on macOS;
- * an app already set up from one keeps its entry everywhere.
+ * the agent's directory suggest. Off the Mac, a Mac-only entry is offered
+ * only where it has a web app (`catalogEntryOn`); an app already set up
+ * from one keeps its entry everywhere.
  */
 export function isOfferedOn(
   entry: AppCatalogEntry,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  return platform === "darwin" || !isMacOnly(entry);
+  return (
+    platform === "darwin" ||
+    (entry.homeOffMac ?? entry.home) !== undefined ||
+    !isMacOnly(entry)
+  );
 }
 
 /**
@@ -1201,9 +1230,34 @@ export function serviceManifestFields(
   return { service: entry.slug, ...(signIn ? { signIn } : {}) };
 }
 
-/** The directory: the one our API served when there is one, else the built-in. */
+/**
+ * The directory: the one our API served when there is one, else the
+ * built-in, each entry as this platform reaches it (`catalogEntryOn`).
+ */
 export function getAppCatalog(): AppCatalogEntry[] {
+  return reachedHere(listedCatalog());
+}
+
+/** The directory's entries as listed, before `catalogEntryOn`. */
+function listedCatalog(): AppCatalogEntry[] {
   return served?.entries ?? builtInCatalog().entries;
+}
+
+/** Each listing's entries as a platform reaches them, worked out once. */
+const reachedOf = new WeakMap<
+  AppCatalogEntry[],
+  { entries: AppCatalogEntry[]; platform: NodeJS.Platform }
+>();
+
+function reachedHere(listed: AppCatalogEntry[]): AppCatalogEntry[] {
+  const { platform } = process;
+  const known = reachedOf.get(listed);
+  if (known?.platform === platform) {
+    return known.entries;
+  }
+  const entries = listed.map((entry) => catalogEntryOn(entry, platform));
+  reachedOf.set(listed, { entries, platform });
+  return entries;
 }
 
 /**

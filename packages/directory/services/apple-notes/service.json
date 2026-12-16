@@ -9,6 +9,7 @@
   ],
   "description": "The Mac's own Notes app, with the notes synced to this Mac, iCloud's included. macOS asks once before Instrument controls Notes.",
   "domain": "apple.com",
+  "homeOffMac": "https://www.icloud.com/notes",
   "authMethods": [],
   "interfaces": [
     {

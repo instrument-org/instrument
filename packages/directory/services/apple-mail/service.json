@@ -5,6 +5,7 @@
   "benefit": "search your mail and draft replies",
   "description": "The Mac's own Mail app, with every account added to it, Gmail and Exchange ones included. macOS asks once before Instrument controls Mail.",
   "domain": "apple.com",
+  "homeOffMac": "https://www.icloud.com/mail",
   "authMethods": [],
   "interfaces": [
     {

@@ -9,6 +9,7 @@
   ],
   "description": "The Mac's own Photos library, iCloud Photos included. macOS asks once before Instrument reads your photos, and again before it searches in Photos.",
   "domain": "apple.com",
+  "homeOffMac": "https://www.icloud.com/photos",
   "authMethods": [],
   "interfaces": [
     {

@@ -10,6 +10,7 @@
   ],
   "description": "The Mac's own Music library, with its playlists, plays and ratings, and its player. macOS asks once before Instrument reads your music, and once before it controls Music.",
   "domain": "apple.com",
+  "homeOffMac": "https://music.apple.com",
   "authMethods": [],
   "interfaces": [
     {

@@ -9,6 +9,7 @@
   ],
   "description": "Numbers on this Mac, worked through the server Numbers runs for agents with an Apple Creator Studio subscription: it reads and changes the spreadsheets open in Numbers.",
   "domain": "apple.com",
+  "homeOffMac": "https://www.icloud.com/numbers",
   "authMethods": [
     {
       "type": "app",

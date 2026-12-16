@@ -826,34 +826,52 @@ describe("what the directory offers on each platform", () => {
     }
     return found;
   };
+  const on = (platform: NodeJS.Platform) => {
+    vi.stubGlobal("process", { ...process, platform });
+  };
 
   it.each([
-    // The Mac's own app.
-    ["apple-notes", false],
-    // Apple's app, reached through the server it serves on this computer.
-    ["apple-keynote", false],
-    // A program inside a Mac app.
+    // Apple's own app, on iCloud's page off the Mac.
+    ["apple-notes", true],
+    // Apple's own app with no web app.
+    ["apple-messages", false],
+    // A program inside a Mac app, with the service's web app.
+    ["day-one", true],
+    // A program inside a Mac app, and nothing else.
     ["bear", false],
     // A Mac app's scripts.
     ["things", false],
     // A server an app serves on this computer, on any platform it runs on.
     ["logseq", true],
-    // Apple's services on the web.
-    ["icloud", true],
     ["gmail", true],
   ])("offers %s off the Mac: %s", (slug, offered) => {
-    expect(isOfferedOn(entry(slug), "win32")).toBe(offered);
-    expect(isOfferedOn(entry(slug), "linux")).toBe(offered);
-    expect(isOfferedOn(entry(slug), "darwin")).toBe(true);
+    on("win32");
+    expect(isOfferedOn(entry(slug))).toBe(offered);
+    on("darwin");
+    expect(isOfferedOn(entry(slug))).toBe(true);
   });
 
-  it("leaves a Mac-only entry out of a search off the Mac", () => {
-    vi.stubGlobal("process", { ...process, platform: "win32" });
-    expect(searchAppCatalog("notes").map(({ slug }) => slug)).not.toContain(
+  it("reaches Apple's own app on the Mac and its iCloud page elsewhere", () => {
+    on("darwin");
+    expect(catalogWayIn(entry("apple-notes")).kind).toBe("mac-app");
+    expect(catalogEntryAt("https://www.icloud.com/notes")?.slug).toBe("icloud");
+    on("win32");
+    expect(catalogWayIn(entry("apple-notes"))).toEqual({
+      kind: "web",
+      url: "https://www.icloud.com/notes",
+    });
+    expect(catalogEntryAt("https://www.icloud.com/notes")?.slug).toBe(
       "apple-notes",
     );
-    expect(searchAppCatalog("notes").map(({ slug }) => slug)).toContain(
-      "icloud",
+  });
+
+  it("leaves an entry with no way off the Mac out of a search there", () => {
+    on("win32");
+    expect(searchAppCatalog("imessage").map(({ slug }) => slug)).not.toContain(
+      "apple-messages",
     );
+    expect(
+      searchAppCatalog("apple reminders").map(({ slug }) => slug),
+    ).toContain("apple-reminders");
   });
 });

@@ -9,6 +9,7 @@
   ],
   "description": "Pages on this Mac, worked through the server Pages runs for agents with an Apple Creator Studio subscription: it reads and changes the documents open in Pages.",
   "domain": "apple.com",
+  "homeOffMac": "https://www.icloud.com/pages",
   "authMethods": [
     {
       "type": "app",

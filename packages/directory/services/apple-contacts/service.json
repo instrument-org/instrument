@@ -9,6 +9,7 @@
   ],
   "description": "The Mac's own Contacts app, with every account added to it, iCloud and Google ones included. macOS asks once before Instrument reads your contacts.",
   "domain": "apple.com",
+  "homeOffMac": "https://www.icloud.com/contacts",
   "authMethods": [],
   "interfaces": [
     {

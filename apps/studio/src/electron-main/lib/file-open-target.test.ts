@@ -200,27 +200,22 @@ function callsOfKind(kind: MacKind) {
   return macCalls.filter((call) => call.kind === kind);
 }
 
-// Fires the debounced save, then waits for its `fs.writeFile` to actually land.
-// That write is real I/O the fake clock cannot flush. Waiting for the contents
-// to *change* rather than merely to parse matters for the tests that seed a
-// fixture file first: those already have something parseable on disk, so a
-// parse check would return before the save under test had happened.
+// The real `fs.writeFile`, under the spy that records the module's saves.
+const writeFile = fs.writeFile.bind(fs);
+// Each write of the cache file started in this test.
+let cacheWrites: Promise<void>[] = [];
+
+// Fires the debounced save, then waits for its `fs.writeFile` to finish. That
+// write is real I/O the fake clock cannot flush, and it takes as long as the
+// disk does.
 async function flushSave() {
-  const before = await readRawCache();
+  const started = cacheWrites.length;
   await vi.advanceTimersByTimeAsync(SAVE_DEBOUNCE_MS);
-  for (let turn = 0; turn < 200; turn++) {
-    await new Promise((resolve) => setImmediate(resolve));
-    const after = await readRawCache();
-    if (after !== null && after !== before) {
-      try {
-        JSON.parse(after);
-        return;
-      } catch {
-        // Caught mid-write; keep waiting.
-      }
-    }
+  const saves = cacheWrites.slice(started);
+  if (saves.length === 0) {
+    throw new Error("no cache save was scheduled");
   }
-  throw new Error("the debounced cache save never landed");
+  await Promise.all(saves);
 }
 
 async function importModule() {
@@ -232,14 +227,6 @@ async function importModule() {
 // the on-disk shape rather than to re-derive it from the store's types.
 async function readCache() {
   return JSON.parse(await fs.readFile(cachePath(), "utf8")) as SavedCache;
-}
-
-async function readRawCache() {
-  try {
-    return await fs.readFile(cachePath(), "utf8");
-  } catch {
-    return null;
-  }
 }
 
 function setPlatform(value: string) {
@@ -271,6 +258,14 @@ async function writeCache(payload: unknown) {
 }
 
 beforeEach(async () => {
+  cacheWrites = [];
+  vi.spyOn(fs, "writeFile").mockImplementation((file, data, options) => {
+    const write = writeFile(file, data, options);
+    if (file === cachePath()) {
+      cacheWrites.push(write);
+    }
+    return write;
+  });
   execCalls.length = 0;
   macCalls.length = 0;
   concurrentExecs = 0;
@@ -296,6 +291,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   setPlatform(originalPlatform);
   await fs.rm(userDataDir, { force: true, recursive: true });

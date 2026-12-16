@@ -38,6 +38,10 @@ it("reads another computer's dismissals beside this one's, leaving out a value i
   await writeDismissals({
     "project-offer/chat-1": { about: "garden", at: 2000 },
   });
+  // A store opens from the local copy without waiting for it to take in
+  // the other computer's file.
+  const store = await heldStore("dismissals");
+  await store.look();
 
   expect(await readDismissals()).toEqual({
     "billing-note/search:paused": { at: 1000 },

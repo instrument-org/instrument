@@ -9,6 +9,7 @@ import { getDefaultStore } from "jotai";
 import { expect, it } from "vitest";
 import { render } from "vitest-browser-react";
 
+import { type BesideAsk } from "./beside-chat";
 import { groupLayoutOf } from "./tab-model";
 import { runWindowCommand } from "./use-window-commands";
 import { pagePlacementAtom } from "./page-placement";
@@ -33,13 +34,14 @@ function openPageBesideChat(
   url: string,
   by: "agent" | "click",
 ) {
+  const ask: BesideAsk =
+    by === "click"
+      ? { chatTab, gesture: "click" }
+      : { agent: "front", chatTab };
   store.set(tabsChangeAtom, {
     args: [
       {
-        ask:
-          by === "click"
-            ? { chatTab, gesture: "click" }
-            : { chatTab, front: true, isShown: true },
+        ask,
         id: StoreId.newTabId(),
         openedAt: Date.now(),
         url,

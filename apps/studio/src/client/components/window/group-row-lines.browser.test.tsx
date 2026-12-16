@@ -1,0 +1,66 @@
+import { type WindowTab } from "@/client/atoms/window";
+import { renderInBrowser } from "@/tests/render-browser";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+import { expect, it } from "vitest";
+
+import { type Chat } from "./chats";
+import { GroupRowLines } from "./group-row-lines";
+import { RowSourcesContext } from "./row-half";
+import { chatHref } from "./window-href";
+
+const CHAT_ID = ChatIdSchema.parse("2026-09-16-plan-the-garden");
+const TITLE = "Plan the garden layout";
+
+const WORKING: Chat = {
+  archived: false,
+  firstAsk: "Plan the garden",
+  holds: { apps: [], files: [], sites: [] },
+  id: CHAT_ID,
+  lastUserMessageAt: 0,
+  sessionId: StoreId.newSessionId(),
+  starred: false,
+  status: "working",
+  title: TITLE,
+  titleByApp: true,
+  unread: false,
+  unreadByUser: false,
+  working: true,
+};
+
+const TAB: WindowTab = {
+  group: "group:a",
+  href: chatHref(CHAT_ID),
+  id: "screen-1",
+  kind: "screen",
+};
+
+it("shimmers the title of a chat at work on a row that is one line in a short window", async () => {
+  await renderInBrowser(
+    <RowSourcesContext value={{ chats: [WORKING], drafts: [] }}>
+      <div className="w-60" data-group-list>
+        <GroupRowLines
+          chatTitles={new Map([[CHAT_ID, TITLE]])}
+          isOnScreen={false}
+          sides={[{ tabs: [TAB], up: TAB }]}
+        />
+      </div>
+    </RowSourcesContext>,
+  );
+  const shown = () =>
+    [...document.querySelectorAll(".title-fade")]
+      .filter((title) => title.getClientRects().length > 0)
+      .map((title) => [
+        title.textContent,
+        title.classList.contains("shiny-text"),
+      ]);
+  expect(shown()).toEqual([
+    [TITLE, false],
+    ["Working", true],
+  ]);
+  document.documentElement.toggleAttribute("data-short-window", true);
+  try {
+    expect(shown()).toEqual([[TITLE, true]]);
+  } finally {
+    document.documentElement.removeAttribute("data-short-window");
+  }
+});

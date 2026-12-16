@@ -33,7 +33,7 @@ export function BrandTile({
       {children}
       {badge && (
         <span
-          className="absolute -right-2 -bottom-2 flex size-7 items-center justify-center rounded-full bg-warning-100 text-warning-700 ring-2 ring-background [&_svg]:size-3.5"
+          className="absolute -right-2 -bottom-2 flex size-7 items-center justify-center rounded-full bg-warning-100 text-warning-700 shadow-(--shadow-badge) ring-1 ring-background [&_svg]:size-3.5"
           data-badge
         >
           {badge}

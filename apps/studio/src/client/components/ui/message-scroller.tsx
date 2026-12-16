@@ -289,7 +289,7 @@ function MessageScrollerButton({
             // off the button, whose fill is the color of that edge.
             <span
               aria-hidden
-              className="pointer-events-none absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-warning-500 text-[10px] leading-none font-bold text-white shadow-[0_1px_3px_1px_rgb(10_13_18/0.16)] ring-1 ring-background"
+              className="pointer-events-none absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-warning-500 text-[10px] leading-none font-bold text-white shadow-(--shadow-badge) ring-1 ring-background"
               ref={dotRef}
             >
               ?

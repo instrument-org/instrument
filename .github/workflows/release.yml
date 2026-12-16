@@ -475,6 +475,15 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
 
+      # The Linux app installs nothing from a feed without this signature. It
+      # runs after every step that writes a feed and before anything goes up,
+      # and fails, so nothing is uploaded, when the key is missing or is not
+      # one the app ships. The key is in this step alone.
+      - name: Sign the Linux update feeds
+        run: node apps/studio/scripts/sign-linux-feeds.ts artifacts
+        env:
+          ELECTRON_BUILDER_UPDATE_SIGN_KEY: ${{ secrets.ELECTRON_BUILDER_UPDATE_SIGN_KEY }}
+
       # A stable release reaches the copies on the `latest` channel over
       # ROLLOUT_HOURS (24 when unset; 0 is every copy at once), as the rollout
       # Worker in the internal repo (apps/rollout) serves those feeds by this

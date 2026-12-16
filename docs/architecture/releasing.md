@@ -14,6 +14,8 @@ Where a build comes from and where it goes. [auto-updater.md](auto-updater.md) i
 
 To S3 first, which is what ships. The publish job syncs the installers and the electron-updater manifests (`latest.yml`, `latest-linux*.yml`, `mac/latest-mac.yml`, and the channel variants) into the `instrument-releases` bucket named in [`electron-builder.ts`](../../apps/studio/electron-builder.ts), at the endpoint held in the `BUILDER_PUBLISH_S3_ENDPOINT` repository variable. The bucket answers at `releases.instrument.work` and at `releases.tryinstrument.com`, the host builds from before 3.0 read.
 
+Before anything is uploaded the job signs the Linux feeds, and fails if it can't ([the Linux feed key](#the-linux-feed-key)).
+
 ### The Mac feeds
 
 Squirrel.Mac installs an update only when it satisfies the running app's designated requirement, which names the bundle identifier. 3.0 changed it from `com.finalpoint.instrument` to `com.oldhabit.instrument` (`APP_BUNDLE_ID`), so a build from before 3.0 would download every later build and fail to install it, every time. The Mac feeds are kept apart by where they are:
@@ -102,6 +104,35 @@ Komac only adds versions to a package winget-pkgs already has, so the package's 
 3. Optionally, on a Windows machine, `winget validate --manifest <folder>`, then `winget install --manifest <folder>` after `winget settings --enable LocalManifestFiles` from an administrator shell.
 4. `GITHUB_TOKEN=<token> komac submit <folder>`, or on Windows `wingetcreate submit --token <token> <folder>`. On a first pull request from that account, the Microsoft CLA bot asks for the CLA to be accepted on it.
 5. Once it is merged, the token goes in the repository's `WINGET_TOKEN` secret. The workflow pushes to the token account's own fork; when the fork is somewhere else, the repository variable `WINGET_FORK_OWNER` names its owner.
+
+## The Linux feed key
+
+The Linux app installs an update only when its feed is signed with a key the app trusts ([auto-updater.md](auto-updater.md#who-signed-a-linux-update)). The private half is the repository's `ELECTRON_BUILDER_UPDATE_SIGN_KEY` secret, which only the publish job's signing step reads: the PEM file, base64-encoded on one line. The public half is in `UPDATE_FEED_PUBLIC_KEYS` (`packages/shared/src/constants.ts`). Both `tag-release.ts` and the publish job refuse a release without a usable public key, and the publish job refuses one whose secret is missing or matches none of them, with nothing uploaded. Fixing the secret and re-running the failed job publishes the same tag; fixing the public key takes a new one.
+
+To create a key, outside any checkout:
+
+```bash
+node -e '
+const { privateKey, publicKey } = crypto.generateKeyPairSync("ed25519");
+fs.writeFileSync("update-feed-key.pem", privateKey.export({ format: "pem", type: "pkcs8" }), { flag: "wx", mode: 0o600 });
+console.log(publicKey.export({ format: "der", type: "spki" }).toString("base64"));
+'
+```
+
+It prints the line for `UPDATE_FEED_PUBLIC_KEYS`. Keep `update-feed-key.pem` in the password manager, then delete the file. For the key that signs, set the secret first:
+
+```bash
+base64 < update-feed-key.pem | tr -d '\n' | gh secret set ELECTRON_BUILDER_UPDATE_SIGN_KEY --repo instrument-org/instrument
+```
+
+List two keys from the start, the one that signs and a spare whose private half is only in the password manager.
+
+Every installed build keeps the list it shipped with, and one that trusts none of a feed's signers can't update again except by a new download from the website. So:
+
+- **Never replace the list and the secret together.** The release check passes, because the new app trusts the new key, and every copy already installed is left behind.
+- **To change keys,** add the new public key to the list and release with it. Until few people run a build from before that release, sign with both: the secret can hold several PEM files one after the other, encoded once (`cat old.pem new.pem | base64 | tr -d '\n'`). Then drop the old one.
+- **If the signing key leaks or is lost,** put the spare in the secret; every build that shipped with the spare listed takes it. Take the leaked key off the list in the same release, and add a new spare.
+- **A Linux feed changed by hand in the bucket has to be signed again,** in anything but its release date. Put the feeds in a folder and run `sign-linux-feeds.ts` over it, with the old `signature` and `signatures` lines removed. It needs `yq`.
 
 ## The notes
 

@@ -174,6 +174,19 @@ export const RELEASES_BUCKET_URL = `https://releases.${APP_DOMAIN}`;
  */
 export const MAC_UPDATE_FEED_URL = `${RELEASES_BUCKET_URL}/mac`;
 /**
+ * The Ed25519 public keys the Linux app trusts to have signed an update feed,
+ * each in base64 SPKI form. An update is installed when any one of them signed
+ * its feed, so a spare listed here can take over later.
+ *
+ * Installed builds keep the list they shipped with, and refuse every update
+ * once no key on it signs the feeds. Add a key and release with it well before
+ * signing with it alone (docs/architecture/releasing.md#the-linux-feed-key).
+ *
+ * The release fails while this is empty, and a build made without it installs
+ * a Linux update whose feed nobody signed.
+ */
+export const UPDATE_FEED_PUBLIC_KEYS: readonly string[] = [];
+/**
  * The release bucket's folder of What's new pictures and videos, on both
  * domains: release notes name the earlier one, which every build reads.
  */

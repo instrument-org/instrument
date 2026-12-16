@@ -39,6 +39,7 @@ declare namespace NodeJS {
       /** `true` keeps no spare page guest in any window (`spare-guests.ts`). */
       DISABLE_SPARE_PAGE_GUEST: string | undefined;
       ELECTRON_BUILDER_OUTPUT_DIR: string | undefined;
+      ELECTRON_BUILDER_UPDATE_SIGN_KEY: string | undefined;
       ELECTRON_DEV_USER_FOLDER_SUFFIX: string | undefined;
       ELECTRON_ENABLE_CONSOLE_LOGGING: string | undefined;
       ELECTRON_RENDERER_URL: string | undefined;

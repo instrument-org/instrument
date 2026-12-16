@@ -1,14 +1,35 @@
 import { DEB_UPDATE_INSTALLER } from "@instrument-org/shared";
-import { createHash } from "node:crypto";
+import {
+  createHash,
+  createPublicKey,
+  generateKeyPairSync,
+  type KeyObject,
+} from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 import {
   StagedUpdateRejectedError,
   type UpdaterPort,
 } from "./create-app-updater";
+import { signFeed } from "../../../scripts/sign-linux-feeds";
+
+// Made for this run: the real private key is in the release workflow alone.
+const feedKey = generateKeyPairSync("ed25519").privateKey;
+const spki = (key: KeyObject) =>
+  createPublicKey(key)
+    .export({ format: "der", type: "spki" })
+    .toString("base64");
+const trustedKeys: string[] = [];
+vi.mock("@instrument-org/shared", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@instrument-org/shared")>()),
+  get UPDATE_FEED_PUBLIC_KEYS() {
+    return trustedKeys;
+  },
+}));
 
 // Stands in for electron-updater so the module under test can be imported
 // outside Electron: the real `autoUpdater` getter builds a platform updater
@@ -24,6 +45,7 @@ const autoUpdater = vi.hoisted(() => ({
   downloadUpdate: vi.fn(),
   forceDevUpdateConfig: false,
   isUpdaterActive: () => true,
+  isUpdateSupported: (_info: object): boolean | Promise<boolean> => true,
   logger: undefined as unknown,
   off: vi.fn(),
   on: vi.fn<(event: string, listener: (info: object) => void) => void>(),
@@ -121,6 +143,8 @@ afterAll(() => {
 });
 
 beforeEach(() => {
+  trustedKeys.splice(0, trustedKeys.length, spki(feedKey));
+  autoUpdater.isUpdateSupported = () => true;
   autoUpdater.autoInstallOnAppQuit = undefined;
   autoUpdater.autoRunAppAfterInstall = undefined;
   vi.spyOn(os, "platform").mockReturnValue("linux");
@@ -219,6 +243,21 @@ describe("createStudioAppUpdater", () => {
 const sha512 = (contents: string) =>
   createHash("sha512").update(contents).digest("base64");
 
+/** A feed as the app reads it back, signed by `key`. */
+function signedFeed(
+  feed: { files: { sha512: string; url: string }[]; version: string },
+  key = feedKey,
+): typeof feed {
+  return parseYaml(
+    signFeed({
+      parse: parseYaml,
+      privateKeys: [key],
+      publicKeys: [spki(key)],
+      text: stringifyYaml(feed),
+    }),
+  );
+}
+
 /** An update staged the way electron-updater leaves one: a file and the feed's entry for it. */
 function stagedArtifact(name: string, published: string, onDisk = published) {
   const file = path.join(
@@ -228,12 +267,13 @@ function stagedArtifact(name: string, published: string, onDisk = published) {
   fs.writeFileSync(file, onDisk);
   return {
     file,
-    info: {
+    info: signedFeed({
       files: [
         { sha512: sha512(published), url: name },
         { sha512: sha512("other"), url: "Instrument-2.0.0.AppImage" },
       ],
-    },
+      version: "2.0.0",
+    }),
   };
 }
 
@@ -278,6 +318,48 @@ describe("stagedArtifactProblem", () => {
       `its sha512 is ${sha512("planted")}, and the feed published ${sha512("deb")}`,
     );
   });
+
+  it("refuses an artifact that matches a feed nobody trusted signed", () => {
+    const { file, info } = stagedArtifact("Instrument_2.0.0_amd64.deb", "deb");
+    const { files, version } = info;
+
+    expect(stagedArtifactProblem({ file, info: { files, version } })).toContain(
+      "no signature",
+    );
+    trustedKeys.length = 0;
+    expect(
+      stagedArtifactProblem({ file, info: { files, version } }),
+    ).toBeUndefined();
+  });
+});
+
+describe("the feed a check reads", () => {
+  const unsigned = { files: [{ sha512: "x", url: "a.deb" }], version: "2.0.0" };
+
+  it("is refused on Linux when unsigned, and keeps electron-updater's own answer when signed", async () => {
+    autoUpdater.isUpdateSupported = () => false;
+    createStudioAppUpdater();
+
+    expect(() => autoUpdater.isUpdateSupported(unsigned)).toThrow(
+      "couldn’t be verified",
+    );
+    expect(await autoUpdater.isUpdateSupported(signedFeed(unsigned))).toBe(
+      false,
+    );
+  });
+
+  it.each(["darwin", "linux"] as const)(
+    "is read as before on %s without a key to check it with there",
+    (platform) => {
+      vi.mocked(os.platform).mockReturnValue(platform);
+      if (platform === "linux") {
+        trustedKeys.length = 0;
+      }
+      createStudioAppUpdater();
+
+      expect(autoUpdater.isUpdateSupported(unsigned)).toBe(true);
+    },
+  );
 });
 
 /**

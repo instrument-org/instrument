@@ -6,10 +6,11 @@ import {
   undoEntry,
   UndoRefusedError,
 } from "@/electron-main/lib/file-journal";
-import { type InTrash } from "@/electron-main/lib/finder-placing/execute";
 import { trashWithFinder } from "@/electron-main/lib/finder-trash";
+import { type InTrash } from "@/electron-main/lib/finder-placing/execute";
 import {
   trashItem as nativeTrashItem,
+  recycleItem,
   TrashNoPermissionError,
 } from "@/electron-main/lib/mac-native";
 import { shell } from "electron";
@@ -18,17 +19,21 @@ import { shell } from "electron";
  * Moves a thing to the Trash, and where it landed when the system says: the
  * Mac's own call answers that, which reading the Trash could not without
  * Full Disk Access. Where that call refuses for want of permission, as it
- * does for a file iCloud Drive keeps, Finder moves it, and says where;
- * should Finder fail too, the Mac's own refusal is what throws.
+ * does for a file iCloud Drive keeps, NSWorkspace's recycle moves it with no
+ * prompt; where that refuses too, as reported for Dropbox's and Google
+ * Drive's folders, Finder moves it, which macOS asks about once. Each says
+ * where it landed. Should all three fail, the first refusal is what throws.
  */
 export async function trashAndLocate(at: string): Promise<InTrash> {
   const landed = await nativeTrashItem(at).catch(async (error: unknown) => {
     if (!(error instanceof TrashNoPermissionError)) {
       throw error;
     }
-    return trashWithFinder(at).catch((finderError: unknown) => {
-      throw new Error(error.message, { cause: finderError });
-    });
+    return recycleItem(at)
+      .catch(() => trashWithFinder(at))
+      .catch((fallbackError: unknown) => {
+        throw new Error(error.message, { cause: fallbackError });
+      });
   });
   if (landed !== undefined) {
     return { inTrash: landed };

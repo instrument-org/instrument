@@ -129,6 +129,7 @@ interface MacCalls {
   setFileIcon: [path: string, imageBase64: string];
   startWindowDrag: [windowNumber: number];
   trashItem: [path: string];
+  recycleItem: [path: string];
 }
 
 type MacAsyncCalls = {
@@ -481,14 +482,37 @@ export async function trashItem(
   return answer.trashed;
 }
 
+/**
+ * Moves a thing to the Trash through NSWorkspace, which takes a file iCloud
+ * Drive keeps where `trashItem` is refused, and answers where it landed:
+ * null where the system does not say. Undefined off macOS and in a build
+ * without the module.
+ */
+export async function recycleItem(
+  at: string,
+): Promise<null | string | undefined> {
+  const answer = await ask(
+    "recycleItem",
+    orFailed(z.object({ trashed: z.string().nullable() })),
+    at,
+  );
+  if (answer === undefined) {
+    return undefined;
+  }
+  if ("error" in answer) {
+    throw new Error(answer.error);
+  }
+  return answer.trashed;
+}
+
 /** NSFileWriteNoPermissionError, in NSCocoaErrorDomain. */
 const NS_FILE_WRITE_NO_PERMISSION = 513;
 
 /**
  * The Mac's own call refused a move to the Trash for want of permission,
  * as it does for a file iCloud Drive keeps (Desktop and Documents while
- * iCloud syncs them) though the file itself is open to the app. Finder
- * still moves it.
+ * iCloud syncs them) though the file itself is open to the app.
+ * `recycleItem` still moves it.
  */
 export class TrashNoPermissionError extends Error {
   override name = "TrashNoPermissionError";

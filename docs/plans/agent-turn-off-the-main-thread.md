@@ -38,7 +38,7 @@ The boundary is also worth more than the mitigations are. A pipeline stage buffe
 
 ## What makes it expensive
 
-**Studio's main process is a direct in-process consumer of the workspace package.** 31 files under `apps/studio/src/electron-main` import from `@instrument-org/workspace/electron`, using 102 distinct symbols. They group roughly as browser-view integration, RPC routes, and a tail of libs, stores, windows, auth, and platform APIs. Every one of those import sites becomes either a cross-process call, a thing that moves, or a thing that stays and gets a proxy. This is the bulk of the work and the reason this is weeks rather than days.
+**Studio's main process is a direct in-process consumer of the workspace package.** 149 files under `apps/studio/src/electron-main`, tests aside, import from `@instrument-org/workspace/electron`, using 322 distinct symbols, 259 of them values rather than types. Many are pure helpers either process can import; the cost is in the ones that reach the running workspace. They group roughly as browser-view integration, RPC routes, and a tail of libs, stores, windows, auth, and platform APIs. Every one of those import sites becomes either a cross-process call, a thing that moves, or a thing that stays and gets a proxy. This is the bulk of the work and the reason this is weeks rather than days.
 
 `ProxyChannel`-style reflection is what keeps that from being 102 hand-written stubs.
 

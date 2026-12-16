@@ -11,6 +11,7 @@ import {
 } from "@/shared/instrument-screens";
 import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
+import { ChartDonutIcon } from "@phosphor-icons/react/ChartDonut";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { CodeIcon } from "@phosphor-icons/react/Code";
@@ -268,6 +269,14 @@ export function screenIdentity(
           screen: "help",
         },
         title: SCREENS.help.title,
+      };
+    }
+    // A Labs page: the field shows its address, as a debug page's does.
+    case "context": {
+      return {
+        icon: <ChartDonutIcon className="size-3.5" />,
+        location: { address: href, kind: "debug" },
+        title: "Context",
       };
     }
     // A debug page says its own address, which the field takes back.

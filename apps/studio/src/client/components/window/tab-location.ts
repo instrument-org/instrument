@@ -54,6 +54,21 @@ export function taskHref(id: StoreId.Session, chat: ChatId): string {
   return `${pathOf(SCREEN_ROUTES.task, { sessionId: id })}?chat=${chat}`;
 }
 
+/**
+ * The address of a chat's Context page: what the session's next request is
+ * made of, for the model the next message goes to.
+ */
+export function contextHref(
+  chat: ChatId,
+  { model, session }: { model?: string; session: StoreId.Session },
+): string {
+  const search = new URLSearchParams({
+    ...(model !== undefined && { model }),
+    session,
+  });
+  return `${pathOf(SCREEN_ROUTES.context, { id: chat })}?${search}`;
+}
+
 /** The chat a task's address names; none for no chat or one that is not a chat's id. */
 export function chatOfTaskAddress(chat: unknown): ChatId | undefined {
   const parsed = ChatIdSchema.safeParse(chat);

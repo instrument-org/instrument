@@ -64,29 +64,60 @@ const model = AIGatewayModel.Schema.parse({
 });
 
 describe("SessionContextBreakdown", () => {
-  it("opens a part's list in place of the parts and comes back", async () => {
+  const counted = { inputTokens: 30_000, modelName: "Claude Haiku 5.5" };
+
+  it("reads against the limit, says why it is there, and opens the details", async () => {
+    const onShowDetails = vi.fn();
     renderWithProviders(
       <SessionContextBreakdown
-        estimated={false}
+        counted={{
+          ...counted,
+          limit: { reason: "priceStep", tokens: 85_000, window: 1_000_000 },
+        }}
         id={ChatIdSchema.parse("breakdown")}
-        limit={100_000}
         model={model}
+        onShowDetails={onShowDetails}
         selectedSessionId={StoreId.newSessionId()}
-        tokens={30_000}
       />,
     );
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: /Tool results/ }),
+    const toolResults = await screen.findByRole("button", {
+      name: /Tool results/,
+    });
+    expect(screen.getByText("35%")).toBeDefined();
+    expect(
+      screen.getByText(
+        "Claude Haiku 5.5 fits 1M tokens. Instrument makes room at 85K, before longer requests cost more.",
+      ),
+    ).toBeDefined();
+    // Every message carries the instructions alone here; the chat adds the rest.
+    expect(screen.getByText("Every message").nextSibling?.textContent).toBe(
+      "8K",
     );
-    expect(screen.getByText("hive-notes.md")).toBeDefined();
+    expect(screen.getByText("This chat").nextSibling?.textContent).toBe("22K");
+    expect(screen.getByText("Free").nextSibling?.textContent).toBe("55K");
+
+    fireEvent.click(toolResults);
+    fireEvent.click(screen.getByRole("button", { name: /Show details/ }));
+    expect(onShowDetails).toHaveBeenCalledTimes(2);
+  });
+
+  it("divides the total where the provider shares no limit", async () => {
+    renderWithProviders(
+      <SessionContextBreakdown
+        counted={counted}
+        id={ChatIdSchema.parse("breakdown")}
+        model={model}
+        onShowDetails={vi.fn()}
+        selectedSessionId={StoreId.newSessionId()}
+      />,
+    );
+
+    await screen.findByRole("button", { name: /Tool results/ });
+    expect(
+      screen.getByText("This provider doesn’t share model limits."),
+    ).toBeDefined();
     expect(screen.queryByText("Free")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Tool results" }));
-    expect(screen.getByText("Free")).toBeDefined();
-    expect(screen.queryByText("hive-notes.md")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /Messages/ }));
-    expect(screen.getByText("Sort out the hive notes")).toBeDefined();
+    expect(screen.getByText("30K")).toBeDefined();
   });
 });

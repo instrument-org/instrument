@@ -3,10 +3,9 @@ import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { cn } from "@/client/lib/utils";
 import { type AIGatewayModel } from "@instrument-org/ai-gateway/client";
 import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
-import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
-import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
+import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns/format";
 import { isToday } from "date-fns/isToday";
 import { useState } from "react";
@@ -14,227 +13,145 @@ import { useState } from "react";
 import { runWindowCommand } from "./window/use-window-commands";
 import { Button } from "./ui/button";
 
-type Breakdown = RPCOutput["workspace"]["session"]["contextBreakdown"];
-type PartKind = NonNullable<Breakdown["parts"]>[number]["kind"];
+export type ContextBreakdown =
+  RPCOutput["workspace"]["session"]["contextBreakdown"];
+export type ContextLimit = NonNullable<ContextBreakdown["limit"]>;
+export type ContextPartKind = NonNullable<
+  ContextBreakdown["parts"]
+>[number]["kind"];
+type Part = NonNullable<ContextBreakdown["parts"]>[number];
 
-const PARTS: Record<PartKind, { color: string; label: string }> = {
-  instructions: { color: "bg-gray-700", label: "Instructions" },
-  tools: { color: "bg-gray-500", label: "Tools" },
-  setup: { color: "bg-gray-300", label: "Apps, skills and folders" },
+export const CONTEXT_PARTS: Record<
+  ContextPartKind,
+  { color: string; label: string }
+> = {
+  instructions: {
+    color: "bg-gray-700 dark:bg-gray-200",
+    label: "Instructions",
+  },
+  tools: { color: "bg-gray-500 dark:bg-gray-400", label: "Tools" },
+  setup: {
+    color: "bg-gray-300 dark:bg-gray-600",
+    label: "Apps, skills and folders",
+  },
   memories: { color: "bg-warning-300", label: "Memories" },
   messages: { color: "bg-brand-500", label: "Messages" },
   toolResults: { color: "bg-dev-400", label: "Tool results" },
   images: { color: "bg-error-300", label: "Images" },
 };
 
-/** The parts a row opens a list of. */
-type View = "messages" | "toolResults" | "parts";
+/** The parts every request starts with, whatever the chat says. */
+export const EVERY_MESSAGE_PARTS = new Set<ContextPartKind>([
+  "instructions",
+  "tools",
+  "setup",
+  "memories",
+]);
 
 /** At or past this share of the limit the ring turns red and the popover offers a new chat. */
 export const NEARLY_FULL = 0.9;
 
+/** What the session's count and limit read (`session.live.contextTokens`). */
+type Counted = Pick<ContextBreakdown, "inputTokens" | "limit" | "modelName">;
+
 /**
  * What the chat's next request is made of, read while the popover is open:
- * the parts against the limit, and the tool results and turns behind two of
- * them.
+ * the parts against the limit the agent makes room at, in the set every
+ * message carries and the set this chat adds.
  */
 export function SessionContextBreakdown({
-  estimated,
+  counted,
   id,
-  limit,
   model,
+  onShowDetails,
   selectedSessionId,
-  tokens,
 }: {
-  /** Whether the limit is a guess, the provider sharing none. */
-  estimated: boolean;
+  counted: Counted;
   id: ChatId;
-  limit: number;
   model?: AIGatewayModel.Type;
+  onShowDetails: () => void;
   selectedSessionId: StoreId.Session;
-  tokens: number;
 }) {
-  const [view, setView] = useState<View>("parts");
+  const [hovered, setHovered] = useState<ContextPartKind>();
   const { data } = useQuery(
     rpcClient.workspace.session.live.contextBreakdown.experimental_liveOptions({
-      input:
-        model === undefined
-          ? skipToken
-          : { id, modelURI: model.uri, sessionId: selectedSessionId },
+      input: {
+        id,
+        ...(model && { modelURI: model.uri }),
+        sessionId: selectedSessionId,
+      },
     }),
   );
 
-  if (view === "toolResults" && data) {
-    return (
-      <DrillIn
-        label={PARTS.toolResults.label}
-        onBack={() => {
-          setView("parts");
-        }}
-      >
-        {data.toolResults.map((result, index) => (
-          <Row
-            // The same file can be read twice, so the order is the key.
-            key={index}
-            label={result.about ?? result.toolName}
-            note={result.about === undefined ? undefined : result.toolName}
-            value={formatNumber(result.tokens)}
-          />
-        ))}
-      </DrillIn>
-    );
-  }
-
-  if (view === "messages" && data) {
-    return (
-      <DrillIn
-        label={PARTS.messages.label}
-        onBack={() => {
-          setView("parts");
-        }}
-      >
-        {data.turns.map((turn, index) => (
-          <Row
-            // Turns have no id of their own here.
-            key={index}
-            label={turn.label ?? "Started by the app"}
-            muted={turn.label === undefined}
-            value={formatNumber(turn.tokens)}
-          />
-        ))}
-      </DrillIn>
-    );
-  }
-
-  const ratio = Math.min(tokens / limit, 1);
-  const percent = `${Math.round(ratio * 100)}%`;
+  const tokens = counted.inputTokens;
+  const { limit } = counted;
+  const modelName = counted.modelName ?? model?.name;
   const parts = (data?.parts ?? []).filter((part) => part.tokens > 0);
-  const free = Math.max(0, limit - tokens);
-  const nearlyFull = !estimated && ratio >= NEARLY_FULL;
-  const opensList = (kind: PartKind): View | undefined => {
-    if (kind === "toolResults" && (data?.toolResults.length ?? 0) > 0) {
-      return "toolResults";
-    }
-    if (kind === "messages" && (data?.turns.length ?? 0) > 0) {
-      return "messages";
-    }
-    return undefined;
-  };
+  const ratio = limit === undefined ? undefined : tokens / limit.tokens;
+  const nearlyFull = ratio !== undefined && ratio >= NEARLY_FULL;
+  const lines = [
+    data?.rollover && rolloverLine(data.rollover),
+    data?.next && nextLine(data.next),
+    limit && limitLine(limit, modelName),
+    limit === undefined && "This provider doesn’t share model limits.",
+  ].filter((line) => typeof line === "string");
 
   return (
     <div className="flex flex-col text-sm">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-center gap-2">
         <span className="font-medium">Context</span>
-        <span className="font-medium tabular-nums">
-          {estimated ? `About ${percent}` : percent}
+        <span className="flex-1 font-medium text-muted-foreground tabular-nums">
+          {ratio === undefined
+            ? formatNumber(tokens)
+            : `${Math.round(ratio * 100)}%`}
         </span>
+        <Button className="-my-1" onClick={onShowDetails} size="xs">
+          Show details
+          <ArrowRightIcon />
+        </Button>
       </div>
-      <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-        {formatNumber(tokens)} of {estimated && "about "}
-        {formatNumber(limit)} · as of the last reply
-      </div>
-
-      <div className="mt-3 flex h-3 gap-px overflow-hidden rounded-full bg-foreground/6">
-        {parts.length > 0 ? (
-          parts.map((part) => (
-            <span
-              className={cn("block h-full", PARTS[part.kind].color)}
-              key={part.kind}
-              style={{ width: `${(part.tokens / limit) * 100}%` }}
-            />
-          ))
-        ) : (
-          <span
-            className="block h-full bg-foreground/40"
-            style={{ width: `${ratio * 100}%` }}
-          />
-        )}
+      <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
+        {limit === undefined
+          ? "As of the last reply"
+          : `${formatNumber(tokens)} of ${formatNumber(limit.tokens)}`}
+        {modelName && ` · ${modelName}`}
       </div>
 
-      <div className="mt-3">
-        {parts.map((part) => {
-          const list = opensList(part.kind);
-          const row = (
-            <Row
-              color={PARTS[part.kind].color}
-              label={PARTS[part.kind].label}
-              opens={list !== undefined}
-              value={formatNumber(part.tokens)}
-            />
-          );
-          return list === undefined ? (
-            <div key={part.kind}>{row}</div>
-          ) : (
-            <button
-              className="-mx-2 block w-[calc(100%+1rem)] rounded-md px-2 text-left hover:bg-foreground/6"
-              key={part.kind}
-              onClick={() => {
-                setView(list);
-              }}
-              type="button"
-            >
-              {row}
-            </button>
-          );
-        })}
-        <Row
-          color="bg-foreground/10"
-          label="Free"
-          muted
-          value={formatNumber(free)}
-        />
-      </div>
-
-      <Lines
-        estimated={estimated}
-        nearlyFull={nearlyFull}
-        next={data?.next}
-        rollover={data?.rollover}
+      <ContextBar
+        className="mt-3 h-3"
+        hovered={hovered}
+        onHover={setHovered}
+        parts={parts}
+        scale={limit?.tokens ?? tokens}
+        tokens={tokens}
       />
-    </div>
-  );
-}
 
-/** What happened to the window and what happens next, under the rows. */
-function Lines({
-  estimated,
-  nearlyFull,
-  next,
-  rollover,
-}: {
-  estimated: boolean;
-  nearlyFull: boolean;
-  next: Breakdown["next"];
-  rollover: Breakdown["rollover"];
-}) {
-  const lines = [
-    rollover && rolloverLine(rollover),
-    next === "rollover" &&
-      "Older replies will be left out when you send your next message, to make room.",
-    next === "clearing" &&
-      "Older tool results will be cleared when you send your next message, to make room.",
-    next === undefined &&
-      nearlyFull &&
-      "When it fills, older replies are left out to make room.",
-    estimated &&
-      "This provider doesn’t share model limits, so this is an estimate. The real limit may be higher.",
-  ].filter((line) => typeof line === "string");
-  const offersNewChat = nearlyFull || next === "rollover";
+      {parts.length > 0 && (
+        <PartRows
+          free={limit && Math.max(0, limit.tokens - tokens)}
+          hovered={hovered}
+          onHover={setHovered}
+          onOpen={onShowDetails}
+          parts={parts}
+        />
+      )}
 
-  if (lines.length === 0 && !offersNewChat) {
-    return null;
-  }
-  return (
-    <>
-      <div className="-mx-4 my-3 border-t border-foreground/8" />
-      <div className="space-y-1.5">
-        {lines.map((line) => (
-          <p className="text-[13px] leading-5 text-muted-foreground" key={line}>
-            {line}
-          </p>
-        ))}
-      </div>
-      {offersNewChat && (
+      {lines.length > 0 && (
+        <>
+          <div className="-mx-4 my-3 border-t border-foreground/8" />
+          <div className="space-y-1.5">
+            {lines.map((line) => (
+              <p
+                className="text-[13px] leading-5 text-muted-foreground"
+                key={line}
+              >
+                {line}
+              </p>
+            ))}
+          </div>
+        </>
+      )}
+      {(nearlyFull || data?.next !== undefined) && (
         <div className="mt-3">
           <Button
             onClick={() => {
@@ -248,87 +165,187 @@ function Lines({
           </Button>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
-function rolloverLine({
+/**
+ * The parts as one bar: against the limit where there is one, so what is
+ * left is the empty end, or dividing the total where there is none. With no
+ * parts yet, one fill for the total.
+ */
+export function ContextBar({
+  className,
+  hovered,
+  onHover,
+  parts,
+  scale,
+  tokens,
+}: {
+  className?: string;
+  hovered?: ContextPartKind | undefined;
+  onHover?: (kind: ContextPartKind | undefined) => void;
+  parts: Part[];
+  /** What the whole bar stands for. */
+  scale: number;
+  tokens: number;
+}) {
+  const share = (count: number) =>
+    `${Math.min(100, (count / Math.max(scale, 1)) * 100)}%`;
+  return (
+    <div
+      className={cn(
+        "flex gap-px overflow-hidden rounded-full bg-foreground/6",
+        className,
+      )}
+      onMouseLeave={() => onHover?.(undefined)}
+    >
+      {parts.length > 0 ? (
+        parts.map((part) => (
+          <span
+            className={cn(
+              "block h-full shrink-0 transition-opacity",
+              CONTEXT_PARTS[part.kind].color,
+              hovered !== undefined && hovered !== part.kind && "opacity-35",
+            )}
+            key={part.kind}
+            onMouseEnter={() => onHover?.(part.kind)}
+            style={{ width: share(part.tokens) }}
+          />
+        ))
+      ) : (
+        <span
+          className="block h-full bg-foreground/40"
+          style={{ width: share(tokens) }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The parts by set, each set with its total, then what is left. */
+function PartRows({
+  free,
+  hovered,
+  onHover,
+  onOpen,
+  parts,
+}: {
+  /** What is left before the limit; none where there is no limit. */
+  free: number | undefined;
+  hovered: ContextPartKind | undefined;
+  onHover: (kind: ContextPartKind | undefined) => void;
+  onOpen: () => void;
+  parts: Part[];
+}) {
+  const sets = [
+    {
+      label: "Every message",
+      parts: parts.filter((part) => EVERY_MESSAGE_PARTS.has(part.kind)),
+    },
+    {
+      label: "This chat",
+      parts: parts.filter((part) => !EVERY_MESSAGE_PARTS.has(part.kind)),
+    },
+  ].filter((set) => set.parts.length > 0);
+  return (
+    <div className="mt-2" onMouseLeave={() => onHover(undefined)}>
+      {sets.map((set) => (
+        <div key={set.label}>
+          <div className="mt-1.5 flex h-6 items-center text-xs font-medium text-muted-foreground">
+            <span className="flex-1">{set.label}</span>
+            <span className="tabular-nums">
+              {formatNumber(set.parts.reduce((sum, p) => sum + p.tokens, 0))}
+            </span>
+          </div>
+          {set.parts.map((part) => (
+            <button
+              className={cn(
+                "-mx-2 flex h-6 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-left text-[13px]",
+                hovered === part.kind && "bg-foreground/6",
+              )}
+              key={part.kind}
+              onClick={onOpen}
+              onFocus={() => {
+                onHover(part.kind);
+              }}
+              onMouseEnter={() => {
+                onHover(part.kind);
+              }}
+              type="button"
+            >
+              <span
+                className={cn(
+                  "size-2.5 shrink-0 rounded-[3px]",
+                  CONTEXT_PARTS[part.kind].color,
+                )}
+              />
+              <span className="min-w-0 flex-1 truncate">
+                {CONTEXT_PARTS[part.kind].label}
+              </span>
+              <span className="text-muted-foreground tabular-nums">
+                {formatNumber(part.tokens)}
+              </span>
+            </button>
+          ))}
+        </div>
+      ))}
+      {free !== undefined && (
+        <div className="mt-1 flex h-6 items-center gap-2 text-[13px] text-muted-foreground">
+          <span className="size-2.5 shrink-0 rounded-[3px] bg-foreground/10" />
+          <span className="flex-1">Free</span>
+          <span className="tabular-nums">{formatNumber(free)}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Why room is made where it is, so a model that fits far more does not read
+ * as running out early: what sets the point, from the same numbers the agent
+ * acts on (`contextLimit`).
+ */
+export function limitLine(
+  limit: ContextLimit,
+  modelName: string | undefined,
+): string {
+  const fits =
+    limit.window === undefined
+      ? ""
+      : `${modelName ?? "This model"} fits ${formatNumber(limit.window)} tokens. `;
+  const at = `Instrument makes room at ${formatNumber(limit.tokens)}`;
+  switch (limit.reason) {
+    case "priceStep": {
+      return `${fits}${at}, before longer requests cost more.`;
+    }
+    case "workingLimit": {
+      return limit.workingLimit === undefined
+        ? `${fits}${at}.`
+        : `${fits}${at}, below the ${formatNumber(limit.workingLimit)} working limit the provider sets.`;
+    }
+    case "replyReserve": {
+      return `${fits}${at}, leaving space for the reply.`;
+    }
+  }
+}
+
+/** What the next message does first, when it makes room. */
+export function nextLine(next: NonNullable<ContextBreakdown["next"]>) {
+  return next === "rollover"
+    ? "Older replies will be left out when you send your next message, to make room."
+    : "Older tool results will be cleared when you send your next message, to make room.";
+}
+
+export function rolloverLine({
   at,
   droppedMessages,
   retainedUserMessages,
-}: NonNullable<Breakdown["rollover"]>): string {
+}: NonNullable<ContextBreakdown["rollover"]>): string {
   const when = isToday(at) ? `at ${format(at, "p")}` : `on ${format(at, "PP")}`;
   const dropped =
     droppedMessages === 1
       ? "1 earlier message was"
       : `${droppedMessages} earlier messages were`;
   return `${dropped} left out ${when}, and ${retainedUserMessages} of yours carried over.`;
-}
-
-/** A list in place of the parts, with the way back to them. */
-function DrillIn({
-  children,
-  label,
-  onBack,
-}: {
-  children: React.ReactNode;
-  label: string;
-  onBack: () => void;
-}) {
-  return (
-    <div className="flex min-h-0 flex-col text-sm">
-      <button
-        className="-mx-2 flex h-7 items-center gap-2 rounded-md px-2 text-left text-muted-foreground hover:bg-foreground/6 hover:text-foreground"
-        onClick={onBack}
-        type="button"
-      >
-        <ArrowLeftIcon className="size-4" />
-        {label}
-      </button>
-      <div className="-mx-4 mt-1 min-h-0 overflow-y-auto scroll-fade-y px-4">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-function Row({
-  color,
-  label,
-  muted = false,
-  note,
-  opens = false,
-  value,
-}: {
-  color?: string;
-  label: string;
-  muted?: boolean;
-  /** A word after the label, in gray. */
-  note?: string | undefined;
-  /** Whether pressing the row opens a list. */
-  opens?: boolean;
-  value: string;
-}) {
-  return (
-    <div className="flex h-6 items-center gap-2 text-[13px]">
-      {color && (
-        <span className={cn("size-2.5 shrink-0 rounded-[3px]", color)} />
-      )}
-      <span
-        className={cn(
-          "min-w-0 flex-1 truncate",
-          muted && "text-muted-foreground",
-        )}
-      >
-        {label}
-        {note && (
-          <span className="ml-1.5 text-xs text-muted-foreground">{note}</span>
-        )}
-      </span>
-      <span className="text-muted-foreground tabular-nums">{value}</span>
-      {opens && (
-        <CaretRightIcon className="-mr-0.5 size-3 shrink-0 text-muted-foreground" />
-      )}
-    </div>
-  );
 }

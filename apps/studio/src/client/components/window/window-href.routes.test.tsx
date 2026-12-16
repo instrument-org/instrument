@@ -44,6 +44,7 @@ describe("matchScreen against the route tree", () => {
     "/chats/2026-10",
     "/tasks?chat=2026-10-02-trip",
     "/tasks/ses_01JAAAAAAAAAAAAAAAAAAAAAAA?chat=2026-10-02-trip",
+    "/context/2026-10-02-trip?session=ses_01JAAAAAAAAAAAAAAAAAAAAAAA",
     "/help",
     "/help/whats-new",
     "/help/shortcuts",

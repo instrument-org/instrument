@@ -14,13 +14,18 @@ import {
   WouldRecord,
 } from "./prepare-model-messages";
 import { baselineInForce } from "./session-baseline";
-import { estimatedTokensOf, renderedOutput } from "./tool-result-clearing";
+import {
+  contextLimit,
+  estimatedTokensOf,
+  renderedOutput,
+} from "./tool-result-clearing";
 
 /**
  * What the session's next request is made of, for the context ring's
- * breakdown: each kind of content in it, the tool results and turns in it,
- * and what the session records of the window. A read: nothing is recorded,
- * and nothing here reaches the model.
+ * breakdown and the Context tab: each kind of content in it, the tool
+ * results and turns in it, each reply's reported size, and where the agent
+ * makes room. A read: nothing is recorded, and nothing here reaches the
+ * model.
  *
  * Each piece is estimated as tool-result clearing estimates a result, then
  * every count is scaled by one factor so the parts add up to the input tokens
@@ -40,9 +45,26 @@ const CONTEXT_PART_KINDS = [
 
 type PartKind = (typeof CONTEXT_PART_KINDS)[number];
 
+export const ContextLimitSchema = z.object({
+  reason: z.enum(["priceStep", "replyReserve", "workingLimit"]),
+  replyReserve: z.number().optional(),
+  tokens: z.number(),
+  window: z.number().optional(),
+  workingLimit: z.number().optional(),
+});
+
 export const ContextBreakdownSchema = z.object({
+  /**
+   * Whether `inputTokens` is the parts' estimate, where no reply reported a
+   * count (a provider that reports none, or a chat not yet answered).
+   */
+  estimated: z.boolean().optional(),
   /** The input tokens the provider last reported, which the parts add up to. */
   inputTokens: z.number(),
+  /** Where the agent makes room for the model asked; absent where it never does on its own. */
+  limit: ContextLimitSchema.optional(),
+  /** The model that served the last reply that reported a count. */
+  modelName: z.string().optional(),
   /**
    * What the next request records first, when it would leave older replies
    * out (a rollover) or clear older tool results, in which case the request
@@ -53,6 +75,16 @@ export const ContextBreakdownSchema = z.object({
   parts: z
     .array(z.object({ kind: z.enum(CONTEXT_PART_KINDS), tokens: z.number() }))
     .optional(),
+  /** Each reply that reported a count, oldest first, the newest {@link MAX_REPLIES}. */
+  replies: z.array(
+    z.object({
+      inputTokens: z.number(),
+      /** What the session did to make room just before this reply's request. */
+      madeRoom: z.enum(["cleared", "summarized"]).optional(),
+    }),
+  ),
+  /** Replies before the ones listed, which the chart leaves out. */
+  repliesBefore: z.number(),
   /** The rollover in force, from its stored mark. */
   rollover: z
     .object({
@@ -66,21 +98,43 @@ export const ContextBreakdownSchema = z.object({
     z.object({
       /** The file, page, command or search it was about, where its call names one. */
       about: z.string().optional(),
+      /** Which result it is, to ask for its text (`contextText`). */
+      callId: z.string(),
       tokens: z.number(),
       toolName: z.string(),
+      /** The turn it came in, as an index into `turns`. */
+      turn: z.number(),
     }),
   ),
-  /** Each turn's messages, oldest first: the person's words, the replies and the calls. */
+  /** Each turn, oldest first: the person's words, the replies and calls, and the results they brought. */
   turns: z.array(
     z.object({
       /** The first line of what the person wrote; absent for a turn the app started. */
       label: z.string().optional(),
+      /** For a turn the app started, the first line of the note it started with. */
+      note: z.string().optional(),
+      /** The words and calls in it, which the Messages part adds up. */
       tokens: z.number(),
     }),
   ),
 });
 
 export type ContextBreakdown = z.output<typeof ContextBreakdownSchema>;
+
+/** What a piece of the request `contextText` reads. */
+export const ContextTextTargetSchema = z.union([
+  z.object({
+    kind: z.enum(["instructions", "memories", "setup", "tools"]),
+  }),
+  z.object({ callId: z.string(), kind: z.literal("toolResult") }),
+  z.object({ index: z.number(), kind: z.literal("turn") }),
+]);
+
+/** Replies the chart shows, the newest. */
+const MAX_REPLIES = 120;
+
+/** Characters of a piece `contextText` hands back, from its start. */
+const MAX_TEXT_CHARACTERS = 200_000;
 
 /** The notes that are the chat's memory and instructions. */
 const MEMORY_NOTES = new Set([
@@ -103,14 +157,18 @@ const USER_MESSAGE_TAGS = new Set(["<user_message>", "</user_message>"]);
 
 const MAX_LABEL_CHARACTERS = 200;
 
-export async function contextBreakdown({
-  agent,
-  chatId,
-  fallbackModel,
-  model,
-  sessionId,
-  signal,
-}: {
+/** One piece of the request: what kind it is, its text, and where it sits. */
+interface Piece {
+  /** For a tool result, its call's id, tool and what it was about. */
+  call?: { about?: string; id: string; toolName: string };
+  files: number;
+  kind: PartKind;
+  text: string;
+  /** The turn it is in, for a message, a call or a result. */
+  turn?: number;
+}
+
+type Inputs = {
   agent: AnyAgent;
   chatId: ChatId;
   /**
@@ -121,14 +179,160 @@ export async function contextBreakdown({
   model: AIGatewayModel.Type;
   sessionId: StoreId.Session;
   signal: AbortSignal;
-}): Promise<ContextBreakdown> {
-  const { inputTokens } = await ChatReads.contextTokens({
+};
+
+export async function contextBreakdown(
+  inputs: Inputs,
+): Promise<ContextBreakdown> {
+  const { chatId, model, sessionId } = inputs;
+  const { inputTokens, modelName } = await ChatReads.contextTokens({
     chatId,
     sessionId,
-  }).unwrapOr({ inputTokens: 0 });
-  const rollover = await rolloverInForce(chatId, sessionId);
-  const empty = { inputTokens, ...(rollover && { rollover }) };
+  }).unwrapOr({ inputTokens: 0, modelName: undefined });
+  const history = await ChatReads.history({ chatId, sessionId });
+  const messages = history.isOk() ? history.value.messages : [];
+  const rollover = await rolloverInForce(chatId, sessionId, messages);
+  const limit = contextLimit(model);
+  const { replies, repliesBefore } = repliesOf(
+    history.isOk() ? history.value.own : [],
+  );
+  const empty = {
+    inputTokens,
+    ...(limit && { limit }),
+    ...(modelName !== undefined && { modelName }),
+    replies,
+    repliesBefore,
+    ...(rollover && { rollover }),
+    toolResults: [],
+    turns: [],
+  };
 
+  const request = await requestPieces(inputs);
+  if ("next" in request) {
+    return { ...empty, ...(request.next && { next: request.next }) };
+  }
+  const { pieces, turns } = request;
+
+  const estimates: Record<PartKind, number> = {
+    images: 0,
+    instructions: 0,
+    memories: 0,
+    messages: 0,
+    setup: 0,
+    toolResults: 0,
+    tools: 0,
+  };
+  const turnTokens = turns.map(() => 0);
+  for (const piece of pieces) {
+    const tokens = estimatedTokensOf(piece.text.length, piece.files);
+    estimates[piece.kind] += tokens;
+    if (piece.kind === "messages" && piece.turn !== undefined) {
+      turnTokens[piece.turn] = (turnTokens[piece.turn] ?? 0) + tokens;
+    }
+  }
+
+  const estimated = CONTEXT_PART_KINDS.reduce(
+    (sum, kind) => sum + estimates[kind],
+    0,
+  );
+  const scale = inputTokens > 0 && estimated > 0 ? inputTokens / estimated : 1;
+  const total = inputTokens > 0 ? inputTokens : Math.round(estimated);
+
+  return {
+    ...empty,
+    ...(inputTokens === 0 && { estimated: true, inputTokens: total }),
+    parts: roundedToTotal(
+      CONTEXT_PART_KINDS.map((kind) => ({
+        kind,
+        tokens: estimates[kind] * scale,
+      })),
+      total,
+    ),
+    toolResults: pieces
+      .flatMap(({ call, kind, text, turn }) =>
+        kind === "toolResults" && call !== undefined
+          ? [
+              {
+                ...(call.about !== undefined && { about: call.about }),
+                callId: call.id,
+                tokens: Math.round(estimatedTokensOf(text.length) * scale),
+                toolName: call.toolName,
+                turn: turn ?? 0,
+              },
+            ]
+          : [],
+      )
+      .toSorted((a, b) => b.tokens - a.tokens),
+    turns: turns.map((turn, index) => ({
+      ...turn,
+      tokens: Math.round((turnTokens[index] ?? 0) * scale),
+    })),
+  };
+}
+
+/**
+ * The text the next request sends for one piece of it: the instructions, the
+ * tool definitions, the context message, the memory notes, one tool result,
+ * or one turn's messages, from its start. Undefined where the request cannot
+ * be built read-only or holds no such piece.
+ */
+export async function contextText(
+  inputs: Inputs & { target: z.output<typeof ContextTextTargetSchema> },
+): Promise<{ text: string; truncated: boolean } | undefined> {
+  const request = await requestPieces(inputs);
+  if ("next" in request) {
+    return undefined;
+  }
+  const { target } = inputs;
+  const chosen = request.pieces.filter((piece) => {
+    switch (target.kind) {
+      case "toolResult": {
+        return piece.call?.id === target.callId;
+      }
+      case "turn": {
+        return piece.kind === "messages" && piece.turn === target.index;
+      }
+      default: {
+        return piece.kind === target.kind;
+      }
+    }
+  });
+  if (chosen.length === 0) {
+    return undefined;
+  }
+  const text = chosen
+    .map((piece) =>
+      piece.files === 0
+        ? piece.text
+        : [
+            piece.text,
+            `[${piece.files} ${piece.files === 1 ? "image" : "images"}]`,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+    )
+    .join("\n\n");
+  return {
+    text: text.slice(0, MAX_TEXT_CHARACTERS),
+    truncated: text.length > MAX_TEXT_CHARACTERS,
+  };
+}
+
+/**
+ * The next request built read-only and cut into pieces, with its turns; or
+ * what it would record first, when it cannot be built without recording.
+ */
+async function requestPieces({
+  agent,
+  chatId,
+  fallbackModel,
+  model,
+  sessionId,
+  signal,
+}: Inputs): Promise<
+  | { next: "clearing" | "rollover" | undefined }
+  | { pieces: Piece[]; turns: { label?: string; note?: string }[] }
+> {
   const notes = new Map<string, TextRole>();
   const build = (asked: AIGatewayModel.Type) =>
     prepareModelMessages({
@@ -166,10 +370,7 @@ export async function contextBreakdown({
     const what =
       built.error instanceof WouldRecord ? built.error.what : undefined;
     return {
-      ...empty,
-      ...((what === "rollover" || what === "clearing") && { next: what }),
-      toolResults: [],
-      turns: [],
+      next: what === "rollover" || what === "clearing" ? what : undefined,
     };
   }
   const messages = built.value;
@@ -204,69 +405,33 @@ export async function contextBreakdown({
             ? "note"
             : "typed"));
 
-  const counted = countRequest(messages, roleOf);
-  counted.estimates.tools = await toolDefinitionTokens(agent, chatId, model);
-
-  const estimated = CONTEXT_PART_KINDS.reduce(
-    (sum, kind) => sum + counted.estimates[kind],
-    0,
-  );
-  const scale = inputTokens > 0 && estimated > 0 ? inputTokens / estimated : 1;
-  const total = inputTokens > 0 ? inputTokens : Math.round(estimated);
-
-  return {
-    ...empty,
-    parts: roundedToTotal(
-      CONTEXT_PART_KINDS.map((kind) => ({
-        kind,
-        tokens: counted.estimates[kind] * scale,
-      })),
-      total,
-    ),
-    toolResults: counted.toolResults
-      .map((result) => ({
-        ...result,
-        tokens: Math.round(result.tokens * scale),
-      }))
-      .toSorted((a, b) => b.tokens - a.tokens),
-    turns: counted.turns.map((turn) => ({
-      ...turn,
-      tokens: Math.round(turn.tokens * scale),
-    })),
-  };
+  const { pieces, turns } = piecesOf(messages, roleOf);
+  pieces.push({
+    files: 0,
+    kind: "tools",
+    text: await toolDefinitions(agent, chatId, model),
+  });
+  return { pieces, turns };
 }
 
-/** Each kind's estimate, and the tool results and turns, in the request as built. */
-function countRequest(
+/** The request cut into pieces by kind, and its turns, in order. */
+function piecesOf(
   messages: readonly ModelMessage[],
   roleOf: (text: string) => TextRole,
-) {
-  const estimates: Record<PartKind, number> = {
-    images: 0,
-    instructions: 0,
-    memories: 0,
-    messages: 0,
-    setup: 0,
-    toolResults: 0,
-    tools: 0,
-  };
-  const toolResults: ContextBreakdown["toolResults"] = [];
-  const turns: ContextBreakdown["turns"] = [];
+): { pieces: Piece[]; turns: { label?: string; note?: string }[] } {
+  const pieces: Piece[] = [];
+  const turns: { label?: string; note?: string }[] = [];
   const calls = new Map<string, unknown>();
   let previousRole: ModelMessage["role"] | undefined;
 
-  const addToTurn = (tokens: number) => {
-    const turn = turns.at(-1);
-    if (turn === undefined) {
-      turns.push({ tokens });
-    } else {
-      turn.tokens += tokens;
+  const currentTurn = () => {
+    if (turns.length === 0) {
+      turns.push({});
     }
+    return turns.length - 1;
   };
-  const addMessage = (characters: number) => {
-    const tokens = estimatedTokensOf(characters);
-    estimates.messages += tokens;
-    addToTurn(tokens);
+  const addMessage = (text: string) => {
+    pieces.push({ files: 0, kind: "messages", text, turn: currentTurn() });
   };
   const addResult = (
     part: Extract<
@@ -275,20 +440,27 @@ function countRequest(
     >,
   ) => {
     const { files, text } = renderedOutput(part.output);
-    const tokens = estimatedTokensOf(text.length);
-    estimates.toolResults += tokens;
-    estimates.images += estimatedTokensOf(0, files);
     const about = aboutCall(calls.get(part.toolCallId));
-    toolResults.push({
-      ...(about !== undefined && { about }),
-      tokens,
-      toolName: part.toolName,
+    const turn = currentTurn();
+    pieces.push({
+      call: {
+        ...(about !== undefined && { about }),
+        id: part.toolCallId,
+        toolName: part.toolName,
+      },
+      files: 0,
+      kind: "toolResults",
+      text,
+      turn,
     });
+    if (files > 0) {
+      pieces.push({ files, kind: "images", text: "", turn });
+    }
   };
 
   for (const message of messages) {
     if (message.role === "system") {
-      estimates.instructions += estimatedTokensOf(message.content.length);
+      pieces.push({ files: 0, kind: "instructions", text: message.content });
       continue;
     }
     if (message.role === "tool") {
@@ -320,20 +492,30 @@ function countRequest(
           texts.some(({ role }) => role === "note" || role === "memories"));
       if (startsTurn) {
         const label = typed && labelOf(typed.text);
-        turns.push({ ...(label && { label }), tokens: 0 });
+        const note =
+          label === undefined
+            ? texts
+                .filter(({ role }) => role === "note")
+                .map(({ text }) => labelOf(withoutTags(text)))
+                .find((line) => line !== undefined)
+            : undefined;
+        turns.push(label ? { label } : note ? { note } : {});
       }
       for (const { role, text } of texts) {
-        if (role === "setup") {
-          estimates.setup += estimatedTokensOf(text.length);
-        } else if (role === "memories") {
-          estimates.memories += estimatedTokensOf(text.length);
+        if (role === "setup" || role === "memories") {
+          pieces.push({ files: 0, kind: role, text });
         } else {
-          addMessage(text.length);
+          addMessage(text);
         }
       }
       for (const part of content) {
         if (part.type !== "text") {
-          estimates.images += estimatedTokensOf(0, 1);
+          pieces.push({
+            files: 1,
+            kind: "images",
+            text: "",
+            turn: currentTurn(),
+          });
         }
       }
       if (texts.some(({ role }) => role !== "setup") || hasFile) {
@@ -347,15 +529,15 @@ function countRequest(
         case "text":
         case "reasoning": {
           if (roleOf(part.text) === "setup") {
-            estimates.setup += estimatedTokensOf(part.text.length);
+            pieces.push({ files: 0, kind: "setup", text: part.text });
           } else {
-            addMessage(part.text.length);
+            addMessage(part.text);
           }
           break;
         }
         case "tool-call": {
           calls.set(part.toolCallId, part.input);
-          addMessage(part.toolName.length + JSON.stringify(part.input).length);
+          addMessage(`${part.toolName} ${JSON.stringify(part.input)}`);
           break;
         }
         case "tool-result": {
@@ -364,7 +546,12 @@ function countRequest(
         }
         case "file":
         case "reasoning-file": {
-          estimates.images += estimatedTokensOf(0, 1);
+          pieces.push({
+            files: 1,
+            kind: "images",
+            text: "",
+            turn: currentTurn(),
+          });
           break;
         }
         default: {
@@ -375,28 +562,26 @@ function countRequest(
     previousRole = message.role;
   }
 
-  return { estimates, toolResults, turns };
+  return { pieces, turns };
 }
 
-/** The tokens the agent's tool definitions take, serialized as a provider is sent them. */
-async function toolDefinitionTokens(
+/** The agent's tool definitions, serialized as a provider is sent them. */
+async function toolDefinitions(
   agent: AnyAgent,
   chatId: ChatId,
   model: AIGatewayModel.Type,
-): Promise<number> {
+): Promise<string> {
   const tools = await agent.getTools();
   const definitions = await Promise.all(
     tools.map(async (tool) => {
       const built = await tool.aiSDKTool({ chatId, model });
       const inputSchema: unknown = await asSchema(built.inputSchema).jsonSchema;
-      // Typed loosely on the agent's tool list; only its length counts here.
+      // Typed loosely on the agent's tool list.
       const name: unknown = tool.name;
       return { description: built.description, inputSchema, name };
     }),
   );
-  return definitions.length === 0
-    ? 0
-    : estimatedTokensOf(JSON.stringify(definitions).length);
+  return definitions.length === 0 ? "" : JSON.stringify(definitions, null, 2);
 }
 
 /** What a call was about, from its input: the file, page, command or search it names. */
@@ -439,6 +624,14 @@ function firstLine(text: string): string {
   return text.trim().split("\n")[0]?.trim() ?? "";
 }
 
+/** Text with the lines that are only a tag (`<instrument-system-note>`) left out. */
+function withoutTags(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !/^\s*<\/?[\w-]+>\s*$/.test(line))
+    .join("\n");
+}
+
 function labelOf(text: string): string | undefined {
   const line = firstLine(text);
   return line === "" ? undefined : line.slice(0, MAX_LABEL_CHARACTERS);
@@ -473,10 +666,47 @@ function roundedToTotal(
   return rounded;
 }
 
+/**
+ * Each reply of the session's own that reported a count, as the ring read
+ * it then, with where room was made before it: a summary (a rollover's
+ * mark) or a clearing, each recorded on the message the next request
+ * followed.
+ */
+function repliesOf(own: readonly SessionMessage.WithParts[]): {
+  replies: ContextBreakdown["replies"];
+  repliesBefore: number;
+} {
+  const replies: ContextBreakdown["replies"] = [];
+  let madeRoom: "cleared" | "summarized" | undefined;
+  for (const message of own) {
+    if (
+      message.role === "assistant" &&
+      Number.isFinite(message.metadata.usage?.inputTokens) &&
+      (message.metadata.usage?.inputTokens ?? 0) > 0
+    ) {
+      replies.push({
+        inputTokens: message.metadata.usage?.inputTokens ?? 0,
+        ...(madeRoom && { madeRoom }),
+      });
+      madeRoom = undefined;
+    }
+    for (const part of message.parts) {
+      if (part.type === "data-contextRollover") {
+        madeRoom = "summarized";
+      } else if (part.type === "data-toolResultsCleared" && !madeRoom) {
+        madeRoom = "cleared";
+      }
+    }
+  }
+  const repliesBefore = Math.max(0, replies.length - MAX_REPLIES);
+  return { replies: replies.slice(repliesBefore), repliesBefore };
+}
+
 /** The rollover in force on the session, from the mark it left. */
 async function rolloverInForce(
   chatId: ChatId,
   sessionId: StoreId.Session,
+  messages: readonly SessionMessage.WithParts[],
 ): Promise<ContextBreakdown["rollover"]> {
   const session = await ChatReads.session({ chatId, sessionId }).unwrapOr(
     undefined,
@@ -484,12 +714,8 @@ async function rolloverInForce(
   if (session?.rolledOverAfterMessageId === undefined) {
     return undefined;
   }
-  const history = await ChatReads.history({ chatId, sessionId });
-  if (history.isErr()) {
-    return undefined;
-  }
-  const mark = history.value.messages
-    .flatMap((message: SessionMessage.WithParts) => message.parts)
+  const mark = messages
+    .flatMap((message) => message.parts)
     .findLast((part) => part.type === "data-contextRollover");
   return mark?.type === "data-contextRollover"
     ? {

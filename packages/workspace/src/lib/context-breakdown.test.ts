@@ -10,9 +10,10 @@ import { StoreId } from "../schemas/store-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { ChatWrites } from "./chat-writes";
-import { contextBreakdown } from "./context-breakdown";
+import { contextBreakdown, contextText } from "./context-breakdown";
 import { prepareModelMessages } from "./prepare-model-messages";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
+import { contextLimit } from "./tool-result-clearing";
 
 const model = createMockAIGatewayModel({ author: "anthropic" });
 const smallWindowModel = createMockAIGatewayModel({ contextLength: 1000 });
@@ -193,7 +194,14 @@ describe("contextBreakdown", () => {
     await save(readStep("large.md", "frames and brood ".repeat(400)));
     await save(reply("Done, the notes are sorted.", 50_000));
     await save(userMessage("Now the honey prices"));
-    await save(reply("Prices are listed.", 60_000));
+    await save({
+      ...reply("Prices are listed.", 60_000),
+      // A router reports the model it picked by id alone.
+      metadata: {
+        ...reply("", 60_000).metadata,
+        modelIdServed: "anthropic/claude-haiku-5.5",
+      },
+    });
 
     const result = await breakdown();
     const tokens = Object.fromEntries(
@@ -201,6 +209,7 @@ describe("contextBreakdown", () => {
     );
 
     expect(result.inputTokens).toBe(60_000);
+    expect(result.modelName).toBe("Claude Haiku 5.5");
     expect(
       (result.parts ?? []).reduce((sum, part) => sum + part.tokens, 0),
     ).toBe(60_000);
@@ -221,6 +230,77 @@ describe("contextBreakdown", () => {
     ]);
     expect(result.next).toBeUndefined();
     expect(result.rollover).toBeUndefined();
+    expect(result.replies.map(({ inputTokens }) => inputTokens)).toEqual([
+      50_000, 60_000,
+    ]);
+  });
+
+  it("reads one piece of the request's text when asked", async () => {
+    await save(userMessage("Sort out the hive notes"));
+    await save(readStep("small.md", "a short note"));
+    await save(readStep("large.md", "frames and brood ".repeat(400)));
+    await save(reply("Done.", 50_000));
+    const { toolResults } = await breakdown();
+    const read = (target: Parameters<typeof contextText>[0]["target"]) =>
+      contextText({
+        agent,
+        chatId,
+        model,
+        sessionId,
+        signal: AbortSignal.timeout(30_000),
+        target,
+      });
+
+    expect(
+      (await read({ callId: toolResults[0]?.callId ?? "", kind: "toolResult" }))
+        ?.text,
+    ).toContain("frames and brood");
+    const small = await read({
+      callId: toolResults[1]?.callId ?? "",
+      kind: "toolResult",
+    });
+    expect(small?.text).toContain("a short note");
+    expect(small?.text).not.toContain("frames and brood");
+    expect((await read({ kind: "instructions" }))?.text).toBe(SYSTEM_PROMPT);
+    expect((await read({ kind: "setup" }))?.text).toBe(CONTEXT_TEXT);
+  });
+
+  it("names a turn the app started by its note's first line", async () => {
+    await save(userMessage("Sort out the hive notes"));
+    await save(reply("Done.", 40_000));
+    const id = StoreId.newMessageId();
+    await save({
+      id,
+      metadata: { createdAt: new Date(), sessionId },
+      parts: [
+        {
+          data: { computer: "Windows (win32 10.0.26200)", platform: "win32" },
+          metadata: metadataOf(id),
+          type: "data-environmentChange",
+        },
+      ],
+      role: "user",
+    });
+    await save(reply("Noted.", 41_000));
+
+    const { turns } = await breakdown();
+
+    expect(turns).toHaveLength(2);
+    expect(turns[1]?.label).toBeUndefined();
+    expect(turns[1]?.note).toMatch(/^These facts about the computer/);
+  });
+
+  it("estimates the total where no reply reported a count", async () => {
+    await save(userMessage("Sort out the hive notes"));
+    await save(reply("Done."));
+
+    const result = await breakdown();
+
+    expect(result.estimated).toBe(true);
+    expect(result.inputTokens).toBeGreaterThan(0);
+    expect(result.inputTokens).toBe(
+      result.parts?.reduce((sum, part) => sum + part.tokens, 0),
+    );
   });
 
   it("says the next message leaves older replies out rather than building it", async () => {
@@ -257,5 +337,39 @@ describe("contextBreakdown", () => {
       retainedUserMessages: 1,
     });
     expect(result.rollover?.at).toBeInstanceOf(Date);
+  });
+});
+
+describe("contextLimit", () => {
+  const priced = (contextLength: number | undefined, step: number) => ({
+    ...createMockAIGatewayModel({ contextLength }),
+    pricing: { higherPriceFromPromptTokens: step, input: 0.1, output: 0.5 },
+  });
+
+  it.each([
+    [
+      "the price step under the window",
+      priced(1_000_000, 100_000),
+      { reason: "priceStep", tokens: 85_000, window: 1_000_000 },
+    ],
+    [
+      "the window less the reply's reserve",
+      createMockAIGatewayModel({ contextLength: 200_000 }),
+      { reason: "replyReserve", replyReserve: 32_000, tokens: 142_800 },
+    ],
+    [
+      "the provider's working limit",
+      {
+        ...createMockAIGatewayModel({ contextLength: 1_000_000 }),
+        autoCompactTokenLimit: 400_000,
+      },
+      { reason: "workingLimit", tokens: 340_000, workingLimit: 400_000 },
+    ],
+  ])("makes room at 85%% of %s", (_name, asked, expected) => {
+    expect(contextLimit(asked)).toMatchObject(expected);
+  });
+
+  it("names no limit for a model with neither a window nor a price step", () => {
+    expect(contextLimit(createMockAIGatewayModel())).toBeUndefined();
   });
 });

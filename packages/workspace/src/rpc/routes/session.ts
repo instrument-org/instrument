@@ -1,5 +1,7 @@
 import {
+  type AIGatewayModel,
   AIGatewayModelURI,
+  type AIGatewayTypedError,
   ModelChoiceSchema,
   fetchModel,
 } from "@instrument-org/ai-gateway";
@@ -24,13 +26,18 @@ import { ChatReads } from "../../lib/chat-reads";
 import {
   contextBreakdown as readContextBreakdown,
   ContextBreakdownSchema,
+  ContextLimitSchema,
+  contextText as readContextText,
+  ContextTextTargetSchema,
 } from "../../lib/context-breakdown";
+import { contextLimit } from "../../lib/tool-result-clearing";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { setChatModel, setChatModelChoice } from "../../lib/chat-settings";
 import { sessionRole } from "../../lib/chat/children";
 import { base, toORPCError } from "../base";
+import { type WorkspaceConfig } from "../../types";
 import { distinct, liveRead } from "../live-read";
 
 // Run the agent over the session as it stands, with nothing added to it. What
@@ -359,30 +366,102 @@ const continueAfterClose = base
     });
   });
 
+const ContextTokensInputSchema = z.object({
+  id: ChatIdSchema,
+  /** The model the next message goes to, whose limit is read with the count. */
+  modelURI: AIGatewayModelURI.Schema.optional(),
+  sessionId: StoreId.SessionSchema,
+});
+
 const contextTokens = base
-  .input(
+  .input(ContextTokensInputSchema)
+  .output(
     z.object({
-      id: ChatIdSchema,
-      sessionId: StoreId.SessionSchema,
+      inputTokens: z.number(),
+      /** Where the agent makes room for `modelURI`'s model (`contextLimit`). */
+      limit: ContextLimitSchema.optional(),
+      modelId: z.string().optional(),
+      modelName: z.string().optional(),
     }),
   )
-  .output(z.object({ inputTokens: z.number(), modelId: z.string().optional() }))
-  .handler(async ({ errors, input }) => {
-    const { id, sessionId } = input;
+  .handler(async ({ context, errors, input }) => {
+    const { id, modelURI, sessionId } = input;
     const chatId = id;
 
     const counted = await ChatReads.contextTokens({ chatId, sessionId });
     if (counted.isErr()) {
       throw toORPCError(counted.error, errors);
     }
-
-    return counted.value;
+    if (counted.value.inputTokens === 0) {
+      return counted.value;
+    }
+    const model = await askedModel(context, chatId, sessionId, modelURI);
+    const limit = "model" in model ? contextLimit(model.model) : undefined;
+    return { ...counted.value, ...(limit && { limit }) };
   });
+
+/**
+ * The model the next message goes to, or the one that answered last where
+ * that one can't be reached here (no URI, or its provider isn't set up on
+ * this computer), so a chat on such a model still reads its own limit.
+ */
+async function askedModel(
+  context: { workspaceConfig: WorkspaceConfig },
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  modelURI: AIGatewayModelURI.Type | undefined,
+): Promise<
+  | { model: AIGatewayModel.Type }
+  | { error: AIGatewayTypedError.Type | undefined }
+> {
+  const fetched =
+    modelURI === undefined ? undefined : await modelOf(context, modelURI);
+  if (fetched?.ok) {
+    return { model: fetched.value };
+  }
+  const last = await lastReplyModel(chatId, sessionId);
+  if (last !== undefined) {
+    return { model: last };
+  }
+  return { error: fetched?.error };
+}
+
+function modelOf(
+  context: { workspaceConfig: WorkspaceConfig },
+  modelURI: AIGatewayModelURI.Type,
+) {
+  return fetchModel({
+    captureException: context.workspaceConfig.captureException,
+    configs: context.workspaceConfig.getAIProviderConfigs(),
+    modelCache: context.workspaceConfig.modelCache,
+    modelRoutes: context.workspaceConfig.modelRoutes,
+    modelURI,
+  });
+}
+
+/** The model that served the session's last reply, for a request a switch would hold back. */
+async function lastReplyModel(chatId: ChatId, sessionId: StoreId.Session) {
+  const history = await ChatReads.history({ chatId, sessionId });
+  return history.isOk()
+    ? history.value.messages.findLast(
+        (message): message is SessionMessage.AssistantWithParts =>
+          message.role === "assistant" &&
+          message.metadata.aiGatewayModel !== undefined,
+      )?.metadata.aiGatewayModel
+    : undefined;
+}
+
+/**
+ * Least time between two reads of the breakdown while it is open: each one
+ * builds the next request, so a chat at work, which writes a batch every
+ * step, is read again at most this often.
+ */
+const BREAKDOWN_READ_SPACING_MS = 5000;
 
 const ContextBreakdownInputSchema = z.object({
   id: ChatIdSchema,
-  /** The model the next message goes to. */
-  modelURI: AIGatewayModelURI.Schema,
+  /** The model the next message goes to; the one that answered last when absent or not reachable here. */
+  modelURI: AIGatewayModelURI.Schema.optional(),
   sessionId: StoreId.SessionSchema,
 });
 
@@ -392,32 +471,53 @@ const contextBreakdown = base
   .output(ContextBreakdownSchema)
   .handler(async ({ context, errors, input, signal }) => {
     const { id, modelURI, sessionId } = input;
-    const model = await fetchModel({
-      captureException: context.workspaceConfig.captureException,
-      configs: context.workspaceConfig.getAIProviderConfigs(),
-      modelCache: context.workspaceConfig.modelCache,
-      modelRoutes: context.workspaceConfig.modelRoutes,
-      modelURI,
-    });
-    if (!model.ok) {
-      throw toORPCError(model.error, errors);
+    const model = await askedModel(context, id, sessionId, modelURI);
+    if (!("model" in model)) {
+      throw model.error
+        ? toORPCError(model.error, errors)
+        : errors.NOT_FOUND({ message: "No model has answered in this chat." });
     }
-    const history = await ChatReads.history({ chatId: id, sessionId });
-    const lastReply = history.isOk()
-      ? history.value.messages.findLast(
-          (message): message is SessionMessage.AssistantWithParts =>
-            message.role === "assistant" &&
-            message.metadata.aiGatewayModel !== undefined,
-        )
-      : undefined;
+    const fallbackModel = await lastReplyModel(id, sessionId);
     return readContextBreakdown({
       agent: instrumentAgent,
       chatId: id,
-      fallbackModel: lastReply?.metadata.aiGatewayModel,
-      model: model.value,
+      ...(fallbackModel && { fallbackModel }),
+      model: model.model,
       sessionId,
       signal: signal ?? AbortSignal.timeout(30_000),
     });
+  });
+
+/**
+ * The text the next request sends for one piece of it, read when someone
+ * opens that piece in the Context tab (`context-breakdown.ts`). Null where
+ * the request cannot be built without recording, or holds no such piece.
+ */
+const contextText = base
+  .input(
+    ContextBreakdownInputSchema.extend({ target: ContextTextTargetSchema }),
+  )
+  .output(z.object({ text: z.string(), truncated: z.boolean() }).nullable())
+  .handler(async ({ context, errors, input, signal }) => {
+    const { id, modelURI, sessionId, target } = input;
+    const model = await askedModel(context, id, sessionId, modelURI);
+    if (!("model" in model)) {
+      throw model.error
+        ? toORPCError(model.error, errors)
+        : errors.NOT_FOUND({ message: "No model has answered in this chat." });
+    }
+    const fallbackModel = await lastReplyModel(id, sessionId);
+    return (
+      (await readContextText({
+        agent: instrumentAgent,
+        chatId: id,
+        ...(fallbackModel && { fallbackModel }),
+        model: model.model,
+        sessionId,
+        signal: signal ?? AbortSignal.timeout(30_000),
+        target,
+      })) ?? null
+    );
   });
 
 const live = {
@@ -425,6 +525,9 @@ const live = {
   contextBreakdown: base
     .input(ContextBreakdownInputSchema)
     .handler(async function* ({ context, input, signal }) {
+      // A burst of writes while a read is under way is one more read
+      // (`liveRead`), and that read waits out the spacing first.
+      let readAt = 0;
       yield* distinct(
         liveRead({
           changes: [
@@ -433,32 +536,37 @@ const live = {
               signal,
             ),
           ],
-          read: () => call(contextBreakdown, input, { context, signal }),
+          read: async () => {
+            const wait = readAt + BREAKDOWN_READ_SPACING_MS - Date.now();
+            if (wait > 0) {
+              await sleep(wait);
+            }
+            readAt = Date.now();
+            return call(contextBreakdown, input, { context, signal });
+          },
         }),
       );
     }),
-  contextTokens: base
-    .input(
-      z.object({
-        id: ChatIdSchema,
-        sessionId: StoreId.SessionSchema,
+  contextTokens: base.input(ContextTokensInputSchema).handler(async function* ({
+    context,
+    input,
+    signal,
+  }) {
+    // The count is read from this session's written messages alone, so a
+    // streaming turn's memory wakes nothing, and a burst of writes is one
+    // read.
+    yield* distinct(
+      liveRead({
+        changes: [changedMessageBatches({ ...input, live: false }, signal)],
+        read: () => call(contextTokens, input, { context, signal }),
       }),
-    )
-    .handler(async function* ({ context, input, signal }) {
-      // The count is read from this session's written messages alone, so a
-      // streaming turn's memory wakes nothing, and a burst of writes is one
-      // read.
-      yield* distinct(
-        liveRead({
-          changes: [changedMessageBatches({ ...input, live: false }, signal)],
-          read: () => call(contextTokens, input, { context, signal }),
-        }),
-      );
-    }),
+    );
+  }),
 };
 
 export const session = {
   contextBreakdown,
+  contextText,
   continueAfterClose,
   editWhenDone: editWhenDoneMessage,
   giveBack,

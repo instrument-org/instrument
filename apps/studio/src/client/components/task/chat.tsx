@@ -1995,9 +1995,9 @@ function TranscriptStream({
 }
 
 /**
- * The button to the end, with a dot for a question the chat waits on. It spins
- * while the chat works or one of its tasks does, whose card or line is at the
- * end.
+ * The button to the end, with a question mark for a question the chat waits
+ * on. It spins while the chat works or one of its tasks does, whose card or
+ * line is at the end.
  */
 function JumpToLatest({ busy, waiting }: { busy: boolean; waiting: boolean }) {
   const isTaskWorking = useRunningWork().some((item) => item.kind === "task");

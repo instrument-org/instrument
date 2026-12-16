@@ -310,7 +310,7 @@ const TILE_TONE = {
 
 type Glyph = ComponentType<{
   className?: string;
-  weight?: "bold" | "regular";
+  weight?: "bold" | "fill" | "regular";
 }>;
 
 /**

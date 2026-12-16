@@ -1,7 +1,5 @@
 import { openSettings } from "@/client/atoms/settings-modal";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
-import { Button } from "@/client/components/ui/button";
-import { NOTICE_TOASTER } from "@/client/components/ui/toaster";
 import { useWindow } from "@/client/components/window/context";
 import { useTabGroupActions } from "@/client/components/window/tab-groups";
 import { chatOfHref } from "@/client/components/window/window-href";
@@ -15,7 +13,6 @@ import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
 import { ShieldWarningIcon } from "@phosphor-icons/react/ShieldWarning";
 import { SparkleIcon } from "@phosphor-icons/react/Sparkle";
 import { UserCircleIcon } from "@phosphor-icons/react/UserCircle";
-import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { atom, useAtomValue } from "jotai";
 import {
@@ -154,41 +151,26 @@ function useToastLoudNotices(
 }
 
 /**
- * Toasts a notice as a card of its own, from the corner over the ?: critical
- * ones stay until closed. Closing it leaves the notice in Help; its action
- * closes it and does what it says.
+ * Toasts a notice as the window's other toasts are, its icon tinted by how
+ * urgent it is: one that warns as a warning, and a critical one staying until
+ * closed, waiting behind newer toasts as a loading one does. Closing it leaves
+ * the notice in Help; its action closes it and does what it says.
  */
 export function showNoticeToast(notice: BellNotice, onAction: () => void) {
-  toast.drawn(
-    (id) => (
-      <NoticeToastCard
-        action={
-          notice.action && {
-            label: notice.action.label,
-            onClick: () => {
-              toast.dismiss(id);
-              onAction();
-            },
-          }
-        }
-        body={notice.body}
-        onClose={() => {
-          toast.dismiss(id);
-        }}
-        title={notice.title}
-        {...noticeLook(notice)}
-      />
-    ),
-    {
-      actionable: !!notice.action,
-      description: notice.body,
-      duration: notice.severity === "critical" ? Infinity : undefined,
-      id: notice.id,
-      title: notice.title,
-      toasterId: NOTICE_TOASTER,
-      warning: warns(notice),
+  const show = warns(notice) ? toast.warning : toast;
+  show(notice.title, {
+    action: notice.action && {
+      label: notice.action.label,
+      onClick: () => {
+        toast.dismiss(notice.id);
+        onAction();
+      },
     },
-  );
+    description: notice.body,
+    duration: notice.severity === "critical" ? Infinity : undefined,
+    icon: <NoticeToastIcon {...noticeLook(notice)} />,
+    id: notice.id,
+  });
 }
 
 /** Whether this window has the keyboard, following it as it comes and goes. */
@@ -245,7 +227,7 @@ type NoticeTone = "danger" | "neutral" | "warning";
 
 type Glyph = ComponentType<{
   className?: string;
-  weight?: "bold" | "regular";
+  weight?: "bold" | "fill" | "regular";
 }>;
 
 /** How a notice looks at its left: its icon or a mark in the icon's place, its tone, and an amber badge. */
@@ -295,76 +277,36 @@ export function noticeLook(notice: BellNotice): NoticeLook {
   };
 }
 
+/**
+ * A toast is the theme's inverse, so its tones are the other theme's: its own
+ * red and muted color, and an amber whose `dark:` shade is a light page's.
+ */
 const TOAST_TONE_CLASS = {
-  danger: "bg-destructive/10 text-destructive dark:bg-destructive/20",
-  neutral: "bg-foreground/6 text-muted-foreground",
-  warning:
-    "bg-warning-500/15 text-warning-700 dark:bg-warning-500/15 dark:text-warning-300",
+  danger: "text-(--toast-error)",
+  neutral: "text-(--toast-muted)",
+  warning: "text-warning-300 dark:text-warning-700",
 } satisfies Record<NoticeTone, string>;
 
-/**
- * A notice as a toast: its icon tinted by how urgent it is, the title, the
- * line under it, its one action, and a close button that only closes the
- * toast, leaving the notice waiting in Help.
- */
-function NoticeToastCard({
-  action,
+/** A notice's icon in its toast, filled as the other toasts' are. */
+function NoticeToastIcon({
   alert = false,
-  body,
   icon: Icon,
   mark,
-  onClose,
-  title,
   tone,
-}: NoticeLook & {
-  action?: { label: string; onClick: () => void };
-  body: string;
-  onClose: () => void;
-  title: string;
-}) {
+}: NoticeLook) {
   return (
-    <div className="relative flex gap-3 rounded-lg p-2.5">
-      <span
-        className={cn(
-          "relative grid size-7 shrink-0 place-items-center rounded-full",
-          TOAST_TONE_CLASS[tone],
-        )}
-      >
-        {mark ?? <Icon className="size-3.5" weight="bold" />}
-        {alert && (
-          <span className="absolute -right-0.5 -bottom-0.5 grid size-3.5 place-items-center rounded-full bg-warning-500 text-warning-900 ring-2 ring-popover">
-            <ExclamationMarkIcon className="size-2.5" weight="bold" />
-          </span>
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="pr-6 text-[13px] leading-5 font-medium text-pretty">
-          {title}
-        </div>
-        <p className="text-xs leading-4.5 text-pretty text-muted-foreground">
-          {body}
-        </p>
-        {action && (
-          <Button
-            className="mt-2"
-            onClick={action.onClick}
-            size="xs"
-            variant="secondary"
-          >
-            {action.label}
-          </Button>
-        )}
-      </div>
-      <Button
-        aria-label="Close"
-        // Centered on the title's first line.
-        className="absolute top-2 right-2 size-6 text-muted-foreground/60 not-disabled:hover:text-muted-foreground"
-        onClick={onClose}
-        size="icon-sm"
-        variant="ghost"
-      >
-        <XIcon className="size-3.5" />
-      </Button>
-    </div>
+    <span
+      className={cn(
+        "relative grid size-5 place-items-center",
+        TOAST_TONE_CLASS[tone],
+      )}
+    >
+      {mark ?? <Icon className="size-5" weight="fill" />}
+      {alert && (
+        <span className="absolute -right-1 -bottom-1 grid size-3 place-items-center rounded-full bg-warning-500 text-warning-900">
+          <ExclamationMarkIcon className="size-2" weight="bold" />
+        </span>
+      )}
+    </span>
   );
 }

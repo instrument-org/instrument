@@ -15,11 +15,15 @@ const NOTICE = {
 
 const spies = vi.hoisted(() => ({
   claimToast: vi.fn<() => Promise<boolean>>(),
-  drawn: vi.fn(),
+  warning: vi.fn(),
 }));
 
 vi.mock("@/client/lib/toast", () => ({
-  toast: { dismiss: vi.fn(), drawn: spies.drawn, error: vi.fn() },
+  toast: Object.assign(vi.fn(), {
+    dismiss: vi.fn(),
+    error: vi.fn(),
+    warning: spies.warning,
+  }),
 }));
 vi.mock("@/client/components/window/context", () => ({
   useWindow: () => ({ openScreen: vi.fn() }),
@@ -74,5 +78,5 @@ it.each([
     grant(true);
     await Promise.resolve();
   });
-  expect(spies.drawn).toHaveBeenCalledTimes(toasts);
+  expect(spies.warning).toHaveBeenCalledTimes(toasts);
 });

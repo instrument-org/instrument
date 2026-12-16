@@ -10,7 +10,6 @@ import {
   type PointerEvent,
   type ReactNode,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -32,11 +31,7 @@ import { cn } from "@/client/lib/utils";
 import { buttonVariants } from "./button";
 import { Spinner } from "./spinner";
 
-// Notices toast from a second Toaster in the card's corner
-// (`window/window-frame.tsx`); Help lists them.
-export const NOTICE_TOASTER = "notices";
-
-// A toast card's width, and the stack's, in layout px; the window narrows it
+// A toast card's width in layout px; the window narrows it
 // when what it stands in is narrower (`window/window-frame.tsx`).
 export const TOAST_WIDTH = 380;
 
@@ -49,11 +44,6 @@ const SWIPE_DISTANCE = 45;
 const SWIPE_SPEED = 0.11;
 /** How far the pointer moves before a swipe picks its axis, so a wobble at the start of a throw doesn't pick the wrong one. */
 const SWIPE_AXIS_LOCK = 6;
-
-/** The space between the cards of a stack opened by the pointer, and how much of each card behind the front one peeks out above it while it is shut. */
-const STACK_GAP = 8;
-
-type SwipeDirection = "down" | "left";
 
 const ICONS: Record<Exclude<ToastKind, "default">, ReactNode> = {
   error: (
@@ -70,7 +60,7 @@ const ICONS: Record<Exclude<ToastKind, "default">, ReactNode> = {
 };
 
 // A toast with only a title is a row as wide as its words; one with a
-// description or a button is a card at the stack's full width, the close in
+// description or a button is a card at the toaster's full width, the close in
 // its top right corner and its buttons on a row under the words, starting
 // where the words start, so a long title wraps beside nothing. A card lays out
 // on a grid (icon, words, close; then action and cancel under the words),
@@ -112,68 +102,45 @@ function subscribeToVisibility(onChange: () => void) {
 }
 
 /**
- * Draws the toasts in `client/lib/toast-list.ts` meant for it in Radix's toast
- * viewport, which moves the keyboard to them on F8 and keeps a click on one
- * from closing an open dialog or menu; each is announced to a screen reader as
- * it comes up.
+ * Draws the toasts in `client/lib/toast-list.ts` in Radix's toast viewport,
+ * which moves the keyboard to them on F8 and keeps a click on one from closing
+ * an open dialog or menu; each is announced to a screen reader as it comes up.
  *
- * The window's main toaster (no `id`) stands its toasts at the window's
- * bottom center (`window/window-frame.tsx`), one at a time: a new one takes
- * the place of the last. One that stays until its work is done (a loading
+ * The window's toaster stands its toasts at the window's bottom center
+ * (`window/window-frame.tsx`), one at a time: a new one takes the place of
+ * the last. One that stays until its work is done (a loading
  * toast) or until it is dismissed waits hidden behind it and comes back when
  * it goes. Their surface is the theme's inverse, smoked dark glass in light
  * mode and frosted light in dark mode, so a toast reads apart from whatever
  * page or chat it covers (`.toast-hud` in `styles/globals.css`).
  *
- * A toaster with an `id` shows the toasts sent to it, as a stack of up to
- * `visibleToasts` from its corner: the newest in front, the ones behind
- * peeking out above it, all of them laid out one above the other while the
- * pointer is over them.
- *
- * Every toaster holds its toasts' clocks while the pointer is over one or
+ * It holds its toasts' clocks while the pointer is over one or
  * pressing on one, while the keyboard is on one, and while the window is
  * hidden. How long each one stays is decided in `client/lib/toast.tsx`.
  */
 export function Toaster({
-  id,
   offset = { bottom: 20 },
-  position = "bottom-center",
   style,
-  toastClassName = HUD_TOAST,
-  visibleToasts = 1,
 }: {
-  id?: string;
-  /** In layout px, from the window's foot and, for `bottom-left`, its left. */
-  offset?: { bottom: number; left?: number };
-  position?: "bottom-center" | "bottom-left";
+  /** In layout px, from the window's foot. */
+  offset?: { bottom: number };
   style?: CSSProperties;
-  toastClassName?: string;
-  visibleToasts?: number;
 }) {
   const isDeveloperMode = useDeveloperMode();
   useEffect(() => {
     setToastDeveloperMode(isDeveloperMode);
   }, [isDeveloperMode]);
 
-  const all = useSyncExternalStore(toastList.subscribe, toastList.getToasts);
-  const toasts = all.filter((shown) => shown.toasterId === id);
   // Newest first.
+  const toasts = useSyncExternalStore(toastList.subscribe, toastList.getToasts);
   const staying = toasts.filter((shown) => shown.leaving === undefined);
-  const isMain = id === undefined;
   useEffect(() => {
-    if (!isMain) {
-      return;
-    }
-    for (const older of all
-      .filter(
-        (shown) => shown.toasterId === undefined && shown.leaving === undefined,
-      )
-      .slice(1)) {
+    for (const older of staying.slice(1)) {
       if (older.kind !== "loading" && older.duration !== Infinity) {
         toastList.dismiss(older.id);
       }
     }
-  }, [all, isMain]);
+  }, [staying]);
 
   const [isHovered, setIsHovered] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
@@ -264,81 +231,26 @@ export function Toaster({
     };
   };
 
-  // A stack's cards by their height in layout px, which lays them out one
-  // above the other while it is open.
-  const [heights, setHeights] = useState<ReadonlyMap<number, number>>(
-    new Map(),
-  );
-  const measure = (key: number, height: number) => {
-    setHeights((known) =>
-      known.get(key) === height ? known : new Map(known).set(key, height),
-    );
-  };
-  const isStack = visibleToasts > 1;
-  const isExpanded = isStack && (isHovered || isPressed);
-  const shown = staying.slice(0, visibleToasts);
-  const frontHeight = heights.get(shown[0]?.key ?? -1) ?? 0;
-  const openHeight = shown.reduce(
-    (total, card, index) =>
-      total + (heights.get(card.key) ?? 0) + (index > 0 ? STACK_GAP : 0),
-    0,
-  );
-
   // React's style type has no custom properties.
-  const sizes = {
-    "--front-height": `${frontHeight}px`,
-    "--gap": `${STACK_GAP}px`,
-    "--width": `${TOAST_WIDTH}px`,
-  } as CSSProperties;
+  const width = { "--width": `${TOAST_WIDTH}px` } as CSSProperties;
 
   return (
     <ToastPrimitive.Provider>
       <ToastPrimitive.Viewport
-        className={cn(
-          "fixed z-999999999 w-(--width) outline-none",
-          isStack
-            ? "transition-[height] duration-400"
-            : "pointer-events-none grid -translate-x-1/2",
-        )}
-        data-stack={isStack || undefined}
-        data-toaster={id ?? "main"}
-        // Notices are reached by their toasts' own focus, in Tab order; F8
-        // takes the keyboard to the main toaster's.
-        hotkey={isMain ? undefined : []}
-        label={isMain ? undefined : "Notices"}
+        className="pointer-events-none fixed left-1/2 z-999999999 grid w-(--width) -translate-x-1/2 outline-none"
+        data-toaster=""
         ref={followList}
-        style={{
-          ...sizes,
-          ...style,
-          bottom: offset.bottom,
-          left: position === "bottom-left" ? (offset.left ?? 0) : "50%",
-          ...(isStack && { height: isExpanded ? openHeight : frontHeight }),
-        }}
+        style={{ ...width, ...style, bottom: offset.bottom }}
       >
-        {toasts.map((toast) => {
-          const index = staying.indexOf(toast);
-          let offsetAbove = 0;
-          for (const newer of staying.slice(0, Math.max(index, 0))) {
-            offsetAbove += (heights.get(newer.key) ?? 0) + STACK_GAP;
-          }
-          return (
-            <ToastItem
-              className={toastClassName}
-              index={index}
-              isExpanded={isExpanded}
-              isPaused={isPaused}
-              key={toast.key}
-              measure={isStack ? measure : undefined}
-              offsetAbove={offsetAbove}
-              stackSize={toasts.length}
-              swipeDirections={
-                position === "bottom-left" ? ["down", "left"] : ["down"]
-              }
-              toast={toast}
-              visibleToasts={visibleToasts}
-            />
-          );
-        })}
+        {toasts.map((toast) => (
+          <ToastItem
+            index={staying.indexOf(toast)}
+            isPaused={isPaused}
+            key={toast.key}
+            stackSize={toasts.length}
+            toast={toast}
+          />
+        ))}
       </ToastPrimitive.Viewport>
       <ToastAnnouncer toasts={staying} />
     </ToastPrimitive.Provider>
@@ -379,7 +291,7 @@ function useAutoClose(toast: Toast, isPaused: boolean) {
 }
 
 /**
- * Lets a toast be swiped away in `directions`. The app zooms its whole UI with
+ * Lets a toast be swiped down and away. The app zooms its whole UI with
  * CSS `zoom`, and the pointer's coordinates are on-screen px while the swipe is
  * spent on a `translate` in the toast's own layout px, so the distance is
  * divided by the zoom the toast is drawn at, and the toast stays under the
@@ -387,20 +299,16 @@ function useAutoClose(toast: Toast, isPaused: boolean) {
  * A swipe whose release the page never sees ends at a cancel, a lost capture,
  * or the next move with no button held.
  */
-function useSwipe(toast: Toast, directions: readonly SwipeDirection[]) {
+function useSwipe(toast: Toast) {
   const drag = useRef<{
-    axis?: "x" | "y";
     element: HTMLLIElement;
+    isSwiping?: boolean;
     startedAt: number;
     stopFollowing: () => void;
     x: number;
     y: number;
   }>(undefined);
   useEffect(() => () => drag.current?.stopFollowing(), []);
-
-  const amountOf = (element: HTMLElement) =>
-    Number.parseFloat(element.style.getPropertyValue("--swipe-x") || "0") ||
-    Number.parseFloat(element.style.getPropertyValue("--swipe-y") || "0");
 
   const finish = () => {
     const swipe = drag.current;
@@ -411,17 +319,17 @@ function useSwipe(toast: Toast, directions: readonly SwipeDirection[]) {
     swipe.stopFollowing();
     const { element } = swipe;
     element.removeAttribute("data-swiping");
-    if (swipe.axis === undefined) {
+    if (!swipe.isSwiping) {
       return;
     }
-    const distance = Math.abs(amountOf(element));
+    const distance = Number.parseFloat(
+      element.style.getPropertyValue("--swipe-y") || "0",
+    );
     const speed = distance / Math.max(Date.now() - swipe.startedAt, 1);
     if (distance > 0 && (distance >= SWIPE_DISTANCE || speed > SWIPE_SPEED)) {
-      element.setAttribute("data-swiped", swipe.axis === "x" ? "left" : "down");
       toastList.swipeAway(toast.id);
       return;
     }
-    element.style.removeProperty("--swipe-x");
     element.style.removeProperty("--swipe-y");
   };
 
@@ -472,73 +380,41 @@ function useSwipe(toast: Toast, directions: readonly SwipeDirection[]) {
       const zoom = cssZoomOf(swipe.element);
       const x = (event.clientX - swipe.x) / zoom;
       const y = (event.clientY - swipe.y) / zoom;
-      if (swipe.axis === undefined) {
+      if (!swipe.isSwiping) {
         if (Math.max(Math.abs(x), Math.abs(y)) <= SWIPE_AXIS_LOCK) {
           return;
         }
-        const axis = Math.abs(x) > Math.abs(y) ? "x" : "y";
-        // A drag across the way it swipes is no swipe.
-        if (!directions.includes(axis === "x" ? "left" : "down")) {
+        // A drag across is no swipe.
+        if (Math.abs(x) > Math.abs(y)) {
           finish();
           return;
         }
-        swipe.axis = axis;
+        swipe.isSwiping = true;
         swipe.element.setPointerCapture(event.pointerId);
         swipe.element.setAttribute("data-swiping", "");
       }
-      if (swipe.axis === "x") {
-        swipe.element.style.setProperty("--swipe-x", `${Math.min(x, 0)}px`);
-      } else {
-        swipe.element.style.setProperty("--swipe-y", `${Math.max(y, 0)}px`);
-      }
+      swipe.element.style.setProperty("--swipe-y", `${Math.max(y, 0)}px`);
     },
     onPointerUp: finish,
   };
 }
 
 function ToastItem({
-  className,
   index,
-  isExpanded,
   isPaused,
-  measure,
-  offsetAbove,
   stackSize,
-  swipeDirections,
   toast,
-  visibleToasts,
 }: {
-  className: string;
   /** Its place among the toasts staying, newest first; -1 once on its way out. */
   index: number;
-  isExpanded: boolean;
   isPaused: boolean;
-  measure?: (key: number, height: number) => void;
-  /** How far above the foot it stands while its stack is open. */
-  offsetAbove: number;
   stackSize: number;
-  swipeDirections: readonly SwipeDirection[];
   toast: Toast;
-  visibleToasts: number;
 }) {
   useAutoClose(toast, isPaused);
-  const swipe = useSwipe(toast, swipeDirections);
-  const isFront = index === 0;
-  const isVisible = index >= 0 && index < visibleToasts;
-
-  // Measured at its own height, since a card behind the front one is cut to
-  // the front one's.
+  const swipe = useSwipe(toast);
+  const isVisible = index === 0;
   const element = useRef<HTMLLIElement>(null);
-  useLayoutEffect(() => {
-    const node = element.current;
-    if (!node || !measure) {
-      return;
-    }
-    const height = node.style.height;
-    node.style.height = "auto";
-    measure(toast.key, node.offsetHeight);
-    node.style.height = height;
-  }, [measure, toast.key, toast.showings]);
 
   const icon =
     toast.icon ?? (toast.kind === "default" ? undefined : ICONS[toast.kind]);
@@ -571,9 +447,8 @@ function ToastItem({
     <li
       aria-atomic
       aria-live="off"
-      className={cn(className, toast.classNames?.toast)}
-      data-expanded={isExpanded}
-      data-front={isFront}
+      className={cn(HUD_TOAST, toast.classNames?.toast)}
+      data-front={isVisible}
       data-kind={toast.kind}
       data-removed={toast.leaving !== undefined}
       data-swipe-out={toast.leaving === "swiped"}
@@ -585,8 +460,6 @@ function ToastItem({
       role="status"
       style={
         {
-          "--index": Math.max(index, 0),
-          "--offset": `${offsetAbove}px`,
           // A modal dialog sets `body { pointer-events: none }`; a toast on
           // screen takes the pointer all the same, so a click on it never
           // falls through to the dialog's overlay.
@@ -597,65 +470,61 @@ function ToastItem({
       tabIndex={0}
       {...swipe}
     >
-      {toast.render ? (
-        toast.render(toast.id)
-      ) : (
-        <>
-          {toast.kind !== "loading" && (
-            <button
-              aria-label="Close toast"
-              className={PARTS.close}
-              data-close-button=""
-              onClick={() => {
-                keepFocus();
-                toastList.dismiss(toast.id);
-              }}
-              type="button"
-            >
-              <XIcon className="size-3" />
-            </button>
-          )}
-          {icon !== undefined && icon !== null && (
-            <div className={PARTS.icon} data-icon="">
-              {icon}
-            </div>
-          )}
-          <div className={PARTS.content} data-content="">
-            <div className={PARTS.title} data-title="">
-              {textOf(toast.title)}
-            </div>
-            {toast.description !== undefined && (
-              <div className={PARTS.description} data-description="">
-                {textOf(toast.description)}
-              </div>
-            )}
+      <>
+        {toast.kind !== "loading" && (
+          <button
+            aria-label="Close toast"
+            className={PARTS.close}
+            data-close-button=""
+            onClick={() => {
+              keepFocus();
+              toastList.dismiss(toast.id);
+            }}
+            type="button"
+          >
+            <XIcon className="size-3" />
+          </button>
+        )}
+        {icon !== undefined && icon !== null && (
+          <div className={PARTS.icon} data-icon="">
+            {icon}
           </div>
-          {isToastButton(cancel) ? (
-            <ToastActionButton
-              button={cancel}
-              className={PARTS.cancel}
-              data-cancel=""
-              onPress={(event) => {
-                pressButton(cancel, event, { mayStay: false });
-              }}
-            />
-          ) : (
-            cancel
+        )}
+        <div className={PARTS.content} data-content="">
+          <div className={PARTS.title} data-title="">
+            {textOf(toast.title)}
+          </div>
+          {toast.description !== undefined && (
+            <div className={PARTS.description} data-description="">
+              {textOf(toast.description)}
+            </div>
           )}
-          {isToastButton(action) ? (
-            <ToastActionButton
-              button={action}
-              className={PARTS.action}
-              data-action=""
-              onPress={(event) => {
-                pressButton(action, event, { mayStay: true });
-              }}
-            />
-          ) : (
-            action
-          )}
-        </>
-      )}
+        </div>
+        {isToastButton(cancel) ? (
+          <ToastActionButton
+            button={cancel}
+            className={PARTS.cancel}
+            data-cancel=""
+            onPress={(event) => {
+              pressButton(cancel, event, { mayStay: false });
+            }}
+          />
+        ) : (
+          cancel
+        )}
+        {isToastButton(action) ? (
+          <ToastActionButton
+            button={action}
+            className={PARTS.action}
+            data-action=""
+            onPress={(event) => {
+              pressButton(action, event, { mayStay: true });
+            }}
+          />
+        ) : (
+          action
+        )}
+      </>
     </li>
   );
 }

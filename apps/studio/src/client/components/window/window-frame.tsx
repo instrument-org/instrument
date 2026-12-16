@@ -5,18 +5,10 @@ import {
 import { SetupHost } from "@/client/components/setup/setup-host";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { StudioModals } from "@/client/components/studio-modals/studio-modals";
-import {
-  NOTICE_TOASTER,
-  TOAST_WIDTH,
-  Toaster,
-} from "@/client/components/ui/toaster";
+import { TOAST_WIDTH, Toaster } from "@/client/components/ui/toaster";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { ChromeInsetProvider } from "@/client/hooks/use-chrome-inset";
-import {
-  TOOLBAR_HEIGHT,
-  WINDOW_CARD_GAP,
-  windowCardTop,
-} from "@/shared/constants";
+import { TOOLBAR_HEIGHT, windowCardTop } from "@/shared/constants";
 import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 
 import { cn, isMacOS } from "@/client/lib/utils";
@@ -24,9 +16,6 @@ import { ChatsDownloadingToast } from "./chats-downloading-toast";
 import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
 import { RightClickMenu } from "./right-click-menu";
-
-/** How far inside the card's lower left corner a notice stands, from its left and its foot alike. */
-const TOAST_CARD_INSET = 8;
 
 /** How far above the window's foot a toast stands, and the least room it leaves at either side. */
 const TOAST_WINDOW_INSET = 20;
@@ -70,41 +59,21 @@ export function WindowFrame({
   const isSetupUp = useIsSetupUp();
   const isStripShown = useDeveloperStripShown();
   const cardTop = windowCardTop(isMacOS());
-  // Where the card's column starts: past the rail, however wide it is
-  // dragged, opened or shut.
-  const [columnBounds, setColumnBounds] = useState({ left: 0, width: 0 });
   const [windowWidth, setWindowWidth] = useState(0);
-  const cardLeft = columnBounds.left + (hasBar ? 0 : WINDOW_CARD_GAP);
-  // Both are placed from the viewport's foot, which the developer band sits
-  // on.
+  // Toasts are placed from the viewport's foot, which the developer band
+  // sits on.
   const footInset = isStripShown ? DEVELOPER_STRIP_HEIGHT : 0;
   // Toasts stand at the window's bottom center, whatever is open in it.
   const toastFoot = { bottom: footInset + TOAST_WINDOW_INSET };
-  // Notices stand in the card's lower left corner, as far from its left as
-  // from its foot, whether the sidebar is out or not: clear of the sidebar's
-  // account, History and Help, and of the card's edge, which a notice's
-  // outline would run into.
-  const noticeCorner = {
-    bottom: footInset + WINDOW_CARD_GAP + TOAST_CARD_INSET,
-    left: cardLeft + TOAST_CARD_INSET,
-  };
-  // Each is narrower than usual when what it stands in is, so it never runs
-  // past an edge (a narrow window, a wide sidebar, a large zoom). The card
-  // ends `WINDOW_CARD_GAP` short of the column's right.
-  const cardWidth =
-    columnBounds.left + columnBounds.width - WINDOW_CARD_GAP - cardLeft;
+  // Narrower than usual when the window is, so it never runs past an edge
+  // (a narrow window, a large zoom).
   const toastWidth =
     windowWidth === 0
       ? TOAST_WIDTH
       : Math.min(TOAST_WIDTH, windowWidth - 2 * TOAST_WINDOW_INSET);
-  const noticeWidth =
-    columnBounds.width === 0
-      ? TOAST_WIDTH
-      : Math.min(TOAST_WIDTH, cardWidth - 2 * TOAST_CARD_INSET);
-  // React's style type has no custom properties; the toaster sizes its stack
-  // and every toast in it from this one.
+  // React's style type has no custom properties; the toaster sizes every
+  // toast from this one.
   const toastStyle = { "--width": `${toastWidth}px` } as CSSProperties;
-  const noticeStyle = { "--width": `${noticeWidth}px` } as CSSProperties;
   return (
     // The band across the top is the window's, so every menu, popover and
     // tooltip is held below it: on macOS the traffic lights are drawn over that
@@ -158,26 +127,7 @@ export function WindowFrame({
             left at its right and foot. A view that draws cards of its own
             (`data-own-cards`) stands in the card's place, which keeps only
             its bounds. */}
-          <div
-            className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-            ref={(column) => {
-              if (!column) {
-                return;
-              }
-              // The column narrows as the rail widens, which is when it
-              // moves.
-              const observer = new ResizeObserver(() => {
-                setColumnBounds({
-                  left: column.offsetLeft,
-                  width: column.offsetWidth,
-                });
-              });
-              observer.observe(column);
-              return () => {
-                observer.disconnect();
-              };
-            }}
-          >
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             <div
               className={cn(
                 "relative mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col [--background:var(--pane)] [--guest-bottom-radius:var(--pane-radius)]",
@@ -213,18 +163,6 @@ export function WindowFrame({
             {/* The menu a right click on a link, a path or a file row raises. */}
             <RightClickMenu />
             <Toaster offset={toastFoot} style={toastStyle} />
-            {/* A notice toast draws its own card, so the toaster only
-              gives it the popover's surface and width. */}
-            <Toaster
-              id={NOTICE_TOASTER}
-              offset={noticeCorner}
-              position="bottom-left"
-              style={noticeStyle}
-              // A card stacked behind another is cut to the front one's
-              // height, so what's in it hides until the stack opens.
-              toastClassName="w-(--width) overflow-hidden rounded-[10px] bg-popover p-1 text-popover-foreground shadow-float-md data-[expanded=false]:data-[front=false]:*:opacity-0"
-              visibleToasts={3}
-            />
           </>
         )}
       </div>

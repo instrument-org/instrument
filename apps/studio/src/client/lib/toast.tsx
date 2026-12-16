@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import { EyeIcon } from "@phosphor-icons/react/Eye";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { recordWindowAction } from "./actions";
 import { logger } from "./logger";
 import { type ToastOptions, type ToastText, toastList } from "./toast-list";
@@ -64,14 +64,13 @@ export function spokenMessage(
 
 function withDuration(
   data: ToastOptions | undefined,
-  // A toast that draws its own action says so here, since `data` has none.
-  { actionable = !!data?.action, isError = false } = {},
+  { isError = false } = {},
 ): ToastOptions {
   if (data?.duration !== undefined) {
     return data;
   }
   const duration =
-    isError || actionable
+    isError || Boolean(data?.action)
       ? ACTIONABLE_MS
       : data?.description
         ? DESCRIBED_MS
@@ -233,32 +232,6 @@ export const toast = Object.assign(
   (message: Message, data?: ToastOptions) =>
     toastList.show("default", message, withDuration(data)),
   {
-    /**
-     * A toast that draws its own card, so its words and whether it has an
-     * action come along to time it like the rest; a `warning` one goes in
-     * the action log, as `toast.warning` does.
-     */
-    drawn: (
-      render: (id: number | string) => ReactElement,
-      {
-        actionable,
-        title,
-        warning,
-        ...data
-      }: ToastOptions & {
-        actionable: boolean;
-        title: string;
-        warning: boolean;
-      },
-    ) => {
-      if (warning) {
-        recordShown(title, data.description);
-      }
-      // The card draws its own words, so the description only times the
-      // toast and goes no further.
-      const { description: _, ...shown } = withDuration(data, { actionable });
-      return toastList.showDrawn(render, shown);
-    },
     dev: showDev,
     dismiss: toastList.dismiss,
     error: showError,

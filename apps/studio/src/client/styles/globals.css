@@ -3015,11 +3015,10 @@ code[data-stream-frame=""] {
 }
 
 /* Where a toast stands and how it moves (`components/ui/toaster.tsx`). The
-   main toaster stands its toasts in one place, the newest over the rest; a
-   stack stands its cards from its foot. A swipe moves a toast by `--swipe-x`
-   and `--swipe-y`, in layout px, and one swiped away carries on out of the
-   way it went as it fades. Toasts set in the system face rather than the
-   app's. */
+   toaster stands its toasts in one place, the newest over the rest. A swipe
+   moves a toast down by `--swipe-y`, in layout px, and one swiped away
+   carries on down as it fades. Toasts set in the system face rather than
+   the app's. */
 [data-toaster] {
   font-family:
     ui-sans-serif,
@@ -3037,7 +3036,7 @@ code[data-stream-frame=""] {
 [data-toast] {
   --y: translateY(0);
   overflow-wrap: anywhere;
-  transform: var(--y) translate(var(--swipe-x, 0px), var(--swipe-y, 0px));
+  transform: var(--y) translateY(var(--swipe-y, 0px));
   transition:
     transform 400ms,
     opacity 400ms,
@@ -3062,15 +3061,7 @@ code[data-stream-frame=""] {
   }
 
   &[data-swipe-out="true"] {
-    animation: 200ms ease-out forwards;
-  }
-
-  &[data-swipe-out="true"][data-swiped="down"] {
-    animation-name: toast-swipe-out-down;
-  }
-
-  &[data-swipe-out="true"][data-swiped="left"] {
-    animation-name: toast-swipe-out-left;
+    animation: toast-swipe-out-down 200ms ease-out forwards;
   }
 }
 
@@ -3081,36 +3072,10 @@ code[data-stream-frame=""] {
   }
 }
 
-@keyframes toast-swipe-out-left {
-  to {
-    transform: var(--y) translateX(calc(var(--swipe-x, 0px) - 100%));
-    opacity: 0;
-  }
-}
-
-[data-toaster="main"] > [data-toast] {
+[data-toaster] > [data-toast] {
   grid-area: 1 / 1;
   align-self: end;
   justify-self: center;
-}
-
-[data-stack] > [data-toast] {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-
-  /* Shut, each card behind the front one is cut to the front one's height
-     and peeks out above it, a little smaller the further back it is; open,
-     each stands over the ones newer than it. */
-  &[data-expanded="false"][data-front="false"] {
-    --y: translateY(calc(var(--index) * var(--gap) * -1))
-      scale(calc(1 - var(--index) * 0.05));
-    height: var(--front-height);
-  }
-
-  &[data-expanded="true"] {
-    --y: translateY(calc(var(--offset) * -1));
-  }
 }
 
 /* A toast springs up into place, and one that goes, or that a newer one

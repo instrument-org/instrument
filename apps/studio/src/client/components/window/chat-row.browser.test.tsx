@@ -5,6 +5,7 @@ import { Toaster } from "@/client/components/ui/toaster";
 import { resetDrafts } from "@/client/drafts/store";
 import { siteIconChanged } from "@/client/lib/favicon-url";
 import { toast } from "@/client/lib/toast";
+import { toastList } from "@/client/lib/toast-list";
 import { isMacOS } from "@/client/lib/utils";
 import { type Draft } from "@/shared/drafts";
 import { renderInBrowser } from "@/tests/render-browser";
@@ -1169,9 +1170,11 @@ describe("the row's actions", () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => {
+  // A toast lingers through its exit, so the next case waits it out.
+  afterEach(async () => {
     toast.dismiss();
     developerMode.enabled = false;
+    await expect.poll(() => toastList.getToasts().length).toBe(0);
   });
 
   it("end the title's line while the pointer is on it, out of the flow at rest", async () => {

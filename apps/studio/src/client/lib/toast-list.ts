@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactElement, ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 // The toasts the window has up, newest first, for the toasters
 // (`components/ui/toaster.tsx`) to draw. Callers go through
@@ -32,8 +32,6 @@ export type ToastOptions = {
   onAutoClose?: (toast: Toast) => void;
   /** Called when it is closed, swiped away or dismissed, but not when its action or cancel takes it away. */
   onDismiss?: (toast: Toast) => void;
-  /** The toaster it shows in, by its `id`; the window's main toaster when unset. */
-  toasterId?: string;
 };
 
 export function isToastButton(
@@ -57,11 +55,9 @@ export type Toast = ToastOptions & {
   kind: ToastKind;
   /** Set once it is on its way out; it leaves the list once its exit has played. */
   leaving?: "dismissed" | "swiped";
-  /** Draws the whole card in place of the title, icon and buttons. */
-  render?: (id: number | string) => ReactElement;
   /** Counts each time it is shown under its id, which starts its clock again. */
   showings: number;
-  title?: ToastText;
+  title: ToastText;
 };
 
 /** How long a toast on its way out stays in the list: its exit's length. */
@@ -83,7 +79,6 @@ function show(
   kind: ToastKind,
   title: ToastText,
   data?: ToastOptions,
-  render?: Toast["render"],
 ): number | string {
   const id = data?.id ?? ++lastId;
   const showing = toasts.find(
@@ -95,7 +90,6 @@ function show(
       ...data,
       id,
       kind,
-      render,
       showings: showing.showings + 1,
       title,
     };
@@ -103,7 +97,7 @@ function show(
   } else {
     lastKey += 1;
     publish([
-      { ...data, id, key: lastKey, kind, render, showings: 1, title },
+      { ...data, id, key: lastKey, kind, showings: 1, title },
       ...toasts,
     ]);
   }
@@ -161,13 +155,6 @@ export const toastList = {
     remove(id, { notify: "onAutoClose" });
   },
   show,
-  /** A toast that draws its own card. */
-  showDrawn: (
-    render: (id: number | string) => ReactElement,
-    data?: ToastOptions,
-  ) => {
-    return show("default", undefined, data, render);
-  },
   subscribe: (listener: () => void) => {
     listeners.add(listener);
     return () => {

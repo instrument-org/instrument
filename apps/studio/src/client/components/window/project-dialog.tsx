@@ -663,7 +663,7 @@ function ProjectForm({
       // the 8px from a section's label to what it heads, and 32px over the
       // buttons, so each group reads as one and the answer stands apart;
       // 16px in a short window, where the folder choices would be cut off.
-      className="gap-6 short:gap-4 short:py-4 short:[&>[data-slot=dialog-close]]:top-2.5"
+      className="gap-6 short:gap-4 short:pt-5 short:pb-4 short:[&>[data-slot=dialog-close]]:top-3.5"
       edits={isEdited ? "unsaved" : undefined}
       maxWidth="32rem"
       // The name is what the dialog is for, so the caret starts in it, with

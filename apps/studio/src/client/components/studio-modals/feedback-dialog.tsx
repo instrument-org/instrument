@@ -652,7 +652,7 @@ export function FeedbackDialogContent({
               <XIcon className="size-4" />
             </HeadButton>
           </div>
-          <div className="flex shrink-0 flex-col gap-2 px-6 pt-6 pb-5 short:gap-1 short:pt-4 short:pb-3">
+          <div className="flex shrink-0 flex-col gap-2 px-6 pt-6 pb-5 short:gap-1 short:pt-5 short:pb-3">
             {/* Only the title shares a line with the corner buttons; the description runs under them. */}
             <DialogTitle className="pr-14">Send feedback</DialogTitle>
             <DialogDescription>

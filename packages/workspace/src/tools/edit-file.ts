@@ -23,19 +23,156 @@ import { ReadFile } from "./read-file";
 
 const MAX_FILE_SIZE = 250 * 1024; // 250KB
 
-function convertToLineEnding(text: string, ending: "\n" | "\r\n"): string {
-  if (ending === "\n") {
-    return text;
-  }
-  return text.replaceAll("\n", "\r\n");
-}
-
-function detectLineEnding(text: string): "\n" | "\r\n" {
-  return text.includes("\r\n") ? "\r\n" : "\n";
-}
-
 function normalizeLineEndings(text: string): string {
   return text.replaceAll("\r\n", "\n");
+}
+
+/** The line ending most of `text` uses, or `fallback` when neither wins. */
+function lineEnding(text: string, fallback: string): string {
+  if (!text.includes("\r\n")) {
+    return text.includes("\n") ? "\n" : fallback;
+  }
+  const crlf = text.split("\r\n").length - 1;
+  const lf = text.split("\n").length - 1 - crlf;
+  if (crlf === lf) {
+    return fallback;
+  }
+  return crlf > lf ? "\r\n" : "\n";
+}
+
+function hasBareLf(text: string): boolean {
+  for (
+    let index = text.indexOf("\n");
+    index !== -1;
+    index = text.indexOf("\n", index + 1)
+  ) {
+    if (index === 0 || text.charCodeAt(index - 1) !== 13) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Most lines an edit's replacement and the region it replaces may have
+ * between them for `alignLines` to pair them by content; past it they pair
+ * by position, so the table stays a few megabytes.
+ */
+const LINE_ALIGNMENT_LIMIT = 1_000_000;
+
+/**
+ * For each line of `after`, the line of `before` it keeps (longest common
+ * subsequence) or, between kept lines, the one it takes the place of;
+ * undefined for lines with no counterpart.
+ */
+function alignLines(before: string[], after: string[]): (number | undefined)[] {
+  if ((before.length + 1) * (after.length + 1) > LINE_ALIGNMENT_LIMIT) {
+    return after.map((_, index) => (index < before.length ? index : undefined));
+  }
+  const width = after.length + 1;
+  const table = new Uint32Array((before.length + 1) * width);
+  for (let i = before.length - 1; i >= 0; i--) {
+    for (let j = after.length - 1; j >= 0; j--) {
+      table[i * width + j] =
+        before[i] === after[j]
+          ? (table[(i + 1) * width + j + 1] ?? 0) + 1
+          : Math.max(
+              table[(i + 1) * width + j] ?? 0,
+              table[i * width + j + 1] ?? 0,
+            );
+    }
+  }
+  const result: (number | undefined)[] = [];
+  let gapBefore: number[] = [];
+  let gapAfter: number[] = [];
+  const flush = () => {
+    for (const [k, j] of gapAfter.entries()) {
+      result[j] = gapBefore[k];
+    }
+    gapBefore = [];
+    gapAfter = [];
+  };
+  let i = 0;
+  let j = 0;
+  while (i < before.length && j < after.length) {
+    if (before[i] === after[j]) {
+      flush();
+      result[j++] = i++;
+      continue;
+    }
+    if ((table[(i + 1) * width + j] ?? 0) >= (table[i * width + j + 1] ?? 0)) {
+      gapBefore.push(i++);
+    } else {
+      gapAfter.push(j++);
+    }
+  }
+  while (i < before.length) {
+    gapBefore.push(i++);
+  }
+  while (j < after.length) {
+    gapAfter.push(j++);
+  }
+  flush();
+  return result;
+}
+
+/**
+ * `replacement`, written with "\n", joined with the line endings of the
+ * `region` of the file it replaces. A line it keeps from the region, or
+ * one changed in place, takes that line's ending; a line beyond those
+ * takes `fallback`. So unchanged lines inside a match keep their bytes in
+ * a file whose endings are mixed.
+ */
+function withRegionEndings(
+  region: string,
+  replacement: string,
+  fallback: string,
+): string {
+  if (!replacement.includes("\n")) {
+    return replacement;
+  }
+  if (!region.includes("\n")) {
+    return fallback === "\n"
+      ? replacement
+      : replacement.replaceAll("\n", fallback);
+  }
+  if (fallback === "\n" && !region.includes("\r\n")) {
+    return replacement;
+  }
+  if (fallback === "\r\n" && !hasBareLf(region)) {
+    return replacement.replaceAll("\n", "\r\n");
+  }
+  const before = region.split(/\r?\n/);
+  const endings = [...region.matchAll(/\r?\n/g)].map((match) => match[0]);
+  const after = replacement.split("\n");
+  const key = (line: string) => normalizeTypography(line.trimEnd());
+  const source = alignLines(before.map(key), after.map(key));
+  return after
+    .map((line, index) => {
+      if (index === after.length - 1) {
+        return line;
+      }
+      const kept = source[index];
+      return (
+        line + ((kept === undefined ? undefined : endings[kept]) ?? fallback)
+      );
+    })
+    .join("");
+}
+
+/** How many of the sorted `positions` are before `offset`. */
+function countBefore(positions: number[], offset: number): number {
+  let low = 0;
+  let high = positions.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((positions[middle] ?? 0) < offset) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
 }
 
 function trimDiff(diff: string): string {
@@ -782,22 +919,68 @@ function lineWords(start: number, end: number): string {
   return start === end ? `line ${start}` : `lines ${start}-${end}`;
 }
 
-/** The file after the edit, and how many places in it changed. */
+/**
+ * The file after the edit, and how many places in it changed. Matching runs
+ * on the file as read_file shows it, with each CRLF as "\n", so `oldString`
+ * matches whatever endings the file has; each place found is then replaced
+ * in the file itself, `newString` taking the endings of the lines it
+ * replaces, so lines outside a match, and a mixed file's other endings,
+ * keep their bytes.
+ */
 function replace(
-  content: string,
+  source: string,
   oldString: string,
   newString: string,
   replaceAll = false,
 ): { content: string; replacements: number } {
-  if (oldString === newString) {
+  const view = source.includes("\r") ? normalizeLineEndings(source) : source;
+  const find = normalizeLineEndings(oldString);
+  const replacement = normalizeLineEndings(newString);
+  if (find === replacement) {
     throw new Error("oldString and newString must be different");
   }
-  if (oldString === "") {
+  if (find === "") {
     throw new Error(
       `oldString cannot be empty when editing an existing file. Provide the exact text to replace, or use ${TOOL_NAMES.writeFile} for an intentional full-file replacement.`,
     );
   }
+  const places = findPlaces(view, find, replaceAll);
 
+  // The "\n" of each CRLF, as an offset in `view`, to map offsets back.
+  const crlfs: number[] = [];
+  if (view !== source) {
+    for (const [index, match] of [...source.matchAll(/\r\n/g)].entries()) {
+      crlfs.push(match.index - index);
+    }
+  }
+  const fileEnding = lineEnding(source, "\n");
+  const parts: string[] = [];
+  let end = 0;
+  for (const place of places) {
+    const start = place.start + countBefore(crlfs, place.start);
+    const region = source.slice(
+      start,
+      place.end + countBefore(crlfs, place.end),
+    );
+    parts.push(
+      source.slice(end, start),
+      withRegionEndings(region, replacement, lineEnding(region, fileEnding)),
+    );
+    end = start + region.length;
+  }
+  parts.push(source.slice(end));
+  return { content: parts.join(""), replacements: places.length };
+}
+
+/**
+ * Where `find` is in `content`: the one place, or with `replaceAll` every
+ * place that does not overlap an earlier one.
+ */
+function findPlaces(
+  content: string,
+  find: string,
+  replaceAll: boolean,
+): Span[] {
   // The Unicode matcher only forgives typography, so it answers before the
   // block anchors' fuzzy comparison of whole lines gets a say.
   for (const replacer of [
@@ -813,7 +996,7 @@ function replace(
     let spans: Span[];
     try {
       spans = distinctSpans(
-        replacer(content, oldString, { left: LOOSE_MATCH_BUDGET }),
+        replacer(content, find, { left: LOOSE_MATCH_BUDGET }),
       );
     } catch (error) {
       if (error instanceof OutOfBudget) {
@@ -826,7 +1009,7 @@ function replace(
     }
     if (
       spans.some(({ end, start }) =>
-        isDisproportionateMatch(content.slice(start, end), oldString),
+        isDisproportionateMatch(content.slice(start, end), find),
       )
     ) {
       throw new Error(
@@ -839,19 +1022,13 @@ function replace(
       );
     }
     // Overlapping places are replaced left to right, as String.replaceAll does.
-    const parts: string[] = [];
-    let replacements = 0;
-    let end = 0;
+    const places: Span[] = [];
     for (const span of spans) {
-      if (span.start < end) {
-        continue;
+      if (span.start >= (places.at(-1)?.end ?? 0)) {
+        places.push(span);
       }
-      parts.push(content.slice(end, span.start), newString);
-      end = span.end;
-      replacements++;
     }
-    parts.push(content.slice(end));
-    return { content: parts.join(""), replacements };
+    return places;
   }
 
   throw new Error("oldString not found in content");
@@ -956,20 +1133,11 @@ const editFileCapability = defineCapability({
             bom = "\uFEFF";
             contentOld = contentOld.slice(1);
           }
-          const ending = detectLineEnding(contentOld);
-          const oldStringConverted = convertToLineEnding(
-            normalizeLineEndings(input.oldString),
-            ending,
-          );
-          const newStringConverted = convertToLineEnding(
-            normalizeLineEndings(input.newString),
-            ending,
-          );
           try {
             ({ content: contentNew, replacements } = replace(
               contentOld,
-              oldStringConverted,
-              newStringConverted,
+              input.oldString,
+              input.newString,
               input.replaceAll,
             ));
           } catch (error) {

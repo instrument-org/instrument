@@ -425,6 +425,57 @@ describe("EditFile", () => {
     },
   );
 
+  // read_file shows CRLF as "\n", so oldString and newString come with "\n"
+  // whatever the file has. Ported from anomalyco/opencode#53166.
+  describe("line endings", () => {
+    it.each([
+      {
+        content: "a\r\nb\r\n",
+        expected: "x\r\ny\r\nz\r\n",
+        name: "a CRLF file's lines all CRLF",
+        newString: "x\ny\nz",
+        oldString: "a\nb",
+      },
+      {
+        content: "head\r\nAAA OLD BBB\ntail\n",
+        expected: "head\r\nAAA NEW\nLINE2\ntail\n",
+        name: "lines added to an LF line in a file with one CRLF on LF",
+        newString: "AAA NEW\nLINE2",
+        oldString: "AAA OLD BBB",
+      },
+      {
+        content: "one\r\ntwo\r\nthree\nfour\r\n",
+        expected: "one\r\ntwO\r\nTHREE\nFOur\r\n",
+        name: "each line's own ending in a match across both kinds",
+        newString: "O\nTHREE\nFO",
+        oldString: "o\nthree\nfo",
+      },
+      {
+        // A CRLF file with a block pasted in from an LF editor, edited with
+        // the lines around it.
+        content:
+          "All(item.Sku);\r\n\r\nFind(sku);\r\n\r\nvoid Add()\n{\n  _items[item.Sku] = item;\n}\r\n",
+        expected:
+          "All(item.Code);\r\n\r\nFind(code);\r\n\r\nvoid Add()\n{\n  _items[item.Code] = item;\n}\r\n\r\nbool Remove()\r\n{\r\n}\r\n",
+        name: "the endings of unchanged and changed lines inside a match, and the region's most common for added ones",
+        newString:
+          "All(item.Code);\n\nFind(code);\n\nvoid Add()\n{\n  _items[item.Code] = item;\n}\n\nbool Remove()\n{\n}",
+        oldString:
+          "All(item.Sku);\n\nFind(sku);\n\nvoid Add()\n{\n  _items[item.Sku] = item;\n}",
+      },
+    ])("keeps $name", async ({ content, expected, newString, oldString }) => {
+      setupMockFs({ "endings.txt": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({ filePath: "./endings.txt", newString, oldString }),
+      );
+
+      expect(result.isOk()).toBe(true);
+      await expect(readBack("endings.txt")).resolves.toBe(expected);
+    });
+  });
+
   describe("file encoding", () => {
     it("refuses a file that is not UTF-8 and leaves its bytes as they were", async () => {
       // "Zoë,Köln" in Latin-1, on a line the edit does not touch.

@@ -118,6 +118,9 @@ overrides:
 patchedDependencies:
   "@extend-ai/react-docx@0.15.0": patches/@extend-ai__react-docx@0.15.0.patch
   "@milkdown/plugin-block@7.22.3": patches/@milkdown__plugin-block@7.22.3.patch
+  # Its stream wrapper returns the cancel it passes on, which rejects when a
+  # stopped request's body has already failed (`llm-request-stop.test.ts`).
+  "@openrouter/ai-sdk-provider@3.1.0": patches/@openrouter__ai-sdk-provider@3.1.0.patch
   conf@14.0.0: patches/conf@14.0.0.patch
   # Generated, never hand-edited: `pnpm scripts:rebuild-just-bash-patch` builds it
   # from patches/just-bash-sources/ (docs/architecture/just-bash-upstream.md).

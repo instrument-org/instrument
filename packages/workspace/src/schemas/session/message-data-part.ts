@@ -1677,6 +1677,12 @@ export namespace SessionMessageDataPart {
     /** The folder ask was for one file directly in the home folder, which `target` names. */
     file: z.literal(true).optional(),
     /**
+     * With `declined`: the person allowed the folder, and macOS keeps it to
+     * its own app (`macos-private`), so they could only dismiss the card.
+     * An older build reads it as a plain no.
+     */
+    macosPrivate: z.literal(true).optional(),
+    /**
      * The folders the yes granted the chat, each with the computer that
      * granted it. This note tells the agent of them, so the next message's
      * folder diff counts them as told (`lastToldFolders`).

@@ -1459,7 +1459,9 @@ export function PermissionAnswerNote({
                 ? `You allowed ${shown} in this chat.`
                 : data.answer === "always"
                   ? `You allowed ${shown} for every chat.`
-                  : `You didn’t allow ${shown} in this chat.`}
+                  : data.macosPrivate
+                    ? `Your Mac keeps ${shown} private.`
+                    : `You didn’t allow ${shown} in this chat.`}
       </span>
       {data.answer === "always" ? (
         // Where an answer for every chat is taken back.

@@ -204,6 +204,27 @@ async function step(
         return undefined;
       }
       const { failed: _failed, ...rest } = now.ask;
+      // A card macOS keeps private has only OK, which no answer gets past:
+      // it closes on it as no refusal, and nothing is carried out.
+      if (
+        rest.kind === "permission" &&
+        rest.on === "folder" &&
+        rest.stage.is === "waiting" &&
+        rest.stage.on === "macos-private"
+      ) {
+        return {
+          ...rest,
+          stage: closedStage(
+            permissionOutcome({
+              answer: "declined",
+              kind: "folder",
+              macosPrivate: true,
+              target: rest.target,
+            }),
+            pending,
+          ),
+        };
+      }
       return { ...rest, stage: { answer: pending, is: "taken" } };
     });
   }

@@ -438,7 +438,8 @@ export const SETTINGS_PAGES: Record<
   },
   Computers: {
     detail: `The computers and phones using your ${APP_NAME} folder, and whether each is awake.`,
-    shownWhen: "a second computer or a phone uses the Instrument folder",
+    shownWhen:
+      "the Other Computers flag is on in developer mode and a second computer or a phone uses the Instrument folder",
   },
   About: {
     detail: `Which version of ${APP_NAME} you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source, and third-party licenses.`,

@@ -9,6 +9,7 @@ import {
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { getPackageForProviderType } from "./bundled-providers";
+import { fetchReleasingBodies } from "./held-body";
 import { isWorkersAiProviderConfig } from "./fetch-models/parse-workers-ai-base-url";
 import { internalURL } from "./internal-url";
 import { internalAPIKey } from "./key-for-provider";
@@ -26,12 +27,13 @@ export async function aiSDKForProviderConfig(
   config: AIGatewayProviderConfig.Type,
   workspaceServerURL: WorkspaceServerURL,
   {
-    fetch,
+    fetch: givenFetch,
     sourceModelIdOf,
   }: {
     /**
      * The fetch every request to the provider goes through, which a caller
-     * wraps to watch the response arrive. The provider's own fixes wrap it.
+     * wraps to watch the response arrive. The provider's own fixes wrap it,
+     * and it is handed a JSON body as a stream (`fetchReleasingBodies`).
      */
     fetch?: Fetch;
     /** The model an alias resolves to right now, by its provider id. */
@@ -41,6 +43,8 @@ export async function aiSDKForProviderConfig(
   const baseURL = internalURL({ config, workspaceServerURL });
   const apiKey = internalAPIKey();
   const packageName = getPackageForProviderType(config.type);
+  // Inside each provider's own fixes, so they still see the body as written.
+  const fetch = fetchReleasingBodies(givenFetch);
 
   if (config.type === "claude-account") {
     if (!config.executablePath) {

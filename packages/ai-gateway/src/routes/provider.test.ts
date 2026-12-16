@@ -9,6 +9,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLIENT_SESSION_ID_HEADER, PROVIDERS_PATH } from "../constants";
 import { type HostedLimiter, type HostedRelease } from "../lib/hosted-limiter";
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
+import {
+  heldBytes,
+  heldReplyServer,
+  largeResponsesBody,
+} from "../test/held-memory";
 import { workersAiTestOpenAiCompatBaseUrl } from "../test/workers-ai-fixtures";
 import { type AIGatewayEnv, type ReportPlatformRefusal } from "../types";
 import { providerApp } from "./provider";
@@ -268,6 +273,59 @@ describe("Responses streams that close early", () => {
       error: { code: "stream_ended_early" },
     });
   });
+});
+
+describe("Responses request bodies", () => {
+  const BODY_BYTES = 32 * 1024 * 1024;
+  const firstEvents = [
+    {
+      response: { id: "resp_1" },
+      sequence_number: 0,
+      type: "response.created",
+    },
+    { delta: "ok", sequence_number: 1, type: "response.output_text.delta" },
+  ]
+    .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+    .join("");
+  const lastEvent = `data: ${JSON.stringify({ response: { id: "resp_1", output: [] }, sequence_number: 2, type: "response.completed" })}\n\n`;
+
+  // A model request carries the whole conversation, screenshots included, and
+  // a reply can stream for minutes: every copy kept until it ends is kept
+  // once more for each request in flight.
+  it.each(["openai", "chatgpt-account"] as const)(
+    "keeps no copy of a %s request's body while its reply streams",
+    { timeout: 30_000 },
+    async (type) => {
+      const upstream = await heldReplyServer(firstEvents, lastEvent);
+      const gateway = gatewayWith({
+        apiKey: "key",
+        baseURL: upstream.url,
+        cacheIdentifier: type,
+        id: AIProviderConfigId(type),
+        type,
+      });
+      const before = heldBytes();
+      const response = await gateway.request(
+        `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${type}/responses`,
+        {
+          ...largeResponsesBody(BODY_BYTES),
+          headers: { authorization: "Bearer internal-gateway-key" },
+          method: "POST",
+        },
+      );
+      await upstream.replyStarted;
+      const held = heldBytes() - before;
+      upstream.finish();
+      await response.text();
+      upstream.close();
+
+      expect(upstream.received.bytes).toBeGreaterThan(BODY_BYTES);
+      expect(upstream.received.contentLength).toBe(
+        String(upstream.received.bytes),
+      );
+      expect(held).toBeLessThan(BODY_BYTES / 4);
+    },
+  );
 });
 
 describe("hosted request limits", () => {

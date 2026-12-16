@@ -123,8 +123,10 @@ if (is.dev && proxyServer) {
   app.commandLine.appendSwitch("proxy-server", proxyServer);
 }
 
+noteStage("start-logging");
 initializeElectronLogging();
 installAISDKWarningLogger();
+noteStage("trust-system-certificates");
 trustSystemCertificates();
 
 /**
@@ -139,6 +141,7 @@ function openWorkspace() {
   // First, before a move, a launch migration or a folder found moved by hand
   // writes a stored path where it went: each of those writes every store
   // registered here.
+  noteStage("register-stored-paths");
   registerAppStoredPaths();
   const userDataDir = getUserDataDir();
   // A run that skips setup skips the step where the person chooses the
@@ -157,6 +160,7 @@ function openWorkspace() {
     logger.error(message);
     process.exit(1);
   }
+  noteStage("resolve-workspace");
   const launch = resolveLaunchWorkspace({
     log: logger,
     packaged: app.isPackaged,
@@ -182,6 +186,7 @@ function openWorkspace() {
   // `INSTRUMENT_PLATFORM_API` (`studio-drive.mjs boot --account`), over the
   // choice in Settings, which it leaves as it was; only a development build
   // honors it.
+  noteStage("settle-platform-api");
   const launchServer = process.env.INSTRUMENT_PLATFORM_API;
   settlePlatformApiServer(
     launchServer
@@ -189,6 +194,7 @@ function openWorkspace() {
       : getMachinePreferences().get("platformApiServer"),
   );
 
+  noteStage("settle-machine-folders");
   let machineDir: string;
   if (launch.kind === "unplaced") {
     beginWorkspaceRun(launch);
@@ -199,10 +205,12 @@ function openWorkspace() {
       userDataDir,
       workspace: launch.workspace,
     });
+    noteStage("begin-workspace-run");
     beginWorkspaceRun({ kind: "placed", workspace: opened });
     ({ machineDir } = opened);
   }
 
+  noteStage("mark-workspace-open");
   markWorkspaceOpen(machineDir);
   // On process exit rather than `will-quit`: the quit teardown ends in
   // `app.exit`, which skips `will-quit`.

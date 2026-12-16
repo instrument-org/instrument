@@ -118,8 +118,10 @@ export function SetupPage({
           </div>
         </div>
       </div>
-      {/* Marked so a page leaving hides its footer at once. */}
-      <div className="contents" data-setup-footer>
+      {/* The footer stays put and changes while the body is out of sight:
+        a page leaving shows its own until its body has gone, and a page
+        arriving shows its own once its body starts in (`globals.css`). */}
+      <div className="contents" data-footer-motion={motion}>
         {footer}
       </div>
     </div>

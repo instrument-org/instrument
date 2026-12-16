@@ -3095,16 +3095,17 @@ code[data-stream-frame=""] {
 /* Setup's pages (`SetupPageSwitch`), one after the other: the body of the
  * page before fades out and slides a short way left, and only once it is
  * gone does the next one fade in from a short way right, the other way round
- * for Back. The page coming waits out the leaving one's 120ms at opacity 0,
- * so the two never show at once. Only transform and opacity move, so the
- * compositor runs it whatever the main thread is doing, and the body has its
- * own layer only while it moves. With reduced motion the pages only fade,
- * in the same order. The slide goes on a box around the body's
+ * for Back. The leaving body eases out, so it moves from its first frame.
+ * The page coming waits out what is left of the leaving one's 120ms at
+ * opacity 0 (`--page-in-delay`, set as it mounts), so the two never show at
+ * once. Only transform and opacity move, so the compositor runs it whatever
+ * the main thread is doing, and the body has its own layer only while it
+ * moves. With reduced motion the pages only fade, in the same order. The slide goes on a box around the body's
  * `scroll-fade-y` scroller, never the scroller itself, whose fade is an
  * animation of its own that the slide's would replace. */
 [data-page-motion] {
   will-change: transform, opacity;
-  animation-delay: 120ms;
+  animation-delay: var(--page-in-delay, 120ms);
   animation-duration: 160ms;
   animation-fill-mode: both;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
@@ -3113,7 +3114,30 @@ code[data-stream-frame=""] {
 [data-page-motion^="out"] {
   animation-delay: 0ms;
   animation-duration: 120ms;
-  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* A page's footer stays put and changes over while the bodies are out of
+ * sight: the leaving page's hides as its body's slide ends, and the arriving
+ * page's shows as its body's starts. */
+[data-footer-motion^="in"] > * {
+  animation: setup-footer-in 0s linear var(--page-in-delay, 120ms) backwards;
+}
+
+[data-footer-motion^="out"] > * {
+  animation: setup-footer-out 0s linear 120ms forwards;
+}
+
+@keyframes setup-footer-in {
+  from {
+    visibility: hidden;
+  }
+}
+
+@keyframes setup-footer-out {
+  to {
+    visibility: hidden;
+  }
 }
 
 [data-page-motion="in-forward"] {

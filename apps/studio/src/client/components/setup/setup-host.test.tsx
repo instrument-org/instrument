@@ -184,7 +184,9 @@ describe("SetupHost", () => {
     loadedWith("look");
     renderWithDefaultStore(<SetupHost />);
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    fireEvent.click(screen.getByRole("button", { name: "Open Instrument" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open Instrument" }),
+    );
     await vi.waitFor(
       () => {
         expect(rpc.finish).toHaveBeenCalled();

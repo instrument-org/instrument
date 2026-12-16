@@ -1106,6 +1106,53 @@ describe("finishPendingMove", () => {
       },
     );
 
+    // A copy that ends the whole process (a native crash) throws nothing the
+    // launch can catch: what it leaves is the registry as it was mid-copy.
+    it("gives the move up after two launches ended partway through the copy", () => {
+      requestWorkspaceMove({ target: picked, userDataDir, workspace });
+      let midCopy: string | undefined;
+      const dieInTheCopy = () => {
+        crossVolumes();
+        failWhen("copy", (from) => {
+          if (from !== original()) {
+            return false;
+          }
+          midCopy = fs.readFileSync(registryFile(), "utf8");
+          return true;
+        });
+      };
+      for (const n of [1, 2]) {
+        dieInTheCopy();
+        launch(n);
+        vi.restoreAllMocks();
+        fs.writeFileSync(registryFile(), midCopy ?? "");
+        midCopy = undefined;
+      }
+      crossVolumes();
+
+      const { done, opened } = launch(3);
+
+      expect(opened).toBe(workspace.path);
+      expect(done.join("\n")).toContain("gave up the move");
+      expect(
+        readRegistry(userDataDir).workspaces[0]?.pendingMove,
+      ).toBeUndefined();
+      expect(fs.existsSync(workspaceLayout(picked).dataDir)).toBe(false);
+    });
+
+    it("takes the move up again after a copy error the launch lived through", () => {
+      requestWorkspaceMove({ target: picked, userDataDir, workspace });
+      for (const n of [1, 2, 3]) {
+        crossVolumes();
+        failWhen("copy", (from) => from === original());
+        launch(n);
+        vi.restoreAllMocks();
+      }
+      crossVolumes();
+
+      expect(launch(4).opened).toBe(picked);
+    });
+
     it("keeps the move pending while the original's aside cannot be deleted, and never reads it", () => {
       requestWorkspaceMove({ target: picked, userDataDir, workspace });
       crossVolumes();

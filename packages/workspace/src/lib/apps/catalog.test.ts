@@ -559,6 +559,24 @@ describe("applyServedAppCatalog", () => {
     ).toBe("same");
   });
 
+  // The API serves an account's copy under the directory's own hash, so a
+  // release build, whose revision is later than the served one, still takes
+  // the sign-in client laid over the entries it shipped.
+  it("uses an account's copy of the built-in entries, whatever its revision", () => {
+    expect(
+      applyServedAppCatalog({
+        entries: seed.entries.map((entry) =>
+          entry.slug === "slack" ? { ...entry, tagline: "Served." } : entry,
+        ),
+        entriesHash: seed.entriesHash,
+        revision: "2026-01-01T00:00:00.000Z",
+      }),
+    ).toBe("used");
+    expect(
+      getAppCatalog().find((entry) => entry.slug === "slack")?.tagline,
+    ).toBe("Served.");
+  });
+
   // The served seed reaches every build installed, older ones included, so a
   // field added to an entry must leave it readable by a build that predates it.
   it("reads an entry with a field this build does not know, leaving the field out", () => {

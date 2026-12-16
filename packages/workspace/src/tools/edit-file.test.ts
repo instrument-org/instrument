@@ -261,6 +261,41 @@ describe("EditFile", () => {
     },
   );
 
+  // The Unicode matcher compares normalized text, where trailing spaces are
+  // gone and an ellipsis is three dots, so a place found there sits at a
+  // different offset in the file than in the text it searched.
+  it.each([
+    {
+      content: "x  \nit\u2019s here\nit's there\n",
+      expected: "x  \nREPLACED\nit's there\n",
+      name: "trailing spaces on an earlier line",
+      oldString: "it's here",
+    },
+    {
+      content: "Wait\u2026\nSaving\u2026 done\n",
+      expected: "Wait\u2026\nREPLACED\n",
+      name: "an ellipsis that normalizes to three dots",
+      oldString: "Saving... done",
+    },
+  ])(
+    "replaces the text a Unicode match found after $name",
+    async ({ content, expected, oldString }) => {
+      setupMockFs({ "notes.md": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./notes.md",
+          newString: "REPLACED",
+          oldString,
+        }),
+      );
+
+      expect(result.isOk()).toBe(true);
+      await expect(readBack("notes.md")).resolves.toBe(expected);
+    },
+  );
+
   describe("empty oldString", () => {
     it("refuses to replace an existing file and leaves it untouched", async () => {
       const original = "const x = 1;\nconst y = 2;\n";

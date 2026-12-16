@@ -450,25 +450,94 @@ const IndentationFlexibleReplacer: Replacer = function* (content, find) {
   }
 };
 
-const normalizeUnicode = (text: string) =>
+const normalizeTypography = (text: string) =>
   text
-    .normalize("NFKC")
-    .split("\n")
-    .map((line) => line.trimEnd())
-    .join("\n")
     .replaceAll(/[\u2018\u2019\u201A\u201B]/g, "'")
     .replaceAll(/[\u201C\u201D\u201E\u201F]/g, '"')
     .replaceAll(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, "-")
     .replaceAll(/[\u00A0\u2002-\u200A\u202F\u205F\u3000]/g, " ");
 
+/** A character with the combining marks after it, or marks with none before. */
+const UNICODE_UNIT = /\P{M}\p{M}*|\p{M}+/uy;
+
+/**
+ * `text` in NFKC with typographic quotes, dashes and spaces made plain and
+ * each line's trailing whitespace dropped, and for each of its characters
+ * where the character it came from starts and ends in `text`. A character
+ * and its combining marks normalize together, so NFKC composing them, or
+ * expanding one into several (an ellipsis into three dots), still maps back.
+ */
+function normalizeUnicode(text: string): {
+  ends: number[];
+  starts: number[];
+  text: string;
+} {
+  const parts: string[] = [];
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let lineEnd = -1;
+  let keptEnd = 0;
+  let index = 0;
+  while (index < text.length) {
+    if (index > lineEnd) {
+      const newline = text.indexOf("\n", index);
+      lineEnd = newline === -1 ? text.length : newline;
+      keptEnd = index + text.slice(index, lineEnd).trimEnd().length;
+    }
+    if (index >= keptEnd && index < lineEnd) {
+      index = lineEnd;
+      continue;
+    }
+    let unitEnd = index + 1;
+    // Below U+0300 nothing is a combining mark, so ASCII before such a
+    // character is its own unit and normalizes to itself.
+    let normalized = text[index] ?? "";
+    if (text.charCodeAt(index) >= 0x80 || text.charCodeAt(index + 1) >= 0x300) {
+      if (normalized !== "\n") {
+        UNICODE_UNIT.lastIndex = index;
+        unitEnd = index + (UNICODE_UNIT.exec(text)?.[0].length ?? 1);
+      }
+      normalized = normalizeTypography(
+        text.slice(index, unitEnd).normalize("NFKC"),
+      );
+    }
+    parts.push(normalized);
+    for (let k = 0; k < normalized.length; k++) {
+      starts.push(index);
+      ends.push(unitEnd);
+    }
+    index = unitEnd;
+  }
+  return { ends, starts, text: parts.join("") };
+}
+
 // Inspired by https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/src/core/tools/edit-diff.ts
 const UnicodeNormalizedReplacer: Replacer = function* (content, find) {
-  const normalizedFind = normalizeUnicode(find);
-  const normalizedContent = normalizeUnicode(content);
-
-  const index = normalizedContent.indexOf(normalizedFind);
-  if (index !== -1) {
-    yield { end: index + normalizedFind.length, start: index };
+  const normalizedFind = normalizeUnicode(find).text;
+  if (normalizedFind === "") {
+    return;
+  }
+  const normalized = normalizeUnicode(content);
+  const { ends, starts } = normalized;
+  for (
+    let index = normalized.text.indexOf(normalizedFind);
+    index !== -1;
+    index = normalized.text.indexOf(normalizedFind, index + 1)
+  ) {
+    const last = index + normalizedFind.length - 1;
+    const start = starts[index];
+    const end = ends[last];
+    // A match that begins or ends partway through what one character
+    // expanded to has no span of its own in the file.
+    if (
+      start === undefined ||
+      end === undefined ||
+      starts[index - 1] === start ||
+      ends[last + 1] === end
+    ) {
+      continue;
+    }
+    yield { end, start };
   }
 };
 

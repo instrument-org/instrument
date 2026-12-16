@@ -125,6 +125,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Token cost per task: where it goes and what would move it](token-cost-per-task-baseline.md): record of one baseline, measured 2026-09-24 over one developer's local task history.
 - [Tool errors that invite repair loops](tool-errors-that-invite-repair-loops.md): fixed, checked 2026-10-02.
 - [The transcript column jumps while a turn runs](transcript-column-jumps-while-a-turn-runs.md): still open, instrumented but not diagnosed, checked 2026-10-02.
+- [Typed text landed reversed in a search box](typed-text-landed-reversed-in-a-search-box.md): open, seen once (a chat on 2026-12-10), checked 2026-12-16 across every chat on one Mac.
 - [TypeScript 7 (tsgo): why we ran a dual TypeScript setup](typescript-7-native-preview-dual-package.md): resolved, checked 2026-10-15.
 - [A macOS update check un-stages the build it just confirmed](update-check-un-stages-the-macos-build.md): resolved in `create-app-updater.ts` (a check downloads only when nothing is staged) and `update.ts` (on macOS a download is reported only once Squirrel.Mac h...
 - [WebMCP: what it would take for the agent's browser to call a site's own tools](webmcp-agent-browser-readiness.md): working as of 2026-10-15.

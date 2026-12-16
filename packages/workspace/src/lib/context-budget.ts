@@ -256,7 +256,7 @@ export function unreportedReasoningTokens(
       continue;
     }
     const reasoningTokens =
-      message.metadata.usage?.outputTokenDetails?.reasoningTokens;
+      message.metadata.usage?.outputTokenDetails.reasoningTokens;
     if (
       reasoningTokens !== undefined &&
       Number.isFinite(reasoningTokens) &&

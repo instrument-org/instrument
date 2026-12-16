@@ -12,18 +12,36 @@ export const FeaturesSchema = z.record(FeatureNameSchema, z.boolean());
 
 export type Features = z.output<typeof FeaturesSchema>;
 
+/**
+ * Each flag's name and line on Developer. A flag with `labs` is also on
+ * Settings › Labs, where anyone can turn it on, under those words; one
+ * without is reached only in developer mode.
+ */
 export const FEATURE_METADATA: Record<
   FeatureName,
-  { description: string; title: string }
+  {
+    description: string;
+    labs?: { description: string; title: string };
+    title: string;
+  }
 > = {
   context_ring: {
     description:
       "Show a context window usage ring in the prompt input for the active session.",
+    labs: {
+      description:
+        "A ring in the message box shows how much context a chat has used.",
+      title: "Context ring",
+    },
     title: "Context Ring",
   },
   guides: {
     description:
       "Let local pages that declare themselves a guide write each step's request into a chat's box.",
+    labs: {
+      description: "Guide pages can type each step into the message box.",
+      title: "Guides",
+    },
     title: "Guides",
   },
   other_computers: {
@@ -37,3 +55,8 @@ export const FEATURE_METADATA: Record<
     title: "Workspace Process",
   },
 };
+
+/** The flags on Settings › Labs, in the order it lists them. */
+export const LABS_FEATURES: FeatureName[] = FeatureNameSchema.options.filter(
+  (name) => FEATURE_METADATA[name].labs !== undefined,
+);

@@ -4,6 +4,7 @@ import { CpuIcon } from "@phosphor-icons/react/Cpu";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { DevicesIcon } from "@phosphor-icons/react/Devices";
 import { FadersHorizontalIcon } from "@phosphor-icons/react/FadersHorizontal";
+import { FlaskIcon } from "@phosphor-icons/react/Flask";
 import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
 import { HardDrivesIcon } from "@phosphor-icons/react/HardDrives";
 import { InfoIcon } from "@phosphor-icons/react/Info";
@@ -26,6 +27,7 @@ export const SETTINGS_TAB_ICONS: Record<
   Computers: DevicesIcon,
   Developer: WrenchIcon,
   General: FadersHorizontalIcon,
+  Labs: FlaskIcon,
   Memory: FingerprintIcon,
   Permissions: ShieldCheckIcon,
   Providers: CpuIcon,

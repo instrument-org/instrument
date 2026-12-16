@@ -515,7 +515,7 @@ describe("the command menu's open tab at one of the app's own pages", () => {
         "# Pages",
         "Apps Settings · Settings",
         "History Settings · Settings",
-        "About · Settings",
+        "Labs · Settings",
         "Search the web for “settings”",
       ]
     `);

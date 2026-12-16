@@ -9,6 +9,7 @@ export type SettingsTab =
   | "Computers"
   | "Developer"
   | "General"
+  | "Labs"
   | "Memory"
   | "Permissions"
   | "Providers"

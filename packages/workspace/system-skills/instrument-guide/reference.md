@@ -105,6 +105,12 @@ Which version of Instrument you have, updates, what it sends when something goes
 - **Ask for feedback** (`offer-feedback`): Instrument asks how a chat went, and offers to report a problem. You can change it.
 - **Help count active users** (`count-active-users`): A daily count of the copies of Instrument in use, without anything that identifies you.
 
+### Labs (`labs`)
+
+Experimental features anyone can turn on before they’re released.
+
+The sidebar lists this page only when a feature is in Labs, though a link opens it either way.
+
 ## Screens
 
 Link one as `[Label](instrument://screen/<name>)`. A row listed under one is linked as a setting is, `[Label](instrument://settings/<name>)`.

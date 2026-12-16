@@ -2,6 +2,7 @@ import { featuresAtom } from "@/client/atoms/features";
 import { type SettingsTab } from "@/client/atoms/settings-modal";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { rpcClient } from "@/client/rpc/client";
+import { LABS_FEATURES } from "@/shared/features";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
@@ -12,8 +13,8 @@ export type SettingsTabGroup = { label?: string; tabs: SettingsTab[] };
  * The tabs Settings lists, in its sidebar's groups: the app itself and who
  * is logged in to it, what its chats work with, what it may reach and keeps
  * on this computer, and Computers while the `other_computers` flag is on and
- * a second computer or a phone uses the Instrument folder, then the build. In
- * developer mode Developer too.
+ * a second computer or a phone uses the Instrument folder, then the build,
+ * Labs while a flag is in it, and in developer mode Developer.
  */
 export function useSettingsTabGroups(): SettingsTabGroup[] {
   const isDeveloperMode = useDeveloperMode();
@@ -37,7 +38,13 @@ export function useSettingsTabGroups(): SettingsTabGroup[] {
         ...(hasOtherDevice ? (["Computers"] as const) : []),
       ],
     },
-    { tabs: ["About", ...(isDeveloperMode ? (["Developer"] as const) : [])] },
+    {
+      tabs: [
+        "About",
+        ...(LABS_FEATURES.length > 0 ? (["Labs"] as const) : []),
+        ...(isDeveloperMode ? (["Developer"] as const) : []),
+      ],
+    },
   ];
 }
 

@@ -122,6 +122,7 @@ export const SETTINGS_SECTIONS = {
   storage: "Storage",
   computers: "Computers",
   about: "About",
+  labs: "Labs",
   developer: "Developer",
 } as const;
 

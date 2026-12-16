@@ -2,6 +2,7 @@ import { GROK_CONNECT_COPY } from "@/client/lib/connect-copy";
 import { type SettingsTab } from "@/client/atoms/settings-modal";
 import { joinFuzzyFields } from "@/client/lib/join-fuzzy-fields";
 import { APP_NAME } from "@instrument-org/shared";
+import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
 import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
 import {
   isSettingsSection,
@@ -442,12 +443,24 @@ export const SETTINGS_PAGES: Record<
   About: {
     detail: `Which version of ${APP_NAME} you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source, and third-party licenses.`,
   },
+  Labs: {
+    detail: "Experimental features anyone can turn on before they’re released.",
+    shownWhen: "a feature is in Labs",
+  },
   Developer: {
     detail: "The API server, the release channel, and feature flags.",
     developerOnly: true,
     shownWhen: "the app runs on Linux",
   },
 };
+
+/** The page a flag's switch is on: Labs for a flag in it, else Developer. */
+export function featureTab(name: string): SettingsTab {
+  const feature = FeatureNameSchema.safeParse(name);
+  return feature.success && FEATURE_METADATA[feature.data].labs
+    ? "Labs"
+    : "Developer";
+}
 
 /** A tab's name as Settings shows it: its page's title where the tab is a part of Settings, its own name elsewhere. */
 export function settingsTabTitle(tab: string): string {
@@ -508,7 +521,7 @@ export function settingsTargetOf(
     return { kind: "row", mark: name, tab: "Providers" };
   }
   if (name.startsWith("feature:")) {
-    return { kind: "row", mark: name, tab: "Developer" };
+    return { kind: "row", mark: name, tab: featureTab(name.slice(8)) };
   }
   return { kind: "search", search: name.replaceAll(/[-_:]+/g, " ").trim() };
 }

@@ -23,7 +23,11 @@ import { Switch } from "@/client/components/ui/switch";
 import { toast } from "@/client/lib/toast";
 import { isLinux } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { FEATURE_METADATA, type FeatureName } from "@/shared/features";
+import {
+  FEATURE_METADATA,
+  FeatureNameSchema,
+  type FeatureName,
+} from "@/shared/features";
 import {
   namedPlatformApiServerLabel,
   namedPlatformApiServerOf,
@@ -42,7 +46,12 @@ export function DeveloperSection() {
       <SettingsPageHead developerOnly title="Developer" />
       <PlatformApiServerSetting />
       <ReleaseChannel />
-      <FeatureFlags />
+      <FeatureFlags
+        flags={FeatureNameSchema.options.filter(
+          (name) => FEATURE_METADATA[name].labs === undefined,
+        )}
+        title="Feature flags"
+      />
       {isLinux() && <DebugSection />}
     </SettingsPageBody>
   );
@@ -275,8 +284,19 @@ function PlatformApiServerSetting() {
   );
 }
 
-/** One row per flag, its description a line under its name. */
-function FeatureFlags() {
+/**
+ * One switch per flag in `flags`, its description a line under its name: the
+ * words Labs gives it where `labs` is set, else its Developer ones.
+ */
+export function FeatureFlags({
+  flags,
+  labs = false,
+  title,
+}: {
+  flags: FeatureName[];
+  labs?: boolean;
+  title: string;
+}) {
   const features = useAtomValue(featuresAtom);
   const [optimisticFeatures, setOptimisticFeatures] =
     useState<Record<FeatureName, boolean>>(features);
@@ -299,29 +319,28 @@ function FeatureFlags() {
   };
 
   return (
-    <SettingsSection title="Feature flags">
+    <SettingsSection title={title}>
       <SettingsCard>
-        {(
-          Object.entries(FEATURE_METADATA) as [
-            FeatureName,
-            (typeof FEATURE_METADATA)[FeatureName],
-          ][]
-        ).map(([feature, { description, title }]) => (
-          <SettingsSwitchRow
-            description={description}
-            key={feature}
-            title={title}
-            {...settingAnchor(`feature:${feature}`)}
-          >
-            <Switch
-              checked={optimisticFeatures[feature]}
-              id={feature}
-              onCheckedChange={(checked) => {
-                void handleToggle(feature, checked);
-              }}
-            />
-          </SettingsSwitchRow>
-        ))}
+        {flags.map((feature) => {
+          const metadata = FEATURE_METADATA[feature];
+          const words = (labs && metadata.labs) || metadata;
+          return (
+            <SettingsSwitchRow
+              description={words.description}
+              key={feature}
+              title={words.title}
+              {...settingAnchor(`feature:${feature}`)}
+            >
+              <Switch
+                checked={optimisticFeatures[feature]}
+                id={feature}
+                onCheckedChange={(checked) => {
+                  void handleToggle(feature, checked);
+                }}
+              />
+            </SettingsSwitchRow>
+          );
+        })}
       </SettingsCard>
     </SettingsSection>
   );

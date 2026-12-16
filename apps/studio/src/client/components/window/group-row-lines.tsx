@@ -48,21 +48,17 @@ const MOST_MARKS = 5;
 
 /**
  * A sidebar row in a short window is one line, so more groups fit: its two
- * lines lay out as one (`contents`), the title first, then the group's name
- * or what the lead chat is doing, then the other tabs' marks, then the
- * controls at the row's end. A site or folder under a title is left out.
+ * lines lay out as one (`contents`), the title first, then the other tabs'
+ * marks, then the controls at the row's end. The words under the title are
+ * left out, all but the word that a chat stopped or a page failed; a chat at
+ * work wears the pulse on its mark. A group with a name goes by the name, in
+ * the title's place.
  */
 const ONE_LINE_ROW =
   "short:in-data-group-list:h-auto short:in-data-group-list:min-h-6 short:in-data-group-list:flex-row short:in-data-group-list:items-center short:in-data-group-list:justify-start short:in-data-group-list:gap-2 short:in-data-group-list:[&_[data-row-end]]:order-1";
 const ONE_LINE_PART = "short:in-data-group-list:contents";
-/** The title keeps its own width until what the lead chat is doing has given up its room. */
-const ONE_LINE_TITLE = "short:in-data-group-list:flex-auto";
-/** What the lead chat is doing, which makes way for the row's controls under the pointer. */
-const ONE_LINE_STATUS =
-  "short:in-data-group-list:min-w-16 short:in-data-group-list:shrink-[99] short:in-data-group-list:justify-end short:in-data-group-list:group-hover/row:hidden";
-/** The name a group was given, whole before its title is. */
-const ONE_LINE_NAME =
-  "short:in-data-group-list:max-w-1/2 short:in-data-group-list:shrink-0";
+const ONE_LINE_HIDDEN = "short:in-data-group-list:hidden";
+const ONE_LINE_ONLY = "hidden short:in-data-group-list:contents";
 
 /** The tabs that wear the same mark, wherever each sits, drawn once with their count. */
 interface MarkRun {
@@ -198,20 +194,24 @@ export function GroupRowLines({
       }
       return runs;
     }, []);
-  const dotOf = (chat: ChatId, tab: WindowTab) => {
+  // The lead chat's line says it is at work, unless a name stands there.
+  const isLeadWorkOnLine = name === undefined;
+  const dotOf = (chat: ChatId, tab: WindowTab, isWorkShown: boolean) => {
     const dot = chatDotOf(
       chats.find((each) => each.id === chat),
-      // The lead chat's line says it is at work, unless a name stands there.
-      { isWorkShown: tab.id !== lead.id || name !== undefined },
+      { isWorkShown },
     );
     const isSeen = isOnScreen && sides.some((side) => side.up.id === tab.id);
     return dot === "unread" && isSeen ? undefined : dot;
   };
-  const markOf = (tab: WindowTab) => {
+  const markOf = (
+    tab: WindowTab,
+    isWorkShown = tab.id !== lead.id || !isLeadWorkOnLine,
+  ) => {
     const chat = chatOfTab(tab);
     return (
       <ChatMarkIcon
-        dot={chat === undefined ? undefined : dotOf(chat, tab)}
+        dot={chat === undefined ? undefined : dotOf(chat, tab, isWorkShown)}
         icon={
           isPageOfWell(tab, well) ? (
             <NewTabGlyph />
@@ -247,6 +247,18 @@ export function GroupRowLines({
       ))}
     </span>
   );
+  // A one-line row has no line to say its lead chat is at work, so there the
+  // mark wears the pulse.
+  const leadMark =
+    !nameField && lines.tone === "work" && isLeadWorkOnLine ? (
+      <>
+        <span className={cn("contents", ONE_LINE_HIDDEN)}>{markOf(lead)}</span>
+        <span className={ONE_LINE_ONLY}>{markOf(lead, true)}</span>
+      </>
+    ) : (
+      markOf(lead)
+    );
+  const isNameShown = name !== undefined && !isNamedDraft;
   return (
     <div
       className={cn(
@@ -264,15 +276,16 @@ export function GroupRowLines({
       >
         <span className="grid w-4 shrink-0 place-items-center text-foreground/65">
           {badge === undefined ? (
-            markOf(lead)
+            leadMark
           ) : (
-            <ProjectBadge project={badge}>{markOf(lead)}</ProjectBadge>
+            <ProjectBadge project={badge}>{leadMark}</ProjectBadge>
           )}
         </span>
         <FadeTitle
           className={cn(
             "min-w-0 flex-1 text-[13px] leading-5",
-            !nameField && ONE_LINE_TITLE,
+            // The group's name stands in its place.
+            !nameField && isNameShown && ONE_LINE_HIDDEN,
             lines.strong
               ? "font-semibold text-foreground"
               : cn(
@@ -375,30 +388,26 @@ export function GroupRowLines({
           )}
         >
           {nameField ??
-            (name === undefined || isNamedDraft ? (
+            (isNameShown ? (
+              // In the title's place on a one-line row, with its room.
+              <span className="flex min-w-0 short:in-data-group-list:flex-1">
+                <span className="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">
+                  {name}
+                </span>
+              </span>
+            ) : (
               lines.line !== "" && (
                 <span
                   className={cn(
                     "flex min-w-0",
-                    // A site or folder under a title is left out of a
-                    // one-line row; what a chat is doing stays.
-                    lines.tone === "quiet"
-                      ? "short:in-data-group-list:hidden"
-                      : ONE_LINE_STATUS,
+                    lines.tone === "fail"
+                      ? "short:in-data-group-list:shrink-0"
+                      : ONE_LINE_HIDDEN,
                   )}
                 >
                   <SecondLine lines={lines} />
                 </span>
               )
-            ) : (
-              <span
-                className={cn(
-                  "min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70",
-                  ONE_LINE_NAME,
-                )}
-              >
-                {name}
-              </span>
             ))}
           {otherMarks}
         </div>

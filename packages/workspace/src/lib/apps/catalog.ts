@@ -580,7 +580,8 @@ export function builtInAppCatalogRevision(): string {
  * built-in is refused, since it would undo what this build shipped with,
  * unless its entries are the built-in's: a release build's revision is its
  * own commit's time (`directoryRevision`), so the served copy of the
- * entries it shipped reads as older and changes nothing. An
+ * entries it shipped reads as older and changes nothing, and an account's
+ * copy of those entries is used. An
  * entry this build cannot read keeps the built-in entry of the same slug,
  * when there is one, rather than dropping the service. A Mac app's scripts
  * are never taken from a served entry (`withBuiltInScripts`).
@@ -594,9 +595,16 @@ export function applyServedAppCatalog(
   }
   const own = builtInCatalog();
   if (Date.parse(parsed.data.revision) < Date.parse(own.revision)) {
-    return appCatalogEntriesHash(parsed.data.entries) === own.entriesHash
-      ? "same"
-      : "older";
+    if (appCatalogEntriesHash(parsed.data.entries) === own.entriesHash) {
+      return "same";
+    }
+    // An account's copy (a sign-in client open to the people trying it) is
+    // the directory's entries with that client laid over them, under the
+    // directory's own `entriesHash`, so one made from the entries this build
+    // shipped is used whatever its revision.
+    if (parsed.data.entriesHash !== own.entriesHash) {
+      return "older";
+    }
   }
   const entries = parsed.data.entries.flatMap((raw) => {
     const entry = AppCatalogEntrySchema.safeParse(raw);

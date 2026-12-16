@@ -121,6 +121,33 @@ async function withRolloverDecision({
   return saved.isOk() ? decided : session;
 }
 
+/** The messages, given oldest first, less the replies and reasoning no request sends. */
+function dropUnsent(messages: SessionMessage.WithParts[]) {
+  return dropUnfinishedReasoning(
+    dropTrailingFailedMessages(
+      dropRetriedFailedMessages(dropRepeatingReplies(messages)),
+    ),
+  );
+}
+
+/**
+ * How much of the window `messages` fill, read against what a request sends
+ * of them, so reasoning in a reply no request carries, or that another model
+ * wrote, is not counted.
+ */
+function occupancyOf(
+  messages: SessionMessage.WithParts[],
+  model: AIGatewayModel.Type,
+) {
+  return contextOccupancyFromMessages(
+    messages,
+    removeCrossModelReasoningDetails({
+      messages: dropUnsent(alphabetical(messages, (message) => message.id)),
+      model,
+    }).messages,
+  );
+}
+
 /**
  * Marks a message said for this request only and kept nowhere. A model that
  * keeps its own copy of the conversation (a Claude account's Claude Code)
@@ -613,7 +640,7 @@ export async function prepareModelMessages({
     autoCompactTokenLimit,
     contextLength,
     modelId: model.canonicalId,
-    occupancy: contextOccupancyFromMessages(nonContextMessages),
+    occupancy: occupancyOf(nonContextMessages, model),
   });
 
   // A rollover spends history, so the verdict it acts on has to be a count this
@@ -662,7 +689,7 @@ export async function prepareModelMessages({
         autoCompactTokenLimit,
         contextLength,
         modelId: model.canonicalId,
-        occupancy: contextOccupancyFromMessages(nonContextMessages),
+        occupancy: occupancyOf(nonContextMessages, model),
       });
     }
   }
@@ -700,19 +727,13 @@ export async function prepareModelMessages({
   const contextMessages = baselineResult.value;
   const ownIds = new Set(history.own.map((message) => message.id));
 
-  const orderedMessages = dropUnfinishedReasoning(
-    dropTrailingFailedMessages(
-      dropRetriedFailedMessages(
-        dropRepeatingReplies([
-          // ulid sorts oldest to newest
-          ...alphabetical(contextMessages, (message) => message.id),
-          ...withSwitchesOnUserTurns(
-            alphabetical(nonContextMessages, (message) => message.id),
-          ),
-        ]),
-      ),
+  const orderedMessages = dropUnsent([
+    // ulid sorts oldest to newest
+    ...alphabetical(contextMessages, (message) => message.id),
+    ...withSwitchesOnUserTurns(
+      alphabetical(nonContextMessages, (message) => message.id),
     ),
-  );
+  ]);
 
   const portableMessagesResult = removeCrossModelReasoningDetails({
     messages: orderedMessages,
@@ -743,6 +764,7 @@ export async function prepareModelMessages({
     model,
     modelMessages,
     readOnly,
+    sent: portableMessagesResult.messages,
     sessionId,
     usableTokens: usable,
   });

@@ -9,6 +9,7 @@ import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { ChatWrites } from "./chat-writes";
+import { unreportedReasoningTokens } from "./context-budget";
 import { isToolPart } from "./is-tool-part";
 import { TRUNCATE_HEAD_BYTES, truncateMiddle } from "./truncate-buffer";
 import { ownWorkFolder, workDir } from "./work-dir";
@@ -280,17 +281,22 @@ function measuredSinceClearing(
 
 /**
  * Tokens the request about to be sent is expected to hold: what the model
- * reported for the newest request it measured, plus what that request's
- * reply and the results of its calls add. Undefined when the newest count
- * came from another model, whose tokenizer and price this says nothing about.
+ * reported for the newest request it measured, plus the encrypted reasoning
+ * the request sends and that count leaves out (`unreportedReasoningTokens`,
+ * as the context budget reads it), plus what that request's reply and the
+ * results of its calls add. Undefined when the newest count came from another
+ * model, whose tokenizer and price this says nothing about.
  */
 export function projectedPromptTokens({
   messages,
   modelId,
+  sent = messages,
   tokensOf,
 }: {
   messages: readonly SessionMessage.WithParts[];
   modelId: string;
+  /** What the request sends of `messages`. */
+  sent?: readonly SessionMessage.WithParts[];
   tokensOf: (toolCallId: string) => number;
 }): number | undefined {
   for (let index = messages.length - 1; index >= 0; index--) {
@@ -316,7 +322,9 @@ export function projectedPromptTokens({
         }
       }
     }
-    return usage.inputTokens + added;
+    return (
+      usage.inputTokens + unreportedReasoningTokens(sent, message.id) + added
+    );
   }
   return undefined;
 }
@@ -511,6 +519,7 @@ export async function clearOldToolResults({
   model,
   modelMessages,
   readOnly = false,
+  sent,
   sessionId,
   usableTokens,
 }: {
@@ -520,6 +529,8 @@ export async function clearOldToolResults({
   model: AIGatewayModel.Type;
   modelMessages: ModelMessage[];
   readOnly?: boolean;
+  /** What the request sends of `messages`, before it is converted. */
+  sent: readonly SessionMessage.WithParts[];
   sessionId: StoreId.Session;
   /** The model's usable context window, when it has one. */
   usableTokens: number | undefined;
@@ -547,6 +558,7 @@ export async function clearOldToolResults({
       : projectedPromptTokens({
           messages,
           modelId: model.canonicalId,
+          sent,
           tokensOf,
         });
   const next =

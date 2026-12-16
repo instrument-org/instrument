@@ -959,7 +959,9 @@ function useCardDraft(
       return;
     }
     setDrafts((all) => {
-      const { [key]: _, ...rest } = all;
+      const rest = Object.fromEntries(
+        Object.entries(all).filter(([each]) => each !== key),
+      );
       return draft ? { ...rest, [key]: draft } : rest;
     });
   };

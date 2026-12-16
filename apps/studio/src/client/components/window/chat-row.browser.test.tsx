@@ -1223,7 +1223,7 @@ describe("the row's actions", () => {
     await userEvent.click(await undoOf("Archived"));
     expect(calls.unarchive).toHaveBeenCalledWith(INPUT);
     // The way back has its own undo, which is the way there again.
-    await userEvent.click(await undoOf("Moved to Inbox"));
+    await userEvent.click(await undoOf("Unarchived"));
     expect(calls.archive).toHaveBeenCalledTimes(2);
   });
 
@@ -1238,7 +1238,7 @@ describe("the row's actions", () => {
     await userEvent.click(actionOf(row, "Unarchive"));
     expect(calls.unarchive).toHaveBeenCalledWith(INPUT);
     expect(calls.archive).not.toHaveBeenCalled();
-    await expect.element(page.getByText("Moved to Inbox")).toBeVisible();
+    await expect.element(page.getByText("Unarchived")).toBeVisible();
   });
 
   it.each<[string, Partial<Chat>, Mock]>([

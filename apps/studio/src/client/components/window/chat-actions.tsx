@@ -392,7 +392,7 @@ export function setArchived(
   call.then(
     (at) => {
       painting.landed(at);
-      toast(archived ? "Archived" : "Moved to Inbox", {
+      toast(archived ? "Archived" : "Unarchived", {
         action: {
           label: isUndo ? "Undo" : UNDO_LABEL,
           onClick: () => {

@@ -183,6 +183,11 @@ export function createStudioAppUpdater({
       let handedToSquirrel: undefined | UpdateInfo;
       autoUpdater.on("download-progress", handlers.progress);
       autoUpdater.on("error", handlers.failed);
+      // An install that failed leaves the artifact for the next quit to
+      // install, by when it may not be the file that was checked.
+      autoUpdater.on("error", () => {
+        verifiedFile = undefined;
+      });
       autoUpdater.on("update-available", handlers.available);
       autoUpdater.on("update-cancelled", handlers.canceled);
       autoUpdater.on("update-downloaded", (event) => {
@@ -607,13 +612,15 @@ function rejectedStagedArtifact(): string | undefined {
 /**
  * The install electron-updater runs from its own quit handler (every Linux
  * package but the Debian one) is checked here first, and turned off for this
- * quit when the artifact is not the published one.
+ * quit when the artifact is not the published one. With nothing staged it is
+ * turned off too: electron-updater still remembers an artifact an earlier
+ * install refused and removed, and its AppImage install deletes the running
+ * app's file before it looks for the new one.
  */
 function checkBeforeInstallOnQuit() {
   if (
     !autoUpdater.autoInstallOnAppQuit ||
-    !staged ||
-    staged.file === verifiedFile
+    (staged && staged.file === verifiedFile)
   ) {
     return;
   }

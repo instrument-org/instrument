@@ -1,5 +1,11 @@
-import { fetchAISDKModel } from "@instrument-org/ai-gateway";
-import { APP_NAME } from "@instrument-org/shared";
+import {
+  type AIGatewayModel,
+  fetchAISDKModel,
+} from "@instrument-org/ai-gateway";
+import {
+  APP_NAME,
+  CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+} from "@instrument-org/shared";
 import {
   generateText,
   type LanguageModelUsage,
@@ -18,6 +24,7 @@ import { activityTelemetry, connectionFor } from "../activity/record";
 import { ChatReads } from "../chat-reads";
 import { prepareModelMessages, TRANSIENT } from "../prepare-model-messages";
 import { turnRequest } from "../turn-request";
+import { isAnthropic } from "../is-anthropic";
 import { getWorkspaceConfig } from "../workspace-config";
 import { chatIsWorking } from "./chats";
 import { withoutInlineThinking } from "../without-inline-thinking";
@@ -136,6 +143,19 @@ export async function chatNextMessages(
 }
 
 /**
+ * Whether a suggestion can ask at low effort and still read the turn's cache.
+ * Anthropic's API drops the cached messages when the effort changes, keeping
+ * only the system prompt and tools; a Claude account asks through Claude
+ * Code, and other providers key their cache on the prompt alone.
+ */
+export function effortKeepsCache(model: AIGatewayModel.Type) {
+  return (
+    !isAnthropic(model) ||
+    model.params.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type
+  );
+}
+
+/**
  * Logs why a settled chat shows no suggestions, so a run of turns without any
  * can be told apart from one the model answered with none.
  */
@@ -242,12 +262,14 @@ async function suggestOnSettle(
     tools[tool.name as string] = await tool.aiSDKTool({ chatId, model });
   }
   // The turn's own request, so its cache serves all but the instruction,
-  // asked beside the chat so the answer is never part of it.
+  // asked beside the chat so the answer is never part of it. Anthropic's
+  // API keeps cached messages only for a request at the same effort, so a
+  // Claude model it serves asks at the turn's; elsewhere, low.
   const request = await turnRequest({
     aiSDKModel: aiSDKModel.value,
     aside: true,
     chatId,
-    effort: "low",
+    effort: effortKeepsCache(model) ? "low" : undefined,
     model,
     sessionId,
     tools,

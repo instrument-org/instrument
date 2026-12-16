@@ -20,6 +20,7 @@ import { catchHandOvers } from "./lib/launch-hand-overs";
 import { quitsWithLastWindow } from "./lib/quit";
 import { registerCrashDiagnostics } from "./lib/register-crash-diagnostics";
 import { clearLeftoverLockfile } from "./lib/single-instance-lockfile";
+import { noteStage } from "./lib/startup-stages";
 import { installSystemProxy } from "./lib/system-proxy";
 
 export { handleBootFailure } from "./lib/handle-boot-failure";
@@ -27,6 +28,8 @@ export { noteLostLock } from "./lib/single-instance-lockfile";
 export { showEarlyWindow } from "./windows/early-window";
 
 /** What was in the lock's place before this launch asked for it (`single-instance-lockfile.ts`). */
+noteStage("take-lock");
+
 export const lockfile = is.dev
   ? "none"
   : clearLeftoverLockfile(app.getPath("userData"));
@@ -42,6 +45,8 @@ if (gotTheLock) {
   if (lockfile === "cleared") {
     logger.info("Single-instance lock: cleared a leftover lockfile first");
   }
+
+  noteStage("prepare-before-ready");
 
   // Before anything in main fetches, so every call follows the system proxy.
   installSystemProxy();
@@ -83,6 +88,7 @@ if (gotTheLock) {
     app.setAppUserModelId(WINDOWS_APP_USER_MODEL_ID);
   }
 
+  noteStage("register-crash-diagnostics");
   registerCrashDiagnostics(app);
 
   catchHandOvers();

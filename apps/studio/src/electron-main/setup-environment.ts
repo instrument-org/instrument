@@ -1,5 +1,4 @@
 import { is, platform } from "@electron-toolkit/utils";
-import { APP_NAME } from "@instrument-org/shared";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
 import {
   installAISDKWarningLogger,
@@ -10,6 +9,8 @@ import { app, systemPreferences } from "electron";
 import path from "node:path";
 
 import { initializeElectronLogging, logger } from "./lib/electron-logger";
+import { noteStage } from "./lib/startup-stages";
+import { configureUserDataDirectory } from "./lib/user-data-dir";
 import { getUserDataDir } from "./lib/get-workspace-folder";
 import {
   LAUNCH_OVERRIDES_FILENAME,
@@ -34,44 +35,10 @@ import { markWorkspaceOpen, releaseOpenMark } from "./lib/workspaces";
 // uses up before reaching the code that started it. As many as an event keeps.
 Error.stackTraceLimit = STACK_FRAME_LIMIT;
 
-/**
- * Configures the Electron app's userData directory.
- * This MUST be called before any other Electron APIs that depend on userData.
- * Especially electron-store, which runs in the module scope.
- */
-function configureUserDataDirectory() {
-  let folder: string | undefined;
-  try {
-    folder = testCopy()?.folder;
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exit(1);
-  }
-  if (folder) {
-    console.log(`Test copy in ${folder}`);
-    app.setPath("userData", folder);
-    return;
-  }
-
-  if (is.dev) {
-    let suffix = "";
-    if (process.env.ELECTRON_DEV_USER_FOLDER_SUFFIX) {
-      suffix = ` (${process.env.ELECTRON_DEV_USER_FOLDER_SUFFIX})`;
-    }
-    const DEV_APP_NAME = `${APP_NAME} (Dev${suffix})`;
-    if (suffix) {
-      console.log(`Using user folder ${DEV_APP_NAME}`);
-    }
-    // Must be done as soon as possible because it's stateful
-    app.setPath(
-      "userData",
-      path.join(app.getPath("userData"), "..", DEV_APP_NAME),
-    );
-    app.setName(DEV_APP_NAME);
-  }
-}
-
+// `boot.ts` calls this first, so the crash reporter's dumps go in the settled
+// data folder; this call does nothing then.
 configureUserDataDirectory();
+noteStage("set-up-environment");
 
 // An app started from the Dock or a desktop entry has the session's bare PATH,
 // and the agent's commands need the person's programs. The PATH saved from
@@ -244,7 +211,9 @@ function openWorkspace() {
   });
 }
 
+noteStage("open-workspace");
 openWorkspace();
+noteStage("finish-environment");
 
 // Suppress Unstorage dB0 experimental warning
 // Remove when stable https://github.com/unjs/unstorage/blob/main/src/drivers/db0.ts
@@ -298,3 +267,6 @@ if (platform.isLinux) {
     logger.info(`Using password store: ${passwordStore}`);
   }
 }
+
+// The rest of what `before-ready.ts` imports loads next.
+noteStage("load-remaining-modules");

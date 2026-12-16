@@ -477,6 +477,11 @@ export default defineConfig(({ command }) => {
             "records-copier": createRequire(import.meta.url).resolve(
               "@instrument-org/workspace/records-copier",
             ),
+            // The workspace's host, which the app forks as a utility process
+            // (`workspace-host.ts`).
+            "workspace-host": createRequire(import.meta.url).resolve(
+              "@instrument-org/workspace/workspace-host",
+            ),
           },
         },
         rollupOptions: {

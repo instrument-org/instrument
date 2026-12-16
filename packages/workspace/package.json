@@ -34,6 +34,8 @@
     "./system-proxy": "./src/lib/system-proxy.ts",
     "./test-copy": "./src/lib/test-copy.ts",
     "./work-folders": "./src/lib/work-folders.ts",
+    "./workspace-host": "./src/lib/workspace-host/host-main.ts",
+    "./workspace-host-protocol": "./src/lib/workspace-host/protocol.ts",
     "./fixture-workspaces": "./scripts/lib/fixture-workspaces.ts",
     "./package.json": "./package.json"
   },

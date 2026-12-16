@@ -135,13 +135,10 @@ export function AdBlockingButton({
         <PopoverTrigger asChild>
           <button
             aria-label="Ad blocking"
-            className={cn(TOOLBAR_ICON_BUTTON_CLASSNAME, "relative", className)}
+            className={cn(TOOLBAR_ICON_BUTTON_CLASSNAME, className)}
             type="button"
           >
             <AdBlockingShield className="size-4.5" isBlocking={isBlocking} />
-            {page?.agentOff && (
-              <span className="absolute top-1 right-1 size-1.5 rounded-full bg-brand-500 ring-[1.5px] ring-background" />
-            )}
           </button>
         </PopoverTrigger>
       </ToolbarTooltip>

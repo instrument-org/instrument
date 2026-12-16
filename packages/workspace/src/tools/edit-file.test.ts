@@ -306,6 +306,48 @@ describe("EditFile", () => {
     });
   });
 
+  describe("file encoding", () => {
+    it("refuses a file that is not UTF-8 and leaves its bytes as they were", async () => {
+      // "Zoë,Köln" in Latin-1, on a line the edit does not touch.
+      const bytes = Buffer.from("Zo\xeb,K\xf6ln\nprice,10\n", "latin1");
+      setupMockFs({ "cities.csv": bytes });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./cities.csv",
+          newString: "price,12",
+          oldString: "price,10",
+        }),
+      );
+
+      expect(result._unsafeUnwrapErr().message).toContain("is not UTF-8");
+      await expect(
+        fs.readFile(path.join(MOCK_WORKSPACE_DIRS.work, chatId, "cities.csv")),
+      ).resolves.toEqual(bytes);
+    });
+
+    // The trimmed-line matcher takes the first line whole, so a BOM read as
+    // part of that line went out with the text it replaced.
+    it("keeps a UTF-8 BOM when a loose match replaces the first line", async () => {
+      setupMockFs({ "Program.cs": "\uFEFFusing System;  \nclass A {}\n" });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./Program.cs",
+          newString: "using Up;\nclass A {}",
+          oldString: "using System;\nclass A {}",
+        }),
+      );
+
+      expect(result._unsafeUnwrap().diff).not.toContain("\uFEFF");
+      await expect(readBack("Program.cs")).resolves.toBe(
+        "\uFEFFusing Up;\nclass A {}\n",
+      );
+    });
+  });
+
   describe("block anchor guard rails", () => {
     // Every real source file has a blank line in it, and the block anchors
     // are what answers when the model's oldString is close but not exact,

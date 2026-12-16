@@ -1,6 +1,8 @@
 // Adapted from
 // https://github.com/sst/opencode/blob/dev/packages/opencode/src/tool/edit.ts
 // Kept as a single file for now so we can easily merge changes from upstream.
+import { isUtf8 } from "node:buffer";
+
 import { createTwoFilesPatch } from "diff";
 import ms from "ms";
 import { err, ok } from "neverthrow";
@@ -763,6 +765,8 @@ const editFileCapability = defineCapability({
         let contentOld = "";
         let contentNew = input.newString;
         let replacements = 1;
+        // Kept out of matching and the diff, and written back as it was.
+        let bom = "";
 
         if (input.oldString === "") {
           // An empty oldString only creates a file. Models reach for it meaning
@@ -788,7 +792,18 @@ const editFileCapability = defineCapability({
             );
           }
 
+          // Decoding replaces each byte that is not UTF-8 with U+FFFD, which
+          // writing the text back would save over the file's real characters.
+          if (!isUtf8(bytes)) {
+            return executeError(
+              `File ${fixedPath} is not UTF-8 text, so it was left unchanged: editing it as text would replace every byte that is not UTF-8 with U+FFFD. Edit it with \`python\`, reading and writing it in its own encoding (such as cp1252, latin-1 or gbk), or convert it to UTF-8 first if the user wants that.`,
+            );
+          }
           contentOld = Buffer.from(bytes).toString("utf8");
+          if (contentOld.startsWith("\uFEFF")) {
+            bom = "\uFEFF";
+            contentOld = contentOld.slice(1);
+          }
           const ending = detectLineEnding(contentOld);
           const oldStringConverted = convertToLineEnding(
             normalizeLineEndings(input.oldString),
@@ -815,7 +830,7 @@ const editFileCapability = defineCapability({
         let modifiedAt: number;
         try {
           // Makes the folders a new file needs, as `tee` does.
-          await files.fs.writeFile(target, contentNew);
+          await files.fs.writeFile(target, bom + contentNew);
           modifiedAt = (await files.fs.stat(target)).mtime.getTime();
         } catch (error) {
           return files.failure(error, target);

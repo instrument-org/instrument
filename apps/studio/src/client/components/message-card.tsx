@@ -1,3 +1,4 @@
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CopyButton } from "@/client/components/copy-button";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
@@ -8,6 +9,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { Spinner } from "@/client/components/ui/spinner";
@@ -382,6 +384,7 @@ export function MessageCard({
   message: MessageDraft;
 }) {
   const [showsChanges, setShowsChanges] = useState(false);
+  const [showsOriginal, setShowsOriginal] = useState(false);
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const { chatId } = useContext(MarkdownChatContext);
@@ -479,6 +482,48 @@ export function MessageCard({
     }
     setDraft(undefined);
   };
+  // The agent's words, while the Edited menu shows them in place of the edit.
+  const shown = showsOriginal && isEdited ? base : message;
+  const editsTo =
+    draft !== undefined &&
+    (draft.to !== undefined ||
+      message.kind === "email" ||
+      message.kind === "text" ||
+      message.kind === "chat");
+  const ccRef = useRef<HTMLTextAreaElement>(null);
+  const bccRef = useRef<HTMLTextAreaElement>(null);
+  const setField = (field: keyof MessageWords) => (value: string) => {
+    if (draft) {
+      setDraft({ ...draft, [field]: value });
+    }
+  };
+  const fieldKeys = (event: React.KeyboardEvent) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      setDraft(undefined);
+    } else if (
+      event.key === "Enter" &&
+      (isMacOS() ? event.metaKey : event.ctrlKey)
+    ) {
+      event.preventDefault();
+      finishEditing();
+    }
+  };
+  const addField = (field: "bcc" | "cc") => {
+    if (!draft) {
+      return;
+    }
+    flushSync(() => {
+      setDraft({ ...draft, [field]: "" });
+    });
+    (field === "cc" ? ccRef : bccRef).current?.focus();
+  };
+  const headLabel =
+    message.kind === "prompt"
+      ? undefined
+      : message.via
+        ? `${message.via} ${kind.label.toLowerCase()}`
+        : kind.label;
 
   return (
     <div
@@ -491,37 +536,79 @@ export function MessageCard({
     >
       <div className="flex min-w-0 items-start gap-2 border-b border-border px-3.5 py-2 text-xs text-muted-foreground [&_svg]:size-3.5 [&>svg]:mt-px">
         {kind.icon}
-        {/* Wraps, so every recipient of a long list stays in view. */}
-        <span className="min-w-0 wrap-break-word">
-          {message.kind === "prompt" ? (
-            <PromptFor to={message.to} />
-          ) : (
-            <>
-              {message.via
-                ? `${message.via} ${kind.label.toLowerCase()}`
-                : kind.label}
-              {message.to && (
-                <>
-                  {" to "}
-                  <Recipient to={message.to} />
-                </>
-              )}
-              {message.cc && (
-                <>
-                  {", cc "}
-                  <Recipient to={message.cc} />
-                </>
-              )}
-              {message.bcc && (
-                <>
-                  {", bcc "}
-                  <Recipient to={message.bcc} />
-                </>
-              )}
-            </>
-          )}
-        </span>
-        {(file || (edit && settled && !isEditing)) && (
+        {isEditing && editsTo ? (
+          // The recipients become a field where they stand.
+          <span className="flex min-w-0 flex-1 items-baseline gap-1">
+            <span className="shrink-0">
+              {headLabel === undefined ? "Prompt for" : `${headLabel} to`}
+            </span>
+            <InlineField
+              className="text-foreground"
+              label="To"
+              onChange={setField("to")}
+              onKeyDown={fieldKeys}
+              value={draft.to ?? ""}
+            />
+          </span>
+        ) : (
+          // Wraps, so every recipient of a long list stays in view.
+          <span className="min-w-0 wrap-break-word">
+            {headLabel === undefined ? (
+              <PromptFor to={shown.to} />
+            ) : (
+              <>
+                {headLabel}
+                {shown.to && (
+                  <>
+                    {" to "}
+                    <Recipient to={shown.to} />
+                  </>
+                )}
+                {shown.cc && (
+                  <>
+                    {", cc "}
+                    <Recipient to={shown.cc} />
+                  </>
+                )}
+                {shown.bcc && (
+                  <>
+                    {", bcc "}
+                    <Recipient to={shown.bcc} />
+                  </>
+                )}
+              </>
+            )}
+          </span>
+        )}
+        {isEditing && message.kind === "email" && (
+          <span className="-my-1 ml-auto flex shrink-0 items-center">
+            {draft.cc === undefined && (
+              <Button
+                onClick={() => {
+                  addField("cc");
+                }}
+                size="xs"
+                variant="ghost-muted"
+              >
+                Cc
+              </Button>
+            )}
+            {draft.bcc === undefined && (
+              <Button
+                onClick={() => {
+                  addField("bcc");
+                }}
+                size="xs"
+                variant="ghost-muted"
+              >
+                Bcc
+              </Button>
+            )}
+          </span>
+        )}
+        {(file ||
+          (edit && settled && !isEditing) ||
+          (editable && isEdited && !isEditing)) && (
           <span className="-my-1 ml-auto flex shrink-0 items-center gap-0.5">
             {file && (
               <button
@@ -545,24 +632,67 @@ export function MessageCard({
                 showsChanges={showsChanges}
               />
             )}
+            {editable && isEdited && !isEditing && (
+              <EditedMenu
+                getOriginal={() => base}
+                onRevert={() => {
+                  setShowsOriginal(false);
+                  setEdited(base);
+                }}
+                onShowOriginal={setShowsOriginal}
+                showsOriginal={showsOriginal}
+              />
+            )}
           </span>
         )}
       </div>
       {isEditing ? (
-        <MessageForm
-          draft={draft}
-          kind={message.kind}
-          onCancel={() => {
-            setDraft(undefined);
-          }}
-          onChange={setDraft}
-          onDone={finishEditing}
-        />
+        <>
+          {(["cc", "bcc"] as const).map(
+            (field) =>
+              draft[field] !== undefined && (
+                <EditRow key={field} label={field === "cc" ? "Cc" : "Bcc"}>
+                  <InlineField
+                    label={field === "cc" ? "Cc" : "Bcc"}
+                    onChange={setField(field)}
+                    onKeyDown={fieldKeys}
+                    ref={field === "cc" ? ccRef : bccRef}
+                    value={draft[field]}
+                  />
+                </EditRow>
+              ),
+          )}
+          {(message.kind === "email" || draft.subject !== undefined) && (
+            <EditRow label="Subject">
+              <InlineField
+                className="font-semibold"
+                label="Subject"
+                onChange={setField("subject")}
+                onKeyDown={fieldKeys}
+                value={draft.subject ?? ""}
+              />
+            </EditRow>
+          )}
+          <div className="px-1.5 py-1.5">
+            <div className="px-2 py-1.5">
+              <InlineField
+                block
+                className="text-sm/[1.55]"
+                focusAtEnd
+                label="Body"
+                multiline
+                onChange={setField("body")}
+                onKeyDown={fieldKeys}
+                value={draft.body}
+              />
+            </div>
+          </div>
+        </>
       ) : (
         <>
-          {message.subject !== undefined && message.subject !== "" && (
+          {shown.subject !== undefined && shown.subject !== "" && (
             <div className="border-b border-border px-1.5 py-1">
-              <CopyablePart label="Copy subject" value={message.subject}>
+              <CopyablePart label="Copy subject" value={shown.subject}>
                 <p className="flex items-baseline text-sm">
                   <span className="mr-1 shrink-0 text-muted-foreground">
                     Subject
@@ -571,10 +701,10 @@ export function MessageCard({
                     {isStreaming ? (
                       <ArrivingWords
                         stretches={placeholderStretches}
-                        text={message.subject}
+                        text={shown.subject}
                       />
                     ) : (
-                      <WithPlaceholders text={message.subject} />
+                      <WithPlaceholders text={shown.subject} />
                     )}
                   </span>
                 </p>
@@ -582,17 +712,17 @@ export function MessageCard({
             </div>
           )}
           <div className="px-1.5 py-1.5">
-            <CopyablePart label="Copy body" value={message.body}>
+            <CopyablePart label="Copy body" value={shown.body}>
               <p className="text-sm/[1.55] whitespace-pre-wrap">
                 {stretches ? (
                   <EditedBody stretches={stretches} />
-                ) : message.body && isStreaming ? (
+                ) : shown.body && isStreaming ? (
                   <ArrivingWords
                     stretches={placeholderStretches}
-                    text={message.body}
+                    text={shown.body}
                   />
-                ) : message.body ? (
-                  <WithPlaceholders text={message.body} />
+                ) : shown.body ? (
+                  <WithPlaceholders text={shown.body} />
                 ) : (
                   " "
                 )}
@@ -621,21 +751,14 @@ export function MessageCard({
             </CardButtons>
           ) : (
             <>
-              {editable && isEdited && (
-                <span className="mr-auto flex items-center gap-1 text-xs text-muted-foreground">
-                  Edited
-                  <Button
-                    onClick={() => {
-                      setEdited(base);
-                    }}
-                    size="xs"
-                    variant="ghost"
-                  >
-                    Revert
-                  </Button>
-                </span>
-              )}
-              {message.kind === "prompt" ? (
+              {shown !== message ? (
+                <CardButtons>
+                  <CopyWholeButton
+                    getMessage={() => shown}
+                    label="Copy original"
+                  />
+                </CardButtons>
+              ) : message.kind === "prompt" ? (
                 <PromptActions
                   editButton={editButton}
                   fence={fence}
@@ -755,189 +878,144 @@ function RevisionMenu({
 }
 
 /**
- * The card being edited: who it goes to, an email's copies and subject, and
- * the body, which takes the caret at its end. Escape cancels and ⌘Return is
- * Done. Cc and Bcc show for an email once asked for or filled in.
+ * The person's edit's ⋯, beside the word Edited in the card's head: Show
+ * Original puts the agent's words in its place until unchecked, Copy Original
+ * takes them, and Revert to Original drops the edit.
  */
-function MessageForm({
-  draft,
-  kind,
-  onCancel,
-  onChange,
-  onDone,
+function EditedMenu({
+  getOriginal,
+  onRevert,
+  onShowOriginal,
+  showsOriginal,
 }: {
-  draft: MessageWords;
-  kind: MessageKind;
-  onCancel: () => void;
-  onChange: (draft: MessageWords) => void;
-  onDone: () => void;
+  getOriginal: () => MessageDraft;
+  onRevert: () => void;
+  onShowOriginal: (shows: boolean) => void;
+  showsOriginal: boolean;
 }) {
-  const isEmail = kind === "email";
-  const [showsCc, setShowsCc] = useState(draft.cc !== undefined);
-  const [showsBcc, setShowsBcc] = useState(draft.bcc !== undefined);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const ccRef = useRef<HTMLTextAreaElement>(null);
-  const bccRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    const body = bodyRef.current;
-    body?.focus();
-    body?.setSelectionRange(body.value.length, body.value.length);
-  }, []);
-  const hasTo =
-    draft.to !== undefined ||
-    kind === "email" ||
-    kind === "text" ||
-    kind === "chat";
-  const set = (field: keyof MessageWords) => (value: string) => {
-    onChange({ ...draft, [field]: value });
-  };
   return (
-    <div
-      className="space-y-2 px-3.5 py-3"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          onCancel();
-        } else if (
-          event.key === "Enter" &&
-          (isMacOS() ? event.metaKey : event.ctrlKey)
-        ) {
-          event.preventDefault();
-          onDone();
-        }
-      }}
-    >
-      {hasTo && (
-        <FormField
-          end={
-            isEmail &&
-            (!showsCc || !showsBcc) && (
-              <span className="flex shrink-0 items-center">
-                {!showsCc && (
-                  <Button
-                    onClick={() => {
-                      flushSync(() => {
-                        setShowsCc(true);
-                      });
-                      ccRef.current?.focus();
-                    }}
-                    size="xs"
-                    variant="ghost-muted"
-                  >
-                    Cc
-                  </Button>
-                )}
-                {!showsBcc && (
-                  <Button
-                    onClick={() => {
-                      flushSync(() => {
-                        setShowsBcc(true);
-                      });
-                      bccRef.current?.focus();
-                    }}
-                    size="xs"
-                    variant="ghost-muted"
-                  >
-                    Bcc
-                  </Button>
-                )}
-              </span>
-            )
-          }
-          label="To"
-          onChange={set("to")}
-          value={draft.to ?? ""}
-        />
-      )}
-      {isEmail && showsCc && (
-        <FormField
-          label="Cc"
-          onChange={set("cc")}
-          ref={ccRef}
-          value={draft.cc ?? ""}
-        />
-      )}
-      {isEmail && showsBcc && (
-        <FormField
-          label="Bcc"
-          onChange={set("bcc")}
-          ref={bccRef}
-          value={draft.bcc ?? ""}
-        />
-      )}
-      {(isEmail || draft.subject !== undefined) && (
-        <FormField
-          className="font-semibold"
-          label="Subject"
-          onChange={set("subject")}
-          value={draft.subject ?? ""}
-        />
-      )}
-      <FormField
-        className="min-h-24"
-        label="Body"
-        multiline
-        onChange={set("body")}
-        ref={bodyRef}
-        value={draft.body}
-      />
+    // Not modal, for the same reason as the Send menu.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          className="flex items-center gap-0.5 rounded-md px-1.5 py-1 hover:bg-foreground/6 hover:text-foreground data-[state=open]:bg-foreground/6 data-[state=open]:text-foreground [&_svg]:size-3"
+          type="button"
+        >
+          Edited
+          <CaretDownIcon />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="bottom">
+        <DropdownMenuCheckboxItem
+          checked={showsOriginal}
+          onCheckedChange={onShowOriginal}
+        >
+          Show Original
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuItem
+          onSelect={() => {
+            void navigator.clipboard.writeText(wholeOf(getOriginal()));
+          }}
+        >
+          <CopyIcon className="size-4" />
+          Copy Original
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onRevert}>
+          <ArrowCounterClockwiseIcon className="size-4" />
+          Revert to Original
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** A row of the card being edited, laid out as the subject's row is when read. */
+function EditRow({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <div className="border-b border-border px-1.5 py-1">
+      <div className="flex items-baseline px-2 py-1.5 text-sm">
+        <span className="mr-1 shrink-0 text-muted-foreground">{label}</span>
+        {children}
+      </div>
     </div>
   );
 }
 
 /**
- * One field of the form, its label beside it. A line wraps rather than
- * scrolls, so a long list of recipients stays in view.
+ * One of the card's words made editable where it stands: the same type and
+ * wrap as when read, on a faint ground that the padding extends past the
+ * text, so pressing Edit moves no word. A line wraps rather than scrolls.
  */
-function FormField({
+function InlineField({
+  block = false,
   className,
-  end,
+  focusAtEnd = false,
   label,
   multiline = false,
   onChange,
+  onKeyDown,
   ref,
   value,
 }: {
+  /** Takes the row's whole width, for the body. */
+  block?: boolean;
   className?: string;
-  end?: ReactNode;
+  /** Takes the caret at its end once shown. */
+  focusAtEnd?: boolean;
   label: string;
   multiline?: boolean;
   onChange: (value: string) => void;
+  onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   ref?: Ref<HTMLTextAreaElement>;
   value: string;
 }) {
+  const ownRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const field = ownRef.current;
+    if (focusAtEnd && field) {
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+  }, [focusAtEnd]);
   return (
-    <label className="flex items-start gap-2">
-      <span className="w-14 shrink-0 pt-1.5 text-right text-xs text-muted-foreground">
-        {label}
-      </span>
-      <span className="flex min-w-0 flex-1 items-start rounded-md border border-input bg-background focus-within:border-brand-500/60 focus-within:ring-2 focus-within:ring-brand-500/15">
-        <textarea
-          aria-label={label}
-          className={cn(
-            "field-sizing-content min-w-0 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm/[1.55] outline-none",
-            className,
-          )}
-          onChange={(event) => {
-            onChange(
-              multiline
-                ? event.currentTarget.value
-                : event.currentTarget.value.replaceAll("\n", " "),
-            );
-          }}
-          onKeyDown={(event) => {
-            // A line has no line breaks; Return there does nothing.
-            if (!multiline && event.key === "Enter") {
-              event.preventDefault();
-            }
-          }}
-          ref={ref}
-          rows={1}
-          value={value}
-        />
-        {end && <span className="p-0.5">{end}</span>}
-      </span>
-    </label>
+    <textarea
+      aria-label={label}
+      className={cn(
+        "field-sizing-content -mx-1 -my-0.5 min-w-0 resize-none rounded bg-foreground/[0.04] px-1 py-0.5 outline-none focus:bg-brand-500/8 focus:ring-1 focus:ring-brand-500/30",
+        block ? "block w-[calc(100%+0.5rem)]" : "flex-1",
+        className,
+      )}
+      onChange={(event) => {
+        onChange(
+          multiline
+            ? event.currentTarget.value
+            : event.currentTarget.value.replaceAll("\n", " "),
+        );
+      }}
+      onKeyDown={(event) => {
+        // A line has no line breaks; Return there does nothing.
+        if (
+          !multiline &&
+          event.key === "Enter" &&
+          !event.metaKey &&
+          !event.ctrlKey
+        ) {
+          event.preventDefault();
+        }
+        onKeyDown(event);
+      }}
+      ref={(node) => {
+        ownRef.current = node;
+        if (typeof ref === "function") {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      }}
+      rows={1}
+      value={value}
+    />
   );
 }
 

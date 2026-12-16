@@ -1680,6 +1680,96 @@ describe("llmRequestLogic", () => {
       ).toBeUndefined();
     });
 
+    /**
+     * Reasoning parts as an OpenAI Responses model streams them: each its own
+     * item, carrying encrypted reasoning, with words only when `words` gives
+     * them.
+     */
+    function reasoningParts(
+      count: number,
+      words?: (index: number) => string,
+    ): LanguageModelV4StreamPart[] {
+      return Array.from({ length: count }, (_, index) => {
+        const id = `rs_${index}:0`;
+        return [
+          {
+            id,
+            providerMetadata: {
+              openai: {
+                itemId: `rs_${index}`,
+                reasoningEncryptedContent: "gAAAAB".padEnd(5000, "x"),
+              },
+            },
+            type: "reasoning-start" as const,
+          },
+          ...(words
+            ? [{ delta: words(index), id, type: "reasoning-delta" as const }]
+            : []),
+          { id, type: "reasoning-end" as const },
+        ];
+      }).flat();
+    }
+
+    it("ends the turn when it streams reasoning with no words past the cap, without retrying", async () => {
+      vi.spyOn(performance, "now").mockReturnValue(0);
+      const { messages } = await createAndRunTestMachine({
+        chunks: [
+          ...reasoningParts(1000),
+          { id: "1", type: "text-start" },
+          { delta: "Too late.", id: "1", type: "text-delta" },
+          { id: "1", type: "text-end" },
+        ],
+      });
+
+      expect(prompts).toHaveLength(1);
+      expect(replyEnd(messages)).toMatchInlineSnapshot(`
+        {
+          "error": {
+            "kind": "repetition",
+            "message": "The reply opened 100 reasoning parts with no words and no reply, and was stopped",
+            "reasoningOnly": true,
+          },
+          "finishReason": "error",
+        }
+      `);
+      // Stopped at the cap rather than at the stream's end.
+      expect(
+        replyParts(messages).filter((part) => part.type === "reasoning"),
+      ).toHaveLength(100);
+    });
+
+    it.each([
+      {
+        chunks: [
+          ...reasoningParts(300, (index) => `Thought ${index}. `),
+          {
+            input: JSON.stringify({ content: "a", filePath: "a.txt" }),
+            toolCallId: "call-1",
+            toolName: "write_file",
+            type: "tool-call" as const,
+          },
+        ],
+        name: "reasoning parts with words, then a tool call",
+      },
+      {
+        chunks: [
+          ...reasoningParts(100),
+          { id: "1", type: "text-start" as const },
+          { delta: "Done.", id: "1", type: "text-delta" as const },
+          { id: "1", type: "text-end" as const },
+        ],
+        name: "as many wordless reasoning parts as the cap, then text",
+      },
+    ])("leaves a long think alone: $name", async ({ chunks }) => {
+      vi.spyOn(performance, "now").mockReturnValue(0);
+      const { messages } = await createAndRunTestMachine({ chunks });
+
+      expect(replyEnd(messages)).toEqual({
+        error: undefined,
+        finishReason: "stop",
+      });
+    });
+
     it("flushes the unsaved tail when the request is aborted", async () => {
       vi.spyOn(performance, "now").mockReturnValue(0);
       const deltaTexts = Array.from(

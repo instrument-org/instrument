@@ -502,6 +502,12 @@ export const llmRequestLogic = fromPromise<
   const textRepetition = new StreamDegeneration();
   const reasoningRepetition = new StreamDegeneration();
   const repetitionStop = new AbortController();
+  // Reasoning with no words has nothing to compress, so a step that opens
+  // part after part of it is stopped by their count instead, until the step
+  // says something or calls a tool (`WORDLESS_REASONING_PARTS_MAX`).
+  let reasoningPartsOpened = 0;
+  const reasoningPartsWithWords = new Set<string>();
+  let saidOrCalled = false;
 
   try {
     // Fetch AI SDK model at the last moment before making the LLM request
@@ -596,6 +602,13 @@ export const llmRequestLogic = fromPromise<
       input.self.send({ type: "llmRequest.chunkReceived" });
       if (REPLY_CONTENT_PART_TYPES.has(part.type)) {
         repliedWithContent = true;
+      }
+      if (
+        part.type === "tool-input-start" ||
+        part.type === "tool-call" ||
+        (part.type === "text-delta" && part.text.trim() !== "")
+      ) {
+        saidOrCalled = true;
       }
       if (isNativeSearchPart(part, request.ownToolNames, nativeCallIds)) {
         if (currentTextPart) {
@@ -719,6 +732,9 @@ export const llmRequestLogic = fromPromise<
             reasoningPart.metadata.endedAt = undefined;
             await writes.savePart(reasoningPart);
           }
+          if (part.text.trim() !== "") {
+            reasoningPartsWithWords.add(part.id);
+          }
           if (reasoningRepetition.push(part.text)) {
             throw new RepetitionError();
           }
@@ -757,6 +773,14 @@ export const llmRequestLogic = fromPromise<
           if (part.id in reasoningMap) {
             continue;
           }
+          if (
+            !saidOrCalled &&
+            reasoningPartsOpened - reasoningPartsWithWords.size >=
+              WORDLESS_REASONING_PARTS_MAX
+          ) {
+            throw new RepetitionError({ reasoningOnly: true });
+          }
+          reasoningPartsOpened++;
           const newReasoningPart: SessionMessagePart.ReasoningPart = {
             metadata: {
               createdAt: getCurrentDate(),
@@ -1156,6 +1180,7 @@ export const llmRequestLogic = fromPromise<
         assistantMessage.metadata.error = {
           kind: "repetition",
           message: error.message,
+          ...(error.reasoningOnly && { reasoningOnly: true }),
         };
         assistantMessage.metadata.finishReason = "error";
         break;
@@ -1376,11 +1401,35 @@ export const llmRequestLogic = fromPromise<
   return { message: assistantMessage, parts };
 });
 
-/** Thrown from the stream loop when the reply has fallen into repeating itself. */
+/**
+ * How many reasoning parts with no words a step may open before it says
+ * anything or calls a tool. A ChatGPT account's GPT-6.3 Astra was seen
+ * streaming about 6,400 such parts a step, around 5 KB of encrypted reasoning
+ * each, for 15 minutes with nothing else. Across about 10,600 recorded steps
+ * that reasoned and then replied, on every provider, none opened more than 4
+ * before replying, and none more than 7 reasoning parts of any kind. A long
+ * think stays one part or a few, however long it runs: reasoning text grows a
+ * part, and an encrypted part grows its own content, so neither time nor
+ * bytes would stop the loop without risking a long think.
+ */
+const WORDLESS_REASONING_PARTS_MAX = 100;
+
+/**
+ * Thrown from the stream loop when the reply has fallen into repeating
+ * itself, or has opened more wordless reasoning parts than
+ * `WORDLESS_REASONING_PARTS_MAX` without saying or calling anything.
+ */
 class RepetitionError extends Error {
-  constructor() {
-    super("The reply kept repeating itself and was stopped");
+  readonly reasoningOnly: boolean;
+
+  constructor({ reasoningOnly = false }: { reasoningOnly?: boolean } = {}) {
+    super(
+      reasoningOnly
+        ? `The reply opened ${WORDLESS_REASONING_PARTS_MAX} reasoning parts with no words and no reply, and was stopped`
+        : "The reply kept repeating itself and was stopped",
+    );
     this.name = "RepetitionError";
+    this.reasoningOnly = reasoningOnly;
   }
 }
 

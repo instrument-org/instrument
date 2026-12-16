@@ -121,8 +121,8 @@ export function dropUnfinishedReasoning(
 }
 
 /**
- * Drop each reply stopped for repeating itself, wherever it is. Its text is
- * the loop, which tells the model nothing and invites the same loop again,
+ * Drop each reply stopped for repeating itself, wherever it is. What it
+ * streamed is the loop, which tells the model nothing and invites it again,
  * so no request ever carries it, and leaving it out from the first request
  * after it keeps the history every later request sends the same.
  */

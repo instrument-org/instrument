@@ -139,6 +139,11 @@ export namespace SessionMessage {
     z.object({
       kind: z.literal("repetition"),
       message: z.string(),
+      /**
+       * What repeated was reasoning with no words, part after part, before
+       * the reply said anything or called a tool (`llm-request.ts`).
+       */
+      reasoningOnly: z.literal(true).optional(),
     }),
     z.object({
       /** The error's `cause` chain, as `describeErrorCause` says it. */

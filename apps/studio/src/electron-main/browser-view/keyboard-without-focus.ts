@@ -50,10 +50,10 @@ const KEY_HANDLED_TIMEOUT_MS = 1000;
 const KEYPRESS_GRACE_MS = 50;
 
 // Input.dispatchKeyEvent modifier bits.
-const ALT = 1;
-const CONTROL = 2;
-const META = 4;
-const SHIFT = 8;
+export const ALT = 1;
+export const CONTROL = 2;
+export const META = 4;
+export const SHIFT = 8;
 
 /**
  * The keys with a name, as CDP's `key` gives them, mapped to Electron's key

@@ -579,13 +579,13 @@ describe("a tab chord sent to a page", () => {
     publish.mockClear();
     // The mock's stand-in, with only what a command to the window reads.
     const window = new BrowserWindow();
-    const label = runGuestChordAheadOfPage(
+    const taken = runGuestChordAheadOfPage(
       window,
       { ...input, type: "keyDown" } as Input,
       { pageFullScreen },
     );
     expect(commandOf(publish.mock.calls[0]?.[1])).toEqual(ran);
-    expect(label !== undefined).toBe(ran !== null);
+    expect(taken !== undefined).toBe(ran !== null);
   });
 
   it("closes once for a held Cmd+W", async () => {
@@ -597,7 +597,7 @@ describe("a tab chord sent to a page", () => {
       isDestroyed: () => false,
       webContents: { id: 1 },
     } as unknown as Parameters<typeof runGuestChordAheadOfPage>[0];
-    const label = runGuestChordAheadOfPage(
+    const taken = runGuestChordAheadOfPage(
       window,
       {
         ...press("w", "KeyW", "meta"),
@@ -606,9 +606,29 @@ describe("a tab chord sent to a page", () => {
       } as Input,
       { pageFullScreen: false },
     );
-    expect(label).toBe("Close Tab");
+    expect(taken?.label).toBe("Close Tab");
     expect(publish).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["Cmd+N", press("n", "KeyN", "meta"), true],
+    ["Cmd+W", press("w", "KeyW", "meta"), false],
+  ])(
+    "says whether %s hands the keyboard to the window",
+    async (_name, input, hands) => {
+      Object.defineProperty(process, "platform", { value: "darwin" });
+      vi.resetModules();
+      const { runGuestChordAheadOfPage } = await import("./app-window");
+      const { BrowserWindow } = await import("electron");
+      expect(
+        runGuestChordAheadOfPage(
+          new BrowserWindow(),
+          { ...input, type: "keyDown" } as Input,
+          { pageFullScreen: false },
+        )?.handsKeyboardToWindow,
+      ).toBe(hands);
+    },
+  );
 
   it.each([
     [
@@ -656,7 +676,7 @@ describe("a tab chord sent to a page", () => {
     expect(
       runGuestChordAheadOfPage(window, { ...input, type: "keyDown" } as Input, {
         pageFullScreen,
-      }),
+      })?.label,
     ).toBe(label);
     expect({
       closed: close.mock.calls.length,

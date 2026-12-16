@@ -495,13 +495,14 @@ const GUEST_CHORDS: WindowChord[] = [
  * (`runShortcutAheadOfPage`). The menu would answer only the keys the page
  * left unhandled, and a page parked off screen hands none on. A page in full
  * screen is offered every `app` chord first, and the menu answers what it
- * leaves. Returns the chord's label when one was taken.
+ * leaves. Returns the chord's label when one was taken, and whether it put up
+ * something of the window's to type into.
  */
 export function runGuestChordAheadOfPage(
   window: BrowserWindow,
   input: Input,
   { pageFullScreen }: { pageFullScreen: boolean },
-): string | undefined {
+): undefined | { handsKeyboardToWindow: boolean; label: string } {
   if (input.type !== "keyDown" || isSetupUp()) {
     return undefined;
   }
@@ -511,14 +512,28 @@ export function runGuestChordAheadOfPage(
       matchesAccelerator(input, accelerator, { isMac: IS_MAC }),
   );
   if (!pressed) {
-    return runShortcutAheadOfPage(window, input, { pageFullScreen });
+    const label = runShortcutAheadOfPage(window, input, { pageFullScreen });
+    return label === undefined
+      ? undefined
+      : { handsKeyboardToWindow: false, label };
   }
   // A held Close Tab closes once, as in the window (`bindAppWindowChords`).
   if (!(input.isAutoRepeat && pressed.id === "closeTab")) {
     pressed.run(window);
   }
-  return pressed.label;
+  return {
+    handsKeyboardToWindow:
+      pressed.id !== undefined && KEYBOARD_TO_WINDOW.has(pressed.id),
+    label: pressed.label,
+  };
 }
+
+/** The chords that put up a box of the window's to type in. */
+const KEYBOARD_TO_WINDOW = new Set<WindowShortcutId>([
+  "newChat",
+  "newTab",
+  "newTabInSplit",
+]);
 
 const COMMAND_MENU_ACCELERATOR = resolveAccelerator(
   WINDOW_SHORTCUTS.commandMenu.accelerator,

@@ -143,6 +143,7 @@ import {
   TAB_SESSION_STORAGE_FILE,
 } from "./tab-session-storage";
 import { noteFrameSession, enableFrameNetwork } from "./keyboard-without-focus";
+import { createKeysForWindow, windowKeyTarget } from "./keys-for-window";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
 import { log } from "./log";
@@ -702,6 +703,14 @@ function createBrowserViewManager(): BrowserViewManager {
   });
   // Bounces focus stolen by agent CDP activity back to the host renderer.
   const focusGuard = createFocusGuard({ restoreHostFocus });
+  // Holds a page's keys for the window after a chord there put up a box of
+  // the window's to type in.
+  const keysForWindow = createKeysForWindow({
+    isShown: (targetId) => entries.get(targetId)?.shown ?? false,
+    note: (line) => {
+      log.info(line);
+    },
+  });
 
   // Whether the user could have seen a target's guest: its window's state, and
   // whether the host renderer shows its tab or parks it (see browser-pool.ts).
@@ -1209,6 +1218,7 @@ function createBrowserViewManager(): BrowserViewManager {
         // A press takes the page's keyboard even where the window fires no
         // focus for it, its element already being the focused one.
         focusGuard.personTookGuest(targetId);
+        keysForWindow.returned(targetId);
         publisher.publish("browser.page-pressed", { targetId });
       }
       if (byPerson) {
@@ -1252,6 +1262,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       if (runGuestCommandMenuChord(window, guest, input)) {
         event.preventDefault();
+        keysForWindow.hold(targetId, windowKeyTarget(window.webContents));
         return;
       }
       const tabChord = runGuestChordAheadOfPage(window, input, {
@@ -1260,8 +1271,16 @@ function createBrowserViewManager(): BrowserViewManager {
       if (tabChord !== undefined) {
         event.preventDefault();
         log.info(
-          `tab chord from page targetId=${targetId} chord="${tabChord}" shown=${String(entry.shown)} asleep=${String(entry.asleep)} windowFocused=${String(window.isFocused())}`,
+          `tab chord from page targetId=${targetId} chord="${tabChord.label}" shown=${String(entry.shown)} asleep=${String(entry.asleep)} windowFocused=${String(window.isFocused())}`,
         );
+        if (tabChord.handsKeyboardToWindow) {
+          keysForWindow.hold(targetId, windowKeyTarget(window.webContents));
+        }
+        return;
+      }
+      // A key typed after such a chord, before the window took the keyboard.
+      if (keysForWindow.take(targetId, input)) {
+        event.preventDefault();
       }
     });
     // While the pointer is on a link, the window hears where it goes, so the
@@ -1446,6 +1465,7 @@ function createBrowserViewManager(): BrowserViewManager {
         return;
       }
       focusGuard.forgetTarget(targetId);
+      keysForWindow.gone(targetId);
       handleDetach(entries, targetId);
       notifyEntriesChanged();
     });
@@ -1455,6 +1475,7 @@ function createBrowserViewManager(): BrowserViewManager {
         return;
       }
       focusGuard.forgetTarget(targetId);
+      keysForWindow.gone(targetId);
       destroyEntry(entries, targetId);
       notifyEntriesChanged();
     });
@@ -2565,7 +2586,11 @@ function createBrowserViewManager(): BrowserViewManager {
     log.info(
       `page keyboard ${focused ? "taken" : "left"} targetId=${targetId} shown=${String(entry?.shown ?? false)} asleep=${String(entry?.asleep ?? false)}`,
     );
-    if (!focused || focusGuard.bounceGuestFocus(targetId)) {
+    if (!focused) {
+      keysForWindow.letGo(targetId);
+      return;
+    }
+    if (focusGuard.bounceGuestFocus(targetId)) {
       return;
     }
     // Only a user taking the guest hands the claim over. Focus that the
@@ -2839,8 +2864,11 @@ function createBrowserViewManager(): BrowserViewManager {
         const changed = entry.shown !== shown;
         entry.shown = shown;
         if (changed) {
-          if (!shown) {
+          if (shown) {
+            keysForWindow.returned(targetId);
+          } else {
             entry.parkedAt = Date.now();
+            keysForWindow.letGo(targetId);
           }
           log.info(
             `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)} pid=${entry.webContents && !entry.webContents.isDestroyed() ? entry.webContents.getOSProcessId() : "none"}`,

@@ -10,6 +10,8 @@ About a third of the chat replies that finish normally get no suggested next mes
 
 Count the reasons over a week of ordinary use: `rg -o '\[next-message\] \S+ shows no suggestions: .*' main.log | sed 's/.*: //' | sort | uniq -c`, next to the count of finished replies in the same days.
 
+Separately, suggestions on a Claude model served through Anthropic's API (Instrument's own included) now ask at the turn's effort, since a changed effort drops the cached messages. Check that they read the turn's cache: `select count(*), sum(cache_read_tokens < 0.5 * input_tokens) from activity where purpose = 'next-message' and connection_type = 'instrument' and model_served like 'anthropic/%'`, on requests since that change. Before it, 11 of 27 read only the 31.6K-token system prompt and tools.
+
 ## Where to look
 
 The app's `main.log` on a computer used daily, and the `activity` table in the machine folder's `workspace.db` (`purpose = 'next-message'`) for the requests that were sent.

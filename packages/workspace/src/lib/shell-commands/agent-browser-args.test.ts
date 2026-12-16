@@ -209,11 +209,15 @@ describe("the tables of global flags", () => {
       return;
     }
     // `--restore [name]` takes a value only when one follows, and
-    // `--hide-scrollbars <bool>` is a switch that takes true or false.
+    // `--hide-scrollbars <bool>` and `--smooth-scrolling <bool>` are switches
+    // that take true or false.
     if (flag === RESTORE_FLAG) {
       return;
     }
-    const takesValue = operand === "<" && flag !== "--hide-scrollbars";
+    const takesValue =
+      operand === "<" &&
+      flag !== "--hide-scrollbars" &&
+      flag !== "--smooth-scrolling";
     expect({
       flag,
       table: GLOBAL_VALUE_FLAGS.has(flag)

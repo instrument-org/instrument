@@ -80,7 +80,7 @@
     "@tanstack/query-core": "^5.104.5",
     "@vscode/ripgrep": "^1.18.0",
     "@zkochan/cmd-shim": "^7.0.0",
-    "agent-browser": "^0.45.0",
+    "agent-browser": "^0.45.1",
     "better-auth": "catalog:",
     "dugite": "3.3.3",
     "electron-chrome-extensions": "workspace:*",

@@ -447,6 +447,7 @@ describe("classifyInvocation", () => {
         "--args": "tabs",
         "--auto-connect": "refuse",
         "--ca-cert": "refuse",
+        "--capabilities": "refuse",
         "--capture": "refuse",
         "--cdp": "refuse",
         "--cdp-headers": "refuse",
@@ -472,6 +473,7 @@ describe("classifyInvocation", () => {
         "--input-mode": "tabs",
         "--json": "tabs",
         "--max-output": "tabs",
+        "--max-sessions": "refuse",
         "--model": "tabs",
         "--namespace": "refuse",
         "--no-auto-connect": "tabs",
@@ -479,6 +481,7 @@ describe("classifyInvocation", () => {
         "--no-ca-cert": "tabs",
         "--no-pin-tab": "tabs",
         "--no-webmcp": "tabs",
+        "--observe": "tabs",
         "--offline": "tabs",
         "--pin-tab": "refuse",
         "--profile": "refuse",
@@ -498,6 +501,7 @@ describe("classifyInvocation", () => {
         "--screenshot-quality": "tabs",
         "--session": "refuse",
         "--session-name": "refuse",
+        "--smooth-scrolling": "tabs",
         "--state": "refuse",
         "--use-system-ca": "tabs",
         "--user-agent": "tabs",
@@ -1451,47 +1455,6 @@ describe("agent-browser routing", () => {
       stderr: "",
       stdout: NETWORK_IDLE_GAVE_UP,
     });
-  });
-
-  it("waits for text inside a selected frame with an eval there, and reads a timeout as the wait's", async () => {
-    const frameSession = StoreId.newSessionId();
-    const framed = commandFor(chatId, frameSession);
-    await answerAgentBrowser((args) =>
-      args.includes("eval")
-        ? {
-            exitCode: 1,
-            stderr:
-              "✗ Evaluation error: Error: Wait timed out after 10000ms\n    at <anonymous>:8:41\n",
-            stdout: "",
-          }
-        : { exitCode: 0, stderr: "", stdout: "✓ Done\n" },
-    );
-    await framed.execute(["frame", "@e18"], commandCtx);
-    const result = await framed.execute(
-      ["wait", "--text", "Agent joined"],
-      commandCtx,
-    );
-
-    const runs = await agentBrowserRunsOfItsOwn();
-    expect(runs.at(-1)?.args.slice(-3, -1)).toEqual([frameSession, "eval"]);
-    expect(runs.at(-1)?.args.at(-1)).toContain(
-      `(document.body.innerText || '').includes("Agent joined")`,
-    );
-    expect(result).toEqual({
-      exitCode: 1,
-      stderr: namedWaitGaveUp({ condition: "Agent joined", kind: "text" }),
-      stdout: "",
-    });
-
-    await framed.execute(["frame", "main"], commandCtx);
-    await framed.execute(["wait", "--text", "Agent joined"], commandCtx);
-    expect((await agentBrowserRunsOfItsOwn()).at(-1)?.args.slice(-5)).toEqual([
-      "wait",
-      "--text",
-      "Agent joined",
-      "--timeout",
-      "10000",
-    ]);
   });
 
   it.each([

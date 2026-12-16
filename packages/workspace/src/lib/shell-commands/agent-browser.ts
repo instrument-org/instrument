@@ -110,12 +110,6 @@ import {
 } from "./agent-browser-sound";
 import { typedTextRuns } from "./agent-browser-typed-text";
 import { cappedWaitResult, capWait, uncappedWait } from "./agent-browser-wait";
-import {
-  frameWait,
-  frameWaitResult,
-  noteFrameCommand,
-  noteFrameLeft,
-} from "./agent-browser-frame";
 import { tabStanding } from "../capabilities/window";
 import {
   activeTabId,
@@ -173,10 +167,12 @@ export const BLOCKED_FLAGS = new Set([
   "--action-policy", // Kept in the session's settings file until `close`, like --allowed-domains; its path would also be read outside the folder rules.
   "--allowed-domains", // Kept in the session's settings file until `close`, which only the workspace runs, so one command would narrow every later one.
   "--ca-cert", // Trusts a certificate file for the CLI's own requests, read outside the folder rules.
+  "--capabilities", // W3C capabilities for a WebDriver server, a browser outside the app.
   "--capture", // Records the session as a flow file; `flow` is not available here.
   "--cdp-headers", // Credentials for a --cdp endpoint, which is refused.
   "--config", // A managed empty config is injected so an agent-browser.json in the chat's folder (agent-writable, can register plugins) is never discovered.
   "--confirm-actions", // Kept in the session's settings file until `close`, like --allowed-domains; `confirm` and `deny` are not available here.
+  "--max-sessions", // Caps the daemons in the socket folder, which every chat's sessions share; lifecycle is the workspace's.
   "--namespace", // Would move daemon/restore state outside the workspace-owned namespace.
   "--pin-tab", // Sticky for the session: later commands fail once the person closes the tab, where the workspace picks the tab a session works in.
   "--relaunch", // Drops the daemon's connection to the app's browser and makes another; lifecycle is the workspace's.
@@ -1562,7 +1558,6 @@ export function createAgentBrowserCommand({
         (await closeChatTab({ chatId, sessionId }, only))
       ) {
         currentBrowserFollowUp()?.clear();
-        noteFrameLeft(sessionId);
         return {
           exitCode: 0,
           stderr: "",
@@ -1661,9 +1656,6 @@ export function createAgentBrowserCommand({
     const downloadFile = drivesChatTabs
       ? downloadFileIndex(resolvedArgs)
       : undefined;
-    // A wait upstream would run on the top document while the agent has a
-    // frame selected, run as an `eval` in the frame instead.
-    const inFrame = drivesPage ? frameWait(sessionId, resolvedArgs) : undefined;
     try {
       if (downloadFile !== undefined) {
         result = await downloadThroughTab({
@@ -1686,28 +1678,27 @@ export function createAgentBrowserCommand({
           signal: ctx.signal,
         });
       } else if (typedRuns === undefined) {
-        const runArgs = inFrame?.args ?? resolvedArgs;
         result = await runAgentBrowser({
           ...spawnOptions,
-          args: inFrame ? [...connectionArgs, ...inFrame.args] : commandArgs,
+          args: commandArgs,
           cancelSignal: ctx.signal,
           input: subprocessStdin(ctx.stdin),
         });
-        if (isEval(runArgs)) {
+        if (isEval(resolvedArgs)) {
           result = await awaitRunningScript({
             ask: (script) =>
               runAgentBrowser({
                 ...spawnOptions,
-                args: [...connectionArgs, ...askForAnswerArgs(runArgs, script)],
+                args: [
+                  ...connectionArgs,
+                  ...askForAnswerArgs(resolvedArgs, script),
+                ],
                 cancelSignal: ctx.signal,
                 input: undefined,
               }),
             first: result,
             signal: ctx.signal,
           });
-        }
-        if (inFrame) {
-          result = frameWaitResult(inFrame, result);
         }
       } else {
         // Each in turn, stopping at the first that fails, whose output is
@@ -1739,9 +1730,6 @@ export function createAgentBrowserCommand({
     const scrub = (text: string) => agentSpellingOfFileUrls(text, layout);
 
     const exitCode = result.exitCode ?? 1;
-    if (drivesPage) {
-      noteFrameCommand(sessionId, resolvedArgs, exitCode);
-    }
 
     // A page with no tab, or waiting behind a chat alone, comes across
     // beside it once the agent clicks or types in it, after that first act

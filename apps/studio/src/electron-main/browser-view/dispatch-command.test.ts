@@ -23,6 +23,12 @@ import {
   setRasterBudget,
 } from "./guest-surface";
 import { log } from "./log";
+import { noteAgentLeaving } from "./page-dialogs";
+
+vi.mock("./page-dialogs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./page-dialogs")>()),
+  noteAgentLeaving: vi.fn(),
+}));
 
 // The agent's pointer reads the app's zoom, which is kept in the workspace.
 vi.mock("@/electron-main/stores/workspace/window-state", () => ({
@@ -166,6 +172,21 @@ describe("sendCommand", () => {
         targetId: "missing/x" as BrowserTargetId,
       }),
     ).rejects.toThrow("Browser target not found: missing/x");
+  });
+
+  // A page's beforeunload does not hold up a navigation the agent asked for;
+  // agent-browser's `back` and `forward` go through the history entry.
+  it.each([
+    ["Page.navigate", true],
+    ["Page.navigateToHistoryEntry", true],
+    ["Page.getNavigationHistory", false],
+  ])("notes the agent leaving the page for %s: %s", async (method, leaves) => {
+    vi.mocked(noteAgentLeaving).mockClear();
+    const entries = new Map([[TARGET_ID, makeEntry()]]);
+
+    await dispatch({ byAgent: true, entries, method, params: {} });
+
+    expect(vi.mocked(noteAgentLeaving).mock.calls.length > 0).toBe(leaves);
   });
 
   it("acknowledges Page.screencastFrameAck locally without hitting the debugger", async () => {

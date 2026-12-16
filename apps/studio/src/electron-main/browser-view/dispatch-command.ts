@@ -170,7 +170,9 @@ export async function sendCommand({
   noteUnknownMethod(method);
   if (
     byAgent &&
-    (method === "Page.navigate" || method === "Page.reload") &&
+    (method === "Page.navigate" ||
+      method === "Page.navigateToHistoryEntry" ||
+      method === "Page.reload") &&
     entry.webContents
   ) {
     noteAgentLeaving(entry.webContents.id);

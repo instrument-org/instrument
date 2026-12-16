@@ -80,13 +80,12 @@ interface MarkRun {
  * same mark (five pages of one site, three wireframes), wherever each sits,
  * are one mark and their count, standing where the first of them would, and a tab on the very thing the lead tab is
  * on (one file open twice, a second new tab) has none. Only the first few marks are drawn, so
- * a group of many tabs still shows its title. A chat that is not the lead
- * has no line to say it is at work, so its mark glints.
+ * a group of many tabs still shows its title. While any chat in the group
+ * works, the lead tab's mark is a spinner, whichever chat it is.
  * A group with a name (`GroupOwn.name`) shows it on the second line as a
  * gray filled chip, set apart from a folder path without a color, which in
  * the sidebar means a project; it stands in place of the lead tab's folders,
- * site, or a chat's line, and a lead chat at work then glints its mark. While
- * the person names the group, the field for it (`nameField`) stands there.
+ * site, or a chat's line. While the person names the group, the field for it (`nameField`) stands there.
  * A named group whose one tab is a new chat on a draft is one line, its
  * name alone; the draft's words show in the box once it is opened.
  * A row that can be pinned (`pin`) shows Pin just before the X under the
@@ -194,13 +193,18 @@ export function GroupRowLines({
       }
       return runs;
     }, []);
+  const chatOf = (chatId: ChatId | undefined) =>
+    chats.find((each) => each.id === chatId);
+  // One spinner for the whole group, in the lead tab's mark, while any chat
+  // in it works; the other tabs' marks stay still.
+  const isGroupWorking = sides.some((side) =>
+    side.tabs.some((tab) => isAtWork(chatOf(chatOfTab(tab)))),
+  );
   const stateOf = (chatId: ChatId | undefined, tab: WindowTab) => {
-    const chat = chats.find((each) => each.id === chatId);
     const isSeen = isOnScreen && sides.some((side) => side.up.id === tab.id);
     return {
-      isUnread: chat?.unread === true && !isSeen,
-      // The lead chat's line says it is at work, unless a name stands there.
-      isWorking: (tab.id !== lead.id || name !== undefined) && isAtWork(chat),
+      isUnread: chatOf(chatId)?.unread === true && !isSeen,
+      isWorking: tab.id === lead.id && isGroupWorking,
     };
   };
   const markOf = (tab: WindowTab) => {

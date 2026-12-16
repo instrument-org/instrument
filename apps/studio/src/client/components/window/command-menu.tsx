@@ -259,7 +259,7 @@ type Item = {
   isHere?: boolean;
   /** Whether a chat's icon wears the unread dot, as in a tab. */
   isUnread?: boolean;
-  /** Whether a chat's icon glints for work, as in a sidebar row. */
+  /** Whether a chat's icon is the spinner, as a working group's row is. */
   isWorking?: boolean;
   icon: ReactNode;
   id: string;

@@ -1,6 +1,6 @@
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { ChatStoppedIcon } from "@/client/components/icons/chat-stopped-icon";
-import { IconGlint } from "@/client/components/shimmer-sweep";
+import { Spinner } from "@/client/components/ui/spinner";
 import { type Chat } from "@/client/components/window/chats";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
@@ -8,7 +8,7 @@ import { type ReactNode, type Ref } from "react";
 
 /**
  * The green dot on a chat's icon while the chat has something not yet seen,
- * and only then: work is the icon's glint (`ChatMarkIcon`), and a question
+ * and only then: work is a spinner in the icon's place (`ChatMarkIcon`), and a question
  * waiting on the person is the icon's to say (`ChatAskIcon`), so a chat can
  * be unread and asking, or unread and at work, at once. `ref` is for
  * `useDotArrival`, which springs in a chat's dot as it turns unread.
@@ -76,9 +76,9 @@ export function chatStateIcon(
  * mark in a sidebar row, its row of the bookmarks bar's Chats menu or of the
  * command menu), with the unread dot on its corner. The icon is cut away
  * around the dot, so the two read apart on any background. The dot springs
- * in as the chat turns unread while the icon is on screen. `isWorking` glints
- * the icon in the ink it sits in (`.shiny-icon`), where nothing beside it
- * says the chat is at work; only the glint's opacity animates.
+ * in as the chat turns unread while the icon is on screen. `isWorking` puts
+ * the app's spinner in the icon's place, thin and in the ink the icon sits in;
+ * it turns by a transform on its own layer, so nothing repaints for it.
  */
 export function ChatMarkIcon({
   icon,
@@ -91,9 +91,13 @@ export function ChatMarkIcon({
 }) {
   const { dotRef } = useDotArrival(isUnread);
   const drawn = isWorking ? (
-    <span className="shiny-icon relative flex shrink-0" data-chat-working="">
-      {icon}
-      <IconGlint>{icon}</IconGlint>
+    // Hidden from screen readers as the dot is: the row's words say it.
+    <span
+      aria-hidden
+      className="grid size-4 shrink-0 place-items-center"
+      data-chat-working=""
+    >
+      <Spinner className="size-3.5" delay={0} thickness={1.5} />
     </span>
   ) : (
     icon

@@ -136,30 +136,26 @@ describe("a group of two chats", () => {
   const atWork = { status: "working", working: true } as const;
 
   it.each<
-    [string, Partial<Chat>, Partial<Chat>, { dots: number; glints: number }]
+    [string, Partial<Chat>, Partial<Chat>, { dots: number; spinners: number }]
   >([
-    ["the other at work", {}, atWork, { dots: 0, glints: 1 }],
-    ["the other unread", {}, { unread: true }, { dots: 1, glints: 0 }],
+    ["the other at work", {}, atWork, { dots: 0, spinners: 1 }],
+    ["the other unread", {}, { unread: true }, { dots: 1, spinners: 0 }],
     [
       "the other at work and unread",
       {},
       { ...atWork, unread: true },
-      { dots: 1, glints: 1 },
+      { dots: 1, spinners: 1 },
     ],
     [
       "the other asking",
       {},
       { status: "waiting", working: true },
-      { dots: 0, glints: 0 },
+      { dots: 0, spinners: 0 },
     ],
-    [
-      "the lead at work, which its line says",
-      atWork,
-      {},
-      { dots: 0, glints: 0 },
-    ],
+    ["the lead at work", atWork, {}, { dots: 0, spinners: 1 }],
+    ["both at work", atWork, atWork, { dots: 0, spinners: 1 }],
   ])(
-    "with %s: the dot is for unread alone and work glints the mark",
+    "with %s: the dot is for unread alone, and one spinner stands for work",
     (_, lead, other, expected) => {
       const tabs = [tabOf(leadId, 1), tabOf(otherId, 2)] as const;
       renderWithProviders(
@@ -178,7 +174,7 @@ describe("a group of two chats", () => {
       );
       expect({
         dots: document.querySelectorAll('[data-chat-mark="unread"]').length,
-        glints: document.querySelectorAll("[data-chat-working]").length,
+        spinners: document.querySelectorAll("[data-chat-working]").length,
       }).toEqual(expected);
     },
   );

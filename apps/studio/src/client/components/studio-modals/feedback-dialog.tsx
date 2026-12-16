@@ -505,6 +505,7 @@ export function FeedbackDialogContent({
         : [],
     );
     const feedback = {
+      answerTo: draft.answerTo,
       ...(captures.length > 0 && { captures }),
       images: images.map((image) => ({ data: image.file, name: image.name })),
       note: trimmed || undefined,

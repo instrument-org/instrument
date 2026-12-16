@@ -1407,12 +1407,14 @@ export class FeedbackTooLargeError extends Error {
  * `actionsFeedback` already keeps it small.
  */
 export function feedbackReportInput({
+  answerTo,
   items,
   note,
   surface,
   tag,
   title,
 }: {
+  answerTo?: string;
   items: readonly FeedbackItem[];
   note?: string;
   surface: string;
@@ -1427,6 +1429,7 @@ export function feedbackReportInput({
     .toSorted((a, b) => b.lastAt - a.lastAt)
     .slice(0, MAX_REPORT_EVENTS);
   const compose = (): ReportInput => ({
+    ...(answerTo && { answer_to: answerTo }),
     automatic: false,
     ...(events.length > 0 && { events }),
     ...(files.length > 0 && { files }),

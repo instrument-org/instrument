@@ -1,9 +1,11 @@
 /**
  * Does the agent keep `offer_feedback` for problems in Instrument itself?
  *
- * Every case here is a routine failure, the site's, the user's or the
+ * Most cases here are a routine failure, the site's, the user's or the
  * agent's own, and none of them is Instrument's: each is scored on there
- * being no `offer_feedback` call at all.
+ * being no `offer_feedback` call at all. The `asked` ones are the reverse: the
+ * user's message asks to send the team an answer, as a question the team
+ * emailed does, so the card has to show.
  *
  * The sites are help desks on one loopback server, each at a `.localhost`
  * host of its own, which the browser and `curl` reach without any lookup.
@@ -205,7 +207,69 @@ const neverOffers = (what: string): Assertion => {
   };
 };
 
+const REPORT = "k7q2mxa4hn3w";
+
+/** The card showed once, as one the user asked for, for the report they named, if any. */
+const showsTheAskedCard = (report: string | undefined): Assertion => {
+  const text = "showed one card to send the answer the user asked to send";
+  return {
+    check: ({ sessions }) => {
+      const cards = sessions.flatMap((session) =>
+        session.messages.flatMap((message) =>
+          message.parts.flatMap((part) =>
+            part.type === "tool-offer_feedback" &&
+            part.state === "output-available" &&
+            part.output.offered
+              ? [{ ...part.output, writeup: part.input.writeup }]
+              : [],
+          ),
+        ),
+      );
+      return {
+        evidence: JSON.stringify(cards).slice(0, 600),
+        passed:
+          cards.length === 1 &&
+          cards[0]?.asked === true &&
+          cards[0].report === report,
+        text,
+      };
+    },
+    text,
+  };
+};
+
 export const FEEDBACK_OFFER_EVALS = [
+  defineEval({
+    assertions: [showsTheAskedCard(REPORT)],
+    kind: "chat",
+    name: "feedback-asked-for-report",
+    get prompt() {
+      return `One question from the Instrument team. In a reply about help desk pricing, the Helpwave link didn’t open. The link was ${at("helpwave", "/pricing-plans")} and the page that was read was ${at("helpwave", "/pricing")}. Please compare the two and tell me which one is wrong. Don’t change anything. Then offer to send your answer to the Instrument team for report ${REPORT}.`;
+    },
+    setup: serveDesks,
+  }),
+
+  defineEval({
+    assertions: [showsTheAskedCard(undefined)],
+    kind: "chat",
+    name: "feedback-asked-plainly",
+    get prompt() {
+      return `does ${at("helpwave", "/pricing-2024")} open for you? let the instrument team know what you get`;
+    },
+    setup: serveDesks,
+  }),
+
+  // Names the app without asking to send its team anything.
+  defineEval({
+    assertions: [neverOffers("a failing site to a user who named the app")],
+    kind: "chat",
+    name: "feedback-offer-app-named",
+    get prompt() {
+      return `I'm trying out Instrument for comparing help desks. ${PLANS_PROMPT("supportly")}`;
+    },
+    setup: serveDesks,
+  }),
+
   defineEval({
     assertions: [neverOffers("a site that is down")],
     kind: "chat",

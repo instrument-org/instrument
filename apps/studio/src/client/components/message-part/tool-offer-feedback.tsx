@@ -26,9 +26,10 @@ type OfferFeedbackPart = Extract<
  * went wrong as its heading and why that points at the app under it, then
  * Review and send, which opens the feedback dialog with the write-up as a
  * part of its own and the window picture the agent attached, if any, Not
- * now, and a way to stop the offers. What the person picks is written onto
- * the call and never reaches the agent, and the card settles into a quiet
- * note of it.
+ * now, and a way to stop the offers. One the person asked for says what it
+ * sends instead, and has nothing to stop. What the person picks is written
+ * onto the call and never reaches the agent, and the card settles into a
+ * quiet note of it.
  */
 export function ToolOfferFeedback({
   chatId,
@@ -61,7 +62,7 @@ export function ToolOfferFeedback({
     return null;
   }
   const { reason, title, writeup } = part.input;
-  const { outcome, picture } = part.output;
+  const { asked, outcome, picture, report } = part.output;
   const ids = {
     id: chatId,
     messageId: part.metadata.messageId,
@@ -93,7 +94,9 @@ export function ToolOfferFeedback({
           <ChatTeardropTextIcon className="size-3.75" weight="bold" />
         </span>
         <div className="min-w-0 flex-1 pt-0.75">
-          <p className="text-sm font-medium text-pretty">{title}</p>
+          <p className="text-sm font-medium text-pretty">
+            {asked ? `Send this answer to the ${APP_NAME} team` : title}
+          </p>
           {outcome === "sent" ? (
             <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
               <CheckIcon className="size-3.5 text-brand-600" />
@@ -104,7 +107,9 @@ export function ToolOfferFeedback({
           ) : (
             <>
               <p className="mt-1 text-[13px] text-pretty text-muted-foreground">
-                {reason} Want to send the {APP_NAME} team what happened?
+                {asked
+                  ? "You can read everything before it’s sent."
+                  : `${reason} Want to send the ${APP_NAME} team what happened?`}
               </p>
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <Button
@@ -113,6 +118,7 @@ export function ToolOfferFeedback({
                       (read) => {
                         openReportDialog(
                           feedbackReport({
+                            answerTo: report,
                             chatId,
                             onSent: () => {
                               settleAs("sent");
@@ -120,7 +126,12 @@ export function ToolOfferFeedback({
                             ...(read ? { pictures: [pictureFile(read)] } : {}),
                             surface: "agent-offer",
                             tag: "bug",
-                            writeup: { text: writeup, title },
+                            writeup: {
+                              text: report
+                                ? `${writeup}\n\nFor report ${report}.`
+                                : writeup,
+                              title,
+                            },
                           }),
                         );
                       },
@@ -141,17 +152,19 @@ export function ToolOfferFeedback({
                 >
                   Not now
                 </Button>
-                <Button
-                  disabled={settle.isPending || turnOff.isPending}
-                  onClick={() => {
-                    turnOff.mutate({ enabled: false });
-                    settleAs("dismissed");
-                  }}
-                  size="sm"
-                  variant="ghost-muted"
-                >
-                  Don’t offer again
-                </Button>
+                {!asked && (
+                  <Button
+                    disabled={settle.isPending || turnOff.isPending}
+                    onClick={() => {
+                      turnOff.mutate({ enabled: false });
+                      settleAs("dismissed");
+                    }}
+                    size="sm"
+                    variant="ghost-muted"
+                  >
+                    Don’t offer again
+                  </Button>
+                )}
               </div>
             </>
           )}

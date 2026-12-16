@@ -200,7 +200,7 @@ export function DataGrid({
     focus: CellPosition;
   }>(null);
   const [editing, setEditing] = useState<EditingCell | null>(null);
-  // Whether a pointer is building a selection, so the Ask button waits for
+  // Whether a pointer is building a selection, so the Comment button waits for
   // the drag to finish rather than chasing it.
   const [dragging, setDragging] = useState(false);
 
@@ -921,7 +921,7 @@ export function DataGrid({
                     onAsk(block, { getBoundingClientRect: () => box });
                   }}
                 >
-                  Ask
+                  Comment
                 </ContextMenuItem>
                 <ContextMenuSeparator />
               </>

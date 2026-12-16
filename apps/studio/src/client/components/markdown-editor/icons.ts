@@ -109,7 +109,7 @@ export function icon(name: IconName, size = 16): string {
   return `<svg class="md-i" viewBox="0 0 256 256" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${PATHS[name]}</svg>`;
 }
 
-/** The Instrument mark, which the app draws in its brand color beside "Ask". */
+/** The Instrument mark, which the app draws in its brand color beside "Comment". */
 export function instrumentMark(size = 14): string {
   return `<svg class="md-mark" viewBox="0 0 72 72" width="${size}" height="${size}" aria-hidden="true"><path d="${MARK}" fill="currentColor"/></svg>`;
 }

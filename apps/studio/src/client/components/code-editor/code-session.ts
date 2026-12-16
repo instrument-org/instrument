@@ -680,7 +680,7 @@ function askTooltip(onAsk: (state: EditorState) => void): Extension {
           const button = document.createElement("button");
           button.type = "button";
           button.className = "code-ask";
-          button.innerHTML = `${instrumentMark(14)}<span>Ask</span>`;
+          button.innerHTML = `${instrumentMark(14)}<span>Comment</span>`;
           // Pressing it must not move the caret out of the selection it asks about.
           button.addEventListener("mousedown", (event) => {
             event.preventDefault();

@@ -137,7 +137,7 @@ const BLOCK_NAMES: Record<string, string> = {
   table: "Table",
 };
 
-const ASK_ICON = `<span class="md-ask">${instrumentMark(14)}<span>Ask</span></span>`;
+const ASK_ICON = `<span class="md-ask">${instrumentMark(14)}<span>Comment</span></span>`;
 
 export async function createEditorSession(options: EditorSessionOptions) {
   const { hostPath, initial, root } = options;
@@ -593,10 +593,10 @@ export async function createEditorSession(options: EditorSessionOptions) {
       [Crepe.Feature.Toolbar]: {
         ...TOOLBAR_ICONS,
         buildToolbar: (builder) => {
-          builder.addGroup("ask", "Ask").addItem("ask", {
+          builder.addGroup("ask", "Comment").addItem("ask", {
             active: () => false,
             icon: ASK_ICON,
-            label: "Ask",
+            label: "Comment",
             onRun: ask,
           });
         },

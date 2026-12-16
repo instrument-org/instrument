@@ -2,13 +2,22 @@ import ms from "ms";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { type TaskAsk } from "../../schemas/task-ask";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
-import { otherComputersOn } from "../computers";
-import { sessionOfChat } from "../record-folders";
+import { listComputers, otherComputersOn } from "../computers";
+import { getCurrentDate } from "../get-current-date";
+import {
+  chatIds,
+  chatLoggedSince,
+  resolveChat,
+  sessionOfChat,
+} from "../record-folders";
+import { chatRecords } from "../records/chat-records";
 import { getWorkspaceConfig } from "../workspace-config";
+import { ownMessages } from "./activity";
 
 /**
  * Tasks a chat asked another of the person's computers to run (`taskAsk`
@@ -69,7 +78,7 @@ export async function askedFromElsewhere(
  * is the agent's, finished on anything but a tool call, or a stop came after
  * the turn's message. None while the turn runs or before one started.
  */
-export function turnEndedAt(
+function turnEndedAt(
   messages: readonly SessionMessage.WithParts[],
   stopped: { at: Date } | undefined,
 ): Date | undefined {
@@ -102,7 +111,7 @@ export interface Told {
 }
 
 /** What the chat's own messages have told it of one task. */
-export function toldOf(
+function toldOf(
   chatMessages: readonly SessionMessage.WithParts[],
   sessionId: StoreId.Session,
 ): Told {
@@ -168,7 +177,7 @@ export function askStep({
 }
 
 /** Whether a task's own log is in the chat's records yet. */
-export async function hasStarted(
+async function hasStarted(
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<boolean> {
@@ -176,7 +185,7 @@ export async function hasStarted(
 }
 
 /** Takes an ask back: the computer it named no longer starts it. */
-export async function withdrawAsk(
+async function withdrawAsk(
   chatId: ChatId,
   chatSessionId: StoreId.Session,
   ask: TaskAsk,
@@ -205,6 +214,156 @@ export function watchedAsks(): ChatId[] {
 
 export function unwatchAsks(chatId: ChatId): void {
   chatsWithAsks.delete(chatId);
+}
+
+type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
+
+/** What a chat is to be told of a task this computer asked another to run. */
+export type AskNews =
+  | { kind: "ended"; sessionId: StoreId.Session }
+  | { event: TaskEvent; kind: "unstarted" };
+
+/**
+ * What a chat is to be told of the tasks this computer asked others to run,
+ * from their logs as they have arrived: a turn ended that the chat has not
+ * heard of, an ask not started a few minutes on, and one not started within
+ * the hour, which this takes back. Has the clock check the chat while any
+ * of its asks is open, and stops once none is.
+ */
+export async function newsOfAsks(
+  id: ChatId,
+  now = getCurrentDate(),
+): Promise<AskNews[]> {
+  const chatId = resolveChat(id);
+  const chatSessionId = chatId ? sessionOfChat(chatId) : undefined;
+  if (!chatId || chatSessionId === undefined) {
+    return [];
+  }
+  const ours = await asksMadeHere(chatId, chatSessionId);
+  if (ours.length === 0) {
+    unwatchAsks(chatId);
+    return [];
+  }
+  watchAsks(chatId);
+  const chatMessages = await ownMessages({ chatId, sessionId: chatSessionId });
+  const news: AskNews[] = [];
+  let open = false;
+  for (const ask of ours) {
+    const started = await hasStarted(chatId, ask.id);
+    const endedAt = started ? await taskTurnEndedAt(chatId, ask.id) : undefined;
+    const step = askStep({
+      ask,
+      endedAt,
+      now,
+      started,
+      told: toldOf(chatMessages, ask.id),
+    });
+    open ||= !ask.withdrawn && (!started || endedAt === undefined);
+    if (step.kind === "ended") {
+      news.push({ kind: "ended", sessionId: ask.id });
+    } else if (step.kind === "unstarted" || step.kind === "expired") {
+      if (step.kind === "expired") {
+        await withdrawAsk(chatId, chatSessionId, ask);
+      }
+      news.push({
+        event: {
+          ended: await unstartedLine(ask, step.kind === "expired"),
+          handle: ask.handle,
+          sessionId: ask.id,
+          status: "unstarted",
+          title: ask.title,
+        },
+        kind: "unstarted",
+      });
+    }
+  }
+  if (!open) {
+    unwatchAsks(chatId);
+  }
+  return news;
+}
+
+/** The asks of a chat this computer made. */
+async function asksMadeHere(
+  chatId: ChatId,
+  chatSessionId: StoreId.Session,
+): Promise<TaskAsk[]> {
+  const asks = await ChatReads.taskAsks({ chatId, sessionId: chatSessionId });
+  const here = getWorkspaceConfig().deviceId;
+  return asks.isOk() ? asks.value.filter(({ from }) => from === here) : [];
+}
+
+/** When a task's latest turn ended, as its log says (`turnEndedAt`). */
+async function taskTurnEndedAt(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<Date | undefined> {
+  const ref = { chatId, sessionId };
+  const session = await ChatReads.session(ref);
+  return turnEndedAt(
+    await ownMessages(ref),
+    session.isOk() && session.value.stoppedBy
+      ? { at: session.value.updatedAt ?? session.value.createdAt }
+      : undefined,
+  );
+}
+
+/** Why an asked task has not started, in the line its note gives. */
+async function unstartedLine(
+  ask: { at: Date; device: string },
+  expired: boolean,
+): Promise<string> {
+  const computer = (await listComputers()).find(
+    ({ device }) => device === ask.device,
+  );
+  const name = computer?.name ?? "The other computer";
+  if (expired) {
+    return `${name} did not start it within an hour, so the ask was taken back`;
+  }
+  const state =
+    computer?.state.kind === "asleep" || computer?.state.kind === "closed"
+      ? `, and has been ${computer.state.kind === "asleep" ? "asleep" : "closed"} since ${computer.state.since.toISOString()}`
+      : "";
+  return `${name} has not started it yet${state}`;
+}
+
+/**
+ * How far back a chat this computer wrote to is looked through for asks
+ * left open when the app last closed: an ask taken back after an hour, or
+ * whose task ended, while the app was closed is still news for a day.
+ */
+const OPEN_ASKS_LOOK_BACK_MS = ms("1 day");
+
+/**
+ * Has the clock check again the chats with asks this computer made that
+ * were open when the app last closed, found among the chats this computer
+ * wrote to within `OPEN_ASKS_LOOK_BACK_MS`. Nothing while the flag is off.
+ */
+export async function watchAsksLeftOpen(now = getCurrentDate()): Promise<void> {
+  if (!otherComputersOn()) {
+    return;
+  }
+  // The device the records name this computer's files by.
+  const writer = chatRecords().device;
+  for (const chatId of chatIds()) {
+    const chatSessionId = sessionOfChat(chatId);
+    if (
+      chatSessionId === undefined ||
+      !(await chatLoggedSince(
+        chatId,
+        writer,
+        now.getTime() - OPEN_ASKS_LOOK_BACK_MS,
+      ))
+    ) {
+      continue;
+    }
+    const open = (await asksMadeHere(chatId, chatSessionId)).some(
+      (ask) => !ask.withdrawn,
+    );
+    if (open) {
+      watchAsks(chatId);
+    }
+  }
 }
 
 /** Asks being started here now, so two arrivals together start one task. */

@@ -12,6 +12,7 @@ import {
 import { StoreId } from "../schemas/store-id";
 import { WINDOW_ID } from "../schemas/window-id";
 import { chatIndexReadOnFirstUse } from "./chat-index-first-use";
+import { type DeviceId } from "./records/device-id";
 import { parseRecordFileName } from "./records/file-names";
 import { TypedError } from "./errors";
 import { recordChanged } from "./record-changes";
@@ -631,4 +632,30 @@ function listDirs(dir: string): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * Whether a device appended to one of its logs in a chat's folder at or
+ * after `since` (epoch milliseconds), by the logs' modified times.
+ */
+export async function chatLoggedSince(
+  id: ChatId,
+  device: DeviceId,
+  since: number,
+): Promise<boolean> {
+  const dir = chatDir(id);
+  const names = await fs.promises.readdir(dir).catch(() => []);
+  for (const name of names) {
+    const file = parseRecordFileName(name);
+    if (file?.kind !== "log" || file.device !== device || file.copy) {
+      continue;
+    }
+    const stats = await fs.promises
+      .stat(path.join(dir, name))
+      .catch(() => undefined);
+    if (stats && stats.mtimeMs >= since) {
+      return true;
+    }
+  }
+  return false;
 }

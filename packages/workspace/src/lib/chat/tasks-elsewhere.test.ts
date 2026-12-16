@@ -1,9 +1,26 @@
-import { describe, expect, it } from "vitest";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { type TaskAsk } from "../../schemas/task-ask";
+import { chatFor } from "../../test/helpers/chat-record";
+import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
+import { ChatWrites } from "../chat-writes";
+import { chatDir, forgetChatFolders } from "../record-folders";
 import { DEVICE_A, DEVICE_B } from "../records/test-records";
-import { ASK_EXPIRES_MS, askStep, UNSTARTED_WAKE_MS } from "./tasks-elsewhere";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import {
+  ASK_EXPIRES_MS,
+  askStep,
+  newsOfAsks,
+  UNSTARTED_WAKE_MS,
+  unwatchAsks,
+  watchAsksLeftOpen,
+  watchedAsks,
+} from "./tasks-elsewhere";
 
 const ASKED_AT = new Date("2026-03-02T10:00:00Z");
 
@@ -73,5 +90,82 @@ describe("askStep", () => {
     expect(step(undefined)).toBe("ended");
     expect(step(after(61_000))).toBe("none");
     expect(step(after(30_000))).toBe("ended");
+  });
+});
+
+describe("asks this computer made", () => {
+  let rootDir: string;
+
+  beforeEach(async () => {
+    rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "tasks-elsewhere-"));
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      chatsDir: AbsolutePathSchema.parse(path.join(rootDir, "chats")),
+      isFeatureOn: (feature) => feature === "other_computers",
+      rootDir: WorkspaceDirSchema.parse(rootDir),
+    });
+    forgetChatFolders();
+  });
+
+  afterEach(async () => {
+    for (const chatId of watchedAsks()) {
+      unwatchAsks(chatId);
+    }
+    forgetChatFolders();
+    await removeChatsDir(rootDir);
+  });
+
+  async function chatAsking(
+    fields: Partial<TaskAsk> = {},
+  ): Promise<{ chatId: Awaited<ReturnType<typeof chatFor>> }> {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await chatFor(sessionId);
+    const written = await ChatWrites.taskAsk(chatId, sessionId, {
+      ...ask,
+      from: getWorkspaceConfig().deviceId,
+      id: StoreId.newSessionId(),
+      ...fields,
+    });
+    expect(written.isOk()).toBe(true);
+    return { chatId };
+  }
+
+  it("watches again, after a launch, the chats with an ask still open", async () => {
+    const open = await chatAsking();
+    await chatAsking({ withdrawn: true });
+    const old = await chatAsking();
+    const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+    const dir = chatDir(old.chatId);
+    for (const name of await fs.readdir(dir)) {
+      await fs.utimes(path.join(dir, name), twoDaysAgo, twoDaysAgo);
+    }
+
+    console.log(
+      "DBG",
+      (await import("../record-folders")).chatIds(),
+      await fs.readdir(chatDir(open.chatId)),
+      getWorkspaceConfig().deviceId,
+    );
+    await watchAsksLeftOpen();
+
+    expect(watchedAsks()).toEqual([open.chatId]);
+  });
+
+  it("tells the chat an ask has not started, once a few minutes have passed", async () => {
+    const { chatId } = await chatAsking({ at: new Date() });
+    const later = new Date(Date.now() + UNSTARTED_WAKE_MS);
+
+    const news = await newsOfAsks(chatId, later);
+
+    expect(news).toMatchObject([
+      {
+        event: {
+          ended: "The other computer has not started it yet",
+          status: "unstarted",
+        },
+        kind: "unstarted",
+      },
+    ]);
+    expect(watchedAsks()).toEqual([chatId]);
   });
 });

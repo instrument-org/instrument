@@ -72,6 +72,7 @@ describe.runIf(process.platform !== "win32")(
       `ls -d "$INSTRUMENT_WORK/sub (1) [a]"/*.md`,
       `printf '[%s]\\n' "$PWD"/sub*/*`,
       `printf '[%s]\\n' "$INSTRUMENT_WORK"/*.csv`,
+      `printf '[%s]\\n' "$INSTRUMENT_WORK"/{a,b}*`,
     ])("%s prints what bash prints", async (command) => {
       const result = await sandboxed(command);
       expect(result).toEqual({ exitCode: 0, stdout: realBash(command) });

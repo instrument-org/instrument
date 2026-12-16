@@ -82,7 +82,7 @@ patchedDependencies:
   '@milkdown/plugin-block@7.25.0': 62617eebc98b8f9da4722b5b94b22aba3dcd080a540a03c11cd0e1eb0c7b614f
   '@openrouter/ai-sdk-provider@3.1.0': 77b20f8d66122bc047bb8fcfbc842cb8fc154048b98d182417217f3b1e3ff60c
   conf@14.0.0: 56254a98f20461a96d6b30db95d31a459ca15443a73844e166da79dcb6392d02
-  just-bash@3.6.4: c1b76c8db317ad90fb8d37834b53a1f114fba90e2a0cec42b39e0b3bfd463b9e
+  just-bash@3.6.4: b9b6810cc07059b94a1d28966947e99371368f7f9ddddff8369036fb37588382
 
 importers:
 
@@ -225,7 +225,7 @@ importers:
         version: 6.0.0
       just-bash:
         specifier: ^3.6.4
-        version: 3.6.4(patch_hash=c1b76c8db317ad90fb8d37834b53a1f114fba90e2a0cec42b39e0b3bfd463b9e)(supports-color@10.1.0)
+        version: 3.6.4(patch_hash=b9b6810cc07059b94a1d28966947e99371368f7f9ddddff8369036fb37588382)(supports-color@10.1.0)
       koffi:
         specifier: 3.4.1
         version: 3.4.1
@@ -1034,7 +1034,7 @@ importers:
         version: 6.0.0
       just-bash:
         specifier: ^3.6.4
-        version: 3.6.4(patch_hash=c1b76c8db317ad90fb8d37834b53a1f114fba90e2a0cec42b39e0b3bfd463b9e)(supports-color@10.1.0)
+        version: 3.6.4(patch_hash=b9b6810cc07059b94a1d28966947e99371368f7f9ddddff8369036fb37588382)(supports-color@10.1.0)
       lru-cache:
         specifier: ^11.5.2
         version: 11.5.3
@@ -16380,7 +16380,7 @@ snapshots:
 
   jsonrepair@3.15.0: {}
 
-  just-bash@3.6.4(patch_hash=c1b76c8db317ad90fb8d37834b53a1f114fba90e2a0cec42b39e0b3bfd463b9e)(supports-color@10.1.0):
+  just-bash@3.6.4(patch_hash=b9b6810cc07059b94a1d28966947e99371368f7f9ddddff8369036fb37588382)(supports-color@10.1.0):
     dependencies:
       diff: 8.0.4
       fast-xml-parser: 5.12.1

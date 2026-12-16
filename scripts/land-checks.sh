@@ -16,7 +16,8 @@
 # What is checked is `git diff <target>...HEAD`, so a batch of branches is
 # checked as one change; `moved` checks the types and the given files' lint
 # and related tests. A failing test in a file the change does not touch runs
-# once more before it fails the landing, and is logged as flaky either way.
+# once more, and then on the target, before it fails the landing, and is
+# logged as flaky either way.
 # Exits nonzero on the first failing check.
 set -euo pipefail
 
@@ -117,8 +118,10 @@ log_line() {
 # change does not touch, runs those files once more on their own: other
 # sessions' timing tests fail under a landing's load, and a landing should not
 # stop on them. Each is logged as `flaky <file>` whether the second run passes
-# or not, so the log lists what to fix. A failed test file the change touches,
-# a failure the report names no file for, or one that fails again fails the
+# or not, so the log lists what to fix. Files that fail again are run on the
+# target, and a landing goes on past tests that fail there too, since another
+# change broke them. A failed test file the change touches, a failure the
+# report names no file for, or one that passes on the target fails the
 # landing.
 vitest_related() {
   local package=$1
@@ -160,8 +163,32 @@ vitest_related() {
     log_line "flaky $file"
   done
   echo "land: running once more the failed tests in files this change does not touch: ${untouched[*]}"
-  (cd "$package" && CI=true pnpm exec vitest run --passWithNoTests --maxWorkers=40% \
-    ${projects[@]+"${projects[@]}"} "${untouched[@]/#$package\//}")
+  if (cd "$package" && CI=true pnpm exec vitest run --passWithNoTests --maxWorkers=40% \
+    ${projects[@]+"${projects[@]}"} "${untouched[@]/#$package\//}"); then
+    return 0
+  fi
+  if fails_on_target "$package" ${projects[@]+"${projects[@]}"} "${untouched[@]/#$package\//}"; then
+    echo "land: ${untouched[*]} fail on $target as well, so this landing goes on; name them in your report"
+    return 0
+  fi
+  return 1
+}
+
+# Whether the given test files fail on the target too, run in this worktree
+# switched to the target and back. Not asked when the change moves the
+# lockfile, since the target's tests would run on this change's dependencies.
+fails_on_target() {
+  local package=$1 head status=0
+  shift
+  ! grep -qxF pnpm-lock.yaml <<< "$changed" || return 1
+  head=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
+  git checkout -q --detach "$target" || return 1
+  trap 'git checkout -q "$head"' EXIT
+  echo "land: running them on $target, to see whether they fail there as well"
+  (cd "$package" && CI=true pnpm exec vitest run --passWithNoTests --maxWorkers=40% "$@") || status=$?
+  git checkout -q "$head"
+  trap - EXIT
+  ((status != 0))
 }
 
 # The tests that import one of the given changed files, and the ones marked

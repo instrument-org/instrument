@@ -7,6 +7,7 @@ import { AppFront } from "./app-front";
 import { WindowContext, type WindowContextValue } from "./context";
 import { type GroupTab, GroupTabContext } from "./group-tab";
 import { connectsDueAtom, signInsDueAtom } from "./use-connect-from-directory";
+import { seedWindowTabsAtom } from "./window-tabs";
 
 const served = vi.hoisted(() => ({
   apps: [] as unknown[],
@@ -354,6 +355,51 @@ describe("adding an account", () => {
       ]);
     });
     expect(onToApps).not.toHaveBeenCalled();
+  });
+
+  it("offers Done on the row while its sign-in waits, and after its sign-in page is closed", async () => {
+    const { onToApps, wrap } = setUp([gmail, added]);
+    const { store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    const seedTabs = (signIn: { slug: string } | undefined) => {
+      act(() => {
+        store.set(seedWindowTabsAtom, {
+          activeByGroup: { g: "tab-sign-in" },
+          groups: {},
+          tabs: [
+            {
+              group: "g",
+              id: "tab-sign-in",
+              kind: "page",
+              openedAt: 1,
+              ...(signIn && { signIn }),
+            },
+          ],
+        });
+      });
+    };
+    const row = async () =>
+      (await screen.findByText("New account")).parentElement?.parentElement
+        ?.textContent;
+
+    seedTabs({ slug: "gmail-3" });
+    expect(await row()).toBe(
+      "New accountSign in on the Gmail page that openedCancelDone",
+    );
+
+    // The sign-in page closed: its tab's mark goes with it.
+    seedTabs(undefined);
+    expect(await row()).toBe(
+      "New accountSigned in? Press Done.CancelSign inDone",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => {
+      expect(served.mutations).toContainEqual([
+        "apps.markWebSignedIn",
+        { slug: "gmail-3" },
+      ]);
+    });
   });
 });
 

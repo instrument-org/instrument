@@ -915,7 +915,10 @@ function AppAccountRow({
  * An account being added from the page: a placeholder row whose sign-in
  * opens beside the page, on the other side of its tab group, as soon as
  * the account is here. Cancel takes the account away, and its sign-in page
- * with it; once the sign-in lands the account has a row of its own.
+ * with it; once the sign-in lands the account has a row of its own. A web
+ * account waits on the person's word, so its row has Done, as the bar over
+ * the sign-in page does, for as long as the account is new: closing the
+ * sign-in page ends only the tab's mark, and Sign in opens it again.
  */
 function NewAccountRow({
   app,
@@ -968,12 +971,30 @@ function NewAccountRow({
         ? "right"
         : "left"
       : undefined;
+  const cancel = (
+    <Button
+      className="text-foreground"
+      disabled={remove.isPending}
+      onClick={() => {
+        settle();
+        if (signInTab !== undefined) {
+          windowTabs.close(signInTab);
+        }
+        remove.mutate({ slug: app.slug });
+      }}
+      size="sm"
+      variant="outline"
+    >
+      Cancel
+    </Button>
+  );
   return (
     <AccountRow
       end={
-        <>
-          {isWeb ? (
-            site.isWaiting ? null : (
+        isWeb ? (
+          <>
+            {cancel}
+            {site.isWaiting ? null : (
               <Button
                 className="text-foreground"
                 disabled={!site.canOpen}
@@ -983,8 +1004,19 @@ function NewAccountRow({
               >
                 {SITE_SIGN_IN_WORDS.signIn}
               </Button>
-            )
-          ) : (
+            )}
+            <Button
+              className="text-foreground"
+              disabled={site.isDonePending}
+              onClick={site.done}
+              size="sm"
+              variant="outline"
+            >
+              {SITE_SIGN_IN_WORDS.done}
+            </Button>
+          </>
+        ) : (
+          <>
             <ConnectControls
               kind="sign-in"
               name={name}
@@ -993,23 +1025,9 @@ function NewAccountRow({
               slug={app.slug}
               startsIn={due}
             />
-          )}
-          <Button
-            className="text-foreground"
-            disabled={remove.isPending}
-            onClick={() => {
-              settle();
-              if (signInTab !== undefined) {
-                windowTabs.close(signInTab);
-              }
-              remove.mutate({ slug: app.slug });
-            }}
-            size="sm"
-            variant="outline"
-          >
-            Cancel
-          </Button>
-        </>
+            {cancel}
+          </>
+        )
       }
       lead={hasAvatar ? <AccountAvatar /> : undefined}
       line={
@@ -1021,6 +1039,8 @@ function NewAccountRow({
           ) : (
             `Sign in on the ${across}`
           )
+        ) : isWeb ? (
+          `Signed in? Press ${SITE_SIGN_IN_WORDS.done}.`
         ) : (
           "Not signed in yet"
         )

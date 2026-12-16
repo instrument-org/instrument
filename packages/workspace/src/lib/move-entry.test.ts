@@ -7,6 +7,7 @@ import { withTempDir } from "../test/helpers/temp-dir";
 import {
   asidesOf,
   copyEntrySync,
+  copyTreeSync,
   moveEntrySync,
   placeEntrySync,
   removeEntrySync,
@@ -114,6 +115,69 @@ describe("a partial copy an earlier run left", () => {
     ]);
     expect(listing(to)).toEqual(["beach.jpg"]);
   });
+});
+
+// The copy every system but macOS makes, which a workspace move to another
+// disk runs before any window opens: a crash in it is a launch that never
+// gets anywhere, every time.
+describe("copyTreeSync", () => {
+  it("copies a link to nothing as a link, as a package manager's leftover junction is", () => {
+    const from = path.join(dir.path, "a", "chat");
+    write(path.join(from, "notes.md"), "mine");
+    const gone = path.join(dir.path, "moved-away", "ciphers");
+    fs.mkdirSync(path.join(from, "node_modules", "@noble"), {
+      recursive: true,
+    });
+    fs.symlinkSync(gone, path.join(from, "node_modules", "@noble", "ciphers"));
+    const to = path.join(dir.path, "b", "chat");
+    fs.mkdirSync(path.dirname(to));
+
+    copyTreeSync(from, to);
+
+    expect(listing(to)).toEqual(["notes.md"]);
+    expect(
+      fs.readlinkSync(path.join(to, "node_modules", "@noble", "ciphers")),
+    ).toBe(gone);
+  });
+
+  it("leaves out and names a link the place cannot hold, copying the rest", () => {
+    const from = path.join(dir.path, "a", "chat");
+    write(path.join(from, "notes.md"), "mine");
+    fs.symlinkSync(
+      path.join(dir.path, "elsewhere"),
+      path.join(from, "node_modules"),
+    );
+    const to = path.join(dir.path, "b", "chat");
+    fs.mkdirSync(path.dirname(to));
+    vi.spyOn(fs, "symlinkSync").mockImplementation(() => {
+      throw Object.assign(new Error("operation not permitted"), {
+        code: "EPERM",
+      });
+    });
+    const left: string[] = [];
+
+    copyTreeSync(from, to, (link) => left.push(link));
+
+    expect(left).toEqual([path.join(from, "node_modules")]);
+    expect(fs.readdirSync(to)).toEqual(["notes.md"]);
+  });
+
+  // Node's own copy ends the process here, with nothing to catch.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "throws on a folder it cannot read",
+    () => {
+      const from = path.join(dir.path, "a", "chat");
+      write(path.join(from, "locked", "secret.txt"));
+      fs.chmodSync(path.join(from, "locked"), 0o000);
+      const to = path.join(dir.path, "b", "chat");
+      fs.mkdirSync(path.dirname(to));
+      try {
+        expect(() => copyTreeSync(from, to)).toThrow(/EACCES/);
+      } finally {
+        fs.chmodSync(path.join(from, "locked"), 0o755);
+      }
+    },
+  );
 });
 
 /** Sets an extended attribute as Finder does a tag, with the system's own tool. */

@@ -646,11 +646,20 @@ function makeMove({
             done.push(`found no records at ${fromData} to move to ${to}`);
             return { done, workspace };
           }
-          const how = placeEntrySync(fromData, toData, (copy) => {
-            const copyMark = randomUUID();
-            updatePendingMove(userDataDir, workspace.id, { copyMark });
-            fs.writeFileSync(path.join(copy, COPY_MARK_FILE), copyMark);
-          });
+          const how = placeEntrySync(
+            fromData,
+            toData,
+            (copy) => {
+              const copyMark = randomUUID();
+              updatePendingMove(userDataDir, workspace.id, { copyMark });
+              fs.writeFileSync(path.join(copy, COPY_MARK_FILE), copyMark);
+            },
+            (link, error) => {
+              done.push(
+                `left out the link ${link}, which ${to} cannot hold (${String(error)})`,
+              );
+            },
+          );
           done.push(
             `${how === "renamed" ? "moved" : "copied"} ${fromData} to ${toData}`,
           );

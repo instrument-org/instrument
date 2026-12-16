@@ -1225,14 +1225,17 @@ function listing(dir: string): string[] {
     .toSorted();
 }
 
-/** `copy` is the copy across volumes: ditto on macOS, `fs.cpSync` elsewhere. */
+/**
+ * `copy` is the copy across volumes: ditto on macOS, and elsewhere a file at a
+ * time (`copyTreeSync`), so a fault there is one on any file inside it.
+ */
 type FaultyMethod = "copy" | "renameSync" | "rmSync";
 
 /** How an injected fault fails: as a move across volumes, part of the way, or outright. */
 type Failure = "EXDEV" | "part-way" | "refused";
 
 const real = {
-  cpSync: fs.cpSync,
+  copyFileSync: fs.copyFileSync,
   execFileSync: childProcess.execFileSync,
   renameSync: fs.renameSync,
   rmSync: fs.rmSync,
@@ -1252,7 +1255,7 @@ function failWhen(
   when: (from: string, to: string) => boolean,
   failure: Failure = "refused",
 ) {
-  if (!vi.isMockFunction(method === "copy" ? fs.cpSync : fs[method])) {
+  if (!vi.isMockFunction(method === "copy" ? fs.copyFileSync : fs[method])) {
     faults = faults.filter((fault) => fault.method !== method);
     spyOn(method);
   }
@@ -1286,23 +1289,20 @@ function spyOn(method: FaultyMethod) {
           throw injected(failure);
         },
       );
-      vi.spyOn(fs, "cpSync").mockImplementation((from, to, options) => {
-        const failure = fault(String(from), String(to));
-        if (failure === undefined) {
-          real.cpSync(from, to, options);
-          return;
+      let copied = 0;
+      vi.spyOn(fs, "copyFileSync").mockImplementation((from, to, mode) => {
+        let failure: Failure | undefined;
+        for (
+          let [a, b] = [String(from), String(to)];
+          failure === undefined && a !== path.dirname(a);
+          [a, b] = [path.dirname(a), path.dirname(b)]
+        ) {
+          failure = fault(a, b);
         }
-        let copied = 0;
-        real.cpSync(from, to, {
-          ...options,
-          filter: () => {
-            copied++;
-            if (copied > 4) {
-              throw injected(failure);
-            }
-            return true;
-          },
-        });
+        if (failure !== undefined && ++copied > 4) {
+          throw injected(failure);
+        }
+        real.copyFileSync(from, to, mode);
       });
       break;
     }

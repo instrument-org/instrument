@@ -10,7 +10,13 @@ import {
   usableContextTokens,
 } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
+import {
+  NEARLY_FULL,
+  SessionContextBreakdown,
+} from "./session-context-breakdown";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 const DEFAULT_CONTEXT_WINDOW = 200_000;
@@ -104,6 +110,7 @@ export function SessionContextRing({
   model?: AIGatewayModel.Type;
   selectedSessionId: StoreId.Session;
 }) {
+  const [open, setOpen] = useState(false);
   const { data } = useQuery(
     rpcClient.workspace.session.live.contextTokens.experimental_liveOptions({
       input: { id, sessionId: selectedSessionId },
@@ -143,66 +150,93 @@ export function SessionContextRing({
   const percentUsed = Math.round(ratio * 100);
 
   let strokeColor = "text-foreground/30";
-  if (ratio >= 0.9) {
+  if (ratio >= NEARLY_FULL) {
     strokeColor = "text-destructive";
   } else if (ratio >= 0.7) {
     strokeColor = "text-foreground/70";
   }
 
   return (
-    <Tooltip>
-      <TooltipTrigger className="flex size-7 items-center justify-center">
-        <svg
-          className={strokeColor}
-          fill="none"
-          height={SIZE}
-          viewBox={`0 0 ${SIZE} ${SIZE}`}
-          width={SIZE}
-        >
-          <circle
-            className="opacity-20"
-            cx={CENTER}
-            cy={CENTER}
-            r={RADIUS}
-            stroke="currentColor"
-            strokeWidth={2.5}
-          />
-          <circle
-            cx={CENTER}
-            cy={CENTER}
-            r={RADIUS}
-            stroke="currentColor"
-            strokeDasharray={CIRCUMFERENCE}
-            strokeDashoffset={dashOffset}
-            strokeLinecap="round"
-            strokeWidth={2.5}
-            style={{ transform: "rotate(-90deg)", transformOrigin: "center" }}
-          />
-        </svg>
-      </TooltipTrigger>
-      <TooltipContent align="end" className="p-3 text-xs" side="top">
-        <div className="space-y-2">
-          <div className="flex items-baseline justify-between gap-6">
-            <span className="opacity-80">Tokens used:</span>
-            <span className="font-medium tabular-nums">
-              {formatNumber(tokens)} / {formatNumber(limit)}
-            </span>
-          </div>
-          <div className="flex items-baseline justify-between gap-6">
-            <span className="opacity-80">Usage:</span>
-            <span className="font-medium tabular-nums">{percentUsed}%</span>
-          </div>
-          {countedBy && (
-            <div className="max-w-52 opacity-60">Counted by {countedBy}</div>
-          )}
-          {estimated && (
-            <div className="max-w-52 opacity-60">
-              This provider doesn’t share model limits, so this is an estimate.
-              The real limit may be higher.
+    <Popover onOpenChange={setOpen} open={open}>
+      {/* The tooltip stays out of the way while the breakdown is open. */}
+      <Tooltip {...(open && { open: false })}>
+        <TooltipTrigger asChild>
+          <PopoverTrigger
+            aria-label="Context"
+            className="flex size-7 items-center justify-center rounded-full data-[state=open]:bg-foreground/8"
+          >
+            <svg
+              className={strokeColor}
+              fill="none"
+              height={SIZE}
+              viewBox={`0 0 ${SIZE} ${SIZE}`}
+              width={SIZE}
+            >
+              <circle
+                className="opacity-20"
+                cx={CENTER}
+                cy={CENTER}
+                r={RADIUS}
+                stroke="currentColor"
+                strokeWidth={2.5}
+              />
+              <circle
+                cx={CENTER}
+                cy={CENTER}
+                r={RADIUS}
+                stroke="currentColor"
+                strokeDasharray={CIRCUMFERENCE}
+                strokeDashoffset={dashOffset}
+                strokeLinecap="round"
+                strokeWidth={2.5}
+                style={{
+                  transform: "rotate(-90deg)",
+                  transformOrigin: "center",
+                }}
+              />
+            </svg>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent align="end" className="p-3 text-xs" side="top">
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between gap-6">
+              <span className="opacity-80">Tokens used:</span>
+              <span className="font-medium tabular-nums">
+                {formatNumber(tokens)} / {formatNumber(limit)}
+              </span>
             </div>
-          )}
-        </div>
-      </TooltipContent>
-    </Tooltip>
+            <div className="flex items-baseline justify-between gap-6">
+              <span className="opacity-80">Usage:</span>
+              <span className="font-medium tabular-nums">{percentUsed}%</span>
+            </div>
+            {countedBy && (
+              <div className="max-w-52 opacity-60">Counted by {countedBy}</div>
+            )}
+            {estimated && (
+              <div className="max-w-52 opacity-60">
+                This provider doesn’t share model limits, so this is an
+                estimate. The real limit may be higher.
+              </div>
+            )}
+          </div>
+        </TooltipContent>
+      </Tooltip>
+      {/* Mounted only while open, so the breakdown is read only then. */}
+      <PopoverContent
+        align="end"
+        className="flex w-85 flex-col"
+        maxHeight="32rem"
+        side="top"
+      >
+        <SessionContextBreakdown
+          estimated={estimated}
+          id={id}
+          limit={limit}
+          model={model}
+          selectedSessionId={selectedSessionId}
+          tokens={tokens}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }

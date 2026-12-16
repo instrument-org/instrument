@@ -7,6 +7,7 @@ import { call, type } from "@orpc/server";
 import { sleep } from "radashi";
 import { z } from "zod";
 
+import { instrumentAgent } from "../../agents/instrument";
 import { changedMessageBatches } from "../../lib/changed-message-batches";
 import { isWorking } from "../../lib/chat/activity";
 import { stopChat } from "../../lib/chat/stop-chat";
@@ -20,6 +21,10 @@ import {
 } from "../../lib/chat/when-done-sends";
 import { sessionOfChat } from "../../lib/record-folders";
 import { ChatReads } from "../../lib/chat-reads";
+import {
+  contextBreakdown as readContextBreakdown,
+  ContextBreakdownSchema,
+} from "../../lib/context-breakdown";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -374,7 +379,64 @@ const contextTokens = base
     return counted.value;
   });
 
+const ContextBreakdownInputSchema = z.object({
+  id: ChatIdSchema,
+  /** The model the next message goes to. */
+  modelURI: AIGatewayModelURI.Schema,
+  sessionId: StoreId.SessionSchema,
+});
+
+/** What the session's next request is made of (`context-breakdown.ts`). */
+const contextBreakdown = base
+  .input(ContextBreakdownInputSchema)
+  .output(ContextBreakdownSchema)
+  .handler(async ({ context, errors, input, signal }) => {
+    const { id, modelURI, sessionId } = input;
+    const model = await fetchModel({
+      captureException: context.workspaceConfig.captureException,
+      configs: context.workspaceConfig.getAIProviderConfigs(),
+      modelCache: context.workspaceConfig.modelCache,
+      modelRoutes: context.workspaceConfig.modelRoutes,
+      modelURI,
+    });
+    if (!model.ok) {
+      throw toORPCError(model.error, errors);
+    }
+    const history = await ChatReads.history({ chatId: id, sessionId });
+    const lastReply = history.isOk()
+      ? history.value.messages.findLast(
+          (message): message is SessionMessage.AssistantWithParts =>
+            message.role === "assistant" &&
+            message.metadata.aiGatewayModel !== undefined,
+        )
+      : undefined;
+    return readContextBreakdown({
+      agent: instrumentAgent,
+      chatId: id,
+      fallbackModel: lastReply?.metadata.aiGatewayModel,
+      model: model.value,
+      sessionId,
+      signal: signal ?? AbortSignal.timeout(30_000),
+    });
+  });
+
 const live = {
+  /** Read again as the session's messages are written, for as long as the breakdown is open. */
+  contextBreakdown: base
+    .input(ContextBreakdownInputSchema)
+    .handler(async function* ({ context, input, signal }) {
+      yield* distinct(
+        liveRead({
+          changes: [
+            changedMessageBatches(
+              { id: input.id, live: false, sessionId: input.sessionId },
+              signal,
+            ),
+          ],
+          read: () => call(contextBreakdown, input, { context, signal }),
+        }),
+      );
+    }),
   contextTokens: base
     .input(
       z.object({
@@ -396,6 +458,7 @@ const live = {
 };
 
 export const session = {
+  contextBreakdown,
   continueAfterClose,
   editWhenDone: editWhenDoneMessage,
   giveBack,

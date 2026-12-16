@@ -443,9 +443,32 @@ async function withMemoryToldWhole({
   });
 }
 
+/** What a read-only request would first record, and so refuses to build. */
+export class WouldRecord extends Error {
+  constructor(
+    readonly what:
+      | "checklistTicks"
+      | "clearing"
+      | "modelAnswered"
+      | "modelChange"
+      | "rollover",
+  ) {
+    super(`The request would record ${WOULD_RECORD_NAMES[what]}.`);
+  }
+}
+
+const WOULD_RECORD_NAMES: Record<WouldRecord["what"], string> = {
+  checklistTicks: "checklist ticks",
+  clearing: "a clearing",
+  modelAnswered: "which model answered",
+  modelChange: "a model change",
+  rollover: "a rollover",
+};
+
 export async function prepareModelMessages({
   agent,
   model,
+  onNote,
   sessionId,
   signal,
   chatId,
@@ -454,6 +477,8 @@ export async function prepareModelMessages({
 }: {
   agent: AnyAgent;
   model: AIGatewayModel.Type;
+  /** Called with each note a user turn of the request carries. */
+  onNote?: SessionMessage.ModelNoteOptions["onNote"];
   sessionId: StoreId.Session;
   signal: AbortSignal;
   chatId: ChatId;
@@ -540,7 +565,7 @@ export async function prepareModelMessages({
     !newestMessage.parts.some((part) => part.type === "data-modelChange")
   ) {
     if (readOnly) {
-      return err(new Error("The request would record a model change."));
+      return err(new WouldRecord("modelChange"));
     }
     modelChangePart = {
       data: modelChange,
@@ -569,7 +594,7 @@ export async function prepareModelMessages({
   let modelAnsweredPart: SessionMessagePart.DataPart | undefined;
   if (answered && newestMessage) {
     if (readOnly) {
-      return err(new Error("The request would record which model answered."));
+      return err(new WouldRecord("modelAnswered"));
     }
     modelAnsweredPart = {
       data: answered,
@@ -597,7 +622,7 @@ export async function prepareModelMessages({
   let checklistTicksPart: SessionMessagePart.DataPart | undefined;
   if (ticked && newestMessage) {
     if (readOnly) {
-      return err(new Error("The request would record checklist ticks."));
+      return err(new WouldRecord("checklistTicks"));
     }
     checklistTicksPart = {
       data: ticked,
@@ -669,7 +694,7 @@ export async function prepareModelMessages({
 
   if (rolloverIsWarranted && contextRolloverWouldReclaim(nonContextMessages)) {
     if (readOnly) {
-      return err(new Error("The request would record a rollover."));
+      return err(new WouldRecord("rollover"));
     }
     // Reset here rather than after assembling, so the request this call is
     // building is the smaller one, and the task continues in the same session
@@ -751,6 +776,7 @@ export async function prepareModelMessages({
     {
       attachmentsDir: shellPath(chatAttachmentsDir(chatDir(chatId))),
       chatsCopy: shellChatsCopy(),
+      ...(onNote && { onNote }),
       shellPath,
       workspaceRoot: getWorkspaceConfig().rootDir,
     },
@@ -769,7 +795,7 @@ export async function prepareModelMessages({
     usableTokens: usable,
   });
   if (cleared === undefined) {
-    return err(new Error("The request would record a clearing."));
+    return err(new WouldRecord("clearing"));
   }
   // The request was converted under the clearing before this one: which
   // repeated search excerpts are sent as pointers, and so what each
@@ -780,6 +806,7 @@ export async function prepareModelMessages({
       agent,
       chatId,
       model,
+      onNote,
       sessionId,
       signal,
       summarize,
@@ -920,7 +947,14 @@ export async function prepareModelMessages({
       },
     );
     if (rolled) {
-      return prepareModelMessages({ agent, chatId, model, sessionId, signal });
+      return prepareModelMessages({
+        agent,
+        chatId,
+        model,
+        onNote,
+        sessionId,
+        signal,
+      });
     }
     // A Stop while it was written is no failed summary, so the next turn
     // asks again.

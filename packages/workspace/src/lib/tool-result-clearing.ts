@@ -403,7 +403,7 @@ function renderedToolResults(
   return rendered;
 }
 
-function renderedOutput(
+export function renderedOutput(
   output: Extract<
     Extract<ModelMessage, { role: "tool" }>["content"][number],
     { type: "tool-result" }
@@ -437,9 +437,12 @@ function renderedOutput(
 }
 
 function estimatedTokens({ files, text }: RenderedResult): number {
-  return (
-    Math.ceil(text.length / CHARACTERS_PER_TOKEN) + files * TOKENS_PER_FILE
-  );
+  return Math.ceil(estimatedTokensOf(text.length, files));
+}
+
+/** Tokens `characters` of text and `files` images or other files are estimated at. */
+export function estimatedTokensOf(characters: number, files = 0): number {
+  return characters / CHARACTERS_PER_TOKEN + files * TOKENS_PER_FILE;
 }
 
 /** Where a cleared result is saved, in the chat's work folder. */

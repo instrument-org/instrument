@@ -340,7 +340,10 @@ describe("the caret around a quoted path", () => {
   it("crosses the path in one press of the Right arrow", async () => {
     const ref = await pasted();
 
-    await userEvent.keyboard(" dude{Home}");
+    // Back to the start by arrows rather than Home: a caret moved to the
+    // document's start this soon after focus is taken by ProseMirror for the
+    // browser resetting it, and put back.
+    await userEvent.keyboard(" dude{ArrowLeft>6}");
     await userEvent.keyboard("{ArrowRight}x");
     expect(ref.current?.getValue()).toBe(`${QUOTED}x dude`);
   });

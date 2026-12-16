@@ -87,6 +87,11 @@ minimumReleaseAgeExclude:
   - "@codemirror/view@6.44.3"
   # Taken ahead of the age cutoff for 3.6.2 to 3.6.4's regex limits and ReadWriteFs locking.
   - "just-bash@3.6.4"
+  # Taken ahead of the age cutoff: with 1.44.3, a click past the end of a
+  # line ending in a space put the caret before the space; 1.44.4 puts it at
+  # the end. 1.44.4 needs prosemirror-transform 1.13.
+  - "prosemirror-view@1.44.4"
+  - "prosemirror-transform@1.13.0"
 
 overrides:
   # The node-abi electron-builder resolves can predate the Electron Studio builds
@@ -113,10 +118,10 @@ overrides:
   # markup from another version renders against rules it does not match.
   # rehype-katex, micromark-extension-math and mermaid still ask for ^0.16.
   katex: ^0.19.1
-  # One prosemirror-view for Studio, Milkdown and their plugins, held at 1.42.x:
-  # 1.43 rewrote mouse selection, and the prompt editor turns uneditable while
-  # a reply sends.
-  prosemirror-view: 1.42.9
+  # One prosemirror-view for Studio, Milkdown and their plugins. From 1.43 the
+  # library handles mouse selection itself, which Milkdown's table handles
+  # follow from 7.24.
+  prosemirror-view: 1.44.4
   # neverthrow 8.2.0 lists rollup's Linux x64 binary as an optional dependency
   # by mistake (supermacro/neverthrow#602), so a Linux x64 install put a build
   # tool's native module in the packaged app. Rollup keeps its own.
@@ -124,7 +129,7 @@ overrides:
 
 patchedDependencies:
   "@extend-ai/react-docx@0.15.0": patches/@extend-ai__react-docx@0.15.0.patch
-  "@milkdown/plugin-block@7.22.3": patches/@milkdown__plugin-block@7.22.3.patch
+  "@milkdown/plugin-block@7.25.0": patches/@milkdown__plugin-block@7.25.0.patch
   # Its stream wrapper returns the cancel it passes on, which rejects when a
   # stopped request's body has already failed (`llm-request-stop.test.ts`).
   "@openrouter/ai-sdk-provider@3.1.0": patches/@openrouter__ai-sdk-provider@3.1.0.patch

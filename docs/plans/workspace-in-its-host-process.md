@@ -1,6 +1,6 @@
 # Run the workspace in its host process
 
-Status: open. Planned, not started. This is step 5 of [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), the step that moves the workspace actor into the utility process step 3 built, plus what steps 6 and 7 need from it. That plan owns the direction and the survey; this one owns the build: what crosses the boundary, in what order, what happens to the protections main has grown, and how the move is measured before it becomes the default.
+Status: open. Planned. Only the guard that keeps main's reach into the running workspace from growing is built (stage A, item 4). This is step 5 of [moving the agent turn off the main thread](agent-turn-off-the-main-thread.md), the step that moves the workspace actor into the utility process step 3 built, plus what steps 6 and 7 need from it. That plan owns the direction and the survey; this one owns the build: what crosses the boundary, in what order, what happens to the protections main has grown, and how the move is measured before it becomes the default.
 
 ## Why
 
@@ -111,7 +111,7 @@ No process work and no behavior change. Main reaches the running workspace only 
 1. Main stops opening the workspace's synced stores and chat records: apps, projects and chat reads go through the host interface.
 2. The 14 config-only helpers take their values as arguments.
 3. Synchronous calls in both directions become snapshots or `await`s, per the rule above. Closures become values or subscriptions.
-4. An import guard: `electron-main` imports from the workspace package only pure symbols, types, and the interface clients. Built like the step-4 build guard, so a new import that reaches the running workspace fails the build.
+4. An import guard, built as a ratchet: `apps/studio/src/electron-main/workspace-boundary.test.ts` sorts every value main imports from the workspace package into pure or reaching (`workspace-boundary.json`), fails on a reaching value imported in a file not listed for it, on a new value not yet sorted, and on a listed file that no longer imports it, so the list only shrinks. It also holds the files that use the RPC context's `workspaceConfig` or `workspaceRef`. Stage A is done when both lists name only the in-process side of the interfaces, which stage B replaces with the port.
 
 Most of the work is here, and all of it lands on `main` without a flag. It is also where the move gets cheap to reason about: once the guard passes, the boundary is a list of interfaces rather than 143 call sites.
 

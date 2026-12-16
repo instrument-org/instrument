@@ -43,6 +43,7 @@ function fakeApp(chosen = "") {
   const app = {
     commandLine: { getSwitchValue: () => chosen },
     getPath: () => dir,
+    getVersion: () => "3.2.0",
     isPackaged: true,
     setPath: vi.fn((name: string, value: string) => {
       order.push(`${name}=${value}`);
@@ -89,6 +90,7 @@ describe("startCrashCapture", () => {
     ]);
     expect(crashReporter.start).toHaveBeenCalledWith({ uploadToServer: false });
     expect(stageLines()).toEqual([
+      "version 3.2.0",
       `stage start-crash-reporter: dumps in ${path.join(dir, "Crashpad")}`,
       "crash reporter started",
     ]);
@@ -105,6 +107,7 @@ describe("startCrashCapture", () => {
     noteStage("open-workspace");
 
     expect(stageLines()).toEqual([
+      "version 3.2.0",
       `stage start-crash-reporter: dumps in ${path.join(dir, "chosen")}`,
       "crash reporter failed to start: no handler",
       "stage open-workspace",
@@ -144,7 +147,23 @@ describe("startCrashCapture", () => {
       `crashDumps=${path.join(dir, "Crashpad")}`,
       "start",
     ]);
-    expect(stageLines()[1]).toMatch(`couldn't make ${chosen} (`);
+    expect(stageLines()[2]).toMatch(`couldn't make ${chosen} (`);
+  });
+
+  it("notes an orderly exit of a launch that never opened the app, and none after it did", async () => {
+    const listen = vi.spyOn(process, "on").mockReturnValue(process);
+    const { closeStartupStages, startCrashCapture } =
+      await import("./startup-stages");
+    startCrashCapture(fakeApp().app);
+    const [, onExit] =
+      listen.mock.calls.find(([name]) => name === "exit") ?? [];
+
+    onExit?.(0);
+    expect(stageLines().at(-1)).toBe("exited with code 0");
+
+    closeStartupStages();
+    onExit?.(0);
+    expect(stageLines().at(-1)).toBe("started");
   });
 
   it("starts a new stage log once the last one grows past its limit", async () => {
@@ -156,7 +175,7 @@ describe("startCrashCapture", () => {
     expect(fs.statSync(path.join(dir, "startup-stages.old.log")).size).toBe(
       70_000,
     );
-    expect(stageLines()).toHaveLength(2);
+    expect(stageLines()).toHaveLength(3);
   });
 });
 
@@ -183,5 +202,22 @@ describe("INSTRUMENT_CRASH_AT_STAGE", () => {
     expect(crash).toHaveBeenCalledOnce();
     // The stage is on disk before the crash.
     expect(stageLines().at(-1)).toBe("stage open-workspace");
+  });
+});
+
+describe("pastLaunches", () => {
+  it("has none in a development run, which is stopped partway all the time, unless asked", async () => {
+    const { pastLaunches, startCrashCapture } =
+      await import("./startup-stages");
+    const { app } = fakeApp();
+    Object.assign(app, { isPackaged: false });
+    startCrashCapture(app);
+
+    expect(pastLaunches(app).launches).toEqual([]);
+    vi.stubEnv("INSTRUMENT_RECOVERY_WINDOW", "1");
+    const { context, launches } = pastLaunches(app);
+    expect(launches).toMatchObject([
+      { id: context.launchId, version: "3.2.0" },
+    ]);
   });
 });

@@ -1,11 +1,13 @@
 import { type WindowTab } from "@/client/atoms/window";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { renderWithProviders } from "@/tests/render";
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { type Chat } from "./chats";
 import { GroupRowLines } from "./group-row-lines";
 import { RowSourcesContext } from "./row-half";
-import { newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "./window-href";
 
 // Every query stays pending, and nothing is called.
 vi.mock("@/client/rpc/client", () => {
@@ -71,4 +73,51 @@ describe("a named group's row", () => {
     const [first] = document.querySelectorAll("[data-row-half] > div");
     expect(first?.textContent).toBe(WORDS);
   });
+});
+
+describe("a chat's row", () => {
+  const id = ChatIdSchema.parse("2026-09-16-plan-the-garden");
+  const tab: WindowTab = {
+    group: "group:a",
+    href: chatHref(id),
+    id: "screen-1",
+    kind: "screen",
+  };
+  const chat = (status: Chat["status"]): Chat => ({
+    archived: false,
+    firstAsk: "Plan the garden",
+    holds: { apps: [], files: [], sites: [] },
+    id,
+    lastUserMessageAt: 0,
+    sessionId: StoreId.newSessionId(),
+    starred: false,
+    status,
+    title: "Plan the garden layout",
+    titleByApp: true,
+    unread: false,
+    unreadByUser: false,
+    working: false,
+  });
+
+  it.each([
+    ["failed", true],
+    ["limited", true],
+    ["idle", false],
+  ] as const)(
+    "of a %s chat wears the stopped bubble: %s",
+    (status, stopped) => {
+      renderWithProviders(
+        <RowSourcesContext value={{ chats: [chat(status)], drafts: [] }}>
+          <GroupRowLines
+            chatTitles={new Map()}
+            isOnScreen={false}
+            sides={[{ tabs: [tab], up: tab }]}
+          />
+        </RowSourcesContext>,
+      );
+      expect(document.querySelector("[data-chat-stopped]") !== null).toBe(
+        stopped,
+      );
+    },
+  );
 });

@@ -42,7 +42,7 @@ import { ProjectMenuItems } from "./chat-header";
 import { ChatCopyMenu } from "./chat-copy-menu";
 import { chatMenuGroups } from "./chat-actions";
 import { type RowDensity } from "./chat-list-view";
-import { chatDotOf, ChatMarkDot, isAsking } from "./chat-mark";
+import { chatDotOf, ChatMarkDot, chatStateIcon } from "./chat-mark";
 import { ChatTitleField } from "./chat-title";
 import { useContentDrag } from "./drag/content-drag";
 import {
@@ -272,10 +272,11 @@ export function ChatRow({
           Draft
         </span>
       )}
-      {/* A one-line row has no line for the question, and here no mark. */}
-      {density === "one" && !mark && isAsking(chat) && (
-        <ChatAskIcon className="size-3.5 shrink-0 text-foreground/80" />
-      )}
+      {/* A one-line row has no line for the question or the stop, and here
+        no mark. */}
+      {density === "one" &&
+        !mark &&
+        chatStateIcon(chat, "size-3.5 shrink-0 text-foreground/80")}
     </>
   );
   // When the user last messaged the chat, which the list is ordered by, at

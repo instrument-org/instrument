@@ -1,3 +1,5 @@
+import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
+import { ChatStoppedIcon } from "@/client/components/icons/chat-stopped-icon";
 import { type Chat } from "@/client/components/window/chats";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
@@ -61,6 +63,29 @@ export function chatDotOf(
  */
 export function isAsking(chat: Pick<Chat, "status"> | undefined): boolean {
   return chat?.status === "waiting";
+}
+
+/** Whether a chat's last turn stopped short: it failed, or ran into a limit. */
+export function isStopped(chat: Pick<Chat, "status"> | undefined): boolean {
+  return chat?.status === "failed" || chat?.status === "limited";
+}
+
+/**
+ * The icon that stands in for a chat's plain bubble while its state is the
+ * icon's to say, wherever the chat is drawn: the asking bubble while it waits
+ * on the person, the stopped one once its last turn failed or ran into a
+ * limit.
+ */
+export function chatStateIcon(
+  chat: Pick<Chat, "status"> | undefined,
+  className?: string,
+): ReactNode {
+  if (isAsking(chat)) {
+    return <ChatAskIcon className={className} />;
+  }
+  return isStopped(chat) ? (
+    <ChatStoppedIcon className={className} />
+  ) : undefined;
 }
 
 /**

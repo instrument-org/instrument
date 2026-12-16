@@ -24,7 +24,7 @@ import {
   DraftTabItems,
 } from "./chat-tab-menu";
 import { chatListOptions } from "./chat-list-query";
-import { chatDotOf, ChatMarkIcon, isAsking } from "./chat-mark";
+import { chatDotOf, ChatMarkIcon, chatStateIcon } from "./chat-mark";
 import { type Chat, type Project } from "./chats";
 import { ShellContext } from "./shell-context";
 import { useTasksOf } from "./child-tasks-query";
@@ -273,9 +273,7 @@ export function PaneTabs({
               : chatDotOf(listed)
           }
           icon={
-            isAsking(listed) ? (
-              <ChatAskIcon className="size-3.5 shrink-0" />
-            ) : (
+            chatStateIcon(listed, "size-3.5 shrink-0") ?? (
               <ScreenMark
                 appsBySlug={appsBySlug}
                 chatId={

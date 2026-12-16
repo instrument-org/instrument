@@ -2,7 +2,6 @@ import { pastedAddressInField } from "@/client/lib/pasted-address";
 import { noResultsFor } from "@/client/lib/no-results";
 import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
-import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
@@ -50,7 +49,7 @@ import {
   chatDotOf,
   type ChatDot,
   ChatMarkIcon,
-  isAsking,
+  chatStateIcon,
 } from "@/client/components/window/chat-mark";
 import {
   activityLabel,
@@ -1445,7 +1444,7 @@ export function useCommandMenuRows({
         (chat.archived ? "Archived" : undefined),
       dot: chatDotOf(chat),
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
-      icon: isAsking(chat) ? <ChatAskIcon /> : <ChatCircleIcon />,
+      icon: chatStateIcon(chat) ?? <ChatCircleIcon />,
       id: `chat:${chat.id}`,
       label: chat.title,
       ...(isOpen ? {} : { navigates: true as const }),

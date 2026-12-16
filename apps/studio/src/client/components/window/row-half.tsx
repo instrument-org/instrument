@@ -1,5 +1,4 @@
 import { visitIdOf } from "./tab-history";
-import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { type WindowTab } from "@/client/atoms/window";
 import { PageFavicon } from "@/client/components/favicon";
 import { ShimmerSweep } from "@/client/components/shimmer-sweep";
@@ -26,7 +25,7 @@ import { createContext, type ReactNode, use, useEffect, useState } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
 import { chatListOptions } from "./chat-list-query";
-import { isAsking } from "./chat-mark";
+import { chatStateIcon } from "./chat-mark";
 import { type Chat } from "./chats";
 import { useTasksOf } from "./child-tasks-query";
 import { FadeTitle } from "./fade-title";
@@ -437,8 +436,15 @@ export function TabMark({
       />
     );
   }
-  if (chat !== undefined && isAsking(chats.find((each) => each.id === chat))) {
-    return <ChatAskIcon className="size-3.5 shrink-0" />;
+  const stateIcon =
+    chat === undefined
+      ? undefined
+      : chatStateIcon(
+          chats.find((each) => each.id === chat),
+          "size-3.5 shrink-0",
+        );
+  if (stateIcon) {
+    return stateIcon;
   }
   // Every mark is capped at the slot's 14px, so a larger one (a 16px version
   // badge) never spills into the count beside it.

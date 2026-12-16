@@ -19,6 +19,11 @@
 # once more, and then on the target, before it fails the landing, and is
 # logged as flaky either way.
 # Exits nonzero on the first failing check.
+#
+# instrument-org/internal and instrument-org/skills land through the same
+# agent-hooks land.sh with a land-checks.sh of their own. A change here to
+# what a landing checks or how it treats a failure goes into theirs too, where
+# they run that check.
 set -euo pipefail
 
 mode=${1:-}

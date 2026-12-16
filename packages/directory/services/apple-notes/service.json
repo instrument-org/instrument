@@ -9,7 +9,11 @@
   ],
   "description": "The Mac's own Notes app, with the notes synced to this Mac, iCloud's included. macOS asks once before Instrument controls Notes.",
   "domain": "apple.com",
-  "homeOffMac": "https://www.icloud.com/notes",
+  "offMac": {
+    "home": "https://www.icloud.com/notes",
+    "tagline": "Notes and folders in iCloud.",
+    "description": "Apple Notes on the web, at icloud.com: the notes kept in iCloud. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+  },
   "authMethods": [],
   "interfaces": [
     {

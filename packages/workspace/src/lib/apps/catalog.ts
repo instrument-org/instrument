@@ -424,12 +424,20 @@ const AppCatalogEntryFieldsSchema = z.object({
    */
   homePathOnly: z.boolean().optional(),
   /**
-   * For a Mac-only entry, the web app that reaches the same service off the
-   * Mac (iCloud's page for Apple's own apps), where it stands in for the
-   * Mac app (`catalogEntryOn`). Kept apart from `home` so a build that does
-   * not know it still reads the entry as the Mac app alone.
+   * What differs off the Mac (`catalogEntryOn`): for a Mac-only entry, the
+   * web app that reaches the same service there (iCloud's page for Apple's
+   * own apps), standing in for the Mac app; and the tagline and description
+   * said there, where the listed ones speak of the Mac. Kept apart from the
+   * listed fields so a build that does not know it reads the entry as the
+   * Mac's.
    */
-  homeOffMac: z.string().optional(),
+  offMac: z
+    .object({
+      description: z.string().optional(),
+      home: z.string().optional(),
+      tagline: z.string().optional(),
+    })
+    .optional(),
   /**
    * Where signing in on the web starts, when that is not `home`: signed out,
    * a service's home is often its marketing page, with the sign-in a click
@@ -1134,9 +1142,9 @@ export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
 
 /**
  * Whether an entry is reached only on a Mac: one of Apple's own apps, or one
- * whose every interface is the Mac's own app, a Mac app's scripts, or a
- * program in or driving a Mac app (`bundleId`). Apple's services off the Mac
- * are iCloud's, on the web.
+ * whose every interface needs the Mac: the Mac's own app, a Mac app's
+ * scripts, a program in or driving a Mac app (`bundleId`), or one whose
+ * steps look for its app by the bundle id macOS knows it by.
  */
 function isMacOnly(entry: AppCatalogEntry): boolean {
   return (
@@ -1146,26 +1154,47 @@ function isMacOnly(entry: AppCatalogEntry): boolean {
         (surface) =>
           surface.format === "mac-app" ||
           surface.format === APP_SCRIPTS_FORMAT ||
-          surface.bundleId !== undefined,
+          surface.bundleId !== undefined ||
+          surface.steps?.some(
+            (step) => step.check !== undefined && "app" in step.check,
+          ) === true,
       ))
   );
 }
 
 /**
- * An entry as a platform reaches it. Off the Mac, a Mac-only entry with a
- * web app (`homeOffMac`, else `home`) is that web app alone, as an entry
- * with no interfaces is. Anything else is as listed, without `homeOffMac`.
+ * An entry as a platform reaches it. On the Mac it is as listed. Off the
+ * Mac it says what `offMac` says there, and a Mac-only entry with a web app
+ * (`offMac.home`, else `home`) is that web app alone, as an entry with no
+ * interfaces is.
  */
 function catalogEntryOn(
   entry: AppCatalogEntry,
   platform: NodeJS.Platform,
 ): AppCatalogEntry {
-  const listed = omit(entry, ["homeOffMac"]);
-  const home = entry.homeOffMac ?? entry.home;
-  if (platform === "darwin" || home === undefined || !isMacOnly(entry)) {
-    return entry.homeOffMac === undefined ? entry : listed;
+  const { offMac } = entry;
+  if (offMac === undefined) {
+    return platform === "darwin" ||
+      entry.home === undefined ||
+      !isMacOnly(entry)
+      ? entry
+      : { ...omit(entry, ["ways"]), interfaces: [] };
   }
-  return { ...omit(listed, ["ways"]), home, interfaces: [] };
+  const listed = omit(entry, ["offMac"]);
+  if (platform === "darwin") {
+    return listed;
+  }
+  const said = {
+    ...listed,
+    ...(offMac.tagline !== undefined && { tagline: offMac.tagline }),
+    ...(offMac.description !== undefined && {
+      description: offMac.description,
+    }),
+  };
+  const home = offMac.home ?? entry.home;
+  return home === undefined || !isMacOnly(entry)
+    ? said
+    : { ...omit(said, ["ways"]), home, interfaces: [] };
 }
 
 /**
@@ -1180,7 +1209,7 @@ export function isOfferedOn(
 ): boolean {
   return (
     platform === "darwin" ||
-    (entry.homeOffMac ?? entry.home) !== undefined ||
+    (entry.offMac?.home ?? entry.home) !== undefined ||
     !isMacOnly(entry)
   );
 }

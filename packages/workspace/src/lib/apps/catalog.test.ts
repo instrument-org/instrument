@@ -841,8 +841,12 @@ describe("what the directory offers on each platform", () => {
     ["bear", false],
     // A Mac app's scripts.
     ["things", false],
-    // A server an app serves on this computer, on any platform it runs on.
-    ["logseq", true],
+    // A server its app serves, found by the bundle id macOS knows the app by.
+    ["logseq", false],
+    // A server its app serves, found by the server answering.
+    ["paper", true],
+    // A hosted server beside the server its Mac app serves.
+    ["figma", true],
     ["gmail", true],
   ])("offers %s off the Mac: %s", (slug, offered) => {
     on("win32");
@@ -863,6 +867,29 @@ describe("what the directory offers on each platform", () => {
     expect(catalogEntryAt("https://www.icloud.com/notes")?.slug).toBe(
       "apple-notes",
     );
+  });
+
+  // The directory's text is data, which the no-os-words lint never reads.
+  it("speaks of no Mac as the person's own in an entry offered off it", () => {
+    on("win32");
+    const saysMac = getAppCatalog()
+      .filter((each) => isOfferedOn(each))
+      .filter((each) =>
+        [
+          each.name,
+          each.tagline,
+          each.benefit,
+          each.description,
+          ...(each.examples ?? []),
+          ...each.interfaces.map((surface) => surface.limits),
+        ].some(
+          (text) =>
+            text !== undefined &&
+            /\b(?:[Tt]his|[Yy]our) Mac\b|\bthe Mac['’]s\b|\bmacOS\b/.test(text),
+        ),
+      )
+      .map(({ slug }) => slug);
+    expect(saysMac).toEqual([]);
   });
 
   it("leaves an entry with no way off the Mac out of a search there", () => {

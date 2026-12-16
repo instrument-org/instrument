@@ -30,8 +30,13 @@ const keychain =
 
 // Awaited at the top level, since Electron holds `ready` until it is done:
 // what has to happen before `ready` happens there.
-const { gotTheLock, handleBootFailure, showEarlyWindow } =
-  await import("./before-ready");
+const {
+  gotTheLock,
+  handleBootFailure,
+  lockfile,
+  noteLostLock,
+  showEarlyWindow,
+} = await import("./before-ready");
 
 if (gotTheLock) {
   // The first window comes up as soon as Electron is ready, and the rest of
@@ -91,5 +96,6 @@ if (gotTheLock) {
   // A lock loser has no application state to tear down. Exit synchronously
   // so quit handlers cannot keep it alive long enough to enter primary
   // startup.
+  noteLostLock(lockfile);
   app.exit(0);
 }

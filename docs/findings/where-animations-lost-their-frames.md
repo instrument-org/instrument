@@ -32,6 +32,10 @@ Tabs, tab groups and sides hidden with `visibility` and `opacity` stayed in layo
 
 Related: a split re-rendered both side cards on every frame of a rail slide because it kept the row's width in state; handing them the same props took that from 34 renders to 2 (c799139b8). A split whose share follows a chat side's width still renders per frame.
 
+### Looping animations out of sight
+
+A spinner or shimmer left running in a closed rail costs nothing: the sidebar's spinners, kept mounted while it is away, sit under a container of width 0 with `overflow: hidden` and opacity 0, and Chromium then neither begins nor draws a frame for them. Opacity 0 alone, unclipped, still begins a frame every vsync without drawing one, and `content-visibility: hidden` stops the animations outright. Measured in headless Chromium with six of the app's spinners over 2 s: 121 frames drawn while visible, 0 begun or drawn in the closed-rail shape, 120 begun and 0 drawn at opacity 0 alone. A spinner is a transform on an HTML element with `will-change`, so a visible one draws frames but never repaints (`ui/spinner.tsx`).
+
 ### A heavy mount landing on the motion's frames
 
 When the thing that animates in also mounts expensive content in the same task, the mount takes the frames.

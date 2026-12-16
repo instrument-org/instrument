@@ -15,6 +15,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A draft names another computer's file by its path](a-draft-names-another-computers-file-by-its-path.md): open, low impact, checked 2026-12-11.
 - [A drag area under a screen still takes the press](a-drag-area-under-a-screen-still-takes-the-press.md): fixed for inert content by a rule in `globals.css`, and `drag-audit.mjs` finds any other case.
 - [A driven chord opens the About panel](a-driven-chord-opens-the-about-panel.md): fixed on both paths (drive skill and guest relay d91dd7a74), checked 2026-10-02.
+- [A faked `process.platform` on a Mac cannot stand in for Linux and Windows CI](a-faked-platform-cannot-stand-in-for-linux-and-windows-ci.md): closed as not workable, measured 2026-12-16.
 - [A fetch that succeeds and returns no content](a-fetch-that-succeeds-and-returns-no-content.md): open.
 - [A file the user asks for gets copied somewhere writable](a-fetched-file-gets-copied-somewhere-writable.md): fixed in 0c256870d, measured below;
 - [A file tab's new page loses what the workspace kept by page](a-file-tabs-new-page-loses-what-was-kept-by-page.md): fixed for the records;

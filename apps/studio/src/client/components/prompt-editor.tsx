@@ -155,7 +155,7 @@ const editorAttributes = (placeholder?: string) => (state: EditorState) => ({
   "aria-label": placeholder ?? "Prompt",
   "aria-multiline": "true",
   class:
-    "prompt-editor min-h-12 flex-1 whitespace-pre-wrap break-words text-[14px] leading-6 outline-none",
+    "prompt-editor min-h-12 flex-1 whitespace-pre-wrap short:min-h-6 break-words text-[14px] leading-6 outline-none",
   "data-placeholder": placeholder ?? "",
   ...(placeholder && holdsOnlyTokens(state.doc)
     ? {

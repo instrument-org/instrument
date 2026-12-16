@@ -294,7 +294,7 @@ export function QuestionCard({
   return (
     <ToolCard>
       <div
-        className="@container/question flex flex-col gap-2 px-3 pt-3 pb-2"
+        className="@container/question flex flex-col gap-2 px-3 pt-3 pb-2 short:gap-1 short:pt-2 short:pb-1.5"
         ref={cardRef}
       >
         <div className="flex items-start gap-3 px-1">
@@ -405,7 +405,7 @@ export function QuestionCard({
           />
         ) : null}
 
-        <div className="flex items-center gap-2 border-t border-border px-1 pt-2">
+        <div className="flex items-center gap-2 border-t border-border px-1 pt-2 short:pt-1.5">
           <span className="min-w-0 flex-1 text-xs text-muted-foreground tabular-nums">
             {question?.multiSelect
               ? `${String(pickedCount)} picked`
@@ -1017,7 +1017,7 @@ function rowClassName(isSelected: boolean) {
   // The ring sits inside the row: the list scrolls, and clips anything
   // drawn past its sides.
   return cn(
-    "flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60",
+    "flex w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring/60 short:py-1",
     isSelected
       ? "bg-brand-500/10 text-foreground"
       : "group/choice text-foreground hover:bg-foreground/5 focus-visible:bg-foreground/5",

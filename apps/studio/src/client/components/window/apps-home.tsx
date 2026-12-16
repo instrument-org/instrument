@@ -661,15 +661,15 @@ export function AppsHome({
     >
       {/* A centered column and head with room around it. */}
       <div
-        className="mx-auto w-full max-w-5xl px-10 pt-12 pb-20"
+        className="mx-auto w-full max-w-5xl px-10 pt-12 pb-20 short:pt-5"
         ref={columnRef}
       >
         <header className="max-w-xl">
-          <h1 className="font-serif text-3xl leading-tight font-normal tracking-tight">
+          <h1 className="font-serif text-3xl leading-tight font-normal tracking-tight short:text-2xl">
             {part === undefined ? "Apps" : appsPartLabel(part)}
           </h1>
           {part === undefined && listData !== undefined && own.length === 0 ? (
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground short:mt-1 short:text-[13px]">
               Connect the apps you use, and Instrument can work in them for you.
             </p>
           ) : null}
@@ -677,7 +677,7 @@ export function AppsHome({
 
         {/* Stays at the top as the page scrolls, over the page's own surface. */}
         <div
-          className="sticky top-0 z-10 -mx-3 mt-3 bg-background px-3 pt-4 pb-3"
+          className="sticky top-0 z-10 -mx-3 mt-3 bg-background px-3 pt-4 pb-3 short:mt-1 short:pt-2 short:pb-2"
           ref={headRef}
         >
           <form
@@ -696,7 +696,7 @@ export function AppsHome({
               aria-label="Search apps"
               autoFocus
               ref={searchRef}
-              className="h-11 w-full rounded-xl border-0 bg-card pr-24 pl-11 text-[15px] shadow-xs transition-shadow outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand-500/30 dark:bg-input/30"
+              className="h-11 w-full rounded-xl border-0 bg-card pr-24 pl-11 text-[15px] shadow-xs transition-shadow outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand-500/30 dark:bg-input/30 short:h-9"
               onChange={(event) => {
                 setQuery(event.target.value);
               }}
@@ -729,7 +729,7 @@ export function AppsHome({
           ) : null}
         </div>
 
-        <div className="mt-4 space-y-8">
+        <div className="mt-4 space-y-8 short:mt-2 short:space-y-5">
           {typed === "" ? (
             (partPage ?? firstPage)
           ) : catalogData === undefined ? (
@@ -912,7 +912,7 @@ function AiBand({
     />
   );
   return (
-    <section className="flex items-center gap-3.5 rounded-2xl bg-card px-4 py-3.5 shadow-xs">
+    <section className="flex items-center gap-3.5 rounded-2xl bg-card px-4 py-3.5 shadow-xs short:py-2">
       <span className="flex shrink-0 -space-x-2.5">
         {apps.length === 0
           ? Array.from({ length: 3 }, (_, index) => (
@@ -928,7 +928,7 @@ function AiBand({
             ? []
             : [
                 <span
-                  className="flex size-10 items-center justify-center rounded-xl border bg-card shadow-xs ring-2 ring-card"
+                  className="flex size-10 items-center justify-center rounded-xl border bg-card shadow-xs ring-2 ring-card short:size-8"
                   key={entry.slug}
                 >
                   <SubscriptionMark className="size-6" provider={plan} />
@@ -940,7 +940,7 @@ function AiBand({
         <span className="block text-sm leading-snug font-medium">
           {AI_BAND.title}
         </span>
-        <span className="block text-xs leading-snug text-muted-foreground">
+        <span className="block text-xs leading-snug text-muted-foreground short:hidden">
           {AI_BAND.line}
         </span>
       </span>

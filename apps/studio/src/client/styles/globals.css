@@ -199,6 +199,9 @@ img:not([draggable="true"]) {
 
 @custom-variant dark (&:is(.dark *));
 
+/* The window is short, by its height in layout px (`ZoomRoot`). */
+@custom-variant short (&:where([data-short-window] *));
+
 /* A ring shows for keyboard navigation and in a text field, never for focus
    code moves after a click (`focus-ring.ts`). Redefined here so every
    `focus-visible:` utility, the `group-` and `has-` forms included, follows. */

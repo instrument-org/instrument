@@ -186,8 +186,10 @@ const SEND_THIS: Record<
   text: "Send this text",
 };
 
-// Layout px: the composer's whole box, notes inside it and buttons included.
-const CONVERSATION_COMPOSER_MAX_HEIGHT = 280;
+// The composer's whole box, notes inside it and buttons included: a share of
+// the chat's height (`--conversation-height`), up to a handful of lines.
+const CONVERSATION_COMPOSER_MAX_HEIGHT =
+  "min(280px, max(7.5rem, calc(var(--conversation-height, 40rem) * 0.4)))";
 
 /**
  * A chat's conversation: its transcript and its composer.
@@ -1458,6 +1460,8 @@ export function ChatConversation({
       // it sooner than a box on a page of its own: a handful of lines, then
       // the words scroll.
       autoResizeMaxHeight={CONVERSATION_COMPOSER_MAX_HEIGHT}
+      // Under a question, answered in its card, the box waits as one line.
+      foldsWhenShort={questionDock.docked.length > 0}
       keyboardHome
       className="relative z-10"
       draftFor={staging.draftId}

@@ -256,8 +256,10 @@ interface PromptInputProps {
   autoFocus?: boolean;
   /** Whether the screen showing the box is worked from it, so the keyboard lands in it as the screen comes up (`keyboard-home.ts`). */
   keyboardHome?: boolean;
-  /** Where the box stops growing and the draft starts scrolling. Null leaves the cap to the host's layout. */
-  autoResizeMaxHeight?: null | number;
+  /** Where the box stops growing and the draft starts scrolling, in layout px or a CSS length in them. Null leaves the cap to the host's layout. */
+  autoResizeMaxHeight?: null | number | string;
+  /** Whether the box with nothing to send is only its line in a short window until it has the keyboard (`ComposerFrame`'s `folds`). */
+  foldsWhenShort?: boolean;
   className?: string;
   draftKey: PromptDraftKey;
   /** Whether `attachmentsLead` holds anything, which is enough to send with no words. */
@@ -370,6 +372,7 @@ export const PromptInput = ({
   autoFocus = false,
   keyboardHome = false,
   autoResizeMaxHeight,
+  foldsWhenShort = false,
   className,
   draftFor,
   draftKey,
@@ -1706,6 +1709,7 @@ export const PromptInput = ({
               </AnimatePresence>
             )
           }
+          folds={foldsWhenShort && hasNothing}
           maxHeight={maxHeight}
           overlay={overlay}
           ref={setComposerBounds}

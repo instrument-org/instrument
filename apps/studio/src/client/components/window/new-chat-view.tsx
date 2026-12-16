@@ -101,6 +101,10 @@ import { type PageRow } from "./page-rows";
 import { useComposerAsks } from "./staged-asks";
 import { glintingNewChatTabsAtom, useWindowTabs } from "./window-tabs";
 
+/** Where a new tab's box stops growing: a share of the window's height, in layout px. */
+const NEW_TAB_COMPOSER_MAX_HEIGHT =
+  "min(400px, calc(100vh / var(--app-zoom) * 0.45))";
+
 /**
  * A new chat, written in its tab group: the room a chat would have, with the
  * chat's own composer and nothing made until something is written in it.
@@ -807,14 +811,18 @@ export function NewChatView({
           fills whole. */}
       <div
         className={cn(
-          "flex min-h-0 flex-col items-center px-6",
+          "flex flex-col items-center px-6",
           pageOf
             ? isCentered
-              ? "shrink-0 pt-16 pb-6"
-              : "flex-1 overflow-y-auto scroll-fade-y pt-6 pb-4"
+              ? "min-h-0 shrink-0 pt-16 pb-6"
+              : "min-h-0 flex-1 overflow-y-auto scroll-fade-y pt-6 pb-4"
             : cn(
                 "flex-1 overflow-hidden",
-                isCentered ? "justify-end pb-12" : "justify-center",
+                // The mark and its line keep their height as a long draft
+                // grows the box: the room under the box gives first.
+                isCentered
+                  ? "min-h-fit justify-end pb-12 short:pb-8"
+                  : "min-h-0 justify-center",
               ),
         )}
       >
@@ -1022,6 +1030,11 @@ export function NewChatView({
             ) : undefined
           }
           autoFocus={takesCaret}
+          // A share of the window, so a long draft leaves the line over the
+          // box in view in a short one.
+          autoResizeMaxHeight={
+            isCentered ? NEW_TAB_COMPOSER_MAX_HEIGHT : undefined
+          }
           commands={commands}
           onMenuOpenChange={setBoxMenuOpen}
           opensAddresses={groupTab !== null}

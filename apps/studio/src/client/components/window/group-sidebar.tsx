@@ -1166,11 +1166,34 @@ function ListItem({
  */
 function GroupList({ children }: { children: ReactNode }) {
   const ground = useSharedTooltipGround(useSharedTooltips());
+  const list = useRef<HTMLDivElement>(null);
+  // A window made shorter keeps the group up in sight.
+  useEffect(() => {
+    const element = list.current;
+    if (!element) {
+      return;
+    }
+    let height = element.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const was = height;
+      height = element.clientHeight;
+      if (height < was) {
+        element
+          .querySelector("[data-up]")
+          ?.scrollIntoView({ block: "nearest" });
+      }
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
   return (
     <div
       {...ground}
       className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto scroll-fade-y pr-1 pb-2 pl-2"
       data-group-list=""
+      ref={list}
     >
       {children}
     </div>
@@ -1376,7 +1399,7 @@ export function GroupRow({
   const shown = (
     <div
       className={cn(
-        "group/row relative flex shrink-0 flex-col rounded-lg px-2.5 py-1.5",
+        "group/row relative flex shrink-0 flex-col rounded-lg px-2.5 py-1.5 short:py-1",
         // The keys stand in for the controls at the first line's end.
         chord !== undefined && "[&_[data-row-end]]:hidden",
         isDropInto

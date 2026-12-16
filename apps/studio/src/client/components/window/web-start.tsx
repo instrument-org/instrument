@@ -63,7 +63,7 @@ export function WebStart({
     <div className="h-full min-h-0 overflow-y-auto scroll-fade-y">
       {/* The Apps place's column, so moving between the two places never
           moves the edges the page is read against. */}
-      <div className="mx-auto w-full max-w-5xl space-y-10 px-10 pt-20 pb-14">
+      <div className="mx-auto w-full max-w-5xl space-y-10 px-10 pt-20 pb-14 short:space-y-6 short:px-6 short:pt-6 short:pb-8">
         {apps.length > 0 && (
           <AppsLine apps={apps} onOpenPage={onOpenPage} onVisit={onVisit} />
         )}

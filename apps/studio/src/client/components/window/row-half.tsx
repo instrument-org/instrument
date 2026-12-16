@@ -119,7 +119,7 @@ export function RowLinesView({
       data-row-half=""
     >
       {/* A blank second line leaves the title centered in the same height. */}
-      <div className="flex h-10 min-w-0 flex-1 flex-col justify-center">
+      <div className="flex h-10 min-w-0 flex-1 flex-col justify-center short:in-data-group-list:h-auto short:in-data-group-list:min-h-6">
         <div className="flex h-5 min-w-0 items-center gap-1.5">
           {mark && (
             <span className="flex shrink-0 text-foreground/65">{mark}</span>
@@ -139,7 +139,7 @@ export function RowLinesView({
           </FadeTitle>
         </div>
         {lines.line !== "" && (
-          <div className="flex h-5 min-w-0 items-center text-[12px] leading-5">
+          <div className="flex h-5 min-w-0 items-center text-[12px] leading-5 short:in-data-group-list:hidden">
             {lines.tone === "work" ? (
               // The chat list's working line: `shiny-text` is an inline-block,
               // which a parent's truncate cannot shrink, so it carries its own.

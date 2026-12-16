@@ -231,7 +231,9 @@ export function GroupRowLines({
   );
   return (
     <div
-      className="flex h-10 min-w-0 flex-1 basis-0 flex-col justify-center"
+      // In a short window the sidebar's rows are their first line, so more
+      // groups fit.
+      className="flex h-10 min-w-0 flex-1 basis-0 flex-col justify-center short:in-data-group-list:h-auto short:in-data-group-list:min-h-6"
       data-row-half=""
     >
       <div className="flex h-5 min-w-0 items-center gap-2">
@@ -340,7 +342,13 @@ export function GroupRowLines({
         {end}
       </div>
       {(lines.line !== "" || otherMarks || nameField) && (
-        <div className="flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5">
+        <div
+          className={cn(
+            "flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5",
+            // The field a group is named in stays.
+            !nameField && "short:in-data-group-list:hidden",
+          )}
+        >
           {nameField ??
             (name === undefined || isNamedDraft ? (
               <SecondLine lines={lines} />

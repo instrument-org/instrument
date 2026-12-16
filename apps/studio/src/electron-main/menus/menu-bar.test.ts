@@ -1,9 +1,25 @@
-import { type Menu } from "electron";
-import { describe, expect, it, vi } from "vitest";
+import { type BrowserWindow, type Input, type Menu } from "electron";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("electron", () => ({ Menu: {}, webContents: {} }));
+const native = vi.hoisted(() => ({
+  appMenu: undefined as Menu | undefined,
+  blur: () => {},
+}));
+const commandWindow = vi.hoisted(() => vi.fn());
 
-const { menuBarRowsOf } = await import("./menu-bar");
+vi.mock("electron", () => ({
+  app: {
+    on: (_event: string, listener: () => void) => {
+      native.blur = listener;
+    },
+  },
+  Menu: { getApplicationMenu: () => native.appMenu },
+  webContents: {},
+}));
+vi.mock("@/electron-main/windows/window-command", () => ({ commandWindow }));
+
+const { menuBarRowsOf, noteDrawsMenuBar, pressMenuBarKey } =
+  await import("./menu-bar");
 
 /** A built menu's items as Electron gives them, as far as the rows read. */
 function menu(items: Record<string, unknown>[]): Menu {
@@ -55,5 +71,72 @@ describe("the window's menu as rows for the bar a window draws", () => {
         "Merge All Windows normal gray",
       ]
     `);
+  });
+});
+
+describe("Alt in a window that draws its own menu bar", () => {
+  const window = { webContents: { id: 7 } } as unknown as BrowserWindow;
+  const key = (
+    type: "keyDown" | "keyUp",
+    keyName: string,
+    modifiers: Partial<Input> = {},
+  ) =>
+    pressMenuBarKey(window, 31, {
+      alt: keyName === "Alt" || (modifiers.alt ?? false),
+      control: false,
+      isAutoRepeat: false,
+      key: keyName,
+      meta: false,
+      shift: false,
+      type,
+      ...modifiers,
+    } as Input);
+
+  beforeEach(() => {
+    commandWindow.mockClear();
+    native.appMenu = menu([
+      { label: "&File", commandId: 3 },
+      { label: "Hi&story", commandId: 9 },
+      { label: "&Window", commandId: 12 },
+    ]);
+  });
+
+  it("opens the first menu, or closes the open one, on Alt pressed and let go alone", () => {
+    const stop = noteDrawsMenuBar(7);
+    key("keyDown", "Alt");
+    key("keyUp", "Alt");
+    stop();
+    expect(commandWindow).toHaveBeenCalledExactlyOnceWith(window, {
+      toggle: true,
+      type: "openMenuBar",
+    });
+  });
+
+  it("opens the menu whose access key follows Alt, and the Alt let go after it opens nothing", () => {
+    const stop = noteDrawsMenuBar(7);
+    key("keyDown", "Alt");
+    const taken = key("keyDown", "s", { alt: true });
+    key("keyUp", "Alt");
+    stop();
+    expect(taken).toBe(true);
+    expect(commandWindow).toHaveBeenCalledExactlyOnceWith(window, {
+      menu: 9,
+      type: "openMenuBar",
+    });
+  });
+
+  it("leaves Alt+Shift chords, a window switch, and a window with no bar of its own alone", () => {
+    const stop = noteDrawsMenuBar(7);
+    key("keyDown", "Alt");
+    expect(key("keyDown", "W", { alt: true, shift: true })).toBe(false);
+    key("keyUp", "Alt");
+    key("keyDown", "Alt");
+    native.blur();
+    key("keyUp", "Alt");
+    stop();
+    key("keyDown", "Alt");
+    key("keyUp", "Alt");
+    expect(key("keyDown", "f", { alt: true })).toBe(false);
+    expect(commandWindow).not.toHaveBeenCalled();
   });
 });

@@ -52,6 +52,7 @@ import {
   runGuestCommandMenuChord,
   runGuestChordAheadOfPage,
 } from "../menus/app-window";
+import { pressMenuBarKey } from "../menus/menu-bar";
 import { commandWindow } from "../windows/window-command";
 import { carryAgentPointer } from "./agent-pointer";
 import {
@@ -1236,6 +1237,10 @@ function createBrowserViewManager(): BrowserViewManager {
           ? BrowserWindow.fromWebContents(host)
           : null;
       if (!window || focusGuard.isGuarded(targetId)) {
+        return;
+      }
+      if (pressMenuBarKey(window, guest.id, input)) {
+        event.preventDefault();
         return;
       }
       // A page with the keyboard keeps every key from its window, which

@@ -297,8 +297,12 @@ export type WindowCommand =
   | AppWindowAsk
   /** A menu bar row that runs the command menu's action for what is in front, by its id there. */
   | { id: MenuActionId; type: "menuAction" }
-  /** F10 where the window draws its own menu bar: its first menu, opened from the keyboard. */
-  | { type: "openMenuBar" }
+  /**
+   * F10 or Alt where the window draws its own menu bar: its first menu, or
+   * the one with this command id (Alt and its access key), opened from the
+   * keyboard. `toggle` closes the bar's open menu in place of opening one.
+   */
+  | { menu?: number; toggle?: boolean; type: "openMenuBar" }
   /**
    * A chat a phone started here, or given its tab group with no window open
    * (`group`): into a tab group behind the one up, and say so

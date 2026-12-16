@@ -35,6 +35,7 @@ import {
   webContents as allWebContents,
 } from "electron";
 
+import { pressMenuBarKey } from "./menu-bar";
 import { createOtherWindowViewMenu } from "./other-window";
 import { menuSymbol } from "./symbol";
 import {
@@ -411,7 +412,15 @@ export function bindAppWindowChords(webContents: WebContents) {
   });
   webContents.on("before-input-event", (event, input) => {
     // Setup is drawn over the app, which none of these may reach behind it.
-    if (input.type !== "keyDown" || isSetupUp()) {
+    if (isSetupUp()) {
+      return;
+    }
+    const window = BrowserWindow.fromWebContents(webContents);
+    if (window && pressMenuBarKey(window, webContents.id, input)) {
+      event.preventDefault();
+      return;
+    }
+    if (input.type !== "keyDown") {
       return;
     }
     const pressed = WINDOW_CHORDS.find(({ accelerator }) =>
@@ -432,7 +441,6 @@ export function bindAppWindowChords(webContents: WebContents) {
     if (input.isAutoRepeat && pressed.id === "closeTab") {
       return;
     }
-    const window = BrowserWindow.fromWebContents(webContents);
     if (window) {
       pressed.run(window);
     }

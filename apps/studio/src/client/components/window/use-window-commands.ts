@@ -558,7 +558,15 @@ export function useWindowCommands(
                 runMenuAction(command.id);
               }
             } else if (command.type === "openMenuBar") {
-              getDefaultStore().set(menuBarOpenAtom, MENU_BAR_FIRST);
+              const store = getDefaultStore();
+              store.set(
+                menuBarOpenAtom,
+                command.toggle && store.get(menuBarOpenAtom) !== ""
+                  ? ""
+                  : command.menu === undefined
+                    ? MENU_BAR_FIRST
+                    : String(command.menu),
+              );
             } else if (command.type === "openExtensionPopup") {
               openExtensionPopup(command.extensionId);
             } else if (command.type === "receiveTab") {

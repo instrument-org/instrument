@@ -1,5 +1,13 @@
 import { type MenuBarRow } from "@/shared/menu-bar";
-import { type BrowserWindow, Menu, type MenuItem, webContents } from "electron";
+import { commandWindow } from "@/electron-main/windows/window-command";
+import {
+  app,
+  type BrowserWindow,
+  type Input,
+  Menu,
+  type MenuItem,
+  webContents,
+} from "electron";
 
 import { runMenuItem } from "./run-menu-item";
 
@@ -97,4 +105,61 @@ export function noteDrawsMenuBar(webContentsId: number) {
 
 export function drawsMenuBar(webContentsId: number) {
   return drawing.has(webContentsId);
+}
+
+/** The web contents whose last key down was Alt alone, which opens the bar when it comes back up with no key between. */
+const altDown = new Set<number>();
+/** Whether a window losing focus forgets those yet: Alt+Tab away leaves an Alt down that never comes back up here. */
+let forgetsOnBlur = false;
+
+/**
+ * Alt in a window drawing its own menu bar, as Windows and Linux apps take
+ * it: Alt pressed and let go alone opens the first menu or closes the one
+ * open, and Alt with a menu's access key (F for File) opens that menu. Heard
+ * from the window's own web contents and from a page's, `contentsId`. True
+ * where the key opened a menu, for the caller to keep from the page.
+ */
+export function pressMenuBarKey(
+  window: BrowserWindow,
+  contentsId: number,
+  input: Input,
+) {
+  const alone = !input.control && !input.meta && !input.shift;
+  if (input.key === "Alt") {
+    if (input.type === "keyDown" && alone && !input.isAutoRepeat) {
+      if (!forgetsOnBlur) {
+        forgetsOnBlur = true;
+        app.on("browser-window-blur", () => {
+          altDown.clear();
+        });
+      }
+      altDown.add(contentsId);
+    } else if (input.type === "keyUp" && altDown.delete(contentsId)) {
+      if (drawsMenuBar(window.webContents.id)) {
+        commandWindow(window, { toggle: true, type: "openMenuBar" });
+      }
+    }
+    return false;
+  }
+  if (input.type !== "keyDown") {
+    return false;
+  }
+  altDown.delete(contentsId);
+  if (!input.alt || !alone || !drawsMenuBar(window.webContents.id)) {
+    return false;
+  }
+  const key = input.key.toLowerCase();
+  const menu = Menu.getApplicationMenu()?.items.find(
+    (item) => item.visible && accessKeyOf(item.label) === key,
+  );
+  if (!menu) {
+    return false;
+  }
+  commandWindow(window, { menu: menu.commandId, type: "openMenuBar" });
+  return true;
+}
+
+/** A menu label's access key, the letter after its `&`, lowercased. */
+function accessKeyOf(label: string) {
+  return /&(.)/.exec(label)?.[1]?.toLowerCase();
 }

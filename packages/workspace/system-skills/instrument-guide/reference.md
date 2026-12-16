@@ -119,7 +119,7 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 
 ## Menu bar
 
-On a Mac these are the menu bar’s menus, the first named for Instrument; on Windows and Linux the same menus are across the top of the window, opened by a click or F10, with Settings and Quit at the end of File and updates and About at the end of Help.
+On a Mac these are the menu bar’s menus, the first named for Instrument; on Windows and Linux the same menus are across the top of the window, opened by a click, F10 or Alt (Alt+F for File), with Settings and Quit at the end of File and updates and About at the end of Help.
 
 - **Instrument**: Check for Updates…, Settings…
 - **File**: New Tab Group, New Tab, New Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…

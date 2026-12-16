@@ -204,11 +204,10 @@ export function GroupRowLines({
     const isSeen = isOnScreen && sides.some((side) => side.up.id === tab.id);
     return dot === "unread" && isSeen ? undefined : dot;
   };
-  const markOf = (
-    tab: WindowTab,
-    isWorkShown = tab.id !== lead.id || !isLeadWorkOnLine,
-  ) => {
+  const markOf = (tab: WindowTab, isWorkOnMark?: boolean) => {
     const chat = chatOfTab(tab);
+    const isWorkShown =
+      isWorkOnMark ?? (tab.id !== lead.id || !isLeadWorkOnLine);
     return (
       <ChatMarkIcon
         dot={chat === undefined ? undefined : dotOf(chat, tab, isWorkShown)}

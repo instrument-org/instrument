@@ -4,6 +4,7 @@ import {
 } from "@/electron-main/browser-view/guide-window";
 import { noteChatOnScreen } from "@/electron-main/lib/agent-completion-notifications";
 import { noteDrawn as noteLoadDrawn } from "@/electron-main/lib/load-note";
+import { noteSlowFrames as logSlowFrames } from "@/electron-main/lib/slow-frames";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -48,6 +49,7 @@ import {
   setKeptState,
 } from "@/electron-main/stores/workspace/kept-state";
 import { RECENT_CHATS_KEY } from "@/shared/kept-state";
+import { SlowFramesSchema } from "@/shared/slow-frames";
 import {
   ChatIdSchema,
   distinct,
@@ -318,6 +320,11 @@ const noteDrawn = base
     noteLoadDrawn(context.webContentsId, input);
   });
 
+/** The calling window's slow frames over one stretch, for the log. */
+const noteSlowFrames = base.input(SlowFramesSchema).handler(({ input }) => {
+  logSlowFrames(input);
+});
+
 /** This window's answer to a `listChat` command: the chat is in a tab group. */
 const phoneChatListed = base
   .input(z.object({ chat: ChatIdSchema }))
@@ -513,6 +520,7 @@ export const window = {
   noteCommandsAnswered,
   noteDrawn,
   noteMenuActions,
+  noteSlowFrames,
   noteTabCarry,
   openLink,
   placeGroupTabCarry,

@@ -35,6 +35,7 @@ import {
   dropRepeatingReplies,
   dropRetriedFailedMessages,
   dropTrailingFailedMessages,
+  dropUnfinishedReasoning,
 } from "./drop-trailing-failed-messages";
 import { effectiveContextLength } from "./effective-context-length";
 import { filterUnsupportedMedia } from "./filter-unsupported-media";
@@ -699,15 +700,17 @@ export async function prepareModelMessages({
   const contextMessages = baselineResult.value;
   const ownIds = new Set(history.own.map((message) => message.id));
 
-  const orderedMessages = dropTrailingFailedMessages(
-    dropRetriedFailedMessages(
-      dropRepeatingReplies([
-        // ulid sorts oldest to newest
-        ...alphabetical(contextMessages, (message) => message.id),
-        ...withSwitchesOnUserTurns(
-          alphabetical(nonContextMessages, (message) => message.id),
-        ),
-      ]),
+  const orderedMessages = dropUnfinishedReasoning(
+    dropTrailingFailedMessages(
+      dropRetriedFailedMessages(
+        dropRepeatingReplies([
+          // ulid sorts oldest to newest
+          ...alphabetical(contextMessages, (message) => message.id),
+          ...withSwitchesOnUserTurns(
+            alphabetical(nonContextMessages, (message) => message.id),
+          ),
+        ]),
+      ),
     ),
   );
 

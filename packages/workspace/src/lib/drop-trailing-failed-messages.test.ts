@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { type SessionMessage } from "../schemas/session/message";
+import { SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
+import { TOOLS_FOR_MODEL_OUTPUT } from "../tools/all";
 import {
   dropRepeatingReplies,
   dropRetriedFailedMessages,
   dropTrailingFailedMessages,
+  dropUnfinishedReasoning,
 } from "./drop-trailing-failed-messages";
 
 const mockDate = new Date("2026-08-12T00:00:00.000Z");
@@ -277,5 +279,92 @@ describe("a reply the app closed on", () => {
       ],
     };
     expect(dropTrailingFailedMessages([message])).toEqual([message]);
+  });
+});
+
+describe("dropUnfinishedReasoning", () => {
+  type Part = SessionMessage.AssistantWithParts["parts"][number];
+
+  function reply(
+    message: SessionMessage.AssistantWithParts,
+    kinds: ("reasoning" | "text" | "empty text" | "tool")[],
+  ): SessionMessage.AssistantWithParts {
+    const metadata = () => ({
+      createdAt: mockDate,
+      id: StoreId.newPartId(),
+      messageId: message.id,
+      sessionId,
+    });
+    const parts = kinds.map((kind, index): Part => {
+      if (kind === "reasoning") {
+        return {
+          metadata: metadata(),
+          providerMetadata: {
+            openai: {
+              itemId: `rs_${index}`,
+              reasoningEncryptedContent: `encrypted-${index}`,
+            },
+          },
+          state: "done",
+          text: "",
+          type: "reasoning",
+        };
+      }
+      if (kind === "tool") {
+        return {
+          input: { command: "ls" },
+          metadata: metadata(),
+          output: "done",
+          state: "output-available",
+          toolCallId: `call_${index}`,
+          type: "tool-bash",
+        } as unknown as Part;
+      }
+      return {
+        metadata: metadata(),
+        state: "done",
+        text: kind === "text" ? "Checking" : " ",
+        type: "text",
+      };
+    });
+    return { ...message, parts };
+  }
+
+  const kinds = (message: SessionMessage.WithParts | undefined) =>
+    message?.parts.map((part) => part.type);
+
+  it("leaves out a failed reply's reasoning that nothing came of", async () => {
+    const ask = createUserMessage("Look into it");
+    const failed = reply(
+      createAssistantMessage({ error: apiCallError, text: "" }),
+      ["reasoning", "reasoning", "empty text", "reasoning"],
+    );
+    const answer = createUserMessage("Still there?");
+
+    const messages = dropUnfinishedReasoning([ask, failed, answer]);
+    expect(kinds(messages[1])).toEqual(["text"]);
+    expect(
+      JSON.stringify(
+        await SessionMessage.toModelMessages(messages, TOOLS_FOR_MODEL_OUTPUT),
+      ),
+    ).not.toContain("encrypted-");
+  });
+
+  it("keeps reasoning a tool call or text followed", () => {
+    const failed = reply(
+      createAssistantMessage({ error: apiCallError, text: "" }),
+      ["reasoning", "tool", "reasoning", "text", "reasoning"],
+    );
+    expect(kinds(dropUnfinishedReasoning([failed])[0])).toEqual([
+      "reasoning",
+      "tool-bash",
+      "reasoning",
+      "text",
+    ]);
+  });
+
+  it("leaves a finished reply as it is", () => {
+    const finished = reply(createAssistantMessage({ text: "" }), ["reasoning"]);
+    expect(dropUnfinishedReasoning([finished])[0]).toBe(finished);
   });
 });

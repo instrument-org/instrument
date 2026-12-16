@@ -137,15 +137,23 @@ function splitLines(content: string): { lines: string[]; starts: number[] } {
   return { lines, starts };
 }
 
-/** The span of `count` lines from line `first`, without the last one's newline. */
+/**
+ * The span of `count` lines from line `first`, with the newline after the
+ * last when `throughNewline` and there is one. A matcher that drops the
+ * empty line after a search's final newline passes it, so the newline that
+ * ends the search replaces the one that ends its match rather than adding
+ * a second.
+ */
 function linesSpan(
   { lines, starts }: { lines: string[]; starts: number[] },
   first: number,
   count: number,
+  throughNewline = false,
 ): Span {
   const last = first + count - 1;
+  const end = (starts[last] ?? 0) + (lines[last]?.length ?? 0);
   return {
-    end: (starts[last] ?? 0) + (lines[last]?.length ?? 0),
+    end: throughNewline && last < lines.length - 1 ? end + 1 : end,
     start: starts[first] ?? 0,
   };
 }
@@ -228,7 +236,7 @@ const LineTrimmedReplacer: Replacer = function* (content, find) {
     }
 
     if (matches) {
-      yield linesSpan(split, i, searchLines.length);
+      yield linesSpan(split, i, searchLines.length, find.endsWith("\n"));
     }
   }
 };
@@ -322,7 +330,7 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
     }
 
     if (similarity >= SINGLE_CANDIDATE_SIMILARITY_THRESHOLD) {
-      yield linesSpan(split, startLine, actualBlockSize);
+      yield linesSpan(split, startLine, actualBlockSize, find.endsWith("\n"));
     }
     return;
   }
@@ -364,7 +372,12 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
   // Threshold judgment
   if (maxSimilarity >= MULTIPLE_CANDIDATES_SIMILARITY_THRESHOLD && bestMatch) {
     const { endLine, startLine } = bestMatch;
-    yield linesSpan(split, startLine, endLine - startLine + 1);
+    yield linesSpan(
+      split,
+      startLine,
+      endLine - startLine + 1,
+      find.endsWith("\n"),
+    );
   }
 };
 
@@ -613,7 +626,7 @@ const ContextAwareReplacer: Replacer = function* (content, find) {
             totalNonEmptyLines === 0 ||
             matchingLines / totalNonEmptyLines >= 0.5
           ) {
-            yield linesSpan(split, i, blockLines.length);
+            yield linesSpan(split, i, blockLines.length, find.endsWith("\n"));
             break; // Only match the first occurrence
           }
         }

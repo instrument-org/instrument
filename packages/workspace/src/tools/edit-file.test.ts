@@ -358,6 +358,38 @@ describe("EditFile", () => {
     await expect(readBack("calls.ts")).resolves.toBe("c();\nc();\n");
   });
 
+  // These matchers drop the empty line after oldString's final newline, so
+  // their match ended before the newline that newString then wrote again.
+  it.each([
+    {
+      content: "a  \nb\nc\n",
+      expected: "x\nb\nc\n",
+      name: "trimmed lines",
+      newString: "x\nb\n",
+      oldString: "a\nb\n",
+    },
+    {
+      content: "function keep() {\n  doWork(1);\n}\nnext();\n",
+      expected: "function keep() {\n  done();\n}\nnext();\n",
+      name: "block anchors",
+      newString: "function keep() {\n  done();\n}\n",
+      oldString: "function keep() {\n  doWork(2);\n}\n",
+    },
+  ])(
+    "replaces the newline that ends a match by $name",
+    async ({ content, expected, newString, oldString }) => {
+      setupMockFs({ "lines.ts": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({ filePath: "./lines.ts", newString, oldString }),
+      );
+
+      expect(result.isOk()).toBe(true);
+      await expect(readBack("lines.ts")).resolves.toBe(expected);
+    },
+  );
+
   // An oldString found in more than one place is ambiguous however loosely
   // the later matchers would read it: one of them finding a single place
   // among those picks one the model never chose.

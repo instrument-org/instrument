@@ -106,7 +106,7 @@ function aiOrder(slug: string) {
 /** The words of the band shown while no AI plan is connected. */
 const AI_BAND = {
   button: "Set up",
-  line: `Access all your chats and use your existing plan to power ${APP_NAME}.`,
+  line: `Access all your chats and use your own paid AI subscription to power ${APP_NAME}.`,
   title: "Use ChatGPT, Claude or Grok in Instrument",
 };
 

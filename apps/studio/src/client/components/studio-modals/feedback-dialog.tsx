@@ -656,8 +656,7 @@ export function FeedbackDialogContent({
             {/* Only the title shares a line with the corner buttons; the description runs under them. */}
             <DialogTitle className="pr-14">Send feedback</DialogTitle>
             <DialogDescription>
-              Only the {APP_NAME} team will see what you send, and you can look
-              it over first.
+              Only the {APP_NAME} team will see what you send.
             </DialogDescription>
           </div>
           {draft.offered && (

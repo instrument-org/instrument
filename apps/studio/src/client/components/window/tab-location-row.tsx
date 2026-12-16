@@ -919,8 +919,9 @@ function WordsMark({
 /**
  * Whether where you are is set in words rather than in a field: Files, a
  * file and the app's own pages. A web page and the web's start are an
- * address, a new tab and a new chat are nowhere yet, and a chat, a task, a
- * debug page and a page that doesn't exist keep the field.
+ * address, and Extensions is the browser's own page, in its field as Chrome
+ * shows its own; a new tab and a new chat are nowhere yet, and a chat, a task,
+ * a debug page and a page that doesn't exist keep the field.
  */
 function readsInWords(location: TabLocation) {
   switch (location.kind) {
@@ -931,7 +932,7 @@ function readsInWords(location: TabLocation) {
       return true;
     }
     case "builtin": {
-      return location.screen !== "browser";
+      return location.screen !== "browser" && location.screen !== "extensions";
     }
     case "chat":
     case "chats":

@@ -162,3 +162,20 @@ it("stars an app page but not the Bookmarks page, which can't keep itself", asyn
   expect(await stars("settings")).toBe(1);
   expect(await stars("bookmarks")).toBe(0);
 });
+
+it("keeps Extensions in a field with its star at the end, as a browser's own page, where Settings is set in words", async () => {
+  const starInField = async (screen: "extensions" | "settings") => {
+    const { container, unmount } = await renderInBrowser(
+      <TabLocationRow
+        address={`/${screen}`}
+        location={{ kind: "builtin", screen }}
+      />,
+    );
+    const field = container.querySelector("[data-tab-location] .group\\/field");
+    const isIn = field?.querySelector("[data-bookmark-star]") != null;
+    await unmount();
+    return isIn;
+  };
+  expect(await starInField("extensions")).toBe(true);
+  expect(await starInField("settings")).toBe(false);
+});

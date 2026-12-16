@@ -20,6 +20,8 @@ Provider configs (which carry the API keys) originate in Studio's main-process s
 
 Before changing the Claude account provider ([`providers/claude-account/`](../../packages/ai-gateway/src/lib/providers/claude-account)), whether resume, records, transcripts or CLI errors, read how the `opencode` and `t3code` references (`agent-reference get <name>`) handle the same problem, and describe what you take by mechanism only.
 
+A bump of `@anthropic-ai/claude-agent-sdk` moves the Claude Code release the app downloads, so it runs the provider's live suites first: `CLAUDE_ACCOUNT_LIVE=1 pnpm --filter @instrument-org/ai-gateway exec vitest run src/lib/providers/claude-account`, on a computer signed in to Claude Code. Among them, `model-list-requests.live.test.ts` fails when listing the account's models, which the app does every hour, sends a model request on the person's plan.
+
 ## The library
 
 The package has five entry points (`package.json` `exports`): the root [`index.ts`](../../packages/ai-gateway/src/index.ts), `./client` (a handful of schema types for the renderer), `./context-windows` (the windows providers reported while serving a model, which the context budget reads ahead of the catalog's), `./model-cache`, and `./schemas` — the Zod schemas without the provider stack, because importing the root pulls in every AI SDK provider at around a second of module evaluation that a test runner pays per file. Grouped by job:

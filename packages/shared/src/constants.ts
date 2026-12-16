@@ -185,7 +185,12 @@ export const MAC_UPDATE_FEED_URL = `${RELEASES_BUCKET_URL}/mac`;
  * The release fails while this is empty, and a build made without it installs
  * a Linux update whose feed nobody signed.
  */
-export const UPDATE_FEED_PUBLIC_KEYS: readonly string[] = [];
+export const UPDATE_FEED_PUBLIC_KEYS: readonly string[] = [
+  // Signs the feeds.
+  "MCowBQYDK2VwAyEAUHCdnM53/yG+7EharHIhoSlKV9eKNZGAP8ETv2FMlrA=",
+  // The spare, whose private half is only in the password manager.
+  "MCowBQYDK2VwAyEAUXbxN1hBptRyr2kWg+1psn/CDUahYTmqyDkFsprh2nA=",
+];
 /**
  * The release bucket's folder of What's new pictures and videos, on both
  * domains: release notes name the earlier one, which every build reads.

@@ -471,6 +471,32 @@ export function noteFrameSession(
   }
 }
 
+/**
+ * Switches on the network events of a frame the guest's debugger just
+ * attached in a process of its own. A frame is attached running (the agent's
+ * CDP bridge never pauses one at its start), and its document's
+ * `Network.loadingFinished` comes on the frame's own session alone, often
+ * before the agent has heard of the frame and switched them on itself; main
+ * hears the attach first, so the finish is not over before anyone listens.
+ */
+export function enableFrameNetwork(
+  wc: WebContents,
+  method: string,
+  params: unknown,
+): void {
+  if (method !== "Target.attachedToTarget") {
+    return;
+  }
+  // Cast: debugger events arrive untyped.
+  const { sessionId, targetInfo } =
+    params as Protocol.Target.AttachedToTargetEvent;
+  if (targetInfo.type === "iframe") {
+    void wc.debugger
+      .sendCommand("Network.enable", {}, sessionId)
+      .catch(() => undefined);
+  }
+}
+
 /** Runs a script in the typing world; undefined when the page fails or does not answer in time. */
 async function inTypingWorld(
   wc: WebContents,

@@ -32,7 +32,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Admin asks added values that older builds drop](admin-asks-added-values-older-builds-drop.md): open, checked 2026-11-28.
 - [Agent-browser `download` never restores the browser's download behavior](agent-browser-download-behavior-not-reset.md): moot here.
 - [Agent-browser's network-idle wait reported success when it timed out](agent-browser-network-idle-reports-done-on-timeout.md): fixed upstream.
-- [Agent-browser's `--observe` waits out a cross-site frame in the app's tabs](agent-browser-observe-waits-on-cross-site-frames.md): open, found 2026-12-16 against agent-browser 0.45.1, the release that added `--observe`.
+- [Agent-browser's `--observe` waits out a cross-site frame in the app's tabs](agent-browser-observe-waits-on-cross-site-frames.md): fixed in the CDP bridge, found 2026-12-16 against agent-browser 0.45.1, the release that added `--observe`.
 - [Orphaned agent-browser daemons](agent-browser-orphaned-daemons.md): partly fixed.
 - [Agent-browser snapshot refs die on the daemon idle timeout](agent-browser-ref-map-idle-ttl.md): fixed in 20647086c by raising the daemon idle timeout to five minutes;
 - [Agent-browser's `type` presses Enter for every line break](agent-browser-type-presses-enter-for-line-breaks.md): worked around in the wrapper (`agent-browser-typed-text.ts`), which types text with a line break inside it as one insertion;

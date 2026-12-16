@@ -142,7 +142,7 @@ import {
   restoreWithSessionStorage,
   TAB_SESSION_STORAGE_FILE,
 } from "./tab-session-storage";
-import { noteFrameSession } from "./keyboard-without-focus";
+import { noteFrameSession, enableFrameNetwork } from "./keyboard-without-focus";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
 import { log } from "./log";
@@ -786,6 +786,7 @@ function createBrowserViewManager(): BrowserViewManager {
         }
         const frameSession = sessionId || undefined;
         noteFrameSession(current, method, params);
+        enableFrameNetwork(wc, method, params);
         if (takesRefusedPicker(current, method, params)) {
           return;
         }

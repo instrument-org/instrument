@@ -1193,6 +1193,41 @@ describe("openTargetSession with a frame in a process of its own", () => {
     expect(owns(FRAME)).toBe(false);
   });
 
+  // Chromium starts a frame's navigation on the session of the frame it is
+  // in and finishes it on the frame's own, and agent-browser counts requests
+  // per session, so without the finish where it started `--observe` and
+  // `wait --load networkidle` wait out their budgets.
+  it("finishes a frame's document load on the session that started it too", async () => {
+    const { attaches, command, emit, toAgent } = connect();
+    await command("Network.enable");
+    const started = (requestId: string, type: string, on?: string) =>
+      emit("Network.requestWillBeSent", { requestId, type }, on);
+    const finishes = () =>
+      toAgent("Network.loadingFinished").map(
+        (frame) =>
+          `${(frame as unknown as { params: { requestId: string } }).params.requestId}@${frame.sessionId}`,
+      );
+
+    started("widget-doc", "Document");
+    started("widget-xhr", "XHR");
+    attaches("iframe", "https://booking.example/widget");
+    emit("Network.loadingFinished", { requestId: "widget-doc" }, FRAME);
+    emit("Network.loadingFinished", { requestId: "widget-xhr" }, FRAME);
+    started("pay-doc", "Document", FRAME);
+    attaches("iframe", "https://pay.example/", "inner-session", FRAME);
+    emit("Network.loadingFinished", { requestId: "pay-doc" }, "inner-session");
+    emit("Network.loadingFinished", { requestId: "widget-doc" }, FRAME);
+
+    expect(finishes()).toEqual([
+      `widget-doc@${FRAME}`,
+      "widget-doc@page-session",
+      `widget-xhr@${FRAME}`,
+      "pay-doc@inner-session",
+      `pay-doc@${FRAME}`,
+      `widget-doc@${FRAME}`,
+    ]);
+  });
+
   it("forgets a frame that detaches, and every frame inside it", async () => {
     const { attaches, command, emit, owns, toAgent } = connect();
     await command("Page.enable");

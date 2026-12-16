@@ -113,6 +113,82 @@ export function createMainFrameLoadGate() {
   };
 }
 
+/** The most document requests kept open per session; a page that never finishes its frames' loads cannot grow it past this. */
+const OPEN_DOCUMENTS_CAP = 64;
+
+/**
+ * Hands a frame's document load back to the session that started it.
+ *
+ * A navigation of a frame that runs in a process of its own starts on the
+ * session of the frame it is in (the page's, or an outer frame's), which
+ * reports `Network.requestWillBeSent` and `Network.responseReceived`, and
+ * finishes on the frame's own session once its document commits there, which
+ * alone reports `Network.loadingFinished`. agent-browser counts requests per
+ * session (`--observe`'s network settle, `wait --load networkidle`), so the
+ * request stays in flight for it until the wait gives up. `observe` sees every
+ * event and says when a frame's finish closes a document request its outer
+ * session still has open, so the finish goes out on that session too.
+ */
+function createDocumentHandoff() {
+  const open = new Map<string, Set<string>>();
+  const PAGE = "";
+  return {
+    /** Drops what a detached frame's session had open. */
+    forget(frameSession: string): void {
+      open.delete(frameSession);
+    },
+    /**
+     * Notes an event on `session` (undefined for the page's own) and, for a
+     * frame's finish of a document request its outer session (`parent`,
+     * undefined for the page) started, returns that session.
+     */
+    observe(
+      method: string,
+      params: unknown,
+      session: string | undefined,
+      parent: string | undefined,
+    ): undefined | { parent: string | undefined } {
+      // CDP's JSON, typed by the protocol rather than checked.
+      const { requestId, type } = (params ?? {}) as {
+        requestId?: unknown;
+        type?: unknown;
+      };
+      if (typeof requestId !== "string") {
+        return undefined;
+      }
+      const key = session ?? PAGE;
+      if (method === "Network.requestWillBeSent") {
+        if (type !== "Document") {
+          return undefined;
+        }
+        const ids = open.get(key) ?? new Set<string>();
+        open.set(key, ids);
+        ids.add(requestId);
+        if (ids.size > OPEN_DOCUMENTS_CAP) {
+          const [oldest] = ids;
+          if (oldest !== undefined) {
+            ids.delete(oldest);
+          }
+        }
+        return undefined;
+      }
+      if (
+        method !== "Network.loadingFinished" &&
+        method !== "Network.loadingFailed"
+      ) {
+        return undefined;
+      }
+      open.get(key)?.delete(requestId);
+      if (session === undefined) {
+        return undefined;
+      }
+      return open.get(parent ?? PAGE)?.delete(requestId) === true
+        ? { parent }
+        : undefined;
+    },
+  };
+}
+
 export function hasLoaderId(result: unknown): boolean {
   return (
     typeof result === "object" &&
@@ -617,6 +693,7 @@ export function openTargetSession({
   // each is attached under. A frame is closed to the agent whenever its page
   // is, and whenever it shows a file the agent could not read itself.
   const frames = new Map<string, Frame>();
+  const documentHandoff = createDocumentHandoff();
   const frameIsClosed = (frame: Frame) =>
     fileGate.isClosed() || fileGate.hides(frame.url);
 
@@ -627,6 +704,7 @@ export function openTargetSession({
       return;
     }
     frames.delete(frameSession);
+    documentHandoff.forget(frameSession);
     for (const [inner, { parent }] of frames) {
       if (parent === frameSession) {
         dropFrame(inner);
@@ -733,10 +811,27 @@ export function openTargetSession({
   };
 
   const onEvent = (method: string, params: unknown, frameSession?: string) => {
-    if (frameSession !== undefined) {
-      onFrameEvent(method, params, frameSession);
+    const handedOff = documentHandoff.observe(
+      method,
+      params,
+      frameSession,
+      frameSession === undefined ? undefined : frames.get(frameSession)?.parent,
+    );
+    if (frameSession === undefined) {
+      onPageEvent(method, params);
       return;
     }
+    onFrameEvent(method, params, frameSession);
+    if (handedOff) {
+      if (handedOff.parent === undefined) {
+        onPageEvent(method, params);
+      } else {
+        onFrameEvent(method, params, handedOff.parent);
+      }
+    }
+  };
+
+  const onPageEvent = (method: string, params: unknown) => {
     if (
       method === "Target.attachedToTarget" ||
       method === "Target.detachedFromTarget"

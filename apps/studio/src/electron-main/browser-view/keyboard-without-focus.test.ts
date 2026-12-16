@@ -1,9 +1,12 @@
 import type { Protocol } from "devtools-protocol";
 
-import { afterEach, describe, expect, it } from "vitest";
+import type { WebContents } from "electron";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   electronKeyEvents,
+  enableFrameNetwork,
   inPageEditingCommand,
   lastKeyEvent,
 } from "./keyboard-without-focus";
@@ -212,5 +215,31 @@ describe("lastKeyEvent", () => {
     [{ key: "Enter", text: "\r", type: "rawKeyDown" as const }, "keydown"],
   ])("waits on the last event %# produces", (params, last) => {
     expect(lastKeyEvent(params)).toBe(last);
+  });
+});
+
+describe("enableFrameNetwork", () => {
+  it("switches on network events on a frame as it attaches, and on nothing else", () => {
+    const sendCommand = vi.fn(
+      (_method: string, _params: unknown, _session?: string) =>
+        Promise.resolve({}),
+    );
+    const wc = { debugger: { sendCommand } } as unknown as WebContents;
+    const attached = (sessionId: string, type: string) =>
+      enableFrameNetwork(wc, "Target.attachedToTarget", {
+        sessionId,
+        targetInfo: { targetId: `${sessionId}-target`, type },
+        waitingForDebugger: false,
+      });
+
+    attached("frame-session", "iframe");
+    attached("worker-session", "worker");
+    enableFrameNetwork(wc, "Target.detachedFromTarget", {
+      sessionId: "frame-session",
+    });
+
+    expect(sendCommand.mock.calls).toEqual([
+      ["Network.enable", {}, "frame-session"],
+    ]);
   });
 });

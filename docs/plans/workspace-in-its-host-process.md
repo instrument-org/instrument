@@ -171,6 +171,7 @@ Tooling to build alongside stage B: the host's watchdog and stall monitor, host 
 
 - Whether the protocol plan's first step (its envelope and sync positions, served from main) lands before stage B. Stage B only moves the transport under the existing oRPC router, so it does not depend on it; doing the protocol first would let stage C's reconnect use positions instead of `live.*` snapshots.
 - Whether CDP screencast frames cost enough across the port to move the CDP WebSocket into main.
+- Whether file watchers get a worker of their own in each process. On macOS `FSWatcher.close()` waits for the system's file events service, so a close while files are changing fast holds the thread that calls it: 30 closes under churn held it 36 seconds in a probe, the worst 6.4 seconds, and the same closes from a worker held it 5 ms at most. The move takes the watchers of memory, skills, project folders, record arrivals and the workspace's synced stores into the host, where a slow close holds every chat in it. Main keeps those of drafts and its own synced stores (bookmarks, guides, onboarding), where one still holds the windows. So the move changes who a slow close holds and does not remove it.
 - Whether the host's heap gets its own `--max-old-space-size`, so a runaway is killed at a number rather than at the system's limit.
 
 ## Related

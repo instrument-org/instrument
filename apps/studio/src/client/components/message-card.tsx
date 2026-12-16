@@ -60,6 +60,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { atom, useAtom } from "jotai";
 
 import {
   useEditMessageCard,
@@ -349,8 +350,8 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * Words to send to someone, drawn as the thing they are rather than as prose: what it is and who it is for, the subject and body in the
  * reply's own type, and the ways out. The subject and body each copy from the
  * control that shows while they are hovered, an address copies when clicked,
- * and Copy takes the whole. The ways out show once the reply has finished
- * arriving, so nothing half-written is copied or sent.
+ * and Copy takes the whole. The ways out show once the card's fence closes,
+ * so nothing half-written is copied or sent, and stay put from then on.
  *
  * An email opens filled in, in the mail app or in Gmail in the browser, each
  * named with its icon, and on macOS anything shares to Messages or wherever
@@ -381,8 +382,6 @@ export function MessageCard({
   message: MessageDraft;
 }) {
   const [showsChanges, setShowsChanges] = useState(false);
-  // What the form shows while the card is being edited, or nothing.
-  const [draft, setDraft] = useState<MessageWords>();
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const { chatId } = useContext(MarkdownChatContext);
@@ -401,6 +400,7 @@ export function MessageCard({
       ? { fence, partId: part.metadata.id }
       : undefined;
   const key = card && messageCardKey(card);
+  const [draft, setDraft] = useCardDraft(key);
   // Once Send is pressed, the card shows what it sent.
   const lastSend = card && !isPrompt ? sends?.lastSend(card) : undefined;
   const promptSent =
@@ -942,6 +942,31 @@ function FormField({
 }
 
 /**
+ * The words in each card's open edit form, by card key. Kept outside the card
+ * because a reply that finishes arriving is drawn again as one document, which
+ * mounts its cards afresh, and an edit begun once a card's fence closed would
+ * otherwise close with the rest of the reply still streaming in.
+ */
+const cardDraftsAtom = atom<Readonly<Record<string, MessageWords>>>({});
+
+/** What a card's edit form shows while it is open, or nothing. */
+function useCardDraft(
+  key: string | undefined,
+): [MessageWords | undefined, (draft: MessageWords | undefined) => void] {
+  const [drafts, setDrafts] = useAtom(cardDraftsAtom);
+  const setDraft = (draft: MessageWords | undefined) => {
+    if (key === undefined) {
+      return;
+    }
+    setDrafts((all) => {
+      const { [key]: _, ...rest } = all;
+      return draft ? { ...rest, [key]: draft } : rest;
+    });
+  };
+  return [key === undefined ? undefined : drafts[key], setDraft];
+}
+
+/**
  * A ```message fence in a reply, drawn as the card while it streams in. Once
  * the fence is closed, a message that is a new version of text earlier in the
  * chat shows what changed (`findMessageEdit`).
@@ -953,14 +978,11 @@ export function MessageFence({
   code: string;
   isArriving: boolean;
 }) {
-  const { isStreaming } = useContext(MarkdownChatContext);
   const sources = useContext(MessageEditSourcesContext);
   const message = parseMessage(code);
   const edit =
     sources && !isArriving ? findMessageEdit(message.body, sources) : undefined;
-  return (
-    <MessageCard edit={edit} isStreaming={isStreaming} message={message} />
-  );
+  return <MessageCard edit={edit} isStreaming={isArriving} message={message} />;
 }
 
 /**

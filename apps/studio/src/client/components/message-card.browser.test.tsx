@@ -523,13 +523,16 @@ describe("an email card in a chat's own reply", () => {
       .toBeVisible();
   });
 
-  test("while the reply streams in, it shows no Copy or Send", async () => {
+  test("while its fence streams in, it shows no Copy or Send", async () => {
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>
         <MessageCardSendsContext value={sends()}>
           <AssistantMessage
             chatId={chatId}
-            part={{ ...textPart(EMAIL), state: "streaming" }}
+            part={{
+              ...textPart(EMAIL.replace(/```$/, "")),
+              state: "streaming",
+            }}
           />
         </MessageCardSendsContext>
       </div>,
@@ -541,6 +544,50 @@ describe("an email card in a chat's own reply", () => {
     expect(screen.getByRole("button", { name: /^(Copy|Send)$/ }).all()).toEqual(
       [],
     );
+  });
+
+  test("once its fence closes, its buttons show while the reply streams on, and an edit begun then survives the reply settling", async () => {
+    const value = sends();
+    const second = EMAIL.replace("Hi Marcy", "Hello again Marcy");
+    const part = textPart(`${EMAIL}\n\n${second}`);
+    const draw = (state: "done" | "streaming", text: string) => (
+      <div style={{ width: 560 }}>
+        <MessageCardSendsContext value={value}>
+          <AssistantMessage chatId={chatId} part={{ ...part, state, text }} />
+        </MessageCardSendsContext>
+      </div>
+    );
+    const screen = await renderInBrowser(
+      draw("streaming", part.text.replace(/```$/, "")),
+    );
+
+    await expect
+      .element(screen.getByRole("button", { exact: true, name: "Send" }))
+      .toBeVisible();
+    expect(
+      screen.getByRole("button", { exact: true, name: "Send" }).all(),
+    ).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await userEvent.fill(
+      screen.getByRole("textbox", { name: "Body" }),
+      "Hi Marcy, any news?",
+    );
+    await screen.rerender(draw("done", part.text));
+
+    await expect
+      .element(screen.getByText("Hello again Marcy,", { exact: false }))
+      .toBeVisible();
+    // The second card's Send, which shows once the reply has settled; the
+    // first is in its form, with Cancel and Done instead.
+    await expect
+      .poll(() =>
+        screen.getByRole("button", { exact: true, name: "Send" }).all(),
+      )
+      .toHaveLength(1);
+    await expect
+      .element(screen.getByRole("textbox", { name: "Body" }))
+      .toHaveValue("Hi Marcy, any news?");
   });
 
   test("while its turn runs, it says it is sending and Send waits", async () => {

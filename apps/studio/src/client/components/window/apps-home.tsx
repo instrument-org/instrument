@@ -661,7 +661,7 @@ export function AppsHome({
     >
       {/* A centered column and head with room around it. */}
       <div
-        className="mx-auto w-full max-w-5xl px-10 pt-12 pb-20 short:pt-5"
+        className="mx-auto w-full max-w-5xl px-10 pt-12 pb-20"
         ref={columnRef}
       >
         <header className="max-w-xl">
@@ -677,7 +677,7 @@ export function AppsHome({
 
         {/* Stays at the top as the page scrolls, over the page's own surface. */}
         <div
-          className="sticky top-0 z-10 -mx-3 mt-3 bg-background px-3 pt-4 pb-3 short:mt-1 short:pt-2 short:pb-2"
+          className="sticky top-0 z-10 -mx-3 mt-3 bg-background px-3 pt-4 pb-3"
           ref={headRef}
         >
           <form
@@ -729,7 +729,7 @@ export function AppsHome({
           ) : null}
         </div>
 
-        <div className="mt-4 space-y-8 short:mt-2 short:space-y-5">
+        <div className="mt-4 space-y-8">
           {typed === "" ? (
             (partPage ?? firstPage)
           ) : catalogData === undefined ? (

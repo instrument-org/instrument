@@ -18,6 +18,7 @@ vi.mock(import("./session"), () => ({
       return Promise.resolve([
         { value: "default" },
         { resolvedModel: "claude-sonnet-5-5", value: "sonnet" },
+        { resolvedModel: "claude-fable-5-2", value: "fable" },
         { value: "claude-opus-4-6" },
       ]);
     }
@@ -29,18 +30,19 @@ vi.mock(import("./session"), () => ({
   loadAgentSdk: () => Promise.resolve(),
 }));
 
-it("reads windows only by short name, since switching to a full id sends a request on the account", async () => {
+it("lists short names by the model they stand for and reads windows only by short name, since switching to a full id sends a request on the account", async () => {
   const result = await fetchClaudeAccountModels({
     executablePath: "claude",
     id: "claude-account",
     type: "claude-account",
   } as never);
 
-  expect(switchedTo).toEqual(["sonnet"]);
+  expect(switchedTo).toEqual(["sonnet", "fable"]);
   expect(
     result.getOrThrow().map((model) => [model.providerId, model.contextLength]),
   ).toEqual([
     ["claude-sonnet-5-5", 1_000_000],
+    ["claude-fable-5-2", 1_000_000],
     ["claude-opus-4-6", undefined],
   ]);
 });

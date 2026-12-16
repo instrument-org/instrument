@@ -127,7 +127,7 @@ Five platform legs (macOS arm64 and x64, Windows x64, Linux x64 and arm64), abou
 
 ## Publish
 
-A beta or alpha tag publishes immediately as a prerelease. **A stable tag lands as a draft**: the release page and the app's changelog stay hidden until someone publishes it, but the update feed on releases.tryinstrument.com serves the new version as soon as the workflow passes, so the build is shipped then.
+A beta or alpha tag publishes immediately as a prerelease. **A stable tag lands as a draft**: the release page and the app's changelog stay hidden until someone publishes it, but the update feeds on releases.instrument.work serve the new version as soon as the workflow passes, so the build is shipped then.
 
 Once a stable release is on the feed, [first-run-check.md](first-run-check.md) installs it as a new person would, on a clean macOS VM, the Windows test host and the Linux VM, and walks the first minutes of use.
 
@@ -171,11 +171,12 @@ When asked to follow the release with What's new pictures or videos, the notes g
 ## Verify the feed
 
 ```bash
-curl -s https://releases.instrument.work/mac/beta-mac.yml | head -3
-curl -s https://releases.instrument.work/mac/latest-mac.yml | head -3
-curl -s https://releases.instrument.work/beta-linux.yml | head -2
-curl -s https://releases.instrument.work/latest-linux.yml | head -2
+for f in mac/beta-mac.yml mac/latest-mac.yml beta-linux.yml latest-linux.yml velopack/releases.beta.json velopack/releases.latest.json; do
+  echo "$f: $(curl -s https://releases.instrument.work/$f | grep -oiE '"?version"?: ?"?[0-9][^",]*' | sort -u | tr '\n' ' ')"
+done
 ```
+
+The Mac feeds are JSON despite their `.yml` names, and a Velopack feed lists the channel's previous release beside the new one, so match the version field rather than a line number. The Velopack feeds are what installed Windows apps read, and `instrument.work/download` hands Windows `velopack/Instrument-latest-Setup.exe`.
 
 The channel you cut shows the new version. Every other channel shows what it showed before, unless you cut a stable release. The Mac feeds at the bucket's root (`https://releases.instrument.work/latest-mac.yml`) are what Mac builds from before 3.0 read, and stay at the last of those builds whatever you cut ([releasing.md](../../../docs/architecture/releasing.md#the-mac-feeds)).
 

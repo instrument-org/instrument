@@ -51,9 +51,10 @@ const MOST_MARKS = 5;
  * A sidebar row in a short window is one line, so more groups fit: its two
  * lines lay out as one (`contents`), the title first, then the other tabs'
  * marks, then the controls at the row's end. The words under the title are
- * left out, all but the word that a chat stopped or a page failed; the title
- * of a chat at work shimmers as its line does. A group with a name goes by
- * the name, in the title's place.
+ * left out, all but the word that a page failed or a task stopped, which no
+ * mark says; a stopped chat's bubble says it. The title of a chat at work
+ * shimmers as its line does. A group with a name goes by the name, in the
+ * title's place.
  */
 const ONE_LINE_ROW =
   "short:in-data-group-list:h-auto short:in-data-group-list:min-h-6 short:in-data-group-list:flex-row short:in-data-group-list:items-center short:in-data-group-list:justify-start short:in-data-group-list:gap-2 short:in-data-group-list:[&_[data-row-end]]:order-1";
@@ -406,7 +407,7 @@ export function GroupRowLines({
                 <span
                   className={cn(
                     "flex min-w-0",
-                    lines.tone === "fail"
+                    lines.tone === "fail" && chatOfTab(lead) === undefined
                       ? "short:in-data-group-list:shrink-0"
                       : ONE_LINE_HIDDEN,
                   )}

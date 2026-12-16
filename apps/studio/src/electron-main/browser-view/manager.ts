@@ -1278,7 +1278,35 @@ function createBrowserViewManager(): BrowserViewManager {
         }
         return;
       }
-      // A key typed after such a chord, before the window took the keyboard.
+      // No slot shows a parked page, so a key of the person's reaching one
+      // was meant for something on screen: the keyboard was taken from them,
+      // and the key goes to the window. A page just parked keeps the keyboard
+      // while the pool waits to see whether it is moving to another slot,
+      // which is no one taking it.
+      if (
+        !entry.shown &&
+        Date.now() - entry.parkedAt > PARKED_KEYBOARD_SETTLE_MS &&
+        input.type === "keyDown"
+      ) {
+        alarms.raise(
+          "browser:key-in-parked-page",
+          () =>
+            `Keyboard taken: a key went to a page no slot shows targetId=${targetId} agentDriven=${String(entry.hasAgentInput)} asleep=${String(entry.asleep)}`,
+          (line) => log.warn(line),
+        );
+        // The window's record of which page has the keyboard missed this
+        // one taking it, so the window is asked to take it back.
+        if (
+          keysForWindow.passOn(targetId, windowKeyTarget(window.webContents))
+        ) {
+          publisher.publish("browser.restore-host-focus", {
+            taken: true,
+            targetId,
+          });
+        }
+      }
+      // A key typed after a chord that gave the window the keyboard, before
+      // the window took it, or into a page off screen.
       if (keysForWindow.take(targetId, input)) {
         event.preventDefault();
       }
@@ -1334,23 +1362,6 @@ function createBrowserViewManager(): BrowserViewManager {
         }
       }
       const byPerson = !focusGuard.isGuarded(targetId);
-      // No slot shows a parked page, so a key of the person's reaching one
-      // was meant for something on screen: the keyboard was taken from them.
-      // A page just parked keeps the keyboard while the pool waits to see
-      // whether it is moving to another slot, which is no one taking it.
-      if (
-        byPerson &&
-        !entry.shown &&
-        Date.now() - entry.parkedAt > PARKED_KEYBOARD_SETTLE_MS &&
-        (input.type === "rawKeyDown" || input.type === "keyDown")
-      ) {
-        alarms.raise(
-          "browser:key-in-parked-page",
-          () =>
-            `Keyboard taken: a key went to a page no slot shows targetId=${targetId} agentDriven=${String(entry.hasAgentInput)} asleep=${String(entry.asleep)}`,
-          (line) => log.warn(line),
-        );
-      }
       // A page on screen an agent drove that the person did not put the
       // keyboard in, which an agent's command kept it in: the person took
       // any page they meant to type into, which moves where they hold it.

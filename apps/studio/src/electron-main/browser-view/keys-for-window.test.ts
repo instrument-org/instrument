@@ -163,6 +163,33 @@ describe("createKeysForWindow", () => {
     expect(keys.take(TARGET_ID, key("b"))).toBe(false);
   });
 
+  it("passes keys from a page off screen to the window's field until it returns", async () => {
+    const { keys, window } = setup({ shown: false });
+    expect(keys.passOn(TARGET_ID, window.target)).toBe(true);
+    expect(keys.take(TARGET_ID, key("a"))).toBe(true);
+    // The window has yet to take the keyboard back from the page.
+    expect(window.typed()).toBe("");
+    window.focusField();
+    await vi.advanceTimersByTimeAsync(100);
+    keys.take(TARGET_ID, key("b"));
+    expect(window.typed()).toBe("ab");
+    keys.returned(TARGET_ID);
+    expect(keys.take(TARGET_ID, key("c"))).toBe(false);
+  });
+
+  it("leaves a chord's hold to settle before passing keys on", async () => {
+    const { keys, window } = setup({ shown: false });
+    keys.hold(TARGET_ID, window.target);
+    expect(keys.passOn(TARGET_ID, window.target)).toBe(false);
+    keys.take(TARGET_ID, key("a"));
+    expect(window.typed()).toBe("");
+    keys.letGo(TARGET_ID);
+    window.focusField();
+    await vi.advanceTimersByTimeAsync(100);
+    keys.take(TARGET_ID, key("b"));
+    expect(window.typed()).toBe("ab");
+  });
+
   it("runs an editing chord as the window's own command", async () => {
     const { keys, window } = setup({ shown: true });
     keys.hold(TARGET_ID, window.target);

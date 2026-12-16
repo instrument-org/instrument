@@ -12,6 +12,7 @@ In a 2.1 beta's `main.log` (`BrowserViewManager` scope):
 
 - `tab chord from page ... shown=false`: a tab chord reached a page no slot shows, so the keyboard was in a page off screen. The chord ran anyway; the hand-back missed a path.
 - `page keyboard taken ... shown=false` or `asleep=true`: a page off screen took the keyboard.
+- `Keyboard taken: a key went to a page no slot shows` followed by `keys for window passed on from a page off screen`: a person typed into a page off screen more than a second after it parked, and main sent the keys to the window and asked it to take the keyboard back (`keys-for-window.ts`). Each one is a case the pool's hand-backs missed.
 - `guest shown` and `guest parked` lines name each page by scheme, host and file extension (`page=file://.png`), so a target id in the lines above can be matched to what it showed.
 
 ## Where to look

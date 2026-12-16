@@ -22,10 +22,12 @@ import {
  *
  * Once the page lets go of the keyboard or leaves the screen, or after
  * `HOLD_MS` either way, the held keys wait for the window's focus to be in a
- * field and then go there in order. A page off screen that still has the
- * keyboard (the window can miss the page taking it, so it never hands it back)
- * passes each further key to the window as it comes, until the page is shown
- * again or the person presses in it.
+ * field and then go there in order.
+ *
+ * A page off screen that still has the keyboard (the window can miss the page
+ * taking it, so it never hands it back) passes each further key to the window
+ * as it comes, after such a chord or on any key of the person's that reaches
+ * it, until the page is shown again or the person presses in it.
  */
 
 /** The window a page's held keys go to. */
@@ -191,6 +193,31 @@ export function createKeysForWindow({
       if (hold) {
         settle(targetId, hold);
       }
+    },
+
+    /**
+     * The page is off screen with the keyboard: its keys go to the window,
+     * held until the window's focus is in a field and then as they come. A
+     * hold already under way passes them on once it settles. True when this
+     * started passing them on.
+     */
+    passOn(targetId: BrowserTargetId, target: KeyTarget): boolean {
+      if (holds.has(targetId)) {
+        return false;
+      }
+      note?.(
+        `keys for window passed on from a page off screen targetId=${targetId}`,
+      );
+      const hold: Hold = {
+        gone: false,
+        queue: [],
+        stage: "holding",
+        target,
+        timer: undefined,
+      };
+      holds.set(targetId, hold);
+      settle(targetId, hold);
+      return true;
     },
 
     /**

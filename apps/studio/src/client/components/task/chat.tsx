@@ -1461,7 +1461,7 @@ export function ChatConversation({
       // the words scroll.
       autoResizeMaxHeight={CONVERSATION_COMPOSER_MAX_HEIGHT}
       // Under a question, answered in its card, the box waits as one line.
-      foldsWhenShort={questionDock.docked.length > 0}
+      folds={questionDock.docked.length > 0}
       keyboardHome
       className="relative z-10"
       draftFor={staging.draftId}

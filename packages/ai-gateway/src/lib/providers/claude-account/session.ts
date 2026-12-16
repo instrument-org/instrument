@@ -257,6 +257,9 @@ export class ClaudeCodeSession implements MessageSource {
           // Left out when off: naming it opts this process in.
           ...(shape.fast && { fastMode: true }),
         },
+        // On the command line, which every copy back to OLDEST_CLAUDE_CODE
+        // reads; on stdin needs 2.1.327. The settings hold nothing secret.
+        settingsDelivery: "argv",
         // Spawned here, as the SDK would, so that `exited` can say when the
         // process is gone.
         spawnClaudeCodeProcess: (spawned) => {

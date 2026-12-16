@@ -216,6 +216,11 @@ export const CDP_METHODS = {
     main: "override",
     why: "a viewport capture is served from the guest's surface (a covered window made to draw), and a clip beyond the viewport, an element's or the whole page's, goes to the debugger a viewport's worth at a time, joined into one image of at most 16384 pixels a side",
   },
+  "Page.crash": {
+    main: "refuse",
+    sender: "none",
+    why: "agent-browser sends it only in its own tests; through a raw connection it would crash the renderer, and every page sharing it, the person's among them",
+  },
   "Page.createIsolatedWorld": {},
   "Page.enable": {},
   "Page.getFrameTree": {},

@@ -231,6 +231,7 @@ export const BLOCKED_SUBCOMMANDS = new Set([
   "mcp", // MCP tool hosting is managed outside the in-app browser wrapper.
   "plugin", // Plugin capabilities would bypass workspace policy.
   "plugins", // Upstream's alias for plugin.
+  "poppy", // `poppy join` runs its authorizer as a shell command from the daemon, outside the sandbox, in a browser of its own.
   "quit", // Upstream's alias for close.
   "session", // Session metadata is owned by the workspace.
   "state", // Persistence managed by the workspace.

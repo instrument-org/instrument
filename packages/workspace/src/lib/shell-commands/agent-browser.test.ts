@@ -389,6 +389,11 @@ describe("classifyInvocation", () => {
     [["quit"], managed, "refuse"],
     [["exit"], managed, "refuse"],
     [["plugins", "list"], managed, "refuse"],
+    [
+      ["poppy", "join", "https://a.com", "--authorizer", "x"],
+      managed,
+      "refuse",
+    ],
     [["confirm", "c1"], managed, "refuse"],
     [["deny", "c1"], managed, "refuse"],
     [["flow", "run", "checkout"], managed, "refuse"],

@@ -407,6 +407,10 @@ export const MAIN_REFUSALS: { [M in CdpMethod]?: string } = {
   "Emulation.setFocusEmulationEnabled":
     "Every tab in this browser stays live while an agent works in it, so there is nothing to keep live or throttle.",
 
+  // A crashed renderer takes every page sharing it, the person's among them.
+  "Page.crash":
+    "A tab in this browser is shared with the person using the app, so it cannot be crashed.",
+
   // The person uses the same tab, and a frozen page stays frozen for them.
   "Page.setWebLifecycleState":
     "A tab in this browser is shared with the person using the app, so it cannot be frozen.",

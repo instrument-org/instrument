@@ -8,7 +8,7 @@ import { APP_NAME } from "@instrument-org/shared";
  */
 
 /** The scheme of the addresses the page's buttons submit to. */
-export const ACTION_SCHEME = "recovery:";
+const ACTION_SCHEME = "recovery:";
 
 const ACTIONS = [
   "back",

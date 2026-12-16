@@ -25,6 +25,7 @@ export const SKIPPED: Record<string, string> = {
     "IncompatibleLibrary",
   "components/document-viewers/data-grid.tsx#DataGrid": "IncompatibleLibrary",
   "components/model-picker.tsx#VirtualRows": "IncompatibleLibrary",
+  "components/setup/steps/model.tsx#useModelLines": "IncompatibleLibrary",
   "components/window/command-menu.tsx#ResultRows": "IncompatibleLibrary",
   "components/window/side-panel.tsx#useVirtualLines": "IncompatibleLibrary",
   "components/window/use-window-commands.ts#useWindowCommands": "Todo",

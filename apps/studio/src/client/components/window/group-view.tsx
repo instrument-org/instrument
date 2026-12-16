@@ -1,4 +1,5 @@
 import { visitIdOf } from "./tab-history";
+import { newTabHrefOn } from "./beside-chat";
 import {
   sidebarOpenAtom,
   sidebarWidthAtom,
@@ -99,12 +100,7 @@ import { useSideMotion } from "./side-motion";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
-import {
-  type GroupLayout,
-  type GroupSide,
-  newTabHrefIn,
-  selectedTabIn,
-} from "./tab-model";
+import { type GroupLayout, type GroupSide, selectedTabIn } from "./tab-model";
 import { ShowSidePanelControl } from "./side-panel";
 import { sidesResizingAtom, useSidePanel } from "./side-panel-state";
 import {
@@ -1386,7 +1382,7 @@ const SideCard = memo(function SideCard({
       windowTabs.openIn(
         {
           group,
-          href: newTabHrefIn(windowTabs.groupOwn, group),
+          href: newTabHrefOn(store.get(windowTabsAtom), group, otherSide),
           id: newScreenId(),
           kind: "screen",
         },
@@ -1419,12 +1415,10 @@ const SideCard = memo(function SideCard({
       copyOf(tab, { after: tab.id, side: "same" });
     },
     onNew: () => {
-      windowTabs.openScreen(newTabHrefIn(windowTabs.groupOwn, group), {
-        from: { reason: "newTab" },
-        group,
-        select: true,
-        side: sideIndex,
-      });
+      windowTabs.openScreen(
+        newTabHrefOn(store.get(windowTabsAtom), group, sideIndex),
+        { from: { reason: "newTab" }, group, select: true, side: sideIndex },
+      );
     },
     // A page tab's page comes up from the press, ahead of the render, where
     // the press is from the page up on the side the window's page stage is
@@ -1487,12 +1481,10 @@ const SideCard = memo(function SideCard({
     drawn.carriedKey !== undefined ||
     isLandedOn;
   const newTabHere = () => {
-    windowTabs.openScreen(newTabHrefIn(windowTabs.groupOwn, group), {
-      from: { reason: "newTab" },
-      group,
-      select: true,
-      side: sideIndex,
-    });
+    windowTabs.openScreen(
+      newTabHrefOn(store.get(windowTabsAtom), group, sideIndex),
+      { from: { reason: "newTab" }, group, select: true, side: sideIndex },
+    );
   };
   // The side panel's button for a group of one side while the panel is
   // closed there, since its own × closes it; in a split, each side's × in

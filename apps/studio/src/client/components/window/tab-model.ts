@@ -1,4 +1,5 @@
 import {
+  BROWSER_HREF,
   type BrowserTab,
   type TabVisit,
   NEW_TAB_HREF,
@@ -470,6 +471,13 @@ export function openInGroup(
     from?.tab === undefined
       ? undefined
       : side?.tabs.find((entry) => entry.id === from.tab);
+  // A link across the split, as a chat's opens beside it, links back too.
+  const linkedFrom =
+    from?.tab === undefined
+      ? undefined
+      : state.tabs.find(
+          (entry) => entry.id === from.tab && entry.group === placing.group,
+        );
   const after =
     source && !isFront
       ? lastOpenedFrom(side?.tabs ?? [], source.id, links)
@@ -488,6 +496,7 @@ export function openInGroup(
           ...added,
           openers: withOpened(links, {
             isFront,
+            linkedFrom,
             opening: from,
             side: side?.tabs ?? [],
             source,
@@ -566,8 +575,9 @@ export function startedOver(state: WindowTabs, id: string): WindowTabs {
 
 /**
  * The tab Back returns to from the start of a tab a link opened, as
- * Chromium's back-to-opener has it: the one the link was in, while it is on
- * the same side and at the address it had.
+ * Chromium's back-to-opener has it: the one the link was in, while it is in
+ * the same group, on either side, and at the address it had. A page a chat
+ * opened across from it goes back to the chat.
  */
 export function backToOpenerOf(
   state: WindowTabs,
@@ -578,13 +588,39 @@ export function backToOpenerOf(
   if (!source) {
     return undefined;
   }
-  return sideWith(state, tab).tabs.find(
+  return state.tabs.find(
     (entry) =>
       entry.id === source.tab &&
+      entry.group === tab.group &&
       (entry.kind === "screen"
         ? showsSame(entry.href, source.at)
         : addressOfTab(entry) === source.at),
   );
+}
+
+/**
+ * A tab that took a blank tab's place from a link in `from`, linked so Back
+ * from its start returns there (`backToOpenerOf`), as one the link opened
+ * as a tab of its own is.
+ */
+export function linkedBack(
+  state: WindowTabs,
+  id: string,
+  from: string,
+): WindowTabs {
+  const source = state.tabs.find((tab) => tab.id === from);
+  const at = source && addressOfTab(source);
+  if (at === undefined) {
+    return state;
+  }
+  const links = state.openers ?? NO_OPENERS;
+  return {
+    ...state,
+    openers: {
+      ...links,
+      sources: { ...links.sources, [id]: { at, tab: from } },
+    },
+  };
 }
 
 /**
@@ -862,7 +898,11 @@ export function selectedTabIn(
  * that has walked somewhere is a tab of its own.
  */
 export function isFreshTab(tab: WindowTab): boolean {
-  return tab.kind === "screen" && sameHref(tab.href, newTabHrefOf(tab.group));
+  return (
+    tab.kind === "screen" &&
+    (sameHref(tab.href, newTabHrefOf(tab.group)) ||
+      sameHref(tab.href, BROWSER_HREF))
+  );
 }
 
 /**
@@ -880,8 +920,9 @@ export function newTabHrefIn(
 }
 
 /**
- * Whether a tab is a new tab nobody has written in: a new chat with no
- * draft yet. Such a tab is told where to go rather than kept beside what was
+ * Whether a tab is a new tab nobody has used: a new chat with no draft
+ * yet, or the browser's start page, which a new tab across from a chat
+ * opens at. Such a tab is told where to go rather than kept beside what was
  * asked for.
  */
 export function isHomeTab(tab: WindowTab): boolean {
@@ -889,7 +930,10 @@ export function isHomeTab(tab: WindowTab): boolean {
     return false;
   }
   const screen = matchScreen(tab.href);
-  return screen.kind === "inbox" && screen.draft === undefined;
+  return (
+    (screen.kind === "inbox" && screen.draft === undefined) ||
+    screen.kind === "browser"
+  );
 }
 
 /**

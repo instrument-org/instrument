@@ -19,12 +19,12 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useStore } from "jotai";
 import { useRef, useState } from "react";
 import { type useAppTabs, appTabsAtom, groupOfHref } from "./app-tabs";
+import { newTabHrefOn } from "./beside-chat";
 import { editField } from "./omnibar-field";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import {
   isChatTab,
   linkJoins,
-  newTabHrefIn,
   projectsGroupIn,
   selectedTabIn,
   tabShowing,
@@ -573,7 +573,7 @@ export function useAppWindowCommands({
         windowTabs.openIn(
           {
             group,
-            href: newTabHrefIn(windowTabs.groupOwn, group),
+            href: newTabHrefOn(store.get(windowTabsAtom), group, other),
             id: newScreenId(),
             kind: "screen",
           },

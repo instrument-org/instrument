@@ -17,6 +17,7 @@ import { atom, useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { appTabCommand, INBOX_HREF } from "./app-tab-ops";
+import { newTabHrefOn } from "./beside-chat";
 import { starterNoteAtom } from "./starter-note";
 import { tabGroupListCommand } from "./tab-group-list-ops";
 import {
@@ -45,7 +46,6 @@ import {
   isBlankNewTab,
   isNewChatTab,
   isProjectsTab,
-  newTabHrefIn,
   projectPageOf,
   projectsGroupIn,
   projectsGroupUpkeep,
@@ -1252,8 +1252,9 @@ export function useTabGroupActions() {
     const asked = askNew(emptyNewChatUp(store.get(windowTabsAtom), group)?.id, {
       opensTab: true,
     });
+    const state = store.get(windowTabsAtom);
     const tab = windowTabs.openScreen(
-      newTabHrefIn(store.get(windowTabsAtom).groups, group),
+      newTabHrefOn(state, group, groupLayoutOf(state, group).focused),
       { from: { reason: "newTab" }, group, select: true },
     );
     asked.made(tab);

@@ -198,12 +198,18 @@ function markLines(code: string, tree: Tree, from: number): string[] {
   return lines;
 }
 
-/** Marked lines inside the `<pre class="code-highlight"><code>` that holds them. */
-function encloseLines(
-  lines: string[],
-  description: LanguageDescription,
-): string[] {
-  const name = escapeHtml(description.name.toLowerCase());
+/**
+ * Marked lines inside the `<pre class="code-highlight"><code>` that holds
+ * them, which names the grammar in `data-language`.
+ */
+export function encloseLines({
+  language,
+  lines,
+}: {
+  language: string;
+  lines: string[];
+}): string[] {
+  const name = escapeHtml(language);
   const last = lines.length - 1;
   return lines.map(
     (each, index) =>
@@ -230,10 +236,10 @@ export function highlightLoaded(
   description: LanguageDescription,
 ): string[] {
   const grammar = loadedGrammar(description);
-  return encloseLines(
-    markLines(code, grammar.parser.parse(code), 0),
-    description,
-  );
+  return encloseLines({
+    language: description.name.toLowerCase(),
+    lines: markLines(code, grammar.parser.parse(code), 0),
+  });
 }
 
 /**
@@ -252,6 +258,9 @@ export function highlightLoaded(
  * parse gives (YAML's indentation can come out wrong). So a call that is not
  * `arriving` parses the whole code afresh, and a finished block reads exactly
  * as {@link highlightLoaded} marks it.
+ *
+ * It gives the marked lines and the grammar's name, which
+ * {@link encloseLines} makes into {@link highlightLoaded}'s markup.
  */
 export function createIncrementalHighlighter() {
   let language: LanguageDescription | undefined;
@@ -263,14 +272,14 @@ export function createIncrementalHighlighter() {
   const lineStarts = [0];
   /** Whether `lines` came from one fresh parse of all of `code`. */
   let fresh = false;
-  let shown: string[] = [];
+  let shown = { language: "", lines };
 
   return {
     highlight(
       next: string,
       description: LanguageDescription,
       { arriving }: { arriving: boolean },
-    ): string[] {
+    ): { language: string; lines: string[] } {
       const grammar = loadedGrammar(description);
       const sameLanguage = description === language;
       if (sameLanguage && next === code && (arriving || fresh)) {
@@ -325,7 +334,7 @@ export function createIncrementalHighlighter() {
         lineStarts.push(at + 1);
       }
       code = next;
-      shown = encloseLines(lines, description);
+      shown = { language: description.name.toLowerCase(), lines };
       return shown;
     },
   };

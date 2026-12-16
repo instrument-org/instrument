@@ -1,5 +1,6 @@
 import {
   createIncrementalHighlighter,
+  encloseLines,
   syntaxLanguage,
 } from "@/shared/syntax-highlight";
 import { noop } from "radashi";
@@ -60,13 +61,21 @@ export function useSyntaxHighlighting({
     };
   }, [description]);
 
+  const highlighted =
+    description && isLoaded && highlightableCode
+      ? highlighter.highlight(highlightableCode, description, {
+          arriving: isArriving,
+        })
+      : undefined;
+
   return {
-    highlightedHtml:
-      description && isLoaded && highlightableCode
-        ? highlighter.highlight(highlightableCode, description, {
-            arriving: isArriving,
-          })
-        : undefined,
+    highlightedHtml: highlighted && encloseLines(highlighted),
+    /**
+     * The same markup as lines of `syntax-*` spans without the `<pre>` that
+     * encloses them, and the grammar's name for its `data-language`, for a
+     * caller that updates only the lines that changed.
+     */
+    highlightedLines: highlighted,
     /** Whether highlighted output is coming, so callers can hold a fallback. */
     isHighlightable: !!description && !!highlightableCode,
     isLanguageSupported: !!description,

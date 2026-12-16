@@ -78,6 +78,9 @@ minimumReleaseAgeExclude:
   - "@anthropic-ai/claude-agent-sdk@0.3.345"
   # Taken ahead of the age cutoff for 45.6's WebContentsView fixes and 45.6.2's code-cache fix.
   - "electron@45.7.0"
+  # Taken ahead of the age cutoff: 6.44.3 fixes the regressions 6.44.0 brought
+  # (a spurious trailing newline, line heights measured wrong).
+  - "@codemirror/view@6.44.3"
   # Taken ahead of the age cutoff for 3.6.2 to 3.6.4's regex limits and ReadWriteFs locking.
   - "just-bash@3.6.4"
 

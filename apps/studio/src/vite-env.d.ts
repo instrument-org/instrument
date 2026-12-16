@@ -93,6 +93,12 @@ declare namespace NodeJS {
        */
       INSTRUMENT_CRASH_AT_STAGE: string | undefined;
       /**
+       * Development builds only: `1` opens the recovery window after two
+       * launches in a row that died while starting, as a packaged build does.
+       * See electron-main/lib/startup-stages.ts.
+       */
+      INSTRUMENT_RECOVERY_WINDOW: string | undefined;
+      /**
        * Development builds only: `true` when studio-drive copied the
        * developer's sign-in in, so signing out forgets it without ending the
        * session. See electron-main/auth/client.ts.

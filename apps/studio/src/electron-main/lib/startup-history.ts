@@ -1,0 +1,272 @@
+// How the launches before this one went, read back from the stage log
+// (`startup-stages.ts`), and whether this one should open the recovery window
+// in place of the app. `boot.ts` asks on every launch before anything else of
+// the app loads, so this imports only Node's own modules.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+export const STARTUP_STAGES_FILE = "startup-stages.log";
+export const PREVIOUS_STARTUP_STAGES_FILE = "startup-stages.old.log";
+
+/** The lines of the stage log that say how a launch went. */
+export const STARTUP_NOTES = {
+  /** The launch opened the app. */
+  started: "started",
+  /** The process ended in an orderly way; the exit code follows. */
+  exited: "exited with code ",
+  /** The launch threw; the message follows. */
+  failed: "failed: ",
+  /** A second launch that handed over to the one running. */
+  handedOver: "lock held elsewhere, so this launch exits",
+  /** The recovery window is opening. */
+  recovery: "stage open-recovery-window",
+  version: "version ",
+} as const;
+
+/**
+ * The exit codes of a launch that ended on purpose: a quit, a relaunch for
+ * the keychain, an update, and a development build's restart
+ * (`DEV_RELAUNCH_EXIT_CODE` in `relaunch.ts`).
+ */
+const ORDERLY_EXIT_CODES = new Set(["0", "75"]);
+
+/** A current log shorter than this may be missing the launches just before it, which are in the previous one. */
+const FEW_LAUNCHES_BYTES = 8 * 1024;
+
+const LINE = /^(\S+) (\d+)@(\S+) \+\d+ms (.*)$/;
+const STAGE = /^stage ([\w-]+)/;
+
+export type PastLaunch = {
+  /** `<pid>@<when it started>`, which names it on each of its lines. */
+  id: string;
+  lines: { at: string; text: string }[];
+  pid: number;
+  startedAt: string;
+  version: string | undefined;
+};
+
+/** What a launch that should open the recovery window says has happened. */
+export type RecoveryReason = "stopped-again" | "stopped-twice";
+
+/** The launches in a stage log's text, oldest first. */
+export function parseLaunches(text: string): PastLaunch[] {
+  const launches = new Map<string, PastLaunch>();
+  for (const line of text.split("\n")) {
+    const [, at, pid, startedAt, said] = LINE.exec(line) ?? [];
+    if (!at || !pid || !startedAt || said === undefined) {
+      continue;
+    }
+    const id = `${pid}@${startedAt}`;
+    let launch = launches.get(id);
+    if (!launch) {
+      launch = {
+        id,
+        lines: [],
+        pid: Number(pid),
+        startedAt,
+        version: undefined,
+      };
+      launches.set(id, launch);
+    }
+    launch.lines.push({ at, text: said });
+    if (said.startsWith(STARTUP_NOTES.version)) {
+      launch.version = said.slice(STARTUP_NOTES.version.length);
+    }
+  }
+  return [...launches.values()];
+}
+
+/** The launches the stage log still has, oldest first; none when it can't be read. */
+export function readPastLaunches(diagnosticsDir: string): PastLaunch[] {
+  const read = (name: string) => {
+    try {
+      // oxlint-disable-next-line studio/no-sync-content-read -- at most 64 KB on local disk, read once before the app loads
+      return fs.readFileSync(path.join(diagnosticsDir, name), "utf8");
+      // oxlint-disable-next-line studio/no-read-error-as-missing -- nothing is written from it, and with no log the app opens as usual
+    } catch {
+      return "";
+    }
+  };
+  const current = read(STARTUP_STAGES_FILE);
+  return parseLaunches(
+    current.length < FEW_LAUNCHES_BYTES
+      ? read(PREVIOUS_STARTUP_STAGES_FILE) + current
+      : current,
+  );
+}
+
+const has = (launch: PastLaunch, note: string) =>
+  launch.lines.some(({ text }) => text === note);
+
+/** Whether a launch put up the recovery window, in place of the app or over its own failure. */
+function showedRecovery(launch: PastLaunch) {
+  return has(launch, STARTUP_NOTES.recovery);
+}
+
+/** Whether a launch threw, and said so. */
+function failed(launch: PastLaunch) {
+  return launch.lines.some(({ text }) => text.startsWith(STARTUP_NOTES.failed));
+}
+
+/** Whether a launch was asked to end, rather than dying or failing. */
+function endedOnPurpose(launch: PastLaunch) {
+  if (failed(launch)) {
+    return false;
+  }
+  const last = launch.lines.at(-1)?.text ?? "";
+  return (
+    last.startsWith(STARTUP_NOTES.exited) &&
+    ORDERLY_EXIT_CODES.has(last.slice(STARTUP_NOTES.exited.length))
+  );
+}
+
+/** Whether `pid` is a process still running. */
+export function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // Another user's process, which is there all the same.
+    return error instanceof Error && "code" in error && error.code === "EPERM";
+  }
+}
+
+export type LaunchContext = {
+  /** When the computer last started, as a time. */
+  bootedAt?: number;
+  isAlive?: (pid: number) => boolean;
+  /** This launch's own id, whose lines are left out; undefined to count it. */
+  launchId: string | undefined;
+  version: string;
+};
+
+/**
+ * This version's launches since the app last opened that say something about
+ * whether it can, newest first: the ones that died or failed, and the ones
+ * that put up the recovery window. Left out are a launch still running, one
+ * that handed over to another, one that ended on purpose, and one cut off by
+ * the computer restarting.
+ */
+function failuresSinceLastStart(
+  launches: readonly PastLaunch[],
+  {
+    bootedAt = Date.now() - os.uptime() * 1000,
+    isAlive = isRunning,
+    launchId,
+    version,
+  }: LaunchContext,
+): PastLaunch[] {
+  const failures: PastLaunch[] = [];
+  for (const launch of launches.toReversed()) {
+    if (launch.id === launchId) {
+      continue;
+    }
+    if (has(launch, STARTUP_NOTES.started) || launch.version !== version) {
+      break;
+    }
+    if (has(launch, STARTUP_NOTES.handedOver)) {
+      continue;
+    }
+    if (
+      showedRecovery(launch) ||
+      (!endedOnPurpose(launch) &&
+        Date.parse(launch.startedAt) >= bootedAt &&
+        !isAlive(launch.pid))
+    ) {
+      failures.push(launch);
+    }
+  }
+  return failures;
+}
+
+/** Whether a launch is a recovery window still up in a process of its own. */
+function isRecoveryUp(
+  launch: PastLaunch,
+  isAlive: (pid: number) => boolean = isRunning,
+) {
+  return (
+    showedRecovery(launch) &&
+    !failed(launch) &&
+    !launch.lines.some(({ text }) => text.startsWith(STARTUP_NOTES.exited)) &&
+    isAlive(launch.pid)
+  );
+}
+
+/**
+ * Whether this launch opens the recovery window, and what it says: after two
+ * launches in a row that never opened the app, or one more after the window
+ * was last up. The launch right after the window always tries the app, so
+ * Try again does, and so does opening the app again once the window was
+ * closed. While the window is up, another launch goes to it.
+ */
+export function recoveryReason(
+  launches: readonly PastLaunch[],
+  context: LaunchContext,
+): RecoveryReason | undefined {
+  const [last, before] = failuresSinceLastStart(launches, context);
+  if (!last) {
+    return undefined;
+  }
+  if (showedRecovery(last)) {
+    return isRecoveryUp(last, context.isAlive) ? "stopped-twice" : undefined;
+  }
+  if (!before) {
+    return undefined;
+  }
+  return showedRecovery(before) ? "stopped-again" : "stopped-twice";
+}
+
+/** What the recovery window says over a launch that has just failed itself. */
+export function reasonAfterFailing(
+  launches: readonly PastLaunch[],
+  context: LaunchContext,
+): RecoveryReason | "stopped-once" {
+  const [before] = failuresSinceLastStart(launches, context);
+  if (!before) {
+    return "stopped-once";
+  }
+  return showedRecovery(before) ? "stopped-again" : "stopped-twice";
+}
+
+/**
+ * The launch just before this one, when it died while starting and the
+ * recovery window has not already offered to send its log.
+ */
+export function unreportedFailure(
+  launches: readonly PastLaunch[],
+  context: LaunchContext,
+): PastLaunch | undefined {
+  const [last] = failuresSinceLastStart(launches, context);
+  return last && !showedRecovery(last) ? last : undefined;
+}
+
+/** Whether the process `pid` was a launch that never opened the app. */
+export function neverOpened(
+  pid: number | undefined,
+  launches: readonly PastLaunch[],
+  context: LaunchContext,
+): boolean {
+  return failuresSinceLastStart(launches, context).some(
+    (launch) => launch.pid === pid,
+  );
+}
+
+/** The last two launches that died or failed, oldest first, whose steps a report carries. */
+export function launchesToReport(
+  launches: readonly PastLaunch[],
+  context: LaunchContext,
+): PastLaunch[] {
+  return failuresSinceLastStart(launches, context)
+    .filter((launch) => !showedRecovery(launch) || failed(launch))
+    .slice(0, 2)
+    .toReversed();
+}
+
+/** The last stage a launch began before it stopped, not counting the recovery window. */
+export function stageOf(launch: PastLaunch): string | undefined {
+  return launch.lines
+    .filter(({ text }) => text !== STARTUP_NOTES.recovery)
+    .map(({ text }) => STAGE.exec(text)?.[1])
+    .findLast((stage) => stage !== undefined);
+}

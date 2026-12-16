@@ -4,5 +4,26 @@
   "jsPlugins": ["../../apps/studio/oxlint-rules.ts"],
   "rules": {
     "studio/no-stacked-doc-comments": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "rules": {
+        "studio/no-junction-following-fs": "error"
+      }
+    },
+    {
+      // shipped-claude-code.ts downloads Claude Code for the live suites
+      // alone, into a cache folder it makes and fills with one extracted
+      // binary, and this package can't import the workspace package's
+      // removeEntrySync.
+      "files": [
+        "**/*.test.*",
+        "src/lib/providers/claude-account/shipped-claude-code.ts"
+      ],
+      "rules": {
+        "studio/no-junction-following-fs": "off"
+      }
+    }
+  ]
 }

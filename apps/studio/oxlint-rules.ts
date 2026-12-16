@@ -1459,6 +1459,74 @@ const noSyncWrite = defineRule({
 });
 
 /**
+ * Whether an `rmSync` call's options may delete a folder's contents:
+ * `recursive` set to anything but `false`, or options not written out
+ * where the call is (a variable, a spread, a computed key).
+ */
+const removesRecursively = (args: ESTree.CallExpression["arguments"]) => {
+  const options = args[1];
+  if (options === undefined) {
+    return false;
+  }
+  if (options.type !== "ObjectExpression") {
+    return true;
+  }
+  let recursive = false;
+  for (const property of options.properties) {
+    if (property.type === "SpreadElement" || property.computed) {
+      recursive = true;
+      continue;
+    }
+    const key =
+      property.key.type === "Identifier"
+        ? property.key.name
+        : property.key.type === "Literal"
+          ? property.key.value
+          : undefined;
+    if (key === "recursive") {
+      recursive = !(
+        property.value.type === "Literal" && property.value.value === false
+      );
+    }
+  }
+  return recursive;
+};
+
+/**
+ * Node 24's native `fs.cpSync` and recursive `fs.rmSync` walk folders with
+ * std::filesystem, which takes a Windows junction for a folder. The copy
+ * walks into one and ends the process at a dangling junction or a folder it
+ * can't read; the delete empties a live junction's target and at a dangling
+ * one deletes nothing. `lib/move-entry.ts` (packages/workspace) walks the
+ * tree itself, and is the one place these calls are made.
+ */
+const noJunctionFollowingFs = defineRule({
+  create(context) {
+    const names = fsCallNames();
+    return {
+      CallExpression(node) {
+        const name = names.nameOf(node);
+        if (name === "cpSync") {
+          context.report({ messageId: "copy", node });
+        } else if (name === "rmSync" && removesRecursively(node.arguments)) {
+          context.report({ messageId: "remove", node });
+        }
+      },
+      ImportDeclaration: names.ImportDeclaration,
+    };
+  },
+  meta: {
+    messages: {
+      copy: "fs.cpSync's native copy takes a Windows junction for a folder and walks into it, and at a dangling junction or a folder it can't read it ends the whole process with no error to catch. Copy with copyEntrySync from @instrument-org/workspace/launch (./move-entry in packages/workspace), which copies a link as a link and throws an Error. Where that can't be imported, take `// oxlint-disable-next-line studio/no-junction-following-fs -- <why>`.",
+      remove:
+        "A recursive fs.rmSync takes a Windows junction for a folder: it deletes everything a live one points to, and at a dangling one deletes nothing and reports success. Delete with removeEntrySync from @instrument-org/workspace/launch (./move-entry in packages/workspace), which unlinks every link under the folder first. Options not written out at the call count as recursive. Where that can't be imported, take `// oxlint-disable-next-line studio/no-junction-following-fs -- <why>`.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+/**
  * Calls that read a file's contents: `node:fs`'s and the repo's wrappers
  * (`readText`, `readJsonRecord`).
  */
@@ -2338,6 +2406,7 @@ export default definePlugin({
     "no-doubled-edge": noDoubledEdge,
     "no-either-command-key": noEitherCommandKey,
     "no-import-meta-url-pathname": noImportMetaUrlPathname,
+    "no-junction-following-fs": noJunctionFollowingFs,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,
     "no-pointer-hold-attribute": noPointerHoldAttribute,

@@ -11,6 +11,7 @@ import {
   APP_VELOPACK_ID,
   WINDOWS_PUBLISHER_NAMES,
 } from "@instrument-org/shared";
+import { removeEntrySync } from "@instrument-org/workspace/launch";
 import { app, net } from "electron";
 import type {
   ProgressInfo,
@@ -208,7 +209,7 @@ export function createBridgePort({
       return download.promise;
     }
     const promise = (async () => {
-      fs.rmSync(work, { force: true, recursive: true });
+      removeEntrySync(work);
       fs.mkdirSync(work, { recursive: true });
       const setup = path.join(work, setupName());
       const { body, size: total } = await openFeedFile(feed, setupName());
@@ -239,7 +240,7 @@ export function createBridgePort({
         required: [setupName()],
       });
       if (!verdict.ok) {
-        fs.rmSync(work, { force: true, recursive: true });
+        removeEntrySync(work);
         log.error(`Refusing ${setupName()}: ${verdict.problems.join("; ")}`);
         throw new UnsignedUpdateError(
           `The update ${APP_NAME} downloaded isn't signed by its publisher, so it wasn't installed.`,

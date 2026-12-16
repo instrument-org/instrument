@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { removeEntrySync } from "./move-entry";
+
 /** What a database leaves beside itself mid-transaction, which a copy has to carry. */
 const SIDECARS = ["-wal", "-journal"];
 
@@ -44,6 +46,6 @@ export function readStoreCopy<T>(
       database.close();
     }
   } finally {
-    fs.rmSync(scratch, { force: true, recursive: true });
+    removeEntrySync(scratch);
   }
 }

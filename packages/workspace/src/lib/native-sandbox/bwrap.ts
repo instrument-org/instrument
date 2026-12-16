@@ -3,7 +3,6 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
-  rmSync,
   type Stats,
   statSync,
   writeFileSync,
@@ -11,6 +10,7 @@ import {
 import path from "node:path";
 
 import { hostPathWithin } from "../host-path";
+import { removeEntrySync } from "../move-entry";
 import { levelAllowingEveryFolder, ruleRank } from "../permissions/rules";
 import { runtimeLayout } from "../runtime-dir";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -400,7 +400,7 @@ function unreadableFile(): string {
     found &&
     !(found.isFile() && found.size === 0 && (found.mode & 0o777) === 0)
   ) {
-    rmSync(file, { force: true, recursive: true });
+    removeEntrySync(file);
     found = undefined;
   }
   if (!found) {

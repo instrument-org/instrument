@@ -1,5 +1,9 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
-import { entryExists, moveEntrySync } from "@instrument-org/workspace/launch";
+import {
+  entryExists,
+  moveEntrySync,
+  removeEntrySync,
+} from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { FeatureNameSchema } from "@/shared/features";
 import fs from "node:fs";
@@ -275,7 +279,7 @@ function moveEntry({
       done.push(`left ${from}: ${to} is already there`);
       return;
     }
-    fs.rmSync(to, { force: true, recursive: true });
+    removeEntrySync(to);
   }
   moveEntrySync(from, to);
   done.push(`moved ${from} to ${to}`);
@@ -485,7 +489,7 @@ function removeLegacyIndexes({
   if (!entryExists(dir)) {
     return;
   }
-  fs.rmSync(dir, { force: true, recursive: true });
+  removeEntrySync(dir);
   done.push(`removed ${dir}, which held indexes nothing reads`);
 }
 

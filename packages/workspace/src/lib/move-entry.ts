@@ -252,6 +252,7 @@ export function removeEntrySync(entry: string): void {
     if (process.platform === "win32") {
       unlinkLinksWithinSync(entry);
     }
+    // oxlint-disable-next-line studio/no-junction-following-fs -- on Windows the links under it are unlinked above, so this walks none; elsewhere it takes a link for a link
     fs.rmSync(entry, { force: true, maxRetries: 3, recursive: true });
   } else {
     fs.unlinkSync(entry);

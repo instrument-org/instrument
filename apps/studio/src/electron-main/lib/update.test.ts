@@ -65,7 +65,10 @@ vi.mock("electron", () => ({
 const spawn = vi.hoisted(() =>
   vi.fn((_file: string, _args: string[]) => ({ unref: vi.fn() })),
 );
-vi.mock("node:child_process", () => ({ spawn }));
+vi.mock("node:child_process", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:child_process")>()),
+  spawn,
+}));
 
 // The port the app's updater is built on, kept so a test can drive it as the
 // updater would.

@@ -312,6 +312,7 @@ export async function unpackPackageExecutables(
 ): Promise<{ dispose: () => void; folder: string }> {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "instrument-update-"));
   const dispose = () => {
+    // oxlint-disable-next-line studio/no-junction-following-fs -- a folder made above that tar fills with executables, and scripts/velopack-pack.ts runs this module under plain node, which can't load @instrument-org/workspace/launch
     fs.rmSync(work, { force: true, recursive: true });
   };
   try {

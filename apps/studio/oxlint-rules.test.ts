@@ -283,6 +283,42 @@ new RuleTester({
   ],
 });
 
+const junctionRule = plugin.rules["no-junction-following-fs"];
+if (!junctionRule) {
+  throw new Error("The plugin has no studio/no-junction-following-fs rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-junction-following-fs", junctionRule, {
+  invalid: [
+    ...[
+      `fs.cpSync(from, to, { recursive: true });`,
+      `fs.cpSync(file, copy);`,
+      `import { cpSync as copy } from "node:fs"; copy(from, to);`,
+    ].map((code) => ({ code, errors: [{ messageId: "copy" }] })),
+    ...[
+      `fs.rmSync(dir, { force: true, recursive: true });`,
+      `import { rmSync } from "fs"; rmSync(dir, { recursive: true });`,
+      `syncFs.rmSync(dir, { "recursive": true });`,
+      `fs.rmSync(dir, { recursive: deep });`,
+      `fs.rmSync(dir, options);`,
+      `fs.rmSync(dir, { force: true, ...options });`,
+      `fs.rmSync(dir, { recursive: false, ...options });`,
+    ].map((code) => ({ code, errors: [{ messageId: "remove" }] })),
+  ],
+  valid: [
+    `fs.rmSync(file);`,
+    `fs.rmSync(file, { force: true });`,
+    `fs.rmSync(file, { force: true, recursive: false });`,
+    `fs.rmSync(file, { ...options, recursive: false });`,
+    `await fs.promises.cp(from, to, { recursive: true });`,
+    `fs.copyFileSync(from, to);`,
+    `removeEntrySync(dir);`,
+    `copyEntrySync(from, to);`,
+  ],
+});
+
 const queryResultRule = plugin.rules["no-whole-query-result"];
 if (!queryResultRule) {
   throw new Error("The plugin has no studio/no-whole-query-result rule");

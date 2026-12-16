@@ -25,6 +25,7 @@ export { startLoginShellPath } from "./lib/login-shell-path";
 export {
   ASIDE_INFIX,
   asidesOf,
+  copyEntrySync,
   entryExists,
   isDirectorySync,
   mergeEntrySync,

@@ -144,6 +144,7 @@
       "files": ["src/**"],
       "rules": {
         "studio/no-bare-windows-program": "error",
+        "studio/no-junction-following-fs": "error",
         "studio/no-read-error-as-missing": [
           "error",
           {
@@ -231,6 +232,7 @@
       "files": ["**/*.test.*", "src/test/**"],
       "rules": {
         "studio/no-bare-windows-program": "off",
+        "studio/no-junction-following-fs": "off",
         "studio/no-read-error-as-missing": "off"
       }
     },

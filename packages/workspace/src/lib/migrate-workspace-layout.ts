@@ -31,6 +31,7 @@ import {
   freeEntryName,
   isDirectorySync,
   moveEntrySync,
+  removeEntrySync,
   removeIfEmptySync,
 } from "./move-entry";
 import { readStoreCopy } from "./read-store-copy";
@@ -205,12 +206,8 @@ export async function migrateWorkspaceLayout({
     done: [...named.done, ...normalized.done, ...split.done, ...outputs.done],
     failed: named.failed + normalized.failed + split.failed + outputs.failed,
   };
-  fs.rmSync(
+  removeEntrySync(
     path.join(workspaceLayout(rootDir).dataDir, EXTERNAL_BROWSER_TMP_DIR_NAME),
-    {
-      force: true,
-      recursive: true,
-    },
   );
   // A task or project left over, a chat left staged with its task inside, or
   // an entry a move or a split could not move, is finished by the next
@@ -901,10 +898,7 @@ function removeBrowserProfileClones(taskFolder: string) {
       entry.isDirectory() &&
       entry.name.startsWith(BROWSER_PROFILE_CLONE_PREFIX)
     ) {
-      fs.rmSync(path.join(tmpDir, entry.name), {
-        force: true,
-        recursive: true,
-      });
+      removeEntrySync(path.join(tmpDir, entry.name));
       removed += 1;
     }
   }

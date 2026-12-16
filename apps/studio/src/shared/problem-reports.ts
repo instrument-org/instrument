@@ -92,6 +92,8 @@ export const ReportInputSchema = z.object({
   kind: ReportKindSchema,
   /** The person's own words. */
   note: z.string().max(REPORT_NOTE_MAX_LENGTH).optional(),
+  /** Where to answer a report sent signed out, when the person gave an address. */
+  reply_to: z.email().max(254).optional(),
   /** Where the report started: "crash", "help-menu", "route-error", ... */
   surface: z.string().regex(/^[a-z-]{1,40}$/),
   /** What the person says their feedback is about, when they picked one. */
@@ -190,6 +192,8 @@ export const PendingProblemSchema = z.object({
   kind: z.enum(["crash", "hang"]),
   lastAt: z.number(),
   title: z.string(),
+  /** Whether the app stopped before it opened, rather than in use. */
+  whileStarting: z.boolean().optional(),
   /** The build the problem happened in, which a report names in place of this one. */
   version: z.string().optional(),
 });

@@ -61,6 +61,12 @@ import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
 import { describeFreeze, type Freeze } from "./main-thread-freezes";
+import { type PastLaunch } from "./startup-history";
+import {
+  STARTUP_REPORT_TITLE,
+  startupFingerprint,
+  startupLogText,
+} from "./startup-log-report";
 import {
   createReportRedactor,
   type ReportKnownValues,
@@ -249,6 +255,24 @@ export function recordEndedSession(session: EndedSession) {
     lastAt: session.endedAt,
     title: reportRedactor({}).text(problem.title),
     version: session.previousVersion,
+  });
+}
+
+/**
+ * Keep the launch before this one for Help to offer, when it stopped before
+ * the app opened. Its details are its steps alone, as the recovery window
+ * sends them, since the rest of a report is about this launch.
+ */
+export function recordFailedStart(launch: PastLaunch) {
+  addPendingProblem({
+    details: startupLogText([launch]),
+    events: [],
+    fingerprint: startupFingerprint(launch),
+    kind: "crash",
+    lastAt: Date.parse(launch.lines.at(-1)?.at ?? launch.startedAt),
+    title: STARTUP_REPORT_TITLE,
+    version: launch.version,
+    whileStarting: true,
   });
 }
 

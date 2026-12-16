@@ -31,6 +31,7 @@ import { displayLocale } from "@/client/lib/display-locale";
 import {
   feedbackReport,
   pendingProblemReport,
+  problemTitle,
 } from "@/client/lib/problem-reports";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { type Release, versionLabel } from "@/client/lib/release-notes";
@@ -696,7 +697,7 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
       }
       body={
         crashed
-          ? `A report helps the ${APP_NAME} team fix what went wrong.`
+          ? `${problem.whileStarting ? "It stopped while starting last time. " : ""}A report helps the ${APP_NAME} team fix what went wrong.`
           : `It may have stopped responding before it was quit. A report helps the ${APP_NAME} team find out why.`
       }
       dismissing={dismiss.isPending}
@@ -704,11 +705,7 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
       onDismiss={() => {
         dismiss.mutate();
       }}
-      title={
-        crashed
-          ? `${APP_NAME} quit unexpectedly`
-          : `${APP_NAME} didn’t close properly`
-      }
+      title={problemTitle(problem)}
       tone="danger"
     />
   );

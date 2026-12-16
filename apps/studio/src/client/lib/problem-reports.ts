@@ -135,6 +135,16 @@ export function helpMenuReport(): FeedbackRequest {
   return feedbackReport({ surface: "help-menu", tag: undefined });
 }
 
+/** What Help and the report's dialog call a problem from an earlier session. */
+export function problemTitle(problem: PendingProblem): string {
+  if (problem.whileStarting) {
+    return `${APP_NAME} didn’t open`;
+  }
+  return problem.kind === "crash"
+    ? `${APP_NAME} quit unexpectedly`
+    : `${APP_NAME} didn’t close properly`;
+}
+
 /** A crash or hang from an earlier session, waiting in Help. */
 export function pendingProblemReport(
   problem: PendingProblem,
@@ -142,13 +152,13 @@ export function pendingProblemReport(
   const crashed = problem.kind === "crash";
   return {
     details: problem.details,
-    dialogTitle: crashed
-      ? `${APP_NAME} quit unexpectedly`
-      : `${APP_NAME} didn’t close properly`,
+    dialogTitle: problemTitle(problem),
     fingerprint: problem.fingerprint,
-    intro: crashed
-      ? "It includes the crash, version numbers, recent errors and the end of the app’s log. No chats are included."
-      : "It probably stopped responding and was quit. The report includes version numbers, recent errors and the end of the app’s log. No chats are included.",
+    intro: problem.whileStarting
+      ? "It includes version numbers and each step of starting up."
+      : crashed
+        ? "It includes the crash, version numbers, recent errors and the end of the app’s log. No chats are included."
+        : "It probably stopped responding and was quit. The report includes version numbers, recent errors and the end of the app’s log. No chats are included.",
     events: problem.events ?? [],
     kind: problem.kind,
     noteLabel: "Comments",

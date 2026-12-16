@@ -20,8 +20,8 @@ const calls = vi.hoisted(() => ({
   warn: vi.fn(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       chats: {
         ensure: { call: () => Promise.resolve({ id: calls.chat }) },
@@ -33,7 +33,7 @@ vi.mock("@/client/rpc/client", () => ({
         list: { call: calls.listed },
       },
     },
-  },
+  }),
 }));
 
 vi.mock("@/client/lib/group-tab-router-registry", () => ({

@@ -12,13 +12,13 @@ const stands = vi.hoisted(() => ({
   show: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: {
       live: { windowState: { experimental_liveOptions: () => ({}) } },
       showTrafficLights: { call: stands.show },
     },
-  },
+  }),
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQuery: () => ({ data: { fullScreen: stands.fullScreen } }),

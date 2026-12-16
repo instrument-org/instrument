@@ -9,12 +9,11 @@ import { currentDrag, type DropTarget, useDropTarget } from "./session";
 import { type Landing } from "./types";
 import { useSystemDrags } from "./use-drag-system";
 
-vi.mock("@/client/rpc/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/client/rpc/client")>()),
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: { dragged: { call: () => Promise.resolve({ files: null }) } },
     utils: { prepareDrag: { call: () => Promise.resolve() } },
-  },
+  }),
 }));
 
 const LINK = {

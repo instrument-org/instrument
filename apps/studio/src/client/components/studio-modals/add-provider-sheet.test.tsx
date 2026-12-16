@@ -48,8 +48,8 @@ const account = vi.hoisted(() => ({
   offerSnapshot: undefined as unknown,
   readOffer: (): Promise<unknown> => Promise.resolve(null),
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     auth: {
       live: {
         hasToken: {
@@ -98,7 +98,7 @@ vi.mock("@/client/rpc/client", () => ({
         ]),
       },
     },
-  },
+  }),
 }));
 
 const sheet = (

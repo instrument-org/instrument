@@ -17,8 +17,8 @@ vi.mock("@/client/hooks/use-open-external-link", () => ({
 const { openOnComputer } = vi.hoisted(() => ({
   openOnComputer: vi.fn(() => Promise.resolve()),
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: { openPath: { call: openOnComputer } },
     workspace: {
       chats: {
@@ -34,7 +34,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const chatId = ChatIdSchema.parse("2026-12-10-middle-click");

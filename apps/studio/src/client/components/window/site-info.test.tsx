@@ -19,7 +19,7 @@ const { mocks } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const mutation =
     (mutationFn: (input: object) => Promise<unknown>) =>
     (options: object = {}) => ({ ...options, mutationFn });
@@ -28,7 +28,7 @@ vi.mock("@/client/rpc/client", () => {
     queryKey: [key],
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       apps: {
         addSite: { mutationOptions: mutation(mocks.addSite) },
         live: {
@@ -83,7 +83,7 @@ vi.mock("@/client/rpc/client", () => {
           },
         },
       },
-    },
+    }),
   };
 });
 

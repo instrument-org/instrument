@@ -9,8 +9,8 @@ const { undoChanges, values } = vi.hoisted(() => ({
   values: { here: true, now: {} as Record<string, string> },
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     preferences: {
       live: {
         get: {
@@ -32,7 +32,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const changes = [

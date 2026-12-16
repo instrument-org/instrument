@@ -14,36 +14,16 @@ const { calls, data } = vi.hoisted(() => ({
  * or a mutation answered by `calls`' entry, so the section reads and asks
  * what each test sets.
  */
-vi.mock("@/client/rpc/client", () => {
-  const route = (path: string[]): unknown =>
-    new Proxy(() => {}, {
-      get: (_target, name: string) => {
-        const key = path.join(".");
-        switch (name) {
-          case "call":
-            return async (input: unknown) => calls.get(key)?.(input) ?? null;
-          case "key":
-          case "queryKey":
-            return () => [key];
-          case "mutationOptions":
-            return (options: object = {}) => ({
-              ...options,
-              mutationFn: async (input: unknown) =>
-                calls.get(key)?.(input) ?? null,
-            });
-          case "experimental_liveOptions":
-          case "queryOptions":
-            return ({ input }: { input?: unknown } = {}) => ({
-              queryFn: () => data.get(key) ?? null,
-              queryKey: [key, input],
-            });
-          default:
-            return route([...path, name]);
-        }
-      },
-    });
-  return { rpcClient: route([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      call: (route, input) => calls.get(route)?.(input) ?? null,
+      mutate: (route, input) => calls.get(route)?.(input) ?? null,
+      query: (route) => data.get(route) ?? null,
+    },
+  ),
+}));
 
 beforeEach(() => {
   calls.clear();

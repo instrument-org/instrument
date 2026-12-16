@@ -58,8 +58,8 @@ const { defaultBrowser, fileOpenTarget, openExternal, openOnComputer } =
 vi.mock("@/client/hooks/use-open-external-link", () => ({
   useOpenExternalLink: () => openExternal,
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: {
       defaultBrowser: { call: defaultBrowser },
       fileOpenTarget: { call: fileOpenTarget },
@@ -75,7 +75,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const chatId = ChatIdSchema.parse("2026-10-19-copy-path");

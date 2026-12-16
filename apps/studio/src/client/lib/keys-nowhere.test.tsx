@@ -7,13 +7,13 @@ const { noteChordLeftAlone, noteKeyWentNowhere } = vi.hoisted(() => ({
   noteKeyWentNowhere: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     browser: {
       noteChordLeftAlone: { call: noteChordLeftAlone },
       noteKeyWentNowhere: { call: noteKeyWentNowhere },
     },
-  },
+  }),
 }));
 
 let uninstall: () => void;

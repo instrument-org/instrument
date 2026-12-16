@@ -76,7 +76,7 @@ vi.mock("@/client/lib/favicon-url", async (importOriginal) => {
 // The routes the row's actions reach, each answering at once so what hangs
 // off a success can be seen, and the one the open gestures bind whether or
 // not they are used.
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const routeOf = (call: Mock) => ({
     call: (input: unknown) => {
       call(input);
@@ -91,7 +91,7 @@ vi.mock("@/client/rpc/client", () => {
     }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       chatLocation: {
         developerDetails: routeOf(calls.developerDetails),
         forAgent: routeOf(calls.forAgent),
@@ -124,7 +124,7 @@ vi.mock("@/client/rpc/client", () => {
           unread: routeOf(calls.unread),
         },
       },
-    },
+    }),
   };
 });
 

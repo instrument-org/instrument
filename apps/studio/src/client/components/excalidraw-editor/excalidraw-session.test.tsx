@@ -7,7 +7,9 @@ const files = vi.hoisted(() => ({
   write: { call: vi.fn() },
 }));
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: { files } }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({ files }),
+}));
 
 // Text measures 10 wide before the canvas's fonts load and 12 after, the way
 // Excalidraw's own measuring moves once its fonts are in.

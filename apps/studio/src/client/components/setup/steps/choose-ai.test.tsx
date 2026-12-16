@@ -42,8 +42,8 @@ vi.mock("@/client/hooks/use-connect", () => {
 vi.mock("@/client/components/terms-footer", () => ({
   TermsFooter: () => null,
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     auth: {
       live: {
         hasToken: {
@@ -67,7 +67,7 @@ vi.mock("@/client/rpc/client", () => ({
         }),
       },
     },
-  },
+  }),
 }));
 
 function renderChoices() {

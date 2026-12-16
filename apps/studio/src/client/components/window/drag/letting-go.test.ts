@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 // What a link opens as is read through the window's openers, which reach
 // main; nothing here asks main anything.
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 import { heldTabsOf, opensOf } from "./held-tabs";
 import { outcomeOf } from "./letting-go";

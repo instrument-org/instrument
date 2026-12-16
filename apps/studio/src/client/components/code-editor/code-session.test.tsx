@@ -5,7 +5,9 @@ const files = vi.hoisted(() => ({
   write: { call: vi.fn() },
 }));
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: { files } }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({ files }),
+}));
 
 import { CANT_SAVE_TEXT_FORMAT } from "@/client/components/read-only-note";
 

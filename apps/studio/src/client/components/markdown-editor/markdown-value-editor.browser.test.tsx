@@ -3,7 +3,9 @@ import { expect, it, vi } from "vitest";
 
 import { MarkdownValueEditor } from "./markdown-value-editor";
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 it("keeps its height when the virtual cursor is given its class", async () => {
   const screen = await renderInBrowser(

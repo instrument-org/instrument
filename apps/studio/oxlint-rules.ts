@@ -2395,6 +2395,160 @@ const noChmodDenialOnWindows = defineRule({
   },
 });
 
+/** A value with its casts and parentheses taken off. */
+const bare = (node: ESTree.Node | null | undefined): ESTree.Node | undefined =>
+  node?.type === "TSAsExpression" ||
+  node?.type === "TSSatisfiesExpression" ||
+  node?.type === "ParenthesizedExpression"
+    ? bare(node.expression)
+    : (node ?? undefined);
+
+/** What a function answers: its expression, or what each `return` of its own gives. */
+const answersOf = (fn: FunctionNode): (ESTree.Node | undefined)[] =>
+  fn.body?.type === "BlockStatement"
+    ? fn.body.body.flatMap((statement) =>
+        statement.type === "ReturnStatement" ? [bare(statement.argument)] : [],
+      )
+    : [bare(fn.body)];
+
+/**
+ * A mock of the RPC client made by hand: written out route by route, which
+ * fails the day what it stands under reads one more route, or built by a
+ * function of the test's own, which answers as oRPC does only as far as
+ * whoever wrote it knew.
+ */
+const noHandmadeRpcMock = defineRule({
+  create(context) {
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (
+          callee.type !== "MemberExpression" ||
+          callee.object.type !== "Identifier" ||
+          callee.object.name !== "vi" ||
+          callee.property.type !== "Identifier" ||
+          !["doMock", "mock"].includes(callee.property.name)
+        ) {
+          return;
+        }
+        const [first, factory] = node.arguments;
+        const source =
+          first?.type === "ImportExpression" ? first.source : first;
+        if (
+          source?.type !== "Literal" ||
+          typeof source.value !== "string" ||
+          !/(?:^|\/)rpc\/client$/.test(source.value) ||
+          !isFunction(factory)
+        ) {
+          return;
+        }
+        // One laid over the real client takes it from `importOriginal`.
+        const isOverReal = factory.params.length > 0;
+        const isByHand = (value: ESTree.Node | undefined) =>
+          value?.type === "Identifier" ||
+          value?.type === "ObjectExpression" ||
+          (!isOverReal &&
+            value?.type === "CallExpression" &&
+            value.callee.type === "Identifier" &&
+            value.callee.name !== "fakeRpcClient");
+        for (const answer of answersOf(factory)) {
+          if (answer?.type !== "ObjectExpression") {
+            continue;
+          }
+          for (const property of answer.properties) {
+            if (
+              property.type === "Property" &&
+              property.key.type === "Identifier" &&
+              property.key.name === "rpcClient" &&
+              isByHand(bare(property.value))
+            ) {
+              context.report({ messageId: "byHand", node: property });
+            }
+          }
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      byHand:
+        'A client made by hand lacks the routes it does not name and treats query options unlike oRPC, so the test fails when the code under it reads one more. Use `async () => ({ rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({ ...routes }) })`: every route not named waits for an answer, and the second argument answers routes by path.',
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+/** The innermost function a node is in. */
+const functionAround = (node: ESTree.Node): FunctionNode | undefined => {
+  let at: ESTree.Node | null | undefined = node.parent;
+  while (at && !isFunction(at)) {
+    at = at.parent;
+  }
+  return at ?? undefined;
+};
+
+/**
+ * A wait on the clock in a test: a promise settled by a timer, or the timer
+ * `node:timers/promises` gives. No delay at all only lets queued work run.
+ */
+const noRealWait = defineRule({
+  create(context) {
+    const sites = ratchet(context, "no-real-wait");
+    const sleeps = new Set<string>();
+    const isDelay = (delay: ESTree.Node | undefined) =>
+      delay !== undefined && !(delay.type === "Literal" && delay.value === 0);
+    return {
+      CallExpression(node) {
+        if (node.callee.type !== "Identifier") {
+          return;
+        }
+        if (sleeps.has(node.callee.name)) {
+          if (isDelay(node.arguments[0])) {
+            sites.add("wait", node);
+          }
+          return;
+        }
+        if (node.callee.name !== "setTimeout" || !isDelay(node.arguments[1])) {
+          return;
+        }
+        const around = functionAround(node)?.parent;
+        if (
+          around?.type === "NewExpression" &&
+          around.callee.type === "Identifier" &&
+          around.callee.name === "Promise"
+        ) {
+          sites.add("wait", node);
+        }
+      },
+      ImportDeclaration(node) {
+        if (node.source.value !== "node:timers/promises") {
+          return;
+        }
+        for (const specifier of node.specifiers) {
+          if (
+            specifier.type === "ImportSpecifier" &&
+            specifier.imported.type === "Identifier" &&
+            specifier.imported.name === "setTimeout"
+          ) {
+            sleeps.add(specifier.local.name);
+          }
+        }
+      },
+      "Program:exit": sites.report,
+    };
+  },
+  meta: {
+    messages: {
+      fewer:
+        "This file has {{count}} real waits where {{allowed}} are recorded. Lower its count under studio/no-real-wait in this package's .oxlintrc.json, or drop the entry at none.",
+      wait: "This waits on the clock, which is too short on a busy machine and too long on every other ({{count}} real waits here, {{allowed}} recorded). Wait for the thing itself with vi.waitFor or expect.poll, pass the product's delay in, or use fake timers. To show that nothing happens, wait for something that happens after it would have. A wait with none of those takes `// oxlint-disable-next-line studio/no-real-wait -- <why>`.",
+    },
+    schema: RATCHET_SCHEMA,
+    type: "problem",
+  },
+});
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
@@ -2409,9 +2563,11 @@ export default definePlugin({
     "no-junction-following-fs": noJunctionFollowingFs,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,
+    "no-handmade-rpc-mock": noHandmadeRpcMock,
     "no-pointer-hold-attribute": noPointerHoldAttribute,
     "no-raw-anchor": noRawAnchor,
     "no-read-error-as-missing": noReadErrorAsMissing,
+    "no-real-wait": noRealWait,
     "no-raw-webview": noRawWebview,
     "no-router-link": noRouterLink,
     "no-shared-shadow-on-float": noSharedShadowOnFloat,

@@ -22,42 +22,27 @@ const memory = (name: string, minutes: number, chat?: Memory["chat"]) =>
   }) satisfies Memory;
 
 /** Every route a query answered with the memories below, and nothing else. */
-vi.mock("@/client/rpc/client", () => {
-  const route = (path: string[]): unknown =>
-    new Proxy(() => {}, {
-      get: (_target, name: string) => {
-        const key = path.join(".");
-        switch (name) {
-          case "mutationOptions":
-            return (options: object = {}) => ({
-              ...options,
-              mutationFn: async () =>
-                key === "workspace.memory.forget" ? { putBack: null } : null,
-            });
-          case "experimental_liveOptions":
-          case "queryOptions":
-            return () => ({
-              queryFn: () =>
-                key === "workspace.memory.live.list"
-                  ? {
-                      dir: "/m",
-                      memories: [
-                        memory("a", 1, IMPORT),
-                        memory("b", 2, IMPORT),
-                        memory("c", 3),
-                        memory("d", 4),
-                      ],
-                    }
-                  : null,
-              queryKey: [key],
-            });
-          default:
-            return route([...path, name]);
-        }
-      },
-    });
-  return { rpcClient: route([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      mutate: (route) =>
+        route === "workspace.memory.forget" ? { putBack: null } : null,
+      query: (route) =>
+        route === "workspace.memory.live.list"
+          ? {
+              dir: "/m",
+              memories: [
+                memory("a", 1, IMPORT),
+                memory("b", 2, IMPORT),
+                memory("c", 3),
+                memory("d", 4),
+              ],
+            }
+          : null,
+    },
+  ),
+}));
 
 const boxes = () =>
   screen

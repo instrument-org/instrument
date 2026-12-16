@@ -10,8 +10,10 @@ const { list, toast } = vi.hoisted(() => ({
   list: vi.fn(),
   toast: vi.fn(),
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: { workspace: { skill: { list: { call: list } } } },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    workspace: { skill: { list: { call: list } } },
+  }),
 }));
 vi.mock("@/client/lib/toast", () => ({
   toast: Object.assign(toast, { error: vi.fn() }),

@@ -9,8 +9,10 @@ const { copy } = vi.hoisted(() => ({
   copy: vi.fn((_input: unknown) => Promise.resolve(true)),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: { signInLink: { copy: { call: copy } } },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    signInLink: { copy: { call: copy } },
+  }),
 }));
 
 function Waiting() {

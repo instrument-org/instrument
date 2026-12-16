@@ -11,11 +11,11 @@ const { openExternalLink } = vi.hoisted(() => ({
 
 // See openMarkdownEditor; the links plugin also asks which linked files are
 // missing, and a chip hands its URL to the system browser.
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: { missing: { call: () => Promise.resolve({ missing: [] }) } },
     utils: { openExternalLink: { call: openExternalLink } },
-  },
+  }),
 }));
 
 afterEach(closeMarkdownEditors);

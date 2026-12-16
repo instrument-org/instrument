@@ -62,7 +62,7 @@ const rpc = vi.hoisted(() => ({
 // The live state never answers here, so whatever setup draws comes from the
 // preload's read as the window loaded: what keeps a first launch from showing
 // the inbox for a frame before setup covers it.
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const live = (key: string, data?: unknown) => ({
     experimental_liveOptions: () => ({
       queryFn: () => (data === undefined ? new Promise(() => {}) : data),
@@ -73,7 +73,7 @@ vi.mock("@/client/rpc/client", () => {
     mutationOptions: () => ({ mutationFn: fn }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       apps: {
         live: { catalog: live("catalog"), list: live("apps") },
         onThisMac: {
@@ -94,7 +94,7 @@ vi.mock("@/client/rpc/client", () => {
       utils: {
         events: { windowFocusChanged: live("windowFocusChanged") },
       },
-    },
+    }),
   };
 });
 

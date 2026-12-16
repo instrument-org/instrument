@@ -7,12 +7,12 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 // Preparing a drag asks the main process to render the file's drag image.
 // Nothing here is about that round trip, and a rendering surface must not
 // make one.
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: {
       prepareDrag: { call: vi.fn(() => Promise.resolve()) },
     },
-  },
+  }),
 }));
 
 const HOST_PATH = "/Users/casey/tasks/a-task/output/a.png";

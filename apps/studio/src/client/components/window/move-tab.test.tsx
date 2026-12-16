@@ -6,8 +6,10 @@ const { moveTabCall } = vi.hoisted(() => ({
   moveTabCall: vi.fn<(input: unknown) => Promise<unknown>>(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: { window: { moveTab: { call: moveTabCall } } },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    window: { moveTab: { call: moveTabCall } },
+  }),
 }));
 
 const { appTabsAtom, seedAppTabsAtom } = await import("./app-tabs");

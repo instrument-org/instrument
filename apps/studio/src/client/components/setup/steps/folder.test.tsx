@@ -25,8 +25,8 @@ const query = (key: string, answer: () => unknown) => ({
   queryKey: [key],
 });
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     features: { openPrivacySettings: { call: () => Promise.resolve() } },
     utils: { openExternalLink: { call: () => Promise.resolve() } },
     workspaces: {
@@ -49,7 +49,7 @@ vi.mock("@/client/rpc/client", () => ({
         queryOptions: () => query("summary", () => ({ chats: 3, items: 2 })),
       },
     },
-  },
+  }),
 }));
 // A first launch: no workspace yet, and none lost.
 vi.mock("../use-setup-state", () => ({

@@ -6,14 +6,14 @@ import {
   resolveComputerFileBase,
 } from "./computer-file-url";
 
-vi.mock("../rpc/client", () => ({
-  rpcClient: {
+vi.mock("../rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: {
       computerFileBase: {
         call: () => Promise.resolve("instrument-file://token"),
       },
     },
-  },
+  }),
 }));
 
 beforeAll(async () => {

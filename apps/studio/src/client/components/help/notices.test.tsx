@@ -31,7 +31,7 @@ vi.mock("@/client/components/window/context", () => ({
 vi.mock("@/client/components/window/tab-groups", () => ({
   useTabGroupActions: () => ({ revealChat: vi.fn() }),
 }));
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const query = (name: string) => ({
     experimental_liveOptions: () => ({
       initialData: name === "notices" ? [NOTICE] : [],
@@ -40,14 +40,14 @@ vi.mock("@/client/rpc/client", () => {
     }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       notices: {
         claimToast: { call: spies.claimToast },
         live: { list: query("notices") },
         markSeen: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       },
       problems: { live: { pending: query("problems") } },
-    },
+    }),
   };
 });
 

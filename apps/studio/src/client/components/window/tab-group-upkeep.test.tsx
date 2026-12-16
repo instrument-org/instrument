@@ -43,8 +43,8 @@ const openNew = vi.hoisted(() =>
   vi.fn((_input: unknown) => Promise.resolve(true)),
 );
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     window: {
       openNew: { call: openNew },
       live: {
@@ -56,7 +56,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const WINDOW_TAB = TabIdSchema.parse("window");

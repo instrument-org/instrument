@@ -827,3 +827,55 @@ new RuleTester({
     `Object.assign(container.style, { pointerEvents: "auto" });`,
   ],
 });
+
+const handmadeRpcMockRule = plugin.rules["no-handmade-rpc-mock"];
+if (!handmadeRpcMockRule) {
+  throw new Error("The plugin has no studio/no-handmade-rpc-mock rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-handmade-rpc-mock", handmadeRpcMockRule, {
+  invalid: [
+    `vi.mock("@/client/rpc/client", () => ({ rpcClient: { files: {} } }));`,
+    `vi.mock("../rpc/client", () => ({ rpcClient: { files: {} } }));`,
+    `vi.mock(import("@/client/rpc/client"), () => ({ rpcClient: { files: {} } }));`,
+    `vi.doMock("@/client/rpc/client", () => { return { rpcClient: {} }; });`,
+    `vi.mock("@/client/rpc/client", () => ({ rpcClient: { files: {} } as never }));`,
+    `vi.mock("@/client/rpc/client", () => ({ rpcClient: routes }));`,
+    `vi.mock("@/client/rpc/client", () => { const route = () => new Proxy({}, {}); return { rpcClient: route([]) }; });`,
+    `vi.mock("@/client/rpc/client", async (original) => ({ ...(await original()), rpcClient: {} }));`,
+  ].map((code) => ({ code, errors: [{ messageId: "byHand" }] })),
+  valid: [
+    `vi.mock("@/client/rpc/client", async () => ({ rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({ files: {} }) }));`,
+    `vi.mock("@/client/rpc/client", async () => { const { fakeRpcClient } = await import("@/tests/rpc-client"); return { rpcClient: fakeRpcClient() }; });`,
+    `vi.mock("@/client/rpc/client", async (original) => { const real = await original(); return { ...real, rpcClient: over(real.rpcClient, "files", files) }; });`,
+    `vi.mock("@/client/rpc/client", () => ({ rpcClient: new Proxy({}, {}) }));`,
+    `vi.mock("@/client/rpc/client");`,
+    `vi.mock("@/client/lib/api-client", () => ({ rpcClient: {} }));`,
+  ],
+});
+
+const realWaitRule = plugin.rules["no-real-wait"];
+if (!realWaitRule) {
+  throw new Error("The plugin has no studio/no-real-wait rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-real-wait", realWaitRule, {
+  invalid: [
+    `await new Promise((resolve) => setTimeout(resolve, 50));`,
+    `await new Promise((resolve) => { setTimeout(() => resolve(1), DELAY); });`,
+    `import { setTimeout as sleep } from "node:timers/promises"; await sleep(50);`,
+    `import { setTimeout } from "node:timers/promises"; await setTimeout(50);`,
+  ].map((code) => ({ code, errors: [{ messageId: "wait" }] })),
+  valid: [
+    `await new Promise((resolve) => setTimeout(resolve));`,
+    `await new Promise((resolve) => setTimeout(resolve, 0));`,
+    `import { setTimeout as sleep } from "node:timers/promises"; await sleep(0);`,
+    // A timer nothing waits on is a deadline or a late answer.
+    `const late = setTimeout(() => answer(), 50);`,
+    `await sleep(50);`,
+  ],
+});

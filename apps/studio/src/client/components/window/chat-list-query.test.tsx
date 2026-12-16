@@ -58,8 +58,8 @@ const streams = vi.hoisted(() => {
   return { open, opened };
 });
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       chats: {
         live: {
@@ -70,7 +70,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 import {

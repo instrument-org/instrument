@@ -7,8 +7,10 @@ import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
 
 // The disk's answer, by whatever a test hands back.
 const missing = vi.hoisted(() => vi.fn());
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: { files: { missing: { call: missing } } },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    files: { missing: { call: missing } },
+  }),
 }));
 
 const PATH = "/Users/me/My Docs";

@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => ({
   settle: vi.fn<(input: { outcome: string }) => Promise<void>>(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       chats: {
         settleRatingCard: {
@@ -23,7 +23,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const chatId = ChatIdSchema.parse("2026-11-05-pricing");

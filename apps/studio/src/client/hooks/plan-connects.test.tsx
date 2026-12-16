@@ -50,7 +50,9 @@ const { held, rpc, toast } = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: rpc }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(rpc),
+}));
 vi.mock("@/client/lib/connect-toast", () => ({ showConnectToast: toast }));
 
 import { useSignInAgain } from "./use-sign-in-again";

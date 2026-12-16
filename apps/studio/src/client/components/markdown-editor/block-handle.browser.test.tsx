@@ -7,7 +7,9 @@ import { type EditorView } from "@milkdown/kit/prose/view";
 import { afterEach, expect, test, vi } from "vitest";
 
 // See openMarkdownEditor: the session's file goes through the main process.
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 const MARKDOWN = `# Notes
 

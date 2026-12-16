@@ -7,10 +7,10 @@ import { useKnownICloudApps } from "./computer-volumes";
 
 const ICLOUD_APP = ["workspace", "computer", "iCloudApp"];
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: { computer: { iCloudApp: { key: () => [ICLOUD_APP] } } },
-  },
+  }),
 }));
 
 function renderReaders(client: QueryClient, count: number) {

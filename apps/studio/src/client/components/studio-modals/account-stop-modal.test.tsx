@@ -19,8 +19,8 @@ const { dismissed } = vi.hoisted(() => ({
   dismissed: {} as Record<string, unknown>,
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     auth: {
       live: {
         hasToken: { experimental_liveOptions: query("hasToken", () => true) },
@@ -98,7 +98,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 /** A trial that ended at `endsAt`, as the platform describes the account. */

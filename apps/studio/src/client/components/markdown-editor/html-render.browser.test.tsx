@@ -6,10 +6,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
 // See openMarkdownEditor; the links plugin also asks which linked files are missing.
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: { missing: { call: () => Promise.resolve({ missing: [] }) } },
-  },
+  }),
 }));
 
 afterEach(closeMarkdownEditors);

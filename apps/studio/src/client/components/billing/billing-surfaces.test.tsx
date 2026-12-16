@@ -116,8 +116,8 @@ const { dismissed } = vi.hoisted(() => ({
   dismissed: {} as Record<string, unknown>,
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
       live: {
         list: {
@@ -204,7 +204,7 @@ vi.mock("@/client/rpc/client", () => ({
       },
       openExternalLink: { mutationOptions: mutation(openLink) },
     },
-  },
+  }),
 }));
 
 const windows = [{ anchor: "first_use", duration: "PT5H", key: "5h" }];

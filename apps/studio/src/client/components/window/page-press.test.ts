@@ -31,12 +31,12 @@ vi.mock("@/client/lib/browser-pool", () => ({
   },
 }));
 
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const live = (name: string) => ({
     experimental_liveOptions: () => ({ queryKey: [name] }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       browser: {
         live: {
           certificateRequests: live("certificateRequests"),
@@ -46,7 +46,7 @@ vi.mock("@/client/rpc/client", () => {
           signIns: live("signIns"),
         },
       },
-    },
+    }),
   };
 });
 

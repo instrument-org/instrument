@@ -25,34 +25,18 @@ const ANSWERS: Record<string, unknown> = {
 /** Each mutation run, by its path, with its input. */
 const mutations: { input: unknown; path: string }[] = [];
 
-/** Any `rpcClient` path, answering from `ANSWERS` and recording mutations. */
-function rpcPath(path: string[]): unknown {
-  const key = path.join(".");
-  const options = () => ({
-    queryFn: () => ANSWERS[key] ?? null,
-    queryKey: path,
-  });
-  const end: Record<string, unknown> = {
-    call: () => new Promise(() => {}),
-    experimental_liveOptions: options,
-    mutationOptions: (extra: object = {}) => ({
-      ...extra,
-      mutationFn: (input: unknown) => {
-        mutations.push({ input, path: key });
-        return Promise.resolve(ANSWERS[key]);
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      mutate: (path, input) => {
+        mutations.push({ input, path });
+        return ANSWERS[path] ?? null;
       },
-    }),
-    queryOptions: options,
-  };
-  return new Proxy(end, {
-    get: (target, name) =>
-      typeof name === "string" && name in target
-        ? target[name]
-        : rpcPath([...path, String(name)]),
-  });
-}
-
-vi.mock("@/client/rpc/client", () => ({ rpcClient: rpcPath([]) }));
+      query: (path) => ANSWERS[path] ?? null,
+    },
+  ),
+}));
 
 afterEach(() => {
   mutations.length = 0;

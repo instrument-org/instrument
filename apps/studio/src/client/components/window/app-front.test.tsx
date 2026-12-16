@@ -1,3 +1,4 @@
+import { rpcClient } from "@/client/rpc/client";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { type ReactNode } from "react";
@@ -20,52 +21,39 @@ const served = vi.hoisted(() => ({
 
 // Every call the page makes answers with nothing, but the apps and the
 // directory, which the test serves. Each mutation and call is noted by its path.
-vi.mock("@/client/rpc/client", () => {
-  const answers: Record<string, () => unknown> = {
-    "apps.live.catalog": () => served.catalog,
-    "apps.live.list": () => ({
-      apps: served.apps,
-      commandLines: served.commandLines,
-      invalid: [],
-      toSetUp: [],
-    }),
-    "browserExtensions.live.list": () => served.extensions,
-    "apps.live.catalogMarks": () => served.catalog,
-  };
-  const at = (path: string[]): unknown =>
-    new Proxy(() => {}, {
-      apply: () => null,
-      get: (_target, key) => {
-        if (typeof key !== "string") {
-          return;
-        }
-        const named = path.join(".");
-        if (key === "experimental_liveOptions" || key === "queryOptions") {
-          return () => ({
-            queryFn: answers[named] ?? (() => null),
-            queryKey: [named],
-          });
-        }
-        if (key === "mutationOptions") {
-          return (options: object = {}) => ({
-            ...options,
-            mutationFn: async (input: unknown) => {
-              served.mutations.push([named, input]);
-              return null;
-            },
-          });
-        }
-        if (key === "call") {
-          return async (input: unknown) => {
-            served.calls.push([named, input]);
-            return null;
-          };
-        }
-        return at([...path, key]);
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      call: (route, input) => {
+        served.calls.push([route, input]);
+        return null;
       },
-    });
-  return { rpcClient: at([]) };
-});
+      mutate: (route, input) => {
+        served.mutations.push([route, input]);
+        return null;
+      },
+      query: (route) => {
+        switch (route) {
+          case "apps.live.catalog":
+          case "apps.live.catalogMarks":
+            return served.catalog;
+          case "apps.live.list":
+            return {
+              apps: served.apps,
+              commandLines: served.commandLines,
+              invalid: [],
+              toSetUp: [],
+            };
+          case "browserExtensions.live.list":
+            return served.extensions;
+          default:
+            return null;
+        }
+      },
+    },
+  ),
+}));
 
 // The box is a whole composer, which wants the window's shell.
 vi.mock("./app-ask", async (original) => ({
@@ -156,11 +144,13 @@ function setUp(apps: unknown[]) {
 }
 
 function setApps(
-  queryClient: { setQueryData: (key: string[], data: unknown) => void },
+  queryClient: {
+    setQueryData: (key: readonly unknown[], data: unknown) => void;
+  },
   apps: unknown[],
 ) {
   act(() => {
-    queryClient.setQueryData(["apps.live.list"], {
+    queryClient.setQueryData(rpcClient.apps.live.list.experimental_liveKey(), {
       apps,
       invalid: [],
       toSetUp: [],
@@ -303,10 +293,16 @@ describe("a service's command line", () => {
     expect(screen.queryByText("Connect Gmail")).toBeNull();
 
     act(() => {
-      queryClient.setQueryData(["apps.live.list"], {
+      const list: readonly unknown[] =
+        rpcClient.apps.live.list.experimental_liveKey();
+      queryClient.setQueryData(list, {
         apps: [],
         commandLines: [
-          { ...commandLine, connection: undefined, status: "untested" },
+          {
+            ...commandLine,
+            connection: undefined,
+            status: "untested",
+          },
         ],
         invalid: [],
         toSetUp: [],
@@ -708,7 +704,13 @@ describe("a service added as a Chrome extension", () => {
     ],
     [
       "used without its desktop app",
-      [{ ...extension, connection: "refused", withoutDesktopApp: true }],
+      [
+        {
+          ...extension,
+          connection: "refused" as const,
+          withoutDesktopApp: true,
+        },
+      ],
     ],
     [
       "added with no desktop app",
@@ -838,7 +840,7 @@ describe("a service added as a Chrome extension", () => {
   });
 
   it("offers Connect again once the card of steps has closed", async () => {
-    const refused = { ...extension, connection: "refused" };
+    const refused = { ...extension, connection: "refused" as const };
     const { onToApps, wrap } = setUpPasswords([refused]);
     const { queryClient } = renderWithProviders(
       wrap(
@@ -848,13 +850,16 @@ describe("a service added as a Chrome extension", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
     act(() => {
       queryClient.setQueryData(
-        ["browserExtensions.live.list"],
+        rpcClient.browserExtensions.live.list.experimental_liveKey(),
         [{ ...refused, stepsCardUp: true }],
       );
     });
     expect(await screen.findByText("Finish in 1Password")).toBeTruthy();
     act(() => {
-      queryClient.setQueryData(["browserExtensions.live.list"], [refused]);
+      queryClient.setQueryData(
+        rpcClient.browserExtensions.live.list.experimental_liveKey(),
+        [refused],
+      );
     });
     expect(await screen.findByRole("button", { name: "Connect" })).toBeTruthy();
     expect(screen.queryByText("Finish in 1Password")).toBeNull();
@@ -862,7 +867,7 @@ describe("a service added as a Chrome extension", () => {
 
   it("closes the card of steps on Cancel", async () => {
     const { onToApps, wrap } = setUpPasswords([
-      { ...extension, connection: "refused", stepsCardUp: true },
+      { ...extension, connection: "refused" as const, stepsCardUp: true },
     ]);
     renderWithProviders(
       wrap(

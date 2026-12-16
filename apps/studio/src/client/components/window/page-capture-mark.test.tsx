@@ -10,28 +10,16 @@ const TARGET = browserTargetOf(StoreId.newTabId());
 
 const captures = vi.hoisted(() => ({ current: [] as unknown[] }));
 
-vi.mock("@/client/rpc/client", () => {
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: async () => (path.at(-2) === "askSystemForCapture" ? null : []),
-      get(_target, key) {
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({
-            queryFn: async () => captures.current,
-            queryKey: path,
-          });
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({
-            mutationFn: async () => null,
-            ...options,
-          });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      call: (route) => (route.endsWith("askSystemForCapture") ? null : []),
+      mutate: () => null,
+      query: () => captures.current,
+    },
+  ),
+}));
 
 const CAMERAS = [
   { deviceId: "built-in", groupId: "a", kind: "videoinput", label: "Built-in" },

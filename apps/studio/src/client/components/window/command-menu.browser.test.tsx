@@ -9,23 +9,9 @@ import { CommandMenu } from "./command-menu";
 const opened = vi.hoisted(() => ({ page: vi.fn<(url: string) => void>() }));
 
 // Every query stays pending: the menu's own rows are what is under test.
-vi.mock("@/client/rpc/client", () => {
-  const pending = () => new Promise(() => undefined);
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: pending,
-      get(_target, key) {
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({ queryFn: pending, queryKey: path });
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({ mutationFn: pending, ...options });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 vi.mock("@/client/components/window/shell-context", () => ({
   useShell: () => ({
@@ -175,12 +161,12 @@ describe("the row Return runs while typing", () => {
     const field = page.getByRole("combobox");
     await expect.element(page.getByText("New Tab Group")).toBeVisible();
 
-    // Return straight after the last letter, before the rows can follow.
+    // Return straight after the last letter, before the rows can follow: it
+    // runs once they have.
     await userEvent.type(field, "example.com{Enter}");
-    expect(opened.page).toHaveBeenLastCalledWith(
-      "https://example.com/",
-      "here",
-    );
+    await expect
+      .poll(() => opened.page.mock.lastCall)
+      .toEqual(["https://example.com/", "here"]);
   });
 
   it("stays on the first row when the rows change under a resting pointer", async () => {

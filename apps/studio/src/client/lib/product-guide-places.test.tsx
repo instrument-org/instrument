@@ -126,6 +126,9 @@ vi.mock("@/client/rpc/client", () => {
         return typeof key === "string" ? procedure([...route, key]) : undefined;
       },
     });
+  // Every answer is there on the first render, since a screen is read for its
+  // places as soon as it is up.
+  // oxlint-disable-next-line studio/no-handmade-rpc-mock -- see above
   return { rpcClient: procedure([]) };
 });
 vi.mock("@/client/components/theme-provider", () => ({

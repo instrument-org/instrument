@@ -17,12 +17,12 @@ const served = vi.hoisted(() => ({
 vi.mock("@/client/hooks/use-decision", () => ({
   useDecisionModelAvailable: () => served.canMean,
 }));
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const live = (key: string, read: () => unknown) => ({
     experimental_liveOptions: () => ({ queryFn: read, queryKey: [key] }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       apps: {
         addToSetUp: {
           mutationOptions: (options: object) => ({
@@ -61,7 +61,7 @@ vi.mock("@/client/rpc/client", () => {
           }),
         },
       },
-    },
+    }),
   };
 });
 

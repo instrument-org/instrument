@@ -24,29 +24,14 @@ vi.mock("@/client/hooks/use-developer-mode", async (importOriginal) => ({
 
 // What a query answers, by its path; every other query stays pending.
 const answers = new Map<string, unknown>();
-vi.mock("@/client/rpc/client", () => {
-  const pending = () => new Promise(() => undefined);
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: pending,
-      get(_target, key) {
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({
-            queryFn: () =>
-              answers.has(path.join("."))
-                ? Promise.resolve(answers.get(path.join(".")))
-                : pending(),
-            queryKey: path,
-          });
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({ mutationFn: pending, ...options });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      query: (route) => answers.get(route),
+    },
+  ),
+}));
 
 vi.mock("@/client/components/window/shell-context", () => ({
   useShell: () => ({

@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 
 const quitAndInstall = vi.hoisted(() => vi.fn());
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: { preferences: { quitAndInstall: { call: quitAndInstall } } },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    preferences: { quitAndInstall: { call: quitAndInstall } },
+  }),
 }));
 
 import { showsAsRestarting, useInstallUpdate } from "./use-install-update";

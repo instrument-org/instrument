@@ -11,7 +11,7 @@ vi.mock("@/client/hooks/use-connected-plans", () => ({
   usePlanStanding: () => undefined,
 }));
 
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const mutation =
     () =>
     (options: object = {}) => ({
@@ -19,7 +19,7 @@ vi.mock("@/client/rpc/client", () => {
       mutationFn: () => Promise.resolve(),
     });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       apps: {
         connectBannerAt: {
           queryOptions: (options: { input: unknown }) => ({
@@ -59,7 +59,7 @@ vi.mock("@/client/rpc/client", () => {
           },
         },
       },
-    },
+    }),
   };
 });
 

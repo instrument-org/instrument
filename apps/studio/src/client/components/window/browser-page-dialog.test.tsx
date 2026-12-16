@@ -6,14 +6,14 @@ import { renderWithProviders } from "@/tests/render";
 
 import { PageDialogOver } from "./browser-page-dialog";
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     browser: {
       answerPageDialog: {
         mutationOptions: () => ({ mutationFn: () => Promise.resolve() }),
       },
     },
-  },
+  }),
 }));
 
 beforeEach(() => {

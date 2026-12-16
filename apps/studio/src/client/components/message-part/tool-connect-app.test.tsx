@@ -48,8 +48,8 @@ const { mocks, mutation, query } = vi.hoisted(() => ({
   }),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
       allow: {
         mutationOptions: (options: object) => ({
@@ -119,7 +119,7 @@ vi.mock("@/client/rpc/client", () => ({
         }),
       },
     },
-  },
+  }),
 }));
 
 const openPage = vi.fn<(url: string) => string | undefined>();

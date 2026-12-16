@@ -37,8 +37,8 @@ const APPS = [
   ["mail", "Mail", "mcp"],
 ] as const;
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
       allow: mutation(() => Promise.resolve()),
       cancelOAuth: mutation(() => Promise.resolve()),
@@ -88,7 +88,7 @@ vi.mock("@/client/rpc/client", () => ({
       },
       openExternalLink: mutation(() => Promise.resolve()),
     },
-  },
+  }),
 }));
 
 async function showCard(width: number, slugs: readonly string[]) {

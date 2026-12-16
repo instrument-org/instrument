@@ -29,13 +29,13 @@ const stream = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     window: {
       events: { command: { call: () => Promise.resolve(stream.read()) } },
       takePending: { call: () => Promise.resolve([]) },
     },
-  },
+  }),
 }));
 
 const handlers = {

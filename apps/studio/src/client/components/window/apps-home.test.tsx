@@ -27,12 +27,12 @@ const served = vi.hoisted(() => ({
   plans: undefined as Record<string, boolean> | undefined,
   toSetUp: [] as string[],
 }));
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const live = (key: string, read: () => unknown) => ({
     experimental_liveOptions: () => ({ queryFn: read, queryKey: [key] }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       history: { noteAppHomePage: { call: () => Promise.resolve() } },
       apps: {
         catalogByMeaning: {
@@ -78,7 +78,7 @@ vi.mock("@/client/rpc/client", () => {
           })),
         },
       },
-    },
+    }),
   };
 });
 const { pressShortcut } = vi.hoisted(() => ({ pressShortcut: vi.fn() }));

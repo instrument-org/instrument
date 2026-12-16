@@ -13,8 +13,10 @@ const { openPath } = vi.hoisted(() => ({
 vi.mock("@/client/hooks/use-open-external-link", () => ({
   useOpenExternalLink: () => vi.fn(),
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: { utils: { openPath: { call: openPath } } },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    utils: { openPath: { call: openPath } },
+  }),
 }));
 
 function folder(path: string): SessionMessageDataPart.SentFolderDataPart {

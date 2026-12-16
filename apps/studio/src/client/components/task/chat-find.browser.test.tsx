@@ -23,8 +23,8 @@ import { ChatFind } from "./chat-find";
 const rpc = vi.hoisted(() => ({
   find: vi.fn<(input: { query: string }) => Promise<TurnMatches[]>>(),
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       message: {
         find: {
@@ -38,7 +38,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const CHAT = "chat_01M6Y425TKVX7ETRAJ07DGTRNP" as ChatId;

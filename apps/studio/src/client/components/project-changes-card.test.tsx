@@ -9,8 +9,8 @@ const { undoChanges } = vi.hoisted(() => ({
   undoChanges: vi.fn(() => Promise.resolve({ skipped: 0, undone: 3 })),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       projects: {
         list: {
@@ -30,7 +30,7 @@ vi.mock("@/client/rpc/client", () => ({
         undoChanges: { call: undoChanges },
       },
     },
-  },
+  }),
 }));
 
 const changes = [

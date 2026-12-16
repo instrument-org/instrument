@@ -8,14 +8,14 @@ import { AppErrorFallback } from "./app-error-fallback";
 
 // No main process here. The report button reads whether reports send automatically; these tests only
 // need it to render.
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const live = (key: string, data: unknown) => ({
     experimental_liveOptions: () => ({ queryFn: () => data, queryKey: [key] }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       preferences: { live: { get: live("preferences", {}) } },
-    },
+    }),
   };
 });
 

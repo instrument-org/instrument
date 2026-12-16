@@ -23,7 +23,9 @@ vi.mock("@/client/drafts/store", async (original) => {
   };
 });
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 vi.mock("@/client/lib/kept-state", async (original) => ({
   ...(await original<typeof import("@/client/lib/kept-state")>()),

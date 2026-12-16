@@ -6,8 +6,8 @@ import { useMoveDismissalsFromThisComputer } from "./dismissals-from-this-comput
 
 const setDismissals = vi.fn(async (_input: unknown) => undefined);
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       dismissals: {
         live: {
@@ -23,7 +23,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const STORAGE_KEY = "studio.dismissed-model-offers.v1";

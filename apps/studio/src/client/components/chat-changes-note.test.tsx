@@ -17,8 +17,8 @@ vi.mock("./window/chat-list-query", () => ({
   }),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       chats: { undoChanges: { call: undoChanges } },
       projects: {
@@ -32,7 +32,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const chat = (name: string) => ChatIdSchema.parse(name);

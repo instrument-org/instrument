@@ -138,8 +138,8 @@ function silent(): AsyncIterable<never> {
   };
 }
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     actions: {
       list: {
         call: async () => ({
@@ -237,7 +237,7 @@ vi.mock("@/client/rpc/client", () => ({
         tabDone: { call: tabDone },
       },
     },
-  },
+  }),
 }));
 
 vi.mock("@/client/bookmarks/actions", () => ({

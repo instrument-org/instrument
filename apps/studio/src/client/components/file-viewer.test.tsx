@@ -68,8 +68,8 @@ const { downloadMark, openExternalLinkSpy } = vi.hoisted(() => ({
   openExternalLinkSpy: vi.fn(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: {
       downloadMark: {
         queryOptions: ({ input }: { input: { path: string } }) => ({
@@ -107,7 +107,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 // A `.md` that arrived in the chat's folder: one image of every kind the agent's

@@ -1,3 +1,4 @@
+import { rpcClient } from "@/client/rpc/client";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,36 +26,17 @@ vi.mock("@/client/components/theme-provider", () => ({
   useTheme: () => ({ resolvedTheme: "light" }),
 }));
 
-vi.mock("@/client/rpc/client", () => {
-  const route = (path: string[]): unknown =>
-    new Proxy(() => {}, {
-      get: (_target, name: string) => {
-        const key = path.join(".");
-        switch (name) {
-          case "call":
-            return async (input: unknown) => calls.get(key)?.(input) ?? null;
-          case "key":
-          case "queryKey":
-            return () => [key];
-          case "mutationOptions":
-            return (options: object = {}) => ({
-              ...options,
-              mutationFn: async (input: unknown) =>
-                calls.get(key)?.(input) ?? null,
-            });
-          case "experimental_liveOptions":
-          case "queryOptions":
-            return ({ input }: { input?: unknown } = {}) => ({
-              queryFn: () => reads.get(key)?.(input) ?? data.get(key) ?? null,
-              queryKey: [key, input],
-            });
-          default:
-            return route([...path, name]);
-        }
-      },
-    });
-  return { rpcClient: route([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      call: (route, input) => calls.get(route)?.(input) ?? null,
+      mutate: (route, input) => calls.get(route)?.(input) ?? null,
+      query: (route, input) =>
+        reads.get(route)?.(input) ?? data.get(route) ?? null,
+    },
+  ),
+}));
 
 // Noon today, held for every test, so a row a few minutes old reads as
 // today even when the suite runs just after midnight.
@@ -354,7 +336,9 @@ describe("ActivityPage left open", () => {
       log.push({ n, time: opened + n });
     }
     vi.setSystemTime(opened + 1000);
-    await queryClient.refetchQueries({ queryKey: ["actions.list"] });
+    await queryClient.refetchQueries({
+      queryKey: rpcClient.actions.list.key(),
+    });
 
     await waitFor(() => {
       expect(settingsListed()).toEqual([
@@ -379,7 +363,9 @@ describe("ActivityPage left open", () => {
 
     log.push({ n: 2, time: opened + 90_000 });
     vi.setSystemTime(opened + 120_000);
-    await queryClient.refetchQueries({ queryKey: ["actions.list"] });
+    await queryClient.refetchQueries({
+      queryKey: rpcClient.actions.list.key(),
+    });
 
     await screen.findByText("Setting 2");
     await waitFor(() => {

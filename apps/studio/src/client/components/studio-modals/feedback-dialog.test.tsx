@@ -35,8 +35,8 @@ vi.mock("@/client/hooks/use-developer-mode", () => ({
   useDeveloperMode: () => false,
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     captures: {
       build: {
         queryOptions: () => ({
@@ -104,7 +104,7 @@ vi.mock("@/client/rpc/client", () => ({
       },
       sendFeedback: { call: vi.fn() },
     },
-  },
+  }),
 }));
 
 vi.mock("@/client/components/dictation-controls", () => ({

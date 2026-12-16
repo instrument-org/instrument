@@ -42,8 +42,8 @@ const state = vi.hoisted(() => ({
 
 // The default is a live read: saving one answers the next read with it, as
 // the preferences store does once Continue writes it.
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     auth: {
       live: {
         hasToken: {
@@ -104,7 +104,7 @@ vi.mock("@/client/rpc/client", () => ({
         }),
       },
     },
-  },
+  }),
 }));
 
 const openRouter = {

@@ -26,7 +26,9 @@ const files = vi.hoisted(() => ({
     ),
   },
 }));
-vi.mock("@/client/rpc/client", () => ({ rpcClient: { files } }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({ files }),
+}));
 
 const theme = vi.hoisted(() => ({ resolvedTheme: "light" }));
 vi.mock("@/client/components/theme-provider", () => ({

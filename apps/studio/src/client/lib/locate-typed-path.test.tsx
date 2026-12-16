@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { type MissedPath, missedPathNotice } from "./locate-typed-path";
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 describe("missedPathNotice", () => {
   it.each<[MissedPath, string, string]>([

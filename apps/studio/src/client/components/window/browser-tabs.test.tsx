@@ -69,20 +69,9 @@ vi.mock("@/client/components/window/browser-panel", () => ({
 }));
 vi.mock("./ask-tray", () => ({ AskTray: () => null }));
 
-vi.mock("@/client/rpc/client", () => {
-  const pending = () => new Promise(() => undefined);
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: pending,
-      get(_target, key) {
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({ queryFn: pending, queryKey: path });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 it("keeps the tab's forward steps when another page attaches before a step back lands", () => {
   pool.attached.add(browserTargetOf(PAGE));

@@ -13,6 +13,8 @@
 import { type QueryClient } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
 
+import { fakeRpcClient } from "./rpc-client";
+
 /** What each query answers, by its path under `rpcClient`. */
 export const answers = new Map<string, unknown>();
 /** Each call made, by its path. */
@@ -58,39 +60,30 @@ export async function landAccount(queryClient: QueryClient, status: unknown) {
   await act(() => queryClient.invalidateQueries());
 }
 
-function rpcPath(path: string[]): unknown {
-  const key = path.join(".");
-  const options = () => ({
-    queryFn: () => answers.get(key) ?? null,
-    queryKey: path,
-  });
-  const end: Record<string, unknown> = {
-    call: () => {
-      calls.push(key);
-      if (key === "auth.signInSocial") {
-        return new Promise((resolve) => {
-          settle = resolve;
-        });
+export const rpcClient = fakeRpcClient(
+  {},
+  {
+    call: (route) => {
+      calls.push(route);
+      switch (route) {
+        case "auth.cancelSignIn": {
+          settle?.("canceled");
+          return undefined;
+        }
+        case "auth.signInSocial": {
+          return new Promise((resolve) => {
+            settle = resolve;
+          });
+        }
+        case "auth.takeInvite": {
+          return null;
+        }
+        default: {
+          return undefined;
+        }
       }
-      if (key === "auth.takeInvite") {
-        return Promise.resolve(null);
-      }
-      if (key === "auth.cancelSignIn") {
-        settle?.("canceled");
-      }
-      return new Promise(() => {});
     },
-    experimental_liveOptions: options,
-    key: () => path,
-    mutationOptions: () => ({ mutationFn: () => Promise.resolve() }),
-    queryOptions: options,
-  };
-  return new Proxy(end, {
-    get: (target, name) =>
-      typeof name === "string" && name in target
-        ? target[name]
-        : rpcPath([...path, String(name)]),
-  });
-}
-
-export const rpcClient = rpcPath([]);
+    mutate: () => null,
+    query: (route) => answers.get(route) ?? null,
+  },
+);

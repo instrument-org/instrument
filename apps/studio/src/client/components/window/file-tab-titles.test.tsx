@@ -8,8 +8,8 @@ import { useFileTabTitles } from "./file-tab-titles";
 
 const reads = vi.hoisted(() => ({ paths: [] as string[][] }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       computer: {
         titles: {
@@ -31,7 +31,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 it("keeps the titles of the files still open while another closes", async () => {

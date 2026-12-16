@@ -9,11 +9,11 @@ const auth = vi.hoisted(() => ({
 
 const openWebsite = vi.hoisted(() => vi.fn());
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     auth: { ...auth, cancelSignIn: { call: vi.fn() } },
     billing: { openWebsite: { call: openWebsite } },
-  },
+  }),
 }));
 
 import { type ConnectResult } from "./use-connect-flow";

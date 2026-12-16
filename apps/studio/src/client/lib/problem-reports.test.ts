@@ -15,7 +15,9 @@ import { toast } from "@/client/lib/toast";
 import { getDefaultStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 vi.mock("@/client/lib/toast", () => ({ toast: vi.fn() }));
 
 const sent = {

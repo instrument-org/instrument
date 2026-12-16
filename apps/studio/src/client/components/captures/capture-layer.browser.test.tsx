@@ -20,8 +20,8 @@ const agentNote = vi.hoisted(() =>
   })),
 );
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     captures: { agentNote: { call: agentNote } },
     workspaces: {
       current: {
@@ -31,7 +31,7 @@ vi.mock("@/client/rpc/client", () => ({
         }),
       },
     },
-  },
+  }),
 }));
 
 vi.mock("@/client/components/theme-provider", () => ({

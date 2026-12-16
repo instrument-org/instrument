@@ -21,8 +21,8 @@ const mocks = vi.hoisted(() => ({
   settle: vi.fn<(input: { outcome: string }) => Promise<void>>(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     problems: {
       setOfferFeedback: {
         mutationOptions: (options: object) => ({
@@ -42,7 +42,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const chatId = ChatIdSchema.parse("2026-10-27-pricing");

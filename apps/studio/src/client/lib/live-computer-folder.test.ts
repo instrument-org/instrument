@@ -18,8 +18,8 @@ const { opened } = vi.hoisted(() => ({
   }[],
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       computer: {
         list: {
@@ -71,7 +71,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const input = { id: "window" as ChatId, path: "/Users/mac-user/Downloads" };

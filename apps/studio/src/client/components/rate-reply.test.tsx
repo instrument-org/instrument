@@ -11,10 +11,10 @@ const mocks = vi.hoisted(() => ({
   rate: vi.fn<(input: { rating: string }) => Promise<void>>(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: { chats: { rateReply: { call: mocks.rate } } },
-  },
+  }),
 }));
 
 const chatId = ChatIdSchema.parse("2026-12-14-pricing");

@@ -20,29 +20,17 @@ const calls = vi.hoisted(() => ({
 
 // Every route a call reaches is recorded and answers with a path; every
 // query stays pending.
-vi.mock("@/client/rpc/client", () => {
-  const pending = () => new Promise(() => undefined);
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: (_target, _this, args: unknown[]) => {
-        if (path.at(-1) !== "call") {
-          return pending();
-        }
-        calls.rpc(path.slice(0, -1).join("."), args[0]);
-        return Promise.resolve("/Users/mac-user/somewhere");
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      call: (route, input) => {
+        calls.rpc(route, input);
+        return "/Users/mac-user/somewhere";
       },
-      get(_target, key) {
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({ queryFn: pending, queryKey: path });
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({ mutationFn: pending, ...options });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
-});
+    },
+  ),
+}));
 
 const HOUSE: Project = {
   color: "#0f9d6e",

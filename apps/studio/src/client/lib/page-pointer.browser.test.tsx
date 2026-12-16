@@ -24,7 +24,7 @@ vi.mock("@/client/lib/browser-host", () => ({ WINDOW_BROWSER_HOST: "main" }));
 vi.mock("@/client/lib/capture-exception", () => ({
   captureException: vi.fn(),
 }));
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   // A stream that stays open without ever yielding.
   const quiet = {
     call: (_input: unknown, options?: { signal?: AbortSignal }) =>
@@ -46,7 +46,7 @@ vi.mock("@/client/rpc/client", () => {
     popup: isPopup,
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       browser: {
         events: {
           focusGuest: quiet,
@@ -96,7 +96,7 @@ vi.mock("@/client/rpc/client", () => {
         syncHostFocus: done,
         syncRasterBudget: done,
       },
-    },
+    }),
   };
 });
 

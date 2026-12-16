@@ -14,8 +14,8 @@ const { showFolderPicker, showInFolder } = vi.hoisted(() => ({
   showInFolder: vi.fn<(path: string) => Promise<void>>(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: { showFolderPicker: { call: showFolderPicker } },
     // A folder's path names the places the computer has.
     workspace: {
@@ -45,7 +45,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 vi.mock(import("@/client/lib/show-in-files"), async (importOriginal) => ({
   ...(await importOriginal()),

@@ -11,10 +11,10 @@ vi.mock("@/client/lib/browser-pool", () => ({
   setPaintHost: vi.fn(),
   showOverSlot: vi.fn(),
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     browser: { setEmulatedDevice: { call: vi.fn(() => Promise.resolve()) } },
-  },
+  }),
 }));
 
 const targetId = browserTargetOf(StoreId.newTabId());

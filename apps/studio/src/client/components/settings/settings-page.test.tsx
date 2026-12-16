@@ -14,28 +14,9 @@ vi.mock("@/client/hooks/use-developer-mode", async (importOriginal) => ({
 
 // What the sidebar lists is decided before anything is read, so every query
 // stays pending and the parts draw as they do while loading.
-vi.mock("@/client/rpc/client", () => {
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: () => new Promise(() => undefined),
-      get(_target, key) {
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({
-            queryFn: () => new Promise(() => undefined),
-            queryKey: path,
-          });
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({
-            mutationFn: () => new Promise(() => undefined),
-            ...options,
-          });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 function setPlatform(platform: NodeJS.Platform) {
   Object.defineProperty(window, "electron", {

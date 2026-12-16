@@ -32,8 +32,8 @@ vi.mock("@/client/hooks/use-files-start-href", () => ({
   useFilesStartHref: () => "/files?path=&root=~",
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     window: {
       live: {
         tabGroupsElsewhere: {
@@ -44,7 +44,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const WINDOW_TAB = TabIdSchema.parse("window");

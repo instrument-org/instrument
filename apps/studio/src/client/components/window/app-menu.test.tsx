@@ -11,47 +11,28 @@ const calls = vi.hoisted(() => ({ mutated: vi.fn() }));
 // Every query stays pending but the directory's marks, which list Gmail and
 // a site that signs in one account at a time; a mutation records its route
 // and input.
-vi.mock("@/client/rpc/client", () => {
-  const pending = () => new Promise(() => undefined);
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: () => pending(),
-      get(_target, key) {
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({
-            queryFn:
-              path.join(".") === "apps.live.catalogMarks"
-                ? () =>
-                    Promise.resolve([
-                      {
-                        name: "Gmail",
-                        offersAnotherAccount: true,
-                        slug: "gmail",
-                      },
-                      {
-                        name: "Example Notes",
-                        offersAnotherAccount: false,
-                        slug: "example-notes",
-                      },
-                    ])
-                : pending,
-            queryKey: path,
-          });
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({
-            mutationFn: (input: unknown) => {
-              calls.mutated(path.join("."), input);
-              return Promise.resolve();
-            },
-            ...options,
-          });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      mutate: (route, input) => {
+        calls.mutated(route, input);
+        return null;
       },
-    });
-  return { rpcClient: procedure([]) };
-});
+      query: (route) =>
+        route === "apps.live.catalogMarks"
+          ? [
+              { name: "Gmail", offersAnotherAccount: true, slug: "gmail" },
+              {
+                name: "Example Notes",
+                offersAnotherAccount: false,
+                slug: "example-notes",
+              },
+            ]
+          : undefined,
+    },
+  ),
+}));
 
 vi.mock("./use-connect-from-directory", () => ({
   useConnectOnPage: () => () => undefined,

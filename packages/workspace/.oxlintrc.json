@@ -211,7 +211,7 @@
             "src/lib/key-folder-case.ts": 1,
             "src/lib/legacy-outputs.ts": 1,
             "src/lib/move-app-folders.ts": 2,
-            "src/lib/move-entry.ts": 5,
+            "src/lib/move-entry.ts": 4,
             "src/lib/native-sandbox/disk.ts": 2,
             "src/lib/permissions/chat-rules.ts": 1,
             "src/lib/read-store-copy.ts": 2,

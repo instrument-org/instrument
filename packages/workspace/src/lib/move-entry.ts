@@ -143,10 +143,12 @@ export function copyTreeSync(
   }
   if (stats.isDirectory()) {
     fs.mkdirSync(to);
+    // oxlint-disable-next-line studio/no-sync-content-read -- a move runs before anything opens what it moves, so it stays synchronous like the rest of this module
     for (const name of fs.readdirSync(from)) {
       copyTreeSync(path.join(from, name), path.join(to, name), onLinkLeft);
     }
   } else if (stats.isFile()) {
+    // oxlint-disable-next-line studio/no-sync-content-read -- a move runs before anything opens what it moves, so it stays synchronous like the rest of this module
     fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
   } else {
     // A socket or a pipe is a program's, gone with it.
@@ -263,6 +265,7 @@ export function removeEntrySync(entry: string): void {
  * were done.
  */
 function unlinkLinksWithinSync(dir: string): void {
+  // oxlint-disable-next-line studio/no-sync-content-read -- a move runs before anything opens what it moves, so it stays synchronous like the rest of this module
   for (const name of fs.readdirSync(dir)) {
     const entry = path.join(dir, name);
     const stats = fs.lstatSync(entry);

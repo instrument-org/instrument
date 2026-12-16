@@ -109,14 +109,6 @@ describe("siteIconFor", () => {
     });
   });
 
-  it("asks for a hosted page's icon under the pages host", async () => {
-    site.light = image("pages");
-    expect(await iconOf("light", "page-abc123.instrument.page")).toBe("pages");
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      "https://icons.instrument.work/v1/instrument.page?theme=light",
-    ]);
-  });
-
   it("keeps a site having none for as long as the service says", async () => {
     site.light = none;
     expect(await iconOf()).toBeUndefined();

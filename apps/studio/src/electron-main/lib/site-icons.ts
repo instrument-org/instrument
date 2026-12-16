@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 
 import { isPublicPage } from "@/electron-main/browser-view/page-title-fetch";
-import { APP_DOMAIN, PAGES_DOMAIN, withoutWww } from "@instrument-org/shared";
+import { APP_DOMAIN, withoutWww } from "@instrument-org/shared";
 
 /**
  * Site icons, fetched once and kept on disk.
@@ -205,11 +205,10 @@ export async function pageIconFor(
  * than "never".
  */
 export async function siteIconFor(
-  pageHost: string,
+  host: string,
   theme: Theme,
   deps: Deps,
 ): Promise<SiteIcon | undefined> {
-  const host = iconSiteOf(pageHost);
   if (!isSiteIconHost(host)) {
     return undefined;
   }
@@ -241,11 +240,10 @@ export async function siteIconFor(
  * the service could not be reached, so the caller draws the icon instead.
  */
 export async function siteMarkFor(
-  pageHost: string,
+  host: string,
   theme: Theme,
   deps: Deps,
 ): Promise<SiteIcon | undefined> {
-  const host = iconSiteOf(pageHost);
   if (!isSiteIconHost(host)) {
     return undefined;
   }
@@ -262,11 +260,10 @@ export async function siteMarkFor(
  * caller that wants a larger copy of a site's icon than its page named.
  */
 export async function siteServedIconFor(
-  pageHost: string,
+  host: string,
   theme: Theme,
   deps: Deps,
 ): Promise<SiteIcon | undefined> {
-  const host = iconSiteOf(pageHost);
   if (!isSiteIconHost(host)) {
     return undefined;
   }
@@ -485,15 +482,6 @@ function isPublicAddress(address: string) {
 
 function isSvgUrl(url: string) {
   return /\.svg$/i.test(URL.parse(url)?.pathname ?? "");
-}
-
-/**
- * The host whose icon a host wears. Every page hosted at
- * `<id>.instrument.page` is a host of its own that no icon service knows, and
- * every one names the same icon, so each wears the pages host's.
- */
-function iconSiteOf(host: string): string {
-  return host.endsWith(`.${PAGES_DOMAIN}`) ? PAGES_DOMAIN : host;
 }
 
 /** A host an icon is kept for: a name, and not this machine's. */

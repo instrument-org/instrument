@@ -38,11 +38,24 @@ export type RenderImageResult =
 // keep full chroma resolution: 4:2:0 subsampling halves color detail, which
 // smears the hairline chart rules and 1px UI borders this pipeline exists to
 // keep legible. Below that the file size matters more than the smearing.
+//
+// `quality` is ffmpeg's `-q:v` for mjpeg, lower meaning better: 2 writes the
+// tables libjpeg writes at about quality 94, 3 at about 90, 5 at about 83.
 const JPEG_STEPS = [
   { pixelFormat: "yuvj444p", quality: 2 },
   { pixelFormat: "yuvj444p", quality: 5 },
   { pixelFormat: "yuvj420p", quality: 8 },
   { pixelFormat: "yuvj420p", quality: 14 },
+] as const;
+
+// Where a render asked for JPEG starts: about libjpeg quality 90 with full
+// chroma. Measured on browser screenshots taken at two device pixels per CSS
+// pixel and scaled to the preview size, it is 40-60% of the PNG's bytes on
+// text-dense pages and 13-35% on image-heavy ones, with small text that reads
+// the same at 100%. The steps below it are the ladder's lower ones.
+const JPEG_FIRST_STEPS = [
+  { pixelFormat: "yuvj444p", quality: 3 },
+  ...JPEG_STEPS.filter((step) => step.quality > 3),
 ] as const;
 
 const SHRINK_STEPS = 6;
@@ -117,10 +130,12 @@ export function measureImage(
  * Re-render an image (optionally cropping first) at a target size, encoded
  * small enough to send.
  *
- * PNG comes first and usually wins: these are screenshots, charts, and
- * documents, where lossy artifacts land on exactly the small text the caller
- * wants read. JPEG is the fallback for when PNG will not fit, and shrinking is
- * the fallback for when no quality setting will.
+ * PNG comes first by default and usually wins: these are screenshots, charts,
+ * and documents, where lossy artifacts land on exactly the small text the
+ * caller wants read. JPEG is the fallback for when PNG will not fit, and
+ * shrinking is the fallback for when no quality setting will. `format: "jpeg"`
+ * skips PNG and starts at JPEG near quality 90, for a caller that sends many
+ * images in one session.
  *
  * Refuses without trying when the source declares more pixels than
  * `MAX_DECODED_PIXELS`. That check lives here because this is the only place
@@ -136,12 +151,14 @@ export function measureImage(
  */
 export async function renderImage({
   bytes,
+  format = "png",
   maxBytes,
   region,
   signal,
   target,
 }: {
   bytes: Buffer;
+  format?: "jpeg" | "png";
   maxBytes: number;
   region?: ImageRegion;
   signal?: AbortSignal;
@@ -156,7 +173,7 @@ export async function renderImage({
     return { state: "failed" };
   }
 
-  // Written once and read by every attempt below, since all thirty of them
+  // Written once and read by every attempt below, since all of them
   // decode the same bytes.
   const staged = await stageInput(bytes);
   if (!staged) {
@@ -167,10 +184,13 @@ export async function renderImage({
     let attempt = target;
 
     for (let step = 0; step < SHRINK_STEPS; step++) {
-      const candidates = [
-        { toJpeg: false },
-        ...JPEG_STEPS.map((jpeg) => ({ ...jpeg, toJpeg: true })),
-      ];
+      const candidates =
+        format === "jpeg"
+          ? JPEG_FIRST_STEPS.map((jpeg) => ({ ...jpeg, toJpeg: true }))
+          : [
+              { toJpeg: false },
+              ...JPEG_STEPS.map((jpeg) => ({ ...jpeg, toJpeg: true })),
+            ];
 
       for (const candidate of candidates) {
         const rendered = await runFfmpeg({
@@ -183,7 +203,7 @@ export async function renderImage({
         });
         if (rendered === "unavailable") {
           // Every remaining step is the same spawn with different arguments, so
-          // one that never started settles all thirty of them.
+          // one that never started settles all of them.
           return { state: "unavailable" };
         }
         if (rendered && rendered.byteLength <= maxBytes) {

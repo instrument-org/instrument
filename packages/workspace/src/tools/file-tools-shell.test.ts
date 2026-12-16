@@ -10,6 +10,7 @@ import { grantFolder } from "../lib/chat/grants";
 import { folderReach } from "../lib/chat/folder-reach";
 import { createLocalBashEnv } from "../lib/create-bash-env";
 import { FFMPEG_PATH } from "../lib/ffmpeg";
+import { measureImage } from "../lib/render-image";
 import { updatePermissionSettings } from "../lib/permissions/rules";
 import { sessionToolFs } from "../lib/tool-fs";
 import { chatDir } from "../lib/record-folders";
@@ -464,13 +465,18 @@ describe.skipIf(process.platform === "win32")("a browser screenshot", () => {
     });
   }
 
-  it("is shown from the work folder", async () => {
+  it("is shown from the work folder, encoded as JPEG", async () => {
     await drawPng(path.join(work, "shot.png"));
 
-    expect(await screenshotAt(path.join(work, "shot.png"))).toMatchObject({
+    const screenshot = await screenshotAt(path.join(work, "shot.png"));
+    expect(screenshot).toMatchObject({
       height: 30,
+      mimeType: "image/jpeg",
       width: 40,
     });
+    expect(
+      measureImage(Buffer.from(screenshot?.base64Data ?? "", "base64")),
+    ).toMatchObject({ height: 30, mediaType: "image/jpeg", width: 40 });
   });
 
   it("is left out when its name is a link to a closed folder", async () => {

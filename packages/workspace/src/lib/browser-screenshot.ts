@@ -9,9 +9,17 @@ import { shellPath } from "./workspace-fs-layout";
 
 /**
  * A screenshot an `agent-browser` command took, as the model is shown it with
- * the result of the bash call that took it. The bytes are the same preview
+ * the result of the bash call that took it. It is the size of the preview
  * `read_file` would make of the file, so the size it reports is the size the
- * model sees, and the image costs what one `read_file` of it would.
+ * model sees, and the image costs the tokens one `read_file` of it would.
+ *
+ * A browser screenshot is encoded as JPEG, where `read_file` keeps a PNG. A
+ * browsing session takes one after another, and every image stays in the
+ * request until the oldest are cut to fit (`limitModelImages`), which misses the
+ * provider's prompt cache. At about half the PNG's bytes for a page of text
+ * and far less for a page of photos (`renderImage` has the numbers), that cut
+ * comes much later. The file on disk is untouched, so `read_file` and a region
+ * read still see its own pixels.
  */
 export const BrowserScreenshotSchema = z.object({
   base64Data: z.string(),
@@ -50,13 +58,14 @@ export async function browserScreenshot({
     return undefined;
   }
   const fileData = Buffer.from(read.buffer, read.byteOffset, read.byteLength);
-  return imagePreview(fileData, signal);
+  return imagePreview(fileData, signal, "jpeg");
 }
 
 /** An image as a model is shown it, or nothing for one that can't be sent whole. */
 export async function imagePreview(
   fileData: Buffer,
   signal: AbortSignal,
+  format: "jpeg" | "png" = "png",
 ): Promise<BrowserScreenshot | undefined> {
   const size = measureImage(fileData);
   const target = size && imageViewSize({ ...size, limits: PREVIEW_LIMITS });
@@ -68,7 +77,13 @@ export async function imagePreview(
   ) {
     return undefined;
   }
-  const preview = await previewImage({ fileData, signal, size, target });
+  const preview = await previewImage({
+    fileData,
+    format,
+    signal,
+    size,
+    target,
+  });
   if (preview.isErr()) {
     return undefined;
   }

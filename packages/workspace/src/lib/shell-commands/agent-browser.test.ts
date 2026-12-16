@@ -1597,6 +1597,68 @@ describe("agent-browser routing", () => {
     });
   });
 
+  describe("after a command that acted on the page failed", () => {
+    const staleRef = {
+      exitCode: 1,
+      stderr:
+        "✗ Ref @e6 is from a document that is no longer loaded. Run snapshot again.\n",
+      stdout: "",
+    };
+
+    /** One bash call's command, which every invocation of a test runs through. */
+    async function oneCallsCommand() {
+      const call = createAgentBrowserCommand({
+        chatId,
+        layout: await sessionLayout({ chatId, sessionId }),
+        sessionId,
+      });
+      return (args: string[]) => call.execute(args, commandCtx);
+    }
+
+    /** The subcommands the CLI was run with, past the session. */
+    async function ranSubcommands() {
+      return (await agentBrowserRunsOfItsOwn()).map(
+        (run) => run.args[run.args.indexOf(sessionId) + 1],
+      );
+    }
+
+    it("skips a key pressed wherever focus is, sending nothing", async () => {
+      await answerAgentBrowser((given) =>
+        given.includes("click")
+          ? staleRef
+          : { exitCode: 0, stderr: "", stdout: "✓ Done\n" },
+      );
+      const run = await oneCallsCommand();
+
+      await run(["click", "@e6"]);
+      const result = await run(["press", "Enter"]);
+
+      expect(result).toStrictEqual({
+        exitCode: 1,
+        stderr: "",
+        stdout:
+          "Skipped `press Enter`: `click @e6` failed earlier in this bash call, so focus may be in another field. Nothing was sent. Take a fresh `snapshot -i` and act on a ref: `fill @eN …`, `type @eN …`, or `click @eN` and then the keys.\n",
+      });
+      expect(await ranSubcommands()).not.toContain("press");
+    });
+
+    it("presses keys again once a field is filled by its ref", async () => {
+      await answerAgentBrowser((given) =>
+        given.includes("click")
+          ? staleRef
+          : { exitCode: 0, stderr: "", stdout: "✓ Done\n" },
+      );
+      const run = await oneCallsCommand();
+
+      await run(["click", "@e6"]);
+      await run(["fill", "@e6", "x"]);
+      const result = await run(["press", "Enter"]);
+
+      expect(result.exitCode).toBe(0);
+      expect(await ranSubcommands()).toContain("press");
+    });
+  });
+
   it("stops typing at the first run that fails", async () => {
     await answerAgentBrowser((given) =>
       given.includes("focus")

@@ -16,6 +16,7 @@ import { stubPlatform } from "../test/helpers/stub-platform";
 import { instrumentAgent } from "../agents/instrument";
 import { getSystemInfoText, getUserText } from "./context/context-message";
 import { STOPPED_TOOL_CALL_ERROR_TEXT } from "../constants";
+import * as agentBrowserFocus from "./commands/agent-browser-focus-model-text";
 import * as agentBrowserGuide from "./guides/agent-browser-guide";
 import * as adminCommand from "./notes/admin-command-model-text";
 import * as appEvent from "./notes/app-event-model-text";
@@ -619,6 +620,10 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       tabSoundLabels: (["muted", "mutedByPerson", "playing", "silent"] as const)
         .map((each) => String(tabSound.tabSoundLabel(each)))
         .join(", "),
+      focusUnknownSkip: agentBrowserFocus.focusUnknownSkipModelText({
+        failed: "click @e6",
+        skipped: "press Enter",
+      }),
       humanCheckChallenge: humanCheck.humanCheckModelNote({
         host: "shop.example.com",
         reason: "challenge",

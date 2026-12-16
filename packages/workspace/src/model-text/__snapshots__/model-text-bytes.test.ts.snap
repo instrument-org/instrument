@@ -1580,6 +1580,8 @@ Your shell on this computer also has \`ps\`.
 - For \`generate_image\`: Sizes: 1024x1024.
 Paths named earlier in this conversation may belong to the computer it ran on before; check one before you rely on it.
 </instrument-system-note>",
+  "focusUnknownSkip": "Skipped \`press Enter\`: \`click @e6\` failed earlier in this bash call, so focus may be in another field. Nothing was sent. Take a fresh \`snapshot -i\` and act on a ref: \`fill @eN …\`, \`type @eN …\`, or \`click @eN\` and then the keys.
+",
   "folders": "<folders>
 <intro>
 - "mac-user" -> \`/Users/mac-user\`

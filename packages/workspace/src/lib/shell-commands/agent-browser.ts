@@ -1,7 +1,7 @@
 import { recordStepPages } from "../transcript/step-facts";
 import { APP_NAME } from "@instrument-org/shared";
 import { execa } from "execa";
-import { defineCommand } from "just-bash";
+import { defineCommand, type ResolvedCommandContext } from "just-bash";
 import { spawn } from "node:child_process";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
@@ -28,6 +28,7 @@ import {
   agentBrowserGuide,
   agentBrowserReferences,
 } from "../../model-text/guides/agent-browser-guide";
+import { focusUnknownSkipModelText } from "../../model-text/commands/agent-browser-focus-model-text";
 import { WINDOW_COMMAND } from "../../model-text/commands/window-command";
 import { withTcpListenerClosed } from "../native-sandbox";
 import { recordVisitedHosts } from "../browser-state";
@@ -108,6 +109,11 @@ import {
   tabSoundNote,
   withTabSound,
 } from "./agent-browser-sound";
+import {
+  describeInvocation,
+  focusLostAfter,
+  sendsToFocus,
+} from "./agent-browser-focus-guard";
 import { typedTextRuns } from "./agent-browser-typed-text";
 import { cappedWaitResult, capWait, uncappedWait } from "./agent-browser-wait";
 import { tabStanding } from "../capabilities/window";
@@ -1159,7 +1165,10 @@ export function createAgentBrowserCommand({
   role?: Role;
   sessionId: StoreId.Session;
 }) {
-  return defineCommand(AGENT_BROWSER_COMMAND.name, async (givenArgs, ctx) => {
+  const runCommand = async (
+    givenArgs: string[],
+    ctx: ResolvedCommandContext,
+  ) => {
     // `tab new --new` is the wrapper's, which agent-browser does not know.
     const tabNew = tabNewOf(givenArgs);
     // So is `open --here`.
@@ -1981,6 +1990,24 @@ export function createAgentBrowserCommand({
         failureLine(answer.stderr, answer.stdout),
       );
     }
+    return answer;
+  };
+
+  // The command is made once per bash call, so this is the call's: the
+  // invocation that failed while acting on the page, after which focus is
+  // unknown (`agent-browser-focus-guard.ts`).
+  let focusLostAt: string | undefined;
+  return defineCommand(AGENT_BROWSER_COMMAND.name, async (givenArgs, ctx) => {
+    if (focusLostAt !== undefined && sendsToFocus(givenArgs)) {
+      const stdout = focusUnknownSkipModelText({
+        failed: focusLostAt,
+        skipped: describeInvocation(givenArgs),
+      });
+      currentBrowserFollowUp()?.noteFailure(givenArgs, stdout.trim());
+      return { exitCode: 1, stderr: "", stdout };
+    }
+    const answer = await runCommand(givenArgs, ctx);
+    focusLostAt = focusLostAfter(focusLostAt, givenArgs, answer.exitCode);
     return answer;
   });
 }

@@ -4,7 +4,11 @@ import {
   type AIGatewayModel,
   modelDisplayName,
 } from "@instrument-org/ai-gateway/client";
-import { type StoreId, type ChatId } from "@instrument-org/workspace/client";
+import {
+  type StoreId,
+  type ChatId,
+  usableContextTokens,
+} from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
@@ -109,12 +113,14 @@ export function SessionContextRing({
   const tokens = data?.inputTokens ?? 0;
 
   const { estimated, tokens: contextWindow } = getContextWindowForModel(model);
-  // Where a conversation on this model is held to, when its provider names a
-  // working limit below the window.
-  const limit = Math.min(
-    contextWindow,
-    model?.autoCompactTokenLimit ?? contextWindow,
-  );
+  // Where the agent starts leaving older replies out: the window less what it
+  // keeps for the reply, or the provider's working limit below that.
+  const limit =
+    usableContextTokens(
+      contextWindow,
+      undefined,
+      model?.autoCompactTokenLimit,
+    ) ?? contextWindow;
   // A count another model made, as after a switch, is in that model's tokens.
   const countedBy =
     data?.modelId !== undefined &&
@@ -127,10 +133,10 @@ export function SessionContextRing({
     return null;
   }
 
-  // Against this model's own limit, the point where its conversation is
-  // compacted, so the ring answers "how close is this chat to compacting". A
-  // ring that fills against a threshold the model does not have reads as
-  // running out while there is most of a window left.
+  // Against the point where older replies start being left out, so a full
+  // ring is the moment they are. A ring that fills against a threshold the
+  // model does not have reads as running out while there is most of a window
+  // left.
   const ratio = Math.min(tokens / limit, 1);
   const dashOffset = CIRCUMFERENCE * (1 - ratio);
 

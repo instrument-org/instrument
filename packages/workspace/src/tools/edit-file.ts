@@ -123,7 +123,28 @@ type Span = { end: number; start: number };
 type Replacer = (
   content: string,
   find: string,
+  budget: Budget,
 ) => Generator<Span, void, unknown>;
+
+/**
+ * How much work one loose matcher may do on one edit, counted in characters
+ * compared and Levenshtein cells. Edits run on the app's main thread,
+ * so a matcher that would need more gives up and finds nothing: no
+ * oldString can hold the app for long, and whether an edit matches never
+ * depends on how fast the computer is.
+ */
+const LOOSE_MATCH_BUDGET = 8_000_000;
+
+type Budget = { left: number };
+
+class OutOfBudget extends Error {}
+
+function spend(budget: Budget, units: number): void {
+  budget.left -= units;
+  if (budget.left < 0) {
+    throw new OutOfBudget();
+  }
+}
 
 /** Each line of `content` and the offset it starts at. */
 function splitLines(content: string): { lines: string[]; starts: number[] } {
@@ -166,35 +187,54 @@ const SINGLE_CANDIDATE_SIMILARITY_THRESHOLD = 0.65;
 const MULTIPLE_CANDIDATES_SIMILARITY_THRESHOLD = 0.65;
 
 /**
- * Levenshtein distance algorithm implementation
+ * Levenshtein distance between `a` and `b`, compared by UTF-16 code unit.
+ * Only what lies between their common prefix and suffix is compared, in two
+ * rows, and each cell is paid for from `budget`.
  */
-function levenshtein(a: string, b: string): number {
-  // Handle empty strings
-  if (a === "" || b === "") {
-    return Math.max(a.length, b.length);
+function levenshtein(a: string, b: string, budget: Budget): number {
+  let start = 0;
+  while (
+    start < a.length &&
+    start < b.length &&
+    a.charCodeAt(start) === b.charCodeAt(start)
+  ) {
+    start++;
   }
-  const matrix = Array.from({ length: a.length + 1 }, (_, i) =>
-    Array.from({ length: b.length + 1 }, (_2, j) =>
-      i === 0 ? j : j === 0 ? i : 0,
-    ),
-  );
-
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      const matrixRow = matrix[i];
-      const prevMatrixRow = matrix[i - 1];
-      if (matrixRow && prevMatrixRow) {
-        matrixRow[j] = Math.min(
-          (matrixRow[j - 1] ?? 0) + 1,
-          (prevMatrixRow[j] ?? 0) + 1,
-          (prevMatrixRow[j - 1] ?? 0) + cost,
-        );
-      }
+  let endA = a.length;
+  let endB = b.length;
+  while (
+    endA > start &&
+    endB > start &&
+    a.charCodeAt(endA - 1) === b.charCodeAt(endB - 1)
+  ) {
+    endA--;
+    endB--;
+  }
+  const rows = endA - start;
+  const columns = endB - start;
+  if (rows === 0 || columns === 0) {
+    return Math.max(rows, columns);
+  }
+  spend(budget, rows * columns);
+  let previous = new Uint32Array(columns + 1);
+  let current = new Uint32Array(columns + 1);
+  for (let j = 0; j <= columns; j++) {
+    previous[j] = j;
+  }
+  for (let i = 1; i <= rows; i++) {
+    current[0] = i;
+    const code = a.charCodeAt(start + i - 1);
+    for (let j = 1; j <= columns; j++) {
+      const cost = code === b.charCodeAt(start + j - 1) ? 0 : 1;
+      current[j] = Math.min(
+        (current[j - 1] ?? 0) + 1,
+        (previous[j] ?? 0) + 1,
+        (previous[j - 1] ?? 0) + cost,
+      );
     }
+    [previous, current] = [current, previous];
   }
-  const lastRow = matrix[a.length];
-  return lastRow?.[b.length] ?? 0;
+  return previous[columns] ?? 0;
 }
 
 const SimpleReplacer: Replacer = function* (content, find) {
@@ -208,28 +248,28 @@ const SimpleReplacer: Replacer = function* (content, find) {
   }
 };
 
-const LineTrimmedReplacer: Replacer = function* (content, find) {
+const LineTrimmedReplacer: Replacer = function* (content, find, budget) {
   const split = splitLines(content);
   const originalLines = split.lines;
+  const originalTrimmed = originalLines.map((line) => line.trim());
   const searchLines = find.split("\n");
 
   if (searchLines.at(-1) === "") {
     searchLines.pop();
   }
+  const searchTrimmed = searchLines.map((line) => line.trim());
 
   for (let i = 0; i <= originalLines.length - searchLines.length; i++) {
     let matches = true;
 
-    for (const [j, searchLine] of searchLines.entries()) {
-      const originalLine = originalLines[i + j];
-      if (!originalLine) {
+    for (const [j, searchLine] of searchTrimmed.entries()) {
+      spend(budget, 1 + searchLine.length);
+      if (!originalLines[i + j]) {
         matches = false;
         break;
       }
-      const originalTrimmed = originalLine.trim();
-      const searchTrimmed = searchLine.trim();
 
-      if (originalTrimmed !== searchTrimmed) {
+      if (originalTrimmed[i + j] !== searchLine) {
         matches = false;
         break;
       }
@@ -241,9 +281,10 @@ const LineTrimmedReplacer: Replacer = function* (content, find) {
   }
 };
 
-const BlockAnchorReplacer: Replacer = function* (content, find) {
+const BlockAnchorReplacer: Replacer = function* (content, find, budget) {
   const split = splitLines(content);
   const originalLines = split.lines;
+  const trimmedLines = originalLines.map((line) => line.trim());
   const searchLines = find.split("\n");
 
   if (searchLines.at(-1) === "") {
@@ -273,15 +314,21 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
   // Collect all candidate positions where both anchors match
   const candidates: { endLine: number; startLine: number }[] = [];
   for (let i = 0; i < originalLines.length; i++) {
-    const originalLine = originalLines[i];
-    if (!originalLine || originalLine.trim() !== firstLineSearch) {
+    spend(budget, 1 + firstLineSearch.length);
+    if (!originalLines[i] || trimmedLines[i] !== firstLineSearch) {
       continue;
     }
 
-    // Look for the matching last line after this first line
-    for (let j = i + 2; j < originalLines.length; j++) {
-      const lastLine = originalLines[j];
-      if (lastLine?.trim() === lastLineSearch) {
+    // Look for the matching last line after this first line. Only the
+    // first one counts, and one past the size limit would be rejected, so
+    // the search stops there.
+    const lastAllowed = Math.min(
+      originalLines.length - 1,
+      i + searchBlockSize - 1 + maxLineDelta,
+    );
+    for (let j = i + 2; j <= lastAllowed; j++) {
+      spend(budget, 1 + lastLineSearch.length);
+      if (trimmedLines[j] === lastLineSearch) {
         const actualBlockSize = j - i + 1;
         if (Math.abs(actualBlockSize - searchBlockSize) <= maxLineDelta) {
           candidates.push({ endLine: j, startLine: i });
@@ -310,13 +357,14 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
 
     if (linesToCheck > 0) {
       for (let j = 1; j < searchBlockSize - 1 && j < actualBlockSize - 1; j++) {
-        const originalLine = originalLines[startLine + j]?.trim() ?? "";
+        const originalLine = trimmedLines[startLine + j] ?? "";
         const searchLine = searchLines[j]?.trim() ?? "";
         const maxLen = Math.max(originalLine.length, searchLine.length);
+        spend(budget, 1 + maxLen);
         if (maxLen === 0) {
           continue;
         }
-        const distance = levenshtein(originalLine, searchLine);
+        const distance = levenshtein(originalLine, searchLine, budget);
         similarity += (1 - distance / maxLen) / linesToCheck;
 
         // Exit early when threshold is reached
@@ -348,13 +396,14 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
 
     if (linesToCheck > 0) {
       for (let j = 1; j < searchBlockSize - 1 && j < actualBlockSize - 1; j++) {
-        const originalLine = originalLines[startLine + j]?.trim() ?? "";
+        const originalLine = trimmedLines[startLine + j] ?? "";
         const searchLine = searchLines[j]?.trim() ?? "";
         const maxLen = Math.max(originalLine.length, searchLine.length);
+        spend(budget, 1 + maxLen);
         if (maxLen === 0) {
           continue;
         }
-        const distance = levenshtein(originalLine, searchLine);
+        const distance = levenshtein(originalLine, searchLine, budget);
         similarity += 1 - distance / maxLen;
       }
       similarity /= linesToCheck; // Average similarity
@@ -381,84 +430,115 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
   }
 };
 
-const WhitespaceNormalizedReplacer: Replacer = function* (content, find) {
+const WhitespaceNormalizedReplacer: Replacer = function* (
+  content,
+  find,
+  budget,
+) {
   const normalizeWhitespace = (text: string) =>
     text.replaceAll(/\s+/g, " ").trim();
   const normalizedFind = normalizeWhitespace(find);
+  // The find's words with any whitespace between them, to take the matching
+  // text out of a line that holds it.
+  const words = find.trim().split(/\s+/);
+  const wordsPattern = new RegExp(
+    words
+      .map((word) => word.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("\\s+"),
+  );
 
   // Handle single line matches
   const split = splitLines(content);
   const { lines, starts } = split;
+  const normalizedLines = lines.map(normalizeWhitespace);
   for (const [i, line] of lines.entries()) {
+    spend(budget, 1 + line.length);
     const lineStart = starts[i] ?? 0;
-    if (normalizeWhitespace(line) === normalizedFind) {
+    const normalizedLine = normalizedLines[i] ?? "";
+    if (normalizedLine === normalizedFind) {
       yield { end: lineStart + line.length, start: lineStart };
-    } else {
+    } else if (normalizedLine.includes(normalizedFind)) {
       // Only check for substring matches if the full line doesn't match
-      const normalizedLine = normalizeWhitespace(line);
-      if (normalizedLine.includes(normalizedFind)) {
-        // Find the actual substring in the original line that matches
-        const words = find.trim().split(/\s+/);
-        if (words.length > 0) {
-          const pattern = words
-            .map((word) => word.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-            .join("\\s+");
-          try {
-            const regex = new RegExp(pattern);
-            const match = regex.exec(line);
-            if (match) {
-              const start = lineStart + match.index;
-              yield { end: start + match[0].length, start };
-            }
-          } catch {
-            // Invalid regex pattern, skip
-          }
-        }
+      const match = wordsPattern.exec(line);
+      if (match) {
+        const start = lineStart + match.index;
+        yield { end: start + match[0].length, start };
       }
     }
   }
 
-  // Handle multi-line matches
+  // Handle multi-line matches. A block's normalized text is its lines'
+  // normalized text, the empty ones left out, joined by single spaces, so
+  // it is compared a line at a time without building it.
   const findLines = find.split("\n");
   if (findLines.length > 1) {
     for (let i = 0; i <= lines.length - findLines.length; i++) {
-      const block = lines.slice(i, i + findLines.length);
-      if (normalizeWhitespace(block.join("\n")) === normalizedFind) {
+      let offset = 0;
+      let matches = true;
+      for (let k = 0; k < findLines.length && matches; k++) {
+        const piece = normalizedLines[i + k] ?? "";
+        spend(budget, 1 + piece.length);
+        if (piece === "") {
+          continue;
+        }
+        if (offset > 0) {
+          matches = normalizedFind[offset] === " ";
+          offset++;
+        }
+        matches &&= normalizedFind.startsWith(piece, offset);
+        offset += piece.length;
+      }
+      if (matches && offset === normalizedFind.length) {
         yield linesSpan(split, i, findLines.length);
       }
     }
   }
 };
 
-const IndentationFlexibleReplacer: Replacer = function* (content, find) {
-  const removeIndentation = (text: string) => {
-    const lines = text.split("\n");
-    const nonEmptyLines = lines.filter((line) => line.trim().length > 0);
-    if (nonEmptyLines.length === 0) {
-      return text;
+const IndentationFlexibleReplacer: Replacer = function* (
+  content,
+  find,
+  budget,
+) {
+  const indentOf = (line: string) => /^(\s*)/.exec(line)?.[1]?.length ?? 0;
+  const isBlank = (line: string) => line.trim().length === 0;
+  // Blank lines are kept as they are; every other line loses the indentation
+  // all of them share.
+  const removeIndentation = (lines: string[]) => {
+    let minIndent = Number.POSITIVE_INFINITY;
+    for (const line of lines) {
+      if (!isBlank(line)) {
+        minIndent = Math.min(minIndent, indentOf(line));
+      }
     }
-
-    const minIndent = Math.min(
-      ...nonEmptyLines.map((line) => {
-        const match = /^(\s*)/.exec(line);
-        return match?.[1]?.length ?? 0;
-      }),
-    );
-
-    return lines
-      .map((line) => (line.trim().length === 0 ? line : line.slice(minIndent)))
-      .join("\n");
+    return lines.map((line) => (isBlank(line) ? line : line.slice(minIndent)));
   };
 
-  const normalizedFind = removeIndentation(find);
+  const findLines = find.split("\n");
+  const normalizedFind = removeIndentation(findLines);
+  const findTrimmed = findLines.map((line) => line.trim());
   const split = splitLines(content);
   const contentLines = split.lines;
-  const findLines = find.split("\n");
+  const contentTrimmed = contentLines.map((line) => line.trim());
+  const count = findLines.length;
 
-  for (let i = 0; i <= contentLines.length - findLines.length; i++) {
-    const block = contentLines.slice(i, i + findLines.length).join("\n");
-    if (removeIndentation(block) === normalizedFind) {
-      yield linesSpan(split, i, findLines.length);
+  for (let i = 0; i <= contentLines.length - count; i++) {
+    // Lines equal once their shared indentation is gone are equal trimmed,
+    // which rules most blocks out a line in.
+    let matches = true;
+    for (let k = 0; k < count && matches; k++) {
+      spend(budget, 1 + (findTrimmed[k]?.length ?? 0));
+      matches = contentTrimmed[i + k] === findTrimmed[k];
+    }
+    if (!matches) {
+      continue;
+    }
+    const block = contentLines.slice(i, i + count);
+    spend(budget, find.length);
+    if (
+      removeIndentation(block).every((line, k) => line === normalizedFind[k])
+    ) {
+      yield linesSpan(split, i, count);
     }
   }
 };
@@ -554,7 +634,7 @@ const UnicodeNormalizedReplacer: Replacer = function* (content, find) {
   }
 };
 
-const TrimmedBoundaryReplacer: Replacer = function* (content, find) {
+const TrimmedBoundaryReplacer: Replacer = function* (content, find, budget) {
   const trimmedFind = find.trim();
 
   if (trimmedFind === find) {
@@ -564,10 +644,10 @@ const TrimmedBoundaryReplacer: Replacer = function* (content, find) {
 
   // A block whose trimmed text is the trimmed find holds it, so the places
   // the trimmed find is are every place this can match.
-  yield* SimpleReplacer(content, trimmedFind);
+  yield* SimpleReplacer(content, trimmedFind, budget);
 };
 
-const ContextAwareReplacer: Replacer = function* (content, find) {
+const ContextAwareReplacer: Replacer = function* (content, find, budget) {
   const findLines = find.split("\n");
   if (findLines.length < 3) {
     // Need at least 3 lines to have meaningful context
@@ -581,6 +661,7 @@ const ContextAwareReplacer: Replacer = function* (content, find) {
 
   const split = splitLines(content);
   const contentLines = split.lines;
+  const trimmedLines = contentLines.map((line) => line.trim());
 
   // Extract first and last lines as context anchors
   const firstLine = findLines[0]?.trim();
@@ -592,15 +673,21 @@ const ContextAwareReplacer: Replacer = function* (content, find) {
 
   // Find blocks that start and end with the context anchors
   for (let i = 0; i < contentLines.length; i++) {
-    const currentLine = contentLines[i];
-    if (!currentLine || currentLine.trim() !== firstLine) {
+    spend(budget, 1 + firstLine.length);
+    if (!contentLines[i] || trimmedLines[i] !== firstLine) {
       continue;
     }
 
-    // Look for the matching last line
-    for (let j = i + 2; j < contentLines.length; j++) {
-      const endLine = contentLines[j];
-      if (endLine?.trim() === lastLine) {
+    // Look for the matching last line. Only the first one counts, and a
+    // block of any other size than the find is rejected, so the search
+    // stops at that size.
+    const lastAllowed = Math.min(
+      contentLines.length - 1,
+      i + findLines.length - 1,
+    );
+    for (let j = i + 2; j <= lastAllowed; j++) {
+      spend(budget, 1 + lastLine.length);
+      if (trimmedLines[j] === lastLine) {
         // Found a potential context block
         const blockLines = contentLines.slice(i, j + 1);
 
@@ -611,8 +698,9 @@ const ContextAwareReplacer: Replacer = function* (content, find) {
           let totalNonEmptyLines = 0;
 
           for (let k = 1; k < blockLines.length - 1; k++) {
-            const blockLine = blockLines[k]?.trim() ?? "";
+            const blockLine = trimmedLines[i + k] ?? "";
             const findLine = findLines[k]?.trim() ?? "";
+            spend(budget, 1 + findLine.length);
 
             if (blockLine.length > 0 || findLine.length > 0) {
               totalNonEmptyLines++;
@@ -710,17 +798,29 @@ function replace(
     );
   }
 
+  // The Unicode matcher only forgives typography, so it answers before the
+  // block anchors' fuzzy comparison of whole lines gets a say.
   for (const replacer of [
     SimpleReplacer,
     LineTrimmedReplacer,
+    UnicodeNormalizedReplacer,
     BlockAnchorReplacer,
     WhitespaceNormalizedReplacer,
     IndentationFlexibleReplacer,
-    UnicodeNormalizedReplacer,
     TrimmedBoundaryReplacer,
     ContextAwareReplacer,
   ]) {
-    const spans = distinctSpans(replacer(content, oldString));
+    let spans: Span[];
+    try {
+      spans = distinctSpans(
+        replacer(content, oldString, { left: LOOSE_MATCH_BUDGET }),
+      );
+    } catch (error) {
+      if (error instanceof OutOfBudget) {
+        continue;
+      }
+      throw error;
+    }
     if (spans.length === 0) {
       continue;
     }

@@ -501,6 +501,53 @@ describe("EditFile", () => {
       );
     });
 
+    // Both blocks share the anchors. The model's middle line is the first
+    // one's with a straight quote for its curly one, and one character away
+    // from the second's, which the block anchors score higher.
+    it("takes a match that differs only in typography over a nearer block", async () => {
+      const first = ["start", "  it\u2019s one", "end"].join("\n");
+      const second = ["start", "  it's one!", "end"].join("\n");
+      setupMockFs({ "blocks.txt": `${first}\n${second}\n` });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./blocks.txt",
+          newString: "REPLACED",
+          oldString: ["start", "  it's one", "end"].join("\n"),
+        }),
+      );
+
+      expect(result.isOk()).toBe(true);
+      await expect(readBack("blocks.txt")).resolves.toBe(
+        `REPLACED\n${second}\n`,
+      );
+    });
+
+    // Comparing two lines costs the product of their lengths. Edits run on
+    // the app's main thread, so a near miss that would take more than the
+    // matcher's budget is not found rather than compared.
+    it("gives up on a near-miss block too long to compare, leaving the file as it was", async () => {
+      const long = (mark: string) =>
+        Array.from({ length: 3000 }, (_, i) =>
+          i % 10 === 0 ? mark : "x",
+        ).join("");
+      const content = `start\n${long("a")}\nend\n`;
+      setupMockFs({ "long.txt": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./long.txt",
+          newString: "REPLACED",
+          oldString: `start\n${long("b")}\nend`,
+        }),
+      );
+
+      expect(result._unsafeUnwrapErr().message).toContain("not found");
+      await expect(readBack("long.txt")).resolves.toBe(content);
+    });
+
     it.each([
       {
         // Two anchors with one line between them: a search block of two lines

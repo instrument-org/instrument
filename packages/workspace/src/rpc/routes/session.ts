@@ -4,6 +4,8 @@ import {
   type AIGatewayTypedError,
   ModelChoiceSchema,
   fetchModel,
+  modelDisplayName,
+  withClaudeAutoCompactLimit,
 } from "@instrument-org/ai-gateway";
 import { call, type } from "@orpc/server";
 import { sleep } from "radashi";
@@ -28,6 +30,7 @@ import {
   ContextBreakdownSchema,
   ContextLimitSchema,
   contextText as readContextText,
+  NextModelSchema,
   ContextTextTargetSchema,
 } from "../../lib/context-breakdown";
 import { contextLimit } from "../../lib/tool-result-clearing";
@@ -378,10 +381,11 @@ const contextTokens = base
   .output(
     z.object({
       inputTokens: z.number(),
-      /** Where the agent makes room for `modelURI`'s model (`contextLimit`). */
+      /** Where the agent makes room for the model that answered last (`contextLimit`). */
       limit: ContextLimitSchema.optional(),
       modelId: z.string().optional(),
       modelName: z.string().optional(),
+      nextModel: NextModelSchema.optional(),
     }),
   )
   .handler(async ({ context, errors, input }) => {
@@ -395,35 +399,58 @@ const contextTokens = base
     if (counted.value.inputTokens === 0) {
       return counted.value;
     }
-    const model = await askedModel(context, chatId, sessionId, modelURI);
-    const limit = "model" in model ? contextLimit(model.model) : undefined;
-    return { ...counted.value, ...(limit && { limit }) };
+    const models = await measuredModels(context, chatId, sessionId, modelURI);
+    const limit = "model" in models ? contextLimit(models.model) : undefined;
+    return {
+      ...counted.value,
+      ...(limit && { limit }),
+      ...("next" in models && { nextModel: models.next }),
+    };
   });
 
 /**
- * The model the next message goes to, or the one that answered last where
- * that one can't be reached here (no URI, or its provider isn't set up on
- * this computer), so a chat on such a model still reads its own limit.
+ * The model a session's count and limit are measured against, which is the
+ * model that answered last, since its tokenizer made the count and its
+ * request is the one the history builds; and, where the next message goes
+ * to another, that one with its own limit. The model that answered last is
+ * resolved as the agent resolves a model (`fetchModel`); where its provider
+ * isn't set up here, its stored copy stands in, with the working limit
+ * resolving would have given it. With no reply yet, the asked model.
  */
-async function askedModel(
+async function measuredModels(
   context: { workspaceConfig: WorkspaceConfig },
   chatId: ChatId,
   sessionId: StoreId.Session,
   modelURI: AIGatewayModelURI.Type | undefined,
 ): Promise<
-  | { model: AIGatewayModel.Type }
+  | {
+      model: AIGatewayModel.Type;
+      next?: z.output<typeof NextModelSchema>;
+    }
   | { error: AIGatewayTypedError.Type | undefined }
 > {
-  const fetched =
+  const asked =
     modelURI === undefined ? undefined : await modelOf(context, modelURI);
-  if (fetched?.ok) {
-    return { model: fetched.value };
-  }
   const last = await lastReplyModel(chatId, sessionId);
-  if (last !== undefined) {
-    return { model: last };
+  if (last === undefined) {
+    return asked?.ok ? { model: asked.value } : { error: asked?.error };
   }
-  return { error: fetched?.error };
+  if (asked?.ok && asked.value.uri === last.uri) {
+    return { model: asked.value };
+  }
+  const resolved = await modelOf(context, last.uri);
+  const model = resolved.ok ? resolved.value : withClaudeAutoCompactLimit(last);
+  if (!asked?.ok) {
+    return { model };
+  }
+  const limit = contextLimit(asked.value);
+  return {
+    model,
+    next: {
+      ...(limit && { limit }),
+      name: modelDisplayName(asked.value.canonicalId, asked.value.name),
+    },
+  };
 }
 
 function modelOf(
@@ -471,21 +498,22 @@ const contextBreakdown = base
   .output(ContextBreakdownSchema)
   .handler(async ({ context, errors, input, signal }) => {
     const { id, modelURI, sessionId } = input;
-    const model = await askedModel(context, id, sessionId, modelURI);
-    if (!("model" in model)) {
-      throw model.error
-        ? toORPCError(model.error, errors)
+    const models = await measuredModels(context, id, sessionId, modelURI);
+    if (!("model" in models)) {
+      throw models.error
+        ? toORPCError(models.error, errors)
         : errors.NOT_FOUND({ message: "No model has answered in this chat." });
     }
     const fallbackModel = await lastReplyModel(id, sessionId);
-    return readContextBreakdown({
+    const breakdown = await readContextBreakdown({
       agent: instrumentAgent,
       chatId: id,
       ...(fallbackModel && { fallbackModel }),
-      model: model.model,
+      model: models.model,
       sessionId,
       signal: signal ?? AbortSignal.timeout(30_000),
     });
+    return { ...breakdown, ...(models.next && { nextModel: models.next }) };
   });
 
 /**
@@ -500,10 +528,10 @@ const contextText = base
   .output(z.object({ text: z.string(), truncated: z.boolean() }).nullable())
   .handler(async ({ context, errors, input, signal }) => {
     const { id, modelURI, sessionId, target } = input;
-    const model = await askedModel(context, id, sessionId, modelURI);
-    if (!("model" in model)) {
-      throw model.error
-        ? toORPCError(model.error, errors)
+    const models = await measuredModels(context, id, sessionId, modelURI);
+    if (!("model" in models)) {
+      throw models.error
+        ? toORPCError(models.error, errors)
         : errors.NOT_FOUND({ message: "No model has answered in this chat." });
     }
     const fallbackModel = await lastReplyModel(id, sessionId);
@@ -512,7 +540,7 @@ const contextText = base
         agent: instrumentAgent,
         chatId: id,
         ...(fallbackModel && { fallbackModel }),
-        model: model.model,
+        model: models.model,
         sessionId,
         signal: signal ?? AbortSignal.timeout(30_000),
         target,
@@ -567,6 +595,7 @@ const live = {
 export const session = {
   contextBreakdown,
   contextText,
+  contextTokens,
   continueAfterClose,
   editWhenDone: editWhenDoneMessage,
   giveBack,

@@ -1,4 +1,4 @@
-import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 import { call } from "@orpc/server";
 import fs from "node:fs";
 import os from "node:os";
@@ -35,6 +35,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
+import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { publisher } from "../publisher";
 import { permissions } from "./permissions";
 import { session } from "./session";
@@ -59,7 +60,7 @@ vi.mock(import("../../lib/background-processes"), async (importOriginal) => {
 
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
-  fetchModel: () => Promise.resolve({ ok: true, value: {} } as never),
+  fetchModel: vi.fn(() => Promise.resolve({ ok: true, value: {} } as never)),
 }));
 
 const sent: { type: string; value: { sessionId?: string } }[] = [];
@@ -666,5 +667,92 @@ describe("session.run", () => {
       throw written.error;
     }
     expect(await runs(chatId, own)).toBe(true);
+  });
+});
+
+describe("session.contextTokens", () => {
+  it("measures against the model that answered last, with its working limit, and names the next one", async () => {
+    const chatId = await chatFor(StoreId.newSessionId());
+    const sessionId = sessionOfChat(chatId) ?? StoreId.newSessionId();
+    // A Claude account's stored copy of the model, kept before the working
+    // limit was given on resolving.
+    const claude = createMockAIGatewayModel({
+      canonicalId: "claude-sonnet-5.5",
+      contextLength: 1_000_000,
+      name: "Claude Sonnet 5.5",
+      providerConfigId: "claude-account",
+    });
+    const auto = {
+      ...createMockAIGatewayModel({
+        canonicalId: "auto",
+        contextLength: 1_000_000,
+        name: "Auto",
+      }),
+      pricing: { higherPriceFromPromptTokens: 100_000, input: 1, output: 5 },
+    };
+    const id = StoreId.newMessageId();
+    (
+      await ChatWrites.saveMessageWithParts(
+        {
+          id,
+          metadata: {
+            aiGatewayModel: claude,
+            createdAt: new Date(),
+            finishReason: "stop",
+            modelId: claude.canonicalId,
+            providerId: "mock-provider-id",
+            sessionId,
+            usage: {
+              inputTokenDetails: {
+                cacheReadTokens: 0,
+                cacheWriteTokens: 0,
+                noCacheTokens: 112_000,
+              },
+              inputTokens: 112_000,
+              outputTokenDetails: { reasoningTokens: 0, textTokens: 0 },
+              outputTokens: 0,
+              totalTokens: 112_000,
+            },
+          },
+          parts: [
+            {
+              metadata: {
+                createdAt: new Date(),
+                id: StoreId.newPartId(),
+                messageId: id,
+                sessionId,
+              },
+              state: "done",
+              text: "Done.",
+              type: "text",
+            },
+          ],
+          role: "assistant",
+        },
+        chatId,
+      )
+    )._unsafeUnwrap();
+    // The asked model resolves; the Claude account isn't set up here.
+    vi.mocked(fetchModel)
+      .mockResolvedValueOnce({ ok: true, value: auto } as never)
+      .mockResolvedValueOnce({
+        error: new Error("signed out"),
+        ok: false,
+      } as never);
+
+    const counted = await call(
+      session.contextTokens,
+      { id: chatId, modelURI: auto.uri, sessionId },
+      { context: context() },
+    );
+
+    expect(counted.limit).toMatchObject({
+      reason: "workingLimit",
+      tokens: 311_950,
+    });
+    expect(counted.nextModel).toMatchObject({
+      limit: { reason: "priceStep", tokens: 85_000 },
+      name: "Auto",
+    });
   });
 });

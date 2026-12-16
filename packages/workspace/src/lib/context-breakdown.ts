@@ -53,6 +53,16 @@ export const ContextLimitSchema = z.object({
   workingLimit: z.number().optional(),
 });
 
+/**
+ * The model the next message goes to, where it is not the one the count and
+ * the limit are measured against (the model that answered last), with its
+ * own limit.
+ */
+export const NextModelSchema = z.object({
+  limit: ContextLimitSchema.optional(),
+  name: z.string(),
+});
+
 export const ContextBreakdownSchema = z.object({
   /**
    * Whether `inputTokens` is the parts' estimate, where no reply reported a
@@ -65,6 +75,7 @@ export const ContextBreakdownSchema = z.object({
   limit: ContextLimitSchema.optional(),
   /** The model that served the last reply that reported a count. */
   modelName: z.string().optional(),
+  nextModel: NextModelSchema.optional(),
   /**
    * What the next request records first, when it would leave older replies
    * out (a rollover) or clear older tool results, in which case the request

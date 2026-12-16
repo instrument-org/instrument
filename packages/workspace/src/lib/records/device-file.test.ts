@@ -264,7 +264,8 @@ describe("whenWorkspaceHasPhone", () => {
     void whenWorkspaceHasPhone({ devicesDir, settleMs: 10 }).then((answer) => {
       found = answer;
     });
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // Its first look is over by the time one begun after it is.
+    expect(await workspaceHasPhone(devicesDir)).toBe(false);
     expect(found).toBeUndefined();
 
     says(phone, "ios");
@@ -343,7 +344,10 @@ describe("whenWorkspaceHasOtherDevice", () => {
         found = answer;
       },
     );
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // Its first look is over by the time one begun after it is.
+    expect(
+      await workspaceHasOtherDevice({ device, devicesDir, now: Date.now() }),
+    ).toBe(false);
     expect(found).toBeUndefined();
 
     computerRan(otherComputer, new Date());

@@ -312,7 +312,6 @@
             "src/lib/node-preload.test.ts": 2,
             "src/lib/permissions/macos.test.ts": 2,
             "src/lib/python-base.test.ts": 4,
-            "src/lib/records/device-file.test.ts": 1,
             "src/lib/shell-commands/exec-shim.test.ts": 1,
             "src/lib/shell-commands/pipe-stage.test.ts": 2,
             "src/lib/synced-store/synced-store.test.ts": 1,

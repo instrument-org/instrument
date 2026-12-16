@@ -10,6 +10,10 @@ import { safe } from "@orpc/client";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { useQuery } from "@tanstack/react-query";
 import { AppMenuBar } from "./app-menu-bar";
+import { chatListOptions } from "./chat-list-query";
+import { isUnreadInGroups } from "./group-leads";
+import { useOpenGroups } from "./tab-groups";
+import { groupOnScreenAtom, useWindowTabs } from "./window-tabs";
 import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useRef } from "react";
 
@@ -20,25 +24,39 @@ import { type ReactNode, useEffect, useRef } from "react";
 const LIGHTS_AFTER_SLIDE_MS = 120;
 
 const ALERT_DOT = {
-  new: "bg-brand-600",
   problem: "bg-destructive",
+  unread: "bg-brand-500",
   warning: "bg-warning-500",
 } as const;
 
 const ALERT_HALO = {
-  new: "border-brand-600",
   problem: "border-destructive",
+  unread: "border-brand-500",
   warning: "border-warning-500",
 } as const;
 
+/** Whether a chat in the window's tab groups has a reply unseen (`isUnreadInGroups`). */
+function useIsUnreadInSidebar(): boolean {
+  const { open } = useOpenGroups();
+  const { layoutOf } = useWindowTabs();
+  const groupUp = useAtomValue(groupOnScreenAtom);
+  const { data: chats = [] } = useQuery(chatListOptions());
+  return isUnreadInGroups({
+    groupUp,
+    groups: open.map(({ group }) => ({ group, layout: layoutOf(group) })),
+    unread: new Set(chats.filter((chat) => chat.unread).map((chat) => chat.id)),
+  });
+}
+
 /**
  * Puts the sidebar of tab groups away and brings it back. While it is away
- * the button carries one dot for what waits in it (a pill in its top row or
- * foot, the ?'s dot), in that thing's color, so opening it shows what the dot meant.
+ * the button carries one dot for what waits in it (an amber pill in its top
+ * row or foot, the ?'s red dot, a chat's unread dot), in that thing's color,
+ * so opening it shows what the dot meant.
  */
 function InboxToggle() {
   const [isOpen, setOpen] = useAtom(sidebarOpenAtom);
-  const alert = useSidebarAlert();
+  const alert = useSidebarAlert(useIsUnreadInSidebar());
   // Keyed to the alert itself, so the sidebar going away shows a waiting
   // dot still; only one that arrives while it is away springs in.
   const { dotRef, haloRef } = useDotArrival(alert !== null);

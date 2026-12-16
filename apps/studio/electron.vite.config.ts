@@ -74,7 +74,8 @@ const mainKeepsExternal = [
   "agent-browser",
   "dugite",
   "just-bash",
-  // Loads its native addon by a path relative to its own files.
+  // Each loads its native addon by a path relative to its own files.
+  "koffi",
   "velopack",
   "ws",
 ];

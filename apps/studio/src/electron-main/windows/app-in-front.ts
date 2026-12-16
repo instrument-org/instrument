@@ -3,6 +3,7 @@ import { runProgram } from "@instrument-org/workspace/program-runner";
 import { BrowserWindow, powerMonitor } from "electron";
 
 import { windowsPowerShell } from "../lib/windows-system-program";
+import { foregroundProcessIdFromUser32 } from "./windows-foreground";
 
 const LOOKUP_TIMEOUT_MS = 5000;
 
@@ -49,7 +50,8 @@ export function readsAsInFront({
 
 /**
  * Whether the person has one of the app's windows in front of them. On
- * Windows this asks the OS, through a PowerShell start, but only when
+ * Windows this asks the OS, through user32 (PowerShell where user32 could
+ * not be loaded), but only when
  * Electron says a window has focus, since its "not focused" is right.
  * A window the main process puts up, the app's own and a native dialog
  * alike, belongs to this process.
@@ -70,9 +72,29 @@ export async function isAppInFront(): Promise<boolean> {
   });
 }
 
+// Why user32 could not be read, once it failed; PowerShell answers from then on.
+let user32Failure: unknown;
+
+async function windowsForegroundProcessId(): Promise<number | undefined> {
+  if (user32Failure === undefined) {
+    try {
+      return foregroundProcessIdFromUser32();
+    } catch (error) {
+      user32Failure = error;
+      logger.warn(
+        "Could not read the foreground window from user32; asking PowerShell",
+        error,
+      );
+    }
+  }
+  return foregroundProcessIdFromPowerShell();
+}
+
 // Started from the program runner's thread: starting PowerShell from main
 // held it about a second, which froze typing as each chat finished.
-async function windowsForegroundProcessId(): Promise<number | undefined> {
+async function foregroundProcessIdFromPowerShell(): Promise<
+  number | undefined
+> {
   const result = await runProgram({
     args: [
       "-NoProfile",

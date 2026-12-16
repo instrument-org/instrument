@@ -106,10 +106,12 @@ const config: Configuration = {
   // (pnpm 10 was unpacked as a side effect of its top-level reflink `.node`).
   // Unpack it explicitly; afterPack verifies the entry survived.
   //
-  // agent-browser's binary, in its platform package, is spawned as well.
+  // agent-browser's binary, in its platform package, is spawned as well, and
+  // koffi's addon, in its platform package, is loaded from beside its loader.
   asarUnpack: [
     "resources/**",
     "**/node_modules/@agent-browser/cli-*/**",
+    "**/node_modules/@koromix/koffi-*/**",
     "**/node_modules/dugite/git/**",
     "**/node_modules/pnpm/**",
   ],
@@ -294,6 +296,9 @@ const config: Configuration = {
   ],
   generateUpdatesFilesForAllChannels: true,
   linux: {
+    // koffi reads which app is in front on Windows alone
+    // (windows/windows-foreground.ts), so its addon stays out of the others.
+    files: ["!**/node_modules/koffi/**", "!**/node_modules/@koromix/**"],
     artifactName: "${productName}-${os}-${version}-${arch}.${ext}",
     // The desktop entry's Categories, so menus list the app under each.
     category: "Office;Network;Utility;",
@@ -344,6 +349,9 @@ const config: Configuration = {
     ],
   },
   mac: {
+    // koffi reads which app is in front on Windows alone
+    // (windows/windows-foreground.ts), so its addon stays out of the others.
+    files: ["!**/node_modules/koffi/**", "!**/node_modules/@koromix/**"],
     category: "public.app-category.productivity",
     // Split deliberately. The app's own entitlements carry what the
     // provisioning profile grants; the helpers get the hardened-runtime keys

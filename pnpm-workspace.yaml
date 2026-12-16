@@ -11,6 +11,10 @@ allowBuilds:
   electron: true
   electron-winstaller: true
   esbuild: true
+  # Its install script only looks for the prebuilt binary its per-platform
+  # package already ships (`@koromix/koffi-<platform>-<arch>`), which it
+  # loads from there at runtime.
+  koffi: false
   msw: true
 blockExoticSubdeps: true
 

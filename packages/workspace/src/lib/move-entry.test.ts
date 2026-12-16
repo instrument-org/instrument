@@ -279,4 +279,24 @@ describe("removeEntrySync", () => {
     expect(fs.existsSync(folder)).toBe(false);
     expect(listing(outside)).toEqual(["keep.txt"]);
   });
+
+  // Windows alone makes these as junctions, which Node's own recursive
+  // delete there walks into, and stops at when they point to nothing.
+  it("deletes a folder holding junctions, leaving what they point to", () => {
+    const outside = path.join(dir.path, "outside");
+    write(path.join(outside, "keep.txt"), "theirs");
+    const folder = path.join(dir.path, "chat", "node_modules");
+    write(path.join(folder, "deep", "x.js"));
+    fs.symlinkSync(
+      path.join(dir.path, "gone"),
+      path.join(folder, "deep", "a-gone"),
+      "junction",
+    );
+    fs.symlinkSync(outside, path.join(folder, "deep", "linked"), "junction");
+
+    removeEntrySync(folder);
+
+    expect(fs.existsSync(folder)).toBe(false);
+    expect(listing(outside)).toEqual(["keep.txt"]);
+  });
 });

@@ -247,9 +247,30 @@ export function removeEntrySync(entry: string): void {
     return;
   }
   if (stats.isDirectory()) {
+    if (process.platform === "win32") {
+      unlinkLinksWithinSync(entry);
+    }
     fs.rmSync(entry, { force: true, maxRetries: 3, recursive: true });
   } else {
     fs.unlinkSync(entry);
+  }
+}
+
+/**
+ * Unlinks every link under a folder, never following one. On Windows,
+ * Node's own recursive delete walks into a junction as a folder, deleting
+ * what it points to, and stops at a junction to nothing as if the delete
+ * were done.
+ */
+function unlinkLinksWithinSync(dir: string): void {
+  for (const name of fs.readdirSync(dir)) {
+    const entry = path.join(dir, name);
+    const stats = fs.lstatSync(entry);
+    if (stats.isSymbolicLink()) {
+      fs.unlinkSync(entry);
+    } else if (stats.isDirectory()) {
+      unlinkLinksWithinSync(entry);
+    }
   }
 }
 

@@ -83,6 +83,7 @@ patchedDependencies:
   '@openrouter/ai-sdk-provider@3.1.0': 77b20f8d66122bc047bb8fcfbc842cb8fc154048b98d182417217f3b1e3ff60c
   conf@14.0.0: 56254a98f20461a96d6b30db95d31a459ca15443a73844e166da79dcb6392d02
   just-bash@3.6.4: c1b76c8db317ad90fb8d37834b53a1f114fba90e2a0cec42b39e0b3bfd463b9e
+  node-html-parser@6.1.13: a8ba1483eaa48d4175868258bacddc303114c8d1e5c0bbcca49c71ffd7d6f151
   sonner@2.0.7: 818c476ad2cc99c02030f98fa6a5bfe80737406b81613aeb90e545efb7e4ecdf
 
 importers:
@@ -17016,9 +17017,9 @@ snapshots:
 
   node-html-markdown@2.0.0:
     dependencies:
-      node-html-parser: 6.1.13
+      node-html-parser: 6.1.13(patch_hash=a8ba1483eaa48d4175868258bacddc303114c8d1e5c0bbcca49c71ffd7d6f151)
 
-  node-html-parser@6.1.13:
+  node-html-parser@6.1.13(patch_hash=a8ba1483eaa48d4175868258bacddc303114c8d1e5c0bbcca49c71ffd7d6f151):
     dependencies:
       css-select: 5.2.2
       he: 1.2.0

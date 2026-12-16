@@ -97,6 +97,8 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
+  createContext,
+  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -759,34 +761,54 @@ const EMPTY_SLOT =
 
 /** An element's height in layout px, kept current as it changes. */
 function useLayoutHeight(ref: RefObject<HTMLElement | null>) {
-  const [height, setHeight] = useState(0);
+  const [size, setSize] = useState({ height: 0, isResizing: false });
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) {
       return;
     }
+    let settle: ReturnType<typeof setTimeout> | undefined;
     // Layout px, as the rows are measured in, at any zoom.
     const measure = () => {
-      setHeight(element.offsetHeight);
+      const height = element.offsetHeight;
+      setSize((was) =>
+        was.height === height
+          ? was
+          : // The first height, or one after being hidden, is no resize.
+            { height, isResizing: was.height > 0 },
+      );
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        setSize((was) =>
+          was.isResizing ? { ...was, isResizing: false } : was,
+        );
+      }, FIT_ROW_SETTLE_MS);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => {
+      clearTimeout(settle);
       observer.disconnect();
     };
   }, [ref]);
-  return height;
+  return size;
 }
 
 /** How a row the fit deals in or takes back grows open or folds away. */
 const FIT_ROW_TRANSITION = { duration: 0.16, ease: "easeOut" } as const;
 
+/** How long after the panel's last change of height it counts as resizing (`useLayoutHeight`). */
+const FIT_ROW_SETTLE_MS = 200;
+
+/** Whether the panel is being resized, the one time `FitRows` animate. */
+const PanelResizingContext = createContext(false);
+
 /**
- * Rows the fit deals out (`PanelHome`), each growing open as the panel
- * makes room for it and folding away as it gives the room up. Rows there
- * when the section first shows, and those in `still`, which animate on
- * their own, just appear.
+ * Rows the fit deals out (`PanelHome`), each growing open as a resize
+ * makes room for it and folding away as one takes the room back. Rows that
+ * come and go otherwise (the panel opening, a new tab, data arriving), and
+ * those in `still`, which animate on their own, just appear.
  */
 function FitRows({
   children,
@@ -796,11 +818,12 @@ function FitRows({
   still?: ReadonlySet<string>;
 }) {
   const isReduced = useReducedMotion() ?? false;
+  const isResizing = useContext(PanelResizingContext);
   return (
     <AnimatePresence initial={false}>
       {children.map((child) => {
         const key = String(child.key);
-        const moves = !isReduced && !still?.has(key);
+        const moves = isResizing && !isReduced && !still?.has(key);
         return (
           <motion.div
             animate={{
@@ -855,8 +878,8 @@ function PanelHome({
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const appsRef = useRef<HTMLDivElement>(null);
-  const height = useLayoutHeight(scrollRef);
-  const appsHeight = useLayoutHeight(appsRef);
+  const { height, isResizing } = useLayoutHeight(scrollRef);
+  const { height: appsHeight } = useLayoutHeight(appsRef);
   const chats = useListedChats();
   const files = useFilesRows();
   const frequent = useFrequentSites();
@@ -879,40 +902,42 @@ function PanelHome({
       Math.max(0, bookmarkRows - 1),
     ]);
   return (
-    <PanelScroll ref={scrollRef}>
-      <div className="flex shrink-0 flex-col" ref={appsRef}>
-        <AppsSection
+    <PanelResizingContext value={isResizing}>
+      <PanelScroll ref={scrollRef}>
+        <div className="flex shrink-0 flex-col" ref={appsRef}>
+          <AppsSection
+            onAll={() => {
+              onAll("apps");
+            }}
+            open={open}
+            openAppsPage={openAppsPage}
+            openScreen={openScreen}
+          />
+        </div>
+        <ChatsSection
+          chats={chats}
+          group={group}
           onAll={() => {
-            onAll("apps");
+            onAll("chats");
+          }}
+          open={openScreen}
+          shown={1 + chatsMore}
+        />
+        <FilesSection open={openScreen} rows={files.slice(0, filesMore)} />
+        <WebSection
+          open={open}
+          openScreen={openScreen}
+          sites={frequent.slice(0, webMore)}
+        />
+        <BookmarksSection
+          onAll={() => {
+            onAll("bookmarks");
           }}
           open={open}
-          openAppsPage={openAppsPage}
-          openScreen={openScreen}
+          shown={1 + bookmarksMore}
         />
-      </div>
-      <ChatsSection
-        chats={chats}
-        group={group}
-        onAll={() => {
-          onAll("chats");
-        }}
-        open={openScreen}
-        shown={1 + chatsMore}
-      />
-      <FilesSection open={openScreen} rows={files.slice(0, filesMore)} />
-      <WebSection
-        open={open}
-        openScreen={openScreen}
-        sites={frequent.slice(0, webMore)}
-      />
-      <BookmarksSection
-        onAll={() => {
-          onAll("bookmarks");
-        }}
-        open={open}
-        shown={1 + bookmarksMore}
-      />
-    </PanelScroll>
+      </PanelScroll>
+    </PanelResizingContext>
   );
 }
 

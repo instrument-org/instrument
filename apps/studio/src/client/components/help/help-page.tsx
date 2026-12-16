@@ -359,7 +359,7 @@ function HelpCard({
         >
           {mark ?? <Icon className="size-4.5" weight="bold" />}
           {alert && (
-            <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-warning-500 text-warning-900 ring-2 ring-background">
+            <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-warning-500 text-warning-900 shadow-(--shadow-badge) ring-1 ring-background">
               <ExclamationMarkIcon className="size-2.5" weight="bold" />
             </span>
           )}

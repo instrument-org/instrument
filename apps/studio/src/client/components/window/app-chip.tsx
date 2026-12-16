@@ -230,7 +230,7 @@ export function SiteAppChip({
           size="sm"
         />
         {badged && (
-          <SignInBadge className="-top-1 -right-1 size-2 ring-[1.5px] ring-[var(--field-fill,var(--card))]" />
+          <SignInBadge className="-top-1 -right-1 size-2 shadow-none ring-[1.5px] ring-[var(--field-fill,var(--card))]" />
         )}
       </span>
       <span

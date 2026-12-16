@@ -503,6 +503,9 @@ body {
   --shadow-xl-soft: var(--elevation-xl-soft);
   --shadow-2xl-soft: var(--elevation-2xl-soft);
   --shadow-3xl-soft: var(--elevation-3xl-soft);
+  /* Under a small badge on the corner of something raised, beside a 1px ring
+   * of the ground around it. A badge on something flat has no shadow. */
+  --shadow-badge: 0 1px 3px 1px rgb(10 13 18 / 0.16);
   /* Same ramp for what floats over arbitrary content: menus, popovers,
    * tooltips. Its hairline is opaque, so nothing passing under it shows
    * through the ring. That ring is the surface's whole edge: a border or

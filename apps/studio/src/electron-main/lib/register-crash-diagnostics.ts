@@ -24,6 +24,8 @@ import {
   readFreezeMarker,
 } from "./main-thread-freezes";
 import { createRepeatLimiter } from "./repeat-limiter";
+import { neverOpened } from "./startup-history";
+import { pastLaunches } from "./startup-stages";
 
 const log = createScopedLogger("CrashDiagnostics");
 
@@ -92,6 +94,11 @@ export function registerCrashDiagnostics(app: Electron.App) {
   const freeze = reportPreviousFreeze(app, exit.previousPid);
   const dumps = reportNewCrashDumps(app);
   const endedAt = Date.now();
+  // A launch that never opened the app is the recovery window's to report,
+  // or Help's as one that didn't open (`boot.ts`).
+  const { context, launches } = pastLaunches(app);
+  const unclean =
+    exit.unclean && !neverOpened(exit.previousPid, launches, context);
   // Once ready, because the report is redacted with the accounts signed in,
   // and the stores naming them can only be decrypted then. Imported then too,
   // since problem reports read the workspace, which loads after the first
@@ -106,7 +113,7 @@ export function registerCrashDiagnostics(app: Electron.App) {
         endedAt,
         freeze,
         previousVersion: exit.previousVersion,
-        unclean: exit.unclean,
+        unclean,
       });
     })
     .catch((error: unknown) => {

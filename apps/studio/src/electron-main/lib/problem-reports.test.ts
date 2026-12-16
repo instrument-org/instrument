@@ -234,6 +234,27 @@ describe("problem reports", () => {
     });
   });
 
+  it("keeps a launch that stopped while starting with its own steps as the details", () => {
+    reports.recordFailedStart({
+      id: "41@2026-12-16T09:00:00.000Z",
+      lines: [
+        { at: "2026-12-16T09:00:00.100Z", text: "stage open-workspace" },
+        { at: "2026-12-16T09:00:01.000Z", text: "failed: database is locked" },
+      ],
+      pid: 41,
+      startedAt: "2026-12-16T09:00:00.000Z",
+      version: "2.0.4",
+    });
+
+    const [problem] = reports.listPendingProblems();
+    expect(problem).toMatchObject({
+      lastAt: Date.parse("2026-12-16T09:00:01.000Z"),
+      version: "2.0.4",
+      whileStarting: true,
+    });
+    expect(problem?.details).toContain("failed: database is locked");
+  });
+
   it("calls a session that never exited while frozen one that stopped responding, apart from other hangs", () => {
     const freeze = {
       cpu: { system: 1, user: 99 },

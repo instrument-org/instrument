@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
 /**
- * On Linux, start the app again, with the arguments it was started with, once
- * this process has exited.
+ * On Linux, start the app again, with the arguments it was started with and
+ * any `more`, once this process has exited.
  *
  * That is a shell of its own rather than `app.relaunch()`, which starts its
  * helper with no-new-privileges set, inherited by everything the helper
@@ -21,9 +21,9 @@ import { existsSync } from "node:fs";
  * standard error first; `sh` (dash) can only name a file below 10, so
  * without bash they pass through.
  */
-export function startAgainWithShell() {
+export function startAgainWithShell(more: readonly string[] = []) {
   const { args, file } = restartCommand({
-    argv: process.argv.slice(1),
+    argv: [...process.argv.slice(1), ...more],
     bash: existsSync("/bin/bash"),
     // An AppImage runs from a mount that goes away when it exits, so it
     // starts again from the image.

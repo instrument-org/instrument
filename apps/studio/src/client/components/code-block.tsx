@@ -161,14 +161,21 @@ export const CodeWithCopy = ({
 
 export const CodeBlock = ({
   code,
+  isArriving = false,
   language,
 }: {
   code: string;
+  /** The code is still streaming in, growing at its end. */
+  isArriving?: boolean;
   language?: string;
 }) => {
   const deferredCode = useDeferredValue(code);
+  // Deferred with the code, so the render that colors every line again is the
+  // one that has the finished code.
+  const deferredIsArriving = useDeferredValue(isArriving);
   const { highlightedHtml } = useSyntaxHighlighting({
     code: deferredCode,
+    isArriving: deferredIsArriving,
     language,
   });
 
@@ -311,7 +318,7 @@ export const MarkdownCodeBlock = ({
           label && "[&_pre]:pt-8",
         )}
       >
-        <CodeBlock code={code} language={language} />
+        <CodeBlock code={code} isArriving={isArriving} language={language} />
       </div>
 
       {isCollapsible && (

@@ -7,6 +7,7 @@ import {
   onTestFinished,
   vi,
 } from "vitest";
+import { stubPlatform } from "../../test/helpers/stub-platform";
 
 import {
   applyServedAppCatalog,
@@ -251,6 +252,8 @@ describe("setUpFromDirectory", () => {
     "apple-notes",
     "no-such-service",
   ])("hands %s to the agent", async (slug) => {
+    // Off the Mac, Apple Notes is iCloud's page, which is set up here.
+    onTestFinished(stubPlatform("darwin"));
     expect(await setUpFromDirectory({ slug })).toEqual({ kind: "agent" });
   });
 });
@@ -322,6 +325,8 @@ describe("a key beside the sign-in", () => {
   });
 
   it("is listed with the site and a chat as the other ways to connect", () => {
+    // Day One's app beside its site is a Mac app.
+    onTestFinished(stubPlatform("darwin"));
     const ids = (slug: string) => {
       const entry = getAppCatalog().find(
         (candidate) => candidate.slug === slug,

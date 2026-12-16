@@ -10,7 +10,9 @@ import {
   expect,
   it,
   vi,
+  onTestFinished,
 } from "vitest";
+import { stubPlatform } from "../../test/helpers/stub-platform";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -103,6 +105,8 @@ describe("a served directory", () => {
   };
 
   it("keeps a Mac app's scripts as this build ships them, whatever the served entry writes", () => {
+    // Off the Mac the entry is its web app alone, with no scripts to keep.
+    onTestFinished(stubPlatform("darwin"));
     const shipped = entryOf("tickmark")?.interfaces;
     serve([
       {
@@ -225,6 +229,7 @@ describe("a Mac app the directory has scripts for", () => {
   }
 
   it("is reached through the app: installed, then allowed", () => {
+    onTestFinished(stubPlatform("darwin"));
     const entry = entryOf("tickmark");
     expect(entry && catalogWayIn(entry)).toEqual({
       bundleId: "com.example.tickmark",

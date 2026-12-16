@@ -2,7 +2,16 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  onTestFinished,
+} from "vitest";
+import { stubPlatform } from "../test/helpers/stub-platform";
 
 import { instrumentAgent } from "../agents/instrument";
 import { getSystemInfoText, getUserText } from "./context/context-message";
@@ -300,7 +309,10 @@ describe.skipIf(WINDOWS)("the context message", () => {
     );
   }
 
+  // Both as a Mac reads them: the services the directory knows leave out
+  // the Mac-only ones everywhere else.
   it("is pinned for a signed-in user with folders", async () => {
+    onTestFinished(stubPlatform("darwin"));
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       getUser: () =>
@@ -310,6 +322,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
   });
 
   it("is pinned for a signed-out user with no folders", async () => {
+    onTestFinished(stubPlatform("darwin"));
     state.folders = false;
     state.pythonReady = false;
     expect(

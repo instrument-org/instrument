@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-13T15:21:17.000Z",
-  "entriesHash": "c85f71fcd818c13c",
+  "revision": "2026-12-16T15:31:01.000Z",
+  "entriesHash": "f09701c91aecbc36",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -1540,6 +1540,11 @@
       "benefit": "check your schedule and add events",
       "description": "The Mac's own Calendar app, with every account added to it, Google and Exchange ones included. macOS asks once before Instrument reads your calendars.",
       "domain": "apple.com",
+      "offMac": {
+        "home": "https://www.icloud.com/calendar",
+        "tagline": "Events from your iCloud calendars.",
+        "description": "Apple Calendar on the web, at icloud.com: the calendars kept in iCloud. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+      },
       "authMethods": [],
       "interfaces": [
         {
@@ -1576,6 +1581,11 @@
       ],
       "description": "The Mac's own Contacts app, with every account added to it, iCloud and Google ones included. macOS asks once before Instrument reads your contacts.",
       "domain": "apple.com",
+      "offMac": {
+        "home": "https://www.icloud.com/contacts",
+        "tagline": "People in your iCloud contacts.",
+        "description": "Apple Contacts on the web, at icloud.com: the contacts kept in iCloud. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+      },
       "authMethods": [],
       "interfaces": [
         {
@@ -1607,6 +1617,11 @@
       ],
       "description": "Keynote on this Mac, worked through the server Keynote runs for agents with an Apple Creator Studio subscription: it reads and changes the presentations open in Keynote.",
       "domain": "apple.com",
+      "offMac": {
+        "home": "https://www.icloud.com/keynote",
+        "tagline": "Presentations in iCloud Drive.",
+        "description": "Keynote on the web, at icloud.com: the presentations kept in iCloud Drive. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+      },
       "authMethods": [
         {
           "type": "app",
@@ -1674,6 +1689,11 @@
       "benefit": "search your mail and draft replies",
       "description": "The Mac's own Mail app, with every account added to it, Gmail and Exchange ones included. macOS asks once before Instrument controls Mail.",
       "domain": "apple.com",
+      "offMac": {
+        "home": "https://www.icloud.com/mail",
+        "tagline": "Mail in your iCloud account.",
+        "description": "Apple Mail on the web, at icloud.com: the iCloud Mail account. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+      },
       "authMethods": [],
       "interfaces": [
         {
@@ -1742,6 +1762,11 @@
       ],
       "description": "The Mac's own Music library, with its playlists, plays and ratings, and its player. macOS asks once before Instrument reads your music, and once before it controls Music.",
       "domain": "apple.com",
+      "offMac": {
+        "home": "https://music.apple.com",
+        "tagline": "Songs and playlists in your Apple Music library.",
+        "description": "Apple Music on the web, at music.apple.com: the library and playlists of an Apple Music subscription. Reached on the web: the user signs in to music.apple.com in Instrument's browser."
+      },
       "authMethods": [],
       "interfaces": [
         {
@@ -1775,6 +1800,11 @@
       ],
       "description": "The Mac's own Notes app, with the notes synced to this Mac, iCloud's included. macOS asks once before Instrument controls Notes.",
       "domain": "apple.com",
+      "offMac": {
+        "home": "https://www.icloud.com/notes",
+        "tagline": "Notes and folders in iCloud.",
+        "description": "Apple Notes on the web, at icloud.com: the notes kept in iCloud. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+      },
       "authMethods": [],
       "interfaces": [
         {
@@ -1803,6 +1833,11 @@
       ],
       "description": "Numbers on this Mac, worked through the server Numbers runs for agents with an Apple Creator Studio subscription: it reads and changes the spreadsheets open in Numbers.",
       "domain": "apple.com",
+      "offMac": {
+        "home": "https://www.icloud.com/numbers",
+        "tagline": "Spreadsheets in iCloud Drive.",
+        "description": "Numbers on the web, at icloud.com: the spreadsheets kept in iCloud Drive. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+      },
       "authMethods": [
         {
           "type": "app",
@@ -1874,6 +1909,11 @@
       ],
       "description": "Pages on this Mac, worked through the server Pages runs for agents with an Apple Creator Studio subscription: it reads and changes the documents open in Pages.",
       "domain": "apple.com",
+      "offMac": {
+        "home": "https://www.icloud.com/pages",
+        "tagline": "Documents in iCloud Drive.",
+        "description": "Pages on the web, at icloud.com: the documents kept in iCloud Drive. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+      },
       "authMethods": [
         {
           "type": "app",
@@ -1945,6 +1985,11 @@
       ],
       "description": "The Mac's own Photos library, iCloud Photos included. macOS asks once before Instrument reads your photos, and again before it searches in Photos.",
       "domain": "apple.com",
+      "offMac": {
+        "home": "https://www.icloud.com/photos",
+        "tagline": "Photos and videos in iCloud Photos.",
+        "description": "Apple Photos on the web, at icloud.com: the photos and videos in iCloud Photos. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+      },
       "authMethods": [],
       "interfaces": [
         {
@@ -1979,6 +2024,11 @@
       ],
       "description": "The Mac's own Reminders app, with the lists synced to this Mac, iCloud's included. macOS asks once before Instrument reads your reminders.",
       "domain": "apple.com",
+      "offMac": {
+        "home": "https://www.icloud.com/reminders",
+        "tagline": "Reminders and lists in iCloud.",
+        "description": "Apple Reminders on the web, at icloud.com: the lists kept in iCloud. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+      },
       "authMethods": [],
       "interfaces": [
         {
@@ -9599,6 +9649,9 @@
         "What did I miss in my inbox this week?"
       ],
       "description": "Google's email. Reached through the Gmail API after you sign in with Google once Instrument's Google client clears review; until then through Mail on this Mac when the account is added there, or the web app.",
+      "offMac": {
+        "description": "Google's email. Reached through the Gmail API after you sign in with Google once Instrument's Google client clears review; until then through the web app."
+      },
       "apiGuide": {
         "endpoints": "- `GET /users/me/profile`: the signed-in address (`emailAddress`), with message and thread totals.\n- `GET /users/me/messages` with `--param 'q=...'`: a search in Gmail's own syntax (`is:unread in:inbox`, `from:ana@example.com`, `subject:invoice`, `newer_than:2d`, `after:2026/10/01 before:2026/10/08`, `has:attachment`, `label:work`, `category:primary`, `-in:chats`). It answers IDs only (`messages: [{id, threadId}]`, `resultSizeEstimate`); `maxResults` is 100 by default, 500 at most.\n- `GET '/users/me/messages/{id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date'`: headers, `snippet` and `labelIds` (`UNREAD`, `INBOX`, `IMPORTANT`, `STARRED`) without the body: the cheap way through a list.\n- `GET /users/me/messages/{id}` (`format=full`, the default): `payload` is the MIME tree. The text is in `payload.body.data` for a one-part message, otherwise in `payload.parts[]`, nested under `multipart/alternative` or `multipart/mixed`; take the `text/plain` part, `text/html` when there is none. `body.data` is base64url: decode it with `Buffer.from(data, 'base64url')` in node.\n- `GET /users/me/messages/{messageId}/attachments/{id}`: an attachment a part names by `body.attachmentId`, as base64url `data`.\n- `GET /users/me/threads` with `q`, and `GET /users/me/threads/{id}` (`format=metadata` or `full`): a conversation's messages, oldest first. Who still owes a reply is read from the last message's `From`.\n- `GET /users/me/labels`: label names and IDs (`INBOX`, `SENT`, `DRAFT`, `SPAM`, `TRASH`, `CATEGORY_PERSONAL`, and the user's own as `Label_...`).\n- `POST /users/me/drafts`: a draft, body `{\"message\": {\"raw\": \"<base64url>\"}}`. `raw` is an RFC 2822 message: `To:`, `Subject:`, `Content-Type: text/plain; charset=UTF-8`, a blank line, the text, with CRLF line ends; make it with `Buffer.from(mime).toString('base64url')` in node. A reply adds `\"threadId\"` beside `raw`, and `In-Reply-To:` and `References:` headers carrying the original's `Message-ID` header, with `Subject: Re: ...`.\n- `GET /users/me/drafts`, `GET /users/me/drafts/{id}`, and `PUT /users/me/drafts/{id}` with the same body as a new draft to replace it.\n- `POST /users/me/drafts/send` with `{\"id\": \"<draft id>\"}` sends a draft; `POST /users/me/messages/send` with `{\"raw\": ...}` sends at once.",
         "conventions": "- Query options go in `--param`: `--param 'q=...'`, `--param 'maxResults=25'`. A parameter repeated in one request (`metadataHeaders`, `ranges`) goes in the path's own query string instead, the whole path quoted, since `--param` keeps one value per name.\n- Ask for only the fields you need with `--param 'fields=...'` (`fields=nextPageToken,files(id,name)`, slashes for nesting: `fields=sheets/properties/title`); full objects are large.\n- A list answers `nextPageToken` when there is more: repeat the request with `--param 'pageToken=<token>'` and the same other parameters; stop when it is absent.\n- IDs are opaque strings; pass them back exactly as returned.\n- Errors answer `{\"error\": {\"code\", \"message\", \"status\"}}`. 403 `PERMISSION_DENIED` with `insufficientPermissions` or `ACCESS_TOKEN_SCOPE_INSUFFICIENT` means the sign-in did not ask for that, and signing in again does not change it; any other 403 means the account cannot reach that item. 429 `RESOURCE_EXHAUSTED`, or 403 `rateLimitExceeded` or `userRateLimitExceeded`, means slow down: wait a few seconds and retry once. 404 is also what an item the account cannot see answers.\n- Times are RFC 3339 (`2026-10-28T09:00:00-05:00`, or `Z` for UTC).\n- `me` in a path is the signed-in account.\n- The sign-in reads mail and writes drafts. Marking read, archiving, labeling, and deleting answer 403 here and are done on the site: open https://mail.google.com in a tab and do them there, asking the user to sign in if it loads signed out.\n- Sending is the user's word, not yours: write a draft, show it, and send only when they asked to send.",
@@ -9959,6 +10012,9 @@
         "How much of my week is meetings?"
       ],
       "description": "Google's calendar. Reached through the Google Calendar API after you sign in with Google once Instrument's Google client clears review; until then through Calendar on this Mac when the account is added there, or the web app.",
+      "offMac": {
+        "description": "Google's calendar. Reached through the Google Calendar API after you sign in with Google once Instrument's Google client clears review; until then through the web app."
+      },
       "apiGuide": {
         "endpoints": "- `GET /users/me/calendarList`: the user's calendars (`id`, `summary`, `primary`, `accessRole`, `timeZone`, `selected`). `primary` stands for the user's main calendar in any path, and its `timeZone` is the user's.\n- `GET /calendars/primary/events` with `timeMin` and `timeMax` (RFC 3339 with an offset), `singleEvents=true` (recurring events expanded into their occurrences) and `orderBy=startTime` (only with `singleEvents=true`): the events in a window. `q` searches text; `maxResults` is 250 by default, 2500 at most. Another calendar: its `id` from the list, URL-encoded (`@` is `%40`).\n- An event has `summary`, `start` and `end` (`{\"dateTime\", \"timeZone\"}`, or `{\"date\"}` for all day, the end date exclusive), `attendees` (`email`, `responseStatus`, `self`, `organizer`), `organizer`, `location`, `description`, `hangoutLink`, `htmlLink`, `status` (`cancelled` when gone) and `eventType` (`default`, `focusTime`, `outOfOffice`, `workingLocation`, `birthday`, `fromGmail`). Time in meetings: count `default` events with other attendees, leaving out declined ones (`self` with `responseStatus: declined`) and all-day ones.\n- `GET /calendars/{calendarId}/events/{eventId}`: one event.\n- `POST /calendars/primary/events`: a new event, body `{\"summary\": \"...\", \"start\": {\"dateTime\": \"2026-10-28T15:00:00\", \"timeZone\": \"America/Chicago\"}, \"end\": {...}, \"attendees\": [{\"email\": \"a@b.com\"}], \"location\": \"...\", \"description\": \"...\"}`; give the user's own zone. A repeating one adds `\"recurrence\": [\"RRULE:FREQ=WEEKLY;COUNT=4\"]`. `--param 'sendUpdates=all'` emails the attendees; without it they get no invitation email.\n- `PATCH /calendars/primary/events/{eventId}`: change only the fields sent. Answering an invitation: PATCH `attendees` with the whole list as read, the user's own entry (`self: true`) set to `responseStatus` `accepted`, `declined` or `tentative`, and `--param 'sendUpdates=all'`.\n- `DELETE /calendars/primary/events/{eventId}`: cancels it, for every attendee when the user organizes it.\n- `POST /freeBusy`: busy times, body `{\"timeMin\": \"...\", \"timeMax\": \"...\", \"timeZone\": \"America/Chicago\", \"items\": [{\"id\": \"primary\"}, {\"id\": \"colleague@example.com\"}]}`; answers `calendars.<id>.busy: [{start, end}]`, and `errors` for a calendar the user cannot see. Free time is the window less the busy spans.",
         "conventions": "- Query options go in `--param`: `--param 'q=...'`, `--param 'maxResults=25'`. A parameter repeated in one request (`metadataHeaders`, `ranges`) goes in the path's own query string instead, the whole path quoted, since `--param` keeps one value per name.\n- Ask for only the fields you need with `--param 'fields=...'` (`fields=nextPageToken,files(id,name)`, slashes for nesting: `fields=sheets/properties/title`); full objects are large.\n- A list answers `nextPageToken` when there is more: repeat the request with `--param 'pageToken=<token>'` and the same other parameters; stop when it is absent.\n- IDs are opaque strings; pass them back exactly as returned.\n- Errors answer `{\"error\": {\"code\", \"message\", \"status\"}}`. 403 `PERMISSION_DENIED` with `insufficientPermissions` or `ACCESS_TOKEN_SCOPE_INSUFFICIENT` means the sign-in did not ask for that, and signing in again does not change it; any other 403 means the account cannot reach that item. 429 `RESOURCE_EXHAUSTED`, or 403 `rateLimitExceeded` or `userRateLimitExceeded`, means slow down: wait a few seconds and retry once. 404 is also what an item the account cannot see answers.\n- Times are RFC 3339 (`2026-10-28T09:00:00-05:00`, or `Z` for UTC).\n- Results come in the calendar's own zone unless `--param 'timeZone=...'` says otherwise; say times to the user in theirs.\n- Creating, moving, or cancelling an event with other attendees emails them: that is the user's word, not yours. Ask before any change to an event they do not organize.",
@@ -16611,6 +16667,9 @@
         "What meetings do I have this afternoon?"
       ],
       "description": "Microsoft's mail and calendar, for work and personal accounts. Reached through Microsoft Graph after you sign in with Microsoft, or through the Outlook or Mail app on this Mac, or the web app.",
+      "offMac": {
+        "description": "Microsoft's mail and calendar, for work and personal accounts. Reached through Microsoft Graph after you sign in with Microsoft, or the web app."
+      },
       "apiGuide": {
         "endpoints": "- `GET /me`: the signed-in account (displayName, mail, userPrincipalName).\n- `GET /me/mailFolders/inbox/messages`: the inbox, newest first with `$orderby=receivedDateTime desc`. Unread: `$filter=isRead eq false`. `GET /me/messages` is every folder.\n- `GET /me/messages` with `$search=\"words\"` (quotes included): full-text search; it cannot be combined with `$orderby`.\n- `GET /me/messages/{id}`: one message; `body.content` is HTML unless `body.contentType` is `text`. `conversationId` groups a thread: `$filter=conversationId eq '<id>'`.\n- `GET /me/mailFolders`: folders with their IDs; well-known names (`inbox`, `drafts`, `sentitems`, `archive`, `deleteditems`) work in place of an ID.\n- `POST /me/messages`: a draft, body `{\"subject\": \"...\", \"body\": {\"contentType\": \"Text\", \"content\": \"...\"}, \"toRecipients\": [{\"emailAddress\": {\"address\": \"a@b.com\"}}]}`. `POST /me/messages/{id}/send` sends it.\n- `POST /me/messages/{id}/createReply` (or `/createReplyAll`): a reply draft to edit and send. `POST /me/messages/{id}/reply` with `{\"comment\": \"...\"}` replies at once.\n- `POST /me/sendMail`: send at once, body `{\"message\": {...as a draft...}, \"saveToSentItems\": true}`; answers 202 with no body.\n- `PATCH /me/messages/{id}`: `{\"isRead\": true}`, `{\"categories\": [...]}`, `{\"flag\": {\"flagStatus\": \"flagged\"}}`. `POST /me/messages/{id}/move` with `{\"destinationId\": \"archive\"}`.\n- `GET /me/calendarView?startDateTime=...&endDateTime=...`: events in a window, recurring ones expanded; both bounds are required. `$orderby=start/dateTime`.\n- `GET /me/events/{id}`, `POST /me/events` (body `{\"subject\", \"start\": {\"dateTime\", \"timeZone\"}, \"end\": {...}, \"attendees\": [{\"emailAddress\": {\"address\"}, \"type\": \"required\"}], \"location\": {\"displayName\"}}`), `PATCH` and `DELETE /me/events/{id}`.\n- `POST /me/events/{id}/accept`, `/tentativelyAccept`, `/decline`: body `{\"comment\": \"...\", \"sendResponse\": true}`.\n- `GET /me/calendars`: the account's calendars; `GET /me/calendars/{id}/calendarView` for one of them.",
         "conventions": "- OData query options go in `--param`: `--param '$top=25'`, `--param '$select=id,subject'`, `--param '$filter=...'`, `--param '$orderby=...'`. Ask for only the fields you need with `$select`; full objects are large.\n- A list answers `{\"value\": [...]}` and, when there is more, `@odata.nextLink`: a full URL. Request its path after `/v1.0` with the same query string; stop when the link is absent.\n- IDs are opaque strings; pass them back exactly as returned.\n- Dates and times are ISO 8601 in UTC unless a field says otherwise.\n- Errors answer `{\"error\": {\"code\", \"message\"}}`. 403 `ErrorAccessDenied` or `Authorization_RequestDenied` means the account or the sign-in lacks a permission; 429 carries `Retry-After` in seconds.\n- Sending mail is the user's word, not yours: draft first and send only when they asked to send.\n- An event's `start` and `end` are `{\"dateTime\": \"2026-10-21T15:00:00\", \"timeZone\": \"America/Chicago\"}`; give the user's own zone when you create one. Results come back in UTC.",
@@ -22351,6 +22410,9 @@
       "tagline": "Chats, channels, and meetings.",
       "benefit": "search your chats and meetings",
       "description": "Microsoft's team chat and meetings. Reached through Microsoft Graph once Instrument's Microsoft client is verified; until then the Teams app on this Mac or the web app.",
+      "offMac": {
+        "description": "Microsoft's team chat and meetings. Reached through Microsoft Graph once Instrument's Microsoft client is verified; until then the web app."
+      },
       "apiGuide": {
         "endpoints": "- `GET /me`: the signed-in account.\n- `GET /me/chats`: the user's one-on-one, group and meeting chats. `$expand=members` names who is in each; `$expand=lastMessagePreview` with `$orderby=lastMessagePreview/createdDateTime desc` puts the latest first.\n- `GET /me/chats/{chat-id}/messages`: a chat's messages, newest first, `$top` up to 50. `body.content` is HTML; `from.user.displayName` is the sender.\n- `POST /me/chats/{chat-id}/messages`: send, body `{\"body\": {\"content\": \"...\"}}` (`\"contentType\": \"html\"` for formatting).\n- `GET /me/joinedTeams`: the teams the user is in. `GET /teams/{team-id}/channels`: a team's channels.\n- `POST /teams/{team-id}/channels/{channel-id}/messages`: post in a channel, body as for a chat. `POST .../messages/{message-id}/replies`: reply in a thread.\n- Reading channel messages is not open to this sign-in: Microsoft gives that permission only with an administrator's approval.",
         "conventions": "- OData query options go in `--param`: `--param '$top=25'`, `--param '$select=id,subject'`, `--param '$filter=...'`, `--param '$orderby=...'`. Ask for only the fields you need with `$select`; full objects are large.\n- A list answers `{\"value\": [...]}` and, when there is more, `@odata.nextLink`: a full URL. Request its path after `/v1.0` with the same query string; stop when the link is absent.\n- IDs are opaque strings; pass them back exactly as returned.\n- Dates and times are ISO 8601 in UTC unless a field says otherwise.\n- Errors answer `{\"error\": {\"code\", \"message\"}}`. 403 `ErrorAccessDenied` or `Authorization_RequestDenied` means the account or the sign-in lacks a permission; 429 carries `Retry-After` in seconds.\n- Sending a message is the user's word, not yours: show them the text first unless they asked you to send it.\n- Chat IDs look like `19:...@thread.v2` or `19:...@unq.gbl.spaces`; URL-encode them in a path (`:` stays, `@` is fine).",

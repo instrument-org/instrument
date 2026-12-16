@@ -22,35 +22,16 @@ function isUpRowInView() {
   return at.top >= shown.top && at.bottom <= shown.bottom;
 }
 
-it("scrolls the sidebar to the row of a group that comes up out of view", async () => {
+/**
+ * The window with six groups, each on a screen of its own, over a list made
+ * short enough to show about two of them at once.
+ */
+async function renderLongList() {
   await renderAppWindow();
-  // More groups than the list shows at once, each with a screen of its own.
-  for (let index = 0; index < 16; index++) {
+  for (let index = 0; index < 5; index++) {
     runWindowCommand("newChat");
     await settled();
     window.__studioDrive?.goto("/release-notes");
-    await settled();
-  }
-  const list = document.querySelector<HTMLElement>("[data-group-list]");
-  expect(list && list.scrollHeight > list.clientHeight).toBe(true);
-  // The list scrolled to its end, away from the group up at its top.
-  list?.scrollTo({ top: list.scrollHeight });
-  await expect.poll(isUpRowInView).toBe(false);
-  runWindowCommand("nextChat");
-  await expect.poll(isUpRowInView).toBe(true);
-});
-
-it("keeps the row of the group up in view as the list gets shorter", async () => {
-  await renderAppWindow();
-  for (let index = 0; index < 16; index++) {
-    runWindowCommand("newChat");
-    await settled();
-    window.__studioDrive?.goto("/release-notes");
-    await settled();
-  }
-  // A group far enough down the list to sit at its foot.
-  for (let index = 0; index < 8; index++) {
-    runWindowCommand("nextChat");
     await settled();
   }
   const list = document.querySelector<HTMLElement>("[data-group-list]");
@@ -58,7 +39,30 @@ it("keeps the row of the group up in view as the list gets shorter", async () =>
     throw new Error("No sidebar list");
   }
   list.style.flex = "none";
-  list.style.height = "300px";
+  list.style.height = "120px";
+  expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+  // A list that gets shorter scrolls by itself, which is over before a test
+  // scrolls it.
+  await settled();
+  return list;
+}
+
+it("scrolls the sidebar to the row of a group that comes up out of view", async () => {
+  const list = await renderLongList();
+  // The list scrolled to its end, away from the group up at its top.
+  list.scrollTo({ top: list.scrollHeight });
+  await expect.poll(isUpRowInView).toBe(false);
+  runWindowCommand("nextChat");
+  await expect.poll(isUpRowInView).toBe(true);
+});
+
+it("keeps the row of the group up in view as the list gets shorter", async () => {
+  const list = await renderLongList();
+  // A group far enough down the list to sit at its foot.
+  for (let index = 0; index < 3; index++) {
+    runWindowCommand("nextChat");
+    await settled();
+  }
   const up = getDefaultStore().get(groupOnScreenAtom) ?? "";
   const row = document.querySelector(`[data-group-row="${CSS.escape(up)}"]`);
   row?.scrollIntoView({ block: "end" });
@@ -67,8 +71,8 @@ it("keeps the row of the group up in view as the list gets shorter", async () =>
     list.getBoundingClientRect().bottom -
       (row?.getBoundingClientRect().bottom ?? 0),
   ).toBeLessThan(50);
-  // The list loses its last 100px, as it does when the window is made shorter.
-  list.style.height = "200px";
+  // The list gets shorter, as it does when the window is made shorter.
+  list.style.height = "70px";
   await expect.poll(isUpRowInView).toBe(true);
 });
 

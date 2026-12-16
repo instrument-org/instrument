@@ -84,7 +84,30 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Vitest keeps each file it compiled, the React Compiler's work on it
+      # included, under the hash of its text, and empties the cache itself when
+      # the lockfile changes. Saved once a day for each lockfile, since a day's
+      # edits leave nearly every file as it was. Linux only, where Studio's
+      # suite runs.
+      - if: runner.os == 'Linux'
+        id: transform-key
+        name: Name the compiled files' cache
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - if: runner.os == 'Linux'
+        id: transforms
+        name: Restore compiled files
+        uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          key: vitest-${{ runner.os }}-${{ matrix.shard }}of${{ matrix.shards }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ steps.transform-key.outputs.day }}
+          path: node_modules/.vitest-cache
+          restore-keys: vitest-${{ runner.os }}-${{ matrix.shard }}of${{ matrix.shards }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm exec turbo run test:ci ${{ matrix.filter }} --concurrency=1 --continue=dependencies-successful --output-logs errors-only --summarize -- --passWithNoTests --shard=${{ matrix.shard }}/${{ matrix.shards }}
+      - if: ${{ !cancelled() && runner.os == 'Linux' && steps.transforms.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        name: Save compiled files
+        uses: actions/cache/save@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          key: ${{ steps.transforms.outputs.cache-primary-key }}
+          path: node_modules/.vitest-cache
       # What each suite took, so balancing the shards never needs a failed
       # run's output to read it from.
       - if: ${{ !cancelled() }}
@@ -130,8 +153,10 @@ jobs:
 
   # Its own job so the Chromium download never sits in front of everything else,
   # and so a flake here reads as a browser failure rather than as the whole
-  # check being red. Sharded like the unit suites: one runner takes about ten
-  # minutes for the whole browser project.
+  # check being red. Sharded like the unit suites: one runner takes about
+  # thirteen minutes for the whole browser project. Vitest deals the files out
+  # by the hash of their path, so a shard can draw most of the slow ones (the
+  # whole window's, a minute or more each), and more shards part them.
   browser:
     env:
       # Workspace-local rather than the default `~/.cache/ms-playwright`, so the
@@ -196,8 +221,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-        shards: [3]
+        shard: [1, 2, 3, 4, 5]
+        shards: [5]
 
   # What this push to main changed against the run before it: tests newly
   # failing, with the commits between the two, and jobs green again. Silent

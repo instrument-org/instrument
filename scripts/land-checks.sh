@@ -95,12 +95,12 @@ run_checks() {
 
   # What the React Compiler skips in the client files the branch changes
   # (apps/studio/scripts/react-compiler-skips.ts). A changed lockfile can move
-  # the compiler itself, so it gets the whole client, as the unit test does; a
-  # change to the skips file runs that test as one related to it, below.
+  # the compiler itself, and a change to the script what it records, so both
+  # get the whole client.
   client=$(grep -E '^apps/studio/src/client/' <<< "$changed" | sed 's#^apps/studio/src/client/##' || true)
-  if grep -qx 'pnpm-lock.yaml' <<< "$changed"; then
-    (cd apps/studio && CI=true pnpm exec vitest run --project node src/client/react-compiler-coverage.test.ts) ||
-      fail "the React Compiler skips or lets go of more than apps/studio/scripts/react-compiler-skips.ts records"
+  if grep -qxE 'pnpm-lock.yaml|apps/studio/scripts/react-compiler-skips.ts' <<< "$changed"; then
+    node apps/studio/scripts/react-compiler-skips.ts --all ||
+      fail "the React Compiler skips or lets go of more than apps/studio/scripts/react-compiler-skips.ts records; fix what is printed"
   elif [[ -n "$client" ]]; then
     # shellcheck disable=SC2086
     node apps/studio/scripts/react-compiler-skips.ts $client ||

@@ -32,6 +32,7 @@
     "check:extension-runtime": "electron scripts/check-extension-runtime.ts",
     "check:startup": "node scripts/check-startup-bundle.ts",
     "check:lint": "oxlint --type-aware",
+    "check:react-compiler": "node scripts/react-compiler-skips.ts --all",
     "check:types": "tsc --noEmit",
     "dmg-background:generate": "node scripts/generate-dmg-background.ts",
     "directory-icons:measure": "node scripts/measure-directory-icons.ts",

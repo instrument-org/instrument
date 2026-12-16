@@ -250,6 +250,30 @@ describe("ReadFile", () => {
     `);
   });
 
+  // Windows tools (PowerShell's Out-File, Excel's Unicode Text) write UTF-16
+  // with a byte order mark, which read as UTF-8 is every other byte NUL.
+  it.each([
+    ["little-endian", "utf-16le", [0xff, 0xfe]],
+    ["big-endian", "utf-16be", [0xfe, 0xff]],
+  ])(
+    "reads UTF-16 %s text by its byte order mark",
+    async (_, encoding, bom) => {
+      const text = "name,city\r\nAdé,Zürich\r\n";
+      const little = Buffer.from(text, "utf16le");
+      const filePath = await probe(
+        `utf16-${encoding}.csv`,
+        Buffer.concat([
+          Buffer.from(bom),
+          encoding === "utf-16le" ? little : little.swap16(),
+        ]),
+      );
+      expect(await readText({ filePath })).toMatchObject({
+        content: "name,city\nAdé,Zürich\n",
+        totalLines: 3,
+      });
+    },
+  );
+
   it("measures each line once when cutting a read to the byte cap", async () => {
     // Re-measuring every remaining line once per line dropped took a second
     // on this file (three with CJK text), on the thread that paints the

@@ -372,6 +372,22 @@ async function handleMediaFile({
 /** The bytes at the head of a file that tell text from binary. */
 const BINARY_SNIFF_BYTES = 1024;
 
+/** The UTF-16 a file's byte order mark names, if it names one. */
+function utf16Encoding(head: Buffer) {
+  if (head[0] === 0xfe && head[1] === 0xff) {
+    return "utf-16be";
+  }
+  // FF FE 00 00 is UTF-32's mark, which this leaves as it was.
+  if (
+    head[0] === 0xff &&
+    head[1] === 0xfe &&
+    !(head[2] === 0 && head[3] === 0)
+  ) {
+    return "utf-16le";
+  }
+  return undefined;
+}
+
 /**
  * What a read of a file shows: its text, a page at a time, or the media or
  * refusal its bytes call for.
@@ -408,18 +424,30 @@ async function readOpenedFile({
       ? ("not-an-image" as const)
       : undefined;
 
+  const whole = async () =>
+    "bytes" in opened ? opened.bytes : await opened.handle.readFile();
   const source =
     "bytes" in opened
       ? bytesSource(opened.bytes)
       : await fileSource(opened.handle);
-  const head = await source.read(0, BINARY_SNIFF_BYTES);
+  const head = Buffer.from(await source.read(0, BINARY_SNIFF_BYTES));
   // isBinaryFile looks at no more than the first 512 bytes.
-  if (!(await isBinaryFile(Buffer.from(head)))) {
+  if (!(await isBinaryFile(head))) {
+    // UTF-16 is read whole and paged as UTF-8, since the pager finds lines
+    // by their newline byte. It is rare, and Windows tools write it with
+    // the mark that names it.
+    const utf16 = utf16Encoding(head);
+    const text =
+      utf16 === undefined
+        ? source
+        : bytesSource(
+            Buffer.from(new TextDecoder(utf16).decode(await whole()), "utf8"),
+          );
     let limit = input.limit ?? DEFAULT_READ_LIMIT;
     if (limit <= 0) {
       limit = DEFAULT_READ_LIMIT;
     }
-    const page = await readTextPage(source, {
+    const page = await readTextPage(text, {
       limit,
       maxBytes: MAX_BYTES,
       maxLineLength: MAX_LINE_LENGTH,
@@ -443,7 +471,7 @@ async function readOpenedFile({
 
   const mimeType = getMimeType(target);
   const media = {
-    fileData: "bytes" in opened ? opened.bytes : await opened.handle.readFile(),
+    fileData: await whole(),
     fixedPath: displayPath,
     hostPath: () => files.hostPath(target),
     mimeType,

@@ -15,7 +15,14 @@ import { type AIGatewayModel } from "@instrument-org/ai-gateway/client";
 import { OUR_MODELS } from "@instrument-org/shared";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { CONNECT_NAMES } from "@/client/lib/connect-copy";
 
 import { BrandTile } from "../kit/brand-tile";
@@ -327,7 +334,25 @@ function LongList({
       window.removeEventListener("keydown", onKeyDown);
     };
   }, []);
-  const shown = groups(query);
+  const rows = groups(query).flatMap((group) => [
+    { label: group.label, type: "label" as const },
+    ...group.models.map((model) => ({ model, type: "model" as const })),
+  ]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // Only the rows in sight are drawn: a connection can list thousands of
+  // models, and drawing them all stalls the page's slide in and out.
+  const lines = useModelLines({
+    count: rows.length,
+    estimateSize: (index) =>
+      rows[index]?.type === "label" ? LABEL_HEIGHT : ROW_HEIGHT,
+    getItemKey: (index) => {
+      const row = rows[index];
+      return row?.type === "model"
+        ? row.model.uri
+        : `label:${row?.label ?? ""}`;
+    },
+    scrollRef,
+  });
   return (
     <div className="flex h-95 w-140 max-w-full flex-col overflow-hidden rounded-2xl border bg-card shadow-xs">
       {head}
@@ -348,25 +373,90 @@ function LongList({
           />
         </InputGroup>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto scroll-fade-y px-2 pb-2">
-        {shown.length === 0 ? (
+      <div
+        className="min-h-0 flex-1 overflow-y-auto scroll-fade-y px-2 pb-2"
+        ref={scrollRef}
+      >
+        {rows.length === 0 ? (
           <p className="px-2 py-6 text-center text-sm text-muted-foreground">
             {noResultsFor(query)}
           </p>
         ) : (
-          shown.map((group) => (
-            <div key={group.label}>
-              <ModelGroupLabel>{group.label}</ModelGroupLabel>
-              {group.models.map((model) => (
-                <ModelRow key={model.uri} {...rowProps(model)} />
-              ))}
-            </div>
-          ))
+          <div className="relative" style={{ height: lines.totalSize }}>
+            {lines.items.map((item) => {
+              const row = rows[item.index];
+              return (
+                row && (
+                  <div
+                    className="absolute inset-x-0 top-0"
+                    key={item.key}
+                    style={{ transform: `translateY(${String(item.start)}px)` }}
+                  >
+                    {row.type === "label" ? (
+                      <ModelGroupLabel>{row.label}</ModelGroupLabel>
+                    ) : (
+                      <ModelRow {...rowProps(row.model)} />
+                    )}
+                  </div>
+                )
+              );
+            })}
+          </div>
         )}
       </div>
     </div>
   );
 }
+
+/**
+ * The long list's lines in sight, and a few past them. Its own hook, kept
+ * out of the React Compiler, whose memos would hold the virtualizer's first
+ * answer.
+ */
+function useModelLines({
+  count,
+  estimateSize,
+  getItemKey,
+  scrollRef,
+}: {
+  count: number;
+  estimateSize: (index: number) => number;
+  getItemKey: (index: number) => string;
+  scrollRef: RefObject<HTMLDivElement | null>;
+}) {
+  "use no memo";
+  const virtualizer = useVirtualizer({
+    count,
+    estimateSize,
+    getItemKey,
+    getScrollElement: () => scrollRef.current,
+    // Layout px, as the lines' offsets are, under setup's CSS `zoom`.
+    observeElementRect: (instance, callback) => {
+      const element = instance.scrollElement;
+      if (!element) {
+        return;
+      }
+      const measure = () => {
+        callback({ height: element.offsetHeight, width: element.offsetWidth });
+      };
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(element);
+      return () => {
+        observer.disconnect();
+      };
+    },
+    overscan: 8,
+  });
+  return {
+    items: virtualizer.getVirtualItems(),
+    totalSize: virtualizer.getTotalSize(),
+  };
+}
+
+/** A group's label's height (`ModelGroupLabel`) and a model's (`ModelRow`). */
+const LABEL_HEIGHT = 32;
+const ROW_HEIGHT = 48;
 
 function ModelIcon({ model }: { model: AIGatewayModel.Type }) {
   return model.providerId === OUR_MODELS.text.id ? (

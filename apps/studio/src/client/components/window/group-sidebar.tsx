@@ -694,7 +694,7 @@ export function GroupSidebar({
           <ListItem key=":pinned" {...moves} {...place(":pinned")}>
             <h2
               className={cn(
-                "flex h-7 items-center pt-1 pl-2.5 text-xs font-medium text-muted-foreground",
+                "flex h-7 items-end pl-2.5 text-xs font-medium text-muted-foreground",
                 LIST_GROUND,
               )}
             >

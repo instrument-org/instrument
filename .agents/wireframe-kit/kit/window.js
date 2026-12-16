@@ -31,14 +31,17 @@ const avatar = (name = "Sam Rivera", { size = "size-6", tint = "#5b8a72" } = {})
 const groupWorkLine = (line) =>
   `<span class="bg-[linear-gradient(105deg,var(--muted-foreground)_20%,var(--foreground)_45%,var(--muted-foreground)_70%)] bg-clip-text text-transparent">${line || "Working"}</span>`;
 
+/** The app's spinner (ui/spinner.tsx) as a working group's lead mark draws it: thin, at the bubble's size, in the mark's ink. */
+const groupSpinner = `<span class="grid size-4 shrink-0 place-items-center" data-chat-working><span class="relative flex size-3.5"><span class="absolute inset-0 rounded-full border-[1.5px] border-current opacity-15"></span><span class="absolute inset-0 animate-spin rounded-full border-[1.5px] border-transparent border-t-current border-r-current"></span></span></span>`;
+
 /**
- * A chat's mark in a group row (ChatMarkIcon): the green dot is for a reply unseen alone. A
- * chat at work with no line to say so (`showWork`) glints its mark in the row's gray ink,
- * drawn here as a still: the mark a step darker.
+ * A chat's mark in a group row (ChatMarkIcon): the green dot is for a reply unseen alone.
+ * `spin` puts the spinner in its place, which only the lead tab's mark does, while any chat
+ * in the group works.
  */
-const groupChatMark = (icon, { ask, unread, working }, { showWork, visible }) => {
+const groupChatMark = (icon, { ask, unread }, { spin = false, visible }) => {
   const asked = ask ? `<span class="relative grid size-3.5 shrink-0 place-items-center" data-chat-asks><i class="ph ph-chat-circle text-[14px]"></i><span class="absolute text-[8px] leading-none font-bold">?</span></span>` : icon;
-  const mark = showWork && working && !ask ? `<span class="flex shrink-0 text-foreground" data-chat-working>${asked}</span>` : asked;
+  const mark = spin ? groupSpinner : asked;
   return unread && !visible
     ? `<span class="relative flex shrink-0"><span class="flex mask-[radial-gradient(circle_5.5px_at_100%_2px,transparent_5px,black)]">${mark}</span><span data-chat-mark="unread" class="absolute -top-0.5 -right-1 size-2 rounded-full bg-brand-500"></span></span>`
     : mark;
@@ -61,13 +64,15 @@ const groupRow = (g, { up = false, hover = false, well = false } = {}) => {
   const leadIcon = g.tab ? tabMark(g.tab, "size-4 text-[8px]") : `<i class="ph ph-chat-circle text-[15px]"></i>`;
   const leadChat = !g.tab || g.tab.chats;
   const named = g.name !== undefined;
+  // One spinner for the group, in its lead mark, while any chat in it works.
+  const spin = Boolean((leadChat && g.working && !g.ask) || (g.more ?? []).some((t) => t.chats && t.working && !t.ask));
   const mark = leadChat
-    ? groupChatMark(leadIcon, g, { showWork: named, visible: up && (g.tab?.visible ?? true) })
-    : leadIcon;
+    ? groupChatMark(leadIcon, g, { spin, visible: up && (g.tab?.visible ?? true) })
+    : spin ? groupSpinner : leadIcon;
   const badge = well ? "" : (g.project ?? (leadChat ? ROWS.find((r) => r.title === g.title)?.project : "") ?? "");
   const tail = (g.more ?? []).map((t) => {
     const icon = tabMark(t, "size-3.5 text-[7px]");
-    return t.chats ? groupChatMark(icon, t, { showWork: true, visible: up && t.visible }) : icon;
+    return t.chats ? groupChatMark(icon, t, { visible: up && t.visible }) : icon;
   }).join("");
   const line = named
     ? `<span class="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">${g.name}</span>`

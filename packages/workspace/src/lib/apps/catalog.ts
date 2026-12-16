@@ -1126,6 +1126,37 @@ export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
 }
 
 /**
+ * Whether an entry is reached only on a Mac: one of Apple's own apps, or one
+ * whose every interface is the Mac's own app, a Mac app's scripts, or a
+ * program in or driving a Mac app (`bundleId`). Apple's services off the Mac
+ * are iCloud's, on the web.
+ */
+function isMacOnly(entry: AppCatalogEntry): boolean {
+  return (
+    entry.family === "apple" ||
+    (entry.interfaces.length > 0 &&
+      entry.interfaces.every(
+        (surface) =>
+          surface.format === "mac-app" ||
+          surface.format === APP_SCRIPTS_FORMAT ||
+          surface.bundleId !== undefined,
+      ))
+  );
+}
+
+/**
+ * Whether an entry is offered on a platform: what setup, the Apps page and
+ * the agent's directory suggest. A Mac-only entry is offered only on macOS;
+ * an app already set up from one keeps its entry everywhere.
+ */
+export function isOfferedOn(
+  entry: AppCatalogEntry,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  return platform === "darwin" || !isMacOnly(entry);
+}
+
+/**
  * The directory's entry for an app already set up: the service its manifest
  * names, else the one its slug or address finds. Every app of one service
  * answers the same entry whatever its slug, so two Gmail accounts are both
@@ -1178,10 +1209,14 @@ export function getAppCatalog(): AppCatalogEntry[] {
 /**
  * Entries matching every word given, the ones the words name before the ones
  * that only mention them, then by use (`searchDirectory`). With no words, the
- * directory a person browses, most used first.
+ * directory a person browses, most used first. Only entries offered on this
+ * platform (`isOfferedOn`).
  */
 export function searchAppCatalog(query: string): AppCatalogEntry[] {
-  return searchDirectory(getAppCatalog(), query);
+  return searchDirectory(
+    getAppCatalog().filter((entry) => isOfferedOn(entry)),
+    query,
+  );
 }
 
 /**
@@ -1288,7 +1323,9 @@ export async function searchAppCatalogByMeaning(
     activity: Parameters<typeof askDecisionModel>[0]["activity"];
   },
 ): Promise<AppCatalogEntry[]> {
-  const browsed = getAppCatalog().filter((entry) => entry.tier !== "hidden");
+  const browsed = getAppCatalog().filter(
+    (entry) => entry.tier !== "hidden" && isOfferedOn(entry),
+  );
   const bySlug = new Map(browsed.map((entry) => [entry.slug, entry]));
   // One request for the whole directory is refused, and a refusal leaves the
   // decision model alone for a minute, so the directory is asked about in

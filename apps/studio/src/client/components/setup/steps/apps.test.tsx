@@ -81,6 +81,7 @@ function entry(
     icon: undefined,
     interfaces: [],
     name,
+    offeredHere: true,
     offersAnotherAccount: true,
     otherWays: [],
     rank,

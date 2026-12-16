@@ -14,6 +14,8 @@ import {
   getAppCatalog,
   isWebsiteEntry,
   resetServedAppCatalog,
+  isOfferedOn,
+  searchAppCatalog,
   applyServedAppCatalog,
   searchAppCatalogByMeaning,
 } from "./catalog";
@@ -80,14 +82,16 @@ describe("searchAppCatalogByMeaning", () => {
     const about = asked.bodies.flatMap((body) => Object.keys(body.questions));
     expect(about.toSorted()).toEqual(
       getAppCatalog()
-        .filter((entry) => entry.tier !== "hidden")
+        .filter((entry) => entry.tier !== "hidden" && isOfferedOn(entry))
         .map((entry) => entry.slug)
         .toSorted(),
     );
   });
 
   it("offers what the parts that answered found when one part fails", async () => {
-    const browsed = getAppCatalog().filter((entry) => entry.tier !== "hidden");
+    const browsed = getAppCatalog().filter(
+      (entry) => entry.tier !== "hidden" && isOfferedOn(entry),
+    );
     const first = browsed[0]?.slug ?? "";
     asked.refuseWith = first;
     const found = await searchAppCatalogByMeaning("watch movies tonight", {
@@ -808,5 +812,48 @@ describe("the Mac app an entry is drawn as", () => {
     ["figma", undefined],
   ])("draws %s as %s", (slug, bundleId) => {
     expect(catalogEntryIconApp(entry(slug))).toBe(bundleId);
+  });
+});
+
+describe("what the directory offers on each platform", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const entry = (slug: string) => {
+    const found = getAppCatalog().find((each) => each.slug === slug);
+    if (!found) {
+      throw new Error(`no entry ${slug}`);
+    }
+    return found;
+  };
+
+  it.each([
+    // The Mac's own app.
+    ["apple-notes", false],
+    // Apple's app, reached through the server it serves on this computer.
+    ["apple-keynote", false],
+    // A program inside a Mac app.
+    ["bear", false],
+    // A Mac app's scripts.
+    ["things", false],
+    // A server an app serves on this computer, on any platform it runs on.
+    ["logseq", true],
+    // Apple's services on the web.
+    ["icloud", true],
+    ["gmail", true],
+  ])("offers %s off the Mac: %s", (slug, offered) => {
+    expect(isOfferedOn(entry(slug), "win32")).toBe(offered);
+    expect(isOfferedOn(entry(slug), "linux")).toBe(offered);
+    expect(isOfferedOn(entry(slug), "darwin")).toBe(true);
+  });
+
+  it("leaves a Mac-only entry out of a search off the Mac", () => {
+    vi.stubGlobal("process", { ...process, platform: "win32" });
+    expect(searchAppCatalog("notes").map(({ slug }) => slug)).not.toContain(
+      "apple-notes",
+    );
+    expect(searchAppCatalog("notes").map(({ slug }) => slug)).toContain(
+      "icloud",
+    );
   });
 });

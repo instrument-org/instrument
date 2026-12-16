@@ -125,6 +125,7 @@ const figma: RPCOutput["apps"]["catalogByMeaning"][number] = {
   icon: undefined,
   interfaces: [],
   name: "Figma",
+  offeredHere: true,
   offersAnotherAccount: true,
   otherWays: [],
   signInKind: "sign-in",

@@ -56,6 +56,7 @@ import {
   pendingAppUpdate,
   catalogEntryIconApp,
   isDesktopAppOnly,
+  isOfferedOn,
   catalogEntriesFromBrowser,
   catalogEntriesOnThisMac,
   catalogEntryForApp,
@@ -846,6 +847,9 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     // Reached only through an app on this computer, so its maker's site is
     // not its to open.
     ...(isDesktopAppOnly(entry) && { desktopAppOnly: true }),
+    // Whether setup and the Apps page suggest it on this computer; the
+    // entry stays for an app already set up from it.
+    offeredHere: isOfferedOn(entry),
     icon: await catalogIconFor(entry),
     // How Connect on the service's page will sign in, so its card names
     // the step it starts before anything is set up.

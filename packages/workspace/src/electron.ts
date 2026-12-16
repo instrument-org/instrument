@@ -33,6 +33,7 @@ export {
   type AppCatalogEntry,
   catalogEntryIconApp,
   isDesktopAppOnly,
+  isOfferedOn,
   catalogEntryMcpEndpoint,
   catalogEntrySupportsApiKey,
   catalogEntryForApp,

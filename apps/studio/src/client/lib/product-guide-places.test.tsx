@@ -257,11 +257,12 @@ const SITE_APP = {
 } as ComponentProps<typeof AppMenuButton>["app"];
 
 rpc.answers["apps.live.catalog"] = [
-  { name: "<app>", offersAnotherAccount: true, slug: "app" },
+  { name: "<app>", offeredHere: true, offersAnotherAccount: true, slug: "app" },
   {
     category: "notes",
     domain: "example.org",
     name: "<service>",
+    offeredHere: true,
     slug: "service",
   },
 ];

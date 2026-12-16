@@ -187,7 +187,7 @@ const CHAT: Chat = {
 };
 const PAGE = {
   group: "group",
-  id: "tab-page",
+  id: "tab_01M7EKJA7JST69N0RVMKWTP7Q9",
   kind: "page",
   openedAt: 0,
   title: "<page>",
@@ -802,11 +802,14 @@ const SECTIONS: {
       [
         "Right-click a tab group",
         () => {
-          // A group of a page, whose row shows a name it is given, in a
-          // project with another one to move to.
+          // A group of two pages, which offers a name and is led by the
+          // first, in a project with another one to move to.
           show(
             <HeldTabsContext.Provider
-              value={atom<WindowTabs>({ activeByGroup: {}, tabs: [PAGE] })}
+              value={atom<WindowTabs>({
+                activeByGroup: {},
+                tabs: [PAGE, { ...PAGE, id: "tab_01M7EKJA7JST69N0RVMKWTP7QA" }],
+              })}
             >
               <GroupRow
                 chatTitles={new Map()}

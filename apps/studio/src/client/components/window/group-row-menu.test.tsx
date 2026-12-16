@@ -79,10 +79,11 @@ function menuFor(entry: TabGroup): GroupRowMenuActions {
 }
 
 describe("a tab group row's menu", () => {
-  // Whatever the group's tabs show, a chat among them or not, the row's menu
-  // acts on the group: what acts on a chat is in that chat's tab menu.
+  // A row whose tabs are not in yet has no tab it is named for, so its menu
+  // offers the group's own items alone (`group-lead-items.test.tsx` has a
+  // row led by a tab).
   it.each(GROUPS)(
-    "offers only the group's own items on %s row",
+    "offers only the group's own items on %s row with no tabs in",
     async (_kind, entry) => {
       renderWithProviders(
         <GroupRow

@@ -64,43 +64,57 @@ export interface GroupRowMenuActions {
 }
 
 /**
- * A tab group row's menu, which acts on the group as a whole whatever its
- * tabs show: Open in New Window and Duplicate Tab Group; moving it into a
- * well the sidebar shows or out of its own, as dragging it there does;
- * pinning and naming
- * it, or for a group of a project, pinning the project to the sidebar; and
- * closing the group, or the groups around it in its own list, as a tab's
- * menu closes tabs. What acts on one chat in the group is in that
- * chat's tab menu. Not modal, as the chat row's is not, so the click that
- * puts it away lands on what it was meant for.
+ * A tab group row's menu. First what acts on the tab the row is named for
+ * (`lead`), since the row reads as that chat or page; then what acts on the
+ * group as a whole: Open in New Window and Duplicate Tab Group; moving it
+ * into a well the sidebar shows or out of its own, as dragging it there
+ * does; pinning and naming it, or for a group of a project, pinning the
+ * project to the sidebar; and closing the group, or the groups around it in
+ * its own list, as a tab's menu closes tabs. Not modal, as the chat row's is
+ * not, so the click that puts it away lands on what it was meant for.
  */
 export function GroupRowMenu({
   children,
   closeChord,
+  lead,
   menu,
   naming,
 }: {
   children: ReactNode;
   /** Close Tab Group's chord, given only for the group on screen, which it closes. */
   closeChord?: ShortcutAccelerator | undefined;
+  /**
+   * The items of the tab the row is named for, drawn only while the menu is
+   * open; `keepFocus` before one opens a field in the row, so the focus the
+   * closing menu hands back does not blur it shut.
+   */
+  lead?: ((keepFocus: () => void) => ReactNode) | undefined;
   menu: GroupRowMenuActions;
   /** Naming the group in its row: whether it has a name, and opening the field; none for a row that shows no name. */
   naming?: { hasName: boolean; start: () => void } | undefined;
 }) {
   // The menu hands focus back to the row as it closes, which would land
-  // after the field took it and blur the field shut.
-  const isStartingName = useRef(false);
+  // after a field opened from it took the focus and blur the field shut.
+  const isStartingField = useRef(false);
   return (
     <ContextMenu modal={false}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent
         onCloseAutoFocus={(event) => {
-          if (isStartingName.current) {
-            isStartingName.current = false;
+          if (isStartingField.current) {
+            isStartingField.current = false;
             event.preventDefault();
           }
         }}
       >
+        {lead && (
+          <LeadItems
+            keepFocus={() => {
+              isStartingField.current = true;
+            }}
+            render={lead}
+          />
+        )}
         <ContextMenuItem onSelect={menu.onNewWindow}>
           <AppWindowIcon className="size-4" />
           Open in New Window
@@ -156,7 +170,7 @@ export function GroupRowMenu({
         {naming && (
           <ContextMenuItem
             onSelect={() => {
-              isStartingName.current = true;
+              isStartingField.current = true;
               naming.start();
             }}
           >
@@ -195,4 +209,15 @@ export function GroupRowMenu({
       </ContextMenuContent>
     </ContextMenu>
   );
+}
+
+/** The lead's items, drawn apart so the menu's focus ref is only written from their events. */
+function LeadItems({
+  keepFocus,
+  render,
+}: {
+  keepFocus: () => void;
+  render: (keepFocus: () => void) => ReactNode;
+}) {
+  return render(keepFocus);
 }

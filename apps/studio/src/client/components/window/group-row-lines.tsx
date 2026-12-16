@@ -107,6 +107,7 @@ export function GroupRowLines({
   nameField,
   pin,
   sides,
+  titleField,
   titleRanges = null,
   well,
 }: {
@@ -128,6 +129,8 @@ export function GroupRowLines({
   /** Whether the group is pinned, what pins or unpins it, and what its button is called where that is not the group's own pin. */
   pin?: { isPinned: boolean; label?: string; run: () => void } | undefined;
   sides: RowSides;
+  /** The field the person renames the lead chat in, shown in place of the title while they do. */
+  titleField?: ReactNode;
   /** What a search matched in the title. */
   titleRanges?: null | number[];
   /** The project whose well the row sits in: a page of it reads as a new tab, its mark the new tab's glyph. */
@@ -250,7 +253,8 @@ export function GroupRowLines({
   const isNameShown = name !== undefined && !isNamedDraft;
   // A one-line row has no line to say its lead chat is at work, so there the
   // title shimmers. Under a name the mark says it.
-  const isTitleAtWork = !nameField && !isNameShown && lines.tone === "work";
+  const isTitleAtWork =
+    !nameField && !titleField && !isNameShown && lines.tone === "work";
   const hasSecondLine = Boolean(lines.line !== "" || otherMarks || nameField);
   return (
     <div
@@ -280,21 +284,23 @@ export function GroupRowLines({
             <ProjectBadge project={badge}>{markOf(lead)}</ProjectBadge>
           )}
         </span>
-        <FadeTitle
-          className={cn(
-            "min-w-0 flex-1 text-[13px] leading-5",
-            // The title at work stands in its place.
-            isTitleAtWork && ONE_LINE_HIDDEN,
-            lines.strong
-              ? "font-semibold text-foreground"
-              : cn(
-                  "font-medium",
-                  lines.isDraft ? DRAFT_INK : "text-foreground/85",
-                ),
-          )}
-        >
-          <FuzzyHighlight ranges={titleRanges} text={lines.title} />
-        </FadeTitle>
+        {titleField ?? (
+          <FadeTitle
+            className={cn(
+              "min-w-0 flex-1 text-[13px] leading-5",
+              // The title at work stands in its place.
+              isTitleAtWork && ONE_LINE_HIDDEN,
+              lines.strong
+                ? "font-semibold text-foreground"
+                : cn(
+                    "font-medium",
+                    lines.isDraft ? DRAFT_INK : "text-foreground/85",
+                  ),
+            )}
+          >
+            <FuzzyHighlight ranges={titleRanges} text={lines.title} />
+          </FadeTitle>
+        )}
         {isTitleAtWork && (
           <FadeTitle
             className={cn(

@@ -79,7 +79,7 @@ import {
 import { projectWellCommand } from "@/shared/project-wells";
 import { type SidebarPlace } from "@/shared/tabs";
 import { tabGroupListCommand } from "./tab-group-list-ops";
-import { projectsGroupIn } from "./tab-model";
+import { chatOfTab, projectsGroupIn } from "./tab-model";
 import { starterNoteAtom } from "./starter-note";
 import { StarterNoteCard } from "./starter-note-card";
 import { useDeleteProject } from "./use-delete-project";
@@ -99,7 +99,9 @@ import {
 import { Slot } from "@radix-ui/react-slot";
 import { HoverPicture } from "./hover-picture";
 import { useGroupPicture } from "./hover-pictures";
-import { groupTitleOf, rowSidesOf } from "./group-leads";
+import { groupTitleOf, leadTabOf, rowSidesOf } from "./group-leads";
+import { GroupLeadItems } from "./group-lead-items";
+import { ChatTabRenameField } from "./chat-tab-menu";
 import { stopHere } from "./row-shell";
 import { GroupRowLines, leadsWithName } from "./group-row-lines";
 import { ROW_HEIGHT_GLIDE, RowLinesView } from "./row-half";
@@ -1329,7 +1331,17 @@ export function GroupRow({
   // Named as a group, by the title its row shows, so a row whose tab is a
   // page the sidebar also has a button for (Activity) is told apart from
   // that button.
-  const label = `${sides && leadsWithName(name, sides) ? name : (groupTitleOf(layout, held, names) ?? entry.title)} tab group`;
+  const isNamedDraft = sides !== undefined && leadsWithName(name, sides);
+  const title = isNamedDraft
+    ? name
+    : (groupTitleOf(layout, held, names) ?? entry.title);
+  const label = `${title} tab group`;
+  // The tab the row is named for, whose own items lead its menu; none where
+  // the row goes by the group's name.
+  const lead = sides && !isNamedDraft ? leadTabOf(sides, held) : undefined;
+  // The lead chat being renamed in the row, in place of its title.
+  const [renamingChat, setRenamingChat] = useState<ChatId>();
+  const tabCount = sides?.flatMap((side) => side.tabs).length ?? 0;
   // The chord closes the group on screen, so only that row shows it.
   const closeChord = isUp ? WINDOW_SHORTCUTS.closeGroup.accelerator : undefined;
   const close = onClose && {
@@ -1393,6 +1405,27 @@ export function GroupRow({
           : { isPinned: menu.isPinned, run: menu.onTogglePin })
       }
       sides={sides}
+      titleField={
+        renamingChat && (
+          // Clicks, presses and keys in the field are the field's, not the row's.
+          <span
+            className="-my-1.5 flex min-w-0 flex-1"
+            onAuxClick={stopHere}
+            onClick={stopHere}
+            onKeyDown={stopHere}
+            onMouseDown={stopHere}
+            onPointerDown={stopHere}
+          >
+            <ChatTabRenameField
+              chatId={renamingChat}
+              className="text-[13px] font-medium"
+              onDone={() => {
+                setRenamingChat(undefined);
+              }}
+            />
+          </span>
+        )
+      }
       well={well}
     />
   ) : (
@@ -1487,9 +1520,25 @@ export function GroupRow({
       wrap={(trigger) => (
         <GroupRowMenu
           closeChord={closeChord}
+          lead={
+            lead &&
+            ((keepFocus) => (
+              <GroupLeadItems
+                isOnScreen={isUp}
+                keepFocus={keepFocus}
+                onRenameChat={() => {
+                  setRenamingChat(chatOfTab(lead));
+                }}
+                tab={lead}
+                title={title}
+              />
+            ))
+          }
           menu={menu}
           naming={
-            sides
+            // A group of one tab goes by that tab, which the lead's own
+            // items rename, until it has a name of its own.
+            sides && (tabCount > 1 || name !== undefined)
               ? { hasName: name !== undefined, start: naming.start }
               : undefined
           }

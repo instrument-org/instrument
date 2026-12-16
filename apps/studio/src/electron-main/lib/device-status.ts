@@ -6,6 +6,7 @@ import {
   readDarkWake,
   runningDevicesFolder,
   whenWorkspaceHasOtherDevice,
+  whenWorkspaceHasPhone,
   writeDeviceStatusFile,
   writeDeviceStatusFileSync,
 } from "@instrument-org/workspace/electron";
@@ -39,10 +40,12 @@ let closeStatus: (() => void) | undefined;
  * Says it takes tasks other computers ask of it while the `other_computers`
  * flag is on, written again as the flag changes.
  *
- * Only another device reads the file, so nothing is written, the quit's
- * write included, until a phone or a second computer uses the workspace
- * (`whenWorkspaceHasOtherDevice`), and the file is written at once when one
- * first does.
+ * Only another device reads the file: a phone, or a second computer while
+ * this one's flag is on. So nothing is written, the quit's write included,
+ * until a phone uses the workspace (`whenWorkspaceHasPhone`) or, with the
+ * flag on, a second computer does (`whenWorkspaceHasOtherDevice`), and the
+ * file is written at once when one first does. Turning the flag off writes
+ * the file once more, saying it takes no tasks, before writes stop.
  */
 export function startDeviceStatus({
   countBusy,
@@ -67,7 +70,9 @@ export function startDeviceStatus({
   let writtenFile: Awaited<ReturnType<typeof writeDeviceStatusFile>> = {};
   // One write at a time, so a slow read for one cannot land after the next.
   let queue = Promise.resolve();
+  let hasPhone = false;
   let hasOtherDevice = false;
+  const isRead = () => hasPhone || (hasOtherDevice && takesTasks());
   const stopLookingForDevice = new AbortController();
 
   const update = (
@@ -85,7 +90,7 @@ export function startDeviceStatus({
       if (change.state !== undefined && change.state !== status.state) {
         next.since = new Date();
       }
-      if (!hasOtherDevice) {
+      if (!isRead() && written?.takesTasks !== true) {
         status = next;
         return;
       }
@@ -113,6 +118,16 @@ export function startDeviceStatus({
       }
     });
   };
+
+  void whenWorkspaceHasPhone({
+    devicesDir,
+    signal: stopLookingForDevice.signal,
+  }).then((found) => {
+    if (found) {
+      hasPhone = true;
+      update("phone", {}, { always: true });
+    }
+  });
 
   void whenWorkspaceHasOtherDevice({
     device: deviceId,
@@ -171,7 +186,7 @@ export function startDeviceStatus({
     clearInterval(heartbeat);
     stopLookingForDevice.abort();
     stopHearingPreferences();
-    if (!hasOtherDevice) {
+    if (!isRead()) {
       return;
     }
     const closed: DeviceStatus = {

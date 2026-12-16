@@ -34,8 +34,8 @@ export async function htmlToMarkdown(
 ): Promise<string> {
   if (!factory) {
     // Loaded with the first page converted rather than with the app.
-    const { NodeHtmlMarkdown } = await import("node-html-markdown");
-    return NodeHtmlMarkdown.translate(html);
+    const { convertHTMLToMarkdown } = await import("./html-markdown");
+    return convertHTMLToMarkdown(html);
   }
   const answer = await inWorker(factory, html, timeoutMs, signal);
   if (!answer.ok) {

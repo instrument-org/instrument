@@ -128,9 +128,6 @@ patchedDependencies:
   # Generated, never hand-edited: `pnpm scripts:rebuild-just-bash-patch` builds it
   # from patches/just-bash-sources/ (docs/architecture/just-bash-upstream.md).
   just-bash@3.6.4: patches/just-bash@3.6.4.patch
-  # Moves an unclosed element's children in one pass, as 9.x does; 6.x filters
-  # the child list once per child, freezing `web_fetch` on large broken pages.
-  node-html-parser@6.1.13: patches/node-html-parser@6.1.13.patch
   sonner@2.0.7: patches/sonner@2.0.7.patch
 
 # pnpm 11 defaults this to "install", so every `pnpm run`/`pnpm exec` verifies

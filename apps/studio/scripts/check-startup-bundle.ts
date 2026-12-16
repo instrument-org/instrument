@@ -40,7 +40,7 @@ const STARTUP = {
       "@milkdown/crepe",
       "@zip.js/zip.js",
       "katex",
-      "node-html-markdown",
+      "htmlparser2",
       "parse5",
     ],
     budgetBytes: 12 * MB,

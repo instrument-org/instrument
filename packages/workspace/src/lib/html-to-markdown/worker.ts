@@ -1,21 +1,23 @@
-import { NodeHtmlMarkdown } from "node-html-markdown";
 import { parentPort, workerData } from "node:worker_threads";
+
+// With its extension, since a test runs this file in Node from source.
+import { convertHTMLToMarkdown } from "./html-markdown.ts";
 
 /** What `htmlToMarkdown` hands the worker, and what the worker answers. */
 export type HtmlToMarkdownAnswer =
   | { markdown: string; ok: true }
   | { error: string; ok: false };
 
-// Converts one page and answers. A page with thousands of elements left open
-// can take the converter seconds to minutes, which on main would freeze every
-// window; here `htmlToMarkdown` stops the worker when it runs too long.
-// Imports nothing of the app's, so a test starts it as it is. Outside a worker
-// (a module importing it plainly) it does nothing.
+// Converts one page and answers. The converter reads a page in one pass, but
+// a page it handles badly would freeze every window if it ran on main; here
+// `htmlToMarkdown` stops the worker when it runs too long. Imports only the
+// converter, so a test starts it as it is. Outside a worker (a module
+// importing it plainly) it does nothing.
 if (parentPort) {
   let answer: HtmlToMarkdownAnswer;
   try {
     answer = {
-      markdown: NodeHtmlMarkdown.translate(workerData as string),
+      markdown: convertHTMLToMarkdown(workerData as string),
       ok: true,
     };
   } catch (error) {

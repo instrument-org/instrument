@@ -2978,6 +2978,7 @@ code[data-stream-frame=""] {
   --toast-success: var(--success-300);
   /* Dark mode's `--destructive`. */
   --toast-error: #ef6b82;
+  --toast-warning: var(--warning-300);
 
   /* The app's own tokens, set to the toast's palette, so a component inside
      a toast (a button, keys, a link) reads as it would on a page of the
@@ -3012,13 +3013,17 @@ code[data-stream-frame=""] {
   --toast-shadow: rgb(0 0 0 / 0.45);
   --toast-success: var(--success-700);
   --toast-error: var(--error-500);
+  /* Amber that still reads yellow on the light glass. */
+  --toast-warning: #d19a00;
 }
 
 /* Where a toast stands and how it moves (`components/ui/toaster.tsx`). The
-   toaster stands its toasts in one place, the newest over the rest. A swipe
-   moves a toast down by `--swipe-y`, in layout px, and one swiped away
-   carries on down as it fades. Toasts set in the system face rather than
-   the app's. */
+   toaster stands its toasts from its top right corner, the newest on top and
+   each older one `--offset` below, scaled to `--scale`. A toast springs in
+   from above; the ones under it ease down to make room, and one that goes
+   shrinks a little as it fades where it stands. A swipe moves a toast right
+   by `--swipe-x`, in layout px, and one swiped away carries on off the edge
+   as it fades. Toasts set in the system face rather than the app's. */
 [data-toaster] {
   font-family:
     ui-sans-serif,
@@ -3033,82 +3038,61 @@ code[data-stream-frame=""] {
     sans-serif;
 }
 
-[data-toast] {
-  --y: translateY(0);
+[data-toaster] > [data-toast] {
+  --y: translateY(var(--offset, 0px)) scale(var(--scale, 1));
+  position: absolute;
+  top: 0;
+  right: 0;
   overflow-wrap: anywhere;
-  transform: var(--y) translateY(var(--swipe-y, 0px));
+  transform: var(--y) translateX(var(--swipe-x, 0px));
+  transform-origin: right top;
   transition:
-    transform 400ms,
-    opacity 400ms,
-    height 400ms;
-
-  @starting-style {
-    transform: translateY(100%);
-    opacity: 0;
-  }
+    transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms;
+  animation: toast-in 460ms
+    linear(
+      0,
+      0.18 9%,
+      0.56 22%,
+      0.86 34%,
+      1.03 46%,
+      1.07 54%,
+      1.04 66%,
+      1 80%,
+      1
+    );
 
   &[data-swiping] {
     transition: none;
   }
 
-  &[data-visible="false"],
-  &[data-removed="true"] {
-    opacity: 0;
-  }
-
   &[data-removed="true"][data-swipe-out="false"] {
-    --y: translateY(100%);
+    --y: translateY(var(--offset, 0px)) scale(calc(var(--scale, 1) * 0.94));
+    opacity: 0;
+    transition:
+      transform 220ms cubic-bezier(0.4, 0, 1, 1),
+      opacity 220ms cubic-bezier(0.4, 0, 1, 1);
   }
 
   &[data-swipe-out="true"] {
-    animation: toast-swipe-out-down 200ms ease-out forwards;
+    animation: toast-swipe-out 200ms ease-out forwards;
   }
 }
 
-@keyframes toast-swipe-out-down {
+@keyframes toast-in {
+  from {
+    transform: translateY(-14px) scale(0.94);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+@keyframes toast-swipe-out {
   to {
-    transform: var(--y) translateY(calc(var(--swipe-y, 0px) + 100%));
+    transform: var(--y) translateX(calc(var(--swipe-x, 0px) + 100%));
     opacity: 0;
-  }
-}
-
-[data-toaster] > [data-toast] {
-  grid-area: 1 / 1;
-  align-self: end;
-  justify-self: center;
-}
-
-/* A toast springs up into place, and one that goes, or that a newer one
-   covers, shrinks a little as it fades where it stands. */
-[data-toast].toast-hud {
-  transition:
-    transform 460ms
-      linear(
-        0,
-        0.18 9%,
-        0.56 22%,
-        0.86 34%,
-        1.03 46%,
-        1.07 54%,
-        1.04 66%,
-        1 80%,
-        1
-      ),
-    opacity 200ms,
-    height 400ms;
-
-  @starting-style {
-    transform: translateY(14px) scale(0.94);
-    opacity: 0;
-  }
-
-  &[data-front="false"][data-removed="false"],
-  &[data-removed="true"][data-swipe-out="false"] {
-    --y: scale(0.94);
-    opacity: 0;
-    transition:
-      transform 180ms cubic-bezier(0.4, 0, 1, 1),
-      opacity 180ms;
   }
 }
 

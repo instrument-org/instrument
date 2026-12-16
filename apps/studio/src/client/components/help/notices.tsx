@@ -151,10 +151,11 @@ function useToastLoudNotices(
 }
 
 /**
- * Toasts a notice as the window's other toasts are, its icon tinted by how
- * urgent it is: one that warns as a warning, and a critical one staying until
- * closed, waiting behind newer toasts as a loading one does. Closing it leaves
- * the notice in Help; its action closes it and does what it says.
+ * Toasts a notice into the window's stack with its other toasts, a little
+ * narrower, its icon tinted by how urgent it is: one that warns as a warning,
+ * and a critical one staying until closed, kept as newer toasts come and go
+ * as a loading one is. Closing it leaves the notice in Help; its action
+ * closes it and does what it says.
  */
 export function showNoticeToast(notice: BellNotice, onAction: () => void) {
   const show = warns(notice) ? toast.warning : toast;
@@ -166,6 +167,8 @@ export function showNoticeToast(notice: BellNotice, onAction: () => void) {
         onAction();
       },
     },
+    // Narrower than a toast's full width.
+    classNames: { toast: NOTICE_TOAST_WIDTH },
     description: notice.body,
     duration: notice.severity === "critical" ? Infinity : undefined,
     icon: <NoticeToastIcon {...noticeLook(notice)} />,
@@ -277,14 +280,14 @@ export function noticeLook(notice: BellNotice): NoticeLook {
   };
 }
 
-/**
- * A toast is the theme's inverse, so its tones are the other theme's: its own
- * red and muted color, and an amber whose `dark:` shade is a light page's.
- */
+const NOTICE_TOAST_WIDTH =
+  "max-w-85 has-[[data-description],[data-button]]:w-85";
+
+/** A toast is the theme's inverse, so its tones are its own colors. */
 const TOAST_TONE_CLASS = {
   danger: "text-(--toast-error)",
   neutral: "text-(--toast-muted)",
-  warning: "text-warning-300 dark:text-warning-700",
+  warning: "text-(--toast-warning)",
 } satisfies Record<NoticeTone, string>;
 
 /** A notice's icon in its toast, filled as the other toasts' are. */

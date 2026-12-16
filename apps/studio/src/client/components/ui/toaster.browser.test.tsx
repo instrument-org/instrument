@@ -38,19 +38,31 @@ function toastOf(words: string) {
   return node;
 }
 
+/** A toast's icon, where a swipe starts: one across its words selects them. */
+function iconOf(words: string) {
+  const icon = toastOf(words).querySelector("[data-icon]");
+  if (!(icon instanceof HTMLElement)) {
+    throw new Error(`no icon on the toast that says ${words}`);
+  }
+  return page.elementLocator(icon);
+}
+
 /** Where a toast stands on screen, once it has stopped moving. */
-async function settledTop(node: HTMLElement) {
+async function settled(node: HTMLElement, side: "left" | "top") {
   let previous = Number.NaN;
   await expect
     .poll(() => {
-      const top = node.getBoundingClientRect().top;
-      const settled = top === previous;
-      previous = top;
-      return settled;
+      const at = node.getBoundingClientRect()[side];
+      const isStill = at === previous;
+      previous = at;
+      return isStill;
     })
     .toBe(true);
   return previous;
 }
+
+const settledTop = (node: HTMLElement) => settled(node, "top");
+const settledLeft = (node: HTMLElement) => settled(node, "left");
 
 it("keeps a loading toast's spinner beside its words", async () => {
   await drawToaster();
@@ -103,33 +115,41 @@ it("leaves Escape to an open dialog, keeping the toast", async () => {
   ]);
 });
 
-describe("the main toaster", () => {
-  it("shows one toast at a time, a newer one taking the older one's place", async () => {
+describe("the toaster", () => {
+  it("stacks the newest on top, each older one below it a twentieth smaller", async () => {
     await drawToaster();
-    toast("Copied the link");
-    await expect.element(page.getByText("Copied the link")).toBeVisible();
-
-    toast("Moved the file to the Trash");
-    await expect
-      .element(page.getByText("Moved the file to the Trash"))
-      .toBeVisible();
-    await expect
-      .poll(() => page.getByText("Copied the link").query())
-      .toBeNull();
+    for (const words of ["First", "Second", "Third"]) {
+      toast(words, { duration: Infinity });
+    }
+    await expect.element(page.getByText("First")).toBeVisible();
+    const cards = ["Third", "Second", "First"].map(toastOf);
+    for (const card of cards) {
+      await settledTop(card);
+    }
+    for (const [index, card] of cards.entries()) {
+      expect(
+        card.getBoundingClientRect().height / card.offsetHeight,
+      ).toBeCloseTo(1 - index * 0.05, 2);
+      const above = cards[index - 1];
+      if (above) {
+        expect(
+          card.getBoundingClientRect().top -
+            above.getBoundingClientRect().bottom,
+        ).toBeCloseTo(8, 0);
+      }
+    }
   });
 
-  it("keeps a loading toast waiting behind a newer one, and brings it back when that one goes", async () => {
+  it("takes away the oldest toast past three, passing over a loading one", async () => {
     await drawToaster();
     toast.loading("Syncing chats");
-    await expect.element(page.getByText("Syncing chats")).toBeVisible();
-
-    const copied = toast("Copied the link");
-    await expect.element(page.getByText("Copied the link")).toBeVisible();
-    const syncing = toastOf("Syncing chats");
-    await expect.poll(() => getComputedStyle(syncing).opacity).toBe("0");
-
-    toast.dismiss(copied);
-    await expect.poll(() => getComputedStyle(syncing).opacity).toBe("1");
+    for (const words of ["First", "Second", "Third"]) {
+      toast(words, { duration: 60_000 });
+    }
+    await expect.poll(() => page.getByText("First").query()).toBeNull();
+    expect(page.getByText("Syncing chats").query()).not.toBeNull();
+    expect(page.getByText("Second").query()).not.toBeNull();
+    expect(page.getByText("Third").query()).not.toBeNull();
   });
 
   it("holds a toast's clock while the pointer is on it", async () => {
@@ -156,30 +176,30 @@ describe("a swipe at 2x", () => {
   it("keeps the toast under the pointer, and puts it back when let go short", async () => {
     await drawToaster(2);
     const onDismiss = vi.fn();
-    toast("Copied the link", { duration: Infinity, onDismiss });
+    toast.success("Copied the link", { duration: Infinity, onDismiss });
     await expect.element(page.getByText("Copied the link")).toBeVisible();
     const node = toastOf("Copied the link");
-    const rest = await settledTop(node);
+    const rest = await settledLeft(node);
 
-    await pressOn(page.getByText("Copied the link"));
-    await moveBy(0, 30);
-    expect(node.getBoundingClientRect().top - rest).toBeCloseTo(30, 0);
+    await pressOn(iconOf("Copied the link"));
+    await moveBy(30, 0);
+    expect(node.getBoundingClientRect().left - rest).toBeCloseTo(30, 0);
 
     // Slowly enough that letting go isn't a throw.
     await new Promise((resolve) => setTimeout(resolve, 400));
     await letGo();
-    expect(await settledTop(node)).toBeCloseTo(rest, 0);
+    expect(await settledLeft(node)).toBeCloseTo(rest, 0);
     expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it("takes the toast away past the distance", async () => {
     await drawToaster(2);
     const onDismiss = vi.fn();
-    toast("Copied the link", { duration: Infinity, onDismiss });
+    toast.success("Copied the link", { duration: Infinity, onDismiss });
     await expect.element(page.getByText("Copied the link")).toBeVisible();
 
-    await pressOn(page.getByText("Copied the link"));
-    await moveBy(0, 120);
+    await pressOn(iconOf("Copied the link"));
+    await moveBy(120, 0);
     await new Promise((resolve) => setTimeout(resolve, 400));
     await letGo();
     await expect
@@ -213,19 +233,19 @@ describe("a swipe at 2x", () => {
     ],
   ])("ends at %s", async (_, endWithoutRelease) => {
     await drawToaster(2);
-    toast("Copied the link", { duration: Infinity });
+    toast.success("Copied the link", { duration: Infinity });
     await expect.element(page.getByText("Copied the link")).toBeVisible();
     const node = toastOf("Copied the link");
-    const rest = await settledTop(node);
+    const rest = await settledLeft(node);
 
-    await pressOn(page.getByText("Copied the link"));
-    await moveBy(0, 30);
-    expect(node.getBoundingClientRect().top - rest).toBeCloseTo(30, 0);
+    await pressOn(iconOf("Copied the link"));
+    await moveBy(30, 0);
+    expect(node.getBoundingClientRect().left - rest).toBeCloseTo(30, 0);
     await new Promise((resolve) => setTimeout(resolve, 400));
     endWithoutRelease(node);
 
-    await moveBy(0, 30);
-    expect(await settledTop(node)).toBeCloseTo(rest, 0);
+    await moveBy(30, 0);
+    expect(await settledLeft(node)).toBeCloseTo(rest, 0);
     await letGo();
     expect(page.getByText("Copied the link").query()).not.toBeNull();
   });

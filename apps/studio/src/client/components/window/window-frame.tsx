@@ -1,7 +1,3 @@
-import {
-  DEVELOPER_STRIP_HEIGHT,
-  useDeveloperStripShown,
-} from "@/client/atoms/developer-strip";
 import { SetupHost } from "@/client/components/setup/setup-host";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { StudioModals } from "@/client/components/studio-modals/studio-modals";
@@ -17,8 +13,10 @@ import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
 import { RightClickMenu } from "./right-click-menu";
 
-/** How far above the window's foot a toast stands, and the least room it leaves at either side. */
-const TOAST_WINDOW_INSET = 20;
+/** How far in from the window's right edge toasts stand, and the least room they leave at its left. */
+const TOAST_WINDOW_INSET = 16;
+/** The space between the tab row's foot and the top toast. */
+const TOAST_TAB_ROW_GAP = 8;
 
 /** The card everything past the rail stands on: rounded, lifted off the window's ground. */
 export const WINDOW_CARD =
@@ -57,14 +55,15 @@ export function WindowFrame({
   // the app would put up over itself (a dialog, a toast)
   // waits rather than landing over setup.
   const isSetupUp = useIsSetupUp();
-  const isStripShown = useDeveloperStripShown();
   const cardTop = windowCardTop(isMacOS());
   const [windowWidth, setWindowWidth] = useState(0);
-  // Toasts are placed from the viewport's foot, which the developer band
-  // sits on.
-  const footInset = isStripShown ? DEVELOPER_STRIP_HEIGHT : 0;
-  // Toasts stand at the window's bottom center, whatever is open in it.
-  const toastFoot = { bottom: footInset + TOAST_WINDOW_INSET };
+  // Toasts stand at the window's top right, just under the tab row at the
+  // card's top (and so under the caption buttons off the Mac), whatever is
+  // open in it: a split, the side panel, a page and its toolbar.
+  const toastCorner = {
+    right: TOAST_WINDOW_INSET,
+    top: cardTop + TOOLBAR_HEIGHT + TOAST_TAB_ROW_GAP,
+  };
   // Narrower than usual when the window is, so it never runs past an edge
   // (a narrow window, a large zoom).
   const toastWidth =
@@ -162,7 +161,7 @@ export function WindowFrame({
             </PageOpenContext>
             {/* The menu a right click on a link, a path or a file row raises. */}
             <RightClickMenu />
-            <Toaster offset={toastFoot} style={toastStyle} />
+            <Toaster offset={toastCorner} style={toastStyle} />
           </>
         )}
       </div>

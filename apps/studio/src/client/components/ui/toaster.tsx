@@ -10,6 +10,7 @@ import {
   type PointerEvent,
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -34,6 +35,13 @@ import { Spinner } from "./spinner";
 // A toast card's width in layout px; the window narrows it
 // when what it stands in is narrower (`window/window-frame.tsx`).
 export const TOAST_WIDTH = 380;
+
+/** The most toasts up at once. */
+const MAX_TOASTS = 3;
+/** How much smaller each toast stands than the one above it. */
+const TOAST_SHRINK = 0.05;
+/** The space between two toasts in the stack, in layout px. */
+const TOAST_GAP = 8;
 
 /** How long a toast stays when nothing says otherwise. */
 const DEFAULT_DURATION_MS = 4000;
@@ -106,11 +114,12 @@ function subscribeToVisibility(onChange: () => void) {
  * which moves the keyboard to them on F8 and keeps a click on one from closing
  * an open dialog or menu; each is announced to a screen reader as it comes up.
  *
- * The window's toaster stands its toasts at the window's bottom center
- * (`window/window-frame.tsx`), one at a time: a new one takes the place of
- * the last. One that stays until its work is done (a loading
- * toast) or until it is dismissed waits hidden behind it and comes back when
- * it goes. Their surface is the theme's inverse, smoked dark glass in light
+ * The window's toaster stands its toasts at the window's top right, under its
+ * tab row (`window/window-frame.tsx`), in a stack of up to `MAX_TOASTS`: the
+ * newest on top and each older one below it, a little smaller the further
+ * down it is. Each runs out on its own clock; a newer one past the limit
+ * takes away the oldest that isn't waiting on its work (a loading toast) or
+ * on the person (one that stays until closed). Their surface is the theme's inverse, smoked dark glass in light
  * mode and frosted light in dark mode, so a toast reads apart from whatever
  * page or chat it covers (`.toast-hud` in `styles/globals.css`).
  *
@@ -119,11 +128,11 @@ function subscribeToVisibility(onChange: () => void) {
  * hidden. How long each one stays is decided in `client/lib/toast.tsx`.
  */
 export function Toaster({
-  offset = { bottom: 20 },
+  offset = { right: 16, top: 16 },
   style,
 }: {
-  /** In layout px, from the window's foot. */
-  offset?: { bottom: number };
+  /** In layout px, from the window's top and right edges. */
+  offset?: { right: number; top: number };
   style?: CSSProperties;
 }) {
   const isDeveloperMode = useDeveloperMode();
@@ -135,10 +144,19 @@ export function Toaster({
   const toasts = useSyncExternalStore(toastList.subscribe, toastList.getToasts);
   const staying = toasts.filter((shown) => shown.leaving === undefined);
   useEffect(() => {
-    for (const older of staying.slice(1)) {
-      if (older.kind !== "loading" && older.duration !== Infinity) {
-        toastList.dismiss(older.id);
-      }
+    const over = staying.length - MAX_TOASTS;
+    if (over <= 0) {
+      return;
+    }
+    const waiting = (shown: Toast) =>
+      shown.kind === "loading" || shown.duration === Infinity;
+    const oldestFirst = staying.toReversed();
+    const goers = [
+      ...oldestFirst.filter((shown) => !waiting(shown)),
+      ...oldestFirst.filter(waiting),
+    ].slice(0, over);
+    for (const goer of goers) {
+      toastList.dismiss(goer.id);
     }
   }, [staying]);
 
@@ -231,26 +249,49 @@ export function Toaster({
     };
   };
 
+  // Each toast by its height in layout px, which stands the older ones
+  // below it.
+  const [heights, setHeights] = useState<ReadonlyMap<number, number>>(
+    new Map(),
+  );
+  const measure = (key: number, height: number) => {
+    setHeights((known) =>
+      known.get(key) === height ? known : new Map(known).set(key, height),
+    );
+  };
+  const offsets: number[] = [];
+  let below = 0;
+  for (const [index, shown] of staying.entries()) {
+    offsets.push(below);
+    below +=
+      (heights.get(shown.key) ?? 0) * (1 - index * TOAST_SHRINK) + TOAST_GAP;
+  }
+
   // React's style type has no custom properties.
   const width = { "--width": `${TOAST_WIDTH}px` } as CSSProperties;
 
   return (
     <ToastPrimitive.Provider>
       <ToastPrimitive.Viewport
-        className="pointer-events-none fixed left-1/2 z-999999999 grid w-(--width) -translate-x-1/2 outline-none"
+        className="pointer-events-none fixed z-999999999 w-(--width) outline-none"
         data-toaster=""
         ref={followList}
-        style={{ ...width, ...style, bottom: offset.bottom }}
+        style={{ ...width, ...style, right: offset.right, top: offset.top }}
       >
-        {toasts.map((toast) => (
-          <ToastItem
-            index={staying.indexOf(toast)}
-            isPaused={isPaused}
-            key={toast.key}
-            stackSize={toasts.length}
-            toast={toast}
-          />
-        ))}
+        {toasts.map((toast) => {
+          const index = staying.indexOf(toast);
+          return (
+            <ToastItem
+              index={index}
+              isPaused={isPaused}
+              key={toast.key}
+              measure={measure}
+              offset={offsets[index] ?? 0}
+              stackSize={toasts.length}
+              toast={toast}
+            />
+          );
+        })}
       </ToastPrimitive.Viewport>
       <ToastAnnouncer toasts={staying} />
     </ToastPrimitive.Provider>
@@ -291,7 +332,7 @@ function useAutoClose(toast: Toast, isPaused: boolean) {
 }
 
 /**
- * Lets a toast be swiped down and away. The app zooms its whole UI with
+ * Lets a toast be swiped right and away, off the window's edge. The app zooms its whole UI with
  * CSS `zoom`, and the pointer's coordinates are on-screen px while the swipe is
  * spent on a `translate` in the toast's own layout px, so the distance is
  * divided by the zoom the toast is drawn at, and the toast stays under the
@@ -323,14 +364,14 @@ function useSwipe(toast: Toast) {
       return;
     }
     const distance = Number.parseFloat(
-      element.style.getPropertyValue("--swipe-y") || "0",
+      element.style.getPropertyValue("--swipe-x") || "0",
     );
     const speed = distance / Math.max(Date.now() - swipe.startedAt, 1);
     if (distance > 0 && (distance >= SWIPE_DISTANCE || speed > SWIPE_SPEED)) {
       toastList.swipeAway(toast.id);
       return;
     }
-    element.style.removeProperty("--swipe-y");
+    element.style.removeProperty("--swipe-x");
   };
 
   return {
@@ -384,8 +425,8 @@ function useSwipe(toast: Toast) {
         if (Math.max(Math.abs(x), Math.abs(y)) <= SWIPE_AXIS_LOCK) {
           return;
         }
-        // A drag across is no swipe.
-        if (Math.abs(x) > Math.abs(y)) {
+        // A drag up or down is no swipe.
+        if (Math.abs(y) > Math.abs(x)) {
           finish();
           return;
         }
@@ -393,7 +434,7 @@ function useSwipe(toast: Toast) {
         swipe.element.setPointerCapture(event.pointerId);
         swipe.element.setAttribute("data-swiping", "");
       }
-      swipe.element.style.setProperty("--swipe-y", `${Math.max(y, 0)}px`);
+      swipe.element.style.setProperty("--swipe-x", `${Math.max(x, 0)}px`);
     },
     onPointerUp: finish,
   };
@@ -402,19 +443,35 @@ function useSwipe(toast: Toast) {
 function ToastItem({
   index,
   isPaused,
+  measure,
+  offset,
   stackSize,
   toast,
 }: {
   /** Its place among the toasts staying, newest first; -1 once on its way out. */
   index: number;
   isPaused: boolean;
+  measure: (key: number, height: number) => void;
+  /** How far below the stack's top it stands, in layout px. */
+  offset: number;
   stackSize: number;
   toast: Toast;
 }) {
   useAutoClose(toast, isPaused);
   const swipe = useSwipe(toast);
-  const isVisible = index === 0;
+  const isStaying = index >= 0;
   const element = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    const node = element.current;
+    if (node) {
+      measure(toast.key, node.offsetHeight);
+    }
+  });
+  // One on its way out leaves from where it stood.
+  const [place, setPlace] = useState({ index, offset });
+  if (isStaying && (place.index !== index || place.offset !== offset)) {
+    setPlace({ index, offset });
+  }
 
   const icon =
     toast.icon ?? (toast.kind === "default" ? undefined : ICONS[toast.kind]);
@@ -448,14 +505,13 @@ function ToastItem({
       aria-atomic
       aria-live="off"
       className={cn(HUD_TOAST, toast.classNames?.toast)}
-      data-front={isVisible}
+      data-front={index === 0}
       data-kind={toast.kind}
       data-removed={toast.leaving !== undefined}
       data-swipe-out={toast.leaving === "swiped"}
       data-toast=""
       data-toast-key={toast.key}
-      data-visible={isVisible}
-      inert={!isVisible}
+      inert={!isStaying}
       ref={element}
       role="status"
       style={
@@ -463,8 +519,10 @@ function ToastItem({
           // A modal dialog sets `body { pointer-events: none }`; a toast on
           // screen takes the pointer all the same, so a click on it never
           // falls through to the dialog's overlay.
-          pointerEvents: isVisible ? "auto" : "none",
-          zIndex: stackSize - Math.max(index, 0),
+          "--offset": `${place.offset}px`,
+          "--scale": 1 - place.index * TOAST_SHRINK,
+          pointerEvents: isStaying ? "auto" : "none",
+          zIndex: stackSize - place.index,
         } as CSSProperties
       }
       tabIndex={0}

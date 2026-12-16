@@ -20,7 +20,7 @@ What's new (`/help/whats-new`), Keyboard shortcuts (`/help/shortcuts`) and About
 
 ## What the bell did, and where it went
 
-- **Notices by severity** are unchanged: `info` is the ?'s dot, `important` one toast, `critical` a toast that stays and a red dot until the cause is gone. The toasts stand at the window's bottom center with the app's other toasts (`NoticeToasts`).
+- **Notices by severity** are unchanged: `info` is the ?'s dot, `important` one toast, `critical` a toast that stays and a red dot until the cause is gone. The toasts stand at the window's top right with the app's other toasts (`NoticeToasts`).
 - **Seen** is Help being the tab up in the window with the keyboard. While it is the tab up, in any group, the toasts go away and none shows.
 - **Crashes and hangs** never toast, as before: a card and a red dot.
 - **An update ready** where it installs by itself is the ?'s dot and Help's lead card, after the same day's wait the pill had (`showsReady`); the Update pill stays only where it can't (a Linux package), and for Can't update.

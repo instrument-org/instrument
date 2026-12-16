@@ -436,6 +436,7 @@ const SIGNED_IN_ACCOUNTS: ReadonlySet<string> = new Set([
 ]);
 
 const THING_WORDS = {
+  bookmark: "Bookmark",
   bookmarks: "Bookmarks",
   "browsing data": "Browsing data",
   chat: "Chat",
@@ -455,6 +456,17 @@ function changeContext(
   words: Words,
 ): string {
   const thing = THING_WORDS[action.thing];
+  if (action.thing === "folder") {
+    if (action.did === "loaded") {
+      return "Skills folder loaded";
+    }
+    if (action.to !== undefined) {
+      return `Folder added to ${action.to}`;
+    }
+    if (action.from !== undefined) {
+      return `Folder removed from ${action.from}`;
+    }
+  }
   switch (action.did) {
     case "trashed": {
       return `${thing} moved to the ${words.trash}`;

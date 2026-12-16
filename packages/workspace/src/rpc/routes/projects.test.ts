@@ -141,6 +141,35 @@ it("records a project renamed, and nothing for a change that keeps its name", as
   ).toEqual(["renamed Yard from Garden"]);
 });
 
+it("records a folder added to a project and one removed from it", async () => {
+  const site = path.join(folder, "site");
+  const notes = path.join(folder, "notes");
+  fs.mkdirSync(site);
+  fs.mkdirSync(notes);
+  const garden = await call(
+    projects.create,
+    { folders: [{ path: site }], name: "Garden" },
+    { context: createContext() },
+  );
+  forgetRecordedActions();
+
+  await call(
+    projects.update,
+    { folders: [{ path: notes }], projectId: garden.id },
+    { context: createContext() },
+  );
+
+  expect(
+    (await readActions({ since: 0 })).flatMap((action) =>
+      action.kind === "change"
+        ? [
+            `${action.did} ${action.name} ${action.to ?? ""}${action.from ?? ""}`,
+          ]
+        : [],
+    ),
+  ).toEqual([`added ${notes} Garden`, `removed ${site} Garden`]);
+});
+
 it("makes a project on a folder the person picked, writing nothing into it", async () => {
   fs.writeFileSync(path.join(folder, "notes.txt"), "seeds");
 

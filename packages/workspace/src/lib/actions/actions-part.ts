@@ -33,7 +33,11 @@ function noteKindOf(action: Action): Row["kind"] | undefined {
         : `permission-${action.did === "allowed" ? "allowed" : "refused"}-${action.path === undefined ? "app" : "folder"}`;
     }
     case "change": {
-      return CHANGE_NOTE_KINDS[action.thing];
+      // A folder added to a project or removed from one changed the project.
+      return action.thing === "folder" &&
+        (action.to ?? action.from) !== undefined
+        ? "change-project"
+        : CHANGE_NOTE_KINDS[action.thing];
     }
     // What the app changed on its own is not something the user did.
     case "account":
@@ -63,11 +67,13 @@ const APP_NOTE_KINDS = {
 >;
 
 const CHANGE_NOTE_KINDS = {
+  bookmark: "change-bookmarks",
   bookmarks: "change-bookmarks",
   "browsing data": "change-browsing-data",
   chat: "change-chat",
   extension: "change-extension",
-  // An empty folder Undo took away again: nothing a message leans on.
+  // An empty folder Undo took away again, or a skills folder loaded:
+  // nothing a message leans on.
   folder: undefined,
   memory: "change-memory",
   project: "change-project",

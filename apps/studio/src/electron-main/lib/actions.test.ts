@@ -64,6 +64,7 @@ describe("windowActionOf", () => {
     ],
     [{ id: "kitchen-quotes", kind: "chat", title: "Kitchen remodel quotes" }],
     [{ kind: "error", message: "Couldn't move that file." }],
+    [{ did: "added", kind: "change", name: "Trip plans", thing: "bookmark" }],
   ])("takes what a window sees: %j", (payload) => {
     expect(windowActionOf(payload)).toEqual(payload);
   });
@@ -84,6 +85,7 @@ describe("windowActionOf", () => {
     [{ kind: "file", path: "/Users/sam/Downloads/a.pdf" }],
     [{ kind: "edit", path: "/Users/sam/a.md" }],
     [{ dropped: 5, kind: "capped", of: "day" }],
+    [{ did: "trashed", kind: "change", name: "Roof quotes", thing: "chat" }],
     // What the schema would not keep.
     [{ kind: "folder" }],
     [{ kind: "screen", name: 3 }],

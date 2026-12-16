@@ -17,6 +17,7 @@ import {
   updateProject,
 } from "../../lib/chat/projects";
 import { recordAction } from "../../lib/actions/log";
+import { readProjectFolders } from "../../lib/chat/project-folders-file";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
 import { undoProjectChanges } from "../../lib/chat/undo-project-changes";
 import { SyncedStoreBehindError } from "../../lib/synced-store/synced-store";
@@ -163,6 +164,11 @@ async function projectName(projectId: string): Promise<string | undefined> {
   return (await projectDetails(projectId).catch(() => undefined))?.name;
 }
 
+/** A project's folders on this computer, its primary folder first. */
+async function foldersOf(projectId: string): Promise<string[]> {
+  return (await readProjectFolders()).get(projectId) ?? [];
+}
+
 /** Records a change the person made to a project, by its name; one with none to read is passed over. */
 function recordProjectChange(
   name: string | undefined,
@@ -190,6 +196,12 @@ const updateProjectRoute = base
   .handler(async ({ input }) => {
     const from =
       input.name === undefined ? undefined : await projectName(input.projectId);
+    // A new name can move the folder the app made for the project, which is
+    // the rename and no folder the person added.
+    const foldersBefore =
+      input.folder === undefined && input.folders === undefined
+        ? undefined
+        : await foldersOf(input.projectId);
     await sayingRefusals(() =>
       updateProject(input.projectId, {
         ...(input.color === undefined ? {} : { color: input.color }),
@@ -210,6 +222,34 @@ const updateProjectRoute = base
         name,
         thing: "project",
       });
+    }
+    if (foldersBefore !== undefined) {
+      const project = name ?? (await projectName(input.projectId));
+      const foldersAfter = await foldersOf(input.projectId);
+      if (project !== undefined) {
+        for (const folder of foldersAfter) {
+          if (!foldersBefore.includes(folder)) {
+            recordAction({
+              did: "added",
+              kind: "change",
+              name: folder,
+              thing: "folder",
+              to: project,
+            });
+          }
+        }
+        for (const folder of foldersBefore) {
+          if (!foldersAfter.includes(folder)) {
+            recordAction({
+              did: "removed",
+              from: project,
+              kind: "change",
+              name: folder,
+              thing: "folder",
+            });
+          }
+        }
+      }
     }
   });
 

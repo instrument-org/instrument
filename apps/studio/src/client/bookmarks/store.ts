@@ -1,4 +1,5 @@
 import { keptAtom } from "@/client/lib/kept-state";
+import { recordWindowAction } from "@/client/lib/actions";
 import { createOpMirror, memoryMirrorBridge } from "@/client/lib/op-mirror";
 import { toast } from "@/client/lib/toast";
 import {
@@ -12,6 +13,7 @@ import { instrumentLinkOf } from "@instrument-org/shared";
 import { atom } from "jotai";
 
 import { keptPaths } from "./address";
+import { loggedBookmarkChanges } from "./logged-changes";
 import { windowApi } from "@/client/lib/window-api";
 
 /**
@@ -73,10 +75,20 @@ export const BOOKMARKS_LOADING = "Bookmarks are still loading";
  * (`bookmarksLoadedAtom`), since ops made from what the window shows then
  * were made from none: the toast says so, and the rejection is for a caller
  * that awaits it, so one that drops the promise reports no crash.
+ *
+ * The bookmarks a batch adds or removes go in the action log as the
+ * person's once main has applied it (`loggedBookmarkChanges`). `logged:
+ * false` is for a batch that is no change of the person's to keep: one the
+ * window makes on its own, or one recorded as something else.
  */
 export const applyBookmarkOpsAtom = atom(
   null,
-  (get, set, ops: BookmarkOp[]): Promise<void> => {
+  (
+    get,
+    set,
+    ops: BookmarkOp[],
+    { logged = true }: { logged?: boolean } = {},
+  ): Promise<void> => {
     if (!get(bookmarksLoadedAtom)) {
       toast(BOOKMARKS_LOADING);
       const refused = Promise.reject(
@@ -85,7 +97,19 @@ export const applyBookmarkOpsAtom = atom(
       refused.catch(() => undefined);
       return refused;
     }
-    return set(mirror.applyOpsAtom, ops);
+    const changes = logged
+      ? loggedBookmarkChanges(get(bookmarksStateAtom), ops)
+      : [];
+    const applied = set(mirror.applyOpsAtom, ops);
+    void applied.then(
+      () => {
+        for (const change of changes) {
+          recordWindowAction(change);
+        }
+      },
+      () => undefined,
+    );
+    return applied;
   },
 );
 

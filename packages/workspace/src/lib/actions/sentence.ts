@@ -158,6 +158,18 @@ function changeSentence(
         : action.thing === "bookmarks"
           ? action.name
           : `the ${action.thing} "${action.name}"`;
+  if (action.thing === "folder") {
+    const folder = `the folder ${shellPath(action.name)}`;
+    if (action.did === "loaded") {
+      return `let ${APP_NAME} load the skills in ${folder}`;
+    }
+    if (action.to !== undefined) {
+      return `added ${folder} to the project "${action.to}"`;
+    }
+    if (action.from !== undefined) {
+      return `removed ${folder} from the project "${action.from}"`;
+    }
+  }
   switch (action.did) {
     case "trashed": {
       return `moved ${what} to the Trash`;

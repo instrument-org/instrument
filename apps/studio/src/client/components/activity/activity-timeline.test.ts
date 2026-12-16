@@ -456,6 +456,29 @@ describe("actionText", () => {
     { at: time, kind: "error", message: "Couldn’t save. The disk is full." },
     { at: time, kind: "screen", name: "Settings › Models" },
     { at: time, kind: "setting", name: "Zoom", value: "110%" },
+    {
+      at: time,
+      did: "added",
+      kind: "change",
+      name: "/Users/sam/Sites/garden",
+      thing: "folder",
+      to: "Garden",
+    },
+    {
+      at: time,
+      did: "removed",
+      from: "Garden",
+      kind: "change",
+      name: "/Users/sam/Sites/garden",
+      thing: "folder",
+    },
+    {
+      at: time,
+      did: "loaded",
+      kind: "change",
+      name: "/Users/sam/Documents/agents/skills",
+      thing: "folder",
+    },
   ];
 
   it("names what each row is about, then what was done with it, without quotes", () => {
@@ -495,6 +518,9 @@ describe("actionText", () => {
         "error: Couldn’t save. The disk is full | Error",
         "screen: Settings › Models | ",
         "setting: Zoom | Changed to 110%",
+        "change: garden | Folder added to Garden",
+        "change: garden | Folder removed from Garden",
+        "change: skills | Skills folder loaded",
       ]
     `);
   });
@@ -533,6 +559,9 @@ describe("actionText", () => {
         "error: undefined",
         "error: undefined",
         "setting: {"href":"/settings/Zoom","kind":"screen"}",
+        "change: undefined",
+        "change: undefined",
+        "change: undefined",
       ]
     `);
   });

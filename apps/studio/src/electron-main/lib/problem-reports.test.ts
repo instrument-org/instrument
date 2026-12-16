@@ -873,6 +873,20 @@ describe("feedback", () => {
       { name: "a workspace", to: "a folder" },
     ],
     [
+      {
+        did: "removed",
+        from: "Garden",
+        kind: "change",
+        name: "/Users/mac-user/Sites/garden",
+        thing: "folder",
+      },
+      { from: "a project", name: "a folder" },
+    ],
+    [
+      { did: "added", kind: "change", name: "Trip plans", thing: "bookmark" },
+      { name: "a bookmark" },
+    ],
+    [
       { kind: "setting", name: "Theme", value: "Dark" },
       { name: "Theme", value: "Dark" },
     ],

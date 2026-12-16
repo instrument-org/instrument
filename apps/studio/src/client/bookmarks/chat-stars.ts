@@ -59,7 +59,7 @@ export function useMoveChatStarsToBookmarks() {
     }
     const move = async () => {
       if (ops.length > 0) {
-        await store.set(applyBookmarkOpsAtom, ops);
+        await store.set(applyBookmarkOpsAtom, ops, { logged: false });
       }
       await Promise.all(
         starred.map((chat) =>

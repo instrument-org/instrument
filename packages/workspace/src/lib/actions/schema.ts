@@ -137,7 +137,10 @@ const LOGGED = [
    * browser extension added, removed, or turned on or off; a workspace
    * created, opened, removed or moved (`to` its new folder); the browser's
    * data cleared, its name what went and `to` the site or the time it was
-   * cleared for; a new folder taken back by Undo, by its path;
+   * cleared for; a new folder taken back by Undo, by its path; a folder
+   * added to a project (`to` it) or removed from one (`from` it), or a
+   * skills folder loaded, by its path; a bookmark added or removed, by its
+   * title, or several (`bookmarks`), by how many;
    * or a card's changes an agent made undone.
    */
   z.object({
@@ -148,6 +151,7 @@ const LOGGED = [
       "cleared",
       "created",
       "forgotten",
+      "loaded",
       "model changed",
       "moved",
       "opened",
@@ -166,6 +170,7 @@ const LOGGED = [
     kind: z.literal("change"),
     name: z.string(),
     thing: z.enum([
+      "bookmark",
       "bookmarks",
       "browsing data",
       "chat",

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { chatSkills } from "../../lib/chat/chat-skills";
 import { listFolder } from "../../lib/chat/folder-look";
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { recordAction } from "../../lib/actions/log";
 import {
   setSkillFolderLoaded,
   skippedSkillFolders,
@@ -159,6 +160,12 @@ const loadFolder = base
       return { loaded: false };
     }
     await setSkillFolderLoaded(input.folder, true);
+    recordAction({
+      did: "loaded",
+      kind: "change",
+      name: input.folder,
+      thing: "folder",
+    });
     publisher.publish("skill.changed", null);
     return { loaded: true };
   });

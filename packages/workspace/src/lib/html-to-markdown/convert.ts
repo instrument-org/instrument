@@ -9,7 +9,7 @@ import { type HtmlToMarkdownAnswer } from "./worker";
 export type HtmlToMarkdownWorkerFactory = (options: WorkerOptions) => Worker;
 
 /** Longest a page may take to convert before the worker is stopped. */
-export const HTML_TO_MARKDOWN_TIMEOUT_MS = 15_000;
+const HTML_TO_MARKDOWN_TIMEOUT_MS = 15_000;
 
 let factory: HtmlToMarkdownWorkerFactory | undefined;
 
@@ -73,7 +73,12 @@ function inWorker(
     }, timeoutMs);
     const onAbort = () => {
       finish(() => {
-        reject(signal?.reason ?? new Error("Conversion was cancelled"));
+        const reason: unknown = signal?.reason;
+        reject(
+          reason instanceof Error
+            ? reason
+            : new Error("Conversion was canceled"),
+        );
       });
     };
     signal?.addEventListener("abort", onAbort, { once: true });
@@ -82,9 +87,9 @@ function inWorker(
         resolve(answer);
       });
     });
-    worker.once("error", (error) => {
+    worker.once("error", (error: unknown) => {
       finish(() => {
-        reject(error);
+        reject(error instanceof Error ? error : new Error(String(error)));
       });
     });
     worker.once("exit", (code) => {

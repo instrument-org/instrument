@@ -493,3 +493,78 @@ describe("hosted request limits", () => {
     expect(upstream).not.toHaveBeenCalled();
   });
 });
+
+describe("Anthropic thinking it cannot verify", () => {
+  const config = {
+    apiKey: "key",
+    cacheIdentifier: "anthropic",
+    id: AIProviderConfigId("anthropic"),
+    type: "anthropic",
+  } as const satisfies AIGatewayProviderConfig.Type;
+  const staleThinking = JSON.stringify({
+    error: {
+      message:
+        "messages.3.content.0: Invalid `signature` in `thinking` block. The block is bound to a different conversation.",
+      type: "invalid_request_error",
+    },
+    type: "error",
+  });
+
+  async function send(firstReply: Response) {
+    const sent: Request[] = [];
+    const replies = [firstReply, new Response("{}")];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((input, init) => {
+        sent.push(new Request(input, init));
+        return Promise.resolve(replies.shift() ?? new Response("{}"));
+      }),
+    );
+    const response = await gatewayWith(config).request(
+      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${config.id}/messages`,
+      {
+        body: JSON.stringify({
+          messages: [],
+          model: "claude-sonnet-5-5",
+          thinking: { type: "adaptive" },
+        }),
+        headers: {
+          "anthropic-beta": "fine-grained-tool-streaming-2025-05-14",
+          "x-api-key": "internal-gateway-key",
+        },
+        method: "POST",
+      },
+    );
+    return { response, sent };
+  }
+
+  it("sends a refused request again with that thinking dropped", async () => {
+    const { response, sent } = await send(
+      new Response(staleThinking, { status: 400 }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(2);
+    const retried = sent[1];
+    expect(retried?.headers.get("anthropic-beta")).toBe(
+      "fine-grained-tool-streaming-2025-05-14,thinking-binding-controls-2026-08-01",
+    );
+    expect(await retried?.json()).toMatchObject({
+      thinking: {
+        block_binding: { prefix_mismatch_behavior: "drop_block" },
+        type: "adaptive",
+      },
+    });
+  });
+
+  it("passes any other refusal through unsent again", async () => {
+    const { response, sent } = await send(
+      new Response('{"error":{"message":"prompt is too long"}}', {
+        status: 400,
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(sent).toHaveLength(1);
+  });
+});

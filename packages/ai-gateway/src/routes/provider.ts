@@ -15,6 +15,10 @@ import {
   holdBody,
   streamedBody,
 } from "../lib/held-body";
+import {
+  droppingStaleThinking,
+  isStaleThinkingRefusal,
+} from "../lib/providers/anthropic-stale-thinking";
 import { apiURL } from "../lib/providers/api-url";
 import {
   guardResponsesStream,
@@ -161,12 +165,20 @@ providerApp.all("/:providerConfigId/*", async (context) => {
           }),
           signal: context.req.raw.signal,
         })
-      : await proxy(targetUrl.toString(), {
-          body: context.req.raw.body,
-          headers,
-          method: context.req.raw.method,
-          signal: context.req.raw.signal,
-        });
+      : config.type === "anthropic" &&
+          context.req.raw.method === "POST" &&
+          pathResult.data.endsWith("/messages")
+        ? await sendDroppingStaleThinking(targetUrl, {
+            body: await holdBody(context.req.raw.body),
+            headers,
+            signal: context.req.raw.signal,
+          })
+        : await proxy(targetUrl.toString(), {
+            body: context.req.raw.body,
+            headers,
+            method: context.req.raw.method,
+            signal: context.req.raw.signal,
+          });
   } catch (error) {
     release?.();
     throw error;
@@ -231,4 +243,37 @@ function sendHeldBody(
       redirect: "error",
       signal,
     });
+}
+
+/**
+ * Sends an Anthropic request, and once more with Anthropic told to drop the
+ * thinking it cannot verify when it refuses the request over that thinking
+ * (`isStaleThinkingRefusal`). Without the second send, a chat whose history
+ * changed under its thinking would be refused on every turn from then on.
+ */
+async function sendDroppingStaleThinking(
+  url: URL,
+  {
+    body,
+    headers,
+    signal,
+  }: { body: HeldBody; headers: Headers; signal: AbortSignal },
+): Promise<Response> {
+  const response = await sendHeldBody(url, {
+    body,
+    headers: new Headers(headers),
+    signal,
+  })();
+  if (!(await isStaleThinkingRefusal(response))) {
+    return response;
+  }
+  const retried = droppingStaleThinking(body, headers);
+  if (!retried) {
+    return response;
+  }
+  console.warn(
+    "[ai-gateway] Anthropic refused thinking it could not verify; sending again with it dropped",
+  );
+  await response.body?.cancel();
+  return sendHeldBody(url, { ...retried, signal })();
 }

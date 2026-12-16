@@ -53,8 +53,7 @@ const MOST_MARKS = 5;
  * marks, then the controls at the row's end. The words under the title are
  * left out, all but the word that a page failed or a task stopped, which no
  * mark says; a stopped chat's bubble says it. The title of a chat at work
- * shimmers as its line does. A group with a name goes by the name, in the
- * title's place.
+ * shimmers as its line does. A group's name is left out with them.
  */
 const ONE_LINE_ROW =
   "short:in-data-group-list:h-auto short:in-data-group-list:min-h-6 short:in-data-group-list:flex-row short:in-data-group-list:items-center short:in-data-group-list:justify-start short:in-data-group-list:gap-2 short:in-data-group-list:[&_[data-row-end]]:order-1";
@@ -280,8 +279,8 @@ export function GroupRowLines({
         <FadeTitle
           className={cn(
             "min-w-0 flex-1 text-[13px] leading-5",
-            // The group's name stands in its place, or the title at work.
-            ((!nameField && isNameShown) || isTitleAtWork) && ONE_LINE_HIDDEN,
+            // The title at work stands in its place.
+            isTitleAtWork && ONE_LINE_HIDDEN,
             lines.strong
               ? "font-semibold text-foreground"
               : cn(
@@ -396,8 +395,7 @@ export function GroupRowLines({
         >
           {nameField ??
             (isNameShown ? (
-              // In the title's place on a one-line row, with its room.
-              <span className="flex min-w-0 short:in-data-group-list:flex-1">
+              <span className={cn("flex min-w-0", ONE_LINE_HIDDEN)}>
                 <span className="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">
                   {name}
                 </span>

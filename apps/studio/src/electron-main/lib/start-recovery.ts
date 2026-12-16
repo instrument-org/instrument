@@ -10,13 +10,14 @@ import { MACHINE_PREFERENCES_NAME } from "../stores/machine/names";
 import { filesInArgv } from "./files-in-argv";
 import { startAgainWithShell } from "./restart-shell";
 import {
+  isRecoveryElsewhere,
   launchesToReport,
   type LaunchContext,
   type PastLaunch,
   type RecoveryReason,
   STARTUP_NOTES,
 } from "./startup-history";
-import { noteStage, noteStartupLine } from "./startup-stages";
+import { noteStage, noteStartupLine, pastLaunches } from "./startup-stages";
 
 /** How long the window may take to come up before the app is tried in its place. */
 const OPEN_TIMEOUT_MS = 15_000;
@@ -43,34 +44,43 @@ export function startRecovery({
   const userData = app.getPath("userData");
   const sessionData = app.getPath("sessionData");
   const folder = path.join(userData, "Recovery");
-  let isFirst: boolean;
   try {
     fs.mkdirSync(folder, { recursive: true });
     copyUpdateChoices(userData, folder);
     app.setPath("userData", folder);
     app.setPath("sessionData", folder);
-    // The graphics driver may be what stops the app, and one small window
-    // draws as well without it.
-    app.disableHardwareAcceleration();
-    if (process.platform === "darwin") {
-      app.commandLine.appendSwitch("use-mock-keychain");
+    if (!app.requestSingleInstanceLock()) {
+      // Read again, since the launch that has the lock may have begun after
+      // this one read it. With no window up, the lock can't be had for some
+      // other reason, such as a folder or a disk that can't be written.
+      app.setPath("userData", userData);
+      const { context: now, launches: latest } = pastLaunches(app);
+      if (!isRecoveryElsewhere(latest, now)) {
+        throw new Error("the window's lock can't be taken");
+      }
+      noteStartupLine(STARTUP_NOTES.handedOver);
+      app.exit(0);
+      return;
     }
-    if (process.platform === "linux") {
-      app.commandLine.appendSwitch("password-store", "basic");
-    }
-    if (process.platform === "win32" && app.isPackaged) {
-      app.setAppUserModelId(WINDOWS_APP_USER_MODEL_ID);
-    }
-    isFirst = app.requestSingleInstanceLock();
   } catch (error) {
     app.setPath("userData", userData);
     app.setPath("sessionData", sessionData);
     throw error;
   }
-  if (!isFirst) {
-    noteStartupLine(STARTUP_NOTES.handedOver);
-    app.exit(0);
-    return;
+  // Only once nothing above can fail, since a launch that goes on as the
+  // app's must not go on with these.
+  //
+  // The graphics driver may be what stops the app, and one small window
+  // draws as well without it.
+  app.disableHardwareAcceleration();
+  if (process.platform === "darwin") {
+    app.commandLine.appendSwitch("use-mock-keychain");
+  }
+  if (process.platform === "linux") {
+    app.commandLine.appendSwitch("password-store", "basic");
+  }
+  if (process.platform === "win32" && app.isPackaged) {
+    app.setAppUserModelId(WINDOWS_APP_USER_MODEL_ID);
   }
 
   // What the app was asked to open meanwhile, for Try again to open.

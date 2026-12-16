@@ -212,6 +212,15 @@ describe("readPastLaunches", () => {
     expect(readPastLaunches(dir)).toHaveLength(3);
   });
 
+  it("reads only the end of a log of any size", () => {
+    fs.writeFileSync(
+      path.join(dir, "startup-stages.log"),
+      `${opened()}\n${"x\n".repeat(64 * 1024)}${died()}\n`,
+    );
+
+    expect(readPastLaunches(dir)).toHaveLength(1);
+  });
+
   it("has none where there is no log, and skips a line cut short", () => {
     expect(readPastLaunches(dir)).toEqual([]);
     fs.writeFileSync(

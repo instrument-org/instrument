@@ -538,7 +538,11 @@ static napi_value trashItem(napi_env env, napi_callback_info info) {
       if (![NSFileManager.defaultManager trashItemAtURL:[NSURL fileURLWithPath:path]
                                        resultingItemURL:&landed
                                                   error:&error]) {
-        done(@{@"error" : error.localizedDescription ?: @"it could not be moved to the Trash"});
+        done(@{
+          @"error" : error.localizedDescription ?: @"it could not be moved to the Trash",
+          @"domain" : error.domain ?: @"",
+          @"code" : @(error.code)
+        });
         return;
       }
       done(landed.path != nil ? @{@"trashed" : landed.path} : @{@"trashed" : NSNull.null});

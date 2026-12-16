@@ -7,16 +7,29 @@ import {
   UndoRefusedError,
 } from "@/electron-main/lib/file-journal";
 import { type InTrash } from "@/electron-main/lib/finder-placing/execute";
-import { trashItem as nativeTrashItem } from "@/electron-main/lib/mac-native";
+import { trashWithFinder } from "@/electron-main/lib/finder-trash";
+import {
+  trashItem as nativeTrashItem,
+  TrashNoPermissionError,
+} from "@/electron-main/lib/mac-native";
 import { shell } from "electron";
 
 /**
  * Moves a thing to the Trash, and where it landed when the system says: the
  * Mac's own call answers that, which reading the Trash could not without
- * Full Disk Access.
+ * Full Disk Access. Where that call refuses for want of permission, as it
+ * does for a file iCloud Drive keeps, Finder moves it, and says where;
+ * should Finder fail too, the Mac's own refusal is what throws.
  */
 export async function trashAndLocate(at: string): Promise<InTrash> {
-  const landed = await nativeTrashItem(at);
+  const landed = await nativeTrashItem(at).catch(async (error: unknown) => {
+    if (!(error instanceof TrashNoPermissionError)) {
+      throw error;
+    }
+    return trashWithFinder(at).catch((finderError: unknown) => {
+      throw new Error(error.message, { cause: finderError });
+    });
+  });
   if (landed !== undefined) {
     return { inTrash: landed };
   }

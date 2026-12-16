@@ -1,0 +1,87 @@
+import { execFile } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { FINDER_DELETE } from "./finder-trash";
+import { TrashNoPermissionError } from "./mac-native";
+import { trashAndLocate } from "./trash-journaled";
+
+// What the Mac's own call and Finder answer, which a test sets.
+const mac = vi.hoisted(() => ({
+  finder: vi.fn<(at: string) => Promise<string>>(),
+  native: vi.fn<(at: string) => Promise<null | string | undefined>>(),
+}));
+vi.mock(import("./mac-native"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  trashItem: (at: string) => mac.native(at),
+}));
+vi.mock(import("./finder-trash"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  trashWithFinder: (at: string) => mac.finder(at),
+}));
+vi.mock(import("electron"), () => ({
+  shell: { trashItem: vi.fn() } as never,
+}));
+
+const ICLOUD_TRASH = "/Users/mac-user/Library/Mobile Documents/.Trash/a.md";
+
+describe("trashAndLocate", () => {
+  beforeEach(() => {
+    mac.native.mockReset();
+    mac.finder.mockReset();
+  });
+
+  it("asks Finder when the Mac's own call refuses for want of permission, and answers where Finder put it", async () => {
+    mac.native.mockRejectedValue(
+      new TrashNoPermissionError(
+        "“a.md” couldn’t be moved to the trash because you don’t have permission to access it.",
+      ),
+    );
+    mac.finder.mockResolvedValue(ICLOUD_TRASH);
+
+    expect(await trashAndLocate("/Users/mac-user/Documents/a.md")).toEqual({
+      inTrash: ICLOUD_TRASH,
+    });
+  });
+
+  it("leaves Finder alone for any other refusal", async () => {
+    mac.native.mockRejectedValue(new Error("The disk is full."));
+
+    await expect(trashAndLocate("/Users/mac-user/a.md")).rejects.toThrow(
+      "The disk is full.",
+    );
+    expect(mac.finder).not.toHaveBeenCalled();
+  });
+
+  it("throws the Mac's own refusal when Finder fails too", async () => {
+    mac.native.mockRejectedValue(
+      new TrashNoPermissionError("couldn’t be moved to the trash"),
+    );
+    mac.finder.mockRejectedValue(
+      new Error("Not authorized to send Apple events to Finder. (-1743)"),
+    );
+
+    await expect(trashAndLocate("/Users/mac-user/a.md")).rejects.toThrow(
+      "couldn’t be moved to the trash",
+    );
+  });
+});
+
+describe.runIf(process.platform === "darwin")("Finder's delete script", () => {
+  // Compiling reads Finder's dictionary and sends it nothing, so no prompt.
+  it("compiles", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "finder-delete-"));
+    const source = path.join(dir, "delete.applescript");
+    writeFileSync(source, FINDER_DELETE);
+    await expect(
+      promisify(execFile)("/usr/bin/osacompile", [
+        "-o",
+        path.join(dir, "delete.scpt"),
+        source,
+      ]),
+    ).resolves.toBeDefined();
+  });
+});

@@ -18,7 +18,7 @@ import {
 import { log } from "./log";
 import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
 import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
-import { splitLeadingQuotes } from "@/client/lib/leading-quotes";
+import { quotesOf } from "@/client/lib/message-quotes";
 import {
   type Draft,
   type DraftsSnapshot,
@@ -309,12 +309,12 @@ export function serveGuides({
     });
     await takeBackFiles(takenBack);
   };
-  /** The draft once it opens with `quote`, or undefined when it has not within the wait. */
+  /** The draft once it quotes `quote`, or undefined when it has not within the wait. */
   const writtenUnder = (id: string, quote: string) =>
     new Promise<Draft | undefined>((resolve) => {
       const look = () => {
         const draft = written?.find((each) => each.id === id);
-        if (draft && splitLeadingQuotes(draft.words).quotes.includes(quote)) {
+        if (draft && quotesOf(draft.words).includes(quote)) {
           finish(draft);
         }
       };
@@ -340,7 +340,7 @@ export function serveGuides({
       const { place, request } = found;
       if (
         request.file === undefined ||
-        !splitLeadingQuotes(prompt).quotes.includes(request.quote)
+        !quotesOf(prompt).includes(request.quote)
       ) {
         return undefined;
       }

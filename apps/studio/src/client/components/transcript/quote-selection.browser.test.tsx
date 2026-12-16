@@ -107,19 +107,42 @@ it("puts the words in the box as a quote, ready to answer", async () => {
   expect(document.getSelection()?.toString()).toBe("");
 });
 
-it("goes over what is already written, under an earlier quote", async () => {
+it("goes after what is already written, so each answer stays under its quote", async () => {
   const { button, select, value } = await draw("Thanks.");
+  await select("first", "first");
+  await button.click();
+  await userEvent.keyboard("Yes.");
+  await select("second", "second");
+  await button.click();
+  await userEvent.keyboard("Why?");
+  expect(value()).toMatchInlineSnapshot(`
+    "Thanks.
+
+    > Make soup.
+
+    Yes.
+
+    > Or bake bread.
+
+    Why?"
+  `);
+});
+
+it("leaves a line between two quotes to answer the first in", async () => {
+  const { button, select, value } = await draw();
   await select("first", "first");
   await button.click();
   await select("second", "second");
   await button.click();
-  await userEvent.keyboard(" Why?");
+  await userEvent.keyboard("{ArrowUp}Yes.");
   expect(value()).toMatchInlineSnapshot(`
     "> Make soup.
 
+    Yes.
+
     > Or bake bread.
 
-    Thanks. Why?"
+    "
   `);
 });
 
@@ -135,6 +158,14 @@ it("takes a quote out with its button, Backspace or undo", async () => {
   expect(value()).toBe("");
   await userEvent.keyboard("{ControlOrMeta>}z{/ControlOrMeta}");
   expect(value()).toBe("> Make soup.\n\n");
+});
+
+it("takes out a quote between answers and keeps both", async () => {
+  const { screen, value } = await draw(
+    "> Make soup.\n\nYes.\n\n> Or bake bread.\n\nNo.",
+  );
+  await screen.getByRole("button", { name: "Remove quote" }).nth(1).click();
+  expect(value()).toBe("> Make soup.\n\nYes.\nNo.");
 });
 
 it("reads a draft's quotes back as cards, and shows where one is from", async () => {

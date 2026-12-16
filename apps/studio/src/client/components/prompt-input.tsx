@@ -175,7 +175,7 @@ export interface PromptInputDraft {
 }
 
 export interface PromptInputRef {
-  /** Adds words as a quote over what is written, with the caret after it. */
+  /** Adds words as a quote after what is written, with the caret under it. */
   appendQuote: (words: string) => void;
   clear: () => void;
   /** Writes the rest of what the words start after the caret, selected (`PromptEditorRef.completeAhead`). */

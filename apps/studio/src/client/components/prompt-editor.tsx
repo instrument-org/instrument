@@ -132,7 +132,9 @@ import {
   promptSchema,
   projectOfNode,
   promptTextFromDoc,
+  moveOverQuote,
   quoteOfNode,
+  removeQuote,
 } from "./prompt-editor-model";
 import {
   closeSlashMenu,
@@ -232,7 +234,11 @@ const editorPlugins = () => [
     "Shift-Tab": indentListItem(-1),
     Tab: indentListItem(1),
   }),
-  keymap({ Backspace: deleteQuoteBackward }),
+  keymap({
+    ArrowDown: moveOverQuote("down"),
+    ArrowUp: moveOverQuote("up"),
+    Backspace: deleteQuoteBackward,
+  }),
   keymap({
     Backspace: deleteTokenBackward,
     Delete: deleteTokenForward,
@@ -293,7 +299,7 @@ export interface PromptEditorRef {
   writeOver: (text: string) => void;
   /** Whether the words are drawn on one line: no line break, and no wrap at the box's width. */
   isOneLine: () => boolean;
-  /** Adds words as a quote over what is written, with the caret after it. */
+  /** Adds words as a quote after what is written, with the caret under it. */
   appendQuote: (words: string) => void;
   /** Insert at the caret, spaced off from whatever it lands between. */
   insertText: (text: string) => void;
@@ -1030,9 +1036,10 @@ export function PromptEditor({
           const remove = () => {
             const pos = getPos();
             if (pos !== undefined) {
+              const { state } = editorView;
               editorView.dispatch(
                 closeHistory(
-                  editorView.state.tr.delete(pos, pos + node.nodeSize),
+                  removeQuote(state, state.doc.resolve(pos).index(0)),
                 ),
               );
             }
@@ -1462,8 +1469,9 @@ export function PromptEditor({
             <div
               className={cn(
                 "min-h-0 flex-1 overflow-y-auto scroll-fade-y",
-                // A quote's card sits 6px past the words on three sides.
-                "has-data-quote:-mx-1.5 has-data-quote:-mt-1.5 has-data-quote:px-1.5",
+                // A quote's card sits 6px past the words on both sides, and
+                // on top as well when it opens the box.
+                "has-data-quote:-mx-1.5 has-data-quote:px-1.5 has-[.ProseMirror>[data-quote]:first-child]:-mt-1.5",
               )}
               ref={mountRef}
             />

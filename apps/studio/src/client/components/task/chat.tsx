@@ -10,7 +10,7 @@ import {
   QuoteSelection,
   type QuoteSelectionRef,
 } from "@/client/components/transcript/quote-selection";
-import { splitLeadingQuotes } from "@/client/lib/leading-quotes";
+import { quotesOf } from "@/client/lib/message-quotes";
 import {
   type PromptDraftKey,
   promptDraftRefAtom,
@@ -1497,7 +1497,7 @@ export function ChatConversation({
         void quoteSelectionRef.current?.show(words);
       }}
       onWordsChange={(words) => {
-        setQuoted(JSON.stringify(splitLeadingQuotes(words).quotes));
+        setQuoted(JSON.stringify(quotesOf(words)));
       }}
       // Stop reaches the chat's own turn and every task it started, so it is
       // offered while any of them is working.

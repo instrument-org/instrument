@@ -237,10 +237,25 @@ function gitOutput(args: string[]) {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
 }
 
+/**
+ * The branch on origin the release goes to: `--onto <branch>` when given, so
+ * a detached verify worktree can release exactly what it checked, otherwise
+ * the branch checked out here.
+ */
 function currentBranch() {
+  const index = process.argv.indexOf("--onto");
+  if (index !== -1) {
+    const onto = process.argv[index + 1];
+    if (!onto || onto.startsWith("--")) {
+      throw new Error("--onto needs the branch on origin to release to.");
+    }
+    return onto;
+  }
   const branch = gitOutput(["rev-parse", "--abbrev-ref", "HEAD"]);
   if (branch === "HEAD") {
-    throw new Error("HEAD is detached. Check out the branch to release from.");
+    throw new Error(
+      "HEAD is detached. Pass --onto <branch> to release it to that branch on origin.",
+    );
   }
   return branch;
 }

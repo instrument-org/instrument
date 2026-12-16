@@ -97,9 +97,13 @@ The range runs from the last **published** release, not the last tag. A tag whos
 
 ## Tag and push
 
+From the verify worktree, so the tag is what you checked:
+
 ```bash
-cd apps/studio && pnpm tag:release:patch:beta --notes <absolute path>
+cd apps/studio && pnpm tag:release:patch:beta --notes <absolute path> --onto main
 ```
+
+`--onto` names the branch on origin to release to, which a detached worktree has none of. Tagging from the primary checkout instead pushes every commit its local main holds that origin lacks, other sessions' unverified ones included. Afterward the primary checkout's main is behind origin's, and `scripts/land.sh` refuses every landing until it merges `origin/main`, so do that merge once the tag is pushed.
 
 The script rebases the branch onto origin's, bumps `apps/studio/package.json`, commits that file alone as `release: vX.Y.Z` (anything another agent has staged stays out), creates the tag with the notes as its message, and pushes the branch and the tag together in one atomic push. Without `--notes` it still tags, and Slack and the release page fall back to the commits grouped by scope. The tag is what triggers the workflow.
 

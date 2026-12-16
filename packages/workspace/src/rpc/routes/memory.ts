@@ -13,6 +13,11 @@ import {
   putBackMemories,
   readMemory,
 } from "../../lib/memory/store";
+import {
+  readMemoryCleanUpSince,
+  writeMemoryCleanUpSince,
+} from "../../lib/memory/memory-records";
+import { publisher } from "../publisher";
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
 import { undoMemoryChanges } from "../../lib/memory/undo-memory-changes";
 import { changesTo } from "../../lib/live-changes";
@@ -21,6 +26,8 @@ import { liveRead } from "../live-read";
 import { recordAction } from "../../lib/actions/log";
 
 const MemoryFolderSchema = z.object({
+  /** When memories start counting toward the offer to clean them up, in ms since the epoch; 0 when never set. */
+  cleanUpSince: z.number(),
   /** Where the files are, for a viewer that opens the folder. */
   dir: z.string(),
   memories: MemorySchema.array(),
@@ -29,7 +36,11 @@ const MemoryFolderSchema = z.object({
 /** What the conversation remembers about the user: the folder, and every memory in it newest first. */
 async function readMemoryFolder() {
   const dir = memoryDir();
-  return { dir, memories: await listMemories(dir) };
+  const [memories, cleanUpSince] = await Promise.all([
+    listMemories(dir),
+    readMemoryCleanUpSince(dir),
+  ]);
+  return { cleanUpSince, dir, memories };
 }
 
 /** The memory folder, re-read whenever a memory is saved, corrected, or forgotten. */
@@ -40,6 +51,17 @@ const liveListMemoryRoute = base
       changes: [changesTo("memory.changed", signal)],
       read: readMemoryFolder,
     });
+  });
+
+/**
+ * Sets when memories start counting toward the Memory page's offer to clean
+ * them up: dismissing the offer, or starting a clean-up.
+ */
+const setCleanUpSinceRoute = base
+  .input(z.object({ since: z.number() }))
+  .handler(async ({ input }) => {
+    await writeMemoryCleanUpSince(memoryDir(), input.since);
+    publisher.publish("memory.changed", null);
   });
 
 /** The coding agents on this computer whose memory is there to import. */
@@ -156,6 +178,7 @@ export const memory = {
   live: { list: liveListMemoryRoute },
   locate: locateMemoryRoute,
   putBack: putBackMemoriesRoute,
+  setCleanUpSince: setCleanUpSinceRoute,
   sources: listMemorySourcesRoute,
   undoChanges: undoMemoryChangesRoute,
 };

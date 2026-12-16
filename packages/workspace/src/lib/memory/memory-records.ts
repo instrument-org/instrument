@@ -8,6 +8,7 @@ import {
   type SyncedOp,
   withUnknownFieldsOf,
 } from "../synced-store/synced-record";
+import { utcStamp } from "../utc-stamp";
 import { getWorkspaceConfig } from "../workspace-config";
 
 /**
@@ -86,5 +87,50 @@ export async function writeMemoryRecords(
               },
       ),
     ),
+  );
+}
+
+/**
+ * The key of the clean-up mark: not a memory file's name, which ends in
+ * `.md`, so no memory's record is ever it, and every reader of the records
+ * skips its value, which is no memory record.
+ */
+const CLEAN_UP_KEY = "clean-up";
+
+const CleanUpMarkSchema = z.object({
+  /** When memories start counting toward the offer to clean them up. */
+  since: z.iso.datetime({ offset: true }),
+});
+
+/**
+ * When memories start counting toward the Memory page's offer to clean them
+ * up, in ms since the epoch, or 0 when it was never dismissed or taken. In
+ * the synced store, so a clean-up or a dismissal on one computer holds on
+ * every computer that shares the workspace.
+ */
+export async function readMemoryCleanUpSince(dir: string): Promise<number> {
+  const store = await memoryStore(dir);
+  const parsed = CleanUpMarkSchema.safeParse(store.get(CLEAN_UP_KEY));
+  return parsed.success ? Date.parse(parsed.data.since) : 0;
+}
+
+/** Sets when memories start counting toward the offer to clean them up. */
+export async function writeMemoryCleanUpSince(
+  dir: string,
+  since: number,
+): Promise<void> {
+  const store = await memoryStore(dir);
+  await store.exclusive(() =>
+    store.apply([
+      {
+        key: CLEAN_UP_KEY,
+        t: "set",
+        value: withUnknownFieldsOf(
+          store.get(CLEAN_UP_KEY),
+          CleanUpMarkSchema.parse({ since: utcStamp(new Date(since)) }),
+          CleanUpMarkSchema.shape,
+        ),
+      },
+    ]),
   );
 }

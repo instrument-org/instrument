@@ -71,8 +71,6 @@ import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
-import { useAtom } from "jotai";
-import { memoryCleanUpSinceAtom } from "@/client/atoms/memory-clean-up";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSettingsAsk } from "@/client/components/settings/settings-ask";
 import { type ReactNode, useContext, useEffect, useState } from "react";
@@ -183,6 +181,7 @@ export function MemorySection() {
 
   return (
     <Memories
+      cleanUpSince={data?.cleanUpSince ?? 0}
       dir={data?.dir}
       isLoading={data === undefined}
       memories={memories}
@@ -618,11 +617,14 @@ async function putMemoriesBack(
  * one group that can be picked, and forgotten, whole.
  */
 function Memories({
+  cleanUpSince,
   dir,
   isLoading,
   memories,
   onImport,
 }: {
+  /** When memories start counting toward the offer to clean them up. */
+  cleanUpSince: number;
   /** The Memory folder, once the list is known. */
   dir: string | undefined;
   isLoading: boolean;
@@ -728,7 +730,7 @@ function Memories({
       ) : (
         // 28px from the head to the search, and 16px on to the list.
         <div className="-mt-1 flex flex-col gap-4">
-          <CleanUpOffer memories={memories} />
+          <CleanUpOffer memories={memories} since={cleanUpSince} />
           <SettingsSearch
             onChange={setQuery}
             placeholder="Search memories"
@@ -798,13 +800,33 @@ Go through every memory you have about me. Merge memories that say the same thin
  * The offer above the list to start a chat that cleans it up, shown only
  * when `cleanUpOffer` finds the list has grown enough to need it. Clean up
  * starts the chat beside Settings, the way an import does; ✕ hides the offer
- * until enough new memories arrive.
+ * until enough new memories arrive. Both hold on every computer that shares
+ * the workspace.
  */
-function CleanUpOffer({ memories }: { memories: Memory[] }) {
+function CleanUpOffer({
+  memories,
+  since,
+}: {
+  memories: Memory[];
+  /** When memories start counting, kept in the workspace's synced memory store. */
+  since: number;
+}) {
   const appWindow = useContext(WindowContext);
   const from = useGroupTab()?.id;
-  const [since, setSince] = useAtom(memoryCleanUpSinceAtom);
-  const offer = cleanUpOffer(memories, since);
+  const sinceMutation = useMutation(
+    rpcClient.workspace.memory.setCleanUpSince.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t save the change", { cause: error });
+      },
+    }),
+  );
+  const setSince = (next: number) => {
+    sinceMutation.mutate({ since: next });
+  };
+  const offer = cleanUpOffer(
+    memories,
+    sinceMutation.isPending ? sinceMutation.variables.since : since,
+  );
   if (!appWindow || !offer) {
     return null;
   }

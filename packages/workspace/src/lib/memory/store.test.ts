@@ -23,7 +23,11 @@ import {
 } from "./store";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { heldStore } from "../synced-store/held-stores";
-import { readMemoryRecords } from "./memory-records";
+import {
+  readMemoryCleanUpSince,
+  readMemoryRecords,
+  writeMemoryCleanUpSince,
+} from "./memory-records";
 
 /** The workspace, whose `.instrument/devices/` holds the memory store. */
 let root: string;
@@ -384,6 +388,23 @@ describe("a memory's record", () => {
     await saveMemory(dir, { name: "roofer", text: "Your roofer is Sam." });
 
     expect(store.get("roofer.md")).toMatchObject({ source: "import" });
+  });
+});
+
+describe("the clean-up mark", () => {
+  it("is kept in the memory store beside the records without being one", async () => {
+    expect(await readMemoryCleanUpSince(dir)).toBe(0);
+    await saveMemory(dir, { name: "pacific-time", text: "Pacific time." });
+    const since = Date.parse("2026-12-16T12:00:00.000Z");
+    await writeMemoryCleanUpSince(dir, since);
+
+    expect(await readMemoryCleanUpSince(dir)).toBe(since);
+    expect([...(await readMemoryRecords(dir)).keys()]).toEqual([
+      "pacific-time.md",
+    ]);
+    expect((await listMemories(dir)).map((memory) => memory.name)).toEqual([
+      "pacific-time",
+    ]);
   });
 });
 

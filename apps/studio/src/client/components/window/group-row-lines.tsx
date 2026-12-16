@@ -46,6 +46,24 @@ import { useTaskTitles } from "./task-titles";
 /** How many marks a row draws after its title. */
 const MOST_MARKS = 5;
 
+/**
+ * A sidebar row in a short window is one line, so more groups fit: its two
+ * lines lay out as one (`contents`), the title first, then the group's name
+ * or what the lead chat is doing, then the other tabs' marks, then the
+ * controls at the row's end. A site or folder under a title is left out.
+ */
+const ONE_LINE_ROW =
+  "short:in-data-group-list:h-auto short:in-data-group-list:min-h-6 short:in-data-group-list:flex-row short:in-data-group-list:items-center short:in-data-group-list:justify-start short:in-data-group-list:gap-2 short:in-data-group-list:[&_[data-row-end]]:order-1";
+const ONE_LINE_PART = "short:in-data-group-list:contents";
+/** The title keeps its own width until what the lead chat is doing has given up its room. */
+const ONE_LINE_TITLE = "short:in-data-group-list:flex-auto";
+/** What the lead chat is doing, which makes way for the row's controls under the pointer. */
+const ONE_LINE_STATUS =
+  "short:in-data-group-list:min-w-16 short:in-data-group-list:shrink-[99] short:in-data-group-list:justify-end short:in-data-group-list:group-hover/row:hidden";
+/** The name a group was given, whole before its title is. */
+const ONE_LINE_NAME =
+  "short:in-data-group-list:max-w-1/2 short:in-data-group-list:shrink-0";
+
 /** The tabs that wear the same mark, wherever each sits, drawn once with their count. */
 interface MarkRun {
   count: number;
@@ -231,12 +249,19 @@ export function GroupRowLines({
   );
   return (
     <div
-      // In a short window the sidebar's rows are their first line, so more
-      // groups fit.
-      className="flex h-10 min-w-0 flex-1 basis-0 flex-col justify-center short:in-data-group-list:h-auto short:in-data-group-list:min-h-6"
+      className={cn(
+        "flex h-10 min-w-0 flex-1 basis-0 flex-col justify-center",
+        // The field a group is named in keeps its own line.
+        !nameField && ONE_LINE_ROW,
+      )}
       data-row-half=""
     >
-      <div className="flex h-5 min-w-0 items-center gap-2">
+      <div
+        className={cn(
+          "flex h-5 min-w-0 items-center gap-2",
+          !nameField && ONE_LINE_PART,
+        )}
+      >
         <span className="grid w-4 shrink-0 place-items-center text-foreground/65">
           {badge === undefined ? (
             markOf(lead)
@@ -247,6 +272,7 @@ export function GroupRowLines({
         <FadeTitle
           className={cn(
             "min-w-0 flex-1 text-[13px] leading-5",
+            !nameField && ONE_LINE_TITLE,
             lines.strong
               ? "font-semibold text-foreground"
               : cn(
@@ -345,15 +371,32 @@ export function GroupRowLines({
         <div
           className={cn(
             "flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5",
-            // The field a group is named in stays.
-            !nameField && "short:in-data-group-list:hidden",
+            !nameField && ONE_LINE_PART,
           )}
         >
           {nameField ??
             (name === undefined || isNamedDraft ? (
-              <SecondLine lines={lines} />
+              lines.line !== "" && (
+                <span
+                  className={cn(
+                    "flex min-w-0",
+                    // A site or folder under a title is left out of a
+                    // one-line row; what a chat is doing stays.
+                    lines.tone === "quiet"
+                      ? "short:in-data-group-list:hidden"
+                      : ONE_LINE_STATUS,
+                  )}
+                >
+                  <SecondLine lines={lines} />
+                </span>
+              )
             ) : (
-              <span className="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">
+              <span
+                className={cn(
+                  "min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70",
+                  ONE_LINE_NAME,
+                )}
+              >
                 {name}
               </span>
             ))}

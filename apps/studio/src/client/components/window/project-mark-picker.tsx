@@ -43,15 +43,14 @@ export function ColorRow({
 }) {
   return (
     // Eight to a row on a faint tray, the pale row square over the deep one
-    // so the two read as two families; in a short window one row, the pale
-    // ones first. The one picked wears a check.
-    <div className="grid grid-cols-8 justify-items-center gap-y-2.5 rounded-xl bg-foreground/4 py-4 short:grid-cols-16 short:py-2.5">
+    // so the two read as two families. The one picked wears a check.
+    <div className="grid grid-cols-8 justify-items-center gap-y-2.5 rounded-xl bg-foreground/4 py-4 short:py-3">
       {PROJECT_COLORS.map((color) => (
         <button
           aria-label={`Color ${color}`}
           aria-pressed={color === value}
           className={cn(
-            "grid size-7 place-items-center rounded-full bg-(--project-tint-base) ring-1 ring-black/10 transition-transform project-tint ring-inset not-aria-pressed:hover:scale-110 focus-visible:outline-offset-2 short:size-6",
+            "grid size-7 place-items-center rounded-full bg-(--project-tint-base) ring-1 ring-black/10 transition-transform project-tint ring-inset not-aria-pressed:hover:scale-110 focus-visible:outline-offset-2",
             isPaleProjectColor(color) ? "text-black/70" : "text-white",
           )}
           key={color}

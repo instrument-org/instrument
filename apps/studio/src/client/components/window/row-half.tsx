@@ -139,7 +139,7 @@ export function RowLinesView({
           </FadeTitle>
         </div>
         {lines.line !== "" && (
-          <div className="flex h-5 min-w-0 items-center text-[12px] leading-5 short:in-data-group-list:hidden">
+          <div className="flex h-5 min-w-0 items-center text-[12px] leading-5">
             {lines.tone === "work" ? (
               // The chat list's working line: `shiny-text` is an inline-block,
               // which a parent's truncate cannot shrink, so it carries its own.

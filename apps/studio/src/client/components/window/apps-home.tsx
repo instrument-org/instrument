@@ -665,11 +665,11 @@ export function AppsHome({
         ref={columnRef}
       >
         <header className="max-w-xl">
-          <h1 className="font-serif text-3xl leading-tight font-normal tracking-tight short:text-2xl">
+          <h1 className="font-serif text-3xl leading-tight font-normal tracking-tight">
             {part === undefined ? "Apps" : appsPartLabel(part)}
           </h1>
           {part === undefined && listData !== undefined && own.length === 0 ? (
-            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground short:mt-1 short:text-[13px]">
+            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
               Connect the apps you use, and Instrument can work in them for you.
             </p>
           ) : null}
@@ -696,7 +696,7 @@ export function AppsHome({
               aria-label="Search apps"
               autoFocus
               ref={searchRef}
-              className="h-11 w-full rounded-xl border-0 bg-card pr-24 pl-11 text-[15px] shadow-xs transition-shadow outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand-500/30 dark:bg-input/30 short:h-9"
+              className="h-11 w-full rounded-xl border-0 bg-card pr-24 pl-11 text-[15px] shadow-xs transition-shadow outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-brand-500/30 dark:bg-input/30"
               onChange={(event) => {
                 setQuery(event.target.value);
               }}
@@ -912,7 +912,7 @@ function AiBand({
     />
   );
   return (
-    <section className="flex items-center gap-3.5 rounded-2xl bg-card px-4 py-3.5 shadow-xs short:py-2">
+    <section className="flex items-center gap-3.5 rounded-2xl bg-card px-4 py-3.5 shadow-xs">
       <span className="flex shrink-0 -space-x-2.5">
         {apps.length === 0
           ? Array.from({ length: 3 }, (_, index) => (
@@ -928,7 +928,7 @@ function AiBand({
             ? []
             : [
                 <span
-                  className="flex size-10 items-center justify-center rounded-xl border bg-card shadow-xs ring-2 ring-card short:size-8"
+                  className="flex size-10 items-center justify-center rounded-xl border bg-card shadow-xs ring-2 ring-card"
                   key={entry.slug}
                 >
                   <SubscriptionMark className="size-6" provider={plan} />
@@ -940,7 +940,7 @@ function AiBand({
         <span className="block text-sm leading-snug font-medium">
           {AI_BAND.title}
         </span>
-        <span className="block text-xs leading-snug text-muted-foreground short:hidden">
+        <span className="block text-xs leading-snug text-muted-foreground">
           {AI_BAND.line}
         </span>
       </span>

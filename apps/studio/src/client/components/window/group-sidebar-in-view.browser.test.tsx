@@ -39,3 +39,64 @@ it("scrolls the sidebar to the row of a group that comes up out of view", async 
   runWindowCommand("nextChat");
   await expect.poll(isUpRowInView).toBe(true);
 });
+
+it("keeps the row of the group up in view as the list gets shorter", async () => {
+  await renderAppWindow();
+  for (let index = 0; index < 16; index++) {
+    runWindowCommand("newChat");
+    await settled();
+    window.__studioDrive?.goto("/release-notes");
+    await settled();
+  }
+  // A group far enough down the list to sit at its foot.
+  for (let index = 0; index < 8; index++) {
+    runWindowCommand("nextChat");
+    await settled();
+  }
+  const list = document.querySelector<HTMLElement>("[data-group-list]");
+  if (!list) {
+    throw new Error("No sidebar list");
+  }
+  list.style.flex = "none";
+  list.style.height = "300px";
+  const up = getDefaultStore().get(groupOnScreenAtom) ?? "";
+  const row = document.querySelector(`[data-group-row="${CSS.escape(up)}"]`);
+  row?.scrollIntoView({ block: "end" });
+  await expect.poll(isUpRowInView).toBe(true);
+  expect(
+    list.getBoundingClientRect().bottom -
+      (row?.getBoundingClientRect().bottom ?? 0),
+  ).toBeLessThan(50);
+  // The list loses its last 100px, as it does when the window is made shorter.
+  list.style.height = "200px";
+  await expect.poll(isUpRowInView).toBe(true);
+});
+
+it("keeps another tab's mark beside the title on a row that is one line in a short window", async () => {
+  await renderAppWindow();
+  runWindowCommand("newChat");
+  await settled();
+  window.__studioDrive?.goto("/release-notes");
+  await settled();
+  runWindowCommand("newTab");
+  await settled();
+  const up = getDefaultStore().get(groupOnScreenAtom) ?? "";
+  const row = document.querySelector<HTMLElement>(
+    `[data-group-row="${CSS.escape(up)}"]`,
+  );
+  const [first, second] = row?.querySelector("[data-row-half]")?.children ?? [];
+  const title = first?.querySelector(".title-fade");
+  const mark = second?.lastElementChild;
+  const twoLines = row?.offsetHeight ?? 0;
+  document.documentElement.toggleAttribute("data-short-window", true);
+  try {
+    expect(row?.offsetHeight).toBeLessThan(twoLines);
+    const titleAt = title?.getBoundingClientRect();
+    const markAt = mark?.getBoundingClientRect();
+    expect(markAt?.width).toBeGreaterThan(0);
+    expect(markAt?.top).toBeLessThan(titleAt?.bottom ?? 0);
+    expect(markAt?.left).toBeGreaterThanOrEqual(titleAt?.right ?? Infinity);
+  } finally {
+    document.documentElement.removeAttribute("data-short-window");
+  }
+});

@@ -525,6 +525,68 @@ describe("actionText", () => {
     `);
   });
 
+  // Kept as a snapshot so review shows a change to the exact words a row
+  // of History says for a change.
+  it("says what was done with each of the app's own things", () => {
+    const change = (
+      did: Extract<PersonAction, { kind: "change" }>["did"],
+      thing: Extract<PersonAction, { kind: "change" }>["thing"],
+      name: string,
+      more: { from?: string; to?: string } = {},
+    ): PersonAction => ({
+      at: time,
+      did,
+      kind: "change",
+      name,
+      thing,
+      ...more,
+    });
+    expect(
+      [
+        change("archived", "chat", "Roof quotes"),
+        change("renamed", "chat", "Roof quotes", { from: "New chat" }),
+        change("renamed", "chat", "Roof quotes"),
+        change("moved", "chat", "Roof quotes", { to: "House" }),
+        change("moved", "chat", "Roof quotes"),
+        change("model changed", "chat", "Roof quotes", {
+          to: "GPT-6 via ChatGPT",
+        }),
+        change("trashed", "chat", "Roof quotes"),
+        change("undone", "chat", "Roof quotes"),
+        change("removed", "project", "House"),
+        change("removed", "extension", "Dark Reader"),
+        change("moved", "workspace", "Home", { to: "/Users/sam/Instrument" }),
+        change("cleared", "browsing data", "Cookies and site data", {
+          to: "example.com",
+        }),
+        change("cleared", "browsing data", "Browsing history"),
+        change("removed", "folder", "/Users/sam/Desktop/untitled folder"),
+        change("added", "bookmark", "Harbor timetable"),
+      ].map((each) => {
+        const { context, title } = actionText(each, { trash: "Trash" });
+        return `${title} | ${context}`;
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        "Roof quotes | Chat archived",
+        "Roof quotes | Chat renamed from New chat",
+        "Roof quotes | Chat renamed",
+        "Roof quotes | Chat moved to House",
+        "Roof quotes | Chat taken out of its project",
+        "Roof quotes | Chat model changed to GPT-6 via ChatGPT",
+        "Roof quotes | Chat moved to the Trash",
+        "Roof quotes | Chat changes undone",
+        "House | Project deleted",
+        "Dark Reader | Extension removed",
+        "Home | Workspace moved to /Users/sam/Instrument",
+        "Cookies and site data | Cleared · example.com",
+        "Browsing history | Cleared",
+        "untitled folder | Folder removed",
+        "Harbor timetable | Bookmark added",
+      ]
+    `);
+  });
+
   it("opens what each row names, and nothing for an error or what went to the bin", () => {
     expect(
       actions.flatMap((each) =>

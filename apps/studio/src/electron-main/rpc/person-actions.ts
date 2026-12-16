@@ -9,6 +9,8 @@ import {
 import path from "node:path";
 import { z } from "zod";
 
+import type { preferences } from "./routes/preferences";
+
 /**
  * The calls a window makes for the person that the action log keeps, by
  * route, each turned into what they did once the call succeeded: the file
@@ -113,7 +115,22 @@ const RELEASE_CHANNELS: Record<string, string> = {
   latest: "Stable",
 };
 
-const ROUTES: Record<string, Mapper> = {
+/**
+ * The preference setters the log does not keep: a toolbar's arrangement,
+ * and where a development build finds the API.
+ */
+type UnrecordedSetter = "setAdBlockingPinned" | "setPlatformApiServer";
+
+/**
+ * Every other preference setter, by its route. `ROUTES` has to name each,
+ * so a new setter does not compile until it is recorded or listed above.
+ */
+type RecordedSetter = `preferences.${Exclude<
+  Extract<keyof typeof preferences, `set${string}`>,
+  UnrecordedSetter
+>}`;
+
+const ROUTES = {
   // A sign-in that went on to the website is signed in all the same.
   "auth.signInSocial": mapper(z.unknown(), z.string(), (_input, outcome) =>
     outcome === "signed-in" || outcome === "on-web"
@@ -307,7 +324,7 @@ const ROUTES: Record<string, Mapper> = {
     z.object({ scheme: z.string() }),
     ({ scheme }) => `Ask first for ${scheme} links`,
   ),
-};
+} satisfies Record<RecordedSetter, Mapper> & Record<string, Mapper>;
 
 /** What a successful call to `route` says the person did: nothing for most calls, one action or a few for these. */
 export function actionsOfCall(
@@ -315,5 +332,6 @@ export function actionsOfCall(
   input: unknown,
   output: unknown,
 ): ActionInput[] {
-  return ROUTES[route.join(".")]?.(input, output) ?? [];
+  const routes: Record<string, Mapper> = ROUTES;
+  return routes[route.join(".")]?.(input, output) ?? [];
 }

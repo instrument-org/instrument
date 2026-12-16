@@ -196,6 +196,31 @@ describe("memory", () => {
     );
   });
 
+  it("keeps a memory the Trash refuses and tells the agent to stop rather than move it", async () => {
+    await run(["save", "answers"], "You want the short answer first.");
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      trashItem: () =>
+        Promise.reject(
+          new Error(
+            "“answers.md” couldn’t be moved to the trash because you don’t have permission to access it.",
+          ),
+        ),
+      trashItemUndoably: undefined,
+    });
+
+    const forgotten = await run(["forget", "answers"]);
+    expect(forgotten.exitCode).toBe(1);
+    expect(forgotten.stderr).toMatchInlineSnapshot(`
+      "instrument memory: “answers.md” couldn’t be moved to the trash because you don’t have permission to access it.
+      The memory is kept. Instrument moves memory files to the Trash itself, so no folder permission fixes this. Tell the user forgetting failed; never move or delete memory files by hand.
+      "
+    `);
+    expect((await listMemories(memoryDir())).map(({ name }) => name)).toEqual([
+      "answers",
+    ]);
+  });
+
   it("refuses a name that is not a slug, and a save with no text", async () => {
     const badName = await run(["save", "Pacific Time"], "fine");
     expect(badName.exitCode).toBe(1);

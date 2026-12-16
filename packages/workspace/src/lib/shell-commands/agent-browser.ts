@@ -47,6 +47,7 @@ import {
   pageOfTab,
   tabsActedInBy,
 } from "../tab-activity";
+import { armStrictRoleFind } from "../strict-role-find";
 import {
   closedTabsNote,
   pageOpenedTabsNote,
@@ -64,6 +65,7 @@ import {
   agentBrowserFlagName,
   END_OF_OPTIONS,
   parseAgentBrowserArgs,
+  roleFindOf,
 } from "./agent-browser-args";
 import { rewriteNavigationArgToFileUrl } from "./agent-browser-file-url";
 import {
@@ -1665,6 +1667,11 @@ export function createAgentBrowserCommand({
     const typedRuns =
       isInfoOnly || browserFreeRead ? undefined : typedTextRuns(resolvedArgs);
     let result: Awaited<ReturnType<typeof runAgentBrowser>>;
+    // A `find role` in the window's tabs does nothing when more than one
+    // element matches, which the CDP bridge checks while the CLI runs it,
+    // and this says in place of agent-browser's error.
+    const roleFind = drivesChatTabs ? roleFindOf(resolvedArgs) : undefined;
+    let ambiguousFind: string | undefined;
     // When the command began, which the follow-up reads the page's messages
     // from.
     const startedAtEpoch = Date.now();
@@ -1695,12 +1702,20 @@ export function createAgentBrowserCommand({
           signal: ctx.signal,
         });
       } else if (typedRuns === undefined) {
-        result = await runAgentBrowser({
-          ...spawnOptions,
-          args: commandArgs,
-          cancelSignal: ctx.signal,
-          input: subprocessStdin(ctx.stdin),
-        });
+        const disarm =
+          roleFind === undefined
+            ? undefined
+            : armStrictRoleFind(sessionId, roleFind);
+        try {
+          result = await runAgentBrowser({
+            ...spawnOptions,
+            args: commandArgs,
+            cancelSignal: ctx.signal,
+            input: subprocessStdin(ctx.stdin),
+          });
+        } finally {
+          ambiguousFind = disarm?.();
+        }
         if (isEval(resolvedArgs)) {
           result = await awaitRunningScript({
             ask: (script) =>
@@ -1747,6 +1762,10 @@ export function createAgentBrowserCommand({
     const scrub = (text: string) => agentSpellingOfFileUrls(text, layout);
 
     const exitCode = result.exitCode ?? 1;
+    const stderr =
+      ambiguousFind !== undefined && exitCode !== 0
+        ? ambiguousFind
+        : result.stderr;
 
     // A page with no tab, or waiting behind a chat alone, comes across
     // beside it once the agent clicks or types in it, after that first act
@@ -1978,7 +1997,7 @@ export function createAgentBrowserCommand({
 
     const output = {
       exitCode,
-      stderr: scrub(result.stderr),
+      stderr: scrub(stderr),
       stdout: scrub(stdout),
     };
     const answer = cappedWait ? cappedWaitResult(cappedWait, output) : output;

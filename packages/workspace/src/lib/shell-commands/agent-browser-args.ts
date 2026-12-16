@@ -1,3 +1,5 @@
+import type { RoleFind } from "../strict-role-find";
+
 /**
  * A model of how the agent-browser CLI reads its own argument list, so the
  * wrapper gates the command the CLI will actually run rather than a guess.
@@ -218,4 +220,77 @@ export function parseAgentBrowserArgs(args: string[]) {
   // The CLI takes whatever survives first as the subcommand, flag-looking or
   // not -- `--raw read <url>` is an unknown command to it, not a read.
   return { endOfOptions, globalFlags, subArgs, subcommand: subArgs[0]?.value };
+}
+
+/** agent-browser's `find` actions (`FIND_ACTIONS` in its `cli/src/native/actions.rs`). */
+const FIND_ACTIONS = new Set(["check", "click", "fill", "hover", "text"]);
+
+/**
+ * Roles agent-browser matches on the DOM's `role` attribute rather than the
+ * accessibility tree, which leaves them out (`none`, `presentation`) or
+ * folds them into another (`directory` into `list`).
+ */
+const DOM_MATCHED_ROLES = new Set(["directory", "none", "presentation"]);
+
+/**
+ * The `find role` an invocation runs, read where the CLI reads it
+ * (`parse_find` in its `cli/src/commands.rs`): `--name <name>` and
+ * `--exact` before the action or after it, a click when it names none.
+ * Undefined for anything else, for a `find role` the CLI refuses before
+ * looking, and for a role it matches on the DOM.
+ */
+export function roleFindOf(args: string[]): RoleFind | undefined {
+  const { subArgs, subcommand } = parseAgentBrowserArgs(args);
+  if (subcommand !== "find") {
+    return undefined;
+  }
+  const words = subArgs.slice(1).map(({ value }) => value);
+  const rest = words[0] === END_OF_OPTIONS ? words.slice(1) : words;
+  const role = rest[1];
+  if (
+    rest[0] !== "role" ||
+    role === undefined ||
+    DOM_MATCHED_ROLES.has(role.toLowerCase())
+  ) {
+    return undefined;
+  }
+  let name: string | undefined;
+  let exact = false;
+  let i = 2;
+  // Ahead of the action, a flag where `--name`'s value goes is a missing
+  // value, which the CLI refuses.
+  for (; i < rest.length; i++) {
+    const word = rest[i];
+    if (word === "--exact") {
+      exact = true;
+    } else if (word === "--name") {
+      const value = rest[i + 1];
+      if (value === undefined || value === "--name" || value === "--exact") {
+        return undefined;
+      }
+      name = value;
+      i++;
+    } else {
+      break;
+    }
+  }
+  const action = rest[i] ?? "click";
+  // After it, `--name` takes the next word whatever it is.
+  for (i++; i < rest.length; i++) {
+    const word = rest[i];
+    if (word === "--exact") {
+      exact = true;
+    } else if (word === "--name") {
+      const value = rest[i + 1];
+      if (value === undefined) {
+        return undefined;
+      }
+      name = value;
+      i++;
+    }
+  }
+  if (!FIND_ACTIONS.has(action)) {
+    return undefined;
+  }
+  return { action, exact, ...(name === undefined ? {} : { name }), role };
 }

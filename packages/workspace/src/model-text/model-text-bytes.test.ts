@@ -18,6 +18,7 @@ import { getSystemInfoText, getUserText } from "./context/context-message";
 import { STOPPED_TOOL_CALL_ERROR_TEXT } from "../constants";
 import * as agentBrowserFocus from "./commands/agent-browser-focus-model-text";
 import * as agentBrowserGuide from "./guides/agent-browser-guide";
+import * as agentBrowserRoleFind from "./commands/agent-browser-role-find-model-text";
 import * as adminCommand from "./notes/admin-command-model-text";
 import * as appEvent from "./notes/app-event-model-text";
 import * as asks from "./notes/asks-model-text";
@@ -624,6 +625,27 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         failed: "click @e6",
         skipped: "press Enter",
       }),
+      ambiguousRoleFind: (["exact", "name", "ref"] as const)
+        .map((advice) =>
+          agentBrowserRoleFind.ambiguousRoleFindModelText({
+            advice,
+            find: {
+              action: advice === "name" ? "text" : "click",
+              exact: advice === "ref",
+              ...(advice === "name" ? {} : { name: "Send" }),
+              role: "button",
+            },
+            names: [
+              "Send later",
+              "Send",
+              "",
+              "Send feedback",
+              "Send this message to everyone in the channel, including guests and people who joined late",
+              "Send again",
+            ],
+          }),
+        )
+        .join(""),
       humanCheckChallenge: humanCheck.humanCheckModelNote({
         host: "shop.example.com",
         reason: "challenge",

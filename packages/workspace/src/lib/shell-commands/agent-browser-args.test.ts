@@ -7,6 +7,7 @@ import {
   GLOBAL_VALUE_FLAGS,
   parseAgentBrowserArgs,
   RESTORE_FLAG,
+  roleFindOf,
 } from "./agent-browser-args";
 import {
   AGENT_BROWSER_COMMAND_HELP,
@@ -191,6 +192,56 @@ const help = AGENT_BROWSER_HELP;
 // global flags in its recorded `--help`, under every heading but the one for
 // `snapshot`'s own; one it gains fails here until it is in the tables, and the
 // wrapper's own test of what it does with each flag then asks for a decision.
+describe("roleFindOf", () => {
+  it.each([
+    {
+      args: ["find", "role", "button", "click", "--name", "Send"],
+      expected: { action: "click", exact: false, name: "Send", role: "button" },
+    },
+    // Flags ahead of the action, which is then a click.
+    {
+      args: ["find", "role", "button", "--name", "Send", "--exact"],
+      expected: { action: "click", exact: true, name: "Send", role: "button" },
+    },
+    // A global flag is the CLI's wherever it is, and words after the action
+    // are what it fills.
+    {
+      args: ["--json", "find", "role", "textbox", "fill", "a", "--exact", "b"],
+      expected: { action: "fill", exact: true, role: "textbox" },
+    },
+    // After the action, `--name` takes the next word as it is.
+    {
+      args: ["find", "role", "link", "hover", "--name", "--exact"],
+      expected: {
+        action: "hover",
+        exact: false,
+        name: "--exact",
+        role: "link",
+      },
+    },
+    {
+      args: ["find", "--", "role", "heading", "text"],
+      expected: { action: "text", exact: false, role: "heading" },
+    },
+    // What the CLI refuses before looking, or matches on the DOM.
+    {
+      args: ["find", "role", "button", "--name", "--exact"],
+      expected: undefined,
+    },
+    {
+      args: ["find", "role", "button", "click", "--name"],
+      expected: undefined,
+    },
+    { args: ["find", "role", "button", "type", "x"], expected: undefined },
+    { args: ["find", "role"], expected: undefined },
+    { args: ["find", "role", "Presentation", "click"], expected: undefined },
+    { args: ["find", "text", "Send", "click"], expected: undefined },
+    { args: ["click", "role"], expected: undefined },
+  ])("reads $args", ({ args, expected }) => {
+    expect(roleFindOf(args)).toEqual(expected);
+  });
+});
+
 describe("the tables of global flags", () => {
   const listed = [...flagLinesOf(help, ["Snapshot Options:"])].map((line) => {
     const [, flag = "", operand] =

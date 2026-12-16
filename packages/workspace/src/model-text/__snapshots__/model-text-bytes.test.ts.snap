@@ -1535,6 +1535,10 @@ The hook in particular exposes \`window.__REACT_DEVTOOLS_GLOBAL_HOOK__\` to ever
 - \`har start\` / \`har stop\` records every request and response body to disk, including auth headers and bearer tokens. Don't share HAR files without redaction.
 - Screenshots and videos can accidentally capture secrets (auto-filled form fields, visible tokens in URL bars, etc.). Review before sending.
 ",
+  "ambiguousRoleFind": "\`find role button --name "Send"\` matched 6 elements, so nothing was clicked: "Send later", "Send", (no name), "Send feedback", "Send this message to everyone in the channel, including gues…", …. Add \`--exact\` to match the whole name, or take a fresh \`snapshot -i\` and act on a ref.
+\`find role button\` matched 6 elements, so nothing was read: "Send later", "Send", (no name), "Send feedback", "Send this message to everyone in the channel, including gues…", …. Add \`--name\` with one of these names, or take a fresh \`snapshot -i\` and act on a ref.
+\`find role button --name "Send" --exact\` matched 6 elements, so nothing was clicked: "Send later", "Send", (no name), "Send feedback", "Send this message to everyone in the channel, including gues…", …. Take a fresh \`snapshot -i\` and act on a ref.
+",
   "availableSkills": "The skills installed on this machine when this session started. Load one with \`load_skill\` by the exact name shown here.
 
 <available_skills>

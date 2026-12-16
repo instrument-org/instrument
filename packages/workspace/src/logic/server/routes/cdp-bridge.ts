@@ -579,11 +579,13 @@ export function notYourFiles(paths: readonly string[]) {
  * session undoes what the agent set up on the page. `send` writes a frame to
  * the connection; `onDetach` hears the page going away. `readLayout` reads
  * the folders of the agent's chat, which are the local files the gate lets
- * the page show.
+ * the page show. `refuseAnswer` turns a guest's answer into an error for the
+ * agent, when the command is not to have it.
  */
 export function openTargetSession({
   onDetach,
   readLayout,
+  refuseAnswer,
   send,
   sessionId,
   targetId,
@@ -592,6 +594,10 @@ export function openTargetSession({
 }: {
   onDetach: () => void;
   readLayout: () => Promise<WorkspaceFsLayout>;
+  refuseAnswer?: (
+    method: string,
+    result: unknown,
+  ) => { code: number; message: string } | undefined;
   send: (payload: CdpEventFrame | CdpResponse) => void;
   sessionId: string;
   targetId: BrowserTargetId;
@@ -1041,7 +1047,8 @@ export function openTargetSession({
             heldNavigate.cancel();
           }
         }
-        send({ id, result });
+        const refusal = refuseAnswer?.(method, result);
+        send(refusal === undefined ? { id, result } : { error: refusal, id });
       })
       .catch((error: unknown) => {
         heldNavigate?.cancel();

@@ -9,6 +9,7 @@ import {
   tabsActedInBy,
   takeTabNews,
 } from "../../../lib/tab-activity";
+import { armStrictRoleFind } from "../../../lib/strict-role-find";
 import { StoreId } from "../../../schemas/store-id";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { type WindowTabAction } from "../../../schemas/window-tab";
@@ -573,6 +574,46 @@ describe("a session's browser", () => {
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it("refuses the tree a find role reads when more than one element matches, and only while the wrapper has it armed", async () => {
+    const only = tab();
+    const { command, sendCommand } = connect();
+    const button = (name: string, backendDOMNodeId: number) => ({
+      backendDOMNodeId,
+      ignored: false,
+      name: { type: "computedString", value: name },
+      nodeId: String(backendDOMNodeId),
+      role: { type: "role", value: "button" },
+    });
+    const tree = {
+      nodes: [button("Send later", 1), button("Send", 2), button("Cancel", 3)],
+    };
+    sendCommand.mockImplementation((_targetId, method) =>
+      Promise.resolve(method === "Accessibility.getFullAXTree" ? tree : {}),
+    );
+    const attached = await command("Target.attachToTarget", {
+      flatten: true,
+      targetId: only.tabId,
+    });
+    const page = attached.result?.sessionId as string;
+
+    const disarm = armStrictRoleFind(SESSION_ID, {
+      action: "click",
+      exact: false,
+      name: "Send",
+      role: "button",
+    });
+    const refused = await command("Accessibility.getFullAXTree", {}, page);
+    const told = disarm();
+    const after = await command("Accessibility.getFullAXTree", {}, page);
+
+    expect(refused).toEqual({
+      error: { code: -32_000, message: told?.trimEnd() },
+      id: expect.any(Number),
+    });
+    expect(told).toContain('"Send later", "Send"');
+    expect(after.result).toEqual(tree);
   });
 
   it("judges a tab's local files by the folders of the session's chat", async () => {

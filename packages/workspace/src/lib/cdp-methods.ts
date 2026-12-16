@@ -62,7 +62,10 @@ const TARGET_TREE =
 
 export const CDP_METHODS = {
   "Accessibility.enable": {},
-  "Accessibility.getFullAXTree": {},
+  "Accessibility.getFullAXTree": {
+    session: "wrapped",
+    why: "while the wrapper runs a `find role`, a tree in which more than one element matches is answered with an error, so agent-browser acts on none of them (`strict-role-find.ts`)",
+  },
   "Browser.close": {},
   "Browser.getVersion": {},
   "Browser.getWindowForTarget": {

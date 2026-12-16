@@ -22,6 +22,7 @@ import {
   registerTabCloser,
   takenOverFrom,
 } from "../../../lib/tab-activity";
+import { refuseAmbiguousRoleFind } from "../../../lib/strict-role-find";
 import { StoreId } from "../../../schemas/store-id";
 import { type ChatId } from "../../../schemas/chat-id";
 import {
@@ -461,6 +462,10 @@ export function handleTaskCdpClient(
           .catch(workspaceConfig.captureException);
       },
       readLayout: () => sessionLayout({ chatId, sessionId }),
+      // A `find role` the wrapper armed a check for, which matched more
+      // than one element, does nothing (`strict-role-find.ts`).
+      refuseAnswer: (method, result) =>
+        refuseAmbiguousRoleFind(sessionId, method, result),
       send,
       sessionId: entry.sessionId,
       targetId: tab.targetId,

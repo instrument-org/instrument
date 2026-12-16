@@ -18,6 +18,8 @@
 // scripts/land.sh prints it after a push, for the landing session to run in
 // the background and fix what it names; what was red before is not its own.
 import { execFile, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { promisify } from "node:util";
 
 /** GitHub's answer to a GET of this path under the repo. */
@@ -348,16 +350,35 @@ async function reportAfterPush(github: GitHub, branch: string, sha: string) {
   const deadline = Date.now() + AFTER_WAIT_MS;
   let lines: string[] | undefined;
   let progress: string | undefined;
+  let limited: string | undefined;
   while (!lines && Date.now() < deadline) {
-    // A failed read is asked again at the next poll.
-    lines = await addedFailures({ branch, github, sha }).catch(() => undefined);
+    // A failed read is asked again at the next poll, or once GitHub's rate
+    // limit resets when that is what failed.
+    let resetAt = 0;
+    const failed = (error: unknown) => {
+      if (error instanceof RateLimited) {
+        resetAt = error.resetAt ?? 0;
+        if (error.message !== limited) {
+          console.log(`land: ${error.message}; waiting`);
+          limited = error.message;
+        }
+      }
+      return undefined;
+    };
+    lines = await addedFailures({ branch, github, sha }).catch(failed);
     if (!lines) {
-      const now = await progressOf(github, branch, sha).catch(() => undefined);
+      const now = resetAt
+        ? undefined
+        : await progressOf(github, branch, sha).catch(failed);
       if (now && now !== progress) {
         console.log(`land: ${now}`);
         progress = now;
       }
-      await new Promise((resolve) => setTimeout(resolve, AFTER_POLL_MS));
+      const wait = Math.min(
+        Math.max(AFTER_POLL_MS, resetAt - Date.now()),
+        Math.max(0, deadline - Date.now()),
+      );
+      await new Promise((resolve) => setTimeout(resolve, wait));
     }
   }
   for (const line of lines ?? [
@@ -365,6 +386,88 @@ async function reportAfterPush(github: GitHub, branch: string, sha: string) {
   ]) {
     console.log(line.startsWith("  ") ? line : `land: ${line}`);
   }
+}
+
+/** GitHub refusing reads until its rate limit resets, at `resetAt` when known. */
+class RateLimited extends Error {
+  readonly resetAt?: number;
+  constructor(resetAt?: number) {
+    super(
+      resetAt
+        ? `GitHub's API rate limit is used up until ${new Date(resetAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+        : "GitHub's API rate limit is used up",
+    );
+    this.resetAt = resetAt;
+  }
+}
+
+/** How long a read of a branch's runs, or of a run still going, is shared. */
+const SHARED_READ_MS = 50_000;
+/** How long a finished run's jobs and a job's annotations stay on disk. */
+const KEPT_READ_MS = 7 * 24 * 60 * 60_000;
+/** Reads in flight at once: a burst of parallel reads trips GitHub's secondary rate limit. */
+const READS_AT_ONCE = 4;
+
+/**
+ * `get` with its answers shared through files in `dir`, so every landing and
+ * every `--after` wait on this computer reads each answer from GitHub once:
+ * a job's annotations and a run's jobs once all are done never change and are
+ * kept for a week, anything else for SHARED_READ_MS. At most READS_AT_ONCE
+ * reads go to GitHub at a time.
+ */
+export function sharedReads(get: GitHub, dir: string, now = Date.now): GitHub {
+  fs.mkdirSync(dir, { recursive: true });
+  for (const name of fs.readdirSync(dir)) {
+    const file = path.join(dir, name);
+    try {
+      if (now() - fs.statSync(file).mtimeMs > KEPT_READ_MS) {
+        fs.rmSync(file);
+      }
+    } catch {
+      // Another process pruned it first.
+    }
+  }
+  let inFlight = 0;
+  const queued: (() => void)[] = [];
+  return async (pathname) => {
+    const file = path.join(dir, `${pathname.replace(/[^\w.-]+/g, "_")}.json`);
+    try {
+      // `as`: the file holds what this function wrote below.
+      const kept = JSON.parse(fs.readFileSync(file, "utf8")) as {
+        at: number;
+        body: unknown;
+        done: boolean;
+      };
+      if (kept.done || now() - kept.at < SHARED_READ_MS) {
+        return kept.body;
+      }
+    } catch {
+      // Not read yet, or written by a version that wrote something else.
+    }
+    while (inFlight >= READS_AT_ONCE) {
+      await new Promise<void>((resolve) => queued.push(resolve));
+    }
+    inFlight++;
+    let body: unknown;
+    try {
+      body = await get(pathname);
+    } finally {
+      inFlight--;
+      queued.shift()?.();
+    }
+    // `as`: only the field that says whether a run's jobs are all done is read.
+    const jobs = (body as { jobs?: { status?: string }[] }).jobs;
+    const done =
+      /^check-runs\/\d+\/annotations/.test(pathname) ||
+      (/^actions\/runs\/\d+\/jobs/.test(pathname) &&
+        Array.isArray(jobs) &&
+        jobs.length > 0 &&
+        jobs.every(({ status }) => status === "completed"));
+    const temporary = `${file}.${process.pid}`;
+    fs.writeFileSync(temporary, JSON.stringify({ at: now(), body, done }));
+    fs.renameSync(temporary, file);
+    return body;
+  };
 }
 
 if (import.meta.main) {
@@ -375,15 +478,46 @@ if (import.meta.main) {
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
   const run = promisify(execFile);
-  const github: GitHub = async (pathname) =>
-    JSON.parse(
-      (
-        await run("gh", ["api", `repos/{owner}/{repo}/${pathname}`], {
-          maxBuffer: 1 << 28,
-          timeout: 5000,
-        })
-      ).stdout,
-    ) as unknown;
+  const fromGitHub: GitHub = async (pathname) => {
+    try {
+      return JSON.parse(
+        (
+          await run("gh", ["api", `repos/{owner}/{repo}/${pathname}`], {
+            maxBuffer: 1 << 28,
+            timeout: 5000,
+          })
+        ).stdout,
+      ) as unknown;
+    } catch (error) {
+      // `as`: execFile's error carries the command's stderr.
+      if (/rate limit/i.test((error as { stderr?: string }).stderr ?? "")) {
+        // Asking for the limit does not count against it.
+        const reset = await run("gh", [
+          "api",
+          "rate_limit",
+          "--jq",
+          ".resources.core | select(.remaining == 0) | .reset",
+        ]).then(
+          ({ stdout }) => Number(stdout.trim()) * 1000,
+          () => 0,
+        );
+        throw new RateLimited(reset || undefined);
+      }
+      throw error;
+    }
+  };
+  let github = fromGitHub;
+  try {
+    github = sharedReads(
+      fromGitHub,
+      path.join(
+        git("rev-parse", "--path-format=absolute", "--git-common-dir"),
+        "ci-state-reads",
+      ),
+    );
+  } catch {
+    // Outside a checkout every read goes to GitHub.
+  }
   if (flag === "--after" && after) {
     await reportAfterPush(github, branch, after);
     process.exit(0);

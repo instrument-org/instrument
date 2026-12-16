@@ -27,6 +27,7 @@ import {
 } from "@/client/components/window/drag/content-drag";
 import { Omnibar } from "@/client/components/window/omnibar";
 import { editField } from "@/client/components/window/omnibar-field";
+import { holdOffSelection } from "@/client/lib/hold-off-selection";
 import { SiteInfo } from "./site-info";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { fileUrlOf } from "@/client/lib/file-url";
@@ -340,6 +341,10 @@ export function TabLocationRow({
             if (input && document.activeElement === input) {
               return;
             }
+            // The press either carries the address out or is a click that
+            // edits the field, and a selection Blink starts from it (a move
+            // before a link's hold, or after a file's drag) runs on past the
+            // field over the page.
             if (event.target !== input) {
               holdOffSelection();
             }
@@ -796,35 +801,6 @@ function LocationMark({ location }: { location: TabLocation }) {
       {locationMark(location)}
     </span>
   );
-}
-
-/**
- * Keeps a press on the field at rest from selecting text until it ends. The
- * press either carries the address out or is a click that edits the field,
- * and a selection Blink starts from it (after a file's canceled `dragstart`,
- * or a move before a link's hold) runs on past the field over the page.
- * A file's drag leaves the window with no `pointerup`, so the first move
- * with no button down after it ends the hold too.
- */
-function holdOffSelection() {
-  const refuse = (event: Event) => {
-    event.preventDefault();
-  };
-  const stop = () => {
-    document.removeEventListener("selectstart", refuse, { capture: true });
-    window.removeEventListener("pointerup", stop);
-    window.removeEventListener("pointercancel", stop);
-    window.removeEventListener("pointermove", move);
-  };
-  const move = (event: PointerEvent) => {
-    if (event.buttons === 0) {
-      stop();
-    }
-  };
-  document.addEventListener("selectstart", refuse, { capture: true });
-  window.addEventListener("pointerup", stop);
-  window.addEventListener("pointercancel", stop);
-  window.addEventListener("pointermove", move);
 }
 
 /** How far a press may stray and still be a click that edits the field. */

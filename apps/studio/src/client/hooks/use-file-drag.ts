@@ -1,4 +1,5 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
+import { holdOffSelection } from "@/client/lib/hold-off-selection";
 import { trackSelfFileDrag } from "@/client/lib/self-file-drag";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
@@ -222,6 +223,7 @@ function useDragGesture({ isRows = false } = {}) {
         const paths = [file.hostPath, ...(file.others ?? [])];
         trackSelfFileDrag(isRows ? paths : [], { from: gesture.source });
         draggedRef.current = true;
+        holdOffSelection();
         window.api.startFileDrag?.(paths);
       };
 

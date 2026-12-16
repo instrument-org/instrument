@@ -172,6 +172,25 @@ describe("the click after a gesture", () => {
   });
 });
 
+describe("text selection after a drag", () => {
+  /** Whether a selection Blink starts now goes ahead. */
+  const selects = () =>
+    document.dispatchEvent(new Event("selectstart", { cancelable: true }));
+
+  it("refuses it after the system's drag takes the press, until the next press", () => {
+    const button = drawCard();
+
+    press(button);
+    fireEvent.pointerMove(window, { clientX: 40, clientY: 30 });
+    // The system's drag ends with no release in the window.
+    fireEvent.pointerMove(window, { buttons: 0, clientX: 300, clientY: 300 });
+    expect(selects()).toBe(false);
+
+    fireEvent.pointerDown(document.body);
+    expect(selects()).toBe(true);
+  });
+});
+
 describe("a listing that drags its own rows", () => {
   let onOpenPath: ReturnType<typeof vi.fn<(path: string) => void>>;
 

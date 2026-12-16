@@ -186,6 +186,7 @@ export {
   warmBashWorker,
 } from "./lib/bash-worker/client";
 export { CdpCommandTimeoutError } from "./lib/cdp-command-timeout-error";
+export { setHtmlToMarkdownWorkerFactory } from "./lib/html-to-markdown/convert";
 export { openTabGuest } from "./lib/open-tab-guest";
 export {
   runningScriptAskedFor,

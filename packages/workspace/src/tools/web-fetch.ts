@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { CHAT_FOLDER_NAMES, FOLDER_VARIABLES } from "../constants";
 import { absolutePathJoin } from "../lib/absolute-path-join";
+import { htmlToMarkdown } from "../lib/html-to-markdown/convert";
 import { pageTitle } from "../lib/page-title";
 import { truncateWithoutSplitting } from "../lib/sanitize-model-text";
 import { SKILL_NAMES } from "../lib/skill-names";
@@ -338,16 +339,21 @@ async function convert(
   mime: string,
   format: FetchFormat,
   pageUrl: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   if (!isHtmlMime(mime) || format === "html") {
     return content;
   }
-  // Loaded with the first page converted rather than with the app.
-  const { NodeHtmlMarkdown } = await import("node-html-markdown");
   try {
-    return NodeHtmlMarkdown.translate(withAbsoluteLinks(content, pageUrl));
-  } catch {
-    // Fall back to the raw HTML if conversion fails on malformed markup.
+    return await htmlToMarkdown(withAbsoluteLinks(content, pageUrl), {
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
+    // Fall back to the raw HTML if conversion fails on malformed markup or
+    // runs past its time limit.
     return content;
   }
 }
@@ -431,6 +437,7 @@ async function fetchTextual({
       finalUrl: cached.finalUrl,
       format,
       maxCharacters,
+      signal,
     });
   }
 
@@ -487,6 +494,7 @@ async function fetchTextual({
     finalUrl,
     format,
     maxCharacters,
+    signal,
   });
 }
 
@@ -541,6 +549,7 @@ async function renderBody({
   finalUrl,
   format,
   maxCharacters,
+  signal,
 }: {
   cachedAgeMs?: number;
   contentType: string;
@@ -548,9 +557,10 @@ async function renderBody({
   finalUrl: string;
   format: FetchFormat;
   maxCharacters: number;
+  signal: AbortSignal;
 }): Promise<FetchTextualResult> {
   const mime = mimeType(contentType);
-  const converted = await convert(decoded, mime, format, finalUrl);
+  const converted = await convert(decoded, mime, format, finalUrl, signal);
   const truncated = converted.length > maxCharacters;
   const title = isHtmlMime(mime) ? pageTitle(decoded) : undefined;
   return {

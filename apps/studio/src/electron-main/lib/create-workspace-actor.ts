@@ -78,6 +78,7 @@ import { getForegroundWindow } from "@/electron-main/windows/foreground";
 import { is } from "@electron-toolkit/utils";
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import createBashWorker from "@instrument-org/workspace/bash-worker?nodeWorker";
+import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
 import {
   attachChats,
   BACKGROUND_PROCESS_TEARDOWN_MS,
@@ -92,6 +93,7 @@ import {
   lookAgainAtBundledMacApps,
   prepareBundledSkills,
   setBashWorkerFactory,
+  setHtmlToMarkdownWorkerFactory,
   setWorkspaceInFront,
   startRecordArrivals,
   stopRecordArrivals,
@@ -194,6 +196,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // off the thread that paints the window, unless INSTRUMENT_BASH_WORKER=0.
   setBashWorkerFactory(createBashWorker);
   warmBashWorker();
+  // Pages web_fetch reads turn into Markdown there too, under a time limit.
+  setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
   registerInstalledApps(findInstalledMacApps);
 
   // Before anything opens a chat or a synced store: the workspace's records

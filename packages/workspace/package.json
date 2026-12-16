@@ -21,6 +21,7 @@
     "./electron": "./src/electron.ts",
     "./event-publisher": "./src/rpc/event-publisher-with-drop-alarm.ts",
     "./host-path": "./src/lib/host-path.ts",
+    "./html-to-markdown-worker": "./src/lib/html-to-markdown/worker.ts",
     "./launch": "./src/launch.ts",
     "./layout": "./src/lib/workspace-layout.ts",
     "./mac-apps-server": "./src/lib/mac-apps/main.ts",

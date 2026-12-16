@@ -38,7 +38,7 @@ const RETRIES = 5;
  * tooltips and popovers, a toast, the strip in the middle of a drag, or a side opening or closing.
  */
 const OVER =
-  '[data-radix-popper-content-wrapper], [role="tooltip"], [data-sonner-toast], [data-side-empty]';
+  '[data-radix-popper-content-wrapper], [role="tooltip"], [data-toast], [data-side-empty]';
 
 /** What is up in the window: a group as it is laid out. */
 interface Up {

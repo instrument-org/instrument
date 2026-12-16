@@ -1,21 +1,17 @@
-import type { ExternalToast } from "sonner";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const calls: { kind: string; data: ExternalToast | undefined }[] = [];
-const record = (kind: string) => (_: unknown, data?: ExternalToast) => {
-  calls.push({ kind, data });
-  return 1;
-};
+import type { ToastKind, ToastOptions } from "./toast-list";
 
-vi.mock("sonner", () => ({
-  toast: Object.assign(record("toast"), {
+const calls: { kind: ToastKind; data: ToastOptions | undefined }[] = [];
+
+vi.mock("./toast-list", () => ({
+  toastList: {
     dismiss: vi.fn(),
-    error: record("error"),
-    info: record("info"),
-    message: record("message"),
-    success: record("success"),
-    warning: record("warning"),
-  }),
+    show: (kind: ToastKind, _: unknown, data?: ToastOptions) => {
+      calls.push({ data, kind });
+      return 1;
+    },
+  },
 }));
 
 const logged: unknown[][] = [];
@@ -52,11 +48,11 @@ it("picks how long a toast stays from what it carries", () => {
   expect(rows).toMatchInlineSnapshot(`
     [
       "title only: success 4000",
-      "description: message 6000",
+      "description: default 6000",
       "action: success 8000",
       "error: error 8000",
       "error with action: error 8000",
-      "plain call: toast 4000",
+      "plain call: default 4000",
       "caller's own duration: error 3000",
     ]
   `);

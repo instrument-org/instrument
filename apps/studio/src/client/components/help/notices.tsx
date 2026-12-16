@@ -1,7 +1,7 @@
 import { openSettings } from "@/client/atoms/settings-modal";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { Button } from "@/client/components/ui/button";
-import { NOTICE_TOASTER } from "@/client/components/ui/sonner";
+import { NOTICE_TOASTER } from "@/client/components/ui/toaster";
 import { useWindow } from "@/client/components/window/context";
 import { useTabGroupActions } from "@/client/components/window/tab-groups";
 import { chatOfHref } from "@/client/components/window/window-href";

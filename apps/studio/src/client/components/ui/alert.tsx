@@ -4,7 +4,7 @@ import { cn } from "@/client/lib/utils";
 import * as React from "react";
 import { tv, type VariantProps } from "tailwind-variants";
 
-// Drawn as a toast is (`ui/sonner.tsx`): the icon, filled, is all that takes
+// Drawn as a toast is (`ui/toaster.tsx`): the icon, filled, is all that takes
 // the variant's color, beside a title in the text color and a gray line
 // under it. A destructive or warning alert draws its own icon; `icon` puts
 // another in its place, or gives a default alert one.

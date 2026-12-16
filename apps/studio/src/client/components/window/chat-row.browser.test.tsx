@@ -1,15 +1,16 @@
 import type * as FaviconUrl from "@/client/lib/favicon-url";
 
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
+import { Toaster } from "@/client/components/ui/toaster";
 import { resetDrafts } from "@/client/drafts/store";
 import { siteIconChanged } from "@/client/lib/favicon-url";
+import { toast } from "@/client/lib/toast";
 import { isMacOS } from "@/client/lib/utils";
 import { type Draft } from "@/shared/drafts";
 import { renderInBrowser } from "@/tests/render-browser";
 import { chatAddressOf } from "@instrument-org/shared";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { createStore } from "jotai";
-import { toast, Toaster } from "sonner";
 import {
   afterEach,
   beforeEach,
@@ -392,8 +393,8 @@ async function renderRows(
   const window = paneWindow(openScreen);
   const rendered = await renderInBrowser(
     <WindowContext value={window}>
-      {/* The toasts the row's actions raise land here, and stay until read. */}
-      <Toaster duration={Infinity} />
+      {/* The toasts the row's actions raise land here. */}
+      <Toaster />
       <Rows />
     </WindowContext>,
     store ? { store } : {},
@@ -1155,7 +1156,7 @@ async function undoOf(message: string) {
   await expect.element(line).toBeVisible();
   const undo = line
     .element()
-    .closest("[data-sonner-toast]")
+    .closest("[data-toast]")
     ?.querySelector<HTMLButtonElement>("[data-button]");
   if (!undo) {
     throw new Error(`no undo on ${message}`);
@@ -1236,7 +1237,7 @@ describe("the row's actions", () => {
       expect(onOpen).not.toHaveBeenCalled();
       // The route has answered by now; no toast followed.
       await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+      expect(document.querySelector("[data-toast]")).toBeNull();
     },
   );
 

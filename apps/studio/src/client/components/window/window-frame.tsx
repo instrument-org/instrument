@@ -9,7 +9,7 @@ import {
   NOTICE_TOASTER,
   TOAST_WIDTH,
   Toaster,
-} from "@/client/components/ui/sonner";
+} from "@/client/components/ui/toaster";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { ChromeInsetProvider } from "@/client/hooks/use-chrome-inset";
 import {
@@ -101,8 +101,8 @@ export function WindowFrame({
     columnBounds.width === 0
       ? TOAST_WIDTH
       : Math.min(TOAST_WIDTH, cardWidth - 2 * TOAST_CARD_INSET);
-  // React's style type has no custom properties; Sonner sizes its stack and
-  // every toast in it from this one.
+  // React's style type has no custom properties; the toaster sizes its stack
+  // and every toast in it from this one.
   const toastStyle = { "--width": `${toastWidth}px` } as CSSProperties;
   const noticeStyle = { "--width": `${noticeWidth}px` } as CSSProperties;
   return (
@@ -212,30 +212,18 @@ export function WindowFrame({
             </PageOpenContext>
             {/* The menu a right click on a link, a path or a file row raises. */}
             <RightClickMenu />
-            <Toaster
-              mobileOffset={toastFoot}
-              offset={toastFoot}
-              style={toastStyle}
-            />
+            <Toaster offset={toastFoot} style={toastStyle} />
             {/* A notice toast draws its own card, so the toaster only
               gives it the popover's surface and width. */}
             <Toaster
               id={NOTICE_TOASTER}
-              mobileOffset={noticeCorner}
               offset={noticeCorner}
               position="bottom-left"
               style={noticeStyle}
+              // A card stacked behind another is cut to the front one's
+              // height, so what's in it hides until the stack opens.
+              toastClassName="w-(--width) overflow-hidden rounded-[10px] bg-popover p-1 text-popover-foreground shadow-float-md data-[expanded=false]:data-[front=false]:*:opacity-0"
               visibleToasts={3}
-              toastOptions={{
-                classNames: {
-                  toast:
-                    // A card stacked behind another is cut to the front one's
-                    // height, so what's in it hides until the stack opens.
-                    "w-(--width) overflow-hidden rounded-[10px] bg-popover p-1 text-popover-foreground shadow-float-md data-[expanded=false]:data-[front=false]:*:opacity-0",
-                },
-                style: { pointerEvents: "auto" },
-                unstyled: true,
-              }}
             />
           </>
         )}

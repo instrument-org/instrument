@@ -14,6 +14,11 @@ import { defineConfig } from "vitest/config";
 import { writeDirectorySeed } from "../../packages/directory/scripts/assemble-directory.ts";
 import { ariaSnapshot } from "./src/tests/commands/aria-snapshot.ts";
 import { holdAndDrag } from "./src/tests/commands/hold-and-drag.ts";
+import {
+  pointerMoveBy,
+  pointerPress,
+  pointerRelease,
+} from "./src/tests/commands/pointer-drag.ts";
 import { FlakyReporter } from "./src/tests/flaky-reporter.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -141,10 +146,16 @@ export default defineConfig({
         extends: true,
         test: {
           browser: {
-            // Playwright can serialize an accessibility tree and hold a press
-            // still before it moves, and Vitest's own browser API can do
+            // Playwright can serialize an accessibility tree, hold a press
+            // still before it moves and between moves, and Vitest's own browser API can do
             // neither, so both are reached through a command.
-            commands: { ariaSnapshot, holdAndDrag },
+            commands: {
+              ariaSnapshot,
+              holdAndDrag,
+              pointerMoveBy,
+              pointerPress,
+              pointerRelease,
+            },
             enabled: true,
             headless: true,
             instances: [{ browser: "chromium" }],

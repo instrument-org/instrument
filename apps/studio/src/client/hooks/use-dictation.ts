@@ -207,9 +207,8 @@ export function useDictation({
   const [micStream, setMicStream] = useState<MediaStream>();
   // Each dictation's toasts are its own, so one box starting or landing never
   // takes away another's Try Again and strands its recording. Each toast gets
-  // a fresh id: Sonner merges a toast into an earlier one with its id, buttons
-  // included, and applies a dismiss a frame late to whatever has that id then.
-  // An error toast's id is otherwise its title.
+  // a fresh id: a toast shown under the id of one still up merges into it,
+  // buttons included. An error toast's id is otherwise its title.
   const toastKey = `dictation:${surface}:${useId()}`;
   const toastCount = useRef(0);
   const nextToastId = () => `${toastKey}:${++toastCount.current}`;

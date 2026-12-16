@@ -64,7 +64,7 @@ let nextClaimOrder = 0;
 // Anything of the window's own that floats over the page: Radix's menus,
 // popovers and selects, dialogs, and toasts.
 const FLOATING_LAYERS =
-  "[data-radix-popper-content-wrapper], [role=dialog], [role=alertdialog], [data-sonner-toast]";
+  "[data-radix-popper-content-wrapper], [role=dialog], [role=alertdialog], [data-toast]";
 
 const RECONNECT_DELAY_MS = 1000;
 

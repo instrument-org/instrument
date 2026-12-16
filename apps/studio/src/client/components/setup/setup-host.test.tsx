@@ -13,7 +13,7 @@ import {
 } from "./use-setup-state";
 
 // Setup's toaster reads the theme, which is not under test.
-vi.mock("@/client/components/ui/sonner", () => ({ Toaster: () => null }));
+vi.mock("@/client/components/ui/toaster", () => ({ Toaster: () => null }));
 vi.mock("@/client/components/theme-provider", () => ({
   useTheme: () => ({ setTheme: () => {}, theme: "light" }),
 }));

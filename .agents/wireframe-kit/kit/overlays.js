@@ -2,7 +2,7 @@
 // What draws over the window: menus, popovers, tooltips, dialogs and sheets, toasts, the
 // command menu and a status pill's card. Pass them as appWindow's `over`, placed in the
 // window's pixels (`left`, `top`). The command menu (command-menu.tsx), the toast
-// (sonner.tsx, undo-toast.tsx, update-check-toast.tsx) and the dialog's dimmed ground
+// (toaster.tsx, undo-toast.tsx, update-check-toast.tsx) and the dialog's dimmed ground
 // (dialog.tsx) measured 2026-12-08 off tg-cmdk and tg-toast-archived; menus, popovers
 // and Send feedback (feedback-dialog) last measured 2026-10-31.
 
@@ -57,7 +57,7 @@ const dialog = ({ title, line = "", body = "", buttons = "", close = true, w = 5
 const FLOAT_MD = "shadow-[0_4px_8px_-1px_rgb(10_13_18/0.05),0_2px_4px_-2px_rgb(10_13_18/0.06),0_0_0_1px_rgb(10_13_18/0.1)]";
 
 /**
- * A toast (ui/sonner.tsx) at the window's bottom left, 12px in, over the sidebar when it
+ * A toast (ui/toaster.tsx) at the window's bottom left, 12px in, over the sidebar when it
  * is open: a round pill of 13px words as wide as them, its `action` button (with `keys`
  * after the word, as Undo shows ⌘Z) and × at the end; or, with `line` under the title, a
  * card 356px wide whose button sits on a row under the words, where the words start.

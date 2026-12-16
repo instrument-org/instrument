@@ -1,4 +1,4 @@
-import { Toaster } from "@/client/components/ui/sonner";
+import { Toaster } from "@/client/components/ui/toaster";
 import { toast } from "@/client/lib/toast";
 import {
   PromptEditor,

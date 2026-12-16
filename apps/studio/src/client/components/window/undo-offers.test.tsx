@@ -1,7 +1,7 @@
+import { Toaster } from "@/client/components/ui/toaster";
 import { toast } from "@/client/lib/toast";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { Toaster } from "sonner";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -43,8 +43,7 @@ it("does nothing for an undo no toast offered", () => {
   expect(dismiss).not.toHaveBeenCalled();
 });
 
-// Sonner takes a toast away when its action is pressed without calling its
-// `onDismiss`. An undo that stops partway, refused for one of the items,
+// A toast goes when its action is pressed without calling its `onDismiss`. An undo that stops partway, refused for one of the items,
 // would otherwise leave that one held by a toast that is gone.
 it("lets the offer go when the toast's Undo is pressed", async () => {
   renderWithProviders(<Toaster />);
@@ -64,8 +63,9 @@ it("lets the offer go when the toast's Undo is pressed", async () => {
   withdrawUndoOffer("refused");
   expect(dismiss).not.toHaveBeenCalled();
 
-  // Sonner unmounts a pressed toast on a timer; one still pending when the
-  // file's environment is torn down throws for want of a window.
+  // A pressed toast leaves the list on a timer, once its exit has played; one
+  // still pending when the file's environment is torn down throws for want of
+  // a window.
   await waitFor(() => {
     expect(screen.queryByText("Moved 2 items to the Trash")).toBeNull();
   });

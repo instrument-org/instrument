@@ -1657,8 +1657,8 @@ body {
  * as the pointer rests on it. */
 [data-slot="portal-container"],
 [data-slot="portal-container"] *,
-[data-sonner-toaster],
-[data-sonner-toaster] *,
+[data-toaster],
+[data-toaster] *,
 [data-slot="hover-card-content"],
 [data-slot="hover-card-content"] * {
   -webkit-app-region: no-drag;
@@ -2962,21 +2962,6 @@ code[data-stream-frame=""] {
   }
 }
 
-/* Sonner's dark theme paints its close button on any toast, styled or not.
-   Ours is a bare glyph in both themes. [data-sonner-toaster] lifts this past
-   Sonner's own rule, which is injected at runtime after this stylesheet. */
-.toaster[data-sonner-toaster][data-sonner-theme="dark"]
-  [data-sonner-toast]
-  [data-close-button] {
-  background: transparent;
-  color: var(--toast-muted, var(--muted-foreground));
-
-  &:hover {
-    background: var(--toast-fill, var(--accent));
-    color: var(--toast-fg, var(--foreground));
-  }
-}
-
 /* A toast is the theme's inverse: smoked dark glass in light mode, frosted
    light in dark mode, so it stands apart from a page or chat under it of
    either shade. Its green and red are the other theme's, the ones drawn on a
@@ -3017,11 +3002,92 @@ code[data-stream-frame=""] {
   --toast-error: var(--error-500);
 }
 
+/* Where a toast stands and how it moves (`components/ui/toaster.tsx`). The
+   main toaster stands its toasts in one place, the newest over the rest; a
+   stack stands its cards from its foot. A swipe moves a toast by `--swipe-x`
+   and `--swipe-y`, in layout px, and one swiped away carries on out of the
+   way it went as it fades. */
+[data-toast] {
+  --y: translateY(0);
+  transform: var(--y) translate(var(--swipe-x, 0px), var(--swipe-y, 0px));
+  transition:
+    transform 400ms,
+    opacity 400ms,
+    height 400ms;
+
+  @starting-style {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+
+  &[data-swiping] {
+    transition: none;
+  }
+
+  &[data-visible="false"],
+  &[data-removed="true"] {
+    opacity: 0;
+  }
+
+  &[data-removed="true"][data-swipe-out="false"] {
+    --y: translateY(100%);
+  }
+
+  &[data-swipe-out="true"] {
+    animation: 200ms ease-out forwards;
+  }
+
+  &[data-swipe-out="true"][data-swiped="down"] {
+    animation-name: toast-swipe-out-down;
+  }
+
+  &[data-swipe-out="true"][data-swiped="left"] {
+    animation-name: toast-swipe-out-left;
+  }
+}
+
+@keyframes toast-swipe-out-down {
+  to {
+    transform: var(--y) translateY(calc(var(--swipe-y, 0px) + 100%));
+    opacity: 0;
+  }
+}
+
+@keyframes toast-swipe-out-left {
+  to {
+    transform: var(--y) translateX(calc(var(--swipe-x, 0px) - 100%));
+    opacity: 0;
+  }
+}
+
+[data-toaster="main"] > [data-toast] {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: center;
+}
+
+[data-stack] > [data-toast] {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+
+  /* Shut, each card behind the front one is cut to the front one's height
+     and peeks out above it, a little smaller the further back it is; open,
+     each stands over the ones newer than it. */
+  &[data-expanded="false"][data-front="false"] {
+    --y: translateY(calc(var(--index) * -14px))
+      scale(calc(1 - var(--index) * 0.05));
+    height: var(--front-height);
+  }
+
+  &[data-expanded="true"] {
+    --y: translateY(calc(var(--offset) * -1));
+  }
+}
+
 /* A toast springs up into place, and one that goes, or that a newer one
-   covers, shrinks a little as it fades where it stands. The extra attributes
-   lift these past Sonner's own rules, injected at runtime after this
-   stylesheet. */
-[data-sonner-toaster][data-y-position] [data-sonner-toast].toast-hud {
+   covers, shrinks a little as it fades where it stands. */
+[data-toast].toast-hud {
   transition:
     transform 460ms
       linear(
@@ -3038,11 +3104,12 @@ code[data-stream-frame=""] {
     opacity 200ms,
     height 400ms;
 
-  &[data-mounted="false"] {
-    --y: translateY(14px) scale(0.94);
+  @starting-style {
+    transform: translateY(14px) scale(0.94);
+    opacity: 0;
   }
 
-  &[data-front="false"],
+  &[data-front="false"][data-removed="false"],
   &[data-removed="true"][data-swipe-out="false"] {
     --y: scale(0.94);
     opacity: 0;

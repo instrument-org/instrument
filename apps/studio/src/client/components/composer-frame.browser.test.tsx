@@ -22,8 +22,10 @@ const LONG_DRAFT = Array.from(
   (_, line) => `line ${line} of a draft long enough to need scrolling`,
 ).join("\n");
 
-// One token with nowhere to wrap, the shape a pasted link arrives in.
-const LONG_URL = `https://example.com/${"a".repeat(400)}`;
+// One token with nowhere to wrap, the shape a pasted link arrives in. The
+// address chip shortens a path but shows the whole site name, so the site name
+// is what is long.
+const LONG_URL = `https://${"a".repeat(120)}.example.com/page/`;
 
 // The 48px square an attached file renders as, and the 40px button the composer
 // sends with, without the icons and image loading either one really carries.

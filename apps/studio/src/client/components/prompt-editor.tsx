@@ -450,11 +450,13 @@ const applyMenuEntry = (
 // The element a chip in the words is drawn into. A box of its own rather than
 // inline: with the caret just past an inline uneditable span, Chrome draws it
 // at the end of the span's last word, inside the chip, though the selection
-// is after it.
+// is after it. No wider than the line, so the chip's own `max-w-full` has a
+// width to cut its label at: a link whose site name is long ends in an ellipsis
+// rather than scrolling the box sideways.
 const tokenTarget = () => {
   const target = document.createElement("span");
   target.contentEditable = "false";
-  target.className = "inline-block";
+  target.className = "inline-block max-w-full";
   return target;
 };
 

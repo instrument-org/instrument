@@ -194,7 +194,7 @@ describe("a swipe at 2x", () => {
 describe("a stack", () => {
   // Each card is measured at its layout height, which is what lays it out:
   // measured on screen, an open stack's gaps would grow with the zoom twice.
-  it("opens under the pointer with its gap at 2x", async () => {
+  it("peeks shut and opens under the pointer with its gap at 2x", async () => {
     await renderInBrowser(
       <div style={{ zoom: 2 }}>
         <Toaster
@@ -209,6 +209,17 @@ describe("a stack", () => {
       toast(words, { duration: Infinity, toasterId: "stack" });
     }
     await expect.element(page.getByText("Third")).toBeVisible();
+
+    // Shut, the card behind peeks out a gap above the front one, cut to the
+    // front one's height and scaled down a twentieth about its middle.
+    const [front, behind] = ["Third", "Second"].map(toastOf);
+    await settledTop(front);
+    await settledTop(behind);
+    const frontHeight = front.offsetHeight;
+    expect(
+      front.getBoundingClientRect().top - behind.getBoundingClientRect().top,
+    ).toBeCloseTo((8 - frontHeight * 0.025) * 2, 0);
+
     await userEvent.hover(page.getByText("Third"));
 
     const cards = ["Third", "Second", "First"].map(toastOf);
@@ -219,7 +230,7 @@ describe("a stack", () => {
     for (const [index, rect] of rects.entries()) {
       const below = rects[index - 1];
       if (below) {
-        expect(below.top - rect.bottom).toBeCloseTo(14 * 2, 0);
+        expect(below.top - rect.bottom).toBeCloseTo(8 * 2, 0);
       }
     }
   });

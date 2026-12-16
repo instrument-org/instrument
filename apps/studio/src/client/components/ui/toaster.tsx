@@ -51,7 +51,7 @@ const SWIPE_SPEED = 0.11;
 const SWIPE_AXIS_LOCK = 6;
 
 /** The space between the cards of a stack opened by the pointer, and how much of each card behind the front one peeks out above it while it is shut. */
-const STACK_GAP = 14;
+const STACK_GAP = 8;
 
 type SwipeDirection = "down" | "left";
 
@@ -287,6 +287,7 @@ export function Toaster({
   // React's style type has no custom properties.
   const sizes = {
     "--front-height": `${frontHeight}px`,
+    "--gap": `${STACK_GAP}px`,
     "--width": `${TOAST_WIDTH}px`,
   } as CSSProperties;
 

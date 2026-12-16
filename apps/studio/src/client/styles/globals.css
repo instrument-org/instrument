@@ -3006,9 +3006,25 @@ code[data-stream-frame=""] {
    main toaster stands its toasts in one place, the newest over the rest; a
    stack stands its cards from its foot. A swipe moves a toast by `--swipe-x`
    and `--swipe-y`, in layout px, and one swiped away carries on out of the
-   way it went as it fades. */
+   way it went as it fades. Toasts set in the system face rather than the
+   app's. */
+[data-toaster] {
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    "Noto Sans",
+    sans-serif;
+}
+
 [data-toast] {
   --y: translateY(0);
+  overflow-wrap: anywhere;
   transform: var(--y) translate(var(--swipe-x, 0px), var(--swipe-y, 0px));
   transition:
     transform 400ms,
@@ -3075,7 +3091,7 @@ code[data-stream-frame=""] {
      and peeks out above it, a little smaller the further back it is; open,
      each stands over the ones newer than it. */
   &[data-expanded="false"][data-front="false"] {
-    --y: translateY(calc(var(--index) * -14px))
+    --y: translateY(calc(var(--index) * var(--gap) * -1))
       scale(calc(1 - var(--index) * 0.05));
     height: var(--front-height);
   }

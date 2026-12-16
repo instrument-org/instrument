@@ -66,7 +66,7 @@ const listOf = (value: unknown): Fields[] =>
 // JSON quotes a string, so no value can pass for a separator or another line,
 // and an absent one is empty, which nothing present encodes to.
 const encode = (value: unknown) =>
-  value === undefined || value === null ? "" : (JSON.stringify(value) ?? "");
+  value === undefined || value === null ? "" : JSON.stringify(value);
 
 /** The text a feed's signature is over. */
 export function canonicalFeed(feed: UpdateFeed): string {

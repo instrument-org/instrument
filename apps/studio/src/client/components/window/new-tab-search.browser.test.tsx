@@ -36,7 +36,9 @@ async function newTabWith(words: string, { directory = false } = {}) {
   const box = page.getByRole("textbox");
   await expect.element(box).toBeInTheDocument();
   await userEvent.click(box);
-  await userEvent.keyboard(words);
+  if (words !== "") {
+    await userEvent.keyboard(words);
+  }
   await settled();
 }
 
@@ -232,6 +234,20 @@ it("searches on Return once Down reaches the search line, and Up goes back", asy
       "https://www.google.com/search?q=zendesk.com%2Fpricing",
     ]
   `);
+});
+
+// The editor takes a paste itself, so no beforeinput comes with it.
+it("shows a pasted path's row under an empty box", async () => {
+  await newTabWith("");
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", "~/Documents/competitor-prices.csv");
+  document
+    .querySelector('[role="textbox"]')
+    ?.dispatchEvent(
+      new ClipboardEvent("paste", { bubbles: true, clipboardData }),
+    );
+  await settled();
+  expect(underBox()[0]).toBe("sam/Documents/competitor-prices.csv↩ (lit)");
 });
 
 it("keeps a path's row first, and searches the path on the command key with Return", async () => {

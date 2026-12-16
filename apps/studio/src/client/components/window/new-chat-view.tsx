@@ -490,7 +490,8 @@ export function NewChatView({
   }
   // Whether the person has typed or changed the words since the box was put
   // here: words that came with a draft or a link are not a choice to make,
-  // so they show no list until then.
+  // so they show no list until then. The editor takes a paste, a drop and a
+  // cut itself, so those come with no beforeinput and are listened for too.
   const [isEditedHere, setEditedHere] = useState(false);
   const noteEdits = (composer: HTMLDivElement | null) => {
     if (composer === null) {
@@ -499,9 +500,14 @@ export function NewChatView({
     const edited = () => {
       setEditedHere(true);
     };
-    composer.addEventListener("beforeinput", edited);
+    const edits = ["beforeinput", "paste", "drop", "cut"];
+    for (const edit of edits) {
+      composer.addEventListener(edit, edited);
+    }
     return () => {
-      composer.removeEventListener("beforeinput", edited);
+      for (const edit of edits) {
+        composer.removeEventListener(edit, edited);
+      }
     };
   };
   // A slash or @ menu up in the box has the keys, and the list stays out of
@@ -1098,6 +1104,12 @@ export function NewChatView({
           onModelChange={shell.setDefaultModelURI}
           onModelChoiceChange={shell.setDefaultModelChoice}
           onWordsChange={takeWords}
+          // Dictated words are written in by the editor, with no beforeinput.
+          onDictatingChange={(dictating) => {
+            if (dictating) {
+              setEditedHere(true);
+            }
+          }}
           // Once, as a new tab or New is asked for over an empty new tab
           // (`glintingNewChatTabsAtom`): never as the tab is shown again or
           // its first words name a draft. Over the box alone, so a note

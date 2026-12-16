@@ -241,6 +241,18 @@ const config: Configuration = {
     // one, and the others are not executables Windows can check the
     // signature of, which every one in a Windows update must have.
     "!**/node_modules/velopack/lib/native/velopack_nodeffi_{linux,osx,win_arm64,win_x86}*",
+    // Only Windows loads Velopack's addon or koffi, which reads which app is in
+    // front (windows/windows-foreground.ts), so both stay out of the others.
+    // These sit here and not under `mac.files` or `linux.files`: electron-builder
+    // starts a platform's own list of nothing but exclusions from every file in
+    // apps/studio, which packs src/ and the source maps.
+    ...(process.platform === "win32"
+      ? []
+      : [
+          "!**/node_modules/velopack/lib/native/**",
+          "!**/node_modules/koffi/**",
+          "!**/node_modules/@koromix/**",
+        ]),
     // date-fns resolves its default locale by requiring `locale/en-US`, so
     // that one locale and the builders it shares under `locale/_lib` load
     // whether or not anything asks for a locale by name. Nothing here asks:
@@ -296,9 +308,6 @@ const config: Configuration = {
   ],
   generateUpdatesFilesForAllChannels: true,
   linux: {
-    // koffi reads which app is in front on Windows alone
-    // (windows/windows-foreground.ts), so its addon stays out of the others.
-    files: ["!**/node_modules/koffi/**", "!**/node_modules/@koromix/**"],
     artifactName: "${productName}-${os}-${version}-${arch}.${ext}",
     // The desktop entry's Categories, so menus list the app under each.
     category: "Office;Network;Utility;",
@@ -349,9 +358,6 @@ const config: Configuration = {
     ],
   },
   mac: {
-    // koffi reads which app is in front on Windows alone
-    // (windows/windows-foreground.ts), so its addon stays out of the others.
-    files: ["!**/node_modules/koffi/**", "!**/node_modules/@koromix/**"],
     category: "public.app-category.productivity",
     // Split deliberately. The app's own entitlements carry what the
     // provisioning profile grants; the helpers get the hardened-runtime keys

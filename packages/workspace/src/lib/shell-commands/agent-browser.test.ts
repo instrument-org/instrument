@@ -1305,6 +1305,19 @@ describe("agent-browser routing", () => {
     ).toBe(false);
   });
 
+  // The call ends with `Page after` already, so the CLI's own report would
+  // come twice.
+  it.each([
+    [["click", "@e3", "--observe"]],
+    [["--observe", "true", "click", "@e3"]],
+    [["click", "--observe=false", "@e3"]],
+  ])("drops --observe from %j", async (given) => {
+    const { args } = await spawnedWith(given);
+
+    expect(args.join(" ")).not.toMatch(/observe|true|false/);
+    expect(args.slice(-2)).toEqual(["click", "@e3"]);
+  });
+
   it("routes a bare command to the in-app browser via the instrument provider", async () => {
     const { args, env } = await spawnedWith(["open", "https://example.com"]);
 

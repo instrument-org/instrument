@@ -263,6 +263,13 @@ const STRIPPED_VALUE_FLAGS = new Set([
   "--screenshot-dir", // Made app-relative via AGENT_BROWSER_SCREENSHOT_DIR.
 ]);
 
+// Switches silently stripped, with a literal true or false after them: the
+// call already ends with what the page changed (`Page after`), so `--observe`
+// would report it twice, and in a page with a cross-site frame wait out its
+// network budget first
+// (docs/findings/agent-browser-observe-waits-on-cross-site-frames.md).
+const STRIPPED_SWITCH_FLAGS = new Set(["--observe"]);
+
 // Flags that short-circuit the CLI to print info and exit without needing a
 // browser target. Skip target creation and provider/--session injection so
 // the agent doesn't accidentally spawn a browser view just by running --help.
@@ -2291,8 +2298,19 @@ function stripHarnessControlledFlags(args: string[]): string[] {
       i++;
       continue;
     }
+    if (STRIPPED_SWITCH_FLAGS.has(arg)) {
+      const next = args[i + 1];
+      if (i + 1 < endOfOptions && (next === "true" || next === "false")) {
+        i++;
+      }
+      continue;
+    }
     const eqIdx = arg.indexOf("=");
-    if (eqIdx > 0 && STRIPPED_VALUE_FLAGS.has(arg.slice(0, eqIdx))) {
+    if (
+      eqIdx > 0 &&
+      (STRIPPED_VALUE_FLAGS.has(arg.slice(0, eqIdx)) ||
+        STRIPPED_SWITCH_FLAGS.has(arg.slice(0, eqIdx)))
+    ) {
       continue;
     }
     out.push(arg);

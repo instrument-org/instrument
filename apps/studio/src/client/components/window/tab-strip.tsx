@@ -464,15 +464,32 @@ export function TabStrip({
     };
   }, [scrolls]);
 
-  // The run of tabs there is room for, kept over the selection.
+  // The run of tabs there is room for, kept over the selection. It is the run
+  // the row has once a closing tab is gone, so a tab past the row's end comes
+  // in as the close starts rather than when the collapse ends.
   const selectedIndex = movableKeys.indexOf(selectedKey ?? "");
-  const liveCount = Math.max(0, visibleCount - collapsing.length);
-  const start = Math.max(
+  const liveCount = Math.min(movableTabs.length, visibleCount);
+  let start = Math.max(
     0,
     Math.min(selectedIndex - liveCount + 1, movableTabs.length - liveCount),
   );
-  const visibleTabs = movableTabs.slice(start, start + liveCount);
-  const visibleKeys = movableKeys.slice(start, start + liveCount);
+  let visibleTabs = movableTabs.slice(start, start + liveCount);
+  // While the pointer stays on the row after a close from under it, the tabs
+  // drawn then keep their places and the closed tab's room stays empty, rather
+  // than a tab past the row's end coming in and moving the others, unless the
+  // tab now up is not among them.
+  const keptTabs = keptWidths
+    ? movableTabs.filter((tab) => keptWidths.has(tab.key))
+    : [];
+  const firstKept = keptTabs[0];
+  if (
+    firstKept &&
+    (selectedIndex === -1 || keptWidths?.has(selectedKey ?? ""))
+  ) {
+    start = movableKeys.indexOf(firstKept.key);
+    visibleTabs = keptTabs;
+  }
+  const visibleKeys = visibleTabs.map((tab) => tab.key);
 
   // A closing tab collapses where it stood among the tabs in view, by its
   // place in the whole row, ahead of anything since closed beside it.

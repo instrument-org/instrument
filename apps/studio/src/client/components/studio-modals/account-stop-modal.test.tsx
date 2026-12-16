@@ -14,6 +14,11 @@ const { answers, query } = vi.hoisted(() => ({
   }),
 }));
 
+// The synced dismissals store, kept across renders the way it outlasts a launch.
+const { dismissed } = vi.hoisted(() => ({
+  dismissed: {} as Record<string, unknown>,
+}));
+
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
     auth: {
@@ -73,6 +78,26 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
+    workspace: {
+      dismissals: {
+        live: {
+          list: {
+            experimental_liveOptions: query("dismissals", () => ({
+              ...dismissed,
+            })),
+          },
+        },
+        set: {
+          mutationOptions: () => ({
+            mutationFn: async (input: {
+              dismissals: Record<string, unknown>;
+            }) => {
+              Object.assign(dismissed, input.dismissals);
+            },
+          }),
+        },
+      },
+    },
   },
 }));
 
@@ -103,6 +128,9 @@ async function dialogShows() {
 
 describe("AccountStopModal", () => {
   beforeEach(() => {
+    for (const key of Object.keys(dismissed)) {
+      delete dismissed[key];
+    }
     answers.chatgptSignedIn = false;
   });
 

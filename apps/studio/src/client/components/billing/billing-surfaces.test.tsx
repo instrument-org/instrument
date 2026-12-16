@@ -3,7 +3,7 @@ import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { renderWithProviders } from "@/tests/render";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { type SessionMessage } from "@instrument-org/workspace/client";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountSection } from "../settings/account-section";
@@ -111,6 +111,11 @@ vi.mock("@/client/lib/toast", async (importOriginal) => ({
   toast: { error: toastError },
 }));
 
+// The synced dismissals store, kept across renders the way it outlasts a launch.
+const { dismissed } = vi.hoisted(() => ({
+  dismissed: {} as Record<string, unknown>,
+}));
+
 vi.mock("@/client/rpc/client", () => ({
   rpcClient: {
     apps: {
@@ -172,6 +177,24 @@ vi.mock("@/client/rpc/client", () => ({
     },
     workspace: {
       decision: { available: { queryKey: () => ["decision-available"] } },
+      dismissals: {
+        live: {
+          list: {
+            experimental_liveOptions: query("dismissals", () => ({
+              ...dismissed,
+            })),
+          },
+        },
+        set: {
+          mutationOptions: () => ({
+            mutationFn: async (input: {
+              dismissals: Record<string, unknown>;
+            }) => {
+              Object.assign(dismissed, input.dismissals);
+            },
+          }),
+        },
+      },
     },
     utils: {
       events: {
@@ -405,6 +428,9 @@ const onTrial = (percentUsed = 0): Status => ({
 });
 
 beforeEach(() => {
+  for (const key of Object.keys(dismissed)) {
+    delete dismissed[key];
+  }
   openLink.mockClear();
   openWebsite.mockClear();
   toastError.mockClear();
@@ -1026,6 +1052,10 @@ describe("the chat's billing notice", () => {
     );
     await screen.findByText("Make images with a free Instrument account.");
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    // The dismissal is written before the next chat opens.
+    await waitFor(() => {
+      expect(Object.keys(dismissed)).toHaveLength(1);
+    });
     first.unmount();
 
     renderWithProviders(

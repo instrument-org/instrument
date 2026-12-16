@@ -1,4 +1,5 @@
 import { DeveloperCause } from "@/client/components/developer-cause";
+import { useMoveDismissalsFromThisComputer } from "@/client/lib/dismissals-from-this-computer";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -153,6 +154,7 @@ export function WindowShell({
   );
   useDraftNameUpkeep();
   useStarterNoteUpkeep();
+  useMoveDismissalsFromThisComputer();
   useCloseStrandedHostedPages();
   // The window shows one group at a time, in one tab: tabs restored from
   // the strip a build before this one kept fold into the one up.

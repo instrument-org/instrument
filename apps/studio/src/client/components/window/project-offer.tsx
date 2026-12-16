@@ -1,4 +1,5 @@
-import { keptAtom } from "@/client/lib/kept-state";
+import { dismissalKey } from "@/client/lib/dismissal-keys";
+import { useDismissals } from "@/client/lib/dismissals";
 import { BAR_MOTION } from "@/client/lib/motion";
 import { toast } from "@/client/lib/toast";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
@@ -6,7 +7,6 @@ import { rpcClient } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useQuery } from "@tanstack/react-query";
-import { useAtom } from "jotai";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
 
@@ -19,17 +19,6 @@ import { projectTint } from "./project-tint";
 import { projectReadAs } from "./project-wells";
 import { useSetChatProject } from "./use-set-chat-project";
 import { useWindowTabs } from "./window-tabs";
-
-/**
- * The offers a person turned down on this computer, by chat: the project
- * each was offered, so that offer stays down and another project's is still
- * made.
- */
-const declinedOffersAtom = keptAtom<Record<string, string>>(
-  "view",
-  "project-offers-declined.v1",
-  {},
-);
 
 const NO_PROJECTS: readonly Project[] = [];
 
@@ -85,22 +74,23 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
   const chat = (useQuery(chatListOptions()).data ?? []).find(
     (each) => each.id === chatId,
   );
-  const [declined, setDeclined] = useAtom(declinedOffersAtom);
+  const { dismiss, dismissals } = useDismissals();
+  const declinedKey = dismissalKey.projectOffer(chatId);
   const setChatProject = useSetChatProject();
   const isReduced = useReducedMotion() === true;
   const project =
-    chat === undefined
+    chat === undefined || dismissals === undefined
       ? undefined
       : offeredProject({
           chatProject: chat.project,
-          declined: declined[chatId],
+          declined: dismissals[declinedKey]?.about,
           groupProject:
             group === undefined ? undefined : groupOwn[group]?.project,
           projects,
         });
   const decline = () => {
     if (project !== undefined) {
-      setDeclined((was) => ({ ...was, [chatId]: project.id }));
+      dismiss(declinedKey, project.id);
     }
   };
   // A message sent while the offer is up answers it with no: the offer
@@ -120,9 +110,9 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
       return;
     }
     if (sentAt !== shown.current.sentAt) {
-      setDeclined((was) => ({ ...was, [chatId]: offered }));
+      dismiss(declinedKey, offered);
     }
-  }, [chatId, offered, sentAt, setDeclined]);
+  }, [declinedKey, dismiss, offered, sentAt]);
   const verb = chat?.project === undefined ? "Add" : "Move";
   const accept = () => {
     if (project === undefined || chat === undefined) {
@@ -135,7 +125,7 @@ export function ProjectOffer({ chatId }: { chatId: ChatId }) {
       action: {
         label: UNDO_LABEL,
         onClick: () => {
-          setDeclined((then) => ({ ...then, [chatId]: offeredId }));
+          dismiss(declinedKey, offeredId);
           setChatProject(chatId, was);
         },
       },

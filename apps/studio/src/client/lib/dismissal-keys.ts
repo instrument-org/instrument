@@ -1,0 +1,18 @@
+/**
+ * Every kind of dismissal, by the key its feature writes. A new thing that
+ * shows until the person deals with it adds its kind here.
+ */
+export const dismissalKey = {
+  /** An account stop announced, by `AccountStop.key`: announced once. */
+  accountStop: (stop: string) => `account-stop/${stop}`,
+  /** A note about something Instrument offers, by `noteDismissalKey`: hidden for a week. */
+  billingNote: (note: string) => `billing-note/${note}`,
+  /** A newer-model offer set aside, by `offerKeyOf`. */
+  modelOffer: (offer: string) => `model-offer/${offer}`,
+  /** A project offer turned down in a chat, with the project as `about`, so another project's is still made. */
+  projectOffer: (chat: string) => `project-offer/${chat}`,
+  /** The starter note closed in a project's well, so a computer that lists Getting started later never shows it. */
+  starterNote: (project: string) => `starter-note/${project}`,
+  /** The 80% usage warning, with its period as `about`: hidden until the next period reaches 80% again. */
+  usageWarning: "usage-warning",
+} as const;

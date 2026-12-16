@@ -878,19 +878,3 @@ export function isNoteDismissed({
     now - dismissedAt < NOTE_DISMISSED_FOR_MS
   );
 }
-
-/**
- * The dismissals kept for a workspace with `key` set to `now`, dropping the
- * ones whose week is out, so the record never grows past the notes there are.
- */
-export function withNoteDismissed(
-  dismissals: Record<string, number>,
-  key: string,
-  now: number,
-) {
-  return Object.fromEntries(
-    [...Object.entries(dismissals), [key, now] as const].filter(
-      ([, at]) => now - at < NOTE_DISMISSED_FOR_MS,
-    ),
-  );
-}

@@ -2,7 +2,8 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
 import { skillPickRank } from "@/client/lib/skill-source";
 import { lookAtAtom, lookTargetOf } from "@/client/components/window/look-at";
-import { dismissedModelOffersAtom } from "@/client/atoms/dismissed-model-offers";
+import { dismissalKey } from "@/client/lib/dismissal-keys";
+import { useDismissals } from "@/client/lib/dismissals";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { openLogin } from "@/client/atoms/login-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
@@ -63,6 +64,7 @@ import {
 } from "@/client/lib/app-commands";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import {
+  dismissedOffersIn,
   type ModelAction,
   noticeFor,
   reachModel,
@@ -110,7 +112,7 @@ import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 import { ImageIcon } from "@phosphor-icons/react/Image";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { useQuery } from "@tanstack/react-query";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { AnimatePresence, motion } from "motion/react";
 import { BLOCK_CLOSE, BLOCK_OPEN } from "@/client/lib/motion";
 import {
@@ -668,9 +670,7 @@ export const PromptInput = ({
     }
     onModelChange(uri);
   };
-  const [dismissedOffers, setDismissedOffers] = useAtom(
-    dismissedModelOffersAtom,
-  );
+  const { dismiss, dismissals } = useDismissals();
   // Read on every render rather than at pick time: a selection made before a
   // policy change, a withdrawn model or a newer release can change underneath
   // the user without anything here being touched.
@@ -679,7 +679,7 @@ export const PromptInput = ({
   const modelStatus = readModelStatus({
     connections: modelsData?.connections,
     disabled,
-    dismissedOffers: new Set(dismissedOffers),
+    dismissedOffers: dismissedOffersIn(dismissals),
     errors: modelsErrors,
     isError: modelsIsError,
     isLoading: modelsIsLoading,
@@ -747,7 +747,7 @@ export const PromptInput = ({
   const dismissOffer =
     modelStatus.kind === "newer"
       ? () => {
-          setDismissedOffers((current) => [...current, modelStatus.offerKey]);
+          dismiss(dismissalKey.modelOffer(modelStatus.offerKey));
         }
       : undefined;
   const noticeRow = modelNotice && (

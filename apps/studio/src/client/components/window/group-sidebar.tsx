@@ -22,6 +22,8 @@ import { Input } from "@/client/components/ui/input";
 import { plainGroupName } from "@instrument-org/shared";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { getInitials } from "@/client/lib/get-initials";
+import { dismissalKey } from "@/client/lib/dismissal-keys";
+import { useDismissals } from "@/client/lib/dismissals";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { SCREENS } from "@/shared/instrument-screens";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
@@ -229,6 +231,7 @@ export function GroupSidebar({
   const listGroup = useSetAtom(windowTabGroupsAtom);
   const deleteProject = useDeleteProject();
   const [starterNote, setStarterNote] = useAtom(starterNoteAtom);
+  const { dismiss, dismissals } = useDismissals();
   // The group up as the person folded its well, which folds with the rest;
   // a group that comes up in a folded well later stays out of it.
   const [foldedAway, setFoldedAway] = useState<string>();
@@ -653,16 +656,20 @@ export function GroupSidebar({
             />
           </div>
           <AnimatePresence initial={false}>
-            {starterNote === id && !well.folded && (
-              <StarterNoteCard
-                onClose={() => {
-                  setStarterNote("");
-                }}
-                onDelete={() => {
-                  deleteProject(well.project);
-                }}
-              />
-            )}
+            {starterNote === id &&
+              !well.folded &&
+              dismissals !== undefined &&
+              dismissals[dismissalKey.starterNote(id)] === undefined && (
+                <StarterNoteCard
+                  onClose={() => {
+                    setStarterNote("");
+                    dismiss(dismissalKey.starterNote(id));
+                  }}
+                  onDelete={() => {
+                    deleteProject(well.project);
+                  }}
+                />
+              )}
           </AnimatePresence>
           <AnimatePresence initial={false}>
             {well.shown.map((entry) =>

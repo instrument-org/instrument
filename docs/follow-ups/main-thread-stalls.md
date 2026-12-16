@@ -103,9 +103,9 @@ The Windows test host's main log since November 20, six launches on 3.0.x: 37 st
 - **Settings writes.** 5 stalls in electron-store's synchronous write and `closeSync`, up to 2.6 s, all within about two minutes after the December 1 update. Measured outside that window, the same write takes 0.3 to 4 ms. Not changed: likely the disk was busy with the same post-update scans.
 - **Launch after an update with no stack** (13), one activity insert (1), one filter-engine load already fixed in 3.0.8 (1), and one 130 s stall that was the computer asleep.
 
-## Known and not fixed
+## The foreground check as a chat finishes, on Windows
 
-- **The foreground check as a chat finishes, on Windows.** `windowsForegroundProcessId` in `apps/studio/src/electron-main/windows/app-in-front.ts` starts PowerShell from the main thread each time a chat settles or a task's card needs a notification while an app window looks focused. A problem report from a team Windows machine on 3.0.8 had main stall 1,035 ms with the stack `windowsForegroundProcessId < isAppInFront < showNotification`, right after an update, so a scan of the newly installed binaries is likely part of it. Starting the program from the worker `packages/workspace/src/lib/program-runner.ts` uses, as setup's runs do, takes the start off the main thread.
+`windowsForegroundProcessId` in `apps/studio/src/electron-main/windows/app-in-front.ts` starts PowerShell each time a chat settles or a task's card needs a notification while an app window looks focused. Started from the main thread, it stalled main 1,035 ms on 3.0.8 right after an update (a team Windows machine's report, whose sender lost typed characters in the feedback window), and 1,015 and 1,016 ms twice on 2026-12-15 on 3.1.x, each with the stack `windowsForegroundProcessId < isAppInFront < showNotification`. It now starts from the program runner's worker (`packages/workspace/src/lib/program-runner.ts`), as setup's runs do. A plain Node process on the same host, started over SSH, was held 16 to 29 ms by the same start either way, so the second-long hold is the app's own conditions and was not reproduced outside it. At the next check, no stall line carrying `isAppInFront` should appear on the Windows test host.
 
 ## Next check
 

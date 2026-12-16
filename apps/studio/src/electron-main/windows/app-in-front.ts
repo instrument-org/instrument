@@ -1,11 +1,8 @@
 import { logger } from "@/electron-main/lib/electron-logger";
+import { runProgram } from "@instrument-org/workspace/program-runner";
 import { BrowserWindow, powerMonitor } from "electron";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 
 import { windowsPowerShell } from "../lib/windows-system-program";
-
-const execFileAsync = promisify(execFile);
 
 const LOOKUP_TIMEOUT_MS = 5000;
 
@@ -73,24 +70,29 @@ export async function isAppInFront(): Promise<boolean> {
   });
 }
 
+// Started from the program runner's thread: starting PowerShell from main
+// held it about a second, which froze typing as each chat finished.
 async function windowsForegroundProcessId(): Promise<number | undefined> {
-  try {
-    const { stdout } = await execFileAsync(
-      windowsPowerShell(),
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        // Encoded, so the script's double quotes reach PowerShell intact.
-        "-EncodedCommand",
-        Buffer.from(FOREGROUND_PROCESS_SCRIPT, "utf16le").toString("base64"),
-      ],
-      { timeout: LOOKUP_TIMEOUT_MS, windowsHide: true },
+  const result = await runProgram({
+    args: [
+      "-NoProfile",
+      "-NonInteractive",
+      // Encoded, so the script's double quotes reach PowerShell intact.
+      "-EncodedCommand",
+      Buffer.from(FOREGROUND_PROCESS_SCRIPT, "utf16le").toString("base64"),
+    ],
+    env: process.env,
+    file: windowsPowerShell(),
+    timeoutMs: LOOKUP_TIMEOUT_MS,
+  });
+  if (result.exitCode !== 0) {
+    logger.warn(
+      "Could not ask Windows which app is in front",
+      result.shortMessage ?? result.all,
     );
-    const owner = Number.parseInt(stdout.trim(), 10);
-    // 0, no window in front at all (a locked screen), is not this app.
-    return Number.isInteger(owner) ? owner : undefined;
-  } catch (error) {
-    logger.warn("Could not ask Windows which app is in front", error);
     return undefined;
   }
+  const owner = Number.parseInt(result.stdout.trim(), 10);
+  // 0, no window in front at all (a locked screen), is not this app.
+  return Number.isInteger(owner) ? owner : undefined;
 }

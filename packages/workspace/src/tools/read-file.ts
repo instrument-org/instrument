@@ -372,6 +372,16 @@ async function handleMediaFile({
 /** The bytes at the head of a file that tell text from binary. */
 const BINARY_SNIFF_BYTES = 1024;
 
+/** Whether a MIME type names a kind of media `read_file` shows the model. */
+function isMediaType(mimeType: string) {
+  return (
+    isReadableImage(mimeType) ||
+    mimeType === "application/pdf" ||
+    mimeType.startsWith("audio/") ||
+    mimeType.startsWith("video/")
+  );
+}
+
 /** The UTF-16 a file's byte order mark names, if it names one. */
 function utf16Encoding(head: Buffer) {
   if (head[0] === 0xfe && head[1] === 0xff) {
@@ -469,9 +479,15 @@ async function readOpenedFile({
     });
   }
 
-  const mimeType = getMimeType(target);
+  const fileData = await whole();
+  const named = getMimeType(target);
+  // A name that says no kind of media, as with no extension, leaves the
+  // bytes to say whether they are an image.
+  const mimeType = isMediaType(named)
+    ? named
+    : (measureImage(fileData)?.mediaType ?? named);
   const media = {
-    fileData: await whole(),
+    fileData,
     fixedPath: displayPath,
     hostPath: () => files.hostPath(target),
     mimeType,

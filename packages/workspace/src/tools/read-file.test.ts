@@ -387,6 +387,23 @@ describe("ReadFile", () => {
   });
 
   describe("images", () => {
+    // A name with no extension, or one a download or a script got wrong,
+    // said nothing of an image whose bytes plainly are one.
+    it.each(["screenshot", "screenshot.dat"])(
+      "reads an image named %s by its bytes",
+      async (name) => {
+        const drawn = await drawPng("named-by-bytes.png", "32x24");
+        await fs.rename(
+          path.join(fixturesPath, drawn),
+          path.join(fixturesPath, name),
+        );
+        expect(await readImage({ filePath: `./${name}` })).toMatchObject({
+          mimeType: "image/png",
+          width: 32,
+        });
+      },
+    );
+
     it.each([
       {
         expected: { height: 240, viewHeight: 240, viewWidth: 320, width: 320 },

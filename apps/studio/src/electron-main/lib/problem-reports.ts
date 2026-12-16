@@ -1089,8 +1089,8 @@ export function redactedAction(action: Action): Action {
  * becomes its kind, the name a project had before a rename is dropped, the
  * folder a workspace moved to becomes `a folder`, and the project a folder
  * was added to or removed from `a project`.
- * An extension, what browsing data was cleared and a model are no one's own
- * words and stay.
+ * An extension, what browsing data was cleared, how many bookmarks and a
+ * model are no one's own words and stay.
  */
 function redactedChange(action: Extract<Action, { kind: "change" }>): Action {
   switch (action.thing) {
@@ -1121,7 +1121,11 @@ function redactedChange(action: Extract<Action, { kind: "change" }>): Action {
           : { to: isFolder ? "a project" : "a folder" }),
       };
     }
-    default: {
+    // Listed, with no default, so a new thing does not compile until it is
+    // said here whether its name is the person's.
+    case "bookmarks":
+    case "browsing data":
+    case "extension": {
       return action;
     }
   }

@@ -26,6 +26,11 @@ export function statReached(file: ReachedPath) {
   return fs.stat(file);
 }
 
+/** Opens `file` for reading, refusing a link at its name. */
+export function openReachedFile(file: ReachedPath): Promise<fs.FileHandle> {
+  return fs.open(file, constants.O_RDONLY | noFollowFlag());
+}
+
 /**
  * Copies `from`, a file of the app's own, over `to`, as a clone where the
  * disk makes one.

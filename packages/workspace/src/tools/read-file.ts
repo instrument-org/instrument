@@ -31,10 +31,17 @@ import {
   MAX_DECODED_PIXELS,
   measureImage,
 } from "../lib/render-image";
-import { truncateWithoutSplitting } from "../lib/sanitize-model-text";
 import { FFPROBE_COMMAND } from "../lib/shell-commands/ffprobe";
 import { systemNote } from "../model-text/notes/system-note";
-import { isMissing, sessionToolFs } from "../lib/tool-fs";
+import { SANDBOX_MAX_BYTES } from "../lib/shell-fs";
+import { bytesSource, fileSource, readTextPage } from "../lib/text-page";
+import {
+  type FileHandle,
+  isMissing,
+  isTooLarge,
+  sessionToolFs,
+  type ToolFs,
+} from "../lib/tool-fs";
 import { defineCapability } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
 
@@ -43,6 +50,8 @@ const DIRECTORY_LISTING_LIMIT = 200;
 const MAX_LINE_LENGTH = 2000;
 // Roughly 11,600 tokens of source, or 17,700 of JSON or YAML.
 const MAX_BYTES = 50 * 1024;
+/** The largest file read whole; a larger one is read a chunk at a time. */
+const WHOLE_READ_BYTES = 1024 * 1024;
 
 const INPUT_PARAMS = {
   filePath: "filePath",
@@ -360,6 +369,113 @@ async function handleMediaFile({
   });
 }
 
+/** The bytes at the head of a file that tell text from binary. */
+const BINARY_SNIFF_BYTES = 1024;
+
+/**
+ * What a read of a file shows: its text, a page at a time, or the media or
+ * refusal its bytes call for.
+ */
+async function readOpenedFile({
+  displayPath,
+  files,
+  input,
+  model,
+  modifiedAt,
+  opened,
+  signal,
+  target,
+}: {
+  displayPath: string;
+  files: ToolFs;
+  input: { limit?: number; offset?: number; region?: RegionInput };
+  model: AIGatewayModel.Type;
+  modifiedAt: number;
+  /**
+   * The whole file, when it was small enough to read whole, or else the
+   * file open for reading.
+   */
+  opened: { bytes: Buffer } | { handle: FileHandle };
+  signal: AbortSignal;
+  target: string;
+}) {
+  const { region } = input;
+  // A rectangle has nothing to crop in any other kind of file, and a model
+  // that sends one there is nearly always filling the parameter in rather
+  // than aiming it, so the file is read as usual and the result says so.
+  const regionIgnored =
+    region && aimsSomewhere(region) && !isReadableImage(getMimeType(target))
+      ? ("not-an-image" as const)
+      : undefined;
+
+  const source =
+    "bytes" in opened
+      ? bytesSource(opened.bytes)
+      : await fileSource(opened.handle);
+  const head = await source.read(0, BINARY_SNIFF_BYTES);
+  // isBinaryFile looks at no more than the first 512 bytes.
+  if (!(await isBinaryFile(Buffer.from(head)))) {
+    let limit = input.limit ?? DEFAULT_READ_LIMIT;
+    if (limit <= 0) {
+      limit = DEFAULT_READ_LIMIT;
+    }
+    const page = await readTextPage(source, {
+      limit,
+      maxBytes: MAX_BYTES,
+      maxLineLength: MAX_LINE_LENGTH,
+      offset: Math.max(1, input.offset ?? 1),
+      signal,
+    });
+    return ok({
+      content: page.lines.join("\n"),
+      displayedLines: page.lines.length,
+      filePath: displayPath,
+      hasMoreLines: page.hasMoreLines,
+      modifiedAt,
+      offset: page.offset,
+      ...(regionIgnored && { regionIgnored }),
+      state: "exists" as const,
+      totalLines: page.totalLines,
+      truncatedByBytes: page.truncatedByBytes,
+    });
+  }
+
+  const mimeType = getMimeType(target);
+  const media = {
+    fileData: "bytes" in opened ? opened.bytes : await opened.handle.readFile(),
+    fixedPath: displayPath,
+    hostPath: () => files.hostPath(target),
+    mimeType,
+    model,
+    modifiedAt,
+    signal,
+  };
+
+  if (isReadableImage(mimeType)) {
+    return handleMediaFile({ ...media, region, state: "image" });
+  }
+
+  if (mimeType === "application/pdf") {
+    return handleMediaFile({ ...media, state: "pdf" });
+  }
+
+  if (mimeType.startsWith("audio/")) {
+    return handleMediaFile({ ...media, state: "audio" });
+  }
+
+  if (mimeType.startsWith("video/")) {
+    return handleMediaFile({ ...media, state: "video" });
+  }
+
+  return ok({
+    filePath: displayPath,
+    mimeType,
+    modifiedAt,
+    reason: "binary-file" as const,
+    state: "unsupported-format" as const,
+  });
+}
+
 const readFileCapability = defineCapability({
   input: z.object({
     [INPUT_PARAMS.filePath]: z.string().meta({
@@ -400,8 +516,12 @@ const readFileCapability = defineCapability({
     - Seeing an image is not the same as reading it: small text, closely spaced lines, and dense chart or table values are unreliable at whole-image scale, and a confident first impression of one is often simply wrong. So when an answer turns on a detail that small -- a chart label, a value in a dense table, which of two lines sits higher, text in a screenshot -- read the image again with ${INPUT_PARAMS.region} set to the corners of the area in question. It comes back cropped from the full-resolution file and magnified, so what was a few pixels becomes legible. Coordinates are pixels in the space the image was shown to you at, which is the first size the read states and is smaller than the file's own dimensions whenever the file is large. Never the file's dimensions, and never pixels in a magnified crop you got back. To narrow further, give a smaller rectangle in those same shown-at coordinates; each response repeats the rectangle it used, so subdivide that. Trust what you read magnified over your first impression of the whole image.
   `,
       execute: async ({ input, partId, model, sessionId, signal, chatId }) => {
-        const region = input.region;
-        const files = await sessionToolFs({ chatId, partId, sessionId });
+        const files = await sessionToolFs({
+          chatId,
+          maxFileReadSize: WHOLE_READ_BYTES,
+          partId,
+          sessionId,
+        });
         const typed = files.resolve(input.filePath);
         if (typed.isErr()) {
           return err(typed.error);
@@ -429,136 +549,61 @@ const readFileCapability = defineCapability({
           }
         }
 
-        let fileData: Buffer;
+        // A file past what is read whole is opened, once the rules have
+        // allowed the read, and its text read a chunk at a time: read_file
+        // runs on the main process, where a large file read, decoded and
+        // split whole holds the window.
+        let opened: { bytes: Buffer } | { handle: FileHandle };
         try {
           const bytes = await files.fs.readFileBuffer(target);
-          fileData = Buffer.from(
-            bytes.buffer,
-            bytes.byteOffset,
-            bytes.byteLength,
-          );
+          opened = {
+            bytes: Buffer.from(
+              bytes.buffer,
+              bytes.byteOffset,
+              bytes.byteLength,
+            ),
+          };
         } catch (error) {
-          if (!isMissing(error)) {
+          if (isMissing(error)) {
+            return ok({
+              filePath: displayPath,
+              state: "does-not-exist" as const,
+              suggestions: await files.similar(target),
+            });
+          }
+          if (!isTooLarge(error)) {
             return files.failure(error, target);
           }
-          return ok({
-            filePath: displayPath,
-            state: "does-not-exist" as const,
-            suggestions: await files.similar(target),
-          });
-        }
-        const modifiedAt = (
-          stats ?? (await files.fs.stat(target))
-        ).mtime.getTime();
-
-        // A rectangle has nothing to crop in any other kind of file, and a model
-        // that sends one there is nearly always filling the parameter in rather
-        // than aiming it, so the file is read as usual and the result says so.
-        const regionIgnored =
-          region &&
-          aimsSomewhere(region) &&
-          !isReadableImage(getMimeType(target))
-            ? ("not-an-image" as const)
-            : undefined;
-
-        const isBinary = await isBinaryFile(fileData);
-        if (!isBinary) {
-          const content = fileData.toString("utf8");
-
-          const normalized = content.replaceAll("\r\n", "\n");
-          const lines = normalized.split("\n");
-
-          let limit = input.limit ?? DEFAULT_READ_LIMIT;
-          if (limit <= 0) {
-            limit = DEFAULT_READ_LIMIT;
+          const handle = await files.open(target);
+          if (handle.isErr()) {
+            return err(handle.error);
           }
-
-          const offset = Math.max(1, input.offset ?? 1);
-          const clampedOffset = Math.min(offset, Math.max(1, lines.length));
-
-          let selectedLines = lines.slice(
-            clampedOffset - 1,
-            clampedOffset - 1 + limit,
-          );
-          let hasMoreLines =
-            lines.length > clampedOffset - 1 + selectedLines.length;
-          let truncatedByBytes = false;
-
-          const processedLines = selectedLines.map((line) =>
-            line.length > MAX_LINE_LENGTH
-              ? truncateWithoutSplitting(line, MAX_LINE_LENGTH) + "..."
-              : line,
-          );
-
-          let rawContent = processedLines.join("\n");
-
-          if (Buffer.byteLength(rawContent, "utf8") > MAX_BYTES) {
-            // The lines that fit, each measured once with the newline before
-            // it.
-            let bytes = 0;
-            let fits = 0;
-            for (const line of processedLines) {
-              bytes += Buffer.byteLength(line, "utf8") + (fits > 0 ? 1 : 0);
-              if (bytes > MAX_BYTES) {
-                break;
-              }
-              fits++;
-            }
-            const trimmed = processedLines.slice(0, fits);
-            selectedLines = trimmed;
-            rawContent = trimmed.join("\n");
-            hasMoreLines = true;
-            truncatedByBytes = true;
+          if ((await handle.value.stat()).size > SANDBOX_MAX_BYTES) {
+            // The limit of every other read, which the error names.
+            await handle.value.close();
+            return files.failure(error, target);
           }
+          opened = { handle: handle.value };
+        }
 
-          return ok({
-            content: rawContent,
-            displayedLines: selectedLines.length,
-            filePath: displayPath,
-            hasMoreLines,
-            modifiedAt,
-            offset: clampedOffset,
-            ...(regionIgnored && { regionIgnored }),
-            state: "exists" as const,
-            totalLines: lines.length,
-            truncatedByBytes,
+        try {
+          return await readOpenedFile({
+            displayPath,
+            files,
+            input,
+            model,
+            modifiedAt: (
+              stats ?? (await files.fs.stat(target))
+            ).mtime.getTime(),
+            opened,
+            signal,
+            target,
           });
+        } finally {
+          if ("handle" in opened) {
+            await opened.handle.close();
+          }
         }
-
-        const mimeType = getMimeType(target);
-        const media = {
-          fileData,
-          fixedPath: displayPath,
-          hostPath: () => files.hostPath(target),
-          mimeType,
-          model,
-          modifiedAt,
-          signal,
-        };
-
-        if (isReadableImage(mimeType)) {
-          return handleMediaFile({ ...media, region, state: "image" });
-        }
-
-        if (mimeType === "application/pdf") {
-          return handleMediaFile({ ...media, state: "pdf" });
-        }
-
-        if (mimeType.startsWith("audio/")) {
-          return handleMediaFile({ ...media, state: "audio" });
-        }
-
-        if (mimeType.startsWith("video/")) {
-          return handleMediaFile({ ...media, state: "video" });
-        }
-
-        return ok({
-          filePath: displayPath,
-          mimeType,
-          modifiedAt,
-          reason: "binary-file" as const,
-          state: "unsupported-format" as const,
-        });
       },
       readOnly: true,
       timeoutMs: () => ms("15 seconds"),

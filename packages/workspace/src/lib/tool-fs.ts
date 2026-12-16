@@ -1,5 +1,6 @@
 import { type IFileSystem } from "just-bash";
 import { type Err, ok, type Result } from "neverthrow";
+import { type FileHandle } from "node:fs/promises";
 import path from "node:path";
 
 import { type ChatId } from "../schemas/chat-id";
@@ -10,6 +11,7 @@ import { type StoreId } from "../schemas/store-id";
 import { type ExecuteError, executeError } from "./execute-error";
 import { formatBytes } from "./format-bytes";
 import { normalizePath } from "./normalize-path";
+import { openReachedFile } from "./reached-fs";
 import { relativeWithin } from "./path-containment";
 import {
   awaitOurBlocks,
@@ -21,9 +23,12 @@ import { sessionLayout } from "./session-layout";
 import { SANDBOX_MAX_BYTES, shellFs } from "./shell-fs";
 import {
   hostPathOf,
+  reachedPath,
   shellPath,
   type WorkspaceFsLayout,
 } from "./workspace-fs-layout";
+
+export { type FileHandle };
 
 const NARROW_NO_BREAK_SPACE = "\u202F";
 
@@ -67,6 +72,12 @@ export interface ToolFs {
    */
   hostPath: (resolved: string) => Promise<string>;
   /**
+   * A file too large for `fs` to read whole (`isTooLarge`), open for
+   * reading in parts where it really is, once the rules allow it there too;
+   * or the tool's error.
+   */
+  open: (resolved: string) => Promise<Result<FileHandle, ExecuteError>>;
+  /**
    * The notes the writes so far earned, one for each file they changed that
    * the chat had not written before (`keepOriginal`).
    */
@@ -85,15 +96,18 @@ export interface ToolFs {
 /** The {@link ToolFs} of a session, held to its chat's rules as they stand. */
 export async function sessionToolFs(options: {
   chatId: ChatId;
+  /** The largest file `fs` reads whole (`shellFs`). */
+  maxFileReadSize?: number;
   partId?: StoreId.Part;
   sessionId?: StoreId.Session;
 }): Promise<ToolFs> {
-  const { chatId, sessionId } = options;
+  const { chatId, maxFileReadSize, sessionId } = options;
   return toolFs(await sessionLayout(options), {
     // A session's writes keep what they replace for its turn's Undo.
     ...(sessionId && {
       keep: (before) => keepOriginal({ ...before, chatId, sessionId }),
     }),
+    ...(maxFileReadSize !== undefined && { maxFileReadSize }),
     projectFolders: await projectPrimaryFolders(),
   });
 }
@@ -102,9 +116,12 @@ export async function toolFs(
   layout: WorkspaceFsLayout,
   {
     keep,
+    maxFileReadSize,
     projectFolders,
   }: {
     keep?: KeepOriginal;
+    /** The largest file `fs` reads whole (`shellFs`). */
+    maxFileReadSize?: number;
     /** Each project's own folder on this computer, by its id (`buildBashFs`). */
     projectFolders?: ReadonlyMap<string, string>;
   } = {},
@@ -120,6 +137,7 @@ export async function toolFs(
         return answer;
       },
     }),
+    ...(maxFileReadSize !== undefined && { maxFileReadSize }),
     ...(projectFolders && { projectFolders }),
   });
   const cwd = layout.chat.shellRoot;
@@ -154,6 +172,17 @@ export async function toolFs(
     },
     fs,
     hostPath: async (resolved) => hostPathOf(await fs.realpath(resolved)),
+    open: async (resolved) => {
+      const reached = reachedPath(layout, resolved, "read");
+      if ("refusal" in reached) {
+        return executeError(reached.refusal);
+      }
+      try {
+        return ok(await openReachedFile(reached.hostPath));
+      } catch (error) {
+        return executeError(errnoMessage(error, shown(resolved)));
+      }
+    },
     inWorkFolder,
     list: async (resolved, limit) => {
       // The folder named, whose refusal says what to ask for where the rules
@@ -258,6 +287,14 @@ async function protectionNote(
 /** Whether an operation failed because nothing is at the path. */
 export function isMissing(error: unknown): boolean {
   return errnoOf(error) === "ENOENT";
+}
+
+/**
+ * Whether a read failed because the file is larger than the filesystem reads
+ * whole, which it says only once the rules have allowed the read.
+ */
+export function isTooLarge(error: unknown): boolean {
+  return errnoOf(error) === "EFBIG";
 }
 
 /**

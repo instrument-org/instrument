@@ -36,9 +36,15 @@ export async function shellFs(
   layout: WorkspaceFsLayout,
   {
     keep,
+    maxFileReadSize = SANDBOX_MAX_BYTES,
     projectFolders,
   }: {
     keep?: KeepOriginal;
+    /**
+     * The largest file a read takes whole, past which it fails with `EFBIG`
+     * once the rules have allowed it.
+     */
+    maxFileReadSize?: number;
     /** Each project's own folder on this computer, by its id (`buildBashFs`). */
     projectFolders?: ReadonlyMap<string, string>;
   } = {},
@@ -67,7 +73,7 @@ export async function shellFs(
     homeWalkBudget,
     ...(keep && { keep }),
     listings,
-    maxFileReadSize: SANDBOX_MAX_BYTES,
+    maxFileReadSize,
     onRefusal: (refusal) => refusals.add(refusal),
     ...(projectFolders && { projectFolders }),
   });

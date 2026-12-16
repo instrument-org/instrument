@@ -11,6 +11,7 @@ import { FFMPEG_PATH } from "../lib/ffmpeg";
 import { type RegionInput } from "../lib/image-preview";
 import { measureImage } from "../lib/render-image";
 import { grantFolder } from "../lib/chat/grants";
+import { SANDBOX_MAX_BYTES } from "../lib/shell-fs";
 import { shellPath } from "../lib/workspace-fs-layout";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
@@ -241,6 +242,44 @@ describe("ReadFile", () => {
     } finally {
       byteLength.mockRestore();
     }
+  });
+
+  it("reads a page deep in a large file without decoding the rest", async () => {
+    // A large file read, decoded and split whole held the window, since
+    // read_file runs on the main process: 200 MB of log took a gigabyte.
+    const text = Array.from(
+      { length: 100_000 },
+      (_, i) => `line ${i + 1} ${"x".repeat(20)}`,
+    ).join("\n");
+    const filePath = await probe("large-probe.log", text);
+    const toString = vi.spyOn(Buffer.prototype, "toString");
+    try {
+      const value = await readText({ filePath, limit: 2, offset: 70_000 });
+      expect(value).toMatchObject({
+        content: `line 70000 ${"x".repeat(20)}\nline 70001 ${"x".repeat(20)}`,
+        offset: 70_000,
+        totalLines: 100_000,
+      });
+      const decoded = toString.mock.contexts.map((bytes) =>
+        Buffer.isBuffer(bytes) ? bytes.byteLength : 0,
+      );
+      expect(Math.max(...decoded)).toBeLessThan(text.length / 10);
+    } finally {
+      toString.mockRestore();
+    }
+  });
+
+  it("refuses a file past the shell's read limit, as cat does", async () => {
+    // Sparse, so the test writes almost nothing.
+    const filePath = await probe("over-limit.log", "start\n");
+    await fs.truncate(
+      path.join(fixturesPath, "over-limit.log"),
+      SANDBOX_MAX_BYTES + 1,
+    );
+    const result = await read({ filePath });
+    expect(result.isErr() && result.error.message).toContain(
+      "too large to read whole",
+    );
   });
 
   it("tells the model which media it can read", async () => {

@@ -64,3 +64,26 @@ it("shimmers the title of a chat at work on a row that is one line in a short wi
     document.documentElement.removeAttribute("data-short-window");
   }
 });
+
+it("sizes a row in the sidebar's column by its lines: two, and one in a short window", async () => {
+  await renderInBrowser(
+    <RowSourcesContext value={{ chats: [WORKING], drafts: [] }}>
+      {/* A column, as the sidebar's row is: there a least height sizes the half. */}
+      <div className="flex w-60 flex-col" data-group-list>
+        <GroupRowLines
+          chatTitles={new Map([[CHAT_ID, TITLE]])}
+          isOnScreen={false}
+          sides={[{ tabs: [TAB], up: TAB }]}
+        />
+      </div>
+    </RowSourcesContext>,
+  );
+  const half = document.querySelector<HTMLElement>("[data-row-half]");
+  expect(half?.offsetHeight).toBe(40);
+  document.documentElement.toggleAttribute("data-short-window", true);
+  try {
+    expect(half?.offsetHeight).toBe(24);
+  } finally {
+    document.documentElement.removeAttribute("data-short-window");
+  }
+});

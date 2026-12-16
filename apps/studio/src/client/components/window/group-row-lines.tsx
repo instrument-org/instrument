@@ -34,6 +34,7 @@ import { type RowLines, siteOf, tabsBesideLead } from "./row-lines";
 import {
   DRAFT_INK,
   isPageOfWell,
+  ROW_HEIGHT_GLIDE,
   TabMark,
   TONE_INK,
   useRowLines,
@@ -246,10 +247,17 @@ export function GroupRowLines({
   // A one-line row has no line to say its lead chat is at work, so there the
   // title shimmers. Under a name the mark says it.
   const isTitleAtWork = !nameField && !isNameShown && lines.tone === "work";
+  const hasSecondLine = Boolean(lines.line !== "" || otherMarks || nameField);
   return (
     <div
       className={cn(
         "flex h-10 min-w-0 flex-1 basis-0 flex-col justify-center",
+        // The sidebar's row is a column, where the half is as tall as its
+        // least height: the lines' own, which the glide moves.
+        hasSecondLine
+          ? "in-data-group-list:min-h-10"
+          : "in-data-group-list:min-h-5",
+        ROW_HEIGHT_GLIDE,
         // The field a group is named in keeps its own line.
         !nameField && ONE_LINE_ROW,
       )}
@@ -378,7 +386,7 @@ export function GroupRowLines({
         )}
         {end}
       </div>
-      {(lines.line !== "" || otherMarks || nameField) && (
+      {hasSecondLine && (
         <div
           className={cn(
             "flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5",

@@ -90,6 +90,14 @@ export const TONE_INK: Record<Exclude<LineTone, "work">, string> = {
   quiet: "text-muted-foreground",
 };
 
+/**
+ * A row's height glides between two lines and one as the window crosses the
+ * short mark, at the pace the side panel's rows move, so the rows under it
+ * slide to their places. What is on the lines changes at once.
+ */
+export const ROW_HEIGHT_GLIDE =
+  "motion-safe:in-data-group-list:transition-[height,min-height,padding] motion-safe:in-data-group-list:duration-160 motion-safe:in-data-group-list:ease-out";
+
 /** The ink of a title that is the words typed in a new tab (`RowLines.isDraft`). */
 export const DRAFT_INK = "text-foreground/70";
 
@@ -118,7 +126,12 @@ export function RowLinesView({
       data-row-half=""
     >
       {/* A blank second line leaves the title centered in the same height. */}
-      <div className="flex h-10 min-w-0 flex-1 flex-col justify-center short:in-data-group-list:h-auto short:in-data-group-list:min-h-6">
+      <div
+        className={cn(
+          "flex h-10 min-w-0 flex-1 flex-col justify-center short:in-data-group-list:h-6",
+          ROW_HEIGHT_GLIDE,
+        )}
+      >
         <div className="flex h-5 min-w-0 items-center gap-1.5">
           {mark && (
             <span className="flex shrink-0 text-foreground/65">{mark}</span>

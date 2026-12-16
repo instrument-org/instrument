@@ -100,7 +100,7 @@ import { useGroupPicture } from "./hover-pictures";
 import { groupTitleOf, rowSidesOf } from "./group-leads";
 import { stopHere } from "./row-shell";
 import { GroupRowLines, leadsWithName } from "./group-row-lines";
-import { RowLinesView } from "./row-half";
+import { ROW_HEIGHT_GLIDE, RowLinesView } from "./row-half";
 import { quiet } from "./row-lines";
 import { useTabNames } from "./tab-title";
 import {
@@ -1400,6 +1400,7 @@ export function GroupRow({
     <div
       className={cn(
         "group/row relative flex shrink-0 flex-col rounded-lg px-2.5 py-1.5 short:py-1",
+        ROW_HEIGHT_GLIDE,
         // The keys stand in for the controls at the first line's end.
         chord !== undefined && "[&_[data-row-end]]:hidden",
         isDropInto

@@ -56,11 +56,13 @@ import {
   WINDOW_KEPT_FILE,
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
+import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import { BrowserWindow, ipcMain } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
+import { recordPersonAction } from "../../lib/actions";
 import { logger } from "../../lib/electron-logger";
 import { type ClosedEntry, closedListOf } from "./closed-list";
 import { movedTabKeys, newTabIdsIn, visitOwnersIn } from "./tab-ids-migration";
@@ -1338,6 +1340,19 @@ export function serveKeptState() {
         // name (`changeProjectWells`).
         logger.warn(`Not keeping a window's own write of ${key}`);
         return;
+      }
+      if (file === "view" && key === APP_ZOOM_KEY) {
+        // The one setting a window writes here, with no route for the action
+        // log to read it from (`person-actions.ts`).
+        const zoom =
+          typeof value === "number" && Number.isFinite(value)
+            ? clampZoom(value)
+            : 1;
+        recordPersonAction({
+          kind: "setting",
+          name: "Zoom",
+          value: `${Math.round(zoom * 100).toString()}%`,
+        });
       }
       getStore().set(file, key, value);
       tellWindowsKept(file, key, value, event.sender);

@@ -70,7 +70,7 @@ export default async (app, args = {}) => {
     await app.waitFor(
       step === null
         ? 'document.querySelector("[data-testid=setup]") === null'
-        : '!document.querySelector("[data-page-motion]") && document.querySelector("[data-setup-footer]") !== null',
+        : '!document.querySelector("[data-page-motion]")',
     );
     steps.push({ step, blocked: await blockedByWindowDrag(app) });
     if (step === null) {

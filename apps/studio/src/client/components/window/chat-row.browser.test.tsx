@@ -585,11 +585,11 @@ describe("ChatRow", () => {
   it.each<[string, Partial<Chat>, string | undefined, string | undefined]>([
     ["quiet", {}, undefined, undefined],
     ["unseen", { unread: true }, "unread", "unread"],
-    ["working", { status: "working", working: true }, undefined, "working"],
+    ["working", { status: "working", working: true }, undefined, undefined],
     ["asking", { status: "waiting", working: true }, undefined, undefined],
     ["asking, unseen", { status: "waiting", unread: true }, "unread", "unread"],
   ])(
-    "wears its dot when %s: for what is unseen, and at one line for work too",
+    "wears its dot when %s: for what is unseen alone",
     async (_, overrides, atThree, atOne) => {
       const { row } = await renderRow(chat(overrides));
       expect(dotOf(row)?.dataset.chatMark).toBe(atThree);
@@ -597,6 +597,20 @@ describe("ChatRow", () => {
         density: "one",
       });
       expect(dotOf(short)?.dataset.chatMark).toBe(atOne);
+    },
+  );
+
+  it.each<[string, Partial<Chat>, boolean]>([
+    ["working", { status: "working", working: true }, true],
+    ["asking", { status: "waiting", working: true }, false],
+    ["quiet", {}, false],
+  ])(
+    "shimmers its title at one line when %s: %s",
+    async (_, overrides, shimmers) => {
+      const { row } = await renderRow(chat(overrides), { density: "one" });
+      expect(row.querySelector(".shiny-text")?.textContent ?? null).toBe(
+        shimmers ? TITLE : null,
+      );
     },
   );
 

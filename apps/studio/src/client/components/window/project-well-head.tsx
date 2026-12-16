@@ -1,6 +1,7 @@
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { SCREENS } from "@/shared/instrument-screens";
+import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
@@ -129,7 +130,7 @@ function openProjectsPage() {
 /**
  * A well's head: the project's mark on a tile a step deeper than the well
  * and its name, whose press folds the well or opens it again, and, folded,
- * how many groups are in it and a dot when one of them waits on the person. A well with no
+ * how many groups are in it and the asking bubble when one of them waits on the person. A well with no
  * groups has nothing to fold, so its name opens the project's page as its
  * + does. Its pin takes it out of the sidebar, and on the well of a
  * project unpinned while its groups are open (`isPinned` false), unfilled,
@@ -174,8 +175,8 @@ export function WellHead({
   project: Project;
 }) {
   const name = `“${project.name}”`;
-  // Keyed to the waiting alone, so folding the well shows a waiting dot
-  // still; only a chat that starts waiting while it is folded springs one in.
+  // Keyed to the waiting alone, so folding the well shows the asking bubble
+  // still; only a chat that starts waiting while it is folded springs it in.
   const { dotRef } = useDotArrival(isWaiting);
   return (
     <ProjectMenu
@@ -211,13 +212,17 @@ export function WellHead({
           type="button"
         >
           <WellName count={count} isFolded={isFolded} project={project} />
+          {/* The asking bubble a waiting chat's tab and row wear, in the
+              amber of a tab's waiting glint. */}
           {isFolded && isWaiting && (
             <span
               aria-label="Waiting on you"
-              className="size-1.5 shrink-0 rounded-full bg-primary"
+              className="flex shrink-0 text-warning-700 dark:text-warning-300"
               ref={dotRef}
               role="img"
-            />
+            >
+              <ChatAskIcon className="size-3.5" />
+            </span>
           )}
         </button>
         <span className="flex shrink-0 items-center" data-well-end="">

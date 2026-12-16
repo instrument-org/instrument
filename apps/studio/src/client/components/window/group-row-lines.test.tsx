@@ -107,3 +107,79 @@ describe("a chat's row", () => {
     },
   );
 });
+
+describe("a group of two chats", () => {
+  const leadId = ChatIdSchema.parse("2026-09-16-plan-the-garden");
+  const otherId = ChatIdSchema.parse("2026-09-17-order-the-seeds");
+  const tabOf = (id: typeof leadId, n: number): WindowTab => ({
+    group: "group:a",
+    href: chatHref(id),
+    id: `screen-${n}`,
+    kind: "screen",
+  });
+  const chat = (id: typeof leadId, state: Partial<Chat>): Chat => ({
+    archived: false,
+    firstAsk: "Plan the garden",
+    holds: { apps: [], files: [], sites: [] },
+    id,
+    lastUserMessageAt: 0,
+    sessionId: StoreId.newSessionId(),
+    starred: false,
+    status: "idle",
+    title: id,
+    titleByApp: true,
+    unread: false,
+    unreadByUser: false,
+    working: false,
+    ...state,
+  });
+  const atWork = { status: "working", working: true } as const;
+
+  it.each<
+    [string, Partial<Chat>, Partial<Chat>, { dots: number; glints: number }]
+  >([
+    ["the other at work", {}, atWork, { dots: 0, glints: 1 }],
+    ["the other unread", {}, { unread: true }, { dots: 1, glints: 0 }],
+    [
+      "the other at work and unread",
+      {},
+      { ...atWork, unread: true },
+      { dots: 1, glints: 1 },
+    ],
+    [
+      "the other asking",
+      {},
+      { status: "waiting", working: true },
+      { dots: 0, glints: 0 },
+    ],
+    [
+      "the lead at work, which its line says",
+      atWork,
+      {},
+      { dots: 0, glints: 0 },
+    ],
+  ])(
+    "with %s: the dot is for unread alone and work glints the mark",
+    (_, lead, other, expected) => {
+      const tabs = [tabOf(leadId, 1), tabOf(otherId, 2)] as const;
+      renderWithProviders(
+        <RowSourcesContext
+          value={{
+            chats: [chat(leadId, lead), chat(otherId, other)],
+            drafts: [],
+          }}
+        >
+          <GroupRowLines
+            chatTitles={new Map()}
+            isOnScreen={false}
+            sides={[{ tabs, up: tabs[0] }]}
+          />
+        </RowSourcesContext>,
+      );
+      expect({
+        dots: document.querySelectorAll('[data-chat-mark="unread"]').length,
+        glints: document.querySelectorAll("[data-chat-working]").length,
+      }).toEqual(expected);
+    },
+  );
+});

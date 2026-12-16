@@ -24,7 +24,7 @@ import {
   DraftTabItems,
 } from "./chat-tab-menu";
 import { chatListOptions } from "./chat-list-query";
-import { chatDotOf, ChatMarkIcon, chatStateIcon } from "./chat-mark";
+import { ChatMarkIcon, chatStateIcon } from "./chat-mark";
 import { type Chat, type Project } from "./chats";
 import { ShellContext } from "./shell-context";
 import { useTasksOf } from "./child-tasks-query";
@@ -267,10 +267,8 @@ export function PaneTabs({
       // A chat's tab wears its dot while it is not the tab up on this side.
       icon = (
         <ChatMarkIcon
-          dot={
-            chat === undefined || tab.id === chosenId
-              ? undefined
-              : chatDotOf(listed)
+          isUnread={
+            chat !== undefined && tab.id !== chosenId && listed?.unread === true
           }
           icon={
             chatStateIcon(listed, "size-3.5 shrink-0") ?? (

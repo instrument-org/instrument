@@ -2892,6 +2892,17 @@ code[data-stream-frame=""] {
     --shimmer-glint: var(--warning-50);
   }
 
+  /* The gray sibling, for a chat's icon beside gray `.shiny-text` (a sidebar
+   * row, a menu row): the icon keeps the ink it sits in, and the glint is
+   * `.shiny-text`'s. */
+  .shiny-icon {
+    --shimmer-glint: rgba(180, 180, 180, 0.8);
+  }
+
+  .dark .shiny-icon {
+    --shimmer-glint: rgba(255, 255, 255, 0.8);
+  }
+
   .icon-glint {
     position: absolute;
     inset: 0;

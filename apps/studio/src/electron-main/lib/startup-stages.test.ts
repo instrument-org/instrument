@@ -12,7 +12,11 @@ import {
 } from "vitest";
 
 const { crashReporter } = vi.hoisted(() => ({
-  crashReporter: { addExtraParameter: vi.fn(), start: vi.fn() },
+  crashReporter: {
+    addExtraParameter: vi.fn(),
+    removeExtraParameter: vi.fn(),
+    start: vi.fn(),
+  },
 }));
 
 vi.mock("electron", () => ({ crashReporter }));
@@ -24,6 +28,7 @@ beforeEach(() => {
   vi.resetModules();
   crashReporter.start.mockReset();
   crashReporter.addExtraParameter.mockReset();
+  crashReporter.removeExtraParameter.mockReset();
 });
 
 afterEach(() => {
@@ -109,8 +114,9 @@ describe("startCrashCapture", () => {
     expect(crashReporter.addExtraParameter).not.toHaveBeenCalled();
   });
 
-  it("tags the dump with the stage once Crashpad runs", async () => {
-    const { noteStage, startCrashCapture } = await import("./startup-stages");
+  it("tags the dump with the stage once Crashpad runs, until the launch is through", async () => {
+    const { closeStartupStages, noteStage, startCrashCapture } =
+      await import("./startup-stages");
     startCrashCapture(fakeApp().app);
 
     noteStage("take-lock");
@@ -119,6 +125,26 @@ describe("startCrashCapture", () => {
       "startup_stage",
       "take-lock",
     );
+    closeStartupStages();
+    expect(crashReporter.removeExtraParameter).toHaveBeenCalledWith(
+      "startup_stage",
+    );
+  });
+
+  it("starts Crashpad in its own folder when the chosen one can't be made", async () => {
+    const { startCrashCapture } = await import("./startup-stages");
+    const blocker = path.join(dir, "a-file");
+    fs.writeFileSync(blocker, "");
+    const chosen = path.join(blocker, "dumps");
+    const { app, order } = fakeApp(chosen);
+
+    startCrashCapture(app);
+
+    expect(order).toEqual([
+      `crashDumps=${path.join(dir, "Crashpad")}`,
+      "start",
+    ]);
+    expect(stageLines()[1]).toMatch(`couldn't make ${chosen} (`);
   });
 
   it("starts a new stage log once the last one grows past its limit", async () => {

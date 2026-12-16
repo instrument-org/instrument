@@ -20,7 +20,15 @@ export type StartupStage =
   | "check-keychain"
   | "load-startup-modules"
   | "set-up-environment"
+  | "start-logging"
+  | "trust-system-certificates"
   | "open-workspace"
+  | "register-stored-paths"
+  | "resolve-workspace"
+  | "settle-platform-api"
+  | "settle-machine-folders"
+  | "begin-workspace-run"
+  | "mark-workspace-open"
   | "finish-environment"
   | "load-remaining-modules"
   | "take-lock"
@@ -90,18 +98,29 @@ export function startCrashCapture(
     noteStartupLine(dumps.ignored);
   }
   noteStage("start-crash-reporter", `dumps in ${dumps.dir}`);
+  // Crashpad makes its database folder itself, but not the folders above it.
+  // A folder that can't be made falls back to the one the app keeps.
+  let dir = dumps.dir;
   try {
-    // Crashpad makes its database folder itself, but not the folders above it.
-    fs.mkdirSync(dumps.dir, { recursive: true });
-    app.setPath("crashDumps", dumps.dir);
+    fs.mkdirSync(dir, { recursive: true });
+  } catch (error) {
+    dir = path.join(diagnosticsDir, "Crashpad");
+    noteStartupLine(
+      `couldn't make ${dumps.dir} (${errorText(error)}), so dumps go in ${dir}`,
+    );
+  }
+  try {
+    app.setPath("crashDumps", dir);
     crashReporter.start({ uploadToServer: false });
     reporterStarted = true;
     noteStartupLine("crash reporter started");
   } catch (error) {
-    noteStartupLine(
-      `crash reporter failed to start: ${error instanceof Error ? error.message : String(error)}`,
-    );
+    noteStartupLine(`crash reporter failed to start: ${errorText(error)}`);
   }
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -137,9 +156,17 @@ export function noteStartupLine(text: string) {
   }
 }
 
-/** Closes the stage log once the launch is through; later notes do nothing. */
+/** Closes the stage log once the launch is through, and takes the stage off later dumps; later notes do nothing. */
 export function closeStartupStages() {
   noteStartupLine("started");
+  // A crash from here on is not a startup crash, so its dump names no stage.
+  if (reporterStarted) {
+    try {
+      crashReporter.removeExtraParameter("startup_stage");
+    } catch {
+      // The dump keeps the last stage.
+    }
+  }
   if (file === undefined) {
     return;
   }

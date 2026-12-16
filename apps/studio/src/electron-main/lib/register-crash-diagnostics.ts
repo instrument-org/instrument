@@ -4,7 +4,6 @@ import {
   ExceptionEventSchema,
   formatExceptionEvent,
 } from "@instrument-org/shared/exceptions";
-import { crashReporter } from "electron";
 import { AsyncLocalStorage } from "node:async_hooks";
 import fs from "node:fs";
 import os from "node:os";
@@ -65,7 +64,8 @@ let isWritingCrashRecord = false;
  * abnormally is an event too, at level `fatal` with the `process-gone`
  * mechanism, carrying its type, name, reason and exit code.
  *
- * Two records cover what no JavaScript handler can see. Crashpad writes a
+ * Two records cover what no JavaScript handler can see. Crashpad, which
+ * `boot.ts` starts before the app loads (`startup-stages.ts`), writes a
  * minidump for any process that dies natively, kept in `crashDumps` and never
  * uploaded; the next start logs each one it has not reported yet. A session
  * marker, written at start and removed on the way out, says the last session
@@ -87,13 +87,6 @@ let isWritingCrashRecord = false;
  * held back.
  */
 export function registerCrashDiagnostics(app: Electron.App) {
-  const diagnosticsDir = diagnosticsDirOf(app);
-  if (diagnosticsDir !== app.getPath("userData")) {
-    app.setPath("crashDumps", path.join(diagnosticsDir, "Crashpad"));
-  }
-  // Before ready, so every process the app starts is watched.
-  crashReporter.start({ uploadToServer: false });
-
   const crashRecord = reportPreviousCrash(app);
   const exit = reportUncleanExit(app);
   const freeze = reportPreviousFreeze(app, exit.previousPid);

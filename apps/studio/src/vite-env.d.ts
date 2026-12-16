@@ -87,6 +87,12 @@ declare namespace NodeJS {
        */
       INSTRUMENT_DIAGNOSTICS_DIR: string | undefined;
       /**
+       * In a test copy only: a startup stage to crash the main process at,
+       * natively, right after its line is written. See
+       * electron-main/lib/startup-stages.ts.
+       */
+      INSTRUMENT_CRASH_AT_STAGE: string | undefined;
+      /**
        * Development builds only: `true` when studio-drive copied the
        * developer's sign-in in, so signing out forgets it without ending the
        * session. See electron-main/auth/client.ts.

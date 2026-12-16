@@ -131,7 +131,7 @@
       },
       {
         "file": "apps/studio/src/electron-main/menus/app-window.ts",
-        "text": "label: \"Show Bookmarks Bar\""
+        "text": ": \"Show Bookmarks Bar\","
       },
       {
         "file": "apps/studio/src/electron-main/stores/workspace/preferences.ts",

@@ -36,10 +36,13 @@ The container wraps the route content only. It deliberately sits _below_ the por
 | How much room does this component have?                                        | container query      |
 | How big is the OS window / what device is this?                                | viewport media query |
 | Does responsive state need to leave CSS (close a panel, tell another process)? | JS measurement       |
+| Is the window too short for what cannot scroll?                                | `short:` variant     |
 
 Reach for JS last. A layout that merely _looks_ different is a container query; JS is for when a width has to change application state. Note that a structural switch is usually not a real exception: when a responsive change looks structural, check whether grid placement can express it before reaching for a boolean in JS. Reparenting is the only thing CSS genuinely cannot do, and a grid usually makes reparenting unnecessary.
 
 Portalled dialogs are a legitimate media-query case: they are sized against the window, not against the page behind them.
+
+A short window is the window's own question, since a dialog, the sidebar and a page all lose the same height. `ZoomRoot` marks the document `data-short-window` while the window is under 700 layout px tall (`SHORT_WINDOW_HEIGHT`: its height divided by the zoom, which a `max-height` media query cannot read), and the `short:` variant in `globals.css` styles under the mark. It is for what cannot scroll and would be cut off or crowd out what the person came for: a dialog's padding, the reply box under a question card, the sidebar's rows, which become one line. A page that scrolls keeps its spacing.
 
 A panel kept beside what a person reads in a tab (a Markdown file's outline) shows as a Mac sidebar does ([`panel-fold.ts`](../../apps/studio/src/client/lib/panel-fold.ts)): kept until put away by hand, folded while its tab is too narrow, back once there is room, with a margin so a divider drag does not flap. A built-in page folds under `PAGE_FOLD_PX` (`useIsNarrower`). A new in-tab panel uses the same rule. A width changes how a layout looks, never what a press on it does.
 

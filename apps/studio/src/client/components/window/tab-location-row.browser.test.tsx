@@ -13,12 +13,37 @@ const menu = vi.hoisted(() => ({ isUp: false }));
 // The field's words, which need the app window around them; what is under
 // test is the box they sit in. A menu item stands in for the menu a part of
 // the place opens: inside the field in React's tree, drawn outside its box.
+// A place at rest shows its words, and the input lies under them out of the
+// pointer's way, as the field's own does.
 vi.mock("./omnibar", () => ({
-  Omnibar: ({ initial, onSent }: { initial: string; onSent?: () => void }) => (
+  Omnibar: ({
+    initial,
+    onSent,
+    resting,
+  }: {
+    initial: string;
+    onSent?: () => void;
+    resting?: unknown;
+  }) => (
     <>
+      {resting !== undefined && (
+        <span className="select-text" data-resting="">
+          {initial}
+        </span>
+      )}
       <input
         aria-label="Address"
         defaultValue={initial}
+        style={
+          resting === undefined
+            ? undefined
+            : {
+                inset: 0,
+                opacity: 0,
+                pointerEvents: "none",
+                position: "absolute",
+              }
+        }
         onKeyDown={(event) => {
           // Enter sends the tab somewhere, as the field's own does.
           if (event.key === "Enter") {
@@ -87,6 +112,21 @@ it("carries nothing out of a web page's field, even from a held press: its site 
 
   expect(dropped).toEqual([]);
   expect(currentDrag()).toBeUndefined();
+});
+
+it("selects no text from a press dragged off the field's words at rest", async () => {
+  const field = await renderSiteField();
+  const { zone } = dropZone();
+  const words = field.querySelector("[data-resting]");
+  if (!(words instanceof HTMLElement)) {
+    throw new Error("no words");
+  }
+
+  await holdAndDrag(page.elementLocator(words), page.elementLocator(zone), {
+    holdMs: 0,
+  });
+
+  expect(document.getSelection()?.toString()).toBe("");
 });
 
 it("leaves a press on a menu opened from the field to the menu", async () => {

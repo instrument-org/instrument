@@ -340,6 +340,9 @@ export function TabLocationRow({
             if (input && document.activeElement === input) {
               return;
             }
+            if (event.target !== input) {
+              holdOffSelection();
+            }
             // Anywhere else in the field, the chip and the place's parts
             // included, a press that moves carries what the address names
             // out by the system's drag (`fieldDrag`), the file itself for a
@@ -793,6 +796,35 @@ function LocationMark({ location }: { location: TabLocation }) {
       {locationMark(location)}
     </span>
   );
+}
+
+/**
+ * Keeps a press on the field at rest from selecting text until it ends. The
+ * press either carries the address out or is a click that edits the field,
+ * and a selection Blink starts from it (after a file's canceled `dragstart`,
+ * or a move before a link's hold) runs on past the field over the page.
+ * A file's drag leaves the window with no `pointerup`, so the first move
+ * with no button down after it ends the hold too.
+ */
+function holdOffSelection() {
+  const refuse = (event: Event) => {
+    event.preventDefault();
+  };
+  const stop = () => {
+    document.removeEventListener("selectstart", refuse, { capture: true });
+    window.removeEventListener("pointerup", stop);
+    window.removeEventListener("pointercancel", stop);
+    window.removeEventListener("pointermove", move);
+  };
+  const move = (event: PointerEvent) => {
+    if (event.buttons === 0) {
+      stop();
+    }
+  };
+  document.addEventListener("selectstart", refuse, { capture: true });
+  window.addEventListener("pointerup", stop);
+  window.addEventListener("pointercancel", stop);
+  window.addEventListener("pointermove", move);
 }
 
 /** How far a press may stray and still be a click that edits the field. */

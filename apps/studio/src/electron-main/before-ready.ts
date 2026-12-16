@@ -15,13 +15,21 @@ import {
 } from "@instrument-org/shared";
 import { app, protocol } from "electron";
 
+import { logger } from "./lib/electron-logger";
 import { catchHandOvers } from "./lib/launch-hand-overs";
 import { quitsWithLastWindow } from "./lib/quit";
 import { registerCrashDiagnostics } from "./lib/register-crash-diagnostics";
+import { clearLeftoverLockfile } from "./lib/single-instance-lockfile";
 import { installSystemProxy } from "./lib/system-proxy";
 
 export { handleBootFailure } from "./lib/handle-boot-failure";
+export { noteLostLock } from "./lib/single-instance-lockfile";
 export { showEarlyWindow } from "./windows/early-window";
+
+/** What was in the lock's place before this launch asked for it (`single-instance-lockfile.ts`). */
+export const lockfile = is.dev
+  ? "none"
+  : clearLeftoverLockfile(app.getPath("userData"));
 
 /**
  * Whether this process runs the app. Dev skips the single-instance lock so
@@ -31,6 +39,10 @@ export { showEarlyWindow } from "./windows/early-window";
 export const gotTheLock = is.dev || app.requestSingleInstanceLock();
 
 if (gotTheLock) {
+  if (lockfile === "cleared") {
+    logger.info("Single-instance lock: cleared a leftover lockfile first");
+  }
+
   // Before anything in main fetches, so every call follows the system proxy.
   installSystemProxy();
 

@@ -119,8 +119,8 @@ export function fetchClaudeAccountModels(config: AIGatewayProviderConfig.Type) {
 /**
  * The window each model runs in and the level it runs at when asked for none, by the name Claude Code lists it under, as
  * the process says when switched to it: the capacity, not the smaller window
- * Claude Code would compact at. Asked without a prompt, so no model is
- * called. Once a model finishes a turn, the window that turn reports is
+ * Claude Code would compact at. Asked without a prompt, and only of models
+ * listed under a short name, so nothing reaches the account. Once a model finishes a turn, the window that turn reports is
  * read instead.
  */
 async function readEachModel(
@@ -131,7 +131,11 @@ async function readEachModel(
   const windows = new Map<string, number>();
   const read = async () => {
     for (const { value } of models) {
-      if (value === "default") {
+      // Switching to a full model id makes Claude Code check it with a
+      // request on the person's account, run again every time the list is
+      // read; a short name switches with none. A full id's window comes from
+      // its first turn instead.
+      if (value === "default" || value.startsWith("claude-")) {
         continue;
       }
       try {

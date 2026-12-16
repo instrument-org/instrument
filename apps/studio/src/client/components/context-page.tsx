@@ -293,7 +293,12 @@ function ByPart({
                       input={input}
                       key={result.callId}
                       result={result}
-                      turnLabel={turnLabelOf(breakdown.turns[result.turn])}
+                      // With one turn, every result came in it.
+                      turnLabel={
+                        breakdown.turns.length > 1
+                          ? turnLabelOf(breakdown.turns[result.turn])
+                          : undefined
+                      }
                     />
                   ))}
                 </div>

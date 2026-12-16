@@ -335,7 +335,7 @@ export function limitLine(
     case "workingLimit": {
       return limit.workingLimit === undefined
         ? `${fits}${at}.`
-        : `${fits}${at}, below the ${formatNumber(limit.workingLimit)} working limit the provider sets.`;
+        : `${fits}${at}, below the ${formatNumber(limit.workingLimit)} working limit.`;
     }
     case "replyReserve": {
       return `${fits}${at}, leaving space for the reply.`;

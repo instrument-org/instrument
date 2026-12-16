@@ -278,7 +278,7 @@ function useAppMenu({
           {app.account ? "Rename Account…" : "Name Account…"}
         </Item>
       ),
-      entry && scope === "all" && !isMacApp ? (
+      entry?.offersAnotherAccount === true && scope === "all" && !isMacApp ? (
         <Item
           key="another"
           onSelect={() => {

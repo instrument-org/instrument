@@ -605,7 +605,7 @@ export function AppFront({
               ),
             )}
             {command?.type === "cli" ? <CommandLineRow app={command} /> : null}
-            {entry && !isBundled ? (
+            {entry?.offersAnotherAccount === true && !isBundled ? (
               <AddAccountRow
                 disabled={isConnecting}
                 onAdd={() => {

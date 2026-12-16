@@ -139,7 +139,11 @@ export {
   setUpSite,
   switchWayIn,
 } from "./lib/apps/set-up";
-export { catalogSignInKind, catalogWayIn } from "./lib/apps/way-in";
+export {
+  catalogSignInKind,
+  catalogWayIn,
+  offersAnotherAccount,
+} from "./lib/apps/way-in";
 export {
   askMacosForBundledApp,
   bundledMacApp,

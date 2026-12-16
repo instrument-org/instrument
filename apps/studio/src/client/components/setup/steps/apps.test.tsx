@@ -81,6 +81,7 @@ function entry(
     icon: undefined,
     interfaces: [],
     name,
+    offersAnotherAccount: true,
     otherWays: [],
     rank,
     signInKind: "sign-in",

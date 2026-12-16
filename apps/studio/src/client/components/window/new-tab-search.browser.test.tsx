@@ -24,6 +24,7 @@ async function newTabWith(words: string, { directory = false } = {}) {
           aliases: ["google mail"],
           domain: "mail.google.com",
           name: "Gmail",
+          offersAnotherAccount: true,
           slug: "gmail",
           tier: "featured",
         },

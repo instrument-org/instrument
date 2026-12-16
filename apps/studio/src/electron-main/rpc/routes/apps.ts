@@ -80,6 +80,7 @@ import {
   renameApp,
   catalogSignInKind,
   catalogWayIn,
+  offersAnotherAccount,
   connectedElsewhere,
   catalogEntryLocalServer,
   catalogOtherWays,
@@ -581,6 +582,8 @@ const live = {
               ...(home === undefined ? {} : { home }),
               ...(icon === undefined ? {} : { icon }),
               name,
+              // Whether its menu offers to connect another account.
+              offersAnotherAccount: offersAnotherAccount(entry),
               ...(rank === undefined ? {} : { rank }),
               slug,
               tier,
@@ -851,6 +854,8 @@ async function withIcon(entry: ReturnType<typeof getAppCatalog>[number]) {
     ...(keyWay && { keyWay }),
     // What its page lists under that sign-in before anything is set up.
     otherWays: catalogOtherWays(entry),
+    // Whether its page and the Apps search offer to connect another account.
+    offersAnotherAccount: offersAnotherAccount(entry),
     // The server on this computer its Connect would run, which its card
     // says before anything is set up.
     ...(localServer && { localServer }),

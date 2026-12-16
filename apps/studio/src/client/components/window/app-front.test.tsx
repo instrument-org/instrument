@@ -121,6 +121,7 @@ function setUp(apps: unknown[]) {
       examples: [],
       interfaces: [],
       name: "Gmail",
+      offersAnotherAccount: true,
       signInKind: "web",
       slug: "gmail",
       tagline: "",
@@ -190,6 +191,26 @@ describe("a service with several accounts", () => {
     fireEvent.click(opens[1] as HTMLElement);
     expect(openPage).toHaveBeenCalledWith(personal.home);
   });
+
+  it.each([true, false])(
+    "offers to add another account as the directory says: %s",
+    async (offers) => {
+      const { onToApps, wrap } = setUp([gmail, personal]);
+      Object.assign(served.catalog[0] as object, {
+        offersAnotherAccount: offers,
+      });
+      renderWithProviders(
+        wrap(
+          <AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />,
+        ),
+      );
+
+      expect(await screen.findByText("sam.lee@gmail.com")).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: "Add another account" }) !== null,
+      ).toBe(offers);
+    },
+  );
 
   it("keeps Open in the head with one account", async () => {
     const { onToApps, wrap } = setUp([gmail]);

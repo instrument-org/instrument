@@ -8,8 +8,9 @@ import { AppMenuButton } from "./app-menu";
 /** What each mutation the menu ran was sent, by route. */
 const calls = vi.hoisted(() => ({ mutated: vi.fn() }));
 
-// Every query stays pending but the directory's marks, which list Gmail; a
-// mutation records its route and input.
+// Every query stays pending but the directory's marks, which list Gmail and
+// a site that signs in one account at a time; a mutation records its route
+// and input.
 vi.mock("@/client/rpc/client", () => {
   const pending = () => new Promise(() => undefined);
   const procedure = (path: string[]): unknown =>
@@ -20,7 +21,19 @@ vi.mock("@/client/rpc/client", () => {
           return () => ({
             queryFn:
               path.join(".") === "apps.live.catalogMarks"
-                ? () => Promise.resolve([{ name: "Gmail", slug: "gmail" }])
+                ? () =>
+                    Promise.resolve([
+                      {
+                        name: "Gmail",
+                        offersAnotherAccount: true,
+                        slug: "gmail",
+                      },
+                      {
+                        name: "Example Notes",
+                        offersAnotherAccount: false,
+                        slug: "example-notes",
+                      },
+                    ])
                 : pending,
             queryKey: path,
           });
@@ -116,11 +129,17 @@ describe("Connect Another Account", () => {
   // Every app row in the side panel mounts a menu, so the menu finds the
   // service among the directory's marks; the whole directory, near a
   // megabyte, would be sent again each time the rows mount.
-  it("is offered for a service the directory's marks list", async () => {
-    const items = await openMenu(
-      { ...SITE, name: "Gmail", service: "gmail", slug: "gmail" },
-      { scope: "all" },
-    );
-    expect(items).toContain("Connect Another Account");
-  });
+  it.each([
+    { offered: true, slug: "gmail" },
+    { offered: false, slug: "example-notes" },
+  ])(
+    "is offered for $slug as the directory's marks say: $offered",
+    async ({ offered, slug }) => {
+      const items = await openMenu(
+        { ...SITE, name: slug, service: slug, slug },
+        { scope: "all" },
+      );
+      expect(items.includes("Connect Another Account")).toBe(offered);
+    },
+  );
 });

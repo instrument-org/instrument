@@ -173,6 +173,29 @@ export function catalogWayIn(entry: AppCatalogEntry): CatalogWayIn {
   };
 }
 
+/**
+ * Whether a second account of the service can be added on the web: its
+ * vendor's browser session signs in several at once, with a page for
+ * adding one (`addAccount`) and an address for each (`accountHome`). Every
+ * web app of a workspace shares one browser session, so a second web
+ * account of any other site opens as the first.
+ */
+export function addsAccountOnWeb(
+  entry: Pick<AppCatalogEntry, "accountHome" | "addAccount">,
+): boolean {
+  return entry.addAccount !== undefined && entry.accountHome !== undefined;
+}
+
+/**
+ * Whether the service offers to connect another account beside one already
+ * here: one set up its own way in (a sign-in, a key, a server) is an
+ * account of its own, and one set up on the web only where
+ * `addsAccountOnWeb` says.
+ */
+export function offersAnotherAccount(entry: AppCatalogEntry): boolean {
+  return catalogWayIn(entry).kind !== "web" || addsAccountOnWeb(entry);
+}
+
 /** The server an app ships inside itself as a way in, with the variable its key goes in. */
 export function appProgramWayIn({
   bundleId,

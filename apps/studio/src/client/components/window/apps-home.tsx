@@ -393,13 +393,18 @@ export function AppsHome({
       );
     };
   // A search lays a service already here out account by account, with a
-  // row that connects another beside them.
+  // row that connects another beside them where the service offers one.
   const searchRows = (entry: CatalogEntry): Row[] => {
     const mine = mineOf(entry);
-    return mine.length === 0
-      ? [entryRow(entry)]
-      : [
-          ...mine.map((app) => ownRow(app, { account: true }, entry)),
+    if (mine.length === 0) {
+      return [entryRow(entry)];
+    }
+    const accountRows = mine.map((app) =>
+      ownRow(app, { account: true }, entry),
+    );
+    return entry.offersAnotherAccount
+      ? [
+          ...accountRows,
           (isLast) => (
             <AppRow
               icon={entryIcon(entry)}
@@ -412,7 +417,8 @@ export function AppsHome({
               }}
             />
           ),
-        ];
+        ]
+      : accountRows;
   };
   const unlistedRow: Row = (isLast) => (
     <AppRow

@@ -67,6 +67,18 @@ img:not([draggable="true"]) {
   text-indent: calc(-1 * var(--prompt-hang));
 }
 
+/* A token a selection covers wears the selected words' tint over it. */
+.prompt-editor [data-in-selection] {
+  border-radius: 0.25rem;
+  background-color: color-mix(in srgb, var(--brand-500) 22%, transparent);
+}
+.dark .prompt-editor [data-in-selection] {
+  background-color: color-mix(in srgb, var(--brand-400) 35%, transparent);
+}
+.prompt-editor [data-quote][data-in-selection] {
+  border-radius: 0.75rem;
+}
+
 /* Set back by the box's 6px, so a card sits 12px from the words around it. */
 .prompt-editor [data-quote] {
   margin-inline: -0.375rem;

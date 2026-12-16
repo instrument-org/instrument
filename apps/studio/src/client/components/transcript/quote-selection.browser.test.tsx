@@ -160,6 +160,19 @@ it("takes a quote out with its button, Backspace or undo", async () => {
   expect(value()).toBe("> Make soup.\n\n");
 });
 
+it("shows a quote as selected while a selection covers it", async () => {
+  const { button, select } = await draw();
+  await select("first", "first");
+  await button.click();
+  await userEvent.keyboard("Yes.");
+  const card = document.querySelector(".prompt-editor [data-quote]");
+  expect(card?.hasAttribute("data-in-selection")).toBe(false);
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  expect(card?.hasAttribute("data-in-selection")).toBe(true);
+  await userEvent.keyboard("{ArrowRight}");
+  expect(card?.hasAttribute("data-in-selection")).toBe(false);
+});
+
 it("takes out a quote between answers and keeps both", async () => {
   const { screen, value } = await draw(
     "> Make soup.\n\nYes.\n\n> Or bake bread.\n\nNo.",

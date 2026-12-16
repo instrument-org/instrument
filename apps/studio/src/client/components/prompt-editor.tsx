@@ -110,6 +110,7 @@ import {
   promptListsPlugin,
   removeListMarker,
 } from "./prompt-editor-lists";
+import { selectedTokensPlugin } from "./prompt-editor-selected-tokens";
 import {
   dispatchPaste,
   pastedPathsPlugin,
@@ -224,6 +225,7 @@ const editorPlugins = () => [
   pastedPathsPlugin(),
   promptLinksPlugin(),
   promptListsPlugin(),
+  selectedTokensPlugin(),
   undoHistory,
   // A list item's own keys, ahead of the general ones below, each giving way
   // off a list item: Shift-Enter carries the marker on, Backspace just past

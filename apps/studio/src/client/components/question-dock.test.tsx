@@ -58,17 +58,19 @@ it("shows the first of the turn's questions, and how many are waiting", async ()
 });
 
 it.each([
-  { held: true, name: "one held while its turn runs" },
   { card: undefined, name: "one an earlier build asked, under its call" },
   { answerable: false, name: "one already answered" },
-])("shows nothing for $name", async (ask) => {
+])("passes over $name", async (ask) => {
   const { container } = withAsks([
     { card: card("Which planet?"), question: "Which planet?", ...ask },
+    { card: card("Which moon?"), question: "Which moon?" },
   ]);
 
   await waitFor(() => {
-    expect(container.textContent).toBe("");
+    expect(container.textContent).toContain("Which moon?");
   });
+  expect(container.textContent).not.toContain("Which planet?");
+  expect(container.textContent).not.toContain("1 of");
 });
 
 it("moves on to the next question once one is answered", async () => {

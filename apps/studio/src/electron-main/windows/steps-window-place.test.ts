@@ -49,8 +49,11 @@ describe("placeBeside", () => {
 
   it("goes by the screen the window is on, a second one to the left included", () => {
     const left = { height: 900, width: 1440, x: -1440, y: 0 };
-    const target = { height: 500, width: 700, x: -1200, y: 100 };
-    expect(placeBeside(target, CARD, left).x).toBe(-1200 + 700 + BESIDE_GAP);
+    // Its right edge is the first screen's left one, so there is no room past it.
+    const target = { height: 500, width: 700, x: -800, y: 100 };
+    expect(placeBeside(target, CARD, left).x).toBe(
+      -800 - BESIDE_GAP - CARD.width,
+    );
   });
 });
 

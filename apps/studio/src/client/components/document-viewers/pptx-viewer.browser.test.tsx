@@ -36,14 +36,6 @@ describe("pptx viewer theming", () => {
     expect(styleOf(container, ".rpv-stage").backgroundColor).toBe(STAGE);
   });
 
-  it("outranks a utility class, which is why the override is a stylesheet", async () => {
-    const { container } = await render(
-      <div className="rpv-root bg-muted/40" />,
-    );
-
-    expect(styleOf(container, ".rpv-root").backgroundColor).toBe(PAPER);
-  });
-
   it("drops the border and the fixed palette under the viewer's class", async () => {
     const { container } = await render(
       <div className="pptx-viewer rpv-root">

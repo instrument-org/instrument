@@ -27,7 +27,7 @@ export type AdminRun =
  * The words in macOS's password prompt: fixed, never the agent's, since a
  * prompt the agent could word would be a phishing page.
  */
-export const MACOS_ADMIN_PROMPT = `${APP_NAME} is running a command you allowed in a chat. Enter your password to allow this.`;
+const MACOS_ADMIN_PROMPT = `${APP_NAME} is running a command you allowed in a chat. Enter your password to allow this.`;
 
 /** The longest command a card runs, which Windows' command line bounds once encoded twice. */
 export const ADMIN_COMMAND_MAX_CHARS = 8000;

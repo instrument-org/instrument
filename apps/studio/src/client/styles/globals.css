@@ -2979,6 +2979,18 @@ code[data-stream-frame=""] {
   /* Dark mode's `--destructive`. */
   --toast-error: #ef6b82;
 
+  /* The app's own tokens, set to the toast's palette, so a component inside
+     a toast (a button, keys, a link) reads as it would on a page of the
+     toast's shade. */
+  --foreground: var(--toast-fg);
+  --muted-foreground: var(--toast-muted);
+  --muted: var(--toast-fill);
+  --accent: var(--toast-fill-hover);
+  --accent-foreground: var(--toast-fg);
+  --border: var(--toast-edge);
+  --input: var(--toast-edge);
+  --ring: var(--toast-muted);
+
   border-radius: 12px;
   background: var(--toast-bg);
   color: var(--toast-fg);

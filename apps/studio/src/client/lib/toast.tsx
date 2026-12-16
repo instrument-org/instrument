@@ -79,10 +79,11 @@ function withDuration(
   return { ...data, duration };
 }
 
+// A toast is the theme's inverse, so its `dark:` shades are a light page's.
 const DEV_MARK = (
-  <EyeIcon className="size-5 text-dev-700 dark:text-dev-300" weight="fill" />
+  <EyeIcon className="size-5 text-dev-300 dark:text-dev-700" weight="fill" />
 );
-const DEV_TOAST = "ring-1 ring-dev-700/40 dark:ring-dev-500";
+const DEV_TOAST = "ring-1 ring-dev-500 dark:ring-dev-700/40";
 
 /** An error's own words, as only developer mode shows them. */
 export function detailOf(cause: unknown): string | undefined {

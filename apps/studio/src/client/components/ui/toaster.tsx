@@ -112,9 +112,10 @@ function subscribeToVisibility(onChange: () => void) {
 }
 
 /**
- * Draws the toasts in `client/lib/toast-list.ts` meant for it, on Radix's
- * toast, which announces each one to a screen reader as it comes up and moves
- * the keyboard to them on F8.
+ * Draws the toasts in `client/lib/toast-list.ts` meant for it in Radix's toast
+ * viewport, which moves the keyboard to them on F8 and keeps a click on one
+ * from closing an open dialog or menu; each is announced to a screen reader as
+ * it comes up.
  *
  * The window's main toaster (no `id`) stands its toasts at the window's
  * bottom center (`window/window-frame.tsx`), one at a time: a new one takes
@@ -216,8 +217,7 @@ export function Toaster({
     };
   }, [isPressed]);
 
-  // Radix portals each toast into the list, outside this component's own
-  // tree, so the list is followed through the DOM.
+  // The list is Radix's, followed through the DOM.
   const followList = (list: HTMLOListElement | null) => {
     if (!list) {
       return;
@@ -232,8 +232,8 @@ export function Toaster({
       setIsPressed(true);
     };
     // Held only for a keyboard, which F8 or Tab brought here: a click on a
-    // toast's button gives it the focus too, and Radix leaves the focus in
-    // the list once that toast has gone.
+    // toast's button gives it the focus too, and the focus stays in the list
+    // once that toast has gone.
     const focus = (event: FocusEvent) => {
       setHasKeyboard(
         event.target instanceof Element &&
@@ -292,34 +292,7 @@ export function Toaster({
   } as CSSProperties;
 
   return (
-    <ToastPrimitive.Provider
-      duration={Infinity}
-      swipeDirection={position === "bottom-left" ? "left" : "down"}
-    >
-      {toasts.map((toast) => {
-        const index = staying.indexOf(toast);
-        let offsetAbove = 0;
-        for (const newer of staying.slice(0, Math.max(index, 0))) {
-          offsetAbove += (heights.get(newer.key) ?? 0) + STACK_GAP;
-        }
-        return (
-          <ToastItem
-            className={toastClassName}
-            index={index}
-            isExpanded={isExpanded}
-            isPaused={isPaused}
-            key={toast.key}
-            measure={isStack ? measure : undefined}
-            offsetAbove={offsetAbove}
-            stackSize={toasts.length}
-            swipeDirections={
-              position === "bottom-left" ? ["down", "left"] : ["down"]
-            }
-            toast={toast}
-            visibleToasts={visibleToasts}
-          />
-        );
-      })}
+    <ToastPrimitive.Provider>
       <ToastPrimitive.Viewport
         className={cn(
           "fixed z-999999999 w-(--width) outline-none",
@@ -341,7 +314,33 @@ export function Toaster({
           left: position === "bottom-left" ? (offset.left ?? 0) : "50%",
           ...(isStack && { height: isExpanded ? openHeight : frontHeight }),
         }}
-      />
+      >
+        {toasts.map((toast) => {
+          const index = staying.indexOf(toast);
+          let offsetAbove = 0;
+          for (const newer of staying.slice(0, Math.max(index, 0))) {
+            offsetAbove += (heights.get(newer.key) ?? 0) + STACK_GAP;
+          }
+          return (
+            <ToastItem
+              className={toastClassName}
+              index={index}
+              isExpanded={isExpanded}
+              isPaused={isPaused}
+              key={toast.key}
+              measure={isStack ? measure : undefined}
+              offsetAbove={offsetAbove}
+              stackSize={toasts.length}
+              swipeDirections={
+                position === "bottom-left" ? ["down", "left"] : ["down"]
+              }
+              toast={toast}
+              visibleToasts={visibleToasts}
+            />
+          );
+        })}
+      </ToastPrimitive.Viewport>
+      <ToastAnnouncer toasts={staying} />
     </ToastPrimitive.Provider>
   );
 }
@@ -385,9 +384,8 @@ function useAutoClose(toast: Toast, isPaused: boolean) {
  * spent on a `translate` in the toast's own layout px, so the distance is
  * divided by the zoom the toast is drawn at, and the toast stays under the
  * pointer at every zoom (`docs/findings/css-zoom-rect-vs-layout-px.md`).
- * Radix's own swipe spends the on-screen distance as it is and never ends a
- * swipe whose release the page didn't see; this one ends at a cancel, a lost
- * capture, or the next move with no button held.
+ * A swipe whose release the page never sees ends at a cancel, a lost capture,
+ * or the next move with no button held.
  */
 function useSwipe(toast: Toast, directions: readonly SwipeDirection[]) {
   const drag = useRef<{
@@ -460,8 +458,6 @@ function useSwipe(toast: Toast, directions: readonly SwipeDirection[]) {
       };
     },
     onPointerMove: (event: PointerEvent<HTMLLIElement>) => {
-      // Radix's own swipe stays out of it.
-      event.preventDefault();
       const swipe = drag.current;
       if (!swipe) {
         return;
@@ -547,6 +543,14 @@ function ToastItem({
   const icon =
     toast.icon ?? (toast.kind === "default" ? undefined : ICONS[toast.kind]);
   const { action, cancel } = toast;
+  // A toast going with the focus in it hands the focus to its list, which
+  // would otherwise drop it to the page once the toast is inert.
+  const keepFocus = () => {
+    const node = element.current;
+    if (node?.contains(document.activeElement)) {
+      node.parentElement?.focus();
+    }
+  };
   const pressButton = (
     button: ToastButton,
     event: MouseEvent<HTMLButtonElement>,
@@ -554,15 +558,19 @@ function ToastItem({
   ) => {
     button.onClick(event);
     if (!mayStay || !event.defaultPrevented) {
+      keepFocus();
+      // Without its `onDismiss`, as a toast goes after its action.
       toastList.remove(toast.id);
     }
-    // Taken down above without its `onDismiss`, as a toast goes after its
-    // action; Radix's own close would dismiss it, telling `onDismiss`.
-    event.preventDefault();
   };
 
   return (
-    <ToastPrimitive.Root
+    // Not Radix's `Toast.Root`, which is a dismissable layer: Escape would
+    // close the newest toast, and while one was up an open dialog would never
+    // hear Escape at all. Escape belongs to whatever has the focus.
+    <li
+      aria-atomic
+      aria-live="off"
       className={cn(className, toast.classNames?.toast)}
       data-expanded={isExpanded}
       data-front={isFront}
@@ -570,29 +578,23 @@ function ToastItem({
       data-removed={toast.leaving !== undefined}
       data-swipe-out={toast.leaving === "swiped"}
       data-toast=""
+      data-toast-key={toast.key}
       data-visible={isVisible}
-      duration={Infinity}
-      forceMount
       inert={!isVisible}
-      onOpenChange={(open) => {
-        if (!open) {
-          toastList.dismiss(toast.id);
-        }
-      }}
-      open={toast.leaving === undefined}
       ref={element}
+      role="status"
       style={
         {
           "--index": Math.max(index, 0),
           "--offset": `${offsetAbove}px`,
-          // A modal dialog sets `body { pointer-events: none }`, and Radix
-          // keeps that on a toast raised before the dialog was; a toast on
+          // A modal dialog sets `body { pointer-events: none }`; a toast on
           // screen takes the pointer all the same, so a click on it never
           // falls through to the dialog's overlay.
           pointerEvents: isVisible ? "auto" : "none",
           zIndex: stackSize - Math.max(index, 0),
         } as CSSProperties
       }
+      tabIndex={0}
       {...swipe}
     >
       {toast.render ? (
@@ -600,13 +602,18 @@ function ToastItem({
       ) : (
         <>
           {toast.kind !== "loading" && (
-            <ToastPrimitive.Close
+            <button
               aria-label="Close toast"
               className={PARTS.close}
               data-close-button=""
+              onClick={() => {
+                keepFocus();
+                toastList.dismiss(toast.id);
+              }}
+              type="button"
             >
               <XIcon className="size-3" />
-            </ToastPrimitive.Close>
+            </button>
           )}
           {icon !== undefined && icon !== null && (
             <div className={PARTS.icon} data-icon="">
@@ -614,16 +621,13 @@ function ToastItem({
             </div>
           )}
           <div className={PARTS.content} data-content="">
-            <ToastPrimitive.Title className={PARTS.title} data-title="">
+            <div className={PARTS.title} data-title="">
               {textOf(toast.title)}
-            </ToastPrimitive.Title>
+            </div>
             {toast.description !== undefined && (
-              <ToastPrimitive.Description
-                className={PARTS.description}
-                data-description=""
-              >
+              <div className={PARTS.description} data-description="">
                 {textOf(toast.description)}
-              </ToastPrimitive.Description>
+              </div>
             )}
           </div>
           {isToastButton(cancel) ? (
@@ -652,14 +656,11 @@ function ToastItem({
           )}
         </>
       )}
-    </ToastPrimitive.Root>
+    </li>
   );
 }
 
-/**
- * A toast's action or cancel. One labeled in words is a Radix action, which
- * its announcement names; any other is a plain close, left out of it.
- */
+/** A toast's action or cancel. */
 function ToastActionButton({
   button,
   className,
@@ -672,17 +673,63 @@ function ToastActionButton({
   "data-cancel"?: string;
   onPress: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const props = {
-    ...data,
-    className,
-    "data-button": "",
-    onClick: onPress,
-  };
-  return typeof button.label === "string" ? (
-    <ToastPrimitive.Action altText={button.label} {...props}>
+  return (
+    <button
+      {...data}
+      className={className}
+      data-button=""
+      onClick={onPress}
+      type="button"
+    >
       {button.label}
-    </ToastPrimitive.Action>
-  ) : (
-    <ToastPrimitive.Close {...props}>{button.label}</ToastPrimitive.Close>
+    </button>
   );
+}
+
+/** How long an announced toast's words stay in the live region, as Radix's. */
+const ANNOUNCE_MS = 1000;
+
+/**
+ * Says each toast as it comes up, and again when it is shown again, through
+ * one live region that is always there: words put into a region as it mounts
+ * are often not read.
+ */
+function ToastAnnouncer({ toasts }: { toasts: readonly Toast[] }) {
+  const [words, setWords] = useState("");
+  const newest = toasts[0];
+  const key = newest?.key;
+  const showings = newest?.showings;
+  useEffect(() => {
+    if (key === undefined) {
+      return;
+    }
+    const card = document.querySelector(`[data-toast-key="${key}"]`);
+    setWords(card ? `Notification ${spokenText(card)}` : "");
+    const clear = setTimeout(() => {
+      setWords("");
+    }, ANNOUNCE_MS);
+    return () => {
+      clearTimeout(clear);
+    };
+  }, [key, showings]);
+  return (
+    <div aria-atomic aria-live="assertive" className="sr-only" role="status">
+      {words}
+    </div>
+  );
+}
+
+/** A toast's words as a screen reader says them, leaving out what it hides. */
+function spokenText(node: Node): string {
+  if (node instanceof Text) {
+    return node.data;
+  }
+  if (node instanceof Element && node.getAttribute("aria-hidden") === "true") {
+    return "";
+  }
+  return Array.from(node.childNodes, spokenText)
+    .filter((part) => part.trim() !== "")
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
 }

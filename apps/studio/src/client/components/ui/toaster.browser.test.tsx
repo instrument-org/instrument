@@ -1,3 +1,4 @@
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
@@ -61,6 +62,45 @@ it("keeps a loading toast's spinner beside its words", async () => {
   expect(icon!.getBoundingClientRect().right).toBeLessThanOrEqual(
     title!.getBoundingClientRect().left,
   );
+});
+
+it("announces a toast as it comes up, leaving out the keys it hides", async () => {
+  await drawToaster();
+  toast("Moved the file to the Trash", {
+    action: {
+      label: (
+        <>
+          Undo <span aria-hidden>⌘Z</span>
+        </>
+      ),
+      onClick() {},
+    },
+  });
+  await expect
+    .element(page.getByRole("status").filter({ hasText: "Notification" }))
+    .toHaveTextContent("Notification Moved the file to the Trash Undo");
+});
+
+it("leaves Escape to an open dialog, keeping the toast", async () => {
+  const onOpenChange = vi.fn();
+  await renderInBrowser(
+    <>
+      <DialogPrimitive.Root onOpenChange={onOpenChange} open>
+        <DialogPrimitive.Content aria-describedby={undefined}>
+          <DialogPrimitive.Title>Settings</DialogPrimitive.Title>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Root>
+      <Toaster />
+    </>,
+  );
+  toast("Copied the link", { duration: Infinity });
+  await expect.element(page.getByText("Copied the link")).toBeVisible();
+
+  await userEvent.keyboard("{Escape}");
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+  expect(toastList.getToasts().map((shown) => shown.leaving)).toEqual([
+    undefined,
+  ]);
 });
 
 describe("the main toaster", () => {
@@ -212,7 +252,8 @@ describe("a stack", () => {
 
     // Shut, the card behind peeks out a gap above the front one, cut to the
     // front one's height and scaled down a twentieth about its middle.
-    const [front, behind] = ["Third", "Second"].map(toastOf);
+    const front = toastOf("Third");
+    const behind = toastOf("Second");
     await settledTop(front);
     await settledTop(behind);
     const frontHeight = front.offsetHeight;

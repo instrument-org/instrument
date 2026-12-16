@@ -3002,7 +3002,7 @@ code[data-stream-frame=""] {
 }
 
 .dark .toast-hud {
-  --toast-bg: rgb(250 249 247 / 0.76);
+  --toast-bg: rgb(250 249 247 / 0.84);
   --toast-fg: #1c1a19;
   --toast-muted: rgb(28 26 25 / 0.6);
   --toast-fill: rgb(0 0 0 / 0.07);

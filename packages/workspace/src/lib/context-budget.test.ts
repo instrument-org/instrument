@@ -301,12 +301,9 @@ describe("contextOccupancyFromMessages", () => {
 });
 
 describe("contextOccupancyFromMessages with encrypted reasoning", () => {
-  /**
-   * 4,334 base64 characters: 3,250 bytes, 650 of them envelope, so 2,600
-   * bytes of reasoning, which is 650 tokens.
-   */
   const ENCRYPTED = "x".repeat(4334);
-  const ITEM_TOKENS = 650;
+  /** What each reply's own request reported as reasoning. */
+  const REASONING_TOKENS = 650;
 
   type Reasoning = { encrypted?: string; itemId?: string; signature?: string };
 
@@ -326,7 +323,11 @@ describe("contextOccupancyFromMessages with encrypted reasoning", () => {
         usage:
           inputTokens === undefined
             ? undefined
-            : { inputTokenDetails: {}, inputTokens, outputTokenDetails: {} },
+            : {
+                inputTokenDetails: {},
+                inputTokens,
+                outputTokenDetails: { reasoningTokens: REASONING_TOKENS },
+              },
       },
       parts: [
         ...reasoning.map(({ encrypted, itemId, signature }) => ({
@@ -357,7 +358,7 @@ describe("contextOccupancyFromMessages with encrypted reasoning", () => {
         reply(5_000, []),
         user(),
       ]),
-    ).toEqual({ modelId: MODEL, tokens: 5_000 + ITEM_TOKENS });
+    ).toEqual({ modelId: MODEL, tokens: 5_000 + REASONING_TOKENS });
   });
 
   it("adds nothing for the turn in progress, which the provider counts", () => {
@@ -380,20 +381,20 @@ describe("contextOccupancyFromMessages with encrypted reasoning", () => {
         reply(5_000, [{ encrypted: ENCRYPTED, itemId: "rs_2" }]),
         user(),
       ]),
-    ).toEqual({ modelId: MODEL, tokens: 5_000 + ITEM_TOKENS });
+    ).toEqual({ modelId: MODEL, tokens: 5_000 + REASONING_TOKENS });
   });
 
-  it("counts an item once however many parts name it", () => {
+  it("counts a reply's reported reasoning once however many items it sends", () => {
     expect(
       contextOccupancyFromMessages([
         user(),
         reply(1_000, [
           { encrypted: ENCRYPTED, itemId: "rs_1" },
-          { encrypted: ENCRYPTED, itemId: "rs_1" },
+          { encrypted: ENCRYPTED, itemId: "rs_2" },
         ]),
         user(),
       ]),
-    ).toEqual({ modelId: MODEL, tokens: 1_000 + ITEM_TOKENS });
+    ).toEqual({ modelId: MODEL, tokens: 1_000 + REASONING_TOKENS });
   });
 
   it("counts only what `sent` carries", () => {
@@ -419,7 +420,6 @@ describe("contextOccupancyFromMessages with encrypted reasoning", () => {
         reply(1_000, [
           { signature: "anthropic-signature" },
           { itemId: "rs_1" },
-          { encrypted: "short", itemId: "rs_2" },
         ]),
         user(),
         reply(5_000, []),

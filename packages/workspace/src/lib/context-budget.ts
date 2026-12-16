@@ -205,34 +205,26 @@ export function contextOccupancyFromMessages(
 }
 
 /**
- * Bytes of an encrypted reasoning item that are envelope rather than
- * reasoning, and the bytes a token stands for: Codex CLI's figures for the
- * same estimate (`estimate_reasoning_length` and
- * `approx_tokens_from_byte_count`).
- */
-const ENCRYPTED_REASONING_OVERHEAD_BYTES = 650;
-const BYTES_PER_TOKEN = 4;
-
-/**
  * Tokens of OpenAI's encrypted reasoning (`reasoningEncryptedContent`, which a
  * request with `store: false` sends back) that the next request sends and the
  * count `reportedBy` carries leaves out.
  *
  * The Responses API counts reasoning from the turn in progress, after the
  * newest user message, but leaves reasoning from earlier turns out of
- * `inputTokens`, though the request still sends every item. Codex CLI adds the
- * same estimate to the reported count for the same reason
- * (`get_non_last_reasoning_items_tokens`), so a long chat on a reasoning model
- * reaches its rollover instead of growing past it unseen.
+ * `inputTokens`, though the request still sends every item and models from
+ * GPT-5.6 on read it by default (`all_turns`).
+ *
+ * Each reply that sends such reasoning counts the reasoning tokens its own
+ * request reported. The encrypted item's size says nothing about them: most of
+ * it is envelope, and across recorded replies it ran a median 27 times the
+ * reported reasoning when read as Codex CLI reads it (`len * 3/4 - 650` bytes,
+ * 4 bytes a token).
  *
  * What counts is reasoning before the newest user message, less what the
  * reported count already took in: the reasoning after the user message its
  * own request answered and before its reply. A reply's own reasoning was
  * output to that request, never input, so it counts once a user message
- * follows it.
- *
- * Several parts naming one reasoning item go out as that one item, so an item
- * counts once. Message ids sort oldest first, as a request orders them.
+ * follows it. Message ids sort oldest first, as a request orders them.
  */
 export function unreportedReasoningTokens(
   sent: readonly SessionMessage.WithParts[],
@@ -254,7 +246,7 @@ export function unreportedReasoningTokens(
   }
   const reportedTurnStart = newestUserBefore(reportedBy) ?? "";
 
-  const encryptedLengths = new Map<string, number>();
+  let tokens = 0;
   for (const message of sent) {
     if (
       message.role !== "assistant" ||
@@ -263,27 +255,20 @@ export function unreportedReasoningTokens(
     ) {
       continue;
     }
-    for (const part of message.parts) {
-      const openai =
-        part.type === "reasoning" ? part.providerMetadata?.openai : undefined;
-      const encrypted = openai?.reasoningEncryptedContent;
-      if (typeof encrypted === "string") {
-        const itemId = openai?.itemId;
-        encryptedLengths.set(
-          typeof itemId === "string" ? itemId : part.metadata.id,
-          encrypted.length,
-        );
-      }
+    const reasoningTokens =
+      message.metadata.usage?.outputTokenDetails?.reasoningTokens;
+    if (
+      reasoningTokens !== undefined &&
+      Number.isFinite(reasoningTokens) &&
+      message.parts.some(
+        (part) =>
+          part.type === "reasoning" &&
+          typeof part.providerMetadata?.openai?.reasoningEncryptedContent ===
+            "string",
+      )
+    ) {
+      tokens += reasoningTokens;
     }
-  }
-
-  let tokens = 0;
-  for (const length of encryptedLengths.values()) {
-    const bytes = Math.max(
-      0,
-      Math.floor((length * 3) / 4) - ENCRYPTED_REASONING_OVERHEAD_BYTES,
-    );
-    tokens += Math.ceil(bytes / BYTES_PER_TOKEN);
   }
   return tokens;
 }

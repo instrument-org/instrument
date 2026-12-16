@@ -157,6 +157,7 @@ describe("prepareModelMessages", () => {
   function assistantMessageWithUsage(
     text: string,
     inputTokens: number,
+    reasoningTokens = 0,
   ): SessionMessage.AssistantWithParts {
     const message = assistantMessage(text);
     return {
@@ -170,8 +171,8 @@ describe("prepareModelMessages", () => {
             noCacheTokens: inputTokens,
           },
           inputTokens,
-          outputTokenDetails: { reasoningTokens: 0, textTokens: 0 },
-          outputTokens: 0,
+          outputTokenDetails: { reasoningTokens, textTokens: 0 },
+          outputTokens: reasoningTokens,
           totalTokens: inputTokens,
         },
       },
@@ -1049,8 +1050,8 @@ describe("prepareModelMessages", () => {
         expect(await storedBoundary()).toBeUndefined();
       });
 
-      // 4,334 base64 characters estimate to 650 tokens, which takes the
-      // reported 100 past the warning at 680 when the request sends them.
+      // The reply reported 650 reasoning tokens, which take the reported 100
+      // past the warning at 680 when the request sends its reasoning.
       const warning = expect.stringContaining("tokens of context remain");
       it.each([
         {
@@ -1082,7 +1083,7 @@ describe("prepareModelMessages", () => {
           await save(userMessage("Second question"));
           const base = failed
             ? failedMessage()
-            : assistantMessageWithUsage("", 100);
+            : assistantMessageWithUsage("", 100, 650);
           await save({
             ...base,
             metadata: { ...base.metadata, aiGatewayModel: sentBy },
@@ -1934,11 +1935,11 @@ describe("prepareModelMessages", () => {
         expect((await fs.readdir(saved)).toSorted()).toEqual(names.toSorted());
       });
 
-      // 4,334 base64 characters estimate to 650 tokens, which take a reported
-      // 250 to 900: past the 850 the step acts at, short of the 1,000 window.
+      // The reply reported 650 reasoning tokens, which take a reported 250 to
+      // 900: past the 850 the step acts at, short of the 1,000 window.
       it("summarizes before the window fills when earlier turns' encrypted reasoning nears it", async () => {
         await save(userMessage("First question"));
-        const reasoned = assistantMessageWithUsage("turn 0", 200);
+        const reasoned = assistantMessageWithUsage("turn 0", 200, 650);
         await save({
           ...reasoned,
           metadata: { ...reasoned.metadata, aiGatewayModel: windowedModel },

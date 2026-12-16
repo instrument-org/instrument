@@ -47,8 +47,10 @@ export async function fileSource(handle: FileHandle): Promise<TextSource> {
 }
 
 export interface TextPage {
-  /** The lines shown, each cut to `maxLineLength` characters. */
+  /** The lines shown, each cut to its first `maxLineLength` characters. */
   lines: string[];
+  /** Each line shown that was cut, by its number, with its whole length. */
+  cutLines: { bytes: number; line: number }[];
   /** The line the page starts on, 1-based: the last line when `offset` is past it. */
   offset: number;
   /** Lines in the file, a final newline counting as the start of an empty one. */
@@ -89,7 +91,12 @@ export async function readTextPage(
   const prefixBytes = 4 * maxLineLength + 16;
 
   // An object, since the closures below change it.
-  const page = { bytes: 0, lines: [] as string[], truncatedByBytes: false };
+  const page = {
+    bytes: 0,
+    cutLines: [] as TextPage["cutLines"],
+    lines: [] as string[],
+    truncatedByBytes: false,
+  };
 
   /** The line being read, 1-based. */
   let line = 1;
@@ -114,7 +121,7 @@ export async function readTextPage(
     keptBytes += part.byteLength;
   };
 
-  const show = (text: string) => {
+  const show = ({ cut, text }: { cut: boolean; text: string }) => {
     const cost =
       Buffer.byteLength(text, "utf8") + (page.lines.length > 0 ? 1 : 0);
     if (page.bytes + cost > maxBytes) {
@@ -123,17 +130,23 @@ export async function readTextPage(
     }
     page.lines.push(text);
     page.bytes += cost;
+    if (cut) {
+      page.cutLines.push({ bytes: lineBytes, line });
+    }
   };
 
-  /** A line's bytes as shown, `\r` dropped from the end of a whole line `\r\n` ended. */
+  /**
+   * A line's bytes as shown, `\r` dropped from the end of a whole line
+   * `\r\n` ended, and whether it had to be cut.
+   */
   const shown = (bytes: Buffer, endsInCrlf: boolean) => {
     let text = bytes.toString("utf8");
     if (endsInCrlf && text.endsWith("\r")) {
       text = text.slice(0, -1);
     }
     return text.length > maxLineLength
-      ? `${truncateWithoutSplitting(text, maxLineLength)}...`
-      : text;
+      ? { cut: true, text: truncateWithoutSplitting(text, maxLineLength) }
+      : { cut: false, text };
   };
 
   const endLine = (terminated: boolean) => {
@@ -192,6 +205,7 @@ export async function readTextPage(
 
   const start = Math.min(offset, totalLines);
   return {
+    cutLines: page.cutLines,
     hasMoreLines: page.truncatedByBytes || totalLines - start + 1 > limit,
     lines: page.lines,
     offset: start,

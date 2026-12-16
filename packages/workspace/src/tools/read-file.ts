@@ -428,6 +428,7 @@ async function readOpenedFile({
     });
     return ok({
       content: page.lines.join("\n"),
+      ...(page.cutLines.length > 0 && { cutLines: page.cutLines }),
       displayedLines: page.lines.length,
       filePath: displayPath,
       hasMoreLines: page.hasMoreLines,
@@ -786,7 +787,20 @@ const readFileCapability = defineCapability({
         const endLine = offset + output.displayedLines - 1;
         const remainingLines = output.totalLines - endLine;
 
-        const numberedContent = addLineNumbers(output.content, offset - 1);
+        // A cut line is said on a line of its own, outside the file's text,
+        // so what was left out is never copied back as if it were content.
+        const cutLines = new Map(
+          output.cutLines?.map(({ bytes, line }) => [line, bytes]),
+        );
+        const numberedContent = addLineNumbers(output.content, offset - 1)
+          .split("\n")
+          .map((numbered, index) => {
+            const bytes = cutLines.get(offset + index);
+            return bytes === undefined
+              ? numbered
+              : `${numbered}\n[line ${offset + index} is ${formatBytes(bytes)}; only its first ${MAX_LINE_LENGTH} characters are shown above]`;
+          })
+          .join("\n");
 
         const isPartial = offset > 1 || output.hasMoreLines;
         const header = isPartial
@@ -821,6 +835,11 @@ const readFileCapability = defineCapability({
       output: z.discriminatedUnion("state", [
         z.object({
           content: z.string(),
+          // Each line in `content` cut to its first MAX_LINE_LENGTH
+          // characters, by its number in the file, with its whole length.
+          cutLines: z
+            .array(z.object({ bytes: z.number(), line: z.number() }))
+            .optional(),
           displayedLines: z.number(),
           filePath: z.string(),
           hasMoreLines: z.boolean(),

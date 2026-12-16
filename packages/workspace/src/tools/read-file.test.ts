@@ -217,7 +217,37 @@ describe("ReadFile", () => {
     expect(Buffer.from(content, "utf8").toString("utf8")).toStrictEqual(
       content,
     );
-    expect(content).toContain(`${"a".repeat(1999)}...`);
+    expect(content.split("\n")[0]).toBe("a".repeat(1999));
+  });
+
+  it("says a line was cut on a line of its own, never in the file's text", async () => {
+    // A marker inside the line read as part of it: a model copying what it
+    // read wrote the `...` back into JSON and CSV.
+    const filePath = await probe(
+      "cut-line-probe.json",
+      `{\n  "data": "${"x".repeat(2400)}"\n}\n`,
+    );
+    const value = await readText({ filePath });
+    expect(value.content.split("\n")[1]).toBe(`  "data": "${"x".repeat(1989)}`);
+
+    const text = ReadFile.toModelOutput({
+      input: { explanation: "read", filePath },
+      output: value,
+      toolCallId: "123",
+    });
+    expect(
+      text.type === "text" &&
+        text.value.replace(/x{1989}/, "<1989 x>").replace(/\s+$/, ""),
+    ).toMatchInlineSnapshot(`
+      "<path>./cut-line-probe.json</path>
+      <content>
+         1→{
+         2→  "data": "<1989 x>
+      [line 2 is 2KB; only its first 2000 characters are shown above]
+         3→}
+         4→
+      </content>"
+    `);
   });
 
   it("measures each line once when cutting a read to the byte cap", async () => {

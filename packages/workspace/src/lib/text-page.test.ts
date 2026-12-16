@@ -31,6 +31,7 @@ describe("readTextPage", () => {
     }).toMatchInlineSnapshot(`
       {
         "byteCap": {
+          "cutLines": [],
           "hasMoreLines": true,
           "lines": [
             "aaaa",
@@ -41,6 +42,7 @@ describe("readTextPage", () => {
           "truncatedByBytes": true,
         },
         "crlf": {
+          "cutLines": [],
           "hasMoreLines": true,
           "lines": [
             "one",
@@ -52,9 +54,15 @@ describe("readTextPage", () => {
           "truncatedByBytes": false,
         },
         "cut": {
+          "cutLines": [
+            {
+              "bytes": 10,
+              "line": 1,
+            },
+          ],
           "hasMoreLines": false,
           "lines": [
-            "abcdef...",
+            "abcdef",
             "k",
           ],
           "offset": 1,
@@ -62,6 +70,7 @@ describe("readTextPage", () => {
           "truncatedByBytes": false,
         },
         "empty": {
+          "cutLines": [],
           "hasMoreLines": false,
           "lines": [
             "",
@@ -71,6 +80,7 @@ describe("readTextPage", () => {
           "truncatedByBytes": false,
         },
         "loneCrAtTheEnd": {
+          "cutLines": [],
           "hasMoreLines": false,
           "lines": [
             "one
@@ -81,15 +91,22 @@ describe("readTextPage", () => {
           "truncatedByBytes": false,
         },
         "offsetPastALongLastLine": {
+          "cutLines": [
+            {
+              "bytes": 16,
+              "line": 2,
+            },
+          ],
           "hasMoreLines": false,
           "lines": [
-            "abcdef...",
+            "abcdef",
           ],
           "offset": 2,
           "totalLines": 2,
           "truncatedByBytes": false,
         },
         "offsetPastTheEnd": {
+          "cutLines": [],
           "hasMoreLines": false,
           "lines": [
             "three",

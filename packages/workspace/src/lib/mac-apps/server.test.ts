@@ -304,6 +304,17 @@ describe("the helper apps' arguments", () => {
     expect(result.structuredContent).toEqual({ events: [EVENT] });
   });
 
+  it("answers a list's id, which tells apart two lists with one name", async () => {
+    const lists = [
+      { account: "iCloud", id: "L1", name: "Errands", writable: true },
+      { account: "iCloud", id: "L2", name: "Errands", writable: true },
+    ];
+    const { backend } = recording(ok(JSON.stringify(lists)));
+    const client = await connect("apple-reminders", backend);
+    const result = await client.callTool({ arguments: {}, name: "list_lists" });
+    expect(result.structuredContent).toEqual({ lists });
+  });
+
   it("says what a delete removed", async () => {
     const { backend } = recording(ok('{"deleted":"Q4 review","id":"E1"}'));
     const client = await connect("apple-calendar", backend);

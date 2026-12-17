@@ -24,6 +24,7 @@ const Account = z.string().min(1).optional().meta({
 
 const CalendarSchema = z.object({
   account: z.string(),
+  id: z.string(),
   name: z.string(),
   writable: z.boolean(),
 });
@@ -183,7 +184,7 @@ export const CALENDAR_APP: MacAppDefinition = {
   tools: [
     defineTool({
       description:
-        "Every calendar, with its account and whether it takes new events.",
+        "Every calendar, with its account, whether it takes new events, and its id, which any calendar input takes in place of the name to tell apart two with one name.",
       input: {},
       name: "list_calendars",
       output: { calendars: z.array(CalendarSchema) },
@@ -316,7 +317,7 @@ export const REMINDERS_APP: MacAppDefinition = {
   tools: [
     defineTool({
       description:
-        "Every reminder list, with its account and whether it takes new reminders.",
+        "Every reminder list, with its account, whether it takes new reminders, and its id, which any list input takes in place of the name to tell apart two with one name.",
       input: {},
       name: "list_lists",
       output: { lists: z.array(CalendarSchema) },

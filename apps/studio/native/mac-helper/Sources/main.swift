@@ -39,8 +39,9 @@ import Foundation
 //
 // A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30
 // (local time), with an optional Z or offset. A calendar or list is named
-// by its title; when two accounts share one, --account says which. An
-// empty value clears a field a change command is given.
+// by its title or its id; when two accounts share a title, --account says
+// which, and the id tells apart two in one account. An empty value clears a
+// field a change command is given.
 
 struct Failure: Error {
   let message: String
@@ -185,17 +186,20 @@ func calendarNamed(
   guard let name else { return nil }
   let all = store.calendars(for: entity)
   let kind = entity == .event ? "calendar" : "list"
-  let named = all.filter {
-    $0.title.caseInsensitiveCompare(name) == .orderedSame
-      && (account == nil || $0.source.title.caseInsensitiveCompare(account!) == .orderedSame)
-  }
+  let named =
+    all.first { $0.calendarIdentifier == name }.map { [$0] }
+    ?? all.filter {
+      $0.title.caseInsensitiveCompare(name) == .orderedSame
+        && (account == nil || $0.source.title.caseInsensitiveCompare(account!) == .orderedSame)
+    }
   guard let match = named.first else {
     let names = all.map { "\($0.title) (\($0.source.title))" }.joined(separator: ", ")
     fail("There is no \(kind) named \(name)\(account.map { " in \($0)" } ?? ""). There are: \(names).")
   }
   if named.count > 1 {
-    let accounts = named.map(\.source.title).joined(separator: ", ")
-    fail("More than one \(kind) is named \(name), in \(accounts); say which with --account.")
+    let ids = named.map { "\($0.calendarIdentifier) (\($0.source.title))" }
+      .joined(separator: ", ")
+    fail("More than one \(kind) is named \(name); pass its id instead: \(ids).")
   }
   // A subscribed or shared calendar takes no additions, and saving into one
   // fails with an error that does not say so.
@@ -240,7 +244,7 @@ case "calendars", "lists":
   emit(
     store.calendars(for: entity).map {
       [
-        "account": $0.source.title, "name": $0.title,
+        "account": $0.source.title, "id": $0.calendarIdentifier, "name": $0.title,
         "writable": $0.allowsContentModifications,
       ]
     })

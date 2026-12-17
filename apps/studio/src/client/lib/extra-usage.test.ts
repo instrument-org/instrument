@@ -1,0 +1,68 @@
+import { type SessionMessage } from "@instrument-org/workspace/client";
+import { describe, expect, it } from "vitest";
+
+import { extraUsageRun } from "./extra-usage";
+
+const NOW = new Date("2026-12-17T12:00:00Z");
+const RESETS_AT = NOW.getTime() / 1000 + 3600;
+
+function reply(id: string, provider: string, extraUsage?: object) {
+  return {
+    id,
+    metadata: {
+      aiGatewayModel: { name: "Model", params: { provider } },
+      createdAt: NOW,
+      ...(extraUsage && { extraUsage }),
+      sessionId: "s",
+    },
+    parts: [],
+    role: "assistant",
+  };
+}
+
+function run(...messages: object[]) {
+  return extraUsageRun(messages as unknown as SessionMessage.WithParts[], NOW);
+}
+
+describe("extraUsageRun", () => {
+  it("names a run by the plan's reset", () => {
+    expect(
+      run(
+        reply("a", "claude-account"),
+        reply("b", "claude-account", { planResetsAt: RESETS_AT }),
+      ),
+    ).toEqual({
+      about: `plan:${String(RESETS_AT)}`,
+      planResetsAt: new Date(RESETS_AT * 1000),
+    });
+  });
+
+  it("names a run with no reset by its first reply, past other providers' replies", () => {
+    expect(
+      run(
+        reply("a", "claude-account"),
+        reply("b", "claude-account", {}),
+        reply("c", "openai"),
+        reply("d", "claude-account", {}),
+      ),
+    ).toEqual({ about: "b" });
+  });
+
+  it.each([
+    {
+      messages: [
+        reply("a", "claude-account", {}),
+        reply("b", "claude-account"),
+      ],
+      name: "the plan's last reply was within its limit",
+    },
+    {
+      messages: [
+        reply("a", "claude-account", { planResetsAt: RESETS_AT - 7200 }),
+      ],
+      name: "the plan has reset since",
+    },
+  ])("is nothing once $name", ({ messages }) => {
+    expect(run(...messages)).toBeUndefined();
+  });
+});

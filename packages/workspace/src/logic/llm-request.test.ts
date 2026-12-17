@@ -2,6 +2,7 @@ import {
   APICallError,
   type LanguageModelV4Prompt,
   type LanguageModelV4StreamPart,
+  type SharedV4ProviderMetadata,
 } from "@ai-sdk/provider";
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import {
@@ -167,6 +168,7 @@ describe("llmRequestLogic", () => {
     modelProvider,
     onChunkReceived,
     provider = OUR_PROVIDER_CONFIG.type,
+    providerMetadata,
     reportedInputTokens = 3,
   }: {
     beforeStream?: (prompt: LanguageModelV4Prompt) => Promise<void>;
@@ -180,6 +182,8 @@ describe("llmRequestLogic", () => {
     modelProvider?: AIProviderType;
     onChunkReceived?: () => void;
     provider?: AIProviderType;
+    /** What the step's finish carries from the provider. */
+    providerMetadata?: SharedV4ProviderMetadata;
     reportedInputTokens?: number;
   }) {
     const mockLanguageModel = new MockLanguageModelV4({
@@ -195,6 +199,7 @@ describe("llmRequestLogic", () => {
               {
                 finishReason: { raw: finishReason, unified: finishReason },
                 logprobs: undefined,
+                providerMetadata,
                 type: "finish",
                 usage: {
                   inputTokens: {
@@ -1276,6 +1281,45 @@ describe("llmRequestLogic", () => {
     expect(reasoning?.state).toBe("done");
     expect(reasoning?.metadata.endedAt?.getTime()).toBeLessThan(
       call?.metadata.createdAt.getTime() ?? 0,
+    );
+  });
+
+  describe("extra usage on a Claude plan", () => {
+    /** The reply's extra usage, when its step finished with `isUsingOverage`. */
+    async function extraUsage(isUsingOverage: boolean | null) {
+      const { messages } = await createAndRunTestMachine({
+        chunks: [
+          { id: "1", type: "text-start" },
+          { delta: "Hello", id: "1", type: "text-delta" },
+          { id: "1", type: "text-end" },
+        ],
+        providerMetadata: {
+          "claude-account": {
+            rateLimit: {
+              isUsingOverage,
+              rateLimitType: "five_hour",
+              resetsAt: 1_800_000_000,
+              status: "allowed",
+              utilization: null,
+            },
+          },
+        },
+      });
+      const reply = messages.at(-1);
+      return reply?.role === "assistant"
+        ? reply.metadata.extraUsage
+        : "no reply";
+    }
+
+    it("records a reply served from extra usage, with the plan's reset", async () => {
+      expect(await extraUsage(true)).toEqual({ planResetsAt: 1_800_000_000 });
+    });
+
+    it.each([false, null])(
+      "records nothing for a reply within the plan (%s)",
+      async (isUsingOverage) => {
+        expect(await extraUsage(isUsingOverage)).toBeUndefined();
+      },
     );
   });
 

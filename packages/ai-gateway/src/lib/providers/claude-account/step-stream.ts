@@ -77,6 +77,7 @@ export async function pumpStep(
                 // The plan's usage, for a surface that shows it later.
                 ...(rateLimit && {
                   rateLimit: {
+                    isUsingOverage: rateLimit.isUsingOverage ?? null,
                     rateLimitType: rateLimit.rateLimitType ?? null,
                     resetsAt: rateLimit.resetsAt ?? null,
                     status: rateLimit.status,

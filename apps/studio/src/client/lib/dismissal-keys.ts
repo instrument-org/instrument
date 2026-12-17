@@ -11,6 +11,8 @@ export const dismissalKey = {
   browserImport: "browser-import",
   /** Not now on the card for an image the agent could not make, by its call: settles that card alone. */
   imageOffer: imageOfferKey,
+  /** The note that a Claude plan runs on extra usage, with the run (`extraUsageRun`) as `about`: hidden until the next run. */
+  extraUsage: "extra-usage",
   /** A newer-model offer set aside, by `offerKeyOf`. */
   modelOffer: (offer: string) => `model-offer/${offer}`,
   /** A project offer turned down in a chat, with the project as `about`, so another project's is still made. */

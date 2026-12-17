@@ -1028,6 +1028,118 @@ describe("the chat's billing notice", () => {
     expect(onContinue).toHaveBeenCalledOnce();
   });
 
+  it("offers Claude's usage page to add credits for a Claude turn refused for them", async () => {
+    const onContinue = vi.fn();
+    renderWithProviders(
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={
+          [
+            {
+              id: "msg_refused",
+              metadata: {
+                aiGatewayModel: {
+                  name: "Claude",
+                  params: { provider: "claude-account" },
+                },
+                createdAt: new Date(),
+                error: {
+                  classification: "usage-limit",
+                  kind: "api-call",
+                  message: "You're out of usage credits.",
+                  name: "AI_APICallError",
+                  responseBody: JSON.stringify({
+                    error: { type: "claude_account_credits_required" },
+                  }),
+                  statusCode: 402,
+                  url: "claude-account://",
+                },
+                sessionId: "s",
+              },
+              parts: [],
+              role: "assistant",
+            },
+          ] as unknown as SessionMessage.WithParts[]
+        }
+        modelURI={CLAUDE}
+        onContinue={onContinue}
+      />,
+    );
+
+    expect(
+      await screen.findByText("You’re out of Claude usage credits."),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Add credits" }));
+    await vi.waitFor(() => {
+      expect(openLink.mock.calls[0]?.[0]).toEqual({
+        url: "https://claude.ai/settings/usage",
+      });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onContinue).toHaveBeenCalledOnce();
+  });
+
+  const claudeReply = (id: string, extraUsage?: object) => ({
+    id,
+    metadata: {
+      aiGatewayModel: {
+        name: "Claude",
+        params: { provider: "claude-account" },
+      },
+      createdAt: new Date(),
+      ...(extraUsage && { extraUsage }),
+      sessionId: "s",
+    },
+    parts: [],
+    role: "assistant",
+  });
+
+  it("says a Claude chat went on to extra usage, until it is dismissed for that run", async () => {
+    const resetsAt = Math.floor(Date.now() / 1000) + 3600;
+    const messages = [
+      claudeReply("msg_within"),
+      claudeReply("msg_over", { planResetsAt: resetsAt }),
+    ] as unknown as SessionMessage.WithParts[];
+    const harness = (more: object[] = []) => (
+      <ChatNoteHarness
+        isAgentRunning
+        messages={[
+          ...messages,
+          ...(more as unknown as SessionMessage.WithParts[]),
+        ]}
+        modelURI={CLAUDE}
+      />
+    );
+    const { rerender } = renderWithProviders(harness());
+
+    expect(
+      await screen.findByText("You’re using Claude extra usage."),
+    ).toBeDefined();
+    expect(screen.getByText(/^Your plan resets at /)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Manage usage" }));
+    await vi.waitFor(() => {
+      expect(openLink.mock.calls[0]?.[0]).toEqual({
+        url: "https://claude.ai/settings/usage",
+      });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    // Another reply in the same run stays dismissed.
+    rerender(
+      harness([claudeReply("msg_over_again", { planResetsAt: resetsAt })]),
+    );
+    expect(screen.queryByText("You’re using Claude extra usage.")).toBeNull();
+    // A later run, past the plan's next reset, is said again.
+    rerender(
+      harness([
+        claudeReply("msg_within_again"),
+        claudeReply("msg_next_run", { planResetsAt: resetsAt + 86_400 }),
+      ]),
+    );
+    expect(
+      await screen.findByText("You’re using Claude extra usage."),
+    ).toBeDefined();
+  });
+
   const untimedChatGPTStop = (hoursAgo: number) =>
     [
       {

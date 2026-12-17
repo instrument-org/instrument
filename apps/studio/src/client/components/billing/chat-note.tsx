@@ -28,6 +28,7 @@ import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
+import { extraUsageNoteText, extraUsageRun } from "@/client/lib/extra-usage";
 import {
   CLAUDE_USAGE_URL,
   hasUsageReturned,
@@ -146,6 +147,7 @@ export function useChatNote({
   const [trialStartedAt, setTrialStartedAt] = useState<number>();
   const [dismissed, setDismissed] = useState<null | string>(null);
   const { dismiss, dismissals } = useDismissals();
+  const openLink = useOpenExternalLink();
 
   // The turn the conversation ended on: its last reply, unless something has
   // been said since. Context the session records after a turn is neither.
@@ -221,6 +223,10 @@ export function useChatNote({
   // PM" turns into Continue without waiting on anything else to change, and
   // one with no reset redraws as it ages (`untimedStopAge`). The trial's last
   // day turns from tomorrow into today at midnight, and is over at its end.
+  // Claude's extra usage is said until the plan resets, when the redraw takes
+  // it away.
+  const extraUsage =
+    provider === "claude-account" ? extraUsageRun(messages, now) : undefined;
   const ending = isOurs
     ? trialEnding(isSignedIn ? status : undefined, now)
     : undefined;
@@ -231,7 +237,7 @@ export function useChatNote({
         ? (plan.stop.resetsAt ?? untimedStopAgesAt(plan.stop, now))
         : plan?.stop.kind === "credits-required"
           ? plan.stop.resetsAt
-          : ending?.changesAt;
+          : (ending?.changesAt ?? extraUsage?.planResetsAt);
   const [, redraw] = useState(0);
   useEffect(() => {
     const wait = resetsAt ? resetsAt.getTime() - Date.now() : 0;
@@ -484,6 +490,42 @@ export function useChatNote({
           <span className="font-medium">
             {name ? `Ready to continue on ${name}` : "Ready to continue"}
           </span>
+        </ReplyNote>
+      ),
+    };
+  }
+
+  // A Claude plan past its own limit, which goes on from extra usage the
+  // person pays for.
+  if (
+    extraUsage &&
+    dismissals !== undefined &&
+    extraUsage.about !== dismissals[dismissalKey.extraUsage]?.about
+  ) {
+    const { line, title } = extraUsageNoteText(extraUsage, now);
+    return {
+      holdsSend: false,
+      rank: "quiet",
+      render: () => (
+        <ReplyNote
+          action={
+            <ReplyNoteButton
+              onClick={() => {
+                openLink(CLAUDE_USAGE_URL, { addReferral: false });
+              }}
+            >
+              Manage usage
+            </ReplyNoteButton>
+          }
+          data-plan-account-note="extra-usage"
+          icon={GaugeIcon}
+          line={line}
+          onDismiss={() => {
+            dismiss(dismissalKey.extraUsage, extraUsage.about);
+          }}
+          tone="neutral"
+        >
+          <span className="font-medium">{title}</span>
         </ReplyNote>
       ),
     };

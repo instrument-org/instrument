@@ -67,9 +67,9 @@ function toWindow<Input>(
 
 /**
  * While the website has the account (`on-web`), waits for it to come back:
- * with a plan or a trial, or sent back for a subscription the person
- * already pays for. One closed, or back with no plan, reads as canceled, so
- * the way in shows its choices again rather than going on without a plan.
+ * with a plan or a trial. One closed, or back with no plan, reads as
+ * canceled, so the way in shows its choices again rather than going on
+ * without a plan.
  * Outside setup the app-wide dialog waits too (`WebsiteWaitModal`), and says
  * by itself that the plan landed.
  */
@@ -90,9 +90,6 @@ async function finishOnWeb(
     }
     case "landed": {
       return { isSaid: place === "dialog", outcome: { kind: "ready" } };
-    }
-    case "use-subscription": {
-      return { outcome: { kind: "ready", next: "subscriptions" } };
     }
   }
 }

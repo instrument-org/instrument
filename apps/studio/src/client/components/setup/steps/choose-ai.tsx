@@ -148,8 +148,6 @@ export function ChooseAI({
         } else {
           setPage(from);
         }
-      } else if (outcome.kind === "ready" && outcome.next === "subscriptions") {
-        setPage({ kind: "subscriptions" });
       } else if (outcome.kind === "ready" && outcome.invite) {
         noteConnection({ kind: "sign-in", provider });
         setPage({ invite: outcome.invite, kind: "invite" });

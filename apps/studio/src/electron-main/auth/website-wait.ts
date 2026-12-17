@@ -5,7 +5,6 @@ import {
 } from "@/electron-main/lib/billing-status";
 import { openBillingWebsite } from "@/electron-main/lib/billing-website";
 import { setDefaultModel } from "@/electron-main/lib/set-default-model";
-import { isSetupUp } from "@/electron-main/lib/setup-state";
 import { getToken } from "@/electron-main/platform-api/utils";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
@@ -14,7 +13,6 @@ import {
   getAppWindows,
 } from "@/electron-main/windows/app-window";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
-import { commandWindow } from "@/electron-main/windows/window-command";
 import {
   type PlanOrTrial,
   type SignInPurpose,
@@ -212,25 +210,11 @@ export async function openWebsiteAgain(windowId: number) {
 }
 
 /**
- * The website's Open Instrument button reached the loopback. With
- * `subscriptions` the person chose to bring their own, which setup offers on
- * its page and the app in its Add a provider dialog. Without, they may be
- * back with a plan or with none.
+ * The website's button back to the app reached the loopback: the person may
+ * be back with a plan or with none.
  */
-export function receiveAppOpen(step: string | undefined) {
-  if (step === "subscriptions") {
-    if (trip?.isShown && trip.place === "setup") {
-      finish("use-subscription");
-    } else {
-      const window = openWindow(trip?.windowId) ?? getAppWindow();
-      if (trip?.isShown && trip.stage.stage !== "google") {
-        putAway(trip);
-      }
-      if (window && !isSetupUp()) {
-        commandWindow(window, { type: "addProvider" });
-      }
-    }
-  } else if (trip?.stage.stage === "plans" || trip?.stage.stage === "no-plan") {
+export function receiveAppOpen() {
+  if (trip?.stage.stage === "plans" || trip?.stage.stage === "no-plan") {
     void settle(trip);
   }
   focusWaitingWindow();

@@ -22,7 +22,6 @@ import { useInstrumentConnect } from "./use-connect";
 describe("useInstrumentConnect", () => {
   it.each([
     ["landed", { kind: "ready" }],
-    ["use-subscription", { kind: "ready", next: "subscriptions" }],
     ["no-plan", { kind: "canceled", signedIn: true }],
     ["closed", { kind: "canceled", signedIn: true }],
   ])("waits on the website, then answers %s as %o", async (back, expected) => {

@@ -41,11 +41,6 @@ export interface WebsiteWaitState {
 
 /**
  * How a wait on the website's plans ended: a plan or trial landed, the
- * person closed it, they came back with neither, or they chose on the
- * website to bring their own subscription.
+ * person closed it, or they came back with neither.
  */
-export type WebsiteWaitOutcome =
-  | "closed"
-  | "landed"
-  | "no-plan"
-  | "use-subscription";
+export type WebsiteWaitOutcome = "closed" | "landed" | "no-plan";

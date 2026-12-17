@@ -233,9 +233,9 @@ export function createAuthCallbackApp() {
     }
   });
 
-  // The website's Open Instrument buttons land here.
+  // The website's buttons back to the app land here.
   get(APP_OPEN_PATH, (c) => {
-    receiveAppOpen(c.req.query("step"));
+    receiveAppOpen();
     return c.html(renderAuthPage({ kind: "opened" }));
   });
 

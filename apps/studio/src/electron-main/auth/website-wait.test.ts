@@ -4,12 +4,10 @@ type Account = { planName?: string; state: string; tier: string };
 
 const main = vi.hoisted(() => ({
   account: { state: "plan-required", tier: "free" } as Account,
-  commands: [] as { command: unknown; window: number }[],
   defaultModel: undefined as string | undefined,
   defaultsPicked: 0,
   focused: [] as (number | undefined)[],
   isOffline: false,
-  isSetupUp: false,
   opened: [] as { page: string; plan?: string }[],
   reads: 0,
   token: "mine" as string | undefined,
@@ -62,9 +60,6 @@ vi.mock("@/electron-main/lib/set-default-model", () => ({
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
   getDefaultModelURI: () => main.defaultModel,
 }));
-vi.mock("@/electron-main/lib/setup-state", () => ({
-  isSetupUp: () => main.isSetupUp,
-}));
 vi.mock("@/electron-main/windows/app-window", () => {
   const windows = () =>
     main.windows.map((id) => ({
@@ -75,10 +70,6 @@ vi.mock("@/electron-main/windows/app-window", () => {
 });
 vi.mock("@/electron-main/windows/foreground", () => ({
   focusAppWindow: (id?: number) => main.focused.push(id),
-}));
-vi.mock("@/electron-main/windows/window-command", () => ({
-  commandWindow: (window: { webContents: { id: number } }, command: unknown) =>
-    main.commands.push({ command, window: window.webContents.id }),
 }));
 
 import { readBillingStatus } from "@/electron-main/lib/billing-status";
@@ -119,12 +110,10 @@ beforeEach(async () => {
   accounts += 1;
   Object.assign(main, {
     account: { state: "plan-required", tier: "free" },
-    commands: [],
     defaultModel: undefined,
     defaultsPicked: 0,
     focused: [],
     isOffline: false,
-    isSetupUp: false,
     opened: [],
     reads: 0,
     token: `account-${accounts}`,
@@ -200,7 +189,7 @@ describe("a plan bought on the website", () => {
     main.reads = 0;
     seePlans();
     paid();
-    receiveAppOpen(undefined);
+    receiveAppOpen();
     await vi.advanceTimersByTimeAsync(0);
     stop();
     expect(sent).toEqual([main.account]);
@@ -247,7 +236,7 @@ describe("reading the account", () => {
   it("reads at once on Open Instrument and on focus, as one read", async () => {
     seePlans();
     paid();
-    receiveAppOpen(undefined);
+    receiveAppOpen();
     publisher.publish("window.focus-changed", { webContentsId: 1 });
     publisher.publish("window.focus-changed", { webContentsId: 2 });
     void readBillingStatus();
@@ -289,7 +278,7 @@ describe("reading the account", () => {
 describe("coming back with no plan", () => {
   it("says so only after a second read, and still finishes in place later", async () => {
     seePlans();
-    receiveAppOpen(undefined);
+    receiveAppOpen();
     await vi.advanceTimersByTimeAsync(3000);
     expect(stageIn(1)).toBe("plans");
     await vi.advanceTimersByTimeAsync(1000);
@@ -302,7 +291,7 @@ describe("coming back with no plan", () => {
 
   it("goes by the second read when the payment is a moment behind", async () => {
     seePlans();
-    receiveAppOpen(undefined);
+    receiveAppOpen();
     await vi.advanceTimersByTimeAsync(1000);
     paid();
     await vi.advanceTimersByTimeAsync(3000);
@@ -312,14 +301,14 @@ describe("coming back with no plan", () => {
   it("is never concluded from a read that failed", async () => {
     seePlans();
     main.isOffline = true;
-    receiveAppOpen(undefined);
+    receiveAppOpen();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(stageIn(1)).toBe("plans");
   });
 
   it("waits again once the page is opened again", async () => {
     seePlans();
-    receiveAppOpen(undefined);
+    receiveAppOpen();
     await vi.advanceTimersByTimeAsync(4000);
     await openWebsiteAgain(1);
     expect(main.opened).toEqual([{ page: "again" }]);
@@ -329,7 +318,7 @@ describe("coming back with no plan", () => {
   it("ends setup's wait, which goes back to its choices", async () => {
     seePlans({ place: "setup" });
     const ended = websiteWaitEnded(1);
-    receiveAppOpen(undefined);
+    receiveAppOpen();
     await vi.advanceTimersByTimeAsync(4000);
     await expect(ended).resolves.toBe("no-plan");
   });
@@ -350,7 +339,7 @@ describe("coming back with no plan", () => {
       has();
       await readBillingStatus();
       seePlans();
-      receiveAppOpen(undefined);
+      receiveAppOpen();
       await vi.advanceTimersByTimeAsync(3000);
       expect(stageIn(1)).toBe("plans");
       const ended = websiteWaitEnded(1);
@@ -408,7 +397,7 @@ describe("a plan that lands after the dialog was closed", () => {
     seePlans();
     closeWebsiteWait(1);
     paid();
-    receiveAppOpen(undefined);
+    receiveAppOpen();
     await vi.advanceTimersByTimeAsync(0);
     expect(websiteWaitIn(1).late).toMatchObject({ got: "plan" });
   });
@@ -462,7 +451,7 @@ describe("an account not read before the trip", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(main.reads).toBe(1);
     expect(stageIn(1)).toBe("plans");
-    receiveAppOpen(undefined);
+    receiveAppOpen();
     await vi.advanceTimersByTimeAsync(4000);
     expect(websiteWaitIn(1)).toEqual({ late: null, wait: null });
 
@@ -509,33 +498,6 @@ describe("two windows", () => {
     expect(stageIn(2)).toBe("plans");
     closeWebsiteWait(1);
     expect(stageIn(2)).toBe("plans");
-  });
-});
-
-describe("bringing their own AI from the website", () => {
-  it("ends setup's wait with it", async () => {
-    main.isSetupUp = true;
-    seePlans({ place: "setup" });
-    const ended = websiteWaitEnded(1);
-    receiveAppOpen("subscriptions");
-    await expect(ended).resolves.toBe("use-subscription");
-    receiveAppOpen("subscriptions");
-    expect(main.commands).toEqual([]);
-  });
-
-  it("opens Add a provider where the dialog was, and with nothing waiting", async () => {
-    seePlans({ windowId: 2 });
-    const ended = websiteWaitEnded(2);
-    receiveAppOpen("subscriptions");
-    await expect(ended).resolves.toBe("closed");
-    expect(stageIn(2)).toBeUndefined();
-    main.token = undefined;
-    publisher.publish("session.apiBearerToken.updated", null);
-    receiveAppOpen("subscriptions");
-    expect(main.commands).toEqual([
-      { command: { type: "addProvider" }, window: 2 },
-      { command: { type: "addProvider" }, window: 1 },
-    ]);
   });
 });
 

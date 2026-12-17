@@ -9,8 +9,7 @@ export const AUTH_CALLBACK_PATHS = {
 } as const;
 
 /**
- * Where the website's Open Instrument buttons send the browser: brings the
- * window forward, and with `?step=subscriptions` takes a sign-up that went
- * on to the website back to the subscriptions in setup.
+ * Where the website's buttons back to the app send the browser, which brings
+ * the window forward.
  */
 export const APP_OPEN_PATH = "/open";

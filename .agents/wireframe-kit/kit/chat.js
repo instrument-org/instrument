@@ -17,6 +17,10 @@
 /** The agent at work (icons/working-mark.tsx): one green dot, 10px across, breathing in a 20px box with a faint ring. */
 const workingMark = `<span class="relative grid size-5 shrink-0 place-items-center"><span class="absolute size-4 rounded-full bg-[radial-gradient(circle,rgba(95,174,147,0.38),transparent_70%)]"></span><span class="absolute size-[18px] rounded-full border-[1.5px] border-[rgba(95,174,147,0.35)]"></span><span class="relative size-2.5 rounded-full bg-[#1f8a6a]"></span></span>`;
 
+/** A still of the brand's shimmer (globals.css .brand-shiny-text) on what the agent is doing in the transcript: deep green with its pale glint. */
+const brandWorkLine = (line) =>
+  `<span class="bg-[linear-gradient(105deg,light-dark(#17604a,#2e9e79)_20%,#55e8bb_45%,light-dark(#17604a,#2e9e79)_70%)] bg-clip-text text-transparent">${line}</span>`;
+
 /** Where a turn starts (chat-separator.tsx): the day, the time and the model, centered, small and faint. */
 const turnMeta = ({
   when = "Today 9:41 AM",
@@ -100,7 +104,7 @@ const activityRow = (label, { icon = "terminal-window", live = false, clock = "4
     ? workingMark
     : `<span class="grid size-5 shrink-0 place-items-center rounded-lg bg-black/5"><i class="ph ph-${done ? "check" : icon} text-[12px] text-foreground/70"></i></span>`;
   const right = [count && `<span class="text-foreground/70">${count}</span>`, live && clock && `· ${clock}`].filter(Boolean).join(" ");
-  return `<div class="flex min-w-0 flex-col"><div class="flex h-7 max-w-full min-w-0 items-center gap-2 text-sm">${mark}<span class="min-w-0 truncate ${live ? "text-brand-600" : "text-muted-foreground"}">${label}</span>${sites.length ? `<span class="flex shrink-0 items-center gap-0.5">${sites.map((s) => SITES[s].mark("size-3.5 text-[7px]")).join("")}</span>` : ""}${right ? `<span class="flex shrink-0 items-center text-xs text-muted-foreground tabular-nums">${right}</span>` : ""}${live && !open ? "" : `<i class="ph ph-caret-right shrink-0 text-[12px] text-muted-foreground ${open ? "rotate-90" : ""}"></i>`}</div>${live && explanation ? `<span class="ml-7 block truncate text-xs text-muted-foreground">${explanation}</span>` : ""}</div>`;
+  return `<div class="flex min-w-0 flex-col"><div class="flex h-7 max-w-full min-w-0 items-center gap-2 text-sm">${mark}<span class="min-w-0 truncate ${live ? "" : "text-muted-foreground"}">${live ? brandWorkLine(label) : label}</span>${sites.length ? `<span class="flex shrink-0 items-center gap-0.5">${sites.map((s) => SITES[s].mark("size-3.5 text-[7px]")).join("")}</span>` : ""}${right ? `<span class="flex shrink-0 items-center text-xs text-muted-foreground tabular-nums">${right}</span>` : ""}${live && !open ? "" : `<i class="ph ph-caret-right shrink-0 text-[12px] text-muted-foreground ${open ? "rotate-90" : ""}"></i>`}</div>${live && explanation ? `<span class="ml-7 block truncate text-xs text-muted-foreground">${explanation}</span>` : ""}</div>`;
 };
 
 /** A finished turn's work folded into one line (turn-view.tsx WorkedRow): a check in the mark's box, "Worked for 2m" or the turn's summary, the sites it reached, and the caret. */
@@ -108,7 +112,7 @@ const workedRow = (label = "Worked for 2m", { sites = [] } = {}) => activityRow(
 
 /** "Thinking" while no call runs (turn-view.tsx ThinkingRow), with its clock. */
 const thinkingRow = (clock = "4s") =>
-  `<div class="flex h-7 items-center gap-2 text-sm">${workingMark}<span class="text-brand-600">Thinking</span><span class="text-xs text-muted-foreground tabular-nums">· ${clock}</span></div>`;
+  `<div class="flex h-7 items-center gap-2 text-sm">${workingMark}<span>${brandWorkLine("Thinking")}</span><span class="text-xs text-muted-foreground tabular-nums">· ${clock}</span></div>`;
 
 /**
  * What still runs once the chat's own turn has ended (running-line.tsx), one line at
@@ -117,7 +121,7 @@ const thinkingRow = (clock = "4s") =>
  * one's clock. Pressing it lists each with its own Stop.
  */
 const runningLine = (label = "1 task running", { clock = "2m 14s", tasks = true } = {}) =>
-  `<div class="flex h-7 items-center gap-2 self-start text-sm">${tasks ? workingMark : `<span class="grid size-5 place-items-center"><i class="ph ph-terminal-window text-[16px] text-muted-foreground"></i></span>`}<span class="${tasks ? "text-brand-600" : "text-muted-foreground"}">${label}</span><span class="flex items-center text-xs text-muted-foreground tabular-nums"><span class="mr-1 size-0.5 rounded-full bg-current"></span>${clock}</span></div>`;
+  `<div class="flex h-7 items-center gap-2 self-start text-sm">${tasks ? workingMark : `<span class="grid size-5 place-items-center"><i class="ph ph-terminal-window text-[16px] text-muted-foreground"></i></span>`}<span class="${tasks ? "" : "text-muted-foreground"}">${tasks ? brandWorkLine(label) : label}</span><span class="flex items-center text-xs text-muted-foreground tabular-nums"><span class="mr-1 size-0.5 rounded-full bg-current"></span>${clock}</span></div>`;
 
 /**
  * A task the chat started (transcript/task-card.tsx), at most 460 wide: its step, a dot
@@ -130,7 +134,7 @@ const taskCard = ({ line = "Reading plans on zendesk.com", title = "Competitor p
   <div class="flex max-w-115 flex-col gap-2">
     <div class="flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 ${working ? "border-brand-600/40 bg-brand-500/10" : "border-transparent bg-muted/60"}">
       <span class="min-w-0 flex-1">
-        <span class="flex min-w-0 items-center gap-1.5"><span class="min-w-0 truncate text-sm ${working ? "text-brand-600" : "text-foreground"}">${line}</span>${
+        <span class="flex min-w-0 items-center gap-1.5"><span class="min-w-0 truncate text-sm ${working ? "" : "text-foreground"}">${working ? brandWorkLine(line) : line}</span>${
           working
             ? `<span class="flex shrink-0 items-center gap-0.5 text-brand-600">${`<span class="size-1 rounded-full bg-current"></span>`.repeat(3)}</span>`
             : failed
@@ -319,7 +323,8 @@ const feedbackButton = `<span class="mr-1 flex h-7 shrink-0 items-center rounded
  * the crumb (the project's mark and name in its ink, or with no `project` the chats mark
  * and "Chats" in muted ink; a press shows those chats in the side panel), then "/", which
  * turns into a caret under the pointer and changes the project (`crumbHover` draws that,
- * both halves lit), the title with its caret (the chat's menu), then at the right
+ * both halves lit), the title with its caret (the chat's menu), the two held to 384px
+ * so a long title truncates, then at the right
  * `right` (a proposal's own controls), Feedback (`feedback`), New Tab's +, and then ×
  * when `close` (a side of a split group) or else Show Side Panel, which `panel` (the
  * panel shown) hides. `branched` puts the branch mark before the title of a chat
@@ -330,9 +335,9 @@ const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", feed
   const fill = crumbHover ? "bg-foreground/5" : "";
   const crumb = `<span class="mr-1.5 -ml-1.5 flex h-8 max-w-1/2 min-w-0 shrink-0 items-center"><span class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-lg pr-1 pl-1.5 text-sm ${fill} ${t ? "text-(--project-tint-ink)" : "text-muted-foreground"}" ${t ? `style="${projectTint(t.color)}"` : ""}>${t ? projectMark(t, "md") : `<i class="ph ph-chats-circle shrink-0 text-[16px]"></i>`}<span class="max-w-40 min-w-0 truncate">${t ? t.name : "Chats"}</span></span><span class="flex h-8 w-5 shrink-0 items-center justify-center rounded-r-lg ${fill}">${crumbHover ? `<i class="ph ph-caret-down text-[12px] text-muted-foreground"></i>` : `<span class="text-sm text-foreground/30">/</span>`}</span></span>`;
   return `
-  <div class="flex h-10 w-full min-w-0 shrink-0 items-center gap-x-1 bg-background pr-2 pl-1.5">
-    ${toggle ? `<span class="flex shrink-0 items-center pr-2">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
-    <div class="flex h-8 min-w-0 flex-1 items-center">${crumb}<span class="flex h-8 min-w-0 items-center text-sm font-medium">${branched ? `<i class="ph ph-git-branch mr-1 shrink-0 text-[14px] text-muted-foreground"></i>` : ""}<span class="min-w-0 truncate pr-0.5">${title}</span><span class="grid h-8 shrink-0 place-items-center px-1"><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span></span></div>
+  <div class="flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background pr-1.5 pl-1.5">
+    ${toggle ? `<span class="flex shrink-0 items-center pr-1">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
+    <div class="flex h-8 min-w-0 flex-1 items-center">${crumb}<span class="flex h-8 max-w-96 min-w-0 items-center text-sm font-medium">${branched ? `<i class="ph ph-git-branch mr-1 shrink-0 text-[14px] text-muted-foreground"></i>` : ""}<span class="min-w-0 truncate pr-0.5">${title}</span><span class="grid h-8 shrink-0 place-items-center px-1"><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span></span></div>
     <div class="flex shrink-0 items-center gap-1">${right}${feedback ? feedbackButton : ""}</div>
     <div class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
   </div>`;

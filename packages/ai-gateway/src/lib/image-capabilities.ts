@@ -208,7 +208,11 @@ export function imageModelSupportsStreaming(
 // Validates agent-supplied parameters against the selected model's catalog and
 // splits them into the standard AI SDK image param (aspectRatio) and the
 // top-level provider-option bag (quality/background). Unsupported names or
-// out-of-range values are dropped.
+// out-of-range values are dropped. A model that takes `medium` is asked for it
+// when the agent names no quality, since one left unset is the model's own
+// `auto`, which can cost as much as `high`.
+const DEFAULT_QUALITY = "medium";
+
 export function resolveImageParameters({
   parameters,
   providerType,
@@ -231,7 +235,11 @@ export function resolveImageParameters({
   // capabilities.params.
   for (const knob of Object.keys(capabilities.params) as ImageKnob[]) {
     const spec = capabilities.params[knob];
-    const value = parameters?.[knob];
+    const value =
+      parameters?.[knob] ??
+      (knob === "quality" && spec?.values.includes(DEFAULT_QUALITY)
+        ? DEFAULT_QUALITY
+        : undefined);
     if (spec === undefined || value === undefined) {
       continue;
     }

@@ -130,13 +130,17 @@ describe("generateBufferedImage parameter mapping", () => {
     await callBuffered("openrouter", { aspectRatio: "16:9" });
 
     expect(lastAspectRatio()).toBe("16:9");
-    expect(lastProviderOptions()).toBeUndefined();
+    expect(lastProviderOptions()).toEqual({
+      openrouter: { quality: "medium" },
+    });
   });
 
   it("drops parameters the selected model does not support", async () => {
     await callBuffered(OUR_MODELS.providerType, { aspectRatio: "16:9" });
     expect(lastAspectRatio()).toBeUndefined();
-    expect(lastProviderOptions()).toBeUndefined();
+    expect(lastProviderOptions()).toEqual({
+      openrouter: { quality: "medium" },
+    });
 
     await callBuffered("openrouter", { aspectRatio: "8:1", quality: "high" });
     expect(lastAspectRatio()).toBeUndefined();
@@ -161,10 +165,12 @@ describe("generateBufferedImage parameter mapping", () => {
     expect(call?.[0].aspectRatio).toBeUndefined();
   });
 
-  it("omits providerOptions and aspectRatio when no parameters are given", async () => {
+  it("asks for medium quality and no aspect ratio when no parameters are given", async () => {
     await callBuffered(OUR_MODELS.providerType);
 
-    expect(lastProviderOptions()).toBeUndefined();
+    expect(lastProviderOptions()).toEqual({
+      openrouter: { quality: "medium" },
+    });
     expect(lastAspectRatio()).toBeUndefined();
   });
 });

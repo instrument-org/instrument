@@ -31,8 +31,22 @@ describe("resolveImageParameters", () => {
     });
 
     expect(result.aspectRatio).toBe("16:9");
-    expect(result.providerParams).toEqual({});
+    expect(result.providerParams).toEqual({ quality: "medium" });
   });
+
+  it.each([
+    { providerType: INSTRUMENT, quality: "medium" },
+    { providerType: "x-ai", quality: "medium" },
+    { providerType: "google", quality: undefined },
+  ] as const)(
+    "asks $providerType for $quality when no quality is named",
+    ({ providerType, quality }) => {
+      expect(
+        resolveImageParameters({ parameters: {}, providerType }).providerParams
+          .quality,
+      ).toBe(quality);
+    },
+  );
 
   const droppedCases: {
     note: string;
@@ -72,7 +86,9 @@ describe("resolveImageParameters", () => {
       const result = resolveImageParameters({ parameters, providerType });
 
       expect(result.aspectRatio).toBeUndefined();
-      expect(result.providerParams).toEqual({});
+      for (const [name, value] of Object.entries(parameters)) {
+        expect(result.providerParams[name]).not.toBe(value);
+      }
     },
   );
 

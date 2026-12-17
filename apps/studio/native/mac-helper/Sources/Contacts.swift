@@ -235,37 +235,93 @@ func allGroups() -> [CNGroup] {
   }
 }
 
+/// The group `--group` names, by its id or its name; a name two groups
+/// share is refused with their ids.
 func groupNamed(_ name: String) -> CNGroup? {
-  allGroups().first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+  let groups = allGroups()
+  if let group = groups.first(where: { $0.identifier == name }) { return group }
+  let named = groups.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+  if named.count > 1 {
+    let ids = named.map { group in
+      "\(group.identifier) (\(accountOf(group: group)?.name ?? "unknown account"))"
+    }
+    fail("More than one group is named \(name); pass its id instead: \(ids.joined(separator: ", ")).")
+  }
+  return named.first
+}
+
+func accountOf(group: CNGroup) -> CNContainer? {
+  accountMatching(CNContainer.predicateForContainerOfGroup(withIdentifier: group.identifier))
 }
 
 /// Adds or removes the people `--ids` names in the group `--group`; adding
-/// makes the group, in the default account, when there is none by that name.
+/// makes the group, in the account their cards are in, when there is none
+/// by that name. A group has only cards from its own account, so each
+/// person's card in that account is the one that joins or leaves.
 func groupMembersAnswer(adding: Bool) -> [String: Any] {
   guard let name = given["group"], !name.isEmpty else { fail("This needs --group <name>.") }
-  let ids = idsGiven()
+  let people = idsGiven().map { id in
+    let cards = cardsOf([id])
+    return (
+      name: contactName(contactWithId(id)),
+      cards: cards.map { (card: $0, account: accountOf(card: $0)) }
+    )
+  }
   var group = groupNamed(name)
   if group == nil {
     guard adding else {
       let names = allGroups().map(\.name).joined(separator: ", ")
       fail("There is no group named \(name). There are: \(names.isEmpty ? "none" : names).")
     }
+    // The account every one of them has a card in, the default one first.
+    var shared = Set(people[0].cards.compactMap { $0.account?.identifier })
+    for person in people.dropFirst() {
+      shared.formIntersection(person.cards.compactMap { $0.account?.identifier })
+    }
+    let defaultAccount = contactStore.defaultContainerIdentifier()
+    guard let accountId = shared.contains(defaultAccount) ? defaultAccount : shared.sorted().first
+    else {
+      let accounts = people.map { person in
+        "\(person.name) (\(person.cards.compactMap { $0.account?.name }.joined(separator: ", ")))"
+      }
+      fail(
+        "A group has only cards from its own account, and these people have no account in common: \(accounts.joined(separator: "; ")). Make a group for each account."
+      )
+    }
+    let accountName =
+      accountMatching(CNContainer.predicateForContainers(withIdentifiers: [accountId]))?.name
+      ?? "their account"
     let made = CNMutableGroup()
     made.name = name
     let request = CNSaveRequest()
-    request.add(made, toContainerWithIdentifier: nil)
-    execute(request, "make the group \(name)")
-    group = groupNamed(name) ?? made
+    request.add(made, toContainerWithIdentifier: accountId)
+    execute(request, "make the group \(name) in \(accountName)")
+    group = made
   }
   guard let group else { fail("Could not find the group \(name).") }
+  let account = accountOf(group: group)
   let request = CNSaveRequest()
-  for id in ids {
-    let contact = contactWithId(id, keys: [CNContactIdentifierKey as CNKeyDescriptor])
-    if adding {
-      request.addMember(contact, to: group)
-    } else {
-      request.removeMember(contact, from: group)
+  var outside: [String] = []
+  for person in people {
+    guard let card = person.cards.first(where: { $0.account?.identifier == account?.identifier })
+    else {
+      let accounts = person.cards.compactMap { $0.account?.name }.joined(separator: ", ")
+      outside.append("\(person.name) (\(accounts))")
+      continue
     }
+    if adding {
+      request.addMember(card.card, to: group)
+    } else {
+      request.removeMember(card.card, from: group)
+    }
+  }
+  if !outside.isEmpty {
+    let groupAccount = account?.name ?? "another account"
+    fail(
+      adding
+        ? "\(name) is a group in \(groupAccount), and a group has only cards from its own account. These people have no card there: \(outside.joined(separator: "; "))."
+        : "\(name) is a group in \(groupAccount), and these people have no card there, so they are not in it: \(outside.joined(separator: "; "))."
+    )
   }
   execute(request, adding ? "add to the group \(name)" : "remove from the group \(name)")
   return groupAnswer(group)

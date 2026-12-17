@@ -1633,7 +1633,7 @@ The first time a chat uses Calendar, macOS may ask the person. Exit code 2 means
 - update_contact(birthday?, emails?, family_name?, given_name?, job_title?, nickname?, organization?, phones?, id): Change a card: each field given is set, and the rest stay as they are. An empty name, nickname, organization or job title clears it.
 - delete_contact(id): Delete a card from Contacts, on every device its account syncs to.
 - list_groups(): Every group, with how many people are in it.
-- add_to_group(group, ids): Add people to a group by their ids, making the group in the default account when there is none by that name. A group's link shows the person its cards together, to look over or delete at once.
+- add_to_group(group, ids): Add people to a group by their ids, making the group in their account when there is none by that name; a group has only cards from its own account. A group's link shows the person its cards together, to look over or delete at once.
 - remove_from_group(group, ids): Take people out of a group by their ids. Their cards stay in Contacts.
 
 An item's \`link\`, when it has one, opens it in Contacts; when the person would want to open the item, put the link in a Markdown link in your reply.

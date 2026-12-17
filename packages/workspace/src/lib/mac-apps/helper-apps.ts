@@ -170,7 +170,9 @@ async function changeGroup(
 }
 
 const GroupMembers = {
-  group: z.string().min(1).meta({ description: "The group's name." }),
+  group: z.string().min(1).meta({
+    description: "The group's name, or its id when two share the name.",
+  }),
   ids: z.array(z.string().min(1)).min(1),
 };
 
@@ -529,7 +531,7 @@ export const CONTACTS_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "Add people to a group by their ids, making the group in the default account when there is none by that name. A group's link shows the person its cards together, to look over or delete at once.",
+        "Add people to a group by their ids, making the group in their account when there is none by that name; a group has only cards from its own account. A group's link shows the person its cards together, to look over or delete at once.",
       input: GroupMembers,
       name: "add_to_group",
       output: { group: GroupSchema },

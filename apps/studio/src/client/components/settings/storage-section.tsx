@@ -491,8 +491,8 @@ function InstrumentFolder() {
             <AlertDialogTitle>Move your Instrument folder?</AlertDialogTitle>
             <AlertDialogDescription>
               {to?.contents === "new"
-                ? `${APP_NAME} will make this folder, then restart to move your chats there.`
-                : `${APP_NAME} will restart to move your chats there.`}
+                ? `${APP_NAME} will make this folder, then restart to move your chats and files there.`
+                : `${APP_NAME} will restart to move your chats and files there.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogBody className="flex flex-col gap-4">

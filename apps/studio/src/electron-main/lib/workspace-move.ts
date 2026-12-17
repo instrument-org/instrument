@@ -599,19 +599,22 @@ function makeMove({
   let at = pointed ? moved : workspace;
   const failures = pending.failures ?? 0;
   try {
+    const placed =
+      !pointed &&
+      !isSameFolder(fromData, toData) &&
+      (isPlacedCopy(toData, pending.copyMark) ||
+        (!entryExists(fromData) && isRecordsOf(toData, entry.workspaceId)));
+    // Every step left waits, the ones after the entry names the target too:
+    // they move folders the other process has chats working in.
+    const holder = openElsewhereBy(machineDir);
+    if (holder !== null) {
+      done.push(
+        `left the move to ${to} for a launch that finds process ${holder.toString()} gone`,
+      );
+      return { done, workspace: pointed || placed ? moved : workspace };
+    }
     if (!pending.leftAside) {
       if (!pointed) {
-        const placed =
-          !isSameFolder(fromData, toData) &&
-          (isPlacedCopy(toData, pending.copyMark) ||
-            (!entryExists(fromData) && isRecordsOf(toData, entry.workspaceId)));
-        const holder = openElsewhereBy(machineDir);
-        if (holder !== null) {
-          done.push(
-            `left the move to ${to} for a launch that finds process ${holder.toString()} gone`,
-          );
-          return { done, workspace: placed ? moved : workspace };
-        }
         // 1. A whole copy at the target.
         if (placed) {
           done.push(
@@ -673,6 +676,7 @@ function makeMove({
             done.push(
               `gave up the move to ${to}: ${attempts.toString()} launches stopped partway through putting ${fromData} there; left everything where it was`,
             );
+            removePartialCopy(toData, done);
             return { done, workspace };
           }
           if (failures >= MOVE_FAILURES) {
@@ -680,13 +684,7 @@ function makeMove({
             done.push(
               `gave up the move to ${to}: putting ${fromData} there failed in ${failures.toString()} launches; left everything where it was`,
             );
-            try {
-              removePartialCopiesSync(toData);
-            } catch (error) {
-              done.push(
-                `could not delete the partial copy beside ${toData} (${String(error)})`,
-              );
-            }
+            removePartialCopy(toData, done);
             return { done, workspace };
           }
           updatePendingMove(userDataDir, workspace.id, {
@@ -748,6 +746,14 @@ function makeMove({
             `could not write the stored paths at ${to} (${String(error)})`,
           );
         }
+        // The original's records, whole at the target since step 1.
+        for (const aside of asidesOf(fromData)) {
+          try {
+            removeEntrySync(aside);
+          } catch (error) {
+            done.push(`could not delete ${aside} (${String(error)})`);
+          }
+        }
         return { done, workspace: at };
       }
       // 3. The original aside.
@@ -762,16 +768,21 @@ function makeMove({
           );
         }
       }
-      // 4. The rest of the old folder.
-      moveTheRest({ done, from, to });
-      // 5. Stored paths written where they went.
-      done.push(
-        ...rewriteStoredPaths({
-          machineDir,
-          moves: [{ from, to }],
-          rootDir: to,
-        }),
-      );
+      try {
+        // 4. The rest of the old folder.
+        moveTheRest({ done, from, to });
+      } finally {
+        // 5. Stored paths written where they went, whether or not all of
+        // the rest moved: the workspace is at the target either way, and
+        // what did move is found only by its new path.
+        done.push(
+          ...rewriteStoredPaths({
+            machineDir,
+            moves: [{ from, to }],
+            rootDir: to,
+          }),
+        );
+      }
     }
     // 6. The original's records deleted, and the old folder once empty.
     const left = asidesOf(fromData).filter((aside) => {
@@ -1030,9 +1041,24 @@ function isSettled(workspacePath: string) {
   );
 }
 
+/** Deletes the partial copy a move that is given up left beside `toData`. */
+function removePartialCopy(toData: string, done: string[]) {
+  try {
+    removePartialCopiesSync(toData);
+  } catch (error) {
+    done.push(
+      `could not delete the partial copy beside ${toData} (${String(error)})`,
+    );
+  }
+}
+
+/** An entry a move across volumes renamed aside once its copy was whole (`setAsideSync`). */
+const ASIDE_NAME = /\.moved-\d+-\d+$/;
+
 /**
  * Everything at the old folder's top level but its records and their aside,
- * into the target where each name is free.
+ * into the target where each name is free. An aside an earlier try could
+ * not delete is deleted, never moved: its copy is at the target already.
  */
 function moveTheRest({
   done,
@@ -1061,8 +1087,25 @@ function moveTheRest({
       fs.rmSync(entry, { force: true });
       continue;
     }
-    mergeEntrySync(entry, path.join(to, name), (left, taken) => {
-      done.push(`left ${left}: ${taken} is already there`);
-    });
+    if (ASIDE_NAME.test(name)) {
+      try {
+        removeEntrySync(entry);
+      } catch (error) {
+        done.push(`could not delete ${entry} (${String(error)})`);
+      }
+      continue;
+    }
+    mergeEntrySync(
+      entry,
+      path.join(to, name),
+      (left, taken) => {
+        done.push(`left ${left}: ${taken} is already there`);
+      },
+      (link, error) => {
+        done.push(
+          `left out the link ${link}, which ${to} cannot hold (${String(error)})`,
+        );
+      },
+    );
   }
 }

@@ -11,6 +11,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 - **A, B, C are fixed.** A second reader checked A, B, D, F, G, H and J against the cited lines and found each described accurately.
 - **D and E are the ones that turn any other launch bug into a stranded install.** The recovery window (a window opened in the app's place after two launches that did not open) answers D once it lands.
 - **K, L, O: reproduce before fixing.** Each depends on Windows or installer behavior nobody ran.
+- **T through Z came from a second reading of the workspace move** and sit after S. What the app itself makes at a workspace's top level, for deciding G and Y: `.instrument/` with its `.moved-` and `.partial-` siblings, `Files/`, `Projects/`, `Memory/` and `Skills/`, and from earlier builds `Apps/` and `Drafts/`. Everything else there moves too: dotfiles, a `.git`, other programs' folders.
 - **M through S are lower:** slow launches, growth, and conditions that need an unusual setup.
 
 ## Findings
@@ -64,7 +65,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 ### G. Moving the workspace moves everything at the old folder's top level, and the confirmation names only chats
 
-- Status: open
+- Status: open (the confirmation says "your chats and files" since the fix for W; what moves is unchanged)
 - Impact: high (the person's own files relocated unasked; across volumes the originals are removed after the copy)
 - Where: [workspace-move.ts](/apps/studio/src/electron-main/lib/workspace-move.ts) `moveTheRest`, [storage-section.tsx](/apps/studio/src/client/components/settings/storage-section.tsx)
 - What: `moveTheRest` moves every top-level name but `.instrument`. Where the workspace is a folder picked "as it is" with the person's files already in it (Documents is only warned about), a later Move takes all of them, and Settings says "Instrument will restart to move your chats there."
@@ -170,6 +171,39 @@ A sixth reader took the move alone, end to end, after F and G. Probes ran on mac
 - Impact: high, narrow (one file's contents lost for good)
 - Where: [move-entry.ts](/packages/workspace/src/lib/move-entry.ts) `copyEntrySync`, `moveEntrySync`
 - Verification: `Notes.md` and `notes.md` on a case-sensitive APFS image became one file and `ditto` exited 0; with the check the copy throws. A copy to exFAT, where `ditto` adds `._` files, passes.
+
+### V. A second launch finishes a stuck move's later steps under the running app
+
+- Status: fixed (every step left waits while another live process has the workspace open)
+- Impact: medium (on Windows and Linux, where a shortcut or a sign-in link starts a process: the folders chats are working in move from under them)
+- Where: [workspace-move.ts](/apps/studio/src/electron-main/lib/workspace-move.ts) `makeMove`
+- What: the stand-down for a live holder covered only the steps before the registry entry names the target. The move runs ahead of the single-instance lock.
+
+### W. What a move that stops partway leaves behind
+
+- Status: fixed
+- Impact: medium
+- Where: [workspace-move.ts](/apps/studio/src/electron-main/lib/workspace-move.ts)
+- What: stored paths were written only when the whole old folder had moved, so what did move was still named by its old path; a `<name>.moved-*` aside whose delete had failed was carried into the target as a folder of its own on the next try; and a move given up left its partial copy beside the target, and the original's records set aside in the old folder, for good.
+
+### X. Off macOS, a link the target can't hold is left out of the person's files
+
+- Status: open (said in the log since the fix for W; the link is still left out, as it is for the records)
+- Impact: medium (a package manager's or a virtualenv's links gone on a network share, or where the account may not make symbolic links)
+- Where: [move-entry.ts](/packages/workspace/src/lib/move-entry.ts) `copyLinkSync`
+
+### Y. A workspace moved out of the app's own data leaves its finished work and projects in the home folder's Instrument folder
+
+- Status: open
+- Impact: medium, early installs only (the Files folder looks empty after the move)
+- Where: [create-workspace-actor.ts](/apps/studio/src/electron-main/lib/create-workspace-actor.ts) (`outputDir`), [workspace-move.ts](/apps/studio/src/electron-main/lib/workspace-move.ts) `moveTheRest`
+- What: for a workspace in the app's data, `Files/` and new `Projects/` are in the home folder's Instrument folder, which the move does not take; afterwards both are read from the workspace folder. Decide with G.
+
+### Z. Nothing in the app says a move stopped or was given up, and a second Move replaces one still pending
+
+- Status: open
+- Impact: low to medium (the reasons are in the log only; a pick made while an earlier move is unfinished drops what that move had left to do)
+- Where: [open-workspace.ts](/apps/studio/src/electron-main/lib/open-workspace.ts), [workspaces.ts](/apps/studio/src/electron-main/rpc/routes/workspaces.ts) `move`
 
 ## Checked and found bounded
 

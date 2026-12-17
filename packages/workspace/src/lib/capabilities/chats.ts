@@ -24,7 +24,7 @@ import {
   unarchiveChat,
 } from "../chat/chats";
 import { type ChatLiveness, chatLiveness } from "../chat/chat-liveness";
-import { listComputers, otherComputersOn } from "../computers";
+import { listComputers } from "../computers";
 import { ChatStateSchema, chatStateOf, day } from "../chat/chat-state";
 import { type ArchivedChat, archiveChatAndTabs } from "../chat/organize";
 import {
@@ -95,14 +95,11 @@ const ELSEWHERE_WORKING_MS = ms("10 minutes");
 /** How long after another computer was last heard from a chat's turn there is listed at all. */
 const ELSEWHERE_LISTED_MS = ms("1 hour");
 
-/** A chat's turn on another computer, read while the person has their other computers on: by its computer's name, while heard from within the hour. */
+/** A chat's turn on another computer, by its computer's name, while heard from within the hour. */
 async function elsewhereOf(
   chatIds: readonly ChatId[],
 ): Promise<Map<ChatId, { computer: string; heardAt: number }>> {
   const found = new Map<ChatId, { computer: string; heardAt: number }>();
-  if (!otherComputersOn()) {
-    return found;
-  }
   const now = Date.now();
   const turns = await Promise.all(
     chatIds.map(async (chatId) => ({

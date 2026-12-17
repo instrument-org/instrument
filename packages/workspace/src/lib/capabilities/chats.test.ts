@@ -475,10 +475,6 @@ describe("instrument chats list", () => {
   });
 
   it("says when another computer runs a chat's turn, and when it was last heard from", async () => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      isFeatureOn: (feature) => feature === "other_computers",
-    });
     // The person writes in Lisbon on their other computer, which starts a
     // turn there and writes the first part of its answer.
     const lisbon = ChatIdSchema.parse("lisbon");

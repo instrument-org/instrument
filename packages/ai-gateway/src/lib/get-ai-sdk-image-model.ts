@@ -43,7 +43,7 @@ const OWN_PROVIDER_TYPE_PRIORITY: ImageGenerationProviderType[] = [
 ];
 
 const GEMINI_IMAGE_MODEL_ID = "gemini-3.1-flash-lite-image";
-const FLARE_IMAGE_MODEL_ID = "gpt-image-2.5-flare";
+const FLARE_IMAGE_MODEL_ID = "gpt-image-2.6-flare";
 const QUALIFIED_FLARE_IMAGE_MODEL_ID = `openai/${FLARE_IMAGE_MODEL_ID}`;
 
 export type AISDKImageModelResult = { model: ImageModelV4; type: "image" };

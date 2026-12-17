@@ -31,7 +31,7 @@ interface ImageParamSpec {
 const QUALITY_LEVELS = ["auto", "low", "medium", "high"] as const;
 const GPT_IMAGE_BACKGROUND = ["auto", "opaque"] as const;
 
-// GPT Image 2.5 Flare, as OpenAI's image guide and OpenRouter's image model
+// GPT Image 2.6 Flare, as OpenAI's image guide and OpenRouter's image model
 // list give it.
 const FLARE_QUALITY = [...QUALITY_LEVELS, "xhigh", "max"] as const;
 const FLARE_BACKGROUND = ["auto", "opaque", "transparent"] as const;

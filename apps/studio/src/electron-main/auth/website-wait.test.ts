@@ -114,7 +114,7 @@ const seePlans = (from: Partial<Parameters<typeof waitOnPlans>[0]> = {}) =>
 let accounts = 0;
 const stageIn = (window: number) => websiteWaitIn(window).wait?.stage;
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
   accounts += 1;
   Object.assign(main, {
@@ -131,6 +131,9 @@ beforeEach(() => {
     trial: "available",
     windows: [1, 2],
   });
+  // The button that starts a trip shows what a read of the account said.
+  await readBillingStatus();
+  main.reads = 0;
 });
 
 afterEach(() => {
@@ -331,6 +334,44 @@ describe("coming back with no plan", () => {
     await expect(ended).resolves.toBe("no-plan");
   });
 
+  it.each([
+    ["a plan", () => paid("Basic"), "Pro"],
+    [
+      "a running trial",
+      () => {
+        main.account = { state: "active", tier: "trial" };
+        main.trial = "active";
+      },
+      "Basic",
+    ],
+  ])(
+    "only closes the dialog over %s they already had, and goes on noticing",
+    async (_name, has, buys) => {
+      has();
+      await readBillingStatus();
+      seePlans();
+      receiveAppOpen(undefined);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(stageIn(1)).toBe("plans");
+      const ended = websiteWaitEnded(1);
+      await vi.advanceTimersByTimeAsync(1000);
+      await expect(ended).resolves.toBe("closed");
+      expect(websiteWaitIn(1)).toEqual({ late: null, wait: null });
+
+      paid(buys);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(websiteWaitIn(1).late).toMatchObject({ got: "plan" });
+    },
+  );
+
+  it("closes over a plan they already had once half an hour is up too", async () => {
+    paid("Basic");
+    await readBillingStatus();
+    seePlans();
+    await vi.advanceTimersByTimeAsync(30 * MINUTE);
+    expect(websiteWaitIn(1)).toEqual({ late: null, wait: null });
+  });
+
   it("is what half an hour with nothing comes to, and reading stops", async () => {
     seePlans();
     await vi.advanceTimersByTimeAsync(30 * MINUTE);
@@ -406,6 +447,55 @@ describe("a plan that lands after the dialog was closed", () => {
     paid();
     await readBillingStatus();
     expect(websiteWaitIn(1).late).toBeNull();
+  });
+});
+
+describe("an account not read before the trip", () => {
+  const notReadYet = () => {
+    main.token = `${main.token}-unread`;
+  };
+
+  it("is read at once, so the plan it had is neither news nor missing", async () => {
+    notReadYet();
+    paid("Basic");
+    seePlans();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(main.reads).toBe(1);
+    expect(stageIn(1)).toBe("plans");
+    receiveAppOpen(undefined);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(websiteWaitIn(1)).toEqual({ late: null, wait: null });
+
+    paid("Pro");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(websiteWaitIn(1).late).toMatchObject({ got: "plan" });
+  });
+
+  it("goes by the first read that answers, and by none over half an hour offline", async () => {
+    notReadYet();
+    paid("Basic");
+    main.isOffline = true;
+    seePlans();
+    await vi.advanceTimersByTimeAsync(20_000);
+    main.isOffline = false;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(stageIn(1)).toBe("plans");
+    closeWebsiteWait(1);
+
+    notReadYet();
+    main.isOffline = true;
+    seePlans();
+    await vi.advanceTimersByTimeAsync(30 * MINUTE);
+    expect(websiteWaitIn(1)).toEqual({ late: null, wait: null });
+  });
+
+  it("still has no plan to come back to when that read found none", async () => {
+    notReadYet();
+    seePlans();
+    await vi.advanceTimersByTimeAsync(0);
+    paid();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(stageIn(1)).toBe("landed");
   });
 });
 

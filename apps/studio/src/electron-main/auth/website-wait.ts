@@ -51,8 +51,11 @@ type Stage =
   | { stage: "plans"; wants: PlanOrTrial };
 
 interface Trip {
-  /** What the account had as the trip began, so only something new ends it. */
-  before: Standing;
+  /**
+   * What the account had as the trip began, so only something new ends it.
+   * Undefined until a read says, for an account none had read yet.
+   */
+  before: Standing | undefined;
   end: (outcome: WebsiteWaitOutcome) => void;
   ended: Promise<WebsiteWaitOutcome>;
   id: number;
@@ -129,8 +132,8 @@ export function googleAnswered(id: number, { on }: { on: boolean }) {
 }
 
 /**
- * Starts the wait on the website's plans, for an account with neither the
- * plan nor the trial it goes there for.
+ * Starts the wait on the website's plans. An account not read yet is read at
+ * once, so a plan it already has is not taken for the one it went there for.
  */
 export function waitOnPlans({
   openAgain,
@@ -148,9 +151,11 @@ export function waitOnPlans({
     // Setup asks only while the account has neither, so what it finds there
     // is news.
     before:
-      place === "dialog" && known && known.token === token
-        ? known.standing
-        : NOTHING,
+      place === "setup"
+        ? NOTHING
+        : known && known.token === token
+          ? known.standing
+          : undefined,
     openAgain,
     place,
     stage: { stage: "plans", wants },
@@ -158,6 +163,9 @@ export function waitOnPlans({
     windowId,
   });
   waitForPlan(started);
+  if (!started.before) {
+    void read();
+  }
   return started.id;
 }
 
@@ -373,9 +381,17 @@ function isWaiting(current: Trip) {
   return trip === current && current.stage.stage === "plans";
 }
 
-/** Says the website left no plan, which the dialog shows and setup acts on. */
+/**
+ * Says the website left no plan, which the dialog shows and setup acts on.
+ * One who had a plan or trial all along has nothing to be told, so the dialog
+ * only closes, as it does when no read could say.
+ */
 function noPlan(current: Trip) {
   if (!current.isShown) {
+    return;
+  }
+  if (!current.before || current.before.plan || current.before.hasTrial) {
+    putAway(current);
     return;
   }
   if (current.place === "setup") {
@@ -406,6 +422,7 @@ function heard(status: BillingStatus) {
   ) {
     return;
   }
+  trip.before ??= standing;
   const got = gained(trip.before, standing);
   if (got) {
     landed(trip, got);

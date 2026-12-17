@@ -1201,6 +1201,49 @@ describe("the chat's billing notice", () => {
     expect(onContinue).toHaveBeenCalledTimes(times);
   });
 
+  it.each([
+    ["the trial started", onTrial, "Your free trial has started."],
+    ["a plan was bought", onBasic, "You’re subscribed."],
+  ])(
+    "takes its note away on the website’s dialog’s Continue once %s",
+    async (_name, landed, said) => {
+      platform.offer = OFFER_WITH_TRIAL;
+      platform.status = onFree();
+      openWebsite.mockResolvedValueOnce({ id: 8 });
+      const { queryClient } = renderWithProviders(
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={refusedTurn(
+            {
+              code: "subscription-required",
+              next: START_TRIAL,
+              outcome: "plan-required",
+              reason: "trial-available",
+            },
+            402,
+          )}
+          onContinue={vi.fn()}
+        />,
+      );
+      await act(async () => {
+        fireEvent.click(
+          await screen.findByRole("button", { name: "Start free trial" }),
+        );
+      });
+      platform.status = landed();
+      act(() => {
+        queryClient.setQueryData(["focus"], 1);
+      });
+      expect(await screen.findByText(said)).toBeDefined();
+
+      act(() => {
+        continueAfterWebsite(8);
+      });
+      expect(screen.queryByText(said)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    },
+  );
+
   it("says a trial started before any refusal has started, with no Continue", async () => {
     platform.offer = OFFER_WITH_TRIAL;
     platform.status = onFree();

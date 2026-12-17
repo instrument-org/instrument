@@ -165,7 +165,7 @@ function endedOnPurpose(launch: PastLaunch) {
 }
 
 /** Whether `pid` is a process still running. */
-export function isRunning(pid: number) {
+function isRunning(pid: number) {
   try {
     process.kill(pid, 0);
     return true;

@@ -52,6 +52,7 @@ const MAX_REFRESH_BACKOFF_MS = 5 * 60 * 1000;
 const EXPIRED_REFRESH_WAIT_MS = 10 * 1000;
 /** A refresh still unanswered after this is a failed one, tried again later. */
 const REFRESH_TIMEOUT_MS = 15 * 1000;
+const REVOKE_TIMEOUT_MS = 5 * 1000;
 const SUBSCRIPTION_CHECK_EVERY_MS = 30 * 1000;
 
 const TokenResponseSchema = z.object({
@@ -775,14 +776,8 @@ function grantOf(id: string): Actor<typeof grantMachine> {
         refresh: fromPromise<RefreshOutcome, { id: string }>(({ input }) =>
           refreshTokens(input.id),
         ),
-        revoke: fromPromise<{ revoked: boolean }, { id: string }>(
-          ({ input }) => {
-            // xAI publishes no revocation endpoint for the shared client, so
-            // signing out forgets the tokens here.
-            saveUnlessReplaced(registrationById(input.id), null);
-            lastSubscriptionCheck.delete(input.id);
-            return Promise.resolve({ revoked: false });
-          },
+        revoke: fromPromise<{ revoked: boolean }, { id: string }>(({ input }) =>
+          forgetAndRevoke(input.id),
         ),
       },
       delays: {
@@ -875,6 +870,44 @@ async function refreshTokens(id: string): Promise<RefreshOutcome> {
     }
     log.warn("Grok token refresh failed", error);
     return "failed";
+  }
+}
+
+/**
+ * Forget an account's tokens, then ask xAI to revoke its refresh token.
+ * Sign-out waits on the answer, so it gives up after a few seconds and goes
+ * on either way.
+ */
+async function forgetAndRevoke(id: string): Promise<{ revoked: boolean }> {
+  const registration = registrationById(id);
+  lastSubscriptionCheck.delete(id);
+  if (!registration) {
+    return { revoked: true };
+  }
+  saveUnlessReplaced(registration, null);
+  if (!registration.refreshToken) {
+    return { revoked: true };
+  }
+  // The refresh token is bound to the client the account signed in through.
+  const setup = currentSetup();
+  try {
+    const response = await fetch(
+      `${registration.issuer ?? setup.issuer}/revoke`,
+      {
+        body: new URLSearchParams({
+          client_id: registration.clientId ?? setup.clientId,
+          token: registration.refreshToken,
+          token_type_hint: "refresh_token",
+        }),
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        method: "POST",
+        signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
+      },
+    );
+    return { revoked: response.ok };
+  } catch (error) {
+    log.warn("Grok token revocation failed", error);
+    return { revoked: false };
   }
 }
 

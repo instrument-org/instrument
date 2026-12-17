@@ -58,6 +58,7 @@ vi.mock("electron-store", () => ({
 
 const DEVICE_URL = "https://auth.x.ai/oauth2/device/code";
 const TOKEN_URL = "https://auth.x.ai/oauth2/token";
+const REVOKE_URL = "https://auth.x.ai/oauth2/revoke";
 const USER_URL = "https://cli-chat-proxy.grok.com/v1/user?include=subscription";
 const SETTINGS_URL = "https://cli-chat-proxy.grok.com/v1/settings";
 const API_BASE_URL = "https://api.test";
@@ -131,6 +132,9 @@ beforeEach(async () => {
         const answer =
           tokenAnswers.length > 1 ? tokenAnswers.shift() : tokenAnswers[0];
         return Promise.resolve(answer?.clone() ?? json({}, 500));
+      }
+      if (url === REVOKE_URL) {
+        return Promise.resolve(new Response(null, { status: 200 }));
       }
       if (url === SETTINGS_URL) {
         return Promise.resolve(
@@ -295,6 +299,20 @@ describe("Grok sign-in", () => {
     expect(
       grok.grokAccountsStatus().accounts.map((account) => account.label),
     ).toEqual(["second@example.com"]);
+  });
+
+  it("revokes the refresh token on sign-out", async () => {
+    tokenAnswers = [tokensFor("user-1")];
+    const { account } = await signIn();
+    await grok.signOutOfGrok({ accountId: account?.id ?? "" });
+
+    const revoke = requests.find((request) => request.url === REVOKE_URL);
+    expect(Object.fromEntries(revoke?.body ?? [])).toEqual({
+      client_id: "b1a00492-073a-47ea-816f-4c329264a828",
+      token: "refresh-user-1",
+      token_type_hint: "refresh_token",
+    });
+    expect(grok.grokAccountsStatus().accounts).toEqual([]);
   });
 
   it("answers declined when the person says no on xAI's page", async () => {

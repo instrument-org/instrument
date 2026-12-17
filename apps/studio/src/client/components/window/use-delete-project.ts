@@ -106,6 +106,7 @@ async function deleteProject(
         ...chats.flatMap((each) => each.putBack),
       ],
       undo: () => {
+        deletedHere.delete(project.id);
         mutations.restore({ projectId: project.id }).catch(() => undefined);
         void putBackFromTrash(folder, chats);
       },

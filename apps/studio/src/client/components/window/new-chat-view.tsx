@@ -440,7 +440,8 @@ export function NewChatView({
     ) {
       const next = pageOf?.id;
       const deleted = shell.projects.find((entry) => entry.id === projectPage);
-      if (next === undefined && deleted && !deletedHere.has(deleted.id)) {
+      // A delete made in this window says so itself, read here once.
+      if (next === undefined && deleted && !deletedHere.delete(deleted.id)) {
         sayDeletedElsewhere(deleted);
       }
       if (draft) {

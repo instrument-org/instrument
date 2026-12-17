@@ -1244,10 +1244,20 @@ export const STATES = {
     run: async (h) => {
       const { commandMenu } = h.app.words;
       await threeGroups(h, h.chats.pricing);
+      // A project made here comes pinned, so it is unpinned first and pinned again,
+      // and left pinned.
       await commandMenu.open();
       await commandMenu.search("Pin “Pricing”");
+      const pinned = await h.app.eval(`[...document.querySelectorAll('[role=option]')].some((o) => o.textContent.includes("Unpin “Pricing” from Sidebar"))`);
+      if (pinned) {
+        await commandMenu.pick("Unpin “Pricing” from Sidebar");
+        await wait(500);
+        await commandMenu.open();
+        await commandMenu.search("Pin “Pricing”");
+      }
       await commandMenu.pick("Pin “Pricing” to Sidebar");
       await wait(700);
+      if (pinned) return;
       h.after(async () => {
         const { title } = await h.app.rpc("workspace.chats.byId", { id: h.chats.pricing });
         await h.app.words.chat(title).open();
@@ -1407,8 +1417,8 @@ export default async (app, args) => {
     // Files at the Instrument folder as a person reaches it, from the new tab's side panel,
     // then its View menu and a click on the file. Files opened by its address keeps the
     // new tab it replaced in the strip.
-    // A file's row is the last of its name (`.nth(-1)` here and in the states): the side
-    // panel lists a file an earlier state opened as well.
+    // In the states, a file's row is the last of its name (`.nth(-1)`): the side panel
+    // lists a file an earlier state opened as well.
     files: async (view, select) => {
       await h.filesFromSidePanel();
       const label = { "Grid view": "Grid", "Table view": "Table", "Columns view": "Columns", "List view": "List" }[view];
@@ -1416,7 +1426,9 @@ export default async (app, args) => {
       await wait(300);
       await app.words.find("option", label).click();
       await wait(600);
-      if (select) await app.words.files.item(select).nth(-1).click();
+      // By its path in the folder: a List row is named by the title the file gives itself,
+      // so the file's name alone finds the side panel's row for it, which opens it.
+      if (select) await app.click({ selector: `[data-file-system-item=${JSON.stringify(select)}]` });
       await wait(400);
     },
     // The group up's side panel shown, where it is closed (a new tab opens with it, but a
@@ -1640,15 +1652,20 @@ export default async (app, args) => {
     await app.rpc("workspace.chats.setProject", { id: chat, project: project.id });
   }
 
-  await app.eval(IN_PAGE);
-  await app.eval("window.__walkthroughPage.watchPictures()");
-  await app.eval(`window.__walkthroughPage.present(${JSON.stringify({ rootCrumb: path.basename(h.folder) })})`);
+  // The page dressed for presentation at 1280x800, again after a reload, which takes the
+  // walkthrough's script out of the page.
+  const dressPage = async () => {
+    await app.eval(IN_PAGE);
+    await app.eval("window.__walkthroughPage.watchPictures()");
+    await app.eval(`window.__walkthroughPage.present(${JSON.stringify({ rootCrumb: path.basename(h.folder) })})`);
+    await app.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await wait(800);
+    // A signed-in account whose trial has ended opens the plan dialog over everything.
+    await app.eval(`[...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent.trim() === "Not now")?.click()`);
+    await wait(300);
+  };
   const before = await app.rpc("preferences.get");
-  await app.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  await wait(800);
-  // A signed-in account whose trial has ended opens the plan dialog over everything.
-  await app.eval(`[...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent.trim() === "Not now")?.click()`);
-  await wait(300);
+  await dressPage();
   // The first time the sidebar is put away, a card under its toggle says how to bring it
   // back (sidebar-hidden-hint.tsx), so it is put away and back once here, before any
   // state, and no state that hides it shows the card.
@@ -1663,6 +1680,9 @@ export default async (app, args) => {
     if (args.only && !args.only.includes(name)) continue;
     for (const theme of state.themes) {
       const key = theme === "light" ? name : `${name}.dark`;
+      // An edit anyone makes under src/client can reload the app mid-state (studio-drive
+      // freezes only main and preload), so a state a reload broke is taken once more.
+      for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         await app.rpc("preferences.setTheme", { theme });
         await app.press("Escape");
@@ -1704,14 +1724,23 @@ export default async (app, args) => {
         const html = snapshot.html;
         done.push(`${key} ${Math.round(html.length / 1024)} KB`);
       } catch (error) {
-        done.push(`${key} FAILED: ${String(error instanceof Error ? error.message : error).slice(0, 240)}`);
+        const message = String(error instanceof Error ? error.message : error);
+        if (attempt === 1 && message.includes("reloaded during")) {
+          await dressPage().catch(() => {});
+          for (const fn of afters.splice(0)) await Promise.resolve(fn()).catch(() => {});
+          continue;
+        }
+        done.push(`${key} FAILED: ${message.slice(0, 240)}`);
       }
       await restoreGuests().catch(() => {});
       for (const fn of afters.splice(0)) await Promise.resolve(fn()).catch(() => {});
+      break;
+      }
     }
   }
-  if (before?.theme) await app.rpc("preferences.setTheme", { theme: before.theme });
-  await app.cdp.send("Emulation.clearDeviceMetricsOverride");
+  // A reload under these is no reason to lose the states taken.
+  if (before?.theme) await app.rpc("preferences.setTheme", { theme: before.theme }).catch(() => {});
+  await app.cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
   return done;
 };
 

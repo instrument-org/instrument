@@ -251,6 +251,15 @@ it("marks the page's guest while a slot shows it", () => {
   expect(element()?.hasAttribute("data-page-on-screen")).toBe(false);
 });
 
+// Tab would otherwise carry the keyboard into a page no one can see. jsdom has
+// no Tab order, so this reads what puts a guest out of the browser's.
+it("leaves a page in the window's Tab order only while a slot shows it", () => {
+  showOverSlot(target, inlineBounds, inline);
+  expect(element()?.getAttribute("tabindex")).toBeNull();
+  setPaintHost(target, inline);
+  expect(element()?.getAttribute("tabindex")).toBe("-1");
+});
+
 describe("the keyboard after an agent's command", () => {
   const guestOf = (id: string) => {
     const guest = [...document.querySelectorAll<HTMLElement>("webview")].find(
@@ -259,8 +268,8 @@ describe("the keyboard after an agent's command", () => {
     if (!guest) {
       throw new Error("no guest");
     }
-    // jsdom focuses only what has a tab index; Electron's guest takes focus itself.
-    guest.tabIndex = -1;
+    // jsdom focuses only what is editable or has a tab index; Electron's guest takes focus itself.
+    guest.setAttribute("contenteditable", "true");
     return guest;
   };
   const settled = () =>
@@ -300,8 +309,8 @@ describe("a page found holding a keyboard it took from a field", () => {
     if (!found) {
       throw new Error("no guest");
     }
-    // jsdom focuses only what has a tab index; Electron's guest takes focus itself.
-    found.tabIndex = -1;
+    // jsdom focuses only what is editable or has a tab index; Electron's guest takes focus itself.
+    found.setAttribute("contenteditable", "true");
     return found;
   };
   const taken = async () => {
@@ -679,8 +688,8 @@ describe("a page parked while it has the keyboard", () => {
     if (!webview) {
       throw new Error("no guest");
     }
-    // jsdom focuses only what has a tab index; Electron's guest takes focus itself.
-    webview.tabIndex = -1;
+    // jsdom focuses only what is editable or has a tab index; Electron's guest takes focus itself.
+    webview.setAttribute("contenteditable", "true");
     return webview;
   };
   // The side with the keyboard, still naming the page as its tab group
@@ -748,8 +757,8 @@ describe("the keyboard between the window and a page", () => {
     if (!found) {
       throw new Error("no guest");
     }
-    // jsdom focuses only what has a tab index; Electron's guest takes focus itself.
-    found.tabIndex = -1;
+    // jsdom focuses only what is editable or has a tab index; Electron's guest takes focus itself.
+    found.setAttribute("contenteditable", "true");
     return found;
   };
   const slot = Symbol("slot");

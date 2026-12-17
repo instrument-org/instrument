@@ -1186,6 +1186,11 @@ function applyPaintHost(pooled: PooledWebview) {
     willChange: "transform",
     zIndex: String(WINDOW_LAYERS.parked),
   } satisfies Partial<CSSStyleDeclaration>);
+  // Out of the window's Tab order, which would otherwise carry the keyboard
+  // into a page no one can see: a parked page that is awake still draws, so
+  // the browser counts it among what can take focus. `inert` would do it too,
+  // but reaches into the page, where an agent may be at work.
+  webview.setAttribute("tabindex", "-1");
 
   Object.assign(webview.style, {
     borderRadius: "",
@@ -1762,6 +1767,7 @@ function placeGuest(targetId: BrowserTargetId) {
   const corners = `0 0 ${bottomRight} ${bottomLeft}`;
   paintOwners.set(targetId, owner);
   pooled.webview.setAttribute(PAGE_ON_SCREEN, "");
+  pooled.webview.removeAttribute("tabindex");
   pooled.lastVisibleBounds = bounds;
   pooled.shownAbovePane = layer > WINDOW_LAYERS.page;
   if (layer === WINDOW_LAYERS.page) {

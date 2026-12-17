@@ -203,6 +203,8 @@ export interface Turn {
   startedAt: Date;
   /** The line a side call wrote for the Worked row, once it has. */
   summary?: string;
+  /** Every call the Worked row stands for failed, so it wears the warning mark. */
+  workFailed?: true;
   /** How long its work took, up to the words it ended on; a turn of only words and thinking, up to its end. */
   workedMs: number;
 }
@@ -669,8 +671,24 @@ function buildTurn(
     sources,
     startedAt,
     ...(summary !== undefined && { summary }),
+    ...(isFailedWork(rows, folded.ids) && { workFailed: true as const }),
     workedMs: workedMs(rows, startedAt, endedAt),
   };
+}
+
+/** Whether the folded work made at least one call and every call failed. */
+function isFailedWork(
+  rows: readonly TurnRow[],
+  foldedIds: ReadonlySet<string>,
+): boolean {
+  const calls = rows
+    .filter(
+      (row): row is ActivityRow =>
+        row.kind === "activity" && foldedIds.has(row.id),
+    )
+    .flatMap((row) => row.steps)
+    .filter((step) => step.tool !== "reasoning");
+  return calls.length > 0 && calls.every((step) => step.status === "failed");
 }
 
 function lastImageOf(body: readonly TranscriptMessage[]): Turn["image"] {

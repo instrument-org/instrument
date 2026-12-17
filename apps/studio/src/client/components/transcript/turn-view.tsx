@@ -38,6 +38,7 @@ import { ChatSeparatorRow } from "../chat-separator";
 import { ModelChangeNote } from "../model-change-note";
 import { InstructionsChangesNote } from "../instructions-changes-note";
 import { WorkingMark } from "../icons/working-mark";
+import { WarningMark } from "../warning-mark";
 import { MessageError } from "../message-error";
 import { RatingCard } from "../message-part/rating-card";
 import { ToolOfferFeedback } from "../message-part/tool-offer-feedback";
@@ -850,9 +851,13 @@ function WorkedRow({
         isOpen={isOpened}
         label={workedLine(turn)}
         mark={
-          <span className="flex size-5 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
-            <CheckIcon className="size-3 text-foreground/70" />
-          </span>
+          turn.workFailed ? (
+            <WarningMark />
+          ) : (
+            <span className="flex size-5 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
+              <CheckIcon className="size-3 text-foreground/70" />
+            </span>
+          )
         }
         onClick={onToggle}
         places={

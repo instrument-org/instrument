@@ -2626,6 +2626,37 @@ describe("a summary being written", () => {
   });
 });
 
+describe("a folded turn's failed work", () => {
+  const imageCalls = (...outputs: object[]) =>
+    message("assistant", (id) => [
+      ...outputs.map((output) =>
+        call(id, "generate_image", { activity: "Drawing" }, output),
+      ),
+      said(id, "About that image."),
+    ]);
+  const failed = {
+    errorMessage: "No credits",
+    errorType: "api-call",
+    state: "failure",
+  };
+  const made = { images: [{ filePath: "/w/cat.png" }], state: "success" };
+  const workFailed = (...messages: TranscriptMessage[]) => {
+    const [turn] = turnsOf(messages, { isRunning: false, sessionId });
+    expect(turn?.foldedRowIds.size).toBeGreaterThan(0);
+    return turn?.workFailed ?? false;
+  };
+
+  it("is marked when its one call failed", () => {
+    expect(workFailed(typed("Draw a cat"), imageCalls(failed))).toBe(true);
+  });
+
+  it("is not marked once a call worked", () => {
+    expect(workFailed(typed("Draw a cat"), imageCalls(failed, made))).toBe(
+      false,
+    );
+  });
+});
+
 describe("imageCardOf", () => {
   const image = (output: object) =>
     message("assistant", (id) => [

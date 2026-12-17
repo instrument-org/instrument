@@ -684,12 +684,13 @@ function noteErrors(
     9013: `no note has the id "${id}". Ids come from list_notes and search_notes.`,
     9014: locked,
     9015: "that note has attachments, which adding to it through Notes' scripting would drop. Make a new note instead, or ask the person to add to it.",
+    9019: "that note has a bulleted list or a checklist, which adding to it through Notes' scripting would turn into plain bullets. Make a new note instead, or ask the person to add to it.",
   };
 }
 
 export const NOTES_APP: MacAppDefinition = {
   about:
-    "Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read, changed, moved or deleted, and a note with attachments can't be added to.",
+    "Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read, changed, moved or deleted, and a note with attachments, a bulleted list or a checklist can't be added to.",
   bundleId: "com.apple.Notes",
   name: "Notes",
   server: "apple-notes",
@@ -861,7 +862,7 @@ export const NOTES_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "Add lines to the end of a note, each line of text a line of the note.",
+        "Add lines to the end of a note, each line of text a line of the note. A note with a bulleted list or checklist is refused.",
       input: { id: z.string().min(1), text: z.string().trim().min(1) },
       name: "append_to_note",
       output: { note: z.object({ id: z.string(), name: z.string() }) },

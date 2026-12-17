@@ -1026,6 +1026,21 @@ describe("the scripted apps' values", () => {
     expect(JSON.stringify(result.content)).toContain(words);
   });
 
+  it("says why Notes won't add to a note with a list", async () => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr: "execution error: An error of type 9019 has occurred. (9019)",
+      stdout: "",
+    });
+    const client = await connect("apple-notes", backend);
+    const result = await client.callTool({
+      arguments: { id: "x-coredata://1/ICNote/p7", text: "limes" },
+      name: "append_to_note",
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("checklist");
+  });
+
   it("says what the script's own error means", async () => {
     const { backend } = recording({
       exitCode: 1,

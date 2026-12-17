@@ -507,7 +507,11 @@ on run argv
 	set theNote to my noteWithId(item 1 of argv)
 	tell application id "com.apple.Notes"
 		if (count of attachments of theNote) > 0 then error number 9015
-		set body of theNote to (body of theNote) & (item 2 of argv)
+		set theBody to body of theNote
+		-- Notes' scripting gives a checklist as a plain list, the same as a
+		-- bulleted one, and writing that back makes it bullets.
+		if theBody contains "<ul" then error number 9019
+		set body of theNote to theBody & (item 2 of argv)
 		return (id of theNote) & US & (name of theNote)
 	end tell
 end run

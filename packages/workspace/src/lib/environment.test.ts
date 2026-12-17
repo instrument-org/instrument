@@ -138,7 +138,7 @@ describe("currentEnvironment", () => {
     });
     const none = (await currentEnvironment(chatId)).imageOptions;
     expect(none).toMatchInlineSnapshot(
-      `"The selected image model accepts no additional parameters."`,
+      `"The selected image model takes no settings."`,
     );
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
@@ -153,11 +153,11 @@ describe("currentEnvironment", () => {
     });
     expect((await currentEnvironment(chatId, model.uri)).imageOptions)
       .toMatchInlineSnapshot(`
-      "Optional image parameters supported by the selected model, passed as a \`parameters\` object:
-      - quality: one of auto, low, medium, high
-      Unsupported parameter names or values are ignored.
-      This model has no size or aspect-ratio parameter; describe the desired dimensions, orientation, or framing directly in the prompt."
-    `);
+        "The selected image model takes:
+        - quality: one of auto, low, medium, high
+        Other values are ignored.
+        This model has no aspect ratio; describe the desired dimensions, orientation, or framing in the prompt."
+      `);
     expect((await currentEnvironment(chatId)).imageOptions).toBe(none);
   });
 });

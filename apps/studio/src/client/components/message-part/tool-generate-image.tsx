@@ -94,10 +94,10 @@ export function ToolGenerateImage({
   // show a filling preview square instead of the final image render.
   const isGenerating = isActiveToolPart(part);
   const previewImage = successOutput?.images[0];
-  // Prefer the parameters actually applied (unsupported ones dropped); fall back
+  // Prefer the settings actually applied (unsupported ones dropped); fall back
   // to the requested input before the first output arrives or for old outputs.
   const parameterTags = extractParameterTags(
-    successOutput?.appliedParameters ?? part.input.parameters,
+    successOutput?.appliedParameters ?? requestedSettings(part.input),
   );
   // Instrument's image model goes by the name and mark people know it by.
   const isOurs = successOutput?.provider.type === OUR_MODELS.providerType;
@@ -227,6 +227,20 @@ export function ToolGenerateImage({
       )}
     </ToolCard>
   );
+}
+
+/**
+ * The settings a call asked for: its `aspectRatio`, `quality` and
+ * `background`, or the `parameters` object an earlier build's call carried.
+ */
+function requestedSettings(input: object): unknown {
+  if ("parameters" in input) {
+    return input.parameters;
+  }
+  const settings = Object.entries(input).filter(([key]) =>
+    ["aspectRatio", "background", "quality"].includes(key),
+  );
+  return Object.fromEntries(settings);
 }
 
 function extractParameterTags(

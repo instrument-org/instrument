@@ -59,7 +59,11 @@ const assertUsesToldOptions: Assertion = {
     const options = toldOptions(told);
     const problems: string[] = [];
     for (const call of calls) {
-      const parameters = call.input?.parameters ?? {};
+      const parameters = Object.fromEntries(
+        (["aspectRatio", "background", "quality"] as const).flatMap((knob) =>
+          call.input?.[knob] === undefined ? [] : [[knob, call.input[knob]]],
+        ),
+      );
       for (const [knob, value] of Object.entries(parameters)) {
         if (!options.get(knob)?.includes(String(value))) {
           problems.push(
@@ -81,7 +85,13 @@ const assertUsesToldOptions: Assertion = {
       }
     }
     const used = calls
-      .map((call) => JSON.stringify(call.input?.parameters ?? {}))
+      .map((call) =>
+        JSON.stringify({
+          aspectRatio: call.input?.aspectRatio,
+          background: call.input?.background,
+          quality: call.input?.quality,
+        }),
+      )
       .join("; ");
     return {
       evidence:

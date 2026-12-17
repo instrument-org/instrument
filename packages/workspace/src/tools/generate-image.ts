@@ -30,11 +30,42 @@ import { modelTool, recordedResult } from "../lib/capabilities/tool";
 import { ABOVE_REPLY_BOX } from "../lib/screen-words";
 
 const INPUT_PARAMS = {
+  aspectRatio: "aspectRatio",
+  background: "background",
   filePath: "filePath",
-  parameters: "parameters",
   prompt: "prompt",
+  quality: "quality",
   sourceImages: "sourceImages",
 } as const;
+
+/**
+ * The image settings a call can carry. Which ones the selected image model
+ * takes, and their values, are in the session's system information, so each
+ * is a free string here and one the model does not take is dropped with a
+ * note in the result.
+ */
+const SETTINGS = [
+  INPUT_PARAMS.aspectRatio,
+  INPUT_PARAMS.background,
+  INPUT_PARAMS.quality,
+] as const;
+
+type ImageSettings = Partial<Record<(typeof SETTINGS)[number], string>>;
+
+/** The settings a call gave, keyed by name, for the image request. */
+function requestedSettings(input: ImageSettings) {
+  const settings: Record<string, string> = {};
+  for (const name of SETTINGS) {
+    const value = input[name];
+    if (value !== undefined) {
+      settings[name] = value;
+    }
+  }
+  return Object.keys(settings).length > 0 ? settings : undefined;
+}
+
+const SETTING_DESCRIPTION =
+  "One of the values your system information lists for the selected image model.";
 
 const GeneratedImageFileSchema = z.object({
   // Relative to the chat's work folder, or the absolute path in a writable
@@ -60,16 +91,21 @@ export const generateImageCapability = defineCapability({
     [INPUT_PARAMS.filePath]: z.string().meta({
       description: `Path with filename but WITHOUT extension, relative to your work folder (e.g. ./poster/image-name) or the full path in a folder you may write to; the extension is added automatically. An image already at that path is replaced. Generate after ${TOOL_EXPLANATION_PARAM_NAME}.`,
     }),
-    [INPUT_PARAMS.parameters]: z
-      .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+    [INPUT_PARAMS.aspectRatio]: z.string().optional().meta({
+      description:
+        "Width to height, as 16:9, for an image model that takes one. Your system information lists the values the selected model takes.",
+    }),
+    [INPUT_PARAMS.background]: z
+      .string()
       .optional()
-      .meta({
-        description:
-          "Optional model-specific image parameters (e.g. quality, aspect ratio). Your system information lists which parameters and values the selected image model supports, and a later note says when they change; unsupported entries are ignored.",
-      }),
+      .meta({ description: SETTING_DESCRIPTION }),
     [INPUT_PARAMS.prompt]: z.string().meta({
       description: "Detailed description of the image to generate",
     }),
+    [INPUT_PARAMS.quality]: z
+      .string()
+      .optional()
+      .meta({ description: SETTING_DESCRIPTION }),
     [INPUT_PARAMS.sourceImages]: z.array(z.string()).optional().meta({
       description: `Images the picture is made from, each a path relative to your work folder or the full path of an image in one of the user's folders: a picture to change, things to put in it, a style to follow.`,
     }),
@@ -134,7 +170,7 @@ export const generateImageCapability = defineCapability({
 
     To change a picture the user has (another color, a different light, something added), pass it in ${INPUT_PARAMS.sourceImages} and write the result back to its own path: the reply keeps the earlier one, so the user can undo the change or go back to it. Save a new name only when they ask for another picture beside it.
 
-    The ${INPUT_PARAMS.parameters} the selected image model takes (its size, quality and the like) are in your system information, or in the latest note that changed them.
+    The ${INPUT_PARAMS.aspectRatio}, ${INPUT_PARAMS.quality} and ${INPUT_PARAMS.background} values the selected image model takes are in your system information, or in the latest note that changed them.
   `,
       execute: ({ chatId, input, model, partId, sessionId, signal }) =>
         imageFrames({ chatId, input, model, partId, sessionId, signal }),
@@ -176,7 +212,7 @@ export const generateImageCapability = defineCapability({
             : `Successfully generated ${imageCount} images:\n${imageList}`;
 
         const droppedNote = unsupportedParametersNote(
-          input.parameters,
+          requestedSettings(input),
           output.appliedParameters,
         );
 
@@ -247,9 +283,8 @@ async function* imageFrames({
   signal,
 }: {
   chatId: ChatId;
-  input: {
+  input: ImageSettings & {
     filePath: string;
-    parameters?: Record<string, boolean | number | string>;
     prompt: string;
     sourceImages?: string[];
   };
@@ -372,7 +407,7 @@ async function* imageFrames({
     callingModel: model,
     configs: getWorkspaceConfig().getAIProviderConfigs(),
     count: 1,
-    parameters: input.parameters,
+    parameters: requestedSettings(input),
     prompt: input.prompt,
     sessionId,
     signal,
@@ -502,7 +537,7 @@ function failureForModel(output: {
   }
 }
 
-// Tells the agent which requested parameters the selected model ignored, so it
+// Tells the agent which requested settings the selected model ignored, so it
 // can adjust (e.g. steer dimensions through the prompt) on a retry.
 function unsupportedParametersNote(
   requested: Record<string, boolean | number | string> | undefined,
@@ -516,5 +551,5 @@ function unsupportedParametersNote(
   if (dropped.length === 0) {
     return undefined;
   }
-  return `Note: these requested parameters were not applied by the selected model (unsupported or invalid value) and had no effect: ${dropped.join(", ")}. Describe those aspects in the prompt if they matter.`;
+  return `Note: these settings were not applied by the selected model (not one it takes, or not one of its values) and had no effect: ${dropped.join(", ")}. Describe those aspects in the prompt if they matter.`;
 }

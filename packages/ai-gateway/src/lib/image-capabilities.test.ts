@@ -110,19 +110,17 @@ describe("describeImageParameters", () => {
   it("lists the default model's knobs and shape guidance", () => {
     expect(describeImageParameters(imageCapabilitiesForProvider(INSTRUMENT)))
       .toMatchInlineSnapshot(`
-      "Optional image parameters supported by the selected model, passed as a \`parameters\` object:
-      - background: one of auto, opaque
-      - quality: one of auto, low, medium, high
-      Unsupported parameter names or values are ignored.
-      This model has no size or aspect-ratio parameter; describe the desired dimensions, orientation, or framing directly in the prompt."
-    `);
+        "The selected image model takes:
+        - background: one of auto, opaque
+        - quality: one of auto, low, medium, high
+        Other values are ignored.
+        This model has no aspect ratio; describe the desired dimensions, orientation, or framing in the prompt."
+      `);
   });
 
   it("notes when a model takes no parameters", () => {
     expect(
       describeImageParameters(imageCapabilitiesForProvider("fireworks")),
-    ).toMatchInlineSnapshot(
-      `"The selected image model accepts no additional parameters."`,
-    );
+    ).toMatchInlineSnapshot(`"The selected image model takes no settings."`);
   });
 });

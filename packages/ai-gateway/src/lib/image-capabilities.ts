@@ -59,7 +59,7 @@ const GEMINI_GOOGLE_ASPECT_RATIOS = [
 ] as const;
 
 const PROMPT_SHAPE_GUIDANCE =
-  "This model has no size or aspect-ratio parameter; describe the desired dimensions, orientation, or framing directly in the prompt.";
+  "This model has no aspect ratio; describe the desired dimensions, orientation, or framing in the prompt.";
 
 const NO_PARAMS: ImageModelCapabilities = {
   params: {},
@@ -141,11 +141,11 @@ export function describeImageParameters(
   const parts =
     lines.length > 0
       ? [
-          "Optional image parameters supported by the selected model, passed as a `parameters` object:",
+          "The selected image model takes:",
           ...lines,
-          "Unsupported parameter names or values are ignored.",
+          "Other values are ignored.",
         ]
-      : ["The selected image model accepts no additional parameters."];
+      : ["The selected image model takes no settings."];
   if (capabilities.shapeGuidance) {
     parts.push(capabilities.shapeGuidance);
   }

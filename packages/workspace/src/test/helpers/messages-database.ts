@@ -41,6 +41,23 @@ export function attributedBody(text: string): Uint8Array {
   ]);
 }
 
+/**
+ * A `message_summary_info` as macOS 15 writes one for an unsent message: a
+ * binary plist of `{ rp: [0] }`, the parts taken back.
+ */
+const RETRACTED_SUMMARY = Buffer.concat([
+  Buffer.from("bplist00"),
+  // The dict, the key "rp", the array of part 0, and 0.
+  Buffer.from([0xd1, 0x01, 0x02, 0x52, 0x72, 0x70, 0xa1, 0x03, 0x10, 0x00]),
+  // Where each object starts.
+  Buffer.from([0x08, 0x0b, 0x0e, 0x10]),
+  // The trailer: offset and reference sizes, 4 objects, the top one 0, the table at 18.
+  Buffer.from([0, 0, 0, 0, 0, 0, 1, 1]),
+  Buffer.from([0, 0, 0, 0, 0, 0, 0, 4]),
+  Buffer.from([0, 0, 0, 0, 0, 0, 0, 0]),
+  Buffer.from([0, 0, 0, 0, 0, 0, 0, 18]),
+]);
+
 /** An ISO time as Messages stores a date: nanoseconds since 2001. */
 function appleNanosOf(iso: string): bigint {
   return (
@@ -54,6 +71,7 @@ const NEWER_COLUMNS = [
   "date_retracted INTEGER DEFAULT 0",
   "thread_originator_guid TEXT",
   "associated_message_emoji TEXT",
+  "message_summary_info BLOB",
 ];
 
 /** The tables and columns of Messages' `chat.db` that its reader reads. */
@@ -111,7 +129,8 @@ export interface FixtureMessage {
   /** The row of the message this one answers inline. */
   replyTo?: number;
   text?: string;
-  unsent?: boolean;
+  /** Unsent, as `date_retracted` records it, or as macOS 15 does, by `rp` in `message_summary_info` alone. */
+  unsent?: "summary" | boolean;
 }
 
 /**
@@ -176,7 +195,9 @@ export function writeMessagesDatabase(
         ...(!older && {
           associated_message_emoji: message.reaction?.emoji ?? null,
           date_edited: message.edited ? date + 60_000_000_000n : 0,
-          date_retracted: message.unsent ? date + 60_000_000_000n : 0,
+          date_retracted: message.unsent === true ? date + 60_000_000_000n : 0,
+          message_summary_info:
+            message.unsent === "summary" ? RETRACTED_SUMMARY : null,
           thread_originator_guid:
             message.replyTo === undefined ? null : `m${message.replyTo}`,
         }),

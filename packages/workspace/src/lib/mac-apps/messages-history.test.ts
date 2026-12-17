@@ -522,6 +522,7 @@ describe("edge cases on a real history's shapes", () => {
         },
         { at: "2026-11-03T12:00:00Z", chat: 4, from: 2, text: "deal" },
         { at: "2026-11-04T12:00:00Z", chat: 5, from: 3, text: "other deal" },
+        { at: "2026-11-05T12:00:00Z", chat: 5, unsent: "summary" },
       ],
     });
     // Older macOS stored dates in seconds.
@@ -550,6 +551,19 @@ describe("edge cases on a real history's shapes", () => {
     [{ has: "attachment" }, []],
   ])("search_messages finds %o", async (args, ids) => {
     expect(await idsOf("search_messages", args)).toEqual(ids);
+  });
+
+  it("reads an unsend macOS 15 records only in the message's summary", async () => {
+    const result = await call(
+      "read_conversation",
+      { chat: 5 },
+      { file: edges },
+    );
+    const { messages } = result.structuredContent as { messages: Message[] };
+    expect(messages.map(({ id, unsent }) => ({ id, unsent }))).toEqual([
+      { id: 7, unsent: false },
+      { id: 8, unsent: true },
+    ]);
   });
 
   it("keeps a link's preview out of the attachments and the link in", async () => {

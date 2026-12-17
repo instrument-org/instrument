@@ -73,6 +73,24 @@ const ATTACHMENT_MARK = "\uFFFC";
 
 type Row = Record<string, SQLOutputValue>;
 
+/** "rp" as a binary plist writes a two-letter ASCII string. */
+const RETRACTED_PARTS_KEY = Buffer.from([0x52, 0x72, 0x70]);
+
+/**
+ * Whether a message's `message_summary_info`, a binary plist, has the `rp`
+ * key macOS 15 on records an unsend under, leaving `date_retracted` 0.
+ */
+function hasRetractedParts(summary: SQLOutputValue | undefined): boolean {
+  if (!(summary instanceof Uint8Array)) {
+    return false;
+  }
+  const bytes = Buffer.from(summary);
+  return (
+    bytes.subarray(0, 8).toString("latin1") === "bplist00" &&
+    bytes.includes(RETRACTED_PARTS_KEY)
+  );
+}
+
 /** The path with a leading `~` made the home folder. */
 function expandHome(file: string): string {
   return file.startsWith("~/") ? `${os.homedir()}${file.slice(1)}` : file;
@@ -473,7 +491,8 @@ function messageReader(history: History) {
       ${millisOf("m.date")} AS date, m.is_from_me AS mine, h.id AS sender, cmj.chat_id AS chat,
       ${dateColumn("date_read")} AS read, ${dateColumn("date_delivered")} AS delivered,
       ${dateColumn("date_edited")} AS edited, ${dateColumn("date_retracted")} AS unsent,
-      ${column("is_audio_message", "0")} AS audio, ${column("thread_originator_guid")} AS origin
+      ${column("is_audio_message", "0")} AS audio, ${column("thread_originator_guid")} AS origin,
+      ${column("message_summary_info")} AS summary
     FROM message m
     LEFT JOIN handle h ON h.ROWID = m.handle_id
     LEFT JOIN chat_message_join cmj ON cmj.message_id = m.ROWID`;
@@ -569,7 +588,8 @@ function messageReader(history: History) {
         read: appleDate(row.read),
         replyTo: origin === undefined ? null : Number(origin.id),
         text,
-        unsent: appleDate(row.unsent) !== null,
+        unsent:
+          appleDate(row.unsent) !== null || hasRetractedParts(row.summary),
       };
     });
   }

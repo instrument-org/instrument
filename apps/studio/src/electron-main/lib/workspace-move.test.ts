@@ -821,6 +821,31 @@ describe("finishPendingMove", () => {
       expect(opened.path).toBe(picked);
     });
 
+    it("makes the move without a lock that is there and can't be read", () => {
+      requestWorkspaceMove({ target: picked, userDataDir, workspace });
+      // A folder where the lock goes: there, never a live launch's, and
+      // nothing a launch can read or take over.
+      fs.mkdirSync(lockFile(), { recursive: true });
+      const link = fs.linkSync.bind(fs);
+      let tries = 0;
+      const linked = vi.spyOn(fs, "linkSync").mockImplementation((from, to) => {
+        // Lets a loop that never stops out, so it fails here and not by
+        // holding the run.
+        if (++tries === 5000) {
+          fs.rmSync(lockFile(), { force: true, recursive: true });
+        }
+        link(from, to);
+      });
+
+      try {
+        const { workspace: opened } = finish();
+        expect(opened.path).toBe(picked);
+        expect(tries).toBeLessThan(10);
+      } finally {
+        linked.mockRestore();
+      }
+    });
+
     it("waits for the launch making the move, then opens where it went", () => {
       requestWorkspaceMove({ target: picked, userDataDir, workspace });
       fs.mkdirSync(machineDir(), { recursive: true });

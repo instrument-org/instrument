@@ -800,7 +800,8 @@ function takeMoveLock(lock: string): void {
  * naming this process. A live launch of this app holding it is waited for,
  * however long its move takes, since going ahead would move the records
  * from under it; one that ended without removing it no longer counts.
- * Where the lock cannot be written at all, `run` goes ahead without it.
+ * Where the lock cannot be written at all, or is there and cannot be read,
+ * `run` goes ahead without it.
  */
 function withMoveLock<T>(machineDir: string, run: () => T): T {
   const lock = path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.moveLock);
@@ -819,6 +820,10 @@ function withMoveLock<T>(machineDir: string, run: () => T): T {
       }
       if (liveHolderOf(lock) === null) {
         const left = readText(lock);
+        // A lock that is there and can't be read can't be taken over either.
+        if (left === undefined && fs.existsSync(lock)) {
+          break;
+        }
         // Unless another waiter took it over in the meantime.
         if (left !== undefined && readText(lock) === left) {
           fs.rmSync(lock, { force: true });

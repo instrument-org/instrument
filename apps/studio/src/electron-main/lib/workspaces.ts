@@ -988,7 +988,7 @@ function withRegistryLock<T>(userDataDir: string, run: () => T): T {
   fs.mkdirSync(userDataDir, { recursive: true });
   const deadline = Date.now() + LOCK_WAIT_MS;
   let held = false;
-  while (!held) {
+  while (!held && Date.now() <= deadline) {
     try {
       fs.writeFileSync(lock, process.pid.toString(), { flag: "wx" });
       held = true;
@@ -999,10 +999,8 @@ function withRegistryLock<T>(userDataDir: string, run: () => T): T {
           continue;
         }
       } catch {
-        continue;
-      }
-      if (Date.now() > deadline) {
-        break;
+        // A lock that can be neither made nor read nor removed (a folder that
+        // can't be written, a full disk) is waited on like one that is held.
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
     }

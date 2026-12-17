@@ -417,9 +417,13 @@ on searchedFolders(accountName, thePath)
 			set theAccounts to every account
 		end if
 	end tell
+	-- Recently Deleted only where it is named: its notes are not live ones.
 	set theFolders to {}
 	repeat with i from 1 to count of theAccounts
-		set theFolders to theFolders & my allFolders(item i of theAccounts)
+		set accountFolders to my allFolders(item i of theAccounts)
+		repeat with k from 1 to count of accountFolders
+			if not my isTrash(item k of accountFolders) then set end of theFolders to item k of accountFolders
+		end repeat
 	end repeat
 	return theFolders
 end searchedFolders

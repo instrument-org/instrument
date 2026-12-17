@@ -698,7 +698,7 @@ export const NOTES_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "The notes changed most recently, from every folder or from one.",
+        "The notes changed most recently, from every folder but Recently Deleted, or from one.",
       input: { account: NotesAccount, folder: Folder, limit: Limit },
       name: "list_notes",
       output: { notes: z.array(NoteSchema) },
@@ -720,7 +720,8 @@ export const NOTES_APP: MacAppDefinition = {
       },
     }),
     defineTool({
-      description: "Notes whose title or text holds the words, as one phrase.",
+      description:
+        "Notes whose title or text holds the words, as one phrase, outside Recently Deleted unless folder names it.",
       input: {
         account: NotesAccount,
         folder: Folder,

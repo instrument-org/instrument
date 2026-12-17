@@ -1691,8 +1691,8 @@ The first time a chat uses Music, macOS may ask the person. Exit code 2 means ma
 \`instrument app call apple-notes <tool> '<json>'\` runs a tool, and \`instrument app tool apple-notes <tool>\` shows the JSON it takes.
 
 - list_folders(account?): Every folder, as a path from its account (Work/Clients), with how many notes it has.
-- list_notes(account?, folder?, limit?): The notes changed most recently, from every folder or from one.
-- search_notes(account?, folder?, limit?, query): Notes whose title or text holds the words, as one phrase.
+- list_notes(account?, folder?, limit?): The notes changed most recently, from every folder but Recently Deleted, or from one.
+- search_notes(account?, folder?, limit?, query): Notes whose title or text holds the words, as one phrase, outside Recently Deleted unless folder names it.
 - read_note(id): One note's text, by the id list_notes or search_notes printed.
 - create_note(account?, body?, folder?, title?): Make a new note. Without a title, its first line is its title, as in Notes. Without a folder it goes where Notes puts new notes. Each line of body becomes a line of the note.
 - append_to_note(id, text): Add lines to the end of a note, each line of text a line of the note.

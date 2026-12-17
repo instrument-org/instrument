@@ -11,7 +11,7 @@ export const PREVIOUS_STARTUP_STAGES_FILE = "startup-stages.old.log";
 
 /** The lines of the stage log that say how a launch went. */
 export const STARTUP_NOTES = {
-  /** The launch opened the app. */
+  /** The launch put up its windows. */
   started: "started",
   /** The process ended in an orderly way; the exit code follows. */
   exited: "exited with code ",

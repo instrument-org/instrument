@@ -140,7 +140,10 @@ async function startApp() {
           console.error("Could not show the first window early", error);
         }
         noteStage("load-rest-of-main");
-        await import("./index");
+        const { opened } = await import("./index");
+        // Most of what can go wrong is still to come: the workspace starts
+        // after the module has loaded.
+        await opened;
         closeStartupStages();
         void offerFailedStartReport();
         // What the helper found about why the keychain asked, for the main

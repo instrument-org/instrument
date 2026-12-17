@@ -72,7 +72,7 @@ Each stall line is followed, a minute apart at most, by the load line ([`load-no
 
 Help can offer a report only once the app is open. An app that stops on every launch is met by the recovery window instead: a small window with Check for updates, Try again and the startup log to send.
 
-Every launch asks whether to open it, in `boot.ts`, before anything of the app loads. The answer comes from `startup-stages.log` alone ([`startup-history.ts`](../../apps/studio/src/electron-main/lib/startup-history.ts)). Reading back from the newest launch to the last one that noted `started` or was of another version:
+Every launch asks whether to open it, in `boot.ts`, before anything of the app loads. The answer comes from `startup-stages.log` alone ([`startup-history.ts`](../../apps/studio/src/electron-main/lib/startup-history.ts)). A launch notes `started` once its windows are up, so one that stops while the workspace opens has not started. Reading back from the newest launch to the last one that noted `started` or was of another version:
 
 - A launch that died or threw counts. Left out are one still running, one that handed over to the app already open, one that ended on purpose (a quit, an update, the relaunch for the keychain: a `failed` line is absent and the exit code is in the log), and one from before the computer last started.
 - One such launch opens the app as usual, and Help offers its log. Two in a row open the window.

@@ -125,7 +125,6 @@ import { takeHandOvers } from "./lib/launch-hand-overs";
 import { asksForNewWindow } from "./lib/new-window-task";
 import { logGpuStatus } from "./lib/gpu-status";
 import { asksToMoveToApplications } from "./lib/move-to-applications";
-import { handleBootFailure } from "./lib/handle-boot-failure";
 import { startAppCatalog } from "./lib/app-catalog";
 import { startModelSettings } from "./lib/model-settings";
 import { startNotices } from "./lib/notices";
@@ -253,7 +252,11 @@ takeHandOvers((handOver) => {
   }
 });
 
-void app.whenReady().then(bootstrapPrimaryInstance).catch(handleBootFailure);
+/**
+ * Settles once the launch has put up its windows, or whatever it shows in
+ * their place. `boot.ts` waits for it, and answers for a launch that throws.
+ */
+export const opened = app.whenReady().then(bootstrapPrimaryInstance);
 
 async function bootstrapPrimaryInstance() {
   logBootMark("main entry", mainEnteredAt);

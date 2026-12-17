@@ -16,6 +16,7 @@ const instrument = vi.hoisted(() => ({
   offerWaits: false,
   cancel: vi.fn(),
   signedIn: false,
+  trial: undefined as "available" | "ended" | undefined,
   waiting: false,
   start: vi.fn<(input?: unknown) => Promise<ConnectResult | undefined>>(),
 }));
@@ -73,6 +74,15 @@ vi.mock("@/client/rpc/client", async () => ({
           queryKey: ["offer"],
         }),
       },
+      status: {
+        queryOptions: () => ({
+          queryFn: () =>
+            instrument.trial
+              ? Promise.resolve({ trial: { state: instrument.trial } })
+              : new Promise(() => {}),
+          queryKey: ["status"],
+        }),
+      },
     },
   }),
 }));
@@ -89,6 +99,7 @@ beforeEach(() => {
   instrument.offer = null;
   instrument.offerSnapshot = undefined;
   instrument.offerWaits = false;
+  instrument.trial = undefined;
   instrument.waiting = false;
   instrument.cancel.mockReset();
   instrument.start.mockReset();
@@ -184,6 +195,23 @@ describe("ChooseAI", () => {
       fireEvent.click(screen.getByRole("button", { name: choice }));
       expect(instrument.cancel).toHaveBeenCalledOnce();
       expect(await screen.findByRole("heading", { name: page })).toBeTruthy();
+    },
+  );
+
+  it.each([
+    ["available", "Waiting for your free trial"],
+    ["ended", "Waiting for your plan"],
+    // Not read yet: the server's offer answers.
+    [undefined, "Waiting for your free trial"],
+  ] as const)(
+    "waits on the website for what it offers an account whose trial is %s",
+    async (trial, waiting) => {
+      instrument.signedIn = true;
+      instrument.waiting = true;
+      instrument.trial = trial;
+      instrument.offer = { plans: [], trial: { cardRequired: false, days: 7 } };
+      renderChoices();
+      expect(await screen.findByText(waiting)).toBeTruthy();
     },
   );
 

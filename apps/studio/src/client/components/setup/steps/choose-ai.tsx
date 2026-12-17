@@ -17,6 +17,7 @@ import {
   useGrokConnect,
   useInstrumentConnect,
 } from "@/client/hooks/use-connect";
+import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { type ConnectFlow } from "@/client/hooks/use-connect-flow";
 import { type OfferCopy, useOfferCopy } from "@/client/hooks/use-offer-copy";
 import {
@@ -364,10 +365,16 @@ function ChoicesPage({
   passedOnPlan: boolean;
   signedIn: boolean;
 }) {
+  const { data: status } = useBillingStatus();
+  // Until the account's status is read, the trial the server offers stands
+  // for whether the website will offer this person one.
+  const hasTrial = status
+    ? status.trial.state === "available"
+    : offerCopy.trialDays !== undefined;
   const wait = google.waiting
     ? websiteWaitCopy(
         signedIn
-          ? { stage: "plans", wants: "plan" }
+          ? { stage: "plans", wants: hasTrial ? "trial" : "plan" }
           : { purpose: "models", stage: "google" },
       )
     : undefined;

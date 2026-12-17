@@ -1,6 +1,6 @@
 # The image model is a setting
 
-Status: open. Not started. Where the image model appears in the composer's model picker is undecided and left out; everything else below is agreed.
+Status: open. Step 5 (which model made it) is built; the rest is not. Where the image model appears in the composer's model picker is undecided and left out; everything else below is agreed.
 
 ## Why
 

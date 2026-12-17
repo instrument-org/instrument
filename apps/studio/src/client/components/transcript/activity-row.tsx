@@ -9,13 +9,16 @@ import {
   type ChatId,
   countsLine,
   foldedActivityLines,
+  imageModelName,
   type SessionMessagePart,
   stepLine,
   SUMMARIZING_LINE,
   thoughtText,
   type ToolName,
+  type Turn,
   type TurnStep,
 } from "@instrument-org/workspace/client";
+import { OUR_MODELS } from "@instrument-org/shared";
 import { BrainIcon } from "@phosphor-icons/react/Brain";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -25,12 +28,15 @@ import { ArrivingWords } from "../arriving-words";
 import { WorkingMark } from "../icons/working-mark";
 import { StepSentence } from "../message-part/step-sentence";
 import { ToolCallBody } from "../message-part/tool-call";
+import { makerOfModel } from "../activity/activity-timeline";
 import { Favicon } from "../favicon";
+import { ModelMakerIcon } from "../model-maker-icon";
 import { AppChipIcon } from "../inline-link";
 import { isSiteOf, useAppsBySlug } from "../window/apps-by-slug";
 import { SessionMarkdown } from "../session-markdown";
 import { ShimmerSweep } from "../shimmer-sweep";
 import { Button } from "../ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { WarningMark } from "../warning-mark";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { FOLD_TRANSITION } from "./card-motion";
@@ -182,9 +188,12 @@ const SITES_SHOWN = 6;
  */
 export function Badges({
   apps,
+  imageModels = [],
   sites,
 }: {
   apps: readonly string[];
+  /** The image models the work made images with, each wearing its maker's mark. */
+  imageModels?: Turn["imageModels"];
   sites: readonly string[];
 }) {
   const isReduced = useReducedMotion();
@@ -199,7 +208,7 @@ export function Badges({
       .map((site) => `https://${site}`),
     SITES_SHOWN,
   );
-  if (apps.length === 0 && icons.length === 0) {
+  if (apps.length === 0 && icons.length === 0 && imageModels.length === 0) {
     return null;
   }
   const arrive = isReduced ? false : { opacity: 0, x: 4 };
@@ -213,6 +222,16 @@ export function Badges({
             key={app}
           >
             <AppChipIcon slug={app} />
+          </motion.span>
+        ))}
+        {imageModels.map(({ model }) => (
+          <motion.span
+            animate={{ opacity: 1, x: 0 }}
+            className="flex items-center"
+            initial={arrive}
+            key={`image:${model}`}
+          >
+            <ImageModelMark model={model} />
           </motion.span>
         ))}
         {icons.map(({ hosts, url }) => (
@@ -238,6 +257,26 @@ export function Badges({
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * An image model's maker's mark, named on hover. Instrument's alias, where no
+ * served model was reported, wears OpenAI's mark, as its image card does.
+ */
+function ImageModelMark({ model }: { model: string }) {
+  const name = imageModelName(model);
+  const maker = model === OUR_MODELS.image.id ? "openai" : makerOfModel(model);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span aria-label={name} className="flex" role="img">
+          {/* A maker no mark is known for draws the neutral glyph. */}
+          <ModelMakerIcon author={maker ?? ""} className="size-3.5" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{name}</TooltipContent>
+    </Tooltip>
   );
 }
 

@@ -855,7 +855,13 @@ function WorkedRow({
           </span>
         }
         onClick={onToggle}
-        places={<Badges apps={turn.apps} sites={turn.sites} />}
+        places={
+          <Badges
+            apps={turn.apps}
+            imageModels={turn.imageModels}
+            sites={turn.sites}
+          />
+        }
         sweepsIn
       >
         <AnimatePresence initial={false}>

@@ -75,11 +75,7 @@ export function useGroupTabRouters(
     );
     setGroupTabRouter(id, router);
     const screen = matchScreen(tab.href);
-    if (
-      hasCommitted.current &&
-      screen.kind === "computer" &&
-      screen.file !== undefined
-    ) {
+    if (screen.kind === "computer" && screen.file !== undefined) {
       filesToPreload.add(id);
     }
   }
@@ -99,10 +95,12 @@ export function useGroupTabRouters(
     }
   }, [live]);
   useEffect(() => {
+    // Routers made for the window's first commit are its tabs brought back.
+    const isRestore = !hasCommitted.current;
     hasCommitted.current = true;
     for (const id of filesToPreload) {
       const router = getGroupTabRouter(id);
-      if (router) {
+      if (router && !isRestore) {
         // `to` is only for the types: a given `href` is the address.
         void router.preloadRoute({
           href: router.history.location.href,

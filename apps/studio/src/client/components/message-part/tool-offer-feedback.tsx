@@ -125,7 +125,7 @@ export function ToolOfferFeedback({
                             },
                             ...(read ? { pictures: [pictureFile(read)] } : {}),
                             surface: "agent-offer",
-                            tag: "bug",
+                            tag: asked ? undefined : "bug",
                             writeup: {
                               text: report
                                 ? `${writeup}\n\nFor report ${report}.`

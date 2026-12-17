@@ -124,6 +124,7 @@ describe("ToolOfferFeedback", () => {
       () => {
         expect(getDefaultStore().get(reportDialogAtom)).toMatchObject({
           answerTo: "k7q2mxa4hn3w",
+          tag: undefined,
           writeup: {
             text: `${input.writeup}\n\nFor report k7q2mxa4hn3w.`,
             title: input.title,

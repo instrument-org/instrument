@@ -24,6 +24,7 @@ const ChatGPTAccountModelsSchema = z.object({
       context_window: z.number().int().positive().optional(),
       default_reasoning_level: z.string().optional(),
       display_name: z.string().optional(),
+      input_modalities: z.array(z.string()).nullish(),
       service_tiers: z
         .array(z.object({ description: z.string().optional(), id: z.string() }))
         .nullish(),
@@ -33,6 +34,7 @@ const ChatGPTAccountModelsSchema = z.object({
           z.object({ description: z.string().optional(), effort: z.string() }),
         )
         .optional(),
+      supported_in_api: z.boolean().optional(),
       visibility: z.string().optional(),
     }),
   ),
@@ -61,56 +63,87 @@ export function fetchAndParseChatGPTAccountModels(
     const author = "openai";
     const params = { provider: config.type, providerConfigId: config.id };
 
-    return models
-      .filter(
-        (model) =>
-          model.visibility === undefined || model.visibility === "list",
-      )
-      .map((model) => {
-        const providerId = AIGatewayModel.ProviderIdSchema.parse(model.slug);
-        const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(providerId);
-        const fast = model.service_tiers?.find(({ id }) => id === "priority");
-        return addHeuristicTags(
-          {
-            author,
-            autoCompactTokenLimit: autoCompactTokenLimitOf(model),
+    return models.filter(isOfferedModel).map((model) => {
+      const providerId = AIGatewayModel.ProviderIdSchema.parse(model.slug);
+      const canonicalId = AIGatewayModel.CanonicalIdSchema.parse(providerId);
+      const fast = model.service_tiers?.find(({ id }) => id === "priority");
+      return addHeuristicTags(
+        {
+          author,
+          autoCompactTokenLimit: autoCompactTokenLimitOf(model),
+          canonicalId,
+          contextLength: model.context_window,
+          fast: fast && { note: fast.description },
+          features: chatGPTAccountModelFeatures(
             canonicalId,
-            contextLength: model.context_window,
-            fast: fast && { note: fast.description },
-            features: getModelFeatures(canonicalId),
-            name: model.display_name
-              ? spaceBeforeFamily(model.display_name)
-              : generateModelName(canonicalId),
-            params,
-            providerId,
-            providerName: config.displayName ?? metadata.name,
-            // The plan's own levels, so the effort picker offers what the
-            // plan accepts. Every model it lists reasons, and cannot be told
-            // not to.
-            reasoning: model.supported_reasoning_levels?.length
-              ? {
-                  defaultEffort: model.default_reasoning_level,
-                  descriptions: Object.fromEntries(
-                    model.supported_reasoning_levels.flatMap((level) =>
-                      level.description
-                        ? [[level.effort, level.description]]
-                        : [],
-                    ),
+            model.input_modalities,
+          ),
+          name: model.display_name
+            ? spaceBeforeFamily(model.display_name)
+            : generateModelName(canonicalId),
+          params,
+          providerId,
+          providerName: config.displayName ?? metadata.name,
+          // The plan's own levels, so the effort picker offers what the
+          // plan accepts. Every model it lists reasons, and cannot be told
+          // not to.
+          reasoning: model.supported_reasoning_levels?.length
+            ? {
+                defaultEffort: model.default_reasoning_level,
+                descriptions: Object.fromEntries(
+                  model.supported_reasoning_levels.flatMap((level) =>
+                    level.description
+                      ? [[level.effort, level.description]]
+                      : [],
                   ),
-                  efforts: model.supported_reasoning_levels.map(
-                    (level) => level.effort,
-                  ),
-                  enabledByDefault: true,
-                  mandatory: true,
-                }
-              : undefined,
-            tags: [],
-            uri: AIGatewayModelURI.fromModel({ author, canonicalId, params }),
-          },
-          config,
-        );
-      });
+                ),
+                efforts: model.supported_reasoning_levels.map(
+                  (level) => level.effort,
+                ),
+                enabledByDefault: true,
+                mandatory: true,
+              }
+            : undefined,
+          tags: [],
+          uri: AIGatewayModelURI.fromModel({ author, canonicalId, params }),
+        },
+        config,
+      );
+    });
   });
+}
+
+/**
+ * Whether the catalog offers a model to this sign-in: one it lists for
+ * people to pick, and one its API serves (`supported_in_api`), as OpenCode
+ * reads the same catalog. A model the API does not serve is refused on every
+ * request this sign-in sends.
+ */
+export function isOfferedModel(model: {
+  supported_in_api?: boolean;
+  visibility?: string;
+}): boolean {
+  return (
+    (model.visibility === undefined || model.visibility === "list") &&
+    model.supported_in_api !== false
+  );
+}
+
+/**
+ * A model's features, with image input as the catalog's `input_modalities`
+ * says where it says, and by the model's id where it says nothing.
+ */
+export function chatGPTAccountModelFeatures(
+  canonicalId: AIGatewayModel.CanonicalId,
+  inputModalities: null | string[] | undefined,
+): AIGatewayModel.ModelFeatures[] {
+  const features = getModelFeatures(canonicalId).filter(
+    (feature) => feature !== "inputImage",
+  );
+  const readsImages = inputModalities
+    ? inputModalities.includes("image")
+    : getModelFeatures(canonicalId).includes("inputImage");
+  return readsImages ? [...features, "inputImage"] : features;
 }
 
 /**

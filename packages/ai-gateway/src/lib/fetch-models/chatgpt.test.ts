@@ -1,11 +1,42 @@
 import { describe, expect, it } from "vitest";
 
+import { AIGatewayModel } from "../../schemas/model";
+
 import {
   autoCompactTokenLimitOf,
   chatGPTAccountDefaultModel,
+  chatGPTAccountModelFeatures,
   chatGPTAccountSearchModel,
+  isOfferedModel,
   spaceBeforeFamily,
 } from "./chatgpt";
+
+describe("isOfferedModel", () => {
+  it.each([
+    [{ supported_in_api: true, visibility: "list" }, true],
+    [{ visibility: "list" }, true],
+    [{ supported_in_api: false, visibility: "list" }, false],
+    [{ supported_in_api: true, visibility: "hide" }, false],
+  ])("offers %j: %s", (model, expected) => {
+    expect(isOfferedModel(model)).toBe(expected);
+  });
+});
+
+describe("chatGPTAccountModelFeatures", () => {
+  const readsImages = (modalities: null | string[]) =>
+    chatGPTAccountModelFeatures(
+      AIGatewayModel.CanonicalIdSchema.parse("gpt-6.3-astra"),
+      modalities,
+    ).includes("inputImage");
+
+  it.each([
+    [["text"], false],
+    [["text", "image"], true],
+    [null, true],
+  ])("reads images with %j listed: %s", (modalities, expected) => {
+    expect(readsImages(modalities)).toBe(expected);
+  });
+});
 
 describe("spaceBeforeFamily", () => {
   it.each([

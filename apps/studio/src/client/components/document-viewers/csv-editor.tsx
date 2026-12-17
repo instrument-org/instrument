@@ -451,6 +451,7 @@ function LiveTable({
   });
   // The session is the file's for the component's life; the caller keys the
   // component on the path.
+  // oxlint-disable-next-line react/set-state-in-effect -- starts the file's save session, an object outside React that the effect's cleanup destroys
   useEffect(() => startSession(), []);
 
   const width = widthOf(doc);

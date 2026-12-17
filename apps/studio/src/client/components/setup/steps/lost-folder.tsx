@@ -96,6 +96,7 @@ export function LostFolderPage({
   });
   useEffect(() => {
     // Once, for the folder the launch found in the cloud.
+    // oxlint-disable-next-line react/set-state-in-effect -- starts the folder's download over RPC; `reaching` already starts true for it, so reach() setting it changes nothing
     reachOnShow();
   }, []);
 

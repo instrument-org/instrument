@@ -7,6 +7,7 @@ export function useTicking(active: boolean): number {
     if (!active) {
       return;
     }
+    // oxlint-disable-next-line react/set-state-in-effect -- reads the clock as ticking starts, which rendering can't
     setNow(Date.now());
     const interval = window.setInterval(() => {
       setNow(Date.now());
@@ -25,6 +26,7 @@ export function usePassed(at: number | undefined): boolean {
   );
   useEffect(() => {
     if (at === undefined) {
+      // oxlint-disable-next-line react/set-state-in-effect -- set with the clock reads below, which rendering can't make
       setPassed(false);
       return;
     }

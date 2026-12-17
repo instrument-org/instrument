@@ -1395,6 +1395,7 @@ export function ChatConversation({
     if (!hasNextStep) {
       return;
     }
+    // oxlint-disable-next-line react/set-state-in-effect -- reads where the keyboard is from the DOM, as the observer below does on each change
     readNextStepChordHere();
     let frame = 0;
     // A press moves the keyboard's place once the press is through.

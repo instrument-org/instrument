@@ -477,6 +477,7 @@ function useModelLines({
   scrollRef: RefObject<HTMLDivElement | null>;
 }) {
   "use no memo";
+  // oxlint-disable-next-line react/incompatible-library -- kept to this "use no memo" hook, which hands out plain values
   const virtualizer = useVirtualizer({
     count,
     estimateSize,

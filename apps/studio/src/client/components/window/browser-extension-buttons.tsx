@@ -234,6 +234,7 @@ export function BrowserExtensionButtons({
   useEffect(() => {
     if (shown && firstRefused) {
       noticed.add(firstRefused.id);
+      // oxlint-disable-next-line react/set-state-in-effect -- a refusal arrives in the live extension list, and is marked in the module's `noticed` set as it is put up
       setNoticeId(firstRefused.id);
     }
   }, [shown, firstRefused]);
@@ -248,6 +249,7 @@ export function BrowserExtensionButtons({
   )?.desktopApp?.name;
   useEffect(() => {
     if (connectedName) {
+      // oxlint-disable-next-line react/set-state-in-effect -- a connection arrives in the live extension list, and is toasted as the notice goes
       setNoticeId(null);
       toast.success(`${connectedName} is connected to ${APP_NAME}.`);
     }

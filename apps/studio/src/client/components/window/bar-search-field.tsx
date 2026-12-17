@@ -51,17 +51,16 @@ export function BarSearchField({
   const [isAsked, setIsAsked] = useState(false);
   const isOpen = isAsked || value !== "";
   // Asked for while folded, the field is drawn first and takes the keyboard
-  // once it is.
-  const [isOpening, setIsOpening] = useState(false);
+  // once it is. Counts the asks, so each one focuses the field.
+  const [asks, setAsks] = useState(0);
   useEffect(() => {
-    if (!isOpening) return;
+    if (asks === 0) return;
     inputRef.current?.focus();
     inputRef.current?.select();
-    setIsOpening(false);
-  }, [isOpening]);
+  }, [asks]);
   const ask = () => {
     setIsAsked(true);
-    setIsOpening(true);
+    setAsks((count) => count + 1);
   };
   useFindTarget({ anchor, openFind: ask });
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

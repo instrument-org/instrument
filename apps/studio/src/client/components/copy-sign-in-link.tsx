@@ -25,11 +25,17 @@ export function useCopySignInLink(
 ) {
   const [shown, setShown] = useState(false);
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
+  const [wasWaiting, setWasWaiting] = useState(waiting);
+  if (waiting !== wasWaiting) {
+    setWasWaiting(waiting);
     if (!waiting) {
       setShown(false);
       setCopied(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!waiting) {
       return;
     }
     const startedAt = Date.now();

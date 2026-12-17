@@ -410,6 +410,7 @@ function BarDropLine({ row }: { row: React.RefObject<HTMLDivElement | null> }) {
   useLayoutEffect(() => {
     const element = row.current;
     if (index === undefined || moving === undefined || !element) {
+      // oxlint-disable-next-line react/set-state-in-effect -- set with the marks' measured places below, read from the DOM before paint
       setLeft(undefined);
       return;
     }

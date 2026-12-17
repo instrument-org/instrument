@@ -1104,9 +1104,11 @@ export const PromptInput = ({
   // wears a clock before it is pressed.
   const sendsWhenDone = Boolean(canSendNow) && !onGo && !hasNothing;
   const [isWhenDoneHeld, setWhenDoneHeld] = useState(false);
+  if (!sendsWhenDone && isWhenDoneHeld) {
+    setWhenDoneHeld(false);
+  }
   useEffect(() => {
     if (!sendsWhenDone) {
-      setWhenDoneHeld(false);
       return;
     }
     const noteKeys = (event: KeyboardEvent) => {

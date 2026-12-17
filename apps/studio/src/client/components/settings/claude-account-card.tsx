@@ -19,7 +19,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { format } from "date-fns/format";
 import { capitalize } from "radashi";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 /** A usage window this full is worth pointing out a way past. */
 const RUNNING_LOW_PERCENT = 80;
@@ -46,11 +46,16 @@ export function ClaudeAccountCard() {
   const firstSignedIn = status?.accounts.find(
     (account) => account.kind === "signed-in",
   )?.id;
-  useEffect(() => {
-    if (askedForUsage && firstSignedIn !== undefined) {
-      setUsageOf((open) => open ?? firstSignedIn);
+  // An ask for usage opens the first signed-in account's usage, on mount and
+  // again whenever the ask or that account changes.
+  const askedUsageOf = askedForUsage ? firstSignedIn : undefined;
+  const [answeredAsk, setAnsweredAsk] = useState<string>();
+  if (askedUsageOf !== answeredAsk) {
+    setAnsweredAsk(askedUsageOf);
+    if (askedUsageOf !== undefined) {
+      setUsageOf((open) => open ?? askedUsageOf);
     }
-  }, [askedForUsage, firstSignedIn]);
+  }
   if (!status) {
     return null;
   }

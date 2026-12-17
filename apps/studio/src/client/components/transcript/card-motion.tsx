@@ -43,6 +43,7 @@ export function useCardOpens(isShown: boolean): boolean {
     if (isShown) {
       return;
     }
+    // oxlint-disable-next-line react/set-state-in-effect -- opens the window the timeout below closes, restarted each time the card goes
     setHasJustGone(true);
     const done = setTimeout(() => {
       setHasJustGone(false);

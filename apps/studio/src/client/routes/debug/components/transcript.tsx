@@ -740,6 +740,7 @@ function Viewer({ scenario }: { scenario: Playable }) {
       return;
     }
     const next = Date.now() - recordedAt;
+    // oxlint-disable-next-line react/set-state-in-effect -- reads the clock as the frame changes, which rendering can't
     setClockShift((current) =>
       Math.abs(next - current) < 1000 ? current : next,
     );

@@ -631,6 +631,7 @@ function ToastAnnouncer({ toasts }: { toasts: readonly Toast[] }) {
       return;
     }
     const card = document.querySelector(`[data-toast-key="${key}"]`);
+    // oxlint-disable-next-line react/set-state-in-effect -- reads the toast's words from its card, which is in the DOM only once committed
     setWords(card ? `Notification ${spokenText(card)}` : "");
     const clear = setTimeout(() => {
       setWords("");

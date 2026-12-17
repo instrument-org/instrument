@@ -81,6 +81,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): open · Check after: 2026-12-22, after two weeks on a beta whose load line carries `windowRenderersMB` · Last checked: never
 - [Why some Windows differential updates fail](windows-differential-update-failures.md): closed 2026-10-24: the failures are a stale base, every one recovered with a full download, and nothing needs changing · Last checked: 2026-10-24
 - [Whether tests still go red only on Windows after they land](windows-only-test-failures.md): open · Check after: 2026-11-24 · Last checked: 2026-11-10
+- [Whether a release can be withdrawn](withdrawing-a-release.md): open · Check after: 2026-12-24, or the first release whose publish job has the "Keep the feeds this release replaces" step · Last checked: never
 - [Whether the Worked row's line earns its model call](work-summary-line.md): closed 2026-12-10 · Check after: 2026-11-26 · Last checked: 2026-12-10
 
 <!-- index:end -->

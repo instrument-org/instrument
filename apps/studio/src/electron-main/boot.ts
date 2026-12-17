@@ -19,6 +19,7 @@ import {
   noteStartupLine,
   pastLaunches,
   startCrashCapture,
+  waitForAnswer,
 } from "./lib/startup-stages";
 import { configureUserDataDirectory } from "./lib/user-data-dir";
 import { startedByShellPathProbe } from "@instrument-org/workspace/shell-path-probe";
@@ -129,15 +130,17 @@ async function startApp() {
         if (keychain?.item === "asks" && !testCopy()?.folder) {
           const { guideKeychainPrompt } =
             await import("./windows/keychain-guide");
-          await guideKeychainPrompt({
-            readKeychain: () => safeStorage.isEncryptionAvailable(),
-            stillAsks: async () =>
-              (
-                await import("./lib/keychain-check").then(
-                  ({ checkKeychainAtLaunch }) => checkKeychainAtLaunch(),
-                )
-              )?.item === "asks",
-          });
+          await waitForAnswer(() =>
+            guideKeychainPrompt({
+              readKeychain: () => safeStorage.isEncryptionAvailable(),
+              stillAsks: async () =>
+                (
+                  await import("./lib/keychain-check").then(
+                    ({ checkKeychainAtLaunch }) => checkKeychainAtLaunch(),
+                  )
+                )?.item === "asks",
+            }),
+          );
         } else if (process.platform === "darwin" && app.isPackaged) {
           safeStorage.isEncryptionAvailable();
         }

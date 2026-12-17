@@ -11,6 +11,8 @@ import {
   vi,
 } from "vitest";
 
+import { STARTUP_NOTES } from "./startup-history";
+
 const { crashReporter } = vi.hoisted(() => ({
   crashReporter: {
     addExtraParameter: vi.fn(),
@@ -164,6 +166,25 @@ describe("startCrashCapture", () => {
     closeStartupStages();
     onExit?.(0);
     expect(stageLines().at(-1)).toBe("started");
+  });
+
+  it("notes a question for as long as it has no answer", async () => {
+    const { startCrashCapture, waitForAnswer } =
+      await import("./startup-stages");
+    startCrashCapture(fakeApp().app);
+    let answer = (_button: number) => {};
+
+    const asked = waitForAnswer(
+      () =>
+        new Promise<number>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    expect(stageLines().at(-1)).toBe(STARTUP_NOTES.asking);
+
+    answer(1);
+    await expect(asked).resolves.toBe(1);
+    expect(stageLines().at(-1)).not.toBe(STARTUP_NOTES.asking);
   });
 
   it("starts a new stage log once the last one grows past its limit", async () => {

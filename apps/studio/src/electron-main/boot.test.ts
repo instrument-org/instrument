@@ -28,6 +28,7 @@ vi.mock("./lib/startup-stages", () => ({
     launches: [],
   }),
   startCrashCapture: vi.fn(),
+  waitForAnswer: (ask: () => unknown) => ask(),
 }));
 vi.mock("./before-ready", () => ({
   gotTheLock: true,

@@ -42,6 +42,9 @@ const died = (options?: Parameters<typeof launch>[1]) =>
 const opened = () => launch(["stage load-rest-of-main", "started"]);
 const recoveryClosed = () =>
   launch(["stage open-recovery-window", "exited with code 0"]);
+/** One force-quit while it asked the person something. */
+const leftAtQuestion = () =>
+  launch(["stage wait-for-ready", "waiting for an answer"]);
 /** A launch that threw and showed the window over its own failure. */
 const failedWithWindow = () =>
   launch([
@@ -106,10 +109,20 @@ describe("recoveryReason", () => {
       launch(["lock held elsewhere, so this launch exits"]),
     ],
     ["quit or relaunched on purpose", launch(["exited with code 0"])],
+    ["force-quit at a question", leftAtQuestion()],
     ["cut off by a restart", died({ at: "2026-12-16T07:59:00.000Z" })],
   ])("passes over a launch %s", (_case, other) => {
     expect(decide([died(), other])).toBeUndefined();
     expect(decide([died(), other, died()])).toBe("stopped-twice");
+  });
+
+  it("counts a launch that died once its question was answered", () => {
+    const answered = launch([
+      "waiting for an answer",
+      "answered",
+      "stage show-first-window",
+    ]);
+    expect(decide([died(), answered])).toBe("stopped-twice");
   });
 
   it("starts over on another version, and on a log from a build that named none", () => {

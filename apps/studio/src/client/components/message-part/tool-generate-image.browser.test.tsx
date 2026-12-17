@@ -176,6 +176,31 @@ describe("the generated image card", () => {
     await expect.element(rendered.getByText("high")).toBeInTheDocument();
   });
 
+  // Auto has always shown as ChatGPT images, which old chats keep.
+  it.each([
+    ["instrument/auto-image", "ChatGPT images"],
+    ["instrument/nano-banana", "Nano Banana"],
+  ])("names Instrument's %s", async (modelId, name) => {
+    const finished = drawn();
+    const part = {
+      ...finished,
+      output: {
+        ...(finished.output as object),
+        modelId,
+        provider: {
+          displayName: "Instrument",
+          id: "instrument",
+          type: "instrument",
+        },
+      },
+    } as unknown as Part;
+    const rendered = await renderInBrowser(
+      <ToolGenerateImage id={TASK_ID} onRetry={vi.fn()} part={part} />,
+    );
+
+    await expect.element(rendered.getByText(name)).toBeInTheDocument();
+  });
+
   // The card is on screen for the whole of a generation that runs the better
   // part of a minute, so a resize when it ends lands under a reader looking
   // straight at it, and takes the rest of the transcript down with it.

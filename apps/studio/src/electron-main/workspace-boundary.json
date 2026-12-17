@@ -166,6 +166,7 @@
     "siteOf",
     "spawnCopier",
     "startLoginShellPath",
+    "startedByShellPathProbe",
     "startupPaths",
     "testCopy",
     "trashLeftInDraft",

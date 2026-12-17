@@ -1,6 +1,8 @@
 /** What the app's scripts separate fields and records with: ASCII's unit and record separators. */
 const UNIT = "\u001f";
 const RECORD = "\u001e";
+/** What a search script puts ahead of the places it couldn't read: ASCII's file separator. */
+const FAILED_AFTER = "\u001c";
 
 /** A list as the scripts' `takeList` reads it: its length, then its items. */
 export function listArgs(values: string[]): string[] {
@@ -13,6 +15,26 @@ export function parseRecords(output: string): string[][] {
     .split(RECORD)
     .filter((record) => record.trim() !== "")
     .map((record) => record.split(UNIT));
+}
+
+/**
+ * A search script's answer: its records, and after FS the places it
+ * couldn't read (mailboxes, folders), which make the answer partial.
+ */
+export function withFailed(output: string): {
+  failed: string[];
+  records: string;
+} {
+  const at = output.indexOf(FAILED_AFTER);
+  return at === -1
+    ? { failed: [], records: output }
+    : {
+        failed: output
+          .slice(at + 1)
+          .split(UNIT)
+          .filter((place) => place !== ""),
+        records: output.slice(0, at),
+      };
 }
 
 /**

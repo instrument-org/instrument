@@ -6,6 +6,7 @@ import {
   noteHtml,
   parseRecords,
   parseRecordWithText,
+  withFailed,
 } from "./records";
 import { type MacAppBackend } from "./backend";
 import { type History } from "./messages-history";
@@ -20,6 +21,32 @@ import {
 } from "./tool";
 
 const DEFAULT_LIMIT = 20;
+
+/** The places a search couldn't read, which the answer names so the agent says it is partial. */
+const Unsearched = z.array(z.string()).optional();
+
+/**
+ * A search's answer, and where some places failed, their names under
+ * `unsearched` and a line saying the answer is partial.
+ */
+function searchAnswer<T extends Record<string, unknown>>(
+  found: T,
+  failed: string[],
+  what: string,
+): { structured: T & { unsearched?: string[] }; text: string } {
+  const structured = {
+    ...found,
+    ...(failed.length > 0 && { unsearched: failed }),
+  };
+  const text = JSON.stringify(structured, null, 2);
+  return {
+    structured,
+    text:
+      failed.length > 0
+        ? `${text}\n\nThese ${what} failed to answer, so this may be missing results: ${failed.join(", ")}. Say so, or search them again on their own.`
+        : text,
+  };
+}
 
 const Limit = z
   .int()
@@ -332,18 +359,24 @@ export const MAIL_APP: MacAppDefinition = {
         query: z.string().trim().min(1),
       },
       name: "search_messages",
-      output: { messages: z.array(MessageSchema) },
+      output: { messages: z.array(MessageSchema), unsearched: Unsearched },
       readOnly: true,
       run: async (input, context) => {
         const place = placeOf(input);
         const limit = input.limit ?? DEFAULT_LIMIT;
-        const output = await runScript(
-          context,
-          MAIL_SCRIPTS.search,
-          [input.query, place.account, place.mailbox, String(limit)],
-          mailPlaceErrors(place),
+        const { failed, records } = withFailed(
+          await runScript(
+            context,
+            MAIL_SCRIPTS.search,
+            [input.query, place.account, place.mailbox, String(limit)],
+            mailPlaceErrors(place),
+          ),
         );
-        return { structured: { messages: messagesOf(output, limit) } };
+        return searchAnswer(
+          { messages: messagesOf(records, limit) },
+          failed,
+          "mailboxes",
+        );
       },
     }),
     defineTool({
@@ -729,19 +762,25 @@ export const NOTES_APP: MacAppDefinition = {
         query: z.string().trim().min(1),
       },
       name: "search_notes",
-      output: { notes: z.array(NoteSchema) },
+      output: { notes: z.array(NoteSchema), unsearched: Unsearched },
       readOnly: true,
       run: async (input, context) => {
         const account = input.account ?? "";
         const folder = input.folder ?? "";
         const limit = input.limit ?? DEFAULT_LIMIT;
-        const output = await runScript(
-          context,
-          NOTES_SCRIPTS.search,
-          [input.query, account, folder, String(limit)],
-          notesPlaceErrors(account, folder),
+        const { failed, records } = withFailed(
+          await runScript(
+            context,
+            NOTES_SCRIPTS.search,
+            [input.query, account, folder, String(limit)],
+            notesPlaceErrors(account, folder),
+          ),
         );
-        return { structured: { notes: notesOf(output, limit) } };
+        return searchAnswer(
+          { notes: notesOf(records, limit) },
+          failed,
+          "folders",
+        );
       },
     }),
     defineTool({

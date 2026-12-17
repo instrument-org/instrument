@@ -1046,6 +1046,57 @@ describe("the scripted apps' values", () => {
     ]);
   });
 
+  it.each([
+    [
+      "apple-mail",
+      [
+        "7",
+        "iCloud",
+        "INBOX",
+        "2026-10-01T09:00:00",
+        "sam@example.com",
+        "Invoice",
+        "true",
+        "false",
+        "",
+      ].join(US),
+      "Work › Archive",
+      "messages",
+    ],
+    [
+      "apple-notes",
+      [
+        "x-coredata://1/ICNote/p7",
+        "Invoice",
+        "Notes",
+        "iCloud",
+        "2026-10-01T09:00:00",
+        "false",
+      ].join(US),
+      "iCloud › Work",
+      "notes",
+    ],
+  ])(
+    "%s says which places a search couldn't read",
+    async (server, found, failed, key) => {
+      const { backend } = recording(ok(`${found}\u001c${failed}`));
+      const client = await connect(server, backend);
+      const result = await client.callTool({
+        arguments: { query: "invoice" },
+        name: server === "apple-mail" ? "search_messages" : "search_notes",
+      });
+      const structured = result.structuredContent as Record<
+        string,
+        { id: string }[] | string[]
+      >;
+      expect(structured.unsearched).toEqual([failed]);
+      expect(structured[key]).toHaveLength(1);
+      expect(JSON.stringify(result.content)).toContain(
+        "may be missing results",
+      );
+    },
+  );
+
   it("keeps an attachment name that has a comma whole", async () => {
     const { backend } = recording(
       ok(

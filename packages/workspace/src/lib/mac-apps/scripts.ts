@@ -14,6 +14,7 @@
 const SCRIPT_HELPERS = `property US : character id 31
 property RS : character id 30
 property GS : character id 29
+property FS : character id 28
 
 on two(n)
 	return text -2 thru -1 of ("0" & n)
@@ -36,6 +37,13 @@ on joined(xs, sep)
 	set AppleScript's text item delimiters to saved
 	return out
 end joined
+
+-- The records, and after FS the places that couldn't be read, where any
+-- couldn't, so an answer missing them says it is partial.
+on recordsAndFailed(out, failed)
+	if (count of failed) is 0 then return my joined(out, RS)
+	return my joined(out, RS) & FS & my joined(failed, US)
+end recordsAndFailed
 
 on takeList(argv, i)
 	set n to (item i of argv) as integer
@@ -85,6 +93,17 @@ on searchedBoxes(accountName, boxName)
 	end tell
 end searchedBoxes
 
+-- A mailbox as the agent names it: its account, then its name.
+on boxPath(theBox)
+	tell application id "com.apple.mail"
+		try
+			return (name of account of theBox) & " › " & (name of theBox)
+		on error
+			return my str(name of theBox)
+		end try
+	end tell
+end boxPath
+
 on person(theName, theAddress)
 	if theName is missing value or theName is "" then return my str(theAddress)
 	return theName & " <" & my str(theAddress) & ">"
@@ -113,6 +132,9 @@ on findMessage(theNumber, theMessageId, accountName, boxName)
 		-- and act on another account's message while the refusal, and the
 		-- mailbox a move files into, both say the named one.
 		if boxName is "" and accountName is "" then set theBoxes to {inbox} & theBoxes
+		-- A mailbox that fails to answer (a timeout) isn't one without the
+		-- message: where no other has it, that failure is the answer.
+		set failure to missing value
 		repeat with i from 1 to count of theBoxes
 			try
 				if theNumber is not "" then
@@ -121,9 +143,12 @@ on findMessage(theNumber, theMessageId, accountName, boxName)
 					set found to (messages of (item i of theBoxes) whose message id is theMessageId or message id is bracketed)
 				end if
 				if (count of found) > 0 then return item 1 of found
+			on error errorText number errorNumber
+				if errorNumber is not -1728 and failure is missing value then set failure to {errorText, errorNumber}
 			end try
 		end repeat
 	end tell
+	if failure is not missing value then error (item 1 of failure) number (item 2 of failure)
 	error number 9003
 end findMessage
 `;
@@ -338,12 +363,14 @@ on run argv
 	set theLimit to (item 4 of argv) as integer
 	set theBoxes to my searchedBoxes(item 2 of argv, item 3 of argv)
 	set out to {}
+	set failed to {}
 	tell application id "com.apple.mail"
 		repeat with i from 1 to count of theBoxes
 			try
 				set found to (messages of (item i of theBoxes) whose subject contains theQuery or sender contains theQuery)
-			on error
+			on error number errorNumber
 				set found to {}
+				if errorNumber is not -1728 then set end of failed to my boxPath(item i of theBoxes)
 			end try
 			repeat with k from 1 to count of found
 				if k > theLimit then exit repeat
@@ -351,7 +378,7 @@ on run argv
 			end repeat
 		end repeat
 	end tell
-	return my joined(out, RS)
+	return my recordsAndFailed(out, failed)
 end run
 `,
 } as const;
@@ -615,6 +642,7 @@ on run argv
 	set theLimit to (item 4 of argv) as integer
 	set theFolders to my searchedFolders(item 2 of argv, item 3 of argv)
 	set out to {}
+	set failed to {}
 	repeat with i from 1 to count of theFolders
 		set theFolder to item i of theFolders
 		set thePath to my folderPath(theFolder)
@@ -622,8 +650,9 @@ on run argv
 		tell application id "com.apple.Notes"
 			try
 				set found to (every note of theFolder whose name contains theQuery or plaintext contains theQuery)
-			on error
+			on error number errorNumber
 				set found to {}
+				if errorNumber is not -1728 then set end of failed to accountName & " › " & thePath
 			end try
 		end tell
 		repeat with k from 1 to count of found
@@ -631,7 +660,7 @@ on run argv
 			set end of out to my noteLine(item k of found, thePath, accountName)
 		end repeat
 	end repeat
-	return my joined(out, RS)
+	return my recordsAndFailed(out, failed)
 end run
 `,
 } as const;

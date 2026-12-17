@@ -379,21 +379,21 @@ const pageStates = [
   },
   {
     title: "Apps",
-    note: "Apps as a tab of the group beside the side panel: the search leads, two across, and the Ready to set up card on its own ground.",
+    note: "Apps alone in its group beside the side panel: the search leads, two across, and the Ready to set up card on its own ground, its rows laid across.",
     measure: "apps",
     body: appWindow({
       sidebar: sidebar({ groups: [{ title: "Apps", line: "All", tab: { apps: true } }], up: 0 }),
-      body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { apps: true, title: "Apps" }], active: 1, toggle: true, body: appsPlace(), field: { chip: `<i class="ph ph-shapes text-[14px]"></i>Apps` } }),
+      body: pageSide({ tabs: [{ apps: true, title: "Apps" }], toggle: true, end: "none", body: appsPlace(), field: { chip: `<i class="ph ph-shapes text-[14px]"></i>Apps` } }),
       panel: sidePanel(),
     }),
   },
   {
     title: "Help",
-    note: "Help as a tab of the group: ask about the app, reach the team, and the latest release notes as cards.",
+    note: "Help alone in its group: ask about the app or press a starter question, reach the team, and the latest release notes as cards.",
     measure: "help",
     body: appWindow({
       sidebar: sidebar({ groups: [{ title: "Help", line: "Version 3.0.4", tab: { icon: `<i class="ph ph-question text-[15px]"></i>` } }], up: 0 }),
-      body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], active: 1, toggle: true, body: helpPlace(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help` } }),
+      body: pageSide({ tabs: [{ title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], toggle: true, end: "none", body: helpPlace(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help`, star: false } }),
       panel: sidePanel(),
     }),
   },

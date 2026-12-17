@@ -1,6 +1,6 @@
 # The image model is a setting
 
-Status: open. Steps 2 to 5 are built: the catalog, the setting and its runtime, the Settings row and picker, and which model made it; step 1 is the API's. Where the image model appears in the composer's model picker is undecided and left out; everything else below is agreed.
+Status: open. Steps 1 to 5 are built: the catalog, the setting and its runtime, the Settings row and picker, and which model made it, and the API serves Instrument's lineup. Where the image model appears in the composer's model picker is undecided and left out; everything else below is agreed.
 
 ## Why
 
@@ -17,7 +17,7 @@ One image model for the workspace, chosen in Settings like the Default model, an
 
 ### The setting
 
-- Stored as a model URI beside `defaultModelURI` in the workspace's preferences (`stores/workspace/preferences.ts`): `imageModelURI`. The URI names the model and the connection (`providerConfigId`), so it says which of two Grok accounts makes the images. Preferences are per computer, as the Default model is.
+- Stored as `imageModelURI` in `image-model.json` in the workspace's machine folder, not in `preferences.json`: an older build rewrites that file whole with only the keys it knows, so a new key there would not survive it. The URI names the model and the connection (`providerConfigId`), so it says which of two Grok accounts makes the images. It is per computer, as the Default model is.
 - Set by the app once, the first time it is needed with none stored, to what today's order would pick, and recorded in the action log as the app's change (as `setDefaultModelAsApp` does). After that it moves only when the person picks.
 - A connection signed out keeps the pick, and the agent's error says to sign in again. A connection removed clears it, with a toast that offers Change; the next image sets it again as above.
 - Instrument's own entries are Auto (`instrument/auto-image`, routed by the API) and pinned models without version numbers (ChatGPT images, Nano Banana), served by the API. Auto is Instrument's default and never goes out of date; a pinned model that is replaced gets the same upgrade banner the chat model picker shows (`lib/model-status.ts`).
@@ -47,7 +47,7 @@ One image model for the workspace, chosen in Settings like the Default model, an
 ## Compatibility
 
 - Old chats: tool parts are read loosely, and the image card already reads both the old and the new input shapes.
-- Older builds reading `preferences.json` with `imageModelURI` in it: check that their schema read and electron-store's whole-file write keep a key they do not know, as the Default model's later keys needed.
+- Older builds never read `image-model.json`, and never write it.
 - Older builds keep calling `instrument/auto-image`, which keeps its id.
 
 ## Order

@@ -132,20 +132,26 @@ func labeledInput(_ name: String) -> [LabeledInput]? {
   return values
 }
 
-/// The framework's own label for the words a person uses, so Contacts shows
-/// it in their language; any other word stays as written.
+/// The framework's labels for emails and phones, by their English names.
+let contactLabels: [String: String] = [
+  "home": CNLabelHome, "work": CNLabelWork, "school": CNLabelSchool, "other": CNLabelOther,
+  "icloud": CNLabelEmailiCloud, "mobile": CNLabelPhoneNumberMobile,
+  "cell": CNLabelPhoneNumberMobile, "iphone": CNLabelPhoneNumberiPhone,
+  "main": CNLabelPhoneNumberMain, "home fax": CNLabelPhoneNumberHomeFax,
+  "work fax": CNLabelPhoneNumberWorkFax, "other fax": CNLabelPhoneNumberOtherFax,
+  "pager": CNLabelPhoneNumberPager, "apple watch": CNLabelPhoneNumberAppleWatch,
+]
+
+/// The framework's own label for a word, in English or as this Mac names it
+/// (the answers give labels as this Mac names them), so Contacts shows it in
+/// the person's language; any other word stays as written.
 func contactLabel(_ label: String?) -> String? {
   guard let label, !label.isEmpty else { return nil }
-  switch label.lowercased() {
-  case "home": return CNLabelHome
-  case "work": return CNLabelWork
-  case "school": return CNLabelSchool
-  case "other": return CNLabelOther
-  case "mobile", "cell": return CNLabelPhoneNumberMobile
-  case "iphone": return CNLabelPhoneNumberiPhone
-  case "main": return CNLabelPhoneNumberMain
-  default: return label
-  }
+  let word = label.lowercased()
+  return contactLabels[word]
+    ?? contactLabels.values.first {
+      CNLabeledValue<NSString>.localizedString(forLabel: $0).lowercased() == word
+    } ?? label
 }
 
 /// Sets each field given; an empty value clears it, and a list given

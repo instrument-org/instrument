@@ -7,6 +7,7 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 
 import { OLDEST_CLAUDE_CODE, runsClaudeCode } from "./release";
+import { isUsageLimitText, usageLimitTextResetsAt } from "./usage-limit-text";
 
 /** What reading Claude Code's output takes from the process it comes from. */
 export interface MessageSource {
@@ -42,10 +43,22 @@ export async function nextMessage(source: MessageSource): Promise<SDKMessage> {
           ? message.result
           : message.errors.join("\n") || message.subtype,
         source.rateLimit,
+        apiErrorOf(message),
       );
     }
     return message;
   }
+}
+
+/**
+ * The API's own name for a failure, which Claude Code puts on the assistant
+ * message and the result it reports one with (`usage_limit_reached`), though
+ * its types do not declare it.
+ */
+export function apiErrorOf(message: object) {
+  return "api_error" in message && typeof message.api_error === "string"
+    ? message.api_error
+    : undefined;
 }
 
 /**
@@ -185,8 +198,26 @@ export function planError(
   kind: PlanErrorKind,
   message: string,
   rateLimit?: SDKRateLimitInfo,
+  apiError?: string,
 ) {
+  // A spent plan, said by the usage report, or by the failure itself where
+  // Claude Code sent no report saying so or sent it late
+  // (anthropics/claude-code#103820, #103253).
+  const isRejected = rateLimit?.status === "rejected";
+  const isUsageLimit =
+    apiError === "usage_limit_reached" ||
+    (kind === "rate_limit" && isRejected) ||
+    ((kind === "rate_limit" || kind === "unknown") &&
+      isUsageLimitText(message));
+  // The failure's own words name the window that ran out; a report can be
+  // one turn old.
+  const resetsAt =
+    usageLimitTextResetsAt(message, new Date()) ??
+    (isRejected ? rateLimit.resetsAt : undefined);
   const [statusCode, type, isRetryable] = ((): [number, string, boolean] => {
+    if (isUsageLimit) {
+      return [429, "claude_account_usage_limit_exceeded", false];
+    }
     switch (kind) {
       case "authentication_failed":
       case "oauth_org_not_allowed":
@@ -197,9 +228,7 @@ export function planError(
         return [401, "authentication_error", false];
       }
       case "rate_limit": {
-        return rateLimit?.status === "rejected"
-          ? [429, "claude_account_usage_limit_exceeded", false]
-          : [429, "rate_limit_error", true];
+        return [429, "rate_limit_error", true];
       }
       case "overloaded": {
         return [529, "overloaded_error", true];
@@ -233,9 +262,7 @@ export function planError(
         message,
         type,
         ...(type === "claude_account_usage_limit_exceeded" &&
-          typeof rateLimit?.resetsAt === "number" && {
-            resets_at: rateLimit.resetsAt,
-          }),
+          typeof resetsAt === "number" && { resets_at: resetsAt }),
       },
     }),
     statusCode,

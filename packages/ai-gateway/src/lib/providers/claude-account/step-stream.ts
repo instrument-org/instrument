@@ -6,7 +6,12 @@ import {
 import { type SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { randomUUID } from "node:crypto";
 
-import { assistantErrorText, nextMessage, planError } from "./cli-messages";
+import {
+  apiErrorOf,
+  assistantErrorText,
+  nextMessage,
+  planError,
+} from "./cli-messages";
 import { type ClaudeCodeSession, TOOL_PREFIX } from "./session";
 import { CLAUDE_WEB_SEARCH_TOOL_NAME, webSearchOf } from "./web-search";
 
@@ -116,6 +121,7 @@ export async function pumpStep(
             message.error,
             assistantErrorText(message),
             session.rateLimit,
+            apiErrorOf(message),
           );
         }
         break;

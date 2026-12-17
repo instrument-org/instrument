@@ -42,7 +42,28 @@ func contactName(_ contact: CNContact) -> String {
   return name.isEmpty ? contact.organizationName : name
 }
 
-func contactAnswer(_ contact: CNContact) -> [String: Any] {
+/// A linked person's single fields, each from the first of its cards that
+/// has it: the framework takes each one from a single card even when that
+/// card has it empty. Its lists already come from every card.
+func withFieldsFromCards(_ contact: CNContact) -> CNContact {
+  let fields: [ReferenceWritableKeyPath<CNMutableContact, String>] = [
+    \.givenName, \.familyName, \.nickname, \.organizationName, \.jobTitle,
+  ]
+  guard let filled = contact.mutableCopy() as? CNMutableContact,
+    fields.contains(where: { filled[keyPath: $0].isEmpty }) || filled.birthday == nil
+  else { return contact }
+  let cards = cardsOf([contact.identifier], keys: contactKeys)
+    .compactMap { $0.mutableCopy() as? CNMutableContact }
+  guard cards.count > 1 else { return contact }
+  for field in fields where filled[keyPath: field].isEmpty {
+    filled[keyPath: field] = cards.map { $0[keyPath: field] }.first { !$0.isEmpty } ?? ""
+  }
+  if filled.birthday == nil { filled.birthday = cards.compactMap(\.birthday).first }
+  return filled
+}
+
+func contactAnswer(_ found: CNContact) -> [String: Any] {
+  let contact = withFieldsFromCards(found)
   let addresses = CNPostalAddressFormatter()
   return [
     "addresses": labeled(contact.postalAddresses) {
@@ -68,8 +89,10 @@ func contactWithId(_ id: String, keys: [CNKeyDescriptor] = contactKeys) -> CNCon
 
 /// The cards one person is made of: their own, or each card in another
 /// account that Contacts linked into it, which is where a save has to go.
-func cardsOf(_ ids: [String]) -> [CNContact] {
-  let request = CNContactFetchRequest(keysToFetch: [CNContactIdentifierKey as CNKeyDescriptor])
+func cardsOf(
+  _ ids: [String], keys: [CNKeyDescriptor] = [CNContactIdentifierKey as CNKeyDescriptor]
+) -> [CNContact] {
+  let request = CNContactFetchRequest(keysToFetch: keys)
   request.unifyResults = false
   request.predicate = CNContact.predicateForContacts(withIdentifiers: ids)
   var found: [CNContact] = []

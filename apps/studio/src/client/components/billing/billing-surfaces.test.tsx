@@ -462,8 +462,12 @@ describe("Settings > Account", () => {
       status: paymentFailed(),
     },
     {
-      expected: ["No plan", "Choose a plan"],
-      name: "no plan",
+      expected: [
+        "Free account",
+        "^Includes web search, dictation and images. A plan adds Instrument’s AI models.$",
+        "Choose a plan",
+      ],
+      name: "the free account once the trial is used up",
       status: onFree(undefined, { next: CHOOSE_PLAN, outcome: "trial-ended" }),
     },
     {
@@ -481,11 +485,7 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     for (const text of expected) {
-      expect(
-        await screen.findAllByText(
-          new RegExp(text.replace("$", String.raw`\$`)),
-        ),
-      ).not.toHaveLength(0);
+      expect(await screen.findAllByText(new RegExp(text))).not.toHaveLength(0);
     }
   });
 
@@ -526,8 +526,8 @@ describe("Settings > Account", () => {
     });
     renderWithProviders(<AccountSection />);
 
-    expect(await screen.findByText("No plan")).toBeDefined();
-    expect(screen.queryByText(/Free trials/)).toBeNull();
+    expect(await screen.findByText("Free account")).toBeDefined();
+    expect(screen.queryByText(/free trial/i)).toBeNull();
     expect(screen.getByRole("button", { name: "Choose a plan" })).toBeDefined();
   });
 
@@ -537,7 +537,9 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     expect(
-      await screen.findByText(/Your free trial gives you 7 days/),
+      await screen.findByText(
+        "Includes web search, dictation and images. A 7-day free trial adds Instrument’s AI models, with no card needed.",
+      ),
     ).toBeDefined();
     expect(screen.queryByText(/free web search/)).toBeNull();
     // The free window is not a plan's limit, so it gets no meter.
@@ -559,6 +561,39 @@ describe("Settings > Account", () => {
     expect(
       await screen.findByRole("button", { name: "Start free trial" }),
     ).toBeDefined();
+  });
+
+  it("names only what the platform gives the free account", async () => {
+    platform.status = {
+      ...onFree({ resetsAt: NEXT_MONTH }),
+      features: {
+        ...onFree({ resetsAt: NEXT_MONTH }).features,
+        dictation: {
+          available: false,
+          code: "subscription-required",
+          next: START_TRIAL,
+          outcome: "plan-required",
+        },
+      },
+    };
+    renderWithProviders(<AccountSection />);
+
+    // Search and images are only paused, and dictation is kept for a plan.
+    expect(
+      await screen.findByText(/^Includes web search and images\./),
+    ).toBeDefined();
+  });
+
+  it("calls an account with no access at all no plan", async () => {
+    platform.status = {
+      ...onFree(),
+      account: { next: CHOOSE_PLAN, state: "trial-ended", tier: "none" },
+      features: everyFeatureRefused("trial-ended", CHOOSE_PLAN),
+    };
+    renderWithProviders(<AccountSection />);
+
+    expect(await screen.findByText("No plan")).toBeDefined();
+    expect(screen.queryByText(/Includes/)).toBeNull();
   });
 
   it("offers only a way to log in while logged out", async () => {
@@ -646,9 +681,7 @@ describe("Settings > Account", () => {
     platform.status = onFree();
     renderWithProviders(<AccountSection />);
 
-    expect(
-      await screen.findByText(/Your free trial gives you 14 days/),
-    ).toBeDefined();
+    expect(await screen.findByText(/A 14-day free trial adds/)).toBeDefined();
     expect(screen.queryByText(/no card needed/)).toBeNull();
   });
 });

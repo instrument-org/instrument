@@ -21,6 +21,7 @@ import {
   describeWhen,
   freeAllowancePause,
   type HostedFeature,
+  includedFeatures,
   offersTrial,
   scheduledPlanChange,
   subscribedPlan,
@@ -215,7 +216,6 @@ function PlanGroup({ status }: { status: Status }) {
     : undefined;
   const isTrial = account.tier === "trial" && status.trial.state !== "ended";
   const offerTrial = offersTrial(status);
-  const trial = offer?.trial;
   const freePause = freeAllowancePause(status, now);
   const actions = (
     <Button
@@ -257,18 +257,15 @@ function PlanGroup({ status }: { status: Status }) {
                 ? trialEndsAt
                   ? `Ends ${describeDay(trialEndsAt)}`
                   : undefined
-                : [
-                    offerTrial &&
-                      trial &&
-                      (trial.cardRequired
-                        ? `Your free trial gives you ${trial.days} days of ${APP_NAME}’s models.`
-                        : `Your free trial gives you ${trial.days} days of ${APP_NAME}’s models, with no card needed.`),
-                    `${APP_NAME}’s models need a plan. Your ChatGPT, Claude or Grok account, or your own key, works without one.`,
-                  ]
-                    .filter(Boolean)
-                    .join(" ")
+                : freeAccountLine(status, offer?.trial)
             }
-            title={isTrial ? "Free trial" : "No plan"}
+            title={
+              isTrial
+                ? "Free trial"
+                : account.tier === "free"
+                  ? "Free account"
+                  : "No plan"
+            }
           >
             {isTrial ? (
               <Button
@@ -301,6 +298,30 @@ const FEATURE_WORDS = {
   models: `${APP_NAME}’s models`,
   search: "web search",
 } satisfies Record<HostedFeature, string>;
+
+/**
+ * What an account with no plan includes, as the platform answers for it, and
+ * what would add Instrument's models: the trial while it can be started, or a
+ * plan.
+ */
+function freeAccountLine(
+  status: Status,
+  trial: RPCOutput["billing"]["offer"]["trial"] | undefined,
+) {
+  const included = includedFeatures(status);
+  const adds = offersTrial(status)
+    ? trial &&
+      `A ${trial.days}-day free trial adds ${APP_NAME}’s AI models${trial.cardRequired ? "" : ", with no card needed"}.`
+    : `A plan adds ${APP_NAME}’s AI models.`;
+  return [
+    included.length > 0 &&
+      // British English lists take no comma before "and", as app copy does.
+      `Includes ${new Intl.ListFormat("en-GB").format(included.map((feature) => FEATURE_WORDS[feature]))}.`,
+    adds,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 /** "web search, images and suggestions" */
 function listFeatures(features: HostedFeature[]) {

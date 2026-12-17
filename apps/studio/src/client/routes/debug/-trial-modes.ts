@@ -132,6 +132,19 @@ export function trialModeStatus(mode: TrialModeId): Status {
   };
 }
 
+/** A free account with everything the platform gives one running. */
+export function freeAccountStatus(mode: TrialModeId): Status {
+  const status = trialModeStatus(mode);
+  return {
+    ...status,
+    features: {
+      ...status.features,
+      dictation: { available: true },
+      images: { available: true },
+    },
+  };
+}
+
 export function getTrialMode(id: TrialModeId) {
   const mode = trialModes.find((item) => item.id === id);
   if (!mode) {

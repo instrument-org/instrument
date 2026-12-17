@@ -29,6 +29,7 @@ import { buildFrames } from "./-transcript/frames";
 import { fail, prose, user } from "./-transcript/script";
 import { imageRefused, imageUnavailable } from "./-transcript/tools";
 import {
+  freeAccountStatus,
   getTrialMode,
   type TrialModeId,
   trialModeOffer,
@@ -72,6 +73,7 @@ const surfaces = [
       </div>
     ),
     signedIn: true,
+    status: freeAccountStatus,
   },
   {
     id: "model-picker",
@@ -149,6 +151,8 @@ const surfaces = [
   id: (typeof trialStates)[number]["id"];
   render: (mode: TrialModeId) => ReactNode;
   signedIn: boolean;
+  /** The account's status, where it is not the mode's own (`trialModeStatus`). */
+  status?: (mode: TrialModeId) => ReturnType<typeof trialModeStatus>;
 }[];
 
 const searchSchema = z.object({
@@ -230,6 +234,9 @@ function RouteComponent() {
                 key={modeId}
                 mode={modeId}
                 signedIn={surface.signedIn}
+                status={("status" in surface
+                  ? surface.status
+                  : trialModeStatus)(modeId)}
               >
                 {surface.render(modeId)}
               </FixtureQueries>
@@ -251,10 +258,12 @@ function FixtureQueries({
   children,
   mode,
   signedIn,
+  status,
 }: {
   children: ReactNode;
   mode: TrialModeId;
   signedIn: boolean;
+  status: ReturnType<typeof trialModeStatus>;
 }) {
   const [client] = useState(() => {
     const queryClient = new QueryClient({
@@ -281,7 +290,7 @@ function FixtureQueries({
     if (signedIn) {
       queryClient.setQueryData(
         rpcClient.billing.status.queryOptions().queryKey,
-        trialModeStatus(mode),
+        status,
         { updatedAt },
       );
       // The account card reads who is signed in again each time it mounts,

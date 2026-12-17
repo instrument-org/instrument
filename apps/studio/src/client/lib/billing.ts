@@ -794,6 +794,28 @@ export function freeAllowancePause(status: Status | undefined, now: Date) {
   };
 }
 
+/**
+ * The features an account with no plan has, in the order Settings names them:
+ * those the platform runs now or has only paused until a spent allowance
+ * resets, and none it keeps for a plan.
+ */
+export function includedFeatures(status: Status) {
+  return ACCOUNT_FEATURES.filter((feature) => {
+    const availability = status.features[feature];
+    return (
+      availability?.available === true ||
+      availability?.code === "usage-limit-exceeded"
+    );
+  });
+}
+
+/** What a free account is offered for, as setup's free account step lists it. */
+const ACCOUNT_FEATURES = [
+  "search",
+  "dictation",
+  "images",
+] as const satisfies HostedFeature[];
+
 /** The features a free allowance can spend, in the order Settings names them. */
 const FREE_FEATURES = [
   "search",

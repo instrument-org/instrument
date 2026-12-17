@@ -102,6 +102,13 @@ const MESSAGES: FixtureMessage[] = [
     from: 2,
     reaction: { emoji: "🎟️", to: 9, type: 2006 },
   },
+  {
+    at: "2026-11-05T09:00:00Z",
+    chat: 1,
+    deleted: true,
+    from: 1,
+    text: "wrong chat, sorry",
+  },
 ];
 
 const CONTACTS = [
@@ -248,6 +255,7 @@ describe("search_messages", () => {
     [{ chat: 2 }, [8]],
     [{ with: "(615) 555-0199" }, [9]],
     [{ with: "nobody@example.com" }, []],
+    [{ text: "wrong chat" }, []],
     [{ since: "2026-08-01", until: "2026-10-01" }, [1]],
   ])("filters by %o", async (args, ids) => {
     const messages = await messagesOf("search_messages", args);

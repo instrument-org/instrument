@@ -84,6 +84,7 @@ CREATE TABLE chat_message_join (chat_id INTEGER, message_id INTEGER, message_dat
 CREATE TABLE chat_handle_join (chat_id INTEGER, handle_id INTEGER, UNIQUE (chat_id, handle_id));
 CREATE TABLE attachment (ROWID INTEGER PRIMARY KEY AUTOINCREMENT, guid TEXT, filename TEXT, mime_type TEXT, transfer_name TEXT, total_bytes INTEGER DEFAULT 0);
 CREATE TABLE message_attachment_join (message_id INTEGER, attachment_id INTEGER, UNIQUE (message_id, attachment_id));
+${older ? "" : "CREATE TABLE chat_recoverable_message_join (chat_id INTEGER, message_id INTEGER, delete_date INTEGER, ck_sync_state INTEGER DEFAULT 0, PRIMARY KEY (chat_id, message_id));"}
 `;
 }
 
@@ -95,6 +96,8 @@ export interface FixtureMessage {
   /** The text kept only in `attributedBody`, as most messages on recent macOS are. */
   body?: string;
   chat: number;
+  /** In Recently Deleted: out of its chat, kept for recovery. */
+  deleted?: boolean;
   edited?: boolean;
   /** The sender's handle row, or undefined for the person's own message. */
   from?: number;
@@ -181,9 +184,16 @@ export function writeMessagesDatabase(
         `INSERT INTO message (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
       )
       .run(...Object.values(values));
-    database
-      .prepare("INSERT INTO chat_message_join VALUES (?, ?, ?)")
-      .run(message.chat, id, date);
+    // An older database has no Recently Deleted: a deleted message is gone.
+    if (!(message.deleted && older)) {
+      database
+        .prepare(
+          message.deleted
+            ? "INSERT INTO chat_recoverable_message_join (chat_id, message_id, delete_date) VALUES (?, ?, ?)"
+            : "INSERT INTO chat_message_join VALUES (?, ?, ?)",
+        )
+        .run(message.chat, id, date);
+    }
     for (const attachment of message.attachments ?? []) {
       const { lastInsertRowid } = database
         .prepare(

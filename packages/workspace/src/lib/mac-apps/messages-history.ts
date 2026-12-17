@@ -223,6 +223,22 @@ function columnsOf(database: DatabaseSync): Set<string> {
   );
 }
 
+/**
+ * SQL true of a message not in Recently Deleted, which Messages keeps in
+ * `chat_recoverable_message_join` (macOS 13 on) until it is recovered or
+ * gone; true of every message where the table isn't there.
+ */
+function notDeleted(database: DatabaseSync): string {
+  const has = database
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'chat_recoverable_message_join'",
+    )
+    .get();
+  return has === undefined
+    ? "1"
+    : "NOT EXISTS (SELECT 1 FROM chat_recoverable_message_join r WHERE r.message_id = m.ROWID)";
+}
+
 /** The handle rows the agent's `with` names, a person by name or a handle in any spelling. */
 function handleRowsFor({ database, people }: History, named: string): number[] {
   const keys = handleKeysFor(people, named);
@@ -347,6 +363,7 @@ export function listConversations(
     ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}
     ORDER BY (SELECT max(message_date) FROM chat_message_join WHERE chat_id = c.ROWID) DESC`,
   );
+  const live = notDeleted(database);
   const participants = database.prepare(
     "SELECT h.id AS handle FROM chat_handle_join j JOIN handle h ON h.ROWID = j.handle_id WHERE j.chat_id = ? ORDER BY h.ROWID",
   );
@@ -354,13 +371,13 @@ export function listConversations(
     `SELECT m.text, m.attributedBody AS body, ${millisOf("m.date")} AS date, m.is_from_me AS mine, h.id AS sender
     FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id
     LEFT JOIN handle h ON h.ROWID = m.handle_id
-    WHERE j.chat_id = ? AND NOT (${REACTION}) AND m.item_type = 0
+    WHERE j.chat_id = ? AND NOT (${REACTION}) AND m.item_type = 0 AND ${live}
     ORDER BY j.message_date DESC LIMIT 1`,
   );
   const counts = database.prepare(
     `SELECT count(*) AS messages, sum(m.is_read = 0 AND m.is_from_me = 0) AS unread
     FROM chat_message_join j JOIN message m ON m.ROWID = j.message_id
-    WHERE j.chat_id = ? AND NOT (${REACTION}) AND m.item_type = 0`,
+    WHERE j.chat_id = ? AND NOT (${REACTION}) AND m.item_type = 0 AND ${live}`,
   );
   const found: Conversation[] = [];
   for (const row of rows.iterate(...values)) {
@@ -556,7 +573,7 @@ function messageReader(history: History) {
     });
   }
 
-  return { messagesOf, select };
+  return { live: notDeleted(database), messagesOf, select };
 }
 
 export interface MessageSearch {
@@ -578,7 +595,8 @@ export function searchMessages(
   search: MessageSearch,
 ): HistoryMessage[] {
   const { database } = history;
-  const where = [`NOT (${REACTION})`, "m.item_type = 0"];
+  const reader = messageReader(history);
+  const where = [`NOT (${REACTION})`, "m.item_type = 0", reader.live];
   const values: SQLInputValue[] = [];
   if (search.with !== undefined) {
     const handles = handleRowsFor(history, search.with);
@@ -617,7 +635,6 @@ export function searchMessages(
       values.push(...compared.values);
     }
   }
-  const reader = messageReader(history);
   const statement = database.prepare(
     `${reader.select} WHERE ${where.join(" AND ")} ORDER BY m.date DESC`,
   );
@@ -681,7 +698,7 @@ export function readConversation(
     );
   }
   const reader = messageReader(history);
-  const inChats = `NOT (${REACTION}) AND m.item_type = 0 AND cmj.chat_id IN (${marks(chats)})`;
+  const inChats = `NOT (${REACTION}) AND m.item_type = 0 AND ${reader.live} AND cmj.chat_id IN (${marks(chats)})`;
   let pivot: bigint | undefined;
   if (options.around !== undefined) {
     const row = database

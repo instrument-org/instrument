@@ -35,6 +35,9 @@ export const STARTUP_NOTES = {
  */
 const ORDERLY_EXIT_CODES = new Set(["0", "75"]);
 
+/** How long a launch may sit at one step before a quit there is someone giving up on it. */
+const GAVE_UP_AFTER_MS = 15_000;
+
 /** A current log shorter than this may be missing the launches just before it, which are in the previous one. */
 const FEW_LAUNCHES_BYTES = 8 * 1024;
 
@@ -148,19 +151,26 @@ function failed(launch: PastLaunch) {
 /**
  * Whether a launch was ended, rather than dying or failing: asked to quit, or
  * stopped while it waited for an answer, which says nothing of whether the app
- * can open.
+ * can open. A quit of one that had sat at a step for a while is not on
+ * purpose: its first window is up before the workspace opens, so a launch that
+ * hangs there is closed like any other.
  */
 function endedOnPurpose(launch: PastLaunch) {
   if (failed(launch)) {
     return false;
   }
-  const last = launch.lines.at(-1)?.text ?? "";
-  if (last === STARTUP_NOTES.asking) {
+  const [before, last] = launch.lines.slice(-2);
+  if (!before || !last) {
+    return false;
+  }
+  if (last.text === STARTUP_NOTES.asking) {
     return true;
   }
   return (
-    last.startsWith(STARTUP_NOTES.exited) &&
-    ORDERLY_EXIT_CODES.has(last.slice(STARTUP_NOTES.exited.length))
+    last.text.startsWith(STARTUP_NOTES.exited) &&
+    ORDERLY_EXIT_CODES.has(last.text.slice(STARTUP_NOTES.exited.length)) &&
+    (before.text === STARTUP_NOTES.asking ||
+      Date.parse(last.at) - Date.parse(before.at) < GAVE_UP_AFTER_MS)
   );
 }
 

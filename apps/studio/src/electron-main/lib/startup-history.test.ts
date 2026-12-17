@@ -46,6 +46,16 @@ const recoveryClosed = () =>
 /** One force-quit while it asked the person something. */
 const leftAtQuestion = () =>
   launch(["stage wait-for-ready", "waiting for an answer"]);
+/** One that stopped at a step, or at a question, and was quit after a wait. */
+const quitAfter = (seconds: number, step = "stage load-rest-of-main") => {
+  const pid = 100 + count;
+  const at = "2026-12-16T09:14:00.000Z";
+  const quitAt = new Date(Date.parse(at) + seconds * 1000).toISOString();
+  return [
+    launch([step], { at, pid }),
+    `${quitAt} ${pid.toString()}@${at} +${(seconds * 1000).toString()}ms exited with code 0`,
+  ].join("\n");
+};
 const threw = (options?: Parameters<typeof launch>[1]) =>
   launch(
     ["stage load-rest-of-main", "failed: no database", "exited with code 1"],
@@ -125,10 +135,19 @@ describe("recoveryReason", () => {
     ],
     ["quit or relaunched on purpose", launch(["exited with code 0"])],
     ["force-quit at a question", leftAtQuestion()],
+    ["quit within seconds", quitAfter(5)],
+    ["quit at a question left up", quitAfter(40, "waiting for an answer")],
     ["cut off by a restart", died({ at: "2026-12-16T07:59:00.000Z" })],
   ])("passes over a launch %s", (_case, other) => {
     expect(decide([died(), other])).toBeUndefined();
     expect(decide([died(), other, died()])).toBe("stopped-twice");
+  });
+
+  it("counts a launch that hung with its window up until the person quit it", () => {
+    expect(decide([opened(), quitAfter(40)])).toBeUndefined();
+    expect(decide([opened(), quitAfter(40), quitAfter(40)])).toBe(
+      "stopped-twice",
+    );
   });
 
   it("counts a launch that died once its question was answered", () => {

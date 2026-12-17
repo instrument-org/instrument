@@ -627,13 +627,18 @@ describe("a message just sent", () => {
     },
   );
 
+  /** What the send script was handed, by the last `send`. */
+  let sentValues: string[][] = [];
+
   /** send_message on a server whose script, when `writes`, puts the sent message in the history. */
-  async function send(writes: boolean) {
+  async function send(writes: boolean, to = ROBIN, file = database) {
+    sentValues = [];
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await createMacAppServer(MESSAGES_APP, {
-      messagesDatabase: database,
+      messagesDatabase: file,
       messagesHistory,
       script: (_script, values) => {
+        sentValues.push(values);
         if (writes) {
           const history = new DatabaseSync(database);
           const nanos =
@@ -645,8 +650,8 @@ describe("a message just sent", () => {
             )
             .run(values[2] ?? "", nanos);
           history
-            .prepare("INSERT INTO chat_message_join VALUES (2, ?, ?)")
-            .run(row.lastInsertRowid, nanos);
+            .prepare("INSERT INTO chat_message_join VALUES (?, ?, ?)")
+            .run(values[0] === SCOTT ? 1 : 2, row.lastInsertRowid, nanos);
           history.close();
         }
         return Promise.resolve(ok(""));
@@ -656,10 +661,34 @@ describe("a message just sent", () => {
     await client.connect(clientSide);
     clients.push(client);
     return client.callTool({
-      arguments: { text: "Running late", to: ROBIN },
+      arguments: { text: "Running late", to },
       name: "send_message",
     });
   }
+
+  it("refuses a name, before anything runs", async () => {
+    const result = await send(false, "Scott");
+    expect(result.isError).toBe(true);
+    expect(sentValues).toEqual([]);
+  });
+
+  it("sends to the history's spelling of a number written without its country code", async () => {
+    await send(true, "(615) 555-0100");
+    expect(sentValues[0]?.[0]).toBe(SCOTT);
+  });
+
+  it("refuses a number that ends more than one in the history", async () => {
+    const ambiguous = path.join(dir.path, "ambiguous.db");
+    writeMessagesDatabase(ambiguous, {
+      chats: [{ handles: [1] }, { handles: [2] }],
+      handles: ["+16155550100", "+446155550100"],
+      messages: [],
+    });
+    const result = await send(false, "615 555 0100", ambiguous);
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("+446155550100");
+    expect(sentValues).toEqual([]);
+  });
 
   it("says nothing more once it is in the conversation", async () => {
     const result = await send(true);

@@ -10,7 +10,7 @@ import {
 } from "./records";
 import { type MacAppBackend } from "./backend";
 import { type History } from "./messages-history";
-import { readPeople } from "./messages-people";
+import { isHandleSpelling, readPeople } from "./messages-people";
 import { MAIL_SCRIPTS, MESSAGES_SCRIPTS, NOTES_SCRIPTS } from "./scripts";
 import {
   defineTool,
@@ -1118,6 +1118,46 @@ async function sentInHistory(
   }
 }
 
+/**
+ * The handle a message goes to: what the agent wrote, spelled as Messages'
+ * history spells that person's handle where it has one, so a number written
+ * without its country code reaches the conversation already there. A name
+ * is refused, since Messages would start a conversation with no one, and so
+ * is a number that ends several in the history.
+ */
+function sendHandle(context: ToolContext, to: string): string {
+  const written = to.trim();
+  if (!isHandleSpelling(written)) {
+    throw new ToolRefusal(
+      `to is a phone number or an email, and "${to}" is neither. list_conversations with \`with\` finds a person's.`,
+    );
+  }
+  const { backend } = context;
+  let database;
+  try {
+    database = backend.messagesHistory.openMessages(
+      backend.messagesDatabase,
+      backend.macosVersion,
+    );
+  } catch {
+    return written;
+  }
+  try {
+    const spellings = backend.messagesHistory.historySpellings(
+      database,
+      written,
+    );
+    if (spellings.length > 1) {
+      throw new ToolRefusal(
+        `"${to}" could be any of ${spellings.join(", ")}. Pass the whole number, with its country code.`,
+      );
+    }
+    return spellings[0] ?? written;
+  } finally {
+    database.close();
+  }
+}
+
 export const MESSAGES_APP: MacAppDefinition = {
   about:
     "Messages on this Mac: sends iMessages, and texts through the person's iPhone, and reads past conversations from Messages' own history. macOS protects that history, so reading it needs the person to let Instrument in once; a refused read says how for this Mac's macOS. When the work needs past messages and a read is refused, tell the person that first, in a sentence, before any screenshot, export or file-picker fallback, and let them choose. People are named from Contacts where Instrument is allowed into it; `with` takes a name then, and a phone number or email always. Attachments are files on this Mac, by their full paths.",
@@ -1281,12 +1321,13 @@ export const MESSAGES_APP: MacAppDefinition = {
       readOnly: false,
       run: async (input, context) => {
         const sms = input.sms === true;
+        const to = sendHandle(context, input.to);
         // A second back, since Messages' dates and this clock round apart.
         const since = new Date(Date.now() - 1000);
         await runScript(
           context,
           MESSAGES_SCRIPTS.send,
-          [input.to, sms ? "sms" : "imessage", input.text],
+          [to, sms ? "sms" : "imessage", input.text],
           {
             9021: sms
               ? "Messages can't send texts from this Mac: the person's iPhone has to forward them to it, under Settings › Messages › Text Message Forwarding."
@@ -1296,14 +1337,14 @@ export const MESSAGES_APP: MacAppDefinition = {
         const inHistory = await sentInHistory(context, {
           since,
           text: input.text,
-          to: input.to,
+          to,
         });
         return {
-          structured: { inHistory, sms, to: input.to },
+          structured: { inHistory, sms, to },
           text:
             inHistory === false
-              ? `Messages said it sent it, but it isn't in the conversation with ${input.to} in Messages' history, so it may not have gone. Tell the person, and have them look in Messages before sending it again.`
-              : `Messages is sending it to ${input.to} ${sms ? "as a text" : "by iMessage"}.`,
+              ? `Messages said it sent it, but it isn't in the conversation with ${to} in Messages' history, so it may not have gone. Tell the person, and have them look in Messages before sending it again.`
+              : `Messages is sending it to ${to} ${sms ? "as a text" : "by iMessage"}.`,
         };
       },
     }),

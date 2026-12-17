@@ -8,6 +8,7 @@ import {
 
 import { attributedBodyText } from "./attributed-body";
 import {
+  HANDLE_TAG,
   handleKey,
   handleKeysFor,
   nameOf,
@@ -736,6 +737,27 @@ export function readConversation(
       options.after + (options.around === undefined ? 0 : 1),
     );
   return reader.messagesOf([...earlier.toReversed(), ...later]);
+}
+
+/**
+ * How Messages' history spells the handle `to` is: the handles that are
+ * the same one, by an exact key where any is, else by a phone number one
+ * ends the other, one spelling for each, without the tag Messages puts after some.
+ */
+export function historySpellings(database: DatabaseSync, to: string): string[] {
+  const key = handleKey(to);
+  const handles = database
+    .prepare("SELECT id AS handle FROM handle")
+    .all()
+    .map((row) => String(row.handle).trim().replace(HANDLE_TAG, ""));
+  const exact = handles.filter((handle) => handleKey(handle) === key);
+  const same =
+    exact.length > 0
+      ? exact
+      : handles.filter((handle) => sameHandle(key, handleKey(handle)));
+  return [
+    ...new Map(same.map((handle) => [handleKey(handle), handle])).values(),
+  ];
 }
 
 /**

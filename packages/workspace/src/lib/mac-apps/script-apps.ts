@@ -376,11 +376,13 @@ export const MAIL_APP: MacAppDefinition = {
         const message = messageOf(fields);
         const [to = "", cc = "", attachments = "", text = ""] =
           fields.slice(MESSAGE_FIELDS);
+        // A name can have ", " in it, so the script puts GS between them.
+        const attachmentNames = attachments ? attachments.split("\u001d") : [];
         return {
           structured: {
             message: {
               ...message,
-              attachments: attachments ? attachments.split(", ") : [],
+              attachments: attachmentNames,
               cc,
               text,
               to,
@@ -393,7 +395,9 @@ export const MAIL_APP: MacAppDefinition = {
             `Date: ${message.date ?? ""}`,
             `Subject: ${message.subject}`,
             `Mailbox: ${message.account ? `${message.account} › ` : ""}${message.mailbox}`,
-            ...(attachments ? [`Attachments: ${attachments}`] : []),
+            ...(attachmentNames.length > 0
+              ? [`Attachments: ${attachmentNames.join(", ")}`]
+              : []),
             "",
             text,
           ].join("\n"),

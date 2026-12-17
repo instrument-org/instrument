@@ -5,13 +5,15 @@
  */
 
 /**
- * Handlers every script shares, ahead of its own `on run`: the separators,
+ * Handlers every script shares, ahead of its own `on run`: the separators
+ * (GS between the items of a list inside one field),
  * a date as local `YYYY-MM-DDTHH:MM:SS`, text from a value that may be
  * missing, a list joined, and a list that `argv` carries as its length
  * followed by its items.
  */
 const SCRIPT_HELPERS = `property US : character id 31
 property RS : character id 30
+property GS : character id 29
 
 on two(n)
 	return text -2 thru -1 of ("0" & n)
@@ -299,7 +301,7 @@ on run argv
 		set attachmentNames to name of every mail attachment of theMessage
 		set theText to my str(content of theMessage)
 	end tell
-	return my messageLine(theMessage) & US & my joined(toList, ", ") & US & my joined(ccList, ", ") & US & my joined(attachmentNames, ", ") & US & theText
+	return my messageLine(theMessage) & US & my joined(toList, ", ") & US & my joined(ccList, ", ") & US & my joined(attachmentNames, GS) & US & theText
 end run
 `,
   reply: `${MAIL_HELPERS}

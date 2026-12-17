@@ -1046,6 +1046,38 @@ describe("the scripted apps' values", () => {
     ]);
   });
 
+  it("keeps an attachment name that has a comma whole", async () => {
+    const { backend } = recording(
+      ok(
+        [
+          "7",
+          "iCloud",
+          "INBOX",
+          "2026-10-01T09:00:00",
+          "sam@example.com",
+          "Files",
+          "true",
+          "false",
+          "",
+          "me@example.com",
+          "",
+          "Smith, Jane.pdf\u001dnotes.txt",
+          "See attached.",
+        ].join(US),
+      ),
+    );
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { id: "7" },
+      name: "read_message",
+    });
+    const { message } = result.structuredContent as {
+      message: { attachments: string[]; text: string };
+    };
+    expect(message.attachments).toEqual(["Smith, Jane.pdf", "notes.txt"]);
+    expect(message.text).toBe("See attached.");
+  });
+
   it("escapes a note's text and keeps each line, a blank one as a gap", () => {
     expect(noteHtml('a < b & "c"\n\nd', "T")).toBe(
       "<div><h1>T</h1></div><div>a &lt; b &amp; &quot;c&quot;</div><div><br></div><div>d</div>",

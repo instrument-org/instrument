@@ -37,6 +37,7 @@ describe("matchScreen against the route tree", () => {
     "/apps",
     "/apps/",
     "/apps/gmail",
+    "/viewers/pixquare",
     "/chats",
     "/chats/2026-10-02-trip",
     "/chats/2026-10-02-trip/",

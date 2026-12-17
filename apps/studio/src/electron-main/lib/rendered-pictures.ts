@@ -12,6 +12,7 @@ import {
   type WebContents,
 } from "electron";
 import fs from "node:fs/promises";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { sleep } from "radashi";
 import { parse } from "yaml";
@@ -26,6 +27,13 @@ import {
   type RenderedKind,
   renderedKindOf,
 } from "@/shared/rendered-kinds";
+import {
+  VIEWER_META_POLICY,
+  VIEWER_READY_MS,
+  VIEWER_THEME_TOKENS,
+  type ViewerHostContext,
+  withViewerBridge,
+} from "@/shared/viewers";
 
 const log = createScopedLogger("RenderedPictures");
 
@@ -230,6 +238,168 @@ async function drawPicture(
     rejectEmpty: true,
   });
   return { complete: true, image: shot.resize({ ...box, quality: "good" }) };
+}
+
+/** The largest file drawn through a viewer; a larger one is left to the system. */
+const VIEWER_FILE_BYTES_MAX = 32 * 1024 * 1024;
+/** How often a viewer is asked whether it has drawn. */
+const VIEWER_POLL_MS = 50;
+
+/** The app's tokens a viewer reads in each theme, the sheet's own colors. */
+const VIEWER_TOKENS: Record<"dark" | "light", Record<string, string>> = {
+  dark: {
+    "--background": "#1f1d1b",
+    "--border": "#3a3734",
+    "--card": "#1f1d1b",
+    "--card-foreground": "#e7e5e4",
+    "--foreground": "#e7e5e4",
+    "--muted": "#2a2826",
+    "--muted-foreground": "#a8a29e",
+  },
+  light: {
+    "--background": "#fff",
+    "--border": "#e7e5e4",
+    "--card": "#fff",
+    "--card-foreground": "#1c1917",
+    "--foreground": "#1c1917",
+    "--muted": "#f5f5f4",
+    "--muted-foreground": "#57534e",
+  },
+};
+
+/**
+ * The file drawn by a viewer the person turned on (`viewers.ts`), in a
+ * square {@link PICTURE_HEIGHT} along each side and cut to the largest
+ * picture the viewer put on the page. The viewer's HTML is written into a
+ * fresh blank page with its policy, so it runs its own scripts and reaches
+ * nothing, and is handed the file through the bridge's card mode. Throws
+ * when it reports an error, or has not said it has drawn within
+ * {@link VIEWER_READY_MS}, which leaves the file to the system.
+ */
+export async function renderViewerPicture(
+  hostPath: string,
+  entry: string,
+  theme: "dark" | "light",
+): Promise<{ complete: boolean; image: NativeImage }> {
+  const stats = await fs.stat(hostPath);
+  if (stats.size > VIEWER_FILE_BYTES_MAX) {
+    throw new Error(`${hostPath} is too large to draw through a viewer`);
+  }
+  const [bytes, html] = await Promise.all([
+    fs.readFile(hostPath),
+    fs.readFile(entry, "utf8"),
+  ]);
+  const context = {
+    displayMode: "thumbnail",
+    styles: { variables: viewerVariables(theme) },
+    theme,
+  } satisfies ViewerHostContext;
+  const host = `{ context: ${JSON.stringify(context)}, file: { bytes: Uint8Array.fromBase64(${JSON.stringify(bytes.toString("base64"))}), modified: ${String(stats.mtimeMs)}, name: ${JSON.stringify(path.basename(hostPath))} } }`;
+  const document = withViewerBridge(html, VIEWER_META_POLICY);
+  return withWindow(async (window) => {
+    await emulateTheme(window, theme);
+    window.setContentSize(PICTURE_HEIGHT, PICTURE_HEIGHT);
+    const contents = window.webContents;
+    try {
+      // Always a fresh page: a policy written into the last one would hold
+      // this one to it too, and a document's lets no script run.
+      await contents.loadURL("about:blank");
+      await contents.executeJavaScript(
+        `window.__instrumentViewerHost = ${host}; document.open(); document.write(${JSON.stringify(document)}); document.close();`,
+        true,
+      );
+      const deadline = Date.now() + VIEWER_READY_MS;
+      let result: unknown;
+      while (result === undefined && Date.now() < deadline) {
+        await sleep(VIEWER_POLL_MS);
+        result = await contents.executeJavaScript(
+          "window.__instrumentViewerResult",
+          true,
+        );
+      }
+      if (
+        typeof result !== "object" ||
+        result === null ||
+        !("ready" in result)
+      ) {
+        throw new Error(
+          `The viewer did not draw ${hostPath}: ${JSON.stringify(result ?? "it took too long")}`,
+        );
+      }
+      const drawn: unknown = await contents.executeJavaScript(
+        `new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+          const boxes = [...document.querySelectorAll("canvas, img, svg")]
+            .map((element) => element.getBoundingClientRect())
+            .filter((box) => box.width > 0 && box.height > 0)
+            .sort((a, b) => b.width * b.height - a.width * a.height);
+          const box = boxes[0];
+          resolve(box ? [box.x, box.y, box.width, box.height] : null);
+        })))`,
+        true,
+      );
+      const box = cropOf(drawn);
+      if (OFFSCREEN) {
+        await sleep(OFFSCREEN_SETTLE_MS);
+      }
+      const shot = await captureFrame(contents, {
+        deadlineMs: CAPTURE_TIMEOUT_MS,
+        rect: box,
+        rejectEmpty: true,
+      });
+      const scale = PICTURE_HEIGHT / Math.max(box.width, box.height);
+      return {
+        complete: true,
+        image: shot.resize({
+          height: Math.max(1, Math.round(box.height * scale)),
+          quality: "good",
+          width: Math.max(1, Math.round(box.width * scale)),
+        }),
+      };
+    } finally {
+      // Stop the viewer's scripts rather than leave them running unseen.
+      if (!contents.isDestroyed()) {
+        void contents.loadURL("about:blank").catch(() => {
+          // The window may be on its way out, which is the same end.
+        });
+      }
+    }
+  });
+}
+
+/** The theme's tokens under every name a viewer reads them by. */
+function viewerVariables(theme: "dark" | "light") {
+  const tokens = VIEWER_TOKENS[theme];
+  const variables: Record<string, string> = {
+    "--font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    "--font-sans": '-apple-system, "Segoe UI", system-ui, sans-serif',
+  };
+  for (const [name, token] of Object.entries(VIEWER_THEME_TOKENS)) {
+    const value = tokens[token] ?? variables[token];
+    if (value !== undefined) {
+      variables[name] = value;
+    }
+  }
+  return variables;
+}
+
+/** The largest picture's box on the page, whole px inside the square, or the square itself. */
+function cropOf(drawn: unknown) {
+  const whole = { height: PICTURE_HEIGHT, width: PICTURE_HEIGHT, x: 0, y: 0 };
+  if (!Array.isArray(drawn) || drawn.length !== 4) {
+    return whole;
+  }
+  const [x, y, width, height] = drawn.map(Number);
+  if (![x, y, width, height].every((side) => Number.isFinite(side))) {
+    return whole;
+  }
+  const left = Math.max(0, Math.floor(x ?? 0));
+  const top = Math.max(0, Math.floor(y ?? 0));
+  return {
+    height: Math.max(1, Math.min(PICTURE_HEIGHT - top, Math.ceil(height ?? 0))),
+    width: Math.max(1, Math.min(PICTURE_HEIGHT - left, Math.ceil(width ?? 0))),
+    x: left,
+    y: top,
+  };
 }
 
 /**

@@ -7,6 +7,7 @@ describe("isGroupScreenHref", () => {
     "/browser",
     "/apps",
     "/apps/linear",
+    "/viewers/pixquare",
     "/tasks/ses_01ARZ3NDEKTSV4RRFFQ69G5FAV?chat=2026-10-01-roofer",
     "/files?path=&root=~",
     "/activity",

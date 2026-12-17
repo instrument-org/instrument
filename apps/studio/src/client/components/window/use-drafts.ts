@@ -7,7 +7,7 @@ import {
   releaseDraftAtom,
   removeDraftAtom,
 } from "@/client/drafts/store";
-import { type Draft } from "@/shared/drafts";
+import { type Draft, type DraftAttachment } from "@/shared/drafts";
 import { type useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { holdSendsUntilOpened } from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
@@ -176,9 +176,11 @@ export function useDrafts({
     projectId: string | undefined,
     words = "",
     show: (id: string) => void = showDraft,
+    attached: DraftAttachment[] = [],
   ) => {
     const now = Date.now();
     const draft: Draft = {
+      ...(attached.length > 0 ? { attached } : {}),
       createdAt: now,
       id: ulid(),
       ...(projectId ? { projectId } : {}),
@@ -191,10 +193,14 @@ export function useDrafts({
   };
   /**
    * A draft a button hands over a line to, made at once since it has
-   * something in it, filed under no project, put up by `show` when given.
+   * something in it, filed under no project, put up by `show` when given,
+   * with `attached` given to its composer.
    */
-  const draftWith = (words = "", show?: (id: string) => void) =>
-    startDraft(undefined, words, show);
+  const draftWith = (
+    words = "",
+    show?: (id: string) => void,
+    attached?: DraftAttachment[],
+  ) => startDraft(undefined, words, show, attached);
   /**
    * A new chat a link from outside asked for, with its words: a draft of its
    * own beside any already open, so nothing the person wrote is replaced,

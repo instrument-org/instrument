@@ -15,6 +15,7 @@ describe("the feature flags in a workspace's preferences", () => {
       guides: false,
       other_computers: false,
       workspace_process: false,
+      viewers: false,
     });
   });
 
@@ -27,6 +28,7 @@ describe("the feature flags in a workspace's preferences", () => {
       guides: false,
       other_computers: false,
       workspace_process: false,
+      viewers: false,
     });
   });
 
@@ -36,6 +38,7 @@ describe("the feature flags in a workspace's preferences", () => {
       guides: false,
       other_computers: false,
       workspace_process: false,
+      viewers: false,
     });
   });
 });

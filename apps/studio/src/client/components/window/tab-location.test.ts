@@ -276,6 +276,21 @@ describe("locationCrumbs", () => {
     `);
   });
 
+  it("puts a viewer's page under Skills, which goes to Settings", () => {
+    expect(
+      readable({
+        kind: "viewer",
+        name: "Pixquare",
+        viewer: { id: "pixquare" },
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        "Skills -> /settings/skills",
+        "Pixquare",
+      ]
+    `);
+  });
+
   it("gives a chat one part, going nowhere, and Apps and a built-in page's start none past the chip", () => {
     expect(readable({ kind: "apps" })).toMatchInlineSnapshot(`[]`);
     expect(readable({ kind: "apps", part: "Shopping" })).toMatchInlineSnapshot(`

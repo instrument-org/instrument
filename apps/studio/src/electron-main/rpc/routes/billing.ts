@@ -20,7 +20,9 @@ import { platformApiRpcClient } from "@/electron-main/platform-api/client";
 import { websitePageUrl } from "@/electron-main/platform-api/web-link";
 import { getToken } from "@/electron-main/platform-api/utils";
 import { authenticated, base, devOnly } from "@/electron-main/rpc/base";
+import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import { setSessionToken } from "@/electron-main/stores/workspace/session";
+import { holdsBackModels } from "@/shared/billing-account";
 import { readPlatformRefusal } from "@instrument-org/ai-gateway";
 import { app } from "electron";
 import { z } from "zod";
@@ -61,7 +63,7 @@ let lastTrouble: string | undefined;
  */
 async function readStatus() {
   const read = await platformApiRpcClient.billing.status.call();
-  recordHostedFeatures(read.features);
+  recordHostedFeatures(read.features, read.account);
   recordHostedLimits(read.limits);
   const { state } = read.account;
   const trouble =
@@ -75,7 +77,14 @@ async function readStatus() {
 
 setHostedFeaturesReader(readStatus);
 
-const status = authenticated.handler(readStatus);
+const status = authenticated.handler(async () => {
+  const read = await readStatus();
+  // A plan or trial that landed since the sign-in, which set no default.
+  if (!holdsBackModels(read.account) && getDefaultModelURI() === undefined) {
+    void setDefaultModel({ replacing: "nothing" });
+  }
+  return read;
+});
 
 /** The website's pages for choosing a plan and for the account's own. */
 const WEBSITE_PAGES = { account: "/account", plans: "/welcome" } as const;

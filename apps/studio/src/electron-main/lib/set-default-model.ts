@@ -1,3 +1,4 @@
+import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
 import { getDisabledProviderConfigIds } from "@/electron-main/stores/workspace/provider-configs";
 import {
@@ -11,12 +12,17 @@ import {
   fetchModelResultsForProviders,
 } from "@instrument-org/ai-gateway";
 import { OUR_MODELS, OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
+import { DEFAULT_MODEL_SETTING } from "@/shared/actions";
 import { isSignInAccountType } from "@/shared/notices";
-import { modelWords } from "@instrument-org/workspace/electron";
+import { modelWords, newestActionIn } from "@instrument-org/workspace/electron";
 
 import { recordPersonAction } from "./actions";
 import { captureFor } from "./capture-server-exception";
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
+import {
+  canRunInstrumentModels,
+  lastReadHeldBackModels,
+} from "./hosted-features";
 
 /**
  * Makes a model the default, as the app chooses one on its own (a sign-in,
@@ -31,9 +37,54 @@ function setDefaultModelAsApp(modelURI: AIGatewayModelURI.Type) {
   recordPersonAction({
     by: "app",
     kind: "setting",
-    name: "Default model",
+    name: DEFAULT_MODEL_SETTING,
     value: modelWords(modelURI),
   });
+}
+
+/**
+ * Whether the app made this model the default, as the action log's newest
+ * change of the default says. A log with no such line (the person keeps no
+ * history, or cleared it), or one that can't be read, doesn't say, and the
+ * default is then taken as the person's. A save of the model already the default is not a change, so one
+ * the person only went along with is still the app's.
+ */
+async function isDefaultSetByApp(
+  modelURI: AIGatewayModelURI.Type,
+): Promise<boolean> {
+  const change = await newestActionIn(
+    workspaceMachineDir(),
+    (action) =>
+      action.kind === "setting" && action.name === DEFAULT_MODEL_SETTING,
+  ).catch(() => undefined);
+  return (
+    change?.kind === "setting" &&
+    change.by === "app" &&
+    change.value === modelWords(modelURI)
+  );
+}
+
+function isInstrumentModel(modelURI: AIGatewayModelURI.Type): boolean {
+  const parsed = AIGatewayModelURI.parse(modelURI);
+  return parsed.ok && parsed.value.params.provider === OUR_PROVIDER_CONFIG.type;
+}
+
+/**
+ * Whether the default counts as chosen, so nothing the app does on its own
+ * replaces it. One of Instrument's models the app set doesn't while the
+ * account can't run it: a connection that works takes its place. One the
+ * person picked always does, as does any while the platform can't say.
+ */
+export async function isDefaultModelChosen(): Promise<boolean> {
+  const modelURI = getDefaultModelURI();
+  if (modelURI === undefined) {
+    return false;
+  }
+  return !(
+    isInstrumentModel(modelURI) &&
+    (await canRunInstrumentModels()) === false &&
+    (await isDefaultSetByApp(modelURI))
+  );
 }
 
 /**
@@ -132,8 +183,9 @@ export async function setGrokAccountDefaultModel({
 
 /**
  * Picks a default model from what the connections list. `replacing` says
- * which default already set it may replace: any, only one of ours, or none.
- * With no default set, it always picks one.
+ * which chosen default (`isDefaultModelChosen`) it may replace: any, only one
+ * of ours, or none. One of Instrument's models is picked only for an account
+ * known to run them, so with nothing else connected it may pick none.
  */
 export async function setDefaultModel({
   replacing,
@@ -141,7 +193,7 @@ export async function setDefaultModel({
   replacing: "anything" | "nothing" | "ours";
 }): Promise<void> {
   const existingDefault = getDefaultModelURI();
-  if (existingDefault && replacing === "nothing") {
+  if (replacing === "nothing" && (await isDefaultModelChosen())) {
     return;
   }
 
@@ -152,12 +204,17 @@ export async function setDefaultModel({
     }
   }
 
-  const selectedModel = pickDefaultModel(await listModels(), {
-    replacingOurs: replacing === "ours",
-  });
+  const canRunOurs = (await canRunInstrumentModels()) === true;
+  const models = await listModels();
+  const selectedModel = pickDefaultModel(
+    canRunOurs
+      ? models
+      : models.filter((model) => !isInstrumentModel(model.uri)),
+    { replacingOurs: replacing === "ours" },
+  );
 
   // The person may have chosen one while the models were listing.
-  if (selectedModel && replacing === "nothing" && getDefaultModelURI()) {
+  if (replacing === "nothing" && getDefaultModelURI() !== existingDefault) {
     return;
   }
 
@@ -196,7 +253,11 @@ export async function effectiveDefaultModelURI(): Promise<
   if (reachable) {
     return chosen;
   }
-  return pickDefaultModel(await listModels())?.uri;
+  const models = await listModels();
+  const runnable = lastReadHeldBackModels()
+    ? models.filter((model) => !isInstrumentModel(model.uri))
+    : models;
+  return (pickDefaultModel(runnable) ?? pickDefaultModel(models))?.uri;
 }
 
 /** Every model the connections that are on list, skipping any that failed. */

@@ -1,5 +1,4 @@
 import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
-import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import {
   type ConnectOutcome,
   type ConnectProvider,
@@ -27,6 +26,7 @@ import {
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
 import { checkGrokSubscriptions, grokAccountsStatus } from "./grok-account";
 import {
+  isDefaultModelChosen,
   setChatGPTAccountDefaultModel,
   setClaudeAccountDefaultModel,
   setGrokAccountDefaultModel,
@@ -94,9 +94,9 @@ export async function checkAccount({
 
 /**
  * Checks the account, then makes its model the default when nothing is
- * chosen yet and the account is worth running on: ready (as each provider's
- * own rule says), or an answer that may still turn out fine (out of usage,
- * timed out, failed). A default already chosen is the person's to change,
+ * chosen yet (`isDefaultModelChosen`) and the account is worth running on:
+ * ready (as each provider's own rule says), or an answer that may still turn
+ * out fine (out of usage, timed out, failed). A default already chosen is the person's to change,
  * through the model step that follows a connection. An account with no
  * usable plan, or one signed out, never becomes the default.
  */
@@ -107,11 +107,11 @@ export async function connectAccount(input: {
 }): Promise<{ modelName?: string; outcome: ConnectOutcome }> {
   const outcome = await checkAccount(input);
   const worthDefault =
-    getDefaultModelURI() === undefined &&
     (outcome.kind === "ready" ||
       outcome.kind === "out-of-usage" ||
       outcome.kind === "timed-out" ||
-      outcome.kind === "failed");
+      outcome.kind === "failed") &&
+    !(await isDefaultModelChosen());
   if (!worthDefault) {
     return { outcome };
   }

@@ -61,8 +61,10 @@ function makerName(slug: string): string {
 }
 
 /**
- * The models setup offers: none this person can't run, and none something
- * newer replaced, since a main model should be one to keep.
+ * The models worth making the main one: none the catalog marks restricted,
+ * and none something newer replaced, since a main model should be one to
+ * keep. Instrument's are never marked, whatever the account can run, so
+ * `withoutInstrument` leaves those out for an account that can't.
  */
 export function choosableModels(
   models: AIGatewayModel.Type[],
@@ -72,6 +74,15 @@ export function choosableModels(
       model.restricted === undefined &&
       model.replacedBy === undefined &&
       !model.tags.includes("legacy"),
+  );
+}
+
+/** The models left when the account can't run Instrument's. */
+export function withoutInstrument(
+  models: AIGatewayModel.Type[],
+): AIGatewayModel.Type[] {
+  return models.filter(
+    (model) => model.params.provider !== OUR_PROVIDER_CONFIG.type,
   );
 }
 

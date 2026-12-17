@@ -144,6 +144,47 @@
       "files": ["src/**"],
       "rules": {
         "studio/no-bare-windows-program": "error",
+        "studio/no-word-matching": [
+          "error",
+          {
+            // Places from before the rule that decide something by English words.
+            // A count only falls: use an exit status, an error code or a field the
+            // model fills, or say in a disable comment whose text it is and why it
+            // has nothing better, then lower the file's count.
+            "src/constants.ts": 1,
+            "src/lib/apps/command-sign-ins.ts": 1,
+            "src/lib/chat-disk-space.ts": 1,
+            "src/lib/chat/chats.ts": 2,
+            "src/lib/classify-provider-error.ts": 36,
+            "src/lib/command-line-tools-env.ts": 1,
+            "src/lib/filter-shell-output.ts": 2,
+            "src/lib/generate-title-from-user-message.ts": 2,
+            "src/lib/get-error-action.ts": 1,
+            "src/lib/keyless-web-search.ts": 1,
+            "src/lib/mac-apps/tool.ts": 2,
+            "src/lib/native-sandbox/mxc-canary.ts": 1,
+            "src/lib/native-sandbox/seatbelt.ts": 1,
+            "src/lib/permissions/account-can-write.ts": 1,
+            "src/lib/permissions/sandbox-refusal-notes.ts": 1,
+            "src/lib/printing/cups.ts": 4,
+            "src/lib/records/device-file.ts": 1,
+            "src/lib/records/device-status-file.ts": 1,
+            "src/lib/records/machine-id.ts": 1,
+            "src/lib/shell-commands/agent-browser-follow-up.ts": 1,
+            "src/lib/shell-commands/agent-browser.ts": 1,
+            "src/lib/shell-commands/exec-shim.ts": 8,
+            "src/lib/shell-commands/git.ts": 1,
+            "src/lib/shell-commands/native-text.ts": 1,
+            "src/lib/shell-commands/office.ts": 1,
+            "src/lib/shell-commands/pipe-stage.ts": 1,
+            "src/lib/tool-fs.ts": 1,
+            "src/lib/transcript/step-facts.ts": 1,
+            "src/lib/transcript/transcript-message.ts": 1,
+            "src/lib/uv.ts": 1,
+            "src/model-text/commands/ignored-builds-note.ts": 1,
+            "src/model-text/commands/package-scope-note.ts": 1
+          }
+        ],
         "studio/no-junction-following-fs": "error",
         "studio/no-read-error-as-missing": [
           "error",
@@ -224,6 +265,13 @@
             "src/lib/system-clutter.ts": 1
           }
         ]
+      }
+    },
+    {
+      // Tests and developer pages compare text they wrote themselves.
+      "files": ["**/*.test.*", "**/*.generated.ts", "src/test/**"],
+      "rules": {
+        "studio/no-word-matching": "off"
       }
     },
     {

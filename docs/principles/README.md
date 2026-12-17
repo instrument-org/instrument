@@ -27,6 +27,7 @@ Principles are edited in place, like architecture: when one is refined, fix the 
 | [Give the agent a knob, not a proxy](give-the-agent-a-knob.md) | One plain default plus an agent-facing control |
 | [Let the agent set what one click undoes](let-the-agent-set-what-one-click-undoes.md) | A tab's sound, zoom and ad blocking are the agent's to set, and the person's own choice wins |
 | [Ask the agent with a required choice, not an optional flag](ask-with-a-required-choice.md) | Agents skip optional parameters; require the choice and name its outcomes |
+| [Never decide something by matching words](no-deciding-by-matching-words.md) | Meaning comes from a field the model fills or a program's codes, not English phrases |
 | [Load-bearing behavior lives in the harness](load-bearing-behavior-lives-in-the-harness.md) | Fix what the product depends on in code, not in the prompt |
 | [Decision models are sugar, never the hinge](decision-models-are-sugar.md) | Judgment a feature needs comes from the chat's own model |
 | [The agent's context only grows forward](context-only-grows-forward.md) | Append what changed, never rewrite what the agent was told |

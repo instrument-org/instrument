@@ -15,7 +15,8 @@ vi.mock("@/client/hooks/use-browser-history", async (importOriginal) => ({
     frequent: [
       {
         at: 1,
-        title: "Garden Journal",
+        name: "Garden Journal",
+        title: "Planting Calendar",
         typedCount: 0,
         url: "https://garden.example/",
         visitCount: 12,

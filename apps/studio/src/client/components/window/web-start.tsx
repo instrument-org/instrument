@@ -79,7 +79,7 @@ export function WebStart({
           <PageSection title="Frequently visited">
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3">
               {frequent.map((page) => (
-                <LinkDrag key={page.url} title={page.title} url={page.url}>
+                <LinkDrag key={page.url} title={page.name} url={page.url}>
                   {(dragProps) => (
                     <PageContextMenu
                       onOpen={openShortcut}
@@ -93,7 +93,7 @@ export function WebStart({
                         className="group flex min-w-0 flex-col items-start gap-3 rounded-xl border border-border bg-card p-4 text-left hover:bg-accent/50 data-[state=open]:bg-accent/50"
                         {...clicksFor(page.url, openShortcut)}
                         {...dragProps}
-                        title={`${page.title || hostOf(page.url)}\n${page.url}`}
+                        title={`${page.name}\n${page.url}`}
                         type="button"
                       >
                         <LargePageFavicon
@@ -104,10 +104,10 @@ export function WebStart({
                         />
                         <span className="w-full min-w-0">
                           <span className="block truncate text-[13px] font-medium">
-                            {hostOf(page.url)}
+                            {page.name}
                           </span>
                           <span className="mt-1 block truncate text-xs text-muted-foreground">
-                            {page.title || hostOf(page.url)}
+                            {hostOf(page.url)}
                           </span>
                         </span>
                       </button>

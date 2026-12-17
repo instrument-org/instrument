@@ -1,5 +1,6 @@
 import {
   DEFAULT_SEARCH_ENGINE,
+  isSearchResultsPage,
   SEARCH_ENGINES,
   type SearchEngineId,
 } from "@/shared/search-engines";
@@ -91,11 +92,9 @@ export function searchedWordsOf(url: string): string | undefined {
   } catch {
     return undefined;
   }
-  const isResults = Object.values(SEARCH_ENGINES).some(({ results }) => {
-    const engine = new URL(results);
-    return engine.host === page.host && engine.pathname === page.pathname;
-  });
-  const words = isResults ? page.searchParams.get("q")?.trim() : undefined;
+  const words = isSearchResultsPage(page)
+    ? page.searchParams.get("q")?.trim()
+    : undefined;
   return words || undefined;
 }
 

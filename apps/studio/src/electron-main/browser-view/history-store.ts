@@ -1,4 +1,8 @@
-import { hostnameOf, readStartPages } from "./history-start-pages";
+import {
+  hostnameOf,
+  readStartPages,
+  type StartNaming,
+} from "./history-start-pages";
 
 import { logger } from "@/electron-main/lib/electron-logger";
 import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
@@ -732,13 +736,14 @@ export function createHistoryStore(file: string) {
       return visited;
     },
 
-    /** The start page's host-limited recents and frequently visited sites. */
+    /** The start page's host-limited recents and frequently visited sites, named by `naming`. */
     startPages(
       excludedUrls: readonly string[],
       now: number,
       appSites: readonly string[] = [],
+      naming?: StartNaming,
     ) {
-      return readStartPages(database, excludedUrls, now, appSites);
+      return readStartPages(database, excludedUrls, now, appSites, naming);
     },
 
     /**

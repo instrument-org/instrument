@@ -97,6 +97,9 @@ export function useFoldedRowItems({
     if (!element) {
       return [];
     }
+    // Chat in a split already opens its new chat in the tab's place
+    // (`ChatBesideButton`), with no chord that does the same.
+    const isChatHere = fold === "chat" && element.dataset.opens === "here";
     return [
       <DropdownMenuItem
         disabled={element instanceof HTMLButtonElement && element.disabled}
@@ -111,8 +114,10 @@ export function useFoldedRowItems({
         {/* The star says whether it keeps or edits. */}
         {fold === "star"
           ? (element.getAttribute("aria-label") ?? label)
-          : label}
-        {chord && (
+          : isChatHere
+            ? "New Chat"
+            : label}
+        {chord && !isChatHere && (
           <DropdownMenuShortcut>
             {formatAcceleratorText(WINDOW_SHORTCUTS[chord].accelerator)}
           </DropdownMenuShortcut>

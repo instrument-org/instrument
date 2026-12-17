@@ -118,10 +118,26 @@ const MessageId = z.string().min(1).meta({
     "The message's id, as list_messages or search_messages printed it.",
 });
 
-/** Messages newest first, at most `limit` of them. */
+/**
+ * Messages newest first, at most `limit` of them, each once: Gmail shows
+ * one message in every mailbox it has a label for, all under its one
+ * Message-ID. Mail's own number is unique only in its mailbox, so a message
+ * going by that is never taken for another.
+ */
 function messagesOf(output: string, limit: number): Message[] {
+  const seen = new Set<string>();
   return parseRecords(output)
     .map(messageOf)
+    .filter(({ id, link }) => {
+      if (link === null) {
+        return true;
+      }
+      if (seen.has(id)) {
+        return false;
+      }
+      seen.add(id);
+      return true;
+    })
     .toSorted((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
     .slice(0, limit);
 }

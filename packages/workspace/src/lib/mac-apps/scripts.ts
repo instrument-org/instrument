@@ -435,6 +435,16 @@ on run argv
 	set out to {}
 	set failed to {}
 	tell application id "com.apple.mail"
+		-- Gmail's All Mail has every message its other mailboxes have, so
+		-- only a search that names it looks in it.
+		if (item 3 of argv) is "" then
+			set kept to {}
+			repeat with i from 1 to count of theBoxes
+				set leafName to my str(name of (item i of theBoxes))
+				if leafName is not "All Mail" and leafName does not end with "/All Mail" then set end of kept to item i of theBoxes
+			end repeat
+			set theBoxes to kept
+		end if
 		repeat with i from 1 to count of theBoxes
 			try
 				set found to (messages of (item i of theBoxes) whose subject contains theQuery or sender contains theQuery)

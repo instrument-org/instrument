@@ -973,6 +973,44 @@ describe("the scripted apps' values", () => {
     ]);
   });
 
+  it("gives a message Gmail shows in several mailboxes once, by its Message-ID", async () => {
+    const line = (number: string, mailbox: string, messageId: string) =>
+      [
+        number,
+        "Gmail",
+        mailbox,
+        "2026-10-01T09:00:00",
+        "sam@example.com",
+        "Invoice",
+        "true",
+        "false",
+        messageId,
+      ].join(US);
+    const { backend } = recording(
+      ok(
+        [
+          line("1", "INBOX", "<a@mail.example.com>"),
+          line("9", "[Gmail]/Important", "<a@mail.example.com>"),
+          line("5", "INBOX", ""),
+          line("5", "Receipts", ""),
+        ].join(RS),
+      ),
+    );
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { query: "invoice" },
+      name: "search_messages",
+    });
+    const { messages } = result.structuredContent as {
+      messages: { id: string; mailbox: string }[];
+    };
+    expect(messages.map(({ id, mailbox }) => `${id} ${mailbox}`)).toEqual([
+      "a@mail.example.com INBOX",
+      "5 INBOX",
+      "5 Receipts",
+    ]);
+  });
+
   it("refuses to send a reply with no body, before anything runs", async () => {
     const { backend, scripts } = recording(ok(""));
     const client = await connect("apple-mail", backend);

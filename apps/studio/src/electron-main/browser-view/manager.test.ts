@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerExtensionTab } from "./extensions";
 import { getBrowserViewManager, SESSION_STORAGE_READ_MS } from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
+import { guests } from "./guest-registry";
 import { SPARE_DELAY_MS } from "./spare-guests";
 import { publisher } from "@/electron-main/rpc/publisher";
 
@@ -37,6 +38,14 @@ vi.mock("./page-dialogs", () => ({
   servePageDialogs: vi.fn(),
   takePageDialogs: vi.fn(),
 }));
+// Keeping a tab the person used reads the workspace's config, which none here has.
+vi.mock(
+  import("@instrument-org/workspace/electron"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    notePersonUsedTab: vi.fn(),
+  }),
+);
 vi.mock("./page-guides", () => ({ serveGuides: vi.fn() }));
 vi.mock("./guide-window", () => ({ guideWindow: {} }));
 vi.mock("@/electron-main/rpc/publisher", () => ({
@@ -78,7 +87,7 @@ vi.mock("@/electron-main/lib/get-workspace-folder", async () => {
     import("node:path"),
   ]);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "manager-browser-"));
-  return { workspaceBrowserDir: () => dir };
+  return { workspaceBrowserDir: () => dir, workspaceWindowDir: () => dir };
 });
 vi.mock(
   import("@/electron-main/stores/workspace/preferences"),
@@ -219,6 +228,7 @@ describe("getBrowserViewManager", () => {
       const guest = new Proxy(
         Object.assign(new EventEmitter(), {
           id: guestId,
+          getZoomFactor: () => 1,
           isDestroyed: () => false,
           ...(live ? { close, isCrashed: () => false } : {}),
           debugger: debuggerOfGuest,
@@ -631,13 +641,17 @@ describe("getBrowserViewManager", () => {
     });
 
     it("opens a page's tab in front until an agent has used the page, however late the tab comes", async () => {
-      const host = hostWith(1251);
+      const host = Object.assign(hostWith(1251), {
+        isDestroyed: () => true,
+        isFocused: () => false,
+      });
       const { browser } = getBrowserViewManager();
       const targetId = browserTargetOf(StoreId.newTabId());
       void browser
         .createTarget(targetId, partition, { webContentsId: 1251 })
         .catch(() => undefined);
       const { guest } = attachGuest(host, targetId, 12510);
+      guests.track(guest as unknown as WebContents, "webview");
       const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
       const opensInFront = () => {
         vi.mocked(publisher.publish).mockClear();
@@ -653,11 +667,21 @@ describe("getBrowserViewManager", () => {
       };
 
       expect(opensInFront()).toBe(true);
-      await browser
-        .sendCommand(targetId, "Input.dispatchMouseEvent", {})
+      void browser
+        .sendCommand(targetId, "DOM.focus", {})
         .catch(() => undefined);
-      vi.advanceTimersByTime(3000);
+      await vi.advanceTimersByTimeAsync(3000);
       expect(opensInFront()).toBe(false);
+
+      // The person's click right after a command of the agent's, which is
+      // theirs however close the two are.
+      void browser
+        .sendCommand(targetId, "DOM.focus", {})
+        .catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(opensInFront()).toBe(false);
+      guest.emit("before-mouse-event", {}, { type: "mouseDown" });
+      expect(opensInFront()).toBe(true);
     });
 
     it("asks to leave only in a page a window shows, not one out of sight", async () => {

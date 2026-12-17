@@ -21,9 +21,8 @@ const ACTIVATING_INPUT = new Set<InputEvent["type"]>([
 
 /**
  * Whether an input event is the person using a tab's page, for keeping a tab
- * an agent opened: a click, tap, key press or wheel scroll, while no agent's
- * CDP command owns the guest (`byAgent`), whose dispatched input arrives as
- * the same events.
+ * an agent opened: a click, tap, key press or wheel scroll that is not
+ * an agent's (`byAgent`), whose dispatched input arrives as the same events.
  */
 export function isPersonUse(type: InputEvent["type"], byAgent: boolean) {
   return !byAgent && (ACTIVATING_INPUT.has(type) || type === "mouseWheel");
@@ -31,10 +30,10 @@ export function isPersonUse(type: InputEvent["type"], byAgent: boolean) {
 
 /**
  * Records a person's click, tap or key press in a guest. `byAgent` is whether
- * an agent's CDP command owns the guest right now: its dispatched input
- * reaches the guest as the same events a person's does, and counting it would
- * let a page the agent clicks open apps on the user's computer. Returns
- * whether it counted the input as a person's.
+ * the event is an agent's (`agent-input.ts`): its dispatched input reaches
+ * the guest as the same events a person's does, and counting it would let a
+ * page the agent clicks open apps on the user's computer. Returns whether it
+ * counted the input as a person's.
  */
 export function noteUserInput(
   record: Pick<GuestRecord, "userInputAt" | "userInputType"> | undefined,
@@ -132,20 +131,27 @@ export function personJustUsedTab(
 
 /**
  * Whether what a page does on its own right now is an agent's doing: an
- * agent's command was the last thing to use the page, and no person used it
- * within the last {@link USER_INPUT_WINDOW_MS}. A page can act on a click
- * seconds later, once a request it made answers, so a command having ended
- * does not make what follows the person's.
+ * agent's command was the last thing to use the page, and either it holds the
+ * page still (`guarded`, `focus-guard.ts`) or no person used it within the
+ * last {@link USER_INPUT_WINDOW_MS}. A page can act on a click seconds later,
+ * once a request it made answers, so a command having ended does not make
+ * what follows the person's.
  */
 export function agentUsedPageLast(
   {
+    guarded,
     lastAgentCommandAt,
     userInputAt,
   }: Pick<BrowserEntry, "lastAgentCommandAt"> &
-    Pick<GuestRecord, "userInputAt">,
+    Pick<GuestRecord, "userInputAt"> & { guarded: boolean },
   now = Date.now(),
 ): boolean {
+  if (userInputAt > lastAgentCommandAt) {
+    return false;
+  }
   return (
-    lastAgentCommandAt > userInputAt && now - userInputAt > USER_INPUT_WINDOW_MS
+    guarded ||
+    (lastAgentCommandAt > userInputAt &&
+      now - userInputAt > USER_INPUT_WINDOW_MS)
   );
 }

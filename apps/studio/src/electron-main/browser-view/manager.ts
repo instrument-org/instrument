@@ -143,11 +143,8 @@ import {
   restoreWithSessionStorage,
   TAB_SESSION_STORAGE_FILE,
 } from "./tab-session-storage";
-import {
-  enableFrameNetwork,
-  isAgentKey,
-  noteFrameSession,
-} from "./keyboard-without-focus";
+import { isAgentInput, isAgentKey } from "./agent-input";
+import { enableFrameNetwork, noteFrameSession } from "./keyboard-without-focus";
 import { createKeysForWindow, windowKeyTarget } from "./keys-for-window";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
@@ -921,12 +918,11 @@ function createBrowserViewManager(): BrowserViewManager {
       // A link to a file in the app's own scheme opens as the page's link to
       // that file would, rather than going to the system.
       const details = { ...asked, url: pageAddressOfLink(asked.url) };
-      const byAgent =
-        focusGuard.isGuarded(targetId) ||
-        agentUsedPageLast({
-          lastAgentCommandAt: entry.lastAgentCommandAt,
-          userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
-        });
+      const byAgent = agentUsedPageLast({
+        guarded: focusGuard.isGuarded(targetId),
+        lastAgentCommandAt: entry.lastAgentCommandAt,
+        userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
+      });
       // A popup is a tab of the page's group, its page drawn in a view of the
       // window rather than a window of its own (`adoptPopup`).
       if (
@@ -1185,19 +1181,15 @@ function createBrowserViewManager(): BrowserViewManager {
         record.wasScrolled = true;
       }
       const countedBefore = record?.userInputAt ?? 0;
-      const byPerson = noteUserInput(
-        record,
-        type,
-        focusGuard.isGuarded(targetId),
-      );
+      const byAgent = isAgentInput(guest, type, focusGuard.isGuarded(targetId));
+      const byPerson = noteUserInput(record, type, byAgent);
       const usedEntry = byPerson ? entries.get(targetId) : undefined;
       if (usedEntry) {
         releasePickersToPerson(usedEntry);
       }
       // What started each run of input counted as the person's, which an
-      // agent is told of as the user using its tab: a key or click that
-      // reached the guest while no agent command held it, as a test harness
-      // driving the app window can send, counts too.
+      // agent is told of as the user using its tab: a key or click no agent
+      // sent, as a test harness driving the app window can send, counts too.
       if (byPerson && Date.now() - countedBefore > USER_INPUT_WINDOW_MS) {
         const host = hostOf(targetId);
         const window =
@@ -1208,7 +1200,7 @@ function createBrowserViewManager(): BrowserViewManager {
           `person input targetId=${targetId} type=${type} windowFocused=${String(window?.isFocused() ?? false)}`,
         );
       }
-      if (isPersonUse(type, focusGuard.isGuarded(targetId))) {
+      if (isPersonUse(type, byAgent)) {
         notePersonUsedTab(targetId, () => keptOpenerOfTab(targetId));
       }
       if (byPerson && type === "mouseDown") {
@@ -1234,12 +1226,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       notePersonInput(input.type === "keyDown" ? "keyDown" : "keyUp");
       const record = guests.get(guest.id);
-      if (
-        record &&
-        isTypedCharacter(input) &&
-        !focusGuard.isGuarded(targetId) &&
-        typedIntoFrame(guest)
-      ) {
+      if (record && isTypedCharacter(input) && typedIntoFrame(guest)) {
         notePersonEdit(record, "frame");
       }
       const host = hostOf(targetId);
@@ -1247,9 +1234,7 @@ function createBrowserViewManager(): BrowserViewManager {
         host && !host.isDestroyed()
           ? BrowserWindow.fromWebContents(host)
           : null;
-      // While an agent drives a page on screen, a key may be meant for that
-      // page. No one can mean one for a page off screen.
-      if (!window || (entry.shown && focusGuard.isGuarded(targetId))) {
+      if (!window) {
         return;
       }
       if (pressMenuBarKey(window, guest.id, input)) {
@@ -1363,7 +1348,11 @@ function createBrowserViewManager(): BrowserViewManager {
           }
         }
       }
-      const byPerson = !focusGuard.isGuarded(targetId);
+      const byPerson = !isAgentInput(
+        guest,
+        input.type,
+        focusGuard.isGuarded(targetId),
+      );
       // A page on screen an agent drove that the person did not put the
       // keyboard in, which an agent's command kept it in: the person took
       // any page they meant to type into, which moves where they hold it.
@@ -1386,7 +1375,7 @@ function createBrowserViewManager(): BrowserViewManager {
       // renderer, as Chrome's own Exit page does: a renderer stuck in its
       // main thread takes no reload, and every page sharing the process is
       // stuck on that same thread.
-      if (isWatchedInput(input.type) && !focusGuard.isGuarded(targetId)) {
+      if (isWatchedInput(input.type) && byPerson) {
         pageHangs.pressed(guest.id, targetId, {
           counts: () =>
             entry.shown &&

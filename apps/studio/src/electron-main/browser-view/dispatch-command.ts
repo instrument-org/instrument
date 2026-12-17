@@ -14,6 +14,7 @@ import { noop } from "radashi";
 
 import type { BrowserEntry } from "./entry";
 
+import { sendingAgentKeys, sendingAgentMouse } from "./agent-input";
 import { showAgentCommand, withoutAgentPointer } from "./agent-pointer";
 import { answerAgentDialog, noteAgentLeaving } from "./page-dialogs";
 import { captureFrame, FrameNotDrawnError } from "./capture-frame";
@@ -1169,9 +1170,14 @@ function sendToDebugger(
   params: unknown,
   frameSession: string | undefined,
 ): Promise<unknown> {
-  return frameSession === undefined
-    ? wc.debugger.sendCommand(method, params)
-    : wc.debugger.sendCommand(method, params, frameSession);
+  const send = () =>
+    frameSession === undefined
+      ? wc.debugger.sendCommand(method, params)
+      : wc.debugger.sendCommand(method, params, frameSession);
+  if (method === "Input.dispatchMouseEvent") {
+    return sendingAgentMouse(wc, { press: isPress(params) }, send);
+  }
+  return KEYBOARD_COMMANDS.has(method) ? sendingAgentKeys(wc, send) : send();
 }
 
 // Whether the guest is producing frames, which is what input acknowledgement

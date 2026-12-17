@@ -5,6 +5,7 @@ import { CdpCommandTimeoutError } from "@instrument-org/workspace/electron";
 
 import type { BrowserEntry } from "./entry";
 
+import { sendingAgentKeys } from "./agent-input";
 import { log } from "./log";
 import { macEditingCommand } from "./mac-editing-commands";
 import { ARM_SOURCE, FOCUSED_FRAME_OWNER } from "./typing-page-scripts";
@@ -277,18 +278,6 @@ export type FrameRoute = { frameSession: string };
 /** A cross-origin frame, by the context its check runs in and the session that has it, the page's own when none is given. */
 type CheckedFrame = { contextId: number; frameSession?: string };
 
-/** The guests a key of the agent's is being handed to. */
-const sendingKeysTo = new WeakSet<WebContents>();
-
-/**
- * Whether the key a guest's `before-input-event` is raised for is the agent's.
- * Electron raises it inside the call that sends the key, so this is exact,
- * where the agent's commands being under way says only that the key may be.
- */
-export function isAgentKey(wc: WebContents): boolean {
-  return sendingKeysTo.has(wc);
-}
-
 /**
  * Sends one keyboard command to the guest without the window's focus. Answers
  * `true` once the page has it, or once it was sent and the page did not say
@@ -392,14 +381,11 @@ async function sendKey(
   if (typeof armed === "string" || "frameSession" in armed) {
     return armed;
   }
-  sendingKeysTo.add(wc);
-  try {
+  sendingAgentKeys(wc, () => {
     for (const event of events) {
       wc.sendInputEvent(event);
     }
-  } finally {
-    sendingKeysTo.delete(wc);
-  }
+  });
   // CDP answers a key once the page has handled it, and agent-browser's next
   // command (a snapshot, the key's release) assumes it has; sendInputEvent
   // answers at once, so wait for the page to see the key's last event.

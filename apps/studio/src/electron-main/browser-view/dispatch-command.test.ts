@@ -15,7 +15,8 @@ import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { MAIN_OVERRIDES, MAIN_REFUSALS, sendCommand } from "./dispatch-command";
 import { type BrowserEntry, createEntry } from "./entry";
-import { isAgentKey, noteFrameSession } from "./keyboard-without-focus";
+import { isAgentKey } from "./agent-input";
+import { noteFrameSession } from "./keyboard-without-focus";
 import {
   clearGuestSurface,
   getDesiredGuestSurfaces,

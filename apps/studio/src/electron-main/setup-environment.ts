@@ -2,6 +2,7 @@ import { is, platform } from "@electron-toolkit/utils";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
 import {
   installAISDKWarningLogger,
+  runtimeLayout,
   startLoginShellPath,
 } from "@instrument-org/workspace/launch";
 import { testCopy } from "@instrument-org/workspace/test-copy";
@@ -9,6 +10,7 @@ import { app, systemPreferences } from "electron";
 import path from "node:path";
 
 import { initializeElectronLogging, logger } from "./lib/electron-logger";
+import { getRuntimeDir } from "./lib/runtime-dir";
 import { noteStage } from "./lib/startup-stages";
 import { configureUserDataDirectory } from "./lib/user-data-dir";
 import { getUserDataDir } from "./lib/get-workspace-folder";
@@ -47,6 +49,7 @@ noteStage("set-up-environment");
 // local app servers wait for it before their first spawn. Does nothing on
 // Windows, whose GUI apps get the user's PATH.
 startLoginShellPath({
+  appBinDir: runtimeLayout(getRuntimeDir()).bin,
   cacheFile: path.join(app.getPath("userData"), "login-shell-path.json"),
   log: (message) => {
     logger.info(message);

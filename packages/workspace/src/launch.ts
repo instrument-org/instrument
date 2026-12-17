@@ -22,6 +22,7 @@ export {
 export { localRecordsLayout } from "./lib/local-records/local-layout";
 export { installAISDKWarningLogger } from "./lib/log-ai-sdk-warnings";
 export { startLoginShellPath } from "./lib/login-shell-path";
+export { runtimeLayout } from "./lib/runtime-dir";
 export {
   ASIDE_INFIX,
   asidesOf,

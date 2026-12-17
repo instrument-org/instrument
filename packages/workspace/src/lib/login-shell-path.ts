@@ -4,6 +4,7 @@ import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 import { readJsonRecordSync, updateJsonRecord } from "./json-record-file";
+import { SHELL_PATH_PROBE_ENV } from "./shell-path-probe";
 
 // An app started from the Dock, Finder or a desktop entry gets the session's
 // bare PATH (`/usr/bin:/bin:/usr/sbin:/sbin` on macOS), not the one the
@@ -124,7 +125,7 @@ export function readLoginShellPath({
       // whatever the rc files started along with it.
       detached: true,
       // Keeps Oh My Zsh from stopping to ask about an update.
-      env: { ...env, DISABLE_AUTO_UPDATE: "true" },
+      env: { ...env, DISABLE_AUTO_UPDATE: "true", [SHELL_PATH_PROBE_ENV]: "1" },
       stdio: ["ignore", "pipe", "ignore"],
     });
     const killGroup = () => {
@@ -192,13 +193,19 @@ export function shellPathReady(): Promise<void> {
  * What a read applies is the shell's PATH, after any folder this process put
  * at the front since (the app's own `bin/`) and before the PATH it was
  * launched with, so nothing the app or its launcher set is lost.
+ *
+ * `appBinDir` is left out of the launch PATH. A launch an earlier run of the
+ * app started (a relaunch) inherits that run's PATH, its `bin/` first, and a
+ * login shell that ran `node` from there would start the app again.
  */
 export function startLoginShellPath({
+  appBinDir,
   cacheFile,
   log,
   shell = loginShell(),
   timeoutMs = SHELL_PATH_TIMEOUT_MS,
 }: {
+  appBinDir?: string;
   cacheFile: string;
   log: (message: string) => void;
   shell?: string;
@@ -207,7 +214,10 @@ export function startLoginShellPath({
   if (process.platform === "win32") {
     return;
   }
-  const launched = process.env.PATH;
+  const launched =
+    process.env.PATH?.split(path.delimiter)
+      .filter((entry) => entry !== appBinDir)
+      .join(path.delimiter) || undefined;
   const saved = readSavedPath(cacheFile);
   const startup = saved
     ? joinPaths(saved, launched)

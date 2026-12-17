@@ -133,6 +133,33 @@ describe("browser start pages", () => {
     ]);
   });
 
+  it("ranks a site used on fewer recent days above one used on more days weeks ago", () => {
+    const { history, visit } = setup();
+    for (const day of [20, 21, 22, 23])
+      visit("https://older.test/", NOW - day * DAY);
+    for (const day of [0, 1, 2]) visit("https://lately.test/", NOW - day * DAY);
+    expect(history.startPages([], NOW).frequent.map((p) => p.url)).toEqual([
+      "https://lately.test/",
+      "https://older.test/",
+    ]);
+  });
+
+  it("folds a mobile host into its site, also for a removal, but keeps a prefix over one label", () => {
+    const { history, visit } = setup();
+    visit("https://m.a.test/one", NOW - DAY);
+    visit("https://www.a.test/two", NOW);
+    visit("https://m.test/", NOW - DAY);
+    visit("https://m.test/", NOW);
+    expect(history.startPages([], NOW).frequent.map((p) => p.url)).toEqual([
+      "https://www.a.test/",
+      "https://m.test/",
+    ]);
+    history.setFrequentHidden("https://m.a.test/", true, NOW);
+    expect(history.startPages([], NOW).frequent.map((p) => p.url)).toEqual([
+      "https://m.test/",
+    ]);
+  });
+
   it("unions days across www and bare-host pages and keeps other subdomains separate", () => {
     const { history, visit } = setup();
     visit("https://www.a.test/one", NOW - DAY);

@@ -32,7 +32,8 @@ type FrequentSite = HistoryPage & { name: string };
  * the frequent sites, which the start page's line of apps already opens.
  *
  * A frequent site is a host the person visited on two or more days of the
- * last thirty, leaving out visits that are part of signing in
+ * last thirty (`siteKeyOf` folding its mobile host into it), ranked by
+ * those days with recent ones weighing more (`recencyOf`), leaving out visits that are part of signing in
  * (`isSignInStep`), loopback hosts, and a host whose visits are mostly an
  * engine's search results. Its tile opens, and is named by, the service
  * whose home is on that host (`serviceOn`); else it opens a page the person
@@ -50,7 +51,7 @@ export function readStartPages(
   },
 ): { frequent: FrequentSite[]; recent: HistoryPage[] } {
   const excluded = new Set(excludedUrls);
-  const appHosts = new Set(appSites.map(hostnameOf));
+  const appHosts = new Set(appSites.map((site) => siteKeyOf(hostnameOf(site))));
   const recent: HistoryPage[] = [];
   const hostCounts = new Map<string, number>();
   // Iterate past a crowded host until the list is full or history runs out.
@@ -89,13 +90,13 @@ export function readStartPages(
     database
       .prepare("SELECT host FROM frequent_hidden")
       .all()
-      .map((row) => String(row.host)),
+      .map((row) => siteKeyOf(String(row.host))),
   );
   const hosts = new Map<string, Site>();
   for (const row of days.iterate(now - 30 * DAY_MS, now)) {
     const page = pageOf(row);
     const address = URL.parse(page.url);
-    const host = hostnameOf(page.url);
+    const host = siteKeyOf(hostnameOf(page.url));
     if (
       excluded.has(page.url) ||
       !host ||
@@ -112,6 +113,7 @@ export function readStartPages(
       days: new Set<string>(),
       explicitDays: new Set<string>(),
       pages: new Map<string, RankedPage>(),
+      score: 0,
       searchRows: 0,
       rows: 0,
     };
@@ -128,6 +130,9 @@ export function readStartPages(
       page,
     };
     const day = String(row.day);
+    if (!site.days.has(day)) {
+      site.score += recencyOf(day, now);
+    }
     site.days.add(day);
     destination.days.add(day);
     if (Number(row.explicit) > 0) {
@@ -151,7 +156,7 @@ export function readStartPages(
     )
     .toSorted(
       ([hostA, a], [hostB, b]) =>
-        b.days.size - a.days.size ||
+        b.score - a.score ||
         b.explicitDays.size - a.explicitDays.size ||
         b.at - a.at ||
         hostA.localeCompare(hostB),
@@ -219,6 +224,8 @@ type Site = {
   days: Set<string>;
   explicitDays: Set<string>;
   pages: Map<string, RankedPage>;
+  /** Its days, each weighed by how recent it is (`recencyOf`). */
+  score: number;
   /** The site's visits, by page and day, and how many of them were an engine's results. */
   rows: number;
   searchRows: number;
@@ -243,7 +250,7 @@ function serviceOn(
   const [chosen] = services
     .flatMap((service) => {
       const home = URL.parse(service.home);
-      if (!home || hostnameOf(home.href) !== host) {
+      if (!home || siteKeyOf(hostnameOf(home.href)) !== host) {
         return [];
       }
       const path = home.pathname.replace(/\/+$/, "");
@@ -262,7 +269,7 @@ function serviceOn(
   return chosen && { home: chosen.home, name: chosen.name };
 }
 
-/** Every stored title of a page on each of `hosts`, www and scheme folded. */
+/** Every stored title of a page on each of `hosts`, www, mobile hosts and scheme folded. */
 function titlesOn(
   database: DatabaseSync,
   hosts: readonly string[],
@@ -273,8 +280,10 @@ function titlesOn(
   }
   const patterns = hosts.flatMap((host) => {
     const escaped = host.replaceAll(/[\\%_]/gu, (char) => `\\${char}`);
-    return ["http://", "https://", "http://www.", "https://www."].map(
-      (prefix) => `${prefix}${escaped}/%`,
+    return ["http://", "https://"].flatMap((scheme) =>
+      ["", "www.", ...MOBILE_PREFIXES].map(
+        (prefix) => `${scheme}${prefix}${escaped}/%`,
+      ),
     );
   });
   const rows = database
@@ -286,7 +295,7 @@ function titlesOn(
     .all(...patterns);
   const wanted = new Set(hosts);
   for (const row of rows) {
-    const host = hostnameOf(String(row.url));
+    const host = siteKeyOf(hostnameOf(String(row.url)));
     if (host !== undefined && wanted.has(host)) {
       titles.set(host, [...(titles.get(host) ?? []), String(row.title)]);
     }
@@ -340,6 +349,45 @@ function pageOf(row: Record<string, SQLOutputValue>): HistoryPage {
     url: String(row.url),
     visitCount: Number(row.visit_count),
   };
+}
+
+/** The host prefixes of a site's mobile pages, folded into the site as Chromium's most visited sites fold them. */
+const MOBILE_PREFIXES = ["m.", "mobile.", "touch."];
+
+/**
+ * The host Frequently visited counts a page's visits toward: its host with
+ * a mobile prefix taken off, so `m.example.com` and `example.com` are one
+ * site. A prefix is kept where the rest would be a single label.
+ */
+function siteKeyOf(host: string | undefined): string | undefined {
+  const prefix = MOBILE_PREFIXES.find(
+    (each) => host?.startsWith(each) && host.slice(each.length).includes("."),
+  );
+  return prefix === undefined ? host : host?.slice(prefix.length);
+}
+
+/**
+ * How much a day of visits weighs toward a site's place: 3 today, 2 a week
+ * ago and about 1.4 a month ago, Chromium's curve for most visited sites
+ * (`SegmentScorer::RecencyFactorClassic`), so a site used this week passes
+ * one used as often last month. `day` is a local calendar date.
+ */
+function recencyOf(day: string, now: number): number {
+  const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
+  const today = new Date(now);
+  const daysAgo = Math.max(
+    0,
+    Math.round(
+      (new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate(),
+      ).getTime() -
+        new Date(year, month - 1, date).getTime()) /
+        DAY_MS,
+    ),
+  );
+  return 1 + 2 / (1 + daysAgo / 7);
 }
 
 /** The site a page is on, as the start groups and names it; nothing for a page off the web. */

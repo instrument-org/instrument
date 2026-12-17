@@ -19,7 +19,7 @@ import {
   readBrowserImports,
 } from "@/electron-main/stores/workspace/state";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
-import os from "node:os";
+import { homeFolder } from "@instrument-org/workspace/test-copy";
 import path from "node:path";
 import { z } from "zod";
 
@@ -47,7 +47,7 @@ const BrowserIdSchema = z.enum(CHROMIUM_BROWSERS.map((browser) => browser.id));
 function system() {
   return {
     env: process.env,
-    home: os.homedir(),
+    home: homeFolder(),
     platform: process.platform,
     version: process.getSystemVersion(),
   };

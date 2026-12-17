@@ -1,4 +1,4 @@
-import os from "node:os";
+import { homeFolder } from "@instrument-org/workspace/test-copy";
 import path from "node:path";
 
 /**
@@ -115,12 +115,15 @@ export interface System {
   platform: NodeJS.Platform;
 }
 
-/** A browser's data folder on this system, if it has one here. */
+/**
+ * A browser's data folder on this system, if it has one here: under a test
+ * copy's stand-in home folder in a test copy.
+ */
 export function dataFolder(
   browser: ChromiumBrowser,
   system: System = {
     env: process.env,
-    home: os.homedir(),
+    home: homeFolder(),
     platform: process.platform,
   },
 ): string | undefined {

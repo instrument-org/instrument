@@ -10,6 +10,7 @@ import { auth } from "./auth";
 import { billing } from "./billing";
 import { browser } from "./browser";
 import { browserExtensions } from "./browser-extensions";
+import { browserImport } from "./browser-import";
 import { browsingData } from "./browsing-data";
 import { captures } from "./captures";
 import { hoverPictures } from "./hover-pictures";
@@ -52,6 +53,7 @@ export const router = {
   billing,
   browser,
   browserExtensions,
+  browserImport,
   browsingData,
   captures,
   hoverPictures,

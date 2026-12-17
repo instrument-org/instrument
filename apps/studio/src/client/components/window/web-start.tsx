@@ -13,6 +13,7 @@ import { type ReactNode } from "react";
 
 import { AppIcon } from "./app-icon";
 import { hostOf } from "./bookmark-edits";
+import { BrowserImportRow } from "./browser-import-row";
 import { hideFrequentSite } from "./frequent-sites";
 import {
   NoBookmarksPanel,
@@ -35,7 +36,8 @@ import { VisitedPageRows } from "./visited-page-rows";
  * elsewhere: the person's own apps on a line, A to Z as the side panel lists
  * them, then, while there are no bookmarks, a panel saying how to keep one
  * (`NoBookmarksPanel`), then the sites visited most as cards, then the pages lately seen as
- * a list, both from the history History's Websites read. A bookmarked site
+ * a list, both from the history History's Websites read, and last the offer
+ * to import bookmarks from another browser (`BrowserImportRow`). A bookmarked site
  * is on the bar and an app's site is on the line, so both are left out of
  * the cards. The tab's own address
  * row, empty and holding the caret, is where an address goes, and anywhere
@@ -142,6 +144,7 @@ export function WebStart({
             />
           </PageSection>
         )}
+        <BrowserImportRow />
       </div>
     </div>
   );

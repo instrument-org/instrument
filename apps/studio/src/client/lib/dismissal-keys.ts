@@ -7,6 +7,8 @@ import { imageOfferKey } from "@instrument-org/workspace/client";
 export const dismissalKey = {
   /** An account stop announced, by `AccountStop.key`: announced once. */
   accountStop: (stop: string) => `account-stop/${stop}`,
+  /** The start page's row offering to import bookmarks from another browser, closed: never offered again. */
+  browserImport: "browser-import",
   /** Not now on the card for an image the agent could not make, by its call: settles that card alone. */
   imageOffer: imageOfferKey,
   /** A newer-model offer set aside, by `offerKeyOf`. */

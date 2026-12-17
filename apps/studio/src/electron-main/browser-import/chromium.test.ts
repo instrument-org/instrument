@@ -133,7 +133,7 @@ describe("readChromiumFolder", () => {
       "Local State": {
         profile: {
           info_cache: {
-            Default: { name: "Personal" },
+            Default: { name: "Personal", user_name: "sam@example.com" },
             "Profile 1": { name: "Work" },
           },
           profiles_order: ["Profile 1", "Default"],
@@ -149,9 +149,9 @@ describe("readChromiumFolder", () => {
 
     const profiles = await readChromiumFolder(root);
 
-    expect(profiles.map((p) => [p.dir, p.name])).toEqual([
-      ["Profile 1", "Work"],
-      ["Default", "Personal"],
+    expect(profiles.map((p) => [p.dir, p.name, p.email])).toEqual([
+      ["Profile 1", "Work", undefined],
+      ["Default", "Personal", "sam@example.com"],
     ]);
     const personal = profiles[1];
     expect(personal?.bookmarks).toMatchInlineSnapshot(`
@@ -263,33 +263,73 @@ describe("importBookmarkOps", () => {
     ],
   } as const satisfies Parameters<typeof importBookmarkOps>[0]["imported"];
   const browser = { id: "chrome", name: "Chrome" };
-
-  it("files everything in one folder in All Bookmarks, after what is there", () => {
-    const existing = {
-      bookmarks: [
-        {
-          id: "mine",
-          order: 4,
-          root: OTHER_ROOT,
-          title: "Mine",
-          url: "https://mine/",
-        },
-      ],
-      folders: [],
-    } satisfies Bookmarks;
-    const ops = importBookmarkOps({
-      browser,
+  const empty = { bookmarks: [], folders: [] } satisfies Bookmarks;
+  const onBar = {
+    bookmarks: [
+      { id: "kept", order: 0, title: "Kept", url: "https://kept/" },
+      {
+        id: "mine",
+        order: 4,
+        root: OTHER_ROOT,
+        title: "Mine",
+        url: "https://mine/",
+      },
+    ],
+    folders: [],
+  } satisfies Bookmarks;
+  const describeItems = (items: ReturnType<typeof rootItems>): unknown[] =>
+    items.map((item) =>
+      item.kind === "folder"
+        ? { [item.folder.title]: describeItems(item.items) }
+        : item.bookmark.title,
+    );
+  const importInto = (
+    existing: Bookmarks,
+    more: Partial<Parameters<typeof importBookmarkOps>[0]> = {},
+  ) =>
+    applyBookmarkOps(
       existing,
-      imported,
-      profileDir: "Default",
-    });
-    const after = applyBookmarkOps(existing, ops);
-    const describeItems = (items: ReturnType<typeof rootItems>): unknown[] =>
-      items.map((item) =>
-        item.kind === "folder"
-          ? { [item.folder.title]: describeItems(item.items) }
-          : item.bookmark.title,
-      );
+      importBookmarkOps({
+        browser,
+        existing,
+        imported,
+        profileDir: "Default",
+        ...more,
+      }),
+    );
+
+  it("puts the bar onto an empty bar and the rest in a folder in All Bookmarks", () => {
+    const after = importInto(empty);
+    expect({
+      all: describeItems(rootItems(after, OTHER_ROOT)),
+      bar: describeItems(rootItems(after, undefined)),
+    }).toMatchInlineSnapshot(`
+      {
+        "all": [
+          {
+            "From Chrome": [
+              {
+                "Other Bookmarks": [
+                  "Recipes",
+                ],
+              },
+            ],
+          },
+        ],
+        "bar": [
+          "Docs",
+          {
+            "Work": [
+              "Board",
+            ],
+          },
+        ],
+      }
+    `);
+  });
+
+  it("files everything in one folder in All Bookmarks, after what is there, once the bar has something", () => {
+    const after = importInto(onBar);
     expect(describeItems(rootItems(after, OTHER_ROOT))).toMatchInlineSnapshot(`
       [
         "Mine",
@@ -310,34 +350,60 @@ describe("importBookmarkOps", () => {
         },
       ]
     `);
-    expect(rootItems(after, undefined)).toEqual([]);
+    expect(describeItems(rootItems(after, undefined))).toEqual(["Kept"]);
   });
 
-  it("adds nothing again when the same profile is imported twice", () => {
-    const empty = { bookmarks: [], folders: [] };
-    const once = applyBookmarkOps(
-      empty,
-      importBookmarkOps({
-        browser,
-        existing: empty,
-        imported,
-        profileDir: "Default",
-      }),
-    );
-    const twice = applyBookmarkOps(
-      once,
+  it("names the folder for the profile where the browser has several", () => {
+    const after = importInto(onBar, { profileName: "Work" });
+    expect(
+      rootItems(after, OTHER_ROOT).flatMap((item) =>
+        item.kind === "folder" ? [item.folder.title] : [],
+      ),
+    ).toEqual(["From Chrome (Work)"]);
+  });
+
+  it("adds nothing when a profile whose bar went onto the bar is imported again", () => {
+    const barOnly = { ...imported, other: [] };
+    const once = importInto(empty, { imported: barOnly });
+    expect(
       importBookmarkOps({
         browser,
         existing: once,
-        imported,
+        imported: barOnly,
         profileDir: "Default",
       }),
-    );
-    expect(twice).toEqual(once);
+    ).toEqual([]);
+  });
+
+  it("adds only what is new when the profile is imported again", () => {
+    const once = importInto(empty);
+    const again = importBookmarkOps({
+      browser,
+      existing: once,
+      imported: {
+        ...imported,
+        bar: [
+          ...imported.bar,
+          { id: "g9", kind: "bookmark", title: "New", url: "https://new/" },
+        ],
+      },
+      profileDir: "Default",
+    });
+    expect(again).toEqual([
+      {
+        bookmark: {
+          folder: "import-chrome-Default",
+          id: "import-chrome-g9",
+          order: 2,
+          title: "New",
+          url: "https://new/",
+        },
+        type: "add",
+      },
+    ]);
   });
 
   it("makes no folder for a profile with no bookmarks", () => {
-    const empty = { bookmarks: [], folders: [] };
     expect(
       importBookmarkOps({
         browser,

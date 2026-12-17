@@ -95,7 +95,10 @@ async function readDesktopEntry(desktopId: string) {
   return null;
 }
 
-async function resolveDesktopId(desktopId: string) {
+/** The app a desktop entry names (`google-chrome.desktop`), with its icon, or null where none is installed. */
+export async function resolveDesktopId(
+  desktopId: string,
+): Promise<null | ResolvedApp> {
   if (!desktopId || desktopId.includes("/")) {
     return null;
   }

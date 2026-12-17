@@ -1,23 +1,17 @@
 import {
-  applyBookmarkOpsFromMain,
-  readBookmarks,
-} from "@/electron-main/bookmarks/serve-bookmarks";
-import {
   CHROMIUM_BROWSERS,
   dataFolder,
 } from "@/electron-main/browser-import/browsers";
 import { devOnly } from "@/electron-main/rpc/base";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
-import { dialog } from "electron";
 import fs from "node:fs/promises";
 import { z } from "zod";
 
 /**
- * A developer check of reading a browser's own folder, ahead of the setup
- * step that will: whether its folder on this system reads as it is, and
- * with `pick`, whether it reads after the person picks it in the Open
- * panel. With `apply`, the first profile's bookmarks are filed into All
- * Bookmarks.
+ * A developer check of reading a browser's own folder: whether its folder
+ * on this system reads as it is, and with `pick`, whether it reads after
+ * the person picks it in the Open panel. With `apply`, the first profile's
+ * bookmarks are filed as the start page's Import files them.
  */
 export const browserImportProbe = devOnly
   .input(
@@ -40,20 +34,23 @@ export const browserImportProbe = devOnly
           (error: unknown) => errorCode(error),
         )
       : "noFolderOnThisSystem";
+    // Loaded here, so the reader stays out of what main loads at startup.
+    const [
+      { countItems },
+      { readChromiumFolder },
+      { importProfile, pickBrowserFolder },
+    ] = await Promise.all([
+      import("@/electron-main/browser-import/bookmark-ops"),
+      import("@/electron-main/browser-import/chromium"),
+      import("@/electron-main/browser-import/import-profile"),
+    ]);
     let folder = expected;
     if (input.pick) {
-      const parent = getCallingWindow(context.webContentsId);
-      const options = {
-        buttonLabel: "Import",
-        defaultPath: expected,
-        message: `Choose ${browser.name}'s folder to import from it.`,
-        properties: ["openDirectory"],
-      } satisfies Electron.OpenDialogOptions;
-      const picked = await (parent
-        ? dialog.showOpenDialog(parent, options)
-        : dialog.showOpenDialog(options));
-      const chosen = picked.filePaths[0];
-      if (picked.canceled || !chosen) {
+      const chosen = await pickBrowserFolder(
+        browser,
+        getCallingWindow(context.webContentsId),
+      );
+      if (!chosen) {
         return { before, canceled: true, expected };
       }
       folder = chosen;
@@ -62,26 +59,12 @@ export const browserImportProbe = devOnly
       return { before, expected };
     }
     try {
-      // Loaded here, so the reader stays out of what main loads at startup.
-      const [{ countItems, importBookmarkOps }, { readChromiumFolder }] =
-        await Promise.all([
-          import("@/electron-main/browser-import/bookmark-ops"),
-          import("@/electron-main/browser-import/chromium"),
-        ]);
       const profiles = await readChromiumFolder(folder);
       const first = profiles[0];
-      let applied: number | undefined;
-      if (input.apply && first) {
-        const { bookmarks } = await readBookmarks();
-        const ops = importBookmarkOps({
-          browser,
-          existing: bookmarks,
-          imported: first.bookmarks,
-          profileDir: first.dir,
-        });
-        await applyBookmarkOpsFromMain(ops);
-        applied = ops.length;
-      }
+      const applied =
+        input.apply && first
+          ? await importProfile({ browser, profile: first, profiles: 1 })
+          : undefined;
       return {
         after: "readable",
         applied,

@@ -1,4 +1,5 @@
 import {
+  barItems,
   type BookmarkOp,
   type Bookmarks,
   orderAfter,
@@ -9,66 +10,108 @@ import {
 import { type ImportedBookmarks, type ImportedItem } from "./chromium";
 
 /**
- * The ops that file a profile's bookmarks into All Bookmarks, in one folder
- * named for the browser ("From Chrome"): the bar's items first, then folders
- * for its Other and Mobile bookmarks where it has any. Each id is drawn from
- * the browser's own, so importing the same profile again adds only what is
- * new since: an add whose id is taken is ignored.
+ * The ops that file a profile's bookmarks. While Instrument's bar is empty
+ * the profile's bar goes onto it as it was; the rest, and everything once
+ * the bar has something on it, goes in one folder in All Bookmarks named
+ * for the browser ("From Chrome", or "From Chrome (Work)" with the
+ * profile's name where the browser has several), with folders for its
+ * Other and Mobile bookmarks. Each id is drawn from the browser's own, so
+ * importing the same profile again adds only what is new since, wherever
+ * the first import put it: an item whose id is taken is left out, and a
+ * folder already there takes what is new in it.
  */
 export function importBookmarkOps({
   browser,
   existing,
   imported,
   profileDir,
+  profileName,
 }: {
   browser: { id: string; name: string };
   existing: Bookmarks;
   imported: ImportedBookmarks;
   profileDir: string;
+  /** Set where the browser has more than one profile, to name its folder. */
+  profileName?: string;
 }): BookmarkOp[] {
   const idOf = (sourceId: string) => `import-${browser.id}-${sourceId}`;
-  const top = idOf(profileDir);
-  const ops: BookmarkOp[] = [];
-  const addAll = (items: readonly ImportedItem[], folder: string) => {
-    items.forEach((item, order) => {
+  const taken = new Set([
+    ...existing.bookmarks.map((bookmark) => bookmark.id),
+    ...existing.folders.map((folder) => folder.id),
+  ]);
+  /** The ops for `items` filed at `place`, none for what is already there. */
+  const opsFor = (
+    items: readonly ImportedItem[],
+    place: { folder: string } | { root?: typeof OTHER_ROOT },
+  ): BookmarkOp[] =>
+    items.flatMap((item, order): BookmarkOp[] => {
       const id = idOf(item.id);
       if (item.kind === "bookmark") {
-        ops.push({
-          bookmark: { folder, id, order, title: item.title, url: item.url },
-          type: "add",
-        });
-      } else {
-        ops.push({
-          folder: { folder, id, order, title: item.title },
-          type: "addFolder",
-        });
-        addAll(item.children, id);
+        return taken.has(id)
+          ? []
+          : [
+              {
+                bookmark: {
+                  ...place,
+                  id,
+                  order,
+                  title: item.title,
+                  url: item.url,
+                },
+                type: "add",
+              },
+            ];
       }
+      const inner = opsFor(item.children, { folder: id });
+      if (taken.has(id)) {
+        return inner;
+      }
+      // A folder the browser has empty comes over; one whose every item is
+      // already here from an earlier import doesn't.
+      return inner.length > 0 || item.children.length === 0
+        ? [
+            {
+              folder: { ...place, id, order, title: item.title },
+              type: "addFolder",
+            },
+            ...inner,
+          ]
+        : [];
     });
-  };
-  const inRoot = [
-    ...imported.bar,
-    ...folderOf(`${profileDir}-other`, "Other Bookmarks", imported.other),
-    ...folderOf(`${profileDir}-mobile`, "Mobile Bookmarks", imported.mobile),
-  ];
-  if (inRoot.length === 0) {
-    return [];
+  const ontoBar = barItems(existing).length === 0;
+  const barOps = ontoBar ? opsFor(imported.bar, {}) : [];
+  const top = idOf(profileDir);
+  const inTop = opsFor(
+    [
+      ...(ontoBar ? [] : imported.bar),
+      ...folderOf(`${profileDir}-other`, "Other Bookmarks", imported.other),
+      ...folderOf(`${profileDir}-mobile`, "Mobile Bookmarks", imported.mobile),
+    ],
+    { folder: top },
+  );
+  if (inTop.length === 0 || taken.has(top)) {
+    return [...barOps, ...inTop];
   }
-  ops.push({
-    folder: {
-      id: top,
-      order: orderAfter(
-        rootItems(existing, OTHER_ROOT).map((item) =>
-          item.kind === "folder" ? item.folder : item.bookmark,
+  return [
+    ...barOps,
+    {
+      folder: {
+        id: top,
+        order: orderAfter(
+          rootItems(existing, OTHER_ROOT).map((item) =>
+            item.kind === "folder" ? item.folder : item.bookmark,
+          ),
         ),
-      ),
-      root: OTHER_ROOT,
-      title: `From ${browser.name}`,
+        root: OTHER_ROOT,
+        title:
+          profileName === undefined
+            ? `From ${browser.name}`
+            : `From ${browser.name} (${profileName})`,
+      },
+      type: "addFolder",
     },
-    type: "addFolder",
-  });
-  addAll(inRoot, top);
-  return ops;
+    ...inTop,
+  ];
 }
 
 function folderOf(
@@ -97,4 +140,10 @@ export function countItems(items: readonly ImportedItem[]): {
     },
     { bookmarks: 0, folders: 0 },
   );
+}
+
+/** How many bookmarks a profile has under all three roots. */
+export function bookmarkCount(bookmarks: ImportedBookmarks): number {
+  return countItems([...bookmarks.bar, ...bookmarks.other, ...bookmarks.mobile])
+    .bookmarks;
 }

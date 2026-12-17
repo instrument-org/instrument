@@ -46,25 +46,32 @@ interface ImportedExtension {
   skip?: ExtensionSkip;
 }
 
-export interface ChromiumProfile {
+/** A profile's name and bookmarks, without its extensions. */
+export interface ChromiumProfileBookmarks {
   bookmarks: ImportedBookmarks;
   /** Its folder's name in the data folder, `Default` or `Profile 2`. */
   dir: string;
-  extensions: ImportedExtension[];
+  /** The account signed in to it, where there is one. */
+  email?: string;
   /** The name the browser shows for it. */
   name: string;
+}
+
+export interface ChromiumProfile extends ChromiumProfileBookmarks {
+  extensions: ImportedExtension[];
 }
 
 /** Bigger than any real bookmarks or preferences file; a larger one is not read. */
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 
 /**
- * Every profile in a Chromium data folder, in the browser's own order.
- * Throws when the folder itself can't be read, as when macOS refuses it.
+ * Every profile in a Chromium data folder with its bookmarks, in the
+ * browser's own order. Throws when the folder itself can't be read, as when
+ * macOS refuses it.
  */
-export async function readChromiumFolder(
+export async function readChromiumProfiles(
   folder: string,
-): Promise<ChromiumProfile[]> {
+): Promise<ChromiumProfileBookmarks[]> {
   const entries = await fs.readdir(folder);
   const localState = asRecord(await readJson(path.join(folder, "Local State")));
   const profileState = asRecord(localState?.profile);
@@ -81,19 +88,35 @@ export async function readChromiumFolder(
         .toSorted(),
     ]),
   ].filter((dir) => entries.includes(dir));
-  const profiles = await Promise.all(
-    dirs.map(async (dir): Promise<ChromiumProfile> => {
-      const at = path.join(folder, dir);
-      const name = asRecord(infoCache[dir])?.name;
+  return Promise.all(
+    dirs.map(async (dir): Promise<ChromiumProfileBookmarks> => {
+      const info = asRecord(infoCache[dir]);
+      const name = info?.name;
+      const email = info?.user_name;
       return {
-        bookmarks: await readBookmarks(at),
+        bookmarks: await readBookmarks(path.join(folder, dir)),
         dir,
-        extensions: await readExtensions(at),
+        ...(typeof email === "string" && email ? { email } : {}),
         name: typeof name === "string" && name ? name : dir,
       };
     }),
   );
-  return profiles;
+}
+
+/**
+ * Every profile in a Chromium data folder with its bookmarks and
+ * extensions. Throws when the folder itself can't be read.
+ */
+export async function readChromiumFolder(
+  folder: string,
+): Promise<ChromiumProfile[]> {
+  const profiles = await readChromiumProfiles(folder);
+  return Promise.all(
+    profiles.map(async (profile) => ({
+      ...profile,
+      extensions: await readExtensions(path.join(folder, profile.dir)),
+    })),
+  );
 }
 
 /** A profile's bookmarks, the account's after the profile's own in each root. */

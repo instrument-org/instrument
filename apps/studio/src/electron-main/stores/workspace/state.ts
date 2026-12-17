@@ -26,6 +26,10 @@ export const WorkspaceStateSchema = z.object({
   // page the person closed, which is never offered there again. What was
   // found is this computer's (its apps, its browser), so the list stays here.
   readyToSetUpClosed: z.array(z.string()).catch([]),
+  // The profiles imported from each browser on this computer, by browser id
+  // and then profile folder (`Default`), for the start page's Import row,
+  // which goes once every profile with bookmarks is in.
+  browserImports: z.record(z.string(), z.array(z.string())).catch({}),
   // The connection this computer settled on for each model a chat names
   // through another computer's connection (`routeModel`), so it always goes
   // through the same one here. This computer's alone, which is why it is
@@ -140,6 +144,23 @@ export function noteReadyToSetUpClosed(service: string): void {
   const closed = readReadyToSetUpClosed();
   if (!closed.includes(service)) {
     getWorkspaceState().set("readyToSetUpClosed", [...closed, service]);
+  }
+}
+
+/** The profiles imported from each browser, by browser id. */
+export function readBrowserImports(): Record<string, string[]> {
+  return getWorkspaceState().get("browserImports");
+}
+
+/** Notes that a browser's profile was imported. */
+export function noteBrowserImport(browser: string, profileDir: string): void {
+  const imports = readBrowserImports();
+  const was = imports[browser] ?? [];
+  if (!was.includes(profileDir)) {
+    getWorkspaceState().set("browserImports", {
+      ...imports,
+      [browser]: [...was, profileDir],
+    });
   }
 }
 

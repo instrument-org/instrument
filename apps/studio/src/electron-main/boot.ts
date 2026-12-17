@@ -133,7 +133,14 @@ async function startApp() {
             }),
           );
         } else if (process.platform === "darwin" && app.isPackaged) {
-          safeStorage.isEncryptionAvailable();
+          const read = () => safeStorage.isEncryptionAvailable();
+          // The Mac may still ask, as to unlock the keychain or where the
+          // check couldn't tell, and holds the launch until it is answered.
+          if (keychain?.item === "readable") {
+            read();
+          } else {
+            await waitForAnswer(read);
+          }
         }
         noteStage("show-first-window");
         try {

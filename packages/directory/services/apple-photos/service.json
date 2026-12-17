@@ -20,7 +20,7 @@
       "format": "mac-app",
       "name": "Photos",
       "bundleId": "com.apple.Photos",
-      "limits": "It lists albums, finds photos and videos by search, date, album or favorite, and copies them into a folder. It can't change, delete or add to the library."
+      "limits": "It lists albums, finds photos and videos by search, date, album or favorite, copies them into a folder, imports files, makes albums, adds photos to them or takes them out, and marks favorites. It can't edit or delete a photo."
     }
   ],
   "macBundleIds": ["com.apple.Photos"],

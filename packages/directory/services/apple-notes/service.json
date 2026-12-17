@@ -20,7 +20,7 @@
       "format": "mac-app",
       "name": "Notes",
       "bundleId": "com.apple.Notes",
-      "limits": "It lists, searches, reads, creates, adds to, moves, and deletes notes. It can't open or change a locked one, or add to one that has attachments."
+      "limits": "It lists, searches, reads, creates, adds to, moves, and deletes notes. It can't open or change a locked one, or add to one that has attachments or a list."
     }
   ],
   "macBundleIds": ["com.apple.Notes"],

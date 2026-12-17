@@ -20,7 +20,7 @@
       "format": "mac-app",
       "name": "Contacts",
       "bundleId": "com.apple.AddressBook",
-      "limits": "It looks people up by name, company, email or phone; it can't add or change a contact."
+      "limits": "It looks people up by name, company, email or phone, adds, changes and deletes contacts, and puts them in groups. It can't change a card that has a note."
     }
   ],
   "macBundleIds": ["com.apple.AddressBook"],

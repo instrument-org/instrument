@@ -63,32 +63,18 @@ function answerOf(route: string): unknown {
   }
 }
 
-/** Any `rpcClient` path, answering with `answerOf` and recording mutations in `state.called`. */
-function rpcPath(path: string[]): unknown {
-  const options = () => ({
-    queryFn: () => answerOf(path.join(".")),
-    queryKey: path,
-  });
-  const end: Record<string, unknown> = {
-    experimental_liveOptions: options,
-    mutationOptions: () => ({
-      mutationFn: () => {
-        state.called.push(path.join("."));
-        return Promise.resolve(true);
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      mutate: (route) => {
+        state.called.push(route);
+        return true;
       },
-    }),
-    queryKey: () => path,
-    queryOptions: options,
-  };
-  return new Proxy(end, {
-    get: (target, key) =>
-      typeof key === "string" && key in target
-        ? target[key]
-        : rpcPath([...path, String(key)]),
-  });
-}
-
-vi.mock("@/client/rpc/client", () => ({ rpcClient: rpcPath([]) }));
+      query: answerOf,
+    },
+  ),
+}));
 
 vi.mock("../window/chat-list-query", () => ({
   chatListOptions: () =>

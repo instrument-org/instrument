@@ -30,14 +30,14 @@ const state = vi.hoisted(() => ({
   undo: vi.fn(() => Promise.resolve({ skipped: 0, undone: 1 })),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       chats: {
         undoChanges: { mutationOptions: () => ({ mutationFn: state.undo }) },
       },
     },
-  },
+  }),
 }));
 
 vi.mock("./window/chat-list-query", () => ({

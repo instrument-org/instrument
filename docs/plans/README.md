@@ -38,7 +38,6 @@ Each entry is the plan's title and the opening of its status.
 - [The agent can ask for the person's approximate location](approximate-location.md): The app side is built;
 - [Auto mode](auto-mode.md): Design only, nothing scheduled.
 - [Background shell processes](background-shell-processes.md): Active.
-- [Block a bad release](blocking-a-bad-release.md): Planned;
 - [Chrome extensions in the in-app browser, starting with 1Password](browser-extensions-and-1password.md): Phases 1, 3 and 4 are landed and extensions are on for everyone.
 - [Chat records as append-only logs, one per session per device](chat-records.md): Built and landed, but for the two parts named here.
 - [Chat stream turn-model refactor](chat-stream-turn-model-refactor.md): Proposed, not started.
@@ -202,6 +201,7 @@ Each entry is the plan's title and the opening of its status.
 
 ### Dropped
 
+- [Block a bad release](blocking-a-bad-release.md): Not built.
 - [Browser popups as agent-drivable tabs](browser-popups-as-agent-drivable-tabs.md): Not built.
 - [External browsers behind a feature flag](external-browser-behind-a-flag.md): Abandoned.
 - [Stars and changed-since-you-looked marks in Files](files-stars-and-changes.md): Abandoned, nothing built.

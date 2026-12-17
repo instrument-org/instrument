@@ -12,8 +12,8 @@ const mocks = vi.hoisted(() => ({
   toast: { loading: vi.fn(), success: vi.fn() },
 }));
 
-vi.mock(import("@/client/rpc/client"), () => ({
-  rpcClient: {
+vi.mock(import("@/client/rpc/client"), async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       storage: {
         live: {
@@ -26,7 +26,7 @@ vi.mock(import("@/client/rpc/client"), () => ({
         },
       },
     },
-  } as never,
+  }),
 }));
 vi.mock(import("@/client/lib/toast"), () => ({
   // `as`: only the calls the toast makes.

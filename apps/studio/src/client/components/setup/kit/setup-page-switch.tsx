@@ -10,9 +10,12 @@ import {
   type RefObject,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+
+import { cn } from "@/client/lib/utils";
 
 /** Which way setup last moved: on to a later page, or Back to an earlier one. */
 type Direction = "back" | "forward";
@@ -76,6 +79,9 @@ export function usePageMotion(): PageMotion | undefined {
 /** Longest a leaving page waits for its body's slide before it goes anyway. */
 const EXIT_MOST_MS = 400;
 
+/** How long a leaving page's body takes to go (`setup-page-out-*` in `globals.css`). */
+const EXIT_MS = 120;
+
 /**
  * Switches between setup's pages, sliding each page's body in and the one
  * before out while the footer and the window's band stay put. `page` names
@@ -84,6 +90,10 @@ const EXIT_MOST_MS = 400;
  * a step whose own pages switch in its state nests one inside its page.
  * Going between two of the pages `sharedHero` names, the picture over the
  * title stays one picture and moves into the new page's shape.
+ *
+ * The page arriving mounts a frame after the page before starts leaving, so
+ * the leaving slide is already running on the compositor while the new page
+ * renders, and the new page waits only for what is left of that slide.
  */
 export function SetupPageSwitch({
   children,
@@ -124,6 +134,35 @@ export function SetupPageSwitch({
       page,
     });
   }
+  // The page mounted, and when the page before it began to leave. A page
+  // arriving with the picture before mounts at once: its picture flies from
+  // where the picture before is drawn.
+  const [mounted, setMounted] = useState<{ leftAt?: number; page: string }>({
+    page,
+  });
+  const isMounted = mounted.page === page || shown.morph;
+  useLayoutEffect(() => {
+    if (mounted.page === page) {
+      return;
+    }
+    if (shown.morph) {
+      setMounted({ page });
+      return;
+    }
+    const leftAt = performance.now();
+    let timer = 0;
+    // A frame for the leaving slide to reach the screen, then the mount.
+    const frame = requestAnimationFrame(() => {
+      // oxlint-disable-next-line studio/no-loose-timers -- leaves the frame callback so the mount runs after that frame's paint, with the leaving slide on screen
+      timer = window.setTimeout(() => {
+        setMounted({ leftAt, page });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [mounted.page, page, shown.morph]);
   const direction =
     (!isPresent || !shown.moved) && parentDirection
       ? parentDirection
@@ -141,7 +180,7 @@ export function SetupPageSwitch({
           initial={parentArrived}
           propagate={parent !== null}
         >
-          {(parent === null || isPresent) && (
+          {(parent === null || isPresent) && isMounted && (
             <PageMotionContext.Provider
               key={page}
               value={{
@@ -150,7 +189,11 @@ export function SetupPageSwitch({
                 morph: shown.morph && page === shown.page,
               }}
             >
-              <PageFrame>{children}</PageFrame>
+              <PageFrame
+                leftAt={mounted.page === page ? mounted.leftAt : undefined}
+              >
+                {children}
+              </PageFrame>
             </PageMotionContext.Provider>
           )}
         </AnimatePresence>
@@ -162,11 +205,26 @@ export function SetupPageSwitch({
 /**
  * One page, filling the switch so the page leaving and the one coming lie
  * over each other in one layer, with nothing between them to reflow. The
- * leaving one's footer hides at once and it takes no clicks, so only its
- * body is seen going; it goes once its body's slide ends.
+ * leaving one takes no clicks, and it goes once its body's slide ends. A
+ * page that mounted after the page before began to leave (`leftAt`) waits
+ * only for what is left of that slide before its own begins.
  */
-function PageFrame({ children }: { children: ReactNode }) {
+function PageFrame({
+  children,
+  leftAt,
+}: {
+  children: ReactNode;
+  leftAt?: number;
+}) {
   const [isPresent, safeToRemove] = usePresence();
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (leftAt === undefined) {
+      return;
+    }
+    const wait = Math.max(0, EXIT_MS - (performance.now() - leftAt));
+    ref.current?.style.setProperty("--page-in-delay", `${String(wait)}ms`);
+  }, [leftAt]);
   useEffect(() => {
     if (isPresent) {
       return;
@@ -179,12 +237,12 @@ function PageFrame({ children }: { children: ReactNode }) {
   }, [isPresent, safeToRemove]);
   return (
     <div
-      className={
-        isPresent
-          ? "absolute inset-0 flex flex-col"
-          : "pointer-events-none absolute inset-0 flex flex-col [&_[data-setup-footer]]:invisible"
-      }
+      className={cn(
+        "absolute inset-0 flex flex-col",
+        !isPresent && "pointer-events-none",
+      )}
       inert={!isPresent}
+      ref={ref}
       onAnimationEnd={(event) => {
         if (!isPresent && event.animationName.startsWith("setup-page-out")) {
           safeToRemove();

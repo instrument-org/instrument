@@ -50,6 +50,9 @@ import { answerChannel, type ChannelAnswer } from "./capabilities/channel";
 import { unavailableReason } from "./capabilities/admit";
 import { commandRefusal } from "./capabilities/cli";
 import { printersList } from "./capabilities/printers";
+import { computersList } from "./capabilities/computers";
+import { COMPUTERS_COMMAND } from "../model-text/commands/computers-command";
+import { createComputersCommand } from "./shell-commands/computers";
 import { locationGet } from "./capabilities/location";
 import { type CapabilityScope } from "./capabilities/context";
 import { scriptSurfaceOpen } from "./capabilities/script-surface";
@@ -850,6 +853,9 @@ export function computerCommandsText(): string {
     getWorkspaceConfig().mayScheduleChats?.() === true
       ? SCHEDULED_CHATS_LINE
       : "",
+    unavailableReason(computersList, "chat") === undefined
+      ? COMPUTERS_COMMAND.computerLine
+      : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -1092,6 +1098,7 @@ export async function createLocalBashEnv({
         command: createWindowCommand(scope),
       },
       { ...PRINTERS_COMMAND, command: createPrintersCommand(scope) },
+      { ...COMPUTERS_COMMAND, command: createComputersCommand(scope) },
       { ...TASK_COMMAND, command: createTaskCommand(scope) },
     ]
       // A command with nothing this role may run (a task's `task`) is left

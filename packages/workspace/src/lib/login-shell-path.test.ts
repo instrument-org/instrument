@@ -14,6 +14,7 @@ import {
   shellPathReady,
   startLoginShellPath,
 } from "./login-shell-path";
+import { SHELL_PATH_PROBE_ENV } from "./shell-path-probe";
 
 const posix = process.platform !== "win32";
 
@@ -171,6 +172,26 @@ describe.runIf(posix)("startLoginShellPath", () => {
     expect(process.env.PATH).toBe("/app/bin:/shell/bin:/usr/bin:/bin");
     expect(readSavedPath(cacheFile)).toBe("/shell/bin:/usr/bin:/bin");
     expect(logs).toEqual([expect.stringMatching(/^Login shell PATH read/)]);
+  });
+
+  it("starts the shell without the app's bin folder and marked as the probe", async () => {
+    const cacheFile = path.join(dir, "login-shell-path.json");
+    await savePath(cacheFile, "/usr/bin");
+    process.env.PATH = "/app/bin:/usr/bin:/bin";
+    const marked = path.join(dir, "marked");
+    const shell = await fakeShell(
+      `echo "$${SHELL_PATH_PROBE_ENV}" > '${marked}'\nprintf '${M}'\necho "PATH=$PATH"\nprintf '${M}'`,
+    );
+    startLoginShellPath({
+      appBinDir: "/app/bin",
+      cacheFile,
+      log: () => {},
+      shell,
+      timeoutMs: 5000,
+    });
+    await shellPathReady();
+    expect(readSavedPath(cacheFile)).toBe("/usr/bin:/bin");
+    expect((await fs.readFile(marked, "utf8")).trim()).toBe("1");
   });
 
   it("falls back to the launch PATH and common folders, and keeps them when the read fails", async () => {

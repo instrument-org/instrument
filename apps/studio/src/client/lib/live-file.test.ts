@@ -2,7 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { createDiskQueue, createSaveQueue } from "./live-file";
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 // The log reaches the main process through the window, which a node test has none of.
 vi.mock("@/client/lib/logger", () => ({ logger: { error: vi.fn() } }));
 

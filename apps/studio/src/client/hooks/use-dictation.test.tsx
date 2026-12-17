@@ -35,9 +35,8 @@ const mocks = vi.hoisted(() => ({
   transcribe: vi.fn(),
 }));
 
-vi.mock(import("@/client/rpc/client"), () => ({
-  // `as`: a stand-in for the slice of the generated client the hook calls.
-  rpcClient: {
+vi.mock(import("@/client/rpc/client"), async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     auth: {
       live: {
         hasToken: {
@@ -86,7 +85,7 @@ vi.mock(import("@/client/rpc/client"), () => ({
         },
       },
     },
-  } as never,
+  }),
 }));
 vi.mock(import("@/client/lib/toast"), () => ({
   // `as`: only the calls the hook makes.

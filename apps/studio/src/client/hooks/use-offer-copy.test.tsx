@@ -21,7 +21,7 @@ vi.mock("@/client/rpc/client", async () => {
   const { OFFER_SNAPSHOT_OPTIONS: snapshotOptions } =
     await import("../lib/billing-offer-snapshot");
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       billing: {
         offer: {
           queryOptions: () => ({
@@ -35,7 +35,7 @@ vi.mock("@/client/rpc/client", async () => {
           }),
         },
       },
-    },
+    }),
   };
 });
 

@@ -14,6 +14,7 @@ A chat's folder holds JSON Lines files, one record per line, with `t` naming the
   - `answer`: a device's answer to the ask `ask` names, the device being the log's, in `given`: a permission's `allowed`, `always` or `declined`, a question's replies, a sign-in's Not now, the first fresh one in the logs winning, or `stopped`, a Stop that took the `askers` entries it names (each a `sessionId` and the `at` the ask gave it) off it
   - `tick`: the user ticked (`checked`) or unticked an item of a task list in a reply: the reply's text part in `part`, the item's words in `item`, and `written`, how the reply wrote it; the newest record of a `part` and `item` stands
   - `cardEdit`: the user edited a message card in a reply before sending it: the card in `card` (the reply's text part in `partId`, its place among that part's message fences in `fence`), and its words and recipients as edited in `words`, or no `words` when they put it back as written; the newest record of a card stands
+  - `taskAsk`: a task the chat asked another of the user's computers to run, whole in `task`: its session `id`, the computer's `device`, its `handle`, `title` and `brief`, and the chat's message it carries on from in `forkedAt`, written by the asking computer; that computer alone writes the task's own log, and `withdrawn` takes the ask back before it started; the newest record of a task's `id` stands
   - A message's `role`:
     - `assistant`: you
     - `session-context`: what the app told you at the start, the same in every chat and no part of the conversation

@@ -1,7 +1,4 @@
-import {
-  joinLeadingQuotes,
-  splitLeadingQuotes,
-} from "@/client/lib/leading-quotes";
+import { joinQuotes, quotesOf, splitQuotes } from "@/client/lib/message-quotes";
 import { type Draft, isOnItsWay } from "@/shared/drafts";
 import {
   type GuideKept,
@@ -86,19 +83,21 @@ function keptAt(progress: GuideProgress, { choice, step }: GuidePlace) {
 
 /** The words a request is written into the box as: the step's name quoted over the words. */
 export function requestText(quote: string, words: string): string {
-  return joinLeadingQuotes([quote], words.trim());
+  return joinQuotes([{ quote }, { words: words.trim() }]);
 }
 
-/** Whether a draft opens with a request's quote. */
+/** Whether a draft quotes a request's step. */
 function isUnder(draft: Draft, request: GuideRequest): boolean {
-  return splitLeadingQuotes(draft.words).quotes.includes(request.quote);
+  return quotesOf(draft.words).includes(request.quote);
 }
 
 /** Whether a draft the person has not sent still has a request in it. */
 function isWaitingIn(draft: Draft, request: GuideRequest): boolean {
-  const { quotes, words } = splitLeadingQuotes(draft.words);
+  const parts = splitQuotes(draft.words);
   return (
-    !isOnItsWay(draft) && quotes.includes(request.quote) && words.trim() !== ""
+    !isOnItsWay(draft) &&
+    parts.some((part) => "quote" in part && part.quote === request.quote) &&
+    parts.some((part) => "words" in part && part.words.trim() !== "")
   );
 }
 

@@ -19,7 +19,6 @@ import {
   stopLineText,
   usageWarning,
   usageWarningText,
-  withNoteDismissed,
 } from "./billing";
 
 type Status = RPCOutput["billing"]["status"];
@@ -862,15 +861,5 @@ describe("isNoteDismissed", () => {
     },
   ])("$name: $expected", ({ expected, ...input }) => {
     expect(isNoteDismissed({ ...input, now })).toBe(expected);
-  });
-
-  it("keeps a dismissal per reason and drops the ones whose week is out", () => {
-    expect(
-      withNoteDismissed(
-        { "images:plan-limit": now - 8 * day, "search:paused": now - day },
-        "images:sign-in",
-        now,
-      ),
-    ).toEqual({ "images:sign-in": now, "search:paused": now - day });
   });
 });

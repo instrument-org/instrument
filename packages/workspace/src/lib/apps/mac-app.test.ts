@@ -527,8 +527,22 @@ describe("connecting a Mac app from the directory", () => {
       ...getWorkspaceConfig(),
       macAppsServer: standIn.launch,
     });
-    expect(await setUpFromDirectory({ slug: "apple-mail" })).toEqual({
+    expect(await setUpFromDirectory({ slug: "apple-messages" })).toEqual({
       kind: "agent",
+    });
+  });
+
+  it("sets up Apple's own app as its iCloud page off the Mac", async () => {
+    vi.stubGlobal("process", { ...process, platform: "linux" });
+    expect(await setUpFromDirectory({ slug: "apple-mail" })).toEqual({
+      kind: "set-up",
+      slug: "apple-mail",
+    });
+    const app = (await loadApp("apple-mail"))._unsafeUnwrap();
+    expect(app.manifest).toMatchObject({
+      service: "apple-mail",
+      type: "web",
+      url: "https://www.icloud.com/mail",
     });
   });
 });

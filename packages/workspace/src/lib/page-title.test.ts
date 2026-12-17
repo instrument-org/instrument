@@ -33,4 +33,13 @@ describe("pageTitle", () => {
   ])("%j reads as %j", (html, title) => {
     expect(pageTitle(html)).toBe(title);
   });
+
+  // A scan that rescans the rest of the page from every tag left open takes
+  // minutes here and runs past the test's timeout; one that reads the page
+  // once takes milliseconds.
+  it("reads a large page full of tags left open", () => {
+    const page =
+      "<h1>Records</h1>" + "<svg><!-- <title>x<meta <p>x</p>".repeat(100_000);
+    expect(pageTitle(page)).toBe("Records");
+  });
 });

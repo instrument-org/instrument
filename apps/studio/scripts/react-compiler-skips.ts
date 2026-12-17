@@ -2,9 +2,10 @@
 // here, and the scopes it lets go of in the components named in PRUNED. The
 // whole client takes the compiler 20 seconds, so a turn's end asks about the
 // files it edited (scripts/turn-end.ts), a landing about the files it changes
-// (scripts/land-checks.sh), and the test about all.
+// (scripts/land-checks.sh), and CI about all (check:react-compiler).
 //
 //   node scripts/react-compiler-skips.ts [file under src/client, or a path to it]...
+//   node scripts/react-compiler-skips.ts --all
 //
 // Prints one line a difference and exits 1 when there is any.
 import fs from "node:fs";
@@ -16,15 +17,16 @@ import path from "node:path";
  * so only to a logger: a suppressed hooks rule, syntax it does not lower yet,
  * a ref read while rendering. A skipped component memoizes nothing, so every
  * list and callback it makes is new on every render and every row under it
- * renders again. react-compiler-coverage.test.ts runs the compiler over the
- * client and holds the skips to the ones named here, which only ever get fewer.
+ * renders again. CI runs the compiler over the client and holds the skips to
+ * the ones named here, which only ever get fewer.
  */
-export const SKIPPED: Record<string, string> = {
+const SKIPPED: Record<string, string> = {
   "components/activity/activity-page.tsx#ActivityList": "IncompatibleLibrary",
   "components/document-viewers/archive-viewer.tsx#ArchiveViewer":
     "IncompatibleLibrary",
   "components/document-viewers/data-grid.tsx#DataGrid": "IncompatibleLibrary",
   "components/model-picker.tsx#VirtualRows": "IncompatibleLibrary",
+  "components/setup/steps/model.tsx#useModelLines": "IncompatibleLibrary",
   "components/window/command-menu.tsx#ResultRows": "IncompatibleLibrary",
   "components/window/side-panel.tsx#useVirtualLines": "IncompatibleLibrary",
   "components/window/use-window-commands.ts#useWindowCommands": "Todo",
@@ -43,7 +45,7 @@ export const SKIPPED: Record<string, string> = {
  * count it has, which only ever gets lower. Only these: elsewhere such scopes
  * come and go with ordinary edits, perf fixes among them.
  */
-export const PRUNED: Record<string, number> = {
+const PRUNED: Record<string, number> = {
   "components/task/chat.tsx#ChatConversation": 8,
   "components/transcript/transcript.tsx#Transcript": 2,
   "components/window/window-shell.tsx#WindowShell": 1,
@@ -68,12 +70,12 @@ type BabelPath = {
 type Babel = {
   transformSync: (code: string, options: Record<string, unknown>) => unknown;
 };
-// `@babel/core` ships no types; this is the one function the test calls.
+// `@babel/core` ships no types; this is the one function called here.
 const babel = require("@babel/core") as Babel;
 const compiler = require.resolve("babel-plugin-react-compiler");
 
 /** Whether a path under src/client is one the compiler runs over. */
-export const isCompiled = (file: string) =>
+const isCompiled = (file: string) =>
   /\.tsx?$/.test(file) &&
   !/\.test\.tsx?$/.test(file) &&
   !file.endsWith(".gen.ts") &&
@@ -93,7 +95,7 @@ function nameOf(fn: BabelPath) {
  * What the compiler skips in a client file, named from src/client, and how
  * many scopes it lets go of in each function it compiles, by `file#function`.
  */
-export function compilerReport(file: string) {
+function compilerReport(file: string) {
   const code = fs.readFileSync(path.join(CLIENT, file), "utf8");
   const names = new Map<number, string>();
   const events: CompilerEvent[] = [];
@@ -158,7 +160,7 @@ export function compilerReport(file: string) {
  * The skips no one recorded and the recorded ones that compile, and the
  * components in PRUNED letting go of more scopes or fewer than recorded.
  */
-export function skipDifferences(files: string[]) {
+function skipDifferences(files: string[]) {
   const reports = files.map((file) => compilerReport(file));
   const skipped = new Map(reports.flatMap((report) => [...report.skipped]));
   const pruned = new Map(reports.flatMap((report) => [...report.pruned]));
@@ -189,15 +191,21 @@ export function skipDifferences(files: string[]) {
 }
 
 /** The keys in SKIPPED and PRUNED whose file is gone, which compile nothing to find. */
-export const staleKeys = () =>
+const staleKeys = () =>
   [...Object.keys(SKIPPED), ...Object.keys(PRUNED)].filter((key) => {
     const file = key.slice(0, key.indexOf("#"));
     return !isCompiled(file) || !fs.existsSync(path.join(CLIENT, file));
   });
 
 if (import.meta.main) {
-  const files = process.argv
-    .slice(2)
+  const asked = process.argv.slice(2);
+  const files = (
+    asked.includes("--all")
+      ? fs
+          .readdirSync(CLIENT, { encoding: "utf8", recursive: true })
+          .map((file) => file.split(path.sep).join("/"))
+      : asked
+  )
     .map((file) =>
       path.isAbsolute(file)
         ? path.relative(CLIENT, file).split(path.sep).join("/")

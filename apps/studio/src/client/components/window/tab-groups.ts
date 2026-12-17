@@ -17,6 +17,7 @@ import { atom, useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { appTabCommand, INBOX_HREF } from "./app-tab-ops";
+import { newTabHrefOn } from "./beside-chat";
 import { starterNoteAtom } from "./starter-note";
 import { tabGroupListCommand } from "./tab-group-list-ops";
 import {
@@ -45,7 +46,6 @@ import {
   isBlankNewTab,
   isNewChatTab,
   isProjectsTab,
-  newTabHrefIn,
   projectPageOf,
   projectsGroupIn,
   projectsGroupUpkeep,
@@ -1051,7 +1051,7 @@ export function useTabGroupActions() {
   /**
    * Lists Getting started's groups, one per draft, in its project's well,
    * top to bottom in the order given, each holding one new chat on its
-   * draft and named for it until that chat starts (`namedForDraft`). The groups this window lists showing a draft it replaces
+   * draft and named for it until the group shows a chat (`namedForDraft`). The groups this window lists showing a draft it replaces
    * close first. With `show` the window comes up on the first, which takes
    * the place of the group up when that is a lone new tab nobody wrote in
    * (a new person's window opens on one); otherwise the group up stays up.
@@ -1252,8 +1252,9 @@ export function useTabGroupActions() {
     const asked = askNew(emptyNewChatUp(store.get(windowTabsAtom), group)?.id, {
       opensTab: true,
     });
+    const state = store.get(windowTabsAtom);
     const tab = windowTabs.openScreen(
-      newTabHrefIn(store.get(windowTabsAtom).groups, group),
+      newTabHrefOn(state, group, groupLayoutOf(state, group).focused),
       { from: { reason: "newTab" }, group, select: true },
     );
     asked.made(tab);

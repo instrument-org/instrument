@@ -15,6 +15,8 @@ import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { currentOs } from "@/client/lib/utils";
 import { type RefObject, useEffect, useEffectEvent, useState } from "react";
 import { pictureHoldingKeyboard } from "@/client/lib/picture-keys";
+import { rpcClient } from "@/client/rpc/client";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { lookTargetOf, selectedRowIn } from "./computer-page-rows";
 import { useWindow } from "./context";
@@ -63,6 +65,7 @@ export function useFolderPreview({
   view: FileSystemView;
 }) {
   const { openPage } = useWindow();
+  const queryClient = useQueryClient();
   const isActiveTab = useIsActiveTab();
   const groupTab = useGroupTab();
   // Space on a selected file or folder, the way the Finder shows one over
@@ -266,6 +269,30 @@ export function useFolderPreview({
   useEffect(() => {
     followQuickLook();
   }, [quickLookKey, quickLookOpen, onQuickLookFollow]);
+  // The files either side of the one shown in the preview or Quick Look start
+  // downloading where a cloud service keeps them by name only, so an arrow to
+  // either shows it without waiting on the download (`cloud-download.ts` in
+  // main). The listing also loads the pictures beside it.
+  const downloadBeside = useEffectEvent(() => {
+    const isShown = quickLookOpen || previewPick.kind === "look";
+    if (!isShown || selectedItem?.kind !== "file") {
+      return;
+    }
+    for (const row of fileSystemRef.current?.rowsBeside(selectedItem.path) ??
+      []) {
+      const target = lookTargetOf(row);
+      if (target?.kind === "file") {
+        void queryClient.prefetchQuery(
+          rpcClient.files.downloadFromCloud.queryOptions({
+            input: { path: target.tab.hostPath },
+          }),
+        );
+      }
+    }
+  });
+  useEffect(() => {
+    downloadBeside();
+  }, [quickLookKey, quickLookOpen, previewPick.kind]);
   return {
     folderWidth,
     hasPreviewSpace,

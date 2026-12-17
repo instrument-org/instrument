@@ -28,7 +28,7 @@ vi.mock("@/client/lib/connect-toast", () => ({
   showConnectToast: mocks.toast,
 }));
 
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const status = (key: string) => ({
     live: {
       status: {
@@ -40,7 +40,7 @@ vi.mock("@/client/rpc/client", () => {
     },
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       accountCheck: {
         cancel: { call: vi.fn() },
         connect: { call: mocks.connect },
@@ -66,7 +66,7 @@ vi.mock("@/client/rpc/client", () => {
           },
         },
       },
-    },
+    }),
   };
 });
 

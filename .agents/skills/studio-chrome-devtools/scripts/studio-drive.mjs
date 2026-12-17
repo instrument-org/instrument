@@ -257,6 +257,7 @@ const FLAGS = new Set([
   "--selector",
   "--settle",
   "--skip-ai-setup",
+  "--slow",
   "--task",
   "--text",
   "--timeout",
@@ -2163,10 +2164,12 @@ async function cmdRun(file, rawArgs) {
   // whose own return value already says what happened: each step records the
   // value it returned, and a few RPC reads make that hundreds of kilobytes.
   const quiet = process.argv.includes("--quiet");
+  // --slow <rate> slows the window's renderer for the run (see connect).
   const app = await connect({
     allowReload: process.argv.includes("--allow-reload"),
     page: flag(process.argv, "--page"),
     port: flag(process.argv, "--port"),
+    slow: flag(process.argv, "--slow"),
     workspace: INSTANCE,
   });
   const { begin, end, words } = createWords(app, {

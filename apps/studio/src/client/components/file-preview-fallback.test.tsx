@@ -24,8 +24,8 @@ vi.mock("./theme-provider", () => ({
 vi.mock("./open-target-icon", () => ({
   OpenTargetIcon: () => null,
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       computer: {
         describe: {
@@ -51,7 +51,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const file = {

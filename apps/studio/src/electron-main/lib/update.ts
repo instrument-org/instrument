@@ -31,6 +31,7 @@ import {
   updaterCacheDirs,
 } from "./update-bridge";
 import { createVelopackPort } from "./update-velopack";
+import { startAgainWithShell } from "./restart-shell";
 import { removeInstalledDownload, updaterCacheRoot } from "./updater-cache";
 import { settleOpenWith, velopackRoot } from "./velopack";
 import {
@@ -116,6 +117,10 @@ export function createStudioAppUpdater({
   // to avoid. Every other package keeps the default, so quitting hands the
   // staged artifact to the installer electron-updater has for that format.
   autoUpdater.autoInstallOnAppQuit = !installedFromDeb();
+  // electron-updater brings the rpm and pacman packages back with
+  // `app.relaunch()`, whose run can never authenticate the next update;
+  // installStagedUpdate starts them again itself.
+  autoUpdater.autoRunAppAfterInstall = !installsThroughElectronUpdaterAsRoot();
   autoUpdater.forceDevUpdateConfig =
     process.env.FORCE_DEV_AUTO_UPDATE === "true";
 
@@ -178,6 +183,11 @@ export function createStudioAppUpdater({
       let handedToSquirrel: undefined | UpdateInfo;
       autoUpdater.on("download-progress", handlers.progress);
       autoUpdater.on("error", handlers.failed);
+      // An install that failed leaves the artifact for the next quit to
+      // install, by when it may not be the file that was checked.
+      autoUpdater.on("error", () => {
+        verifiedFile = undefined;
+      });
       autoUpdater.on("update-available", handlers.available);
       autoUpdater.on("update-cancelled", handlers.canceled);
       autoUpdater.on("update-downloaded", (event) => {
@@ -366,6 +376,32 @@ function installedFromDeb() {
     packageType: readPackageType(),
     platform: os.platform(),
   });
+}
+
+// The rpm and pacman packages: installed as root, by electron-updater from
+// this process.
+function installsThroughElectronUpdaterAsRoot() {
+  return (
+    installAsksForPassword({
+      packageType: readPackageType(),
+      platform: os.platform(),
+    }) && !installedFromDeb()
+  );
+}
+
+// Whether this process runs with no-new-privileges, which `app.relaunch()`
+// sets on the run it starts (electron/electron#41463) and everything that run
+// starts inherits. `pkexec` refuses to run under it, so a Linux package's
+// update cannot ask for the password until the app is opened again.
+function cannotGainPrivileges() {
+  try {
+    return /^NoNewPrivs:\s*1$/m.test(
+      fs.readFileSync("/proc/self/status", "utf8"),
+    );
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- a kernel file read only to word an error; nothing is written back
+  } catch {
+    return false;
+  }
 }
 
 // electron-updater logs the handoff above at debug level, which the production
@@ -576,13 +612,15 @@ function rejectedStagedArtifact(): string | undefined {
 /**
  * The install electron-updater runs from its own quit handler (every Linux
  * package but the Debian one) is checked here first, and turned off for this
- * quit when the artifact is not the published one.
+ * quit when the artifact is not the published one. With nothing staged it is
+ * turned off too: electron-updater still remembers an artifact an earlier
+ * install refused and removed, and its AppImage install deletes the running
+ * app's file before it looks for the new one.
  */
 function checkBeforeInstallOnQuit() {
   if (
     !autoUpdater.autoInstallOnAppQuit ||
-    !staged ||
-    staged.file === verifiedFile
+    (staged && staged.file === verifiedFile)
   ) {
     return;
   }
@@ -674,6 +712,32 @@ function installStagedUpdate({ automatic }: { automatic: boolean }) {
   // next launch says it landed the way an ordinary quit's update does.
   if (staged && !automatic) {
     recordInstallRequest(staged.info.version);
+  }
+  if (
+    installAsksForPassword({
+      packageType: readPackageType(),
+      platform: os.platform(),
+    }) &&
+    cannotGainPrivileges()
+  ) {
+    throw new Error(
+      `Quit ${APP_NAME} and open it again to install this update.`,
+    );
+  }
+  if (installsThroughElectronUpdaterAsRoot()) {
+    // Installs before it returns, then quits. A failed install reports
+    // through `error` and leaves the app running, with nothing to restart.
+    const install = { failed: false };
+    const onFailed = () => {
+      install.failed = true;
+    };
+    autoUpdater.once("error", onFailed);
+    autoUpdater.quitAndInstall();
+    autoUpdater.off("error", onFailed);
+    if (!install.failed) {
+      startAgainWithShell();
+    }
+    return;
   }
   if (!installedFromDeb()) {
     // Silent, and relaunched once done, on Windows; macOS ignores both.

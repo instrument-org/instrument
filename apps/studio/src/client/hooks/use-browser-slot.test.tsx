@@ -3,6 +3,7 @@ import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { setPaintHost, showOverSlot } from "@/client/lib/browser-pool";
+import { holdPointerFromPages } from "@/client/lib/page-pointer";
 
 import { useBrowserSlot } from "./use-browser-slot";
 
@@ -10,10 +11,10 @@ vi.mock("@/client/lib/browser-pool", () => ({
   setPaintHost: vi.fn(),
   showOverSlot: vi.fn(),
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     browser: { setEmulatedDevice: { call: vi.fn(() => Promise.resolve()) } },
-  },
+  }),
 }));
 
 const targetId = browserTargetOf(StoreId.newTabId());
@@ -176,19 +177,12 @@ it("lets presses through again once a held tab is let go", async () => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     () => new DOMRect(377, 0, 855, 752),
   );
-  // What a tab or gutter held by the pointer does to the window's pages.
-  const style = document.createElement("style");
-  style.textContent = "[data-tab-held] body { pointer-events: none; }";
-  document.head.append(style);
-  document.documentElement.toggleAttribute("data-tab-held", true);
+  const letGo = holdPointerFromPages("tab-held");
   render(<Slot />);
   const takesPointer = () => vi.mocked(showOverSlot).mock.lastCall?.[8];
   expect(takesPointer()).toBe(false);
-  document.documentElement.removeAttribute("data-tab-held");
-  await vi.waitFor(() => {
-    expect(takesPointer()).toBe(true);
-  });
-  style.remove();
+  letGo();
+  expect(takesPointer()).toBe(true);
 });
 
 it("keeps showing the page while its slot is placed again on every frame of a slide", () => {

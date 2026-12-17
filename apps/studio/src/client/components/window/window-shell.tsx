@@ -1,4 +1,5 @@
 import { DeveloperCause } from "@/client/components/developer-cause";
+import { useMoveDismissalsFromThisComputer } from "@/client/lib/dismissals-from-this-computer";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -20,6 +21,7 @@ import { useRefreshSkillsOnChange } from "@/client/hooks/use-refresh-skills-on-c
 import { useRefreshProjectsOnChange } from "@/client/hooks/use-refresh-projects-on-change";
 import { restoreUnsentFeedback } from "@/client/lib/problem-reports";
 import { installKeyboardHome } from "@/client/lib/keyboard-home";
+import { installKeysNowhere } from "@/client/lib/keys-nowhere";
 import { installTypeToCompose } from "@/client/lib/type-to-compose";
 import { installUndoKey } from "@/client/lib/undo-toast";
 import { type TabRouter } from "@/client/lib/tab-router";
@@ -50,6 +52,7 @@ import { BrowserTabs, type BrowserTabsHandle } from "./browser-tabs";
 import { type WindowContextValue as Screens } from "./context";
 import { tabNamed } from "./tab-model";
 import { closedTabsOf } from "./closed-entry";
+import { MenuBarActions } from "./menu-bar-actions";
 import { pickAskOf } from "./open-ask";
 import { sidebarPeekAtom, useHeldChordHints } from "./held-chord-hints";
 import { PlanSignInsWindow } from "./plan-sign-in";
@@ -151,6 +154,7 @@ export function WindowShell({
   );
   useDraftNameUpkeep();
   useStarterNoteUpkeep();
+  useMoveDismissalsFromThisComputer();
   useCloseStrandedHostedPages();
   // The window shows one group at a time, in one tab: tabs restored from
   // the strip a build before this one kept fold into the one up.
@@ -171,6 +175,7 @@ export function WindowShell({
   useEffect(() => installKeyboardHome(), []);
   useEffect(() => installTypeToCompose(), []);
   useEffect(() => installUndoKey(), []);
+  useEffect(() => installKeysNowhere(), []);
   useEffect(() => {
     // A turn later, so the Toaster has subscribed before its toast goes up.
     const timer = setTimeout(restoreUnsentFeedback, 0);
@@ -631,6 +636,12 @@ export function WindowShell({
                 }}
                 showTab={(tab) => {
                   ways.showTab?.(tab.id);
+                }}
+              />
+              <MenuBarActions
+                closeGroups={askToCloseGroups}
+                openPage={(url) => {
+                  openPage(url, pickAskOf("here"));
                 }}
               />
             </ShellContext>

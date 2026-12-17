@@ -12,6 +12,7 @@ In a 2.1 beta's `main.log` (`BrowserViewManager` scope):
 
 - `tab chord from page ... shown=false`: a tab chord reached a page no slot shows, so the keyboard was in a page off screen. The chord ran anyway; the hand-back missed a path.
 - `page keyboard taken ... shown=false` or `asleep=true`: a page off screen took the keyboard.
+- `Keyboard taken: a key went to a page no slot shows` followed by `keys for window passed on from a page off screen`: a person typed into a page off screen more than a second after it parked, and main sent the keys to the window and asked it to take the keyboard back (`keys-for-window.ts`). Each one is a case the pool's hand-backs missed.
 - `guest shown` and `guest parked` lines name each page by scheme, host and file extension (`page=file://.png`), so a target id in the lines above can be matched to what it showed.
 
 ## Where to look
@@ -25,7 +26,11 @@ In a 2.1 beta's `main.log` (`BrowserViewManager` scope):
 
 ## What comes out once the cause is found
 
-The pool's two hand-backs are a backstop, not the cause: the look again after `SLOT_MOVE_SETTLE_MS` in `releaseGuestFocus` (`page-keyboard.ts`), and the hand-back as a parked page goes to sleep in `reconcile` (`browser-pool.ts`). The suspected cause is the keyboard side still naming the page in the microtask after it parks, while its tab group leaves the screen. Once the path that leaves the keyboard in a page off screen is closed where it starts, remove both. The tab-switch chords run from a page's key handler stay: Chrome keeps those chords from pages too.
+The pool's two hand-backs are a backstop, not the cause: the look again after `SLOT_MOVE_SETTLE_MS` in `releaseGuestFocus` (`page-keyboard.ts`), and the hand-back as a parked page goes to sleep in `reconcile` (`browser-pool.ts`). The suspected cause is the keyboard side still naming the page in the microtask after it parks, while its tab group leaves the screen. The tab-switch chords run from a page's key handler stay: Chrome keeps those chords from pages too.
+
+Main now sends a person's keys that reach a page off screen to the window and asks the window to take the keyboard back (`keys-for-window.ts`), so the two hand-backs can come out without the cause being found. Take them out one at a time, each checked on the macOS test VM with real keys and the window slowed (`studio-chrome-devtools`, "Ordering bugs") and with `tabs:drive --slow 10`, and after each, watch the beta logs: `keys for window passed on from a page off screen` lines should stay as rare as before.
+
+The `window.webContents.focus()` calls ahead of `commandWindow` in the chords of `menus/app-window.ts` (Search, Command Menu, Search Chats, the shortcut guide, Bookmarks, Bookmark All Tabs) and in `runGuestCommandMenuChord` were shown on the test VM not to take the keyboard from a page that has it: keys typed after the chord still reached the page. Before removing them, check whether any of them does something when no page has the keyboard (the window not frontmost, say).
 
 ## Result
 

@@ -4,6 +4,7 @@ import {
 } from "@/electron-main/browser-view/guide-window";
 import { noteChatOnScreen } from "@/electron-main/lib/agent-completion-notifications";
 import { noteDrawn as noteLoadDrawn } from "@/electron-main/lib/load-note";
+import { noteSlowFrames as logSlowFrames } from "@/electron-main/lib/slow-frames";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
@@ -48,12 +49,22 @@ import {
   setKeptState,
 } from "@/electron-main/stores/workspace/kept-state";
 import { RECENT_CHATS_KEY } from "@/shared/kept-state";
+import { SlowFramesSchema } from "@/shared/slow-frames";
 import {
   ChatIdSchema,
   distinct,
   liveRead,
 } from "@instrument-org/workspace/electron";
-import { noteCommandsAnswered as noteAnswered } from "@/electron-main/menus/surface-answers";
+import {
+  menuBarRowsOf,
+  noteDrawsMenuBar,
+  pressMenuBarRow,
+} from "@/electron-main/menus/menu-bar";
+import {
+  noteCommandsAnswered as noteAnswered,
+  noteMenuActions as noteOffered,
+} from "@/electron-main/menus/surface-answers";
+import { MENU_ACTION_IDS } from "@/shared/menu-actions";
 import { SURFACE_COMMANDS } from "@/shared/surface-commands";
 import { BrowserWindow, Menu, webContents } from "electron";
 import { z } from "zod";
@@ -309,6 +320,11 @@ const noteDrawn = base
     noteLoadDrawn(context.webContentsId, input);
   });
 
+/** The calling window's slow frames over one stretch, for the log. */
+const noteSlowFrames = base.input(SlowFramesSchema).handler(({ input }) => {
+  logSlowFrames(input);
+});
+
 /** This window's answer to a `listChat` command: the chat is in a tab group. */
 const phoneChatListed = base
   .input(z.object({ chat: ChatIdSchema }))
@@ -331,6 +347,20 @@ const noteCommandsAnswered = base
   .input(z.object({ answered: z.array(z.enum(SURFACE_COMMANDS)) }))
   .handler(({ context, input }) => {
     noteAnswered(context.webContentsId, input.answered);
+  });
+
+/** Which of the menu's actions (`MENU_ACTIONS`) the calling window offers now and their names, and what it closed lately. */
+const noteMenuActions = base
+  .input(
+    z.object({
+      closed: z.array(z.object({ id: z.string(), label: z.string() })),
+      offered: z.array(
+        z.object({ id: z.enum(MENU_ACTION_IDS), label: z.string() }),
+      ),
+    }),
+  )
+  .handler(({ context, input }) => {
+    noteOffered(context.webContentsId, input);
   });
 
 /** Whether this window is the one to clear what the launch left over. */
@@ -408,17 +438,31 @@ const bringForward = base.handler(({ context }) => {
   window.focus();
 });
 
-/** The window's menu, drawn by the system at a point of the window, where no bar of the system's shows it. */
-const showAppMenu = base.input(PointSchema).handler(({ context, input }) => {
-  const window = getCallingWindow(context.webContentsId);
-  if (window) {
-    Menu.getApplicationMenu()?.popup({
-      window,
-      x: Math.round(input.x),
-      y: Math.round(input.y),
+/**
+ * The window's menu as rows, for the menu bar the window draws for itself
+ * where the system shows none, again each time main builds the menu. While
+ * it is read, F10 and Alt open that bar.
+ */
+const menuBar = base.handler(async function* ({ context, signal }) {
+  const stop = noteDrawsMenuBar(context.webContentsId);
+  try {
+    yield* liveRead({
+      changes: [publisher.subscribe("menu.updated", { signal })],
+      read: () => menuBarRowsOf(Menu.getApplicationMenu()),
     });
+  } finally {
+    stop();
   }
 });
+
+/** Runs the row of the window's menu with this id, pressed in the bar the window draws; false where the menu has no such row enabled. */
+const pressMenuBar = base
+  .input(z.object({ id: z.number() }))
+  .output(z.boolean())
+  .handler(({ context, input }) => {
+    const window = getCallingWindow(context.webContentsId);
+    return window ? pressMenuBarRow(input.id, window) : false;
+  });
 
 /** Where a tab group's tab held over this window lands here, from the window: none where it lands nowhere. */
 const placeGroupTabCarry = base
@@ -470,11 +514,13 @@ export const window = {
   closedElsewhere,
   endTabCarry,
   events,
-  live: { others, tabGroupsElsewhere },
+  live: { menuBar, others, tabGroupsElsewhere },
   mergeAll,
   moveTab,
   noteCommandsAnswered,
   noteDrawn,
+  noteMenuActions,
+  noteSlowFrames,
   noteTabCarry,
   openLink,
   placeGroupTabCarry,
@@ -483,7 +529,7 @@ export const window = {
   reopenClosed,
   tabGroupsOnOtherComputers,
   tabGroupsByWindow,
-  showAppMenu,
+  pressMenuBar,
   showInOtherWindow,
   startTabCarry,
   phoneChatListed,

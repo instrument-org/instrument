@@ -138,44 +138,65 @@ function contentNodes(pmDoc: PMNode): PMNode[] {
 }
 
 /**
- * Structural identity of a node, ignoring heading ids (Milkdown fills those
- * in after parsing; they are not in the Markdown). Nodes are immutable, so the
- * key is cached per node object.
+ * Structural identity of a node, ignoring the attrs {@link comparableAttrs}
+ * leaves out. Nodes are immutable, so the key is cached per node object.
  */
 const keyCache = new WeakMap<PMNode, string>();
 function keyOf(node: PMNode): string {
   let k = keyCache.get(node);
   if (k === undefined) {
     // `toJSON` is typed loosely by ProseMirror; its shape is NodeJson.
-    k = JSON.stringify(stripHeadingIds(node.toJSON() as NodeJson));
+    k = JSON.stringify(comparableJson(node.toJSON() as NodeJson));
     keyCache.set(node, k);
   }
   return k;
 }
 
-/** A node's JSON with heading ids blanked, in place. */
-function stripHeadingIds(json: NodeJson): NodeJson {
-  if (json.type === "heading" && json.attrs) {
-    json.attrs = { ...json.attrs, id: "" };
+/**
+ * A node's attrs without what structural comparison ignores: heading ids
+ * (Milkdown fills those in after parsing; they are not in the Markdown) and a
+ * list's bullet marker or number delimiter (a save writes the disk list's own,
+ * and a list made in the editor has none until it is read back).
+ */
+function comparableAttrs(
+  type: string,
+  attrs: Record<string, unknown>,
+): Record<string, unknown> {
+  if (type === "heading" && attrs.id) {
+    return { ...attrs, id: "" };
+  }
+  if (type === "bullet_list" && attrs.marker != null) {
+    return { ...attrs, marker: null };
+  }
+  if (type === "ordered_list" && attrs.delimiter != null) {
+    return { ...attrs, delimiter: null };
+  }
+  return attrs;
+}
+
+/** A node's JSON with {@link comparableAttrs}, in place. */
+function comparableJson(json: NodeJson): NodeJson {
+  if (json.attrs) {
+    json.attrs = comparableAttrs(json.type, json.attrs);
   }
   for (const child of json.content ?? []) {
-    stripHeadingIds(child);
+    comparableJson(child);
   }
   return json;
 }
 
-/** A copy with heading ids blanked, so position diffs ignore them. */
-function stripIds(node: PMNode): PMNode {
+/** A copy with {@link comparableAttrs}, so position diffs ignore the rest. */
+function comparable(node: PMNode): PMNode {
   if (node.isText || node.isLeaf) {
     return node;
   }
   const kids: PMNode[] = [];
-  for (const { node: c } of childrenOf(node)) kids.push(stripIds(c));
-  const attrs =
-    node.type.name === "heading" && node.attrs.id
-      ? { ...node.attrs, id: "" }
-      : node.attrs;
-  return node.type.create(attrs, kids, node.marks);
+  for (const { node: c } of childrenOf(node)) kids.push(comparable(c));
+  return node.type.create(
+    comparableAttrs(node.type.name, node.attrs),
+    kids,
+    node.marks,
+  );
 }
 
 const sameKeys = (a: readonly PMNode[], b: readonly PMNode[]) =>
@@ -1177,8 +1198,10 @@ export function createDocSync({ parse, serialize, view }: DocSyncDeps) {
       const nodes = T.slice(op.nodes[0], op.nodes[1]);
       // Narrow to the characters that changed so the caret and the person's
       // untouched structure are left alone.
-      const oldFrag = Fragment.fromArray(O.slice(op.from, op.to).map(stripIds));
-      const newFrag = Fragment.fromArray(nodes.map(stripIds));
+      const oldFrag = Fragment.fromArray(
+        O.slice(op.from, op.to).map(comparable),
+      );
+      const newFrag = Fragment.fromArray(nodes.map(comparable));
       const start = oldFrag.findDiffStart(newFrag);
       if (start == null) {
         continue;

@@ -1,6 +1,7 @@
 import { type SettingsTab } from "@/client/atoms/settings-modal";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import {
+  featureTab,
   matchSettings,
   SETTINGS_INDEX,
   type SettingsEntry,
@@ -125,10 +126,10 @@ function useSettingsEntries({
         config.type,
     })),
     ...Object.entries(FEATURE_METADATA).map(([name, feature]) => ({
-      detail: feature.description,
+      detail: (feature.labs ?? feature).description,
       id: `feature:${name}`,
-      tab: "Developer" as const,
-      title: feature.title,
+      tab: featureTab(name),
+      title: (feature.labs ?? feature).title,
     })),
   ];
   return entries.filter((entry) => tabs.includes(entry.tab));

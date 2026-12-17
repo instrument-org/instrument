@@ -24,6 +24,7 @@ import {
   pageIconFor,
   siteIconFor,
   siteMarkFor,
+  siteServedIconFor,
 } from "./site-icons";
 import {
   RENDERER_DOCUMENT_POLICY,
@@ -296,6 +297,10 @@ async function handlePageIconRequest({
   }
   return new Response(new Uint8Array(icon.bytes), {
     headers: {
+      // The renderer compares an icon's pixels with another copy of it
+      // (`sharper-icon.ts`), which a canvas allows only from an image
+      // loaded with CORS.
+      "Access-Control-Allow-Origin": "*",
       "Cache-Control": "no-cache",
       // An icon is a site's own file, and draws itself and nothing else.
       "Content-Security-Policy":
@@ -323,10 +328,13 @@ async function handleSiteIconRequest({
   const host = decodeURIComponent(url.pathname.slice(1)).toLowerCase();
   const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
   try {
+    const variant = url.searchParams.get("variant");
     const icon =
-      url.searchParams.get("variant") === "mark"
+      variant === "mark"
         ? await siteMarkFor(host, theme, siteIconDeps())
-        : await siteIconFor(host, theme, siteIconDeps());
+        : variant === "served"
+          ? await siteServedIconFor(host, theme, siteIconDeps())
+          : await siteIconFor(host, theme, siteIconDeps());
     if (!icon) {
       return new Response(null, { status: 404 });
     }
@@ -334,6 +342,8 @@ async function handleSiteIconRequest({
       // The disk copy is the cache; the page's own memory of an image covers a
       // row drawn twice, and a new launch reads the disk again.
       headers: {
+        // As the page icon's: the renderer compares its pixels.
+        "Access-Control-Allow-Origin": "*",
         "Cache-Control": "no-cache",
         // An icon is a site's own file, and draws itself and nothing else.
         "Content-Security-Policy":

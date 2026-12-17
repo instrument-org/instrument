@@ -341,6 +341,138 @@ const noRawWebview = defineRule({
   },
 });
 
+/** The root's attributes that let the pointer pass through every page, which `page-pointer.ts` owns. */
+const POINTER_HOLD_ATTRIBUTES = new Set(["data-pressing", "data-tab-held"]);
+const ATTRIBUTE_WRITES = new Set([
+  "removeAttribute",
+  "setAttribute",
+  "toggleAttribute",
+]);
+
+const noPointerHoldAttribute = defineRule({
+  create(context) {
+    return {
+      CallExpression(node) {
+        const { arguments: args, callee } = node;
+        const first = args[0];
+        if (
+          callee.type === "MemberExpression" &&
+          callee.property.type === "Identifier" &&
+          ATTRIBUTE_WRITES.has(callee.property.name) &&
+          first?.type === "Literal" &&
+          typeof first.value === "string" &&
+          POINTER_HOLD_ATTRIBUTES.has(first.value)
+        ) {
+          context.report({ messageId: "pointerHoldAttribute", node });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      pointerHoldAttribute:
+        "Pages let the pointer pass through holdPointerFromPages (client/lib/page-pointer.ts), which also tells the pages drawn on the body. Written here, a page shown over its slot keeps the state it last read.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+/** Whether an expression names a `<webview>`, by the name it is held under. */
+const namesWebview = (node: ESTree.Expression | ESTree.Super): boolean =>
+  (node.type === "Identifier" && /webview/i.test(node.name)) ||
+  (node.type === "MemberExpression" &&
+    node.property.type === "Identifier" &&
+    /webview/i.test(node.property.name));
+
+/** Whether an expression is `<webview>.style`. */
+const isWebviewStyle = (node: ESTree.Node): boolean =>
+  node.type === "MemberExpression" &&
+  node.property.type === "Identifier" &&
+  node.property.name === "style" &&
+  namesWebview(node.object);
+
+/** A value that leaves presses to the stylesheet (`""`) or turns them off. */
+const leavesPressesOff = (node: ESTree.Node | null | undefined): boolean =>
+  node?.type === "Literal" && (node.value === "" || node.value === "none");
+
+const noWebviewPointerEvents = defineRule({
+  create(context) {
+    const report = (node: ESTree.Node) => {
+      context.report({ messageId: "webviewPointerEvents", node });
+    };
+    return {
+      AssignmentExpression(node) {
+        const { left, right } = node;
+        if (
+          left.type === "MemberExpression" &&
+          left.property.type === "Identifier" &&
+          left.property.name === "pointerEvents" &&
+          isWebviewStyle(left.object) &&
+          !leavesPressesOff(right)
+        ) {
+          report(node);
+        }
+      },
+      CallExpression(node) {
+        const { arguments: args, callee } = node;
+        if (callee.type !== "MemberExpression") {
+          return;
+        }
+        const [first, second] = args;
+        // `Object.assign(webview.style, { pointerEvents })`
+        if (
+          callee.object.type === "Identifier" &&
+          callee.object.name === "Object" &&
+          callee.property.type === "Identifier" &&
+          callee.property.name === "assign" &&
+          first !== undefined &&
+          isWebviewStyle(first)
+        ) {
+          for (const arg of args.slice(1)) {
+            // `{ … } satisfies Partial<CSSStyleDeclaration>`
+            const source =
+              arg.type === "TSSatisfiesExpression" ? arg.expression : arg;
+            if (source.type !== "ObjectExpression") {
+              continue;
+            }
+            for (const property of source.properties) {
+              if (
+                property.type === "Property" &&
+                property.key.type === "Identifier" &&
+                property.key.name === "pointerEvents" &&
+                !leavesPressesOff(property.value)
+              ) {
+                report(property);
+              }
+            }
+          }
+          return;
+        }
+        // `webview.style.setProperty("pointer-events", …)`
+        if (
+          callee.property.type === "Identifier" &&
+          callee.property.name === "setProperty" &&
+          isWebviewStyle(callee.object) &&
+          first?.type === "Literal" &&
+          first.value === "pointer-events" &&
+          !leavesPressesOff(second)
+        ) {
+          report(node);
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      webviewPointerEvents:
+        'An inline pointer-events on a <webview> overrides the stylesheet that turns presses off while a tab is held or a press may become a drag, and the inherited none a modal layer sets on the body. Leave it to the stylesheet (""), turn presses off ("none"), or show a guest through the pool (showOverSlot), which follows its slot.',
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 const transitionColors = /(?:^|\s)transition-colors(?:\s|$)/;
 
 const noTransitionColors = defineRule({
@@ -1327,6 +1459,74 @@ const noSyncWrite = defineRule({
 });
 
 /**
+ * Whether an `rmSync` call's options may delete a folder's contents:
+ * `recursive` set to anything but `false`, or options not written out
+ * where the call is (a variable, a spread, a computed key).
+ */
+const removesRecursively = (args: ESTree.CallExpression["arguments"]) => {
+  const options = args[1];
+  if (options === undefined) {
+    return false;
+  }
+  if (options.type !== "ObjectExpression") {
+    return true;
+  }
+  let recursive = false;
+  for (const property of options.properties) {
+    if (property.type === "SpreadElement" || property.computed) {
+      recursive = true;
+      continue;
+    }
+    const key =
+      property.key.type === "Identifier"
+        ? property.key.name
+        : property.key.type === "Literal"
+          ? property.key.value
+          : undefined;
+    if (key === "recursive") {
+      recursive = !(
+        property.value.type === "Literal" && property.value.value === false
+      );
+    }
+  }
+  return recursive;
+};
+
+/**
+ * Node 24's native `fs.cpSync` and recursive `fs.rmSync` walk folders with
+ * std::filesystem, which takes a Windows junction for a folder. The copy
+ * walks into one and ends the process at a dangling junction or a folder it
+ * can't read; the delete empties a live junction's target and at a dangling
+ * one deletes nothing. `lib/move-entry.ts` (packages/workspace) walks the
+ * tree itself, and is the one place these calls are made.
+ */
+const noJunctionFollowingFs = defineRule({
+  create(context) {
+    const names = fsCallNames();
+    return {
+      CallExpression(node) {
+        const name = names.nameOf(node);
+        if (name === "cpSync") {
+          context.report({ messageId: "copy", node });
+        } else if (name === "rmSync" && removesRecursively(node.arguments)) {
+          context.report({ messageId: "remove", node });
+        }
+      },
+      ImportDeclaration: names.ImportDeclaration,
+    };
+  },
+  meta: {
+    messages: {
+      copy: "fs.cpSync's native copy takes a Windows junction for a folder and walks into it, and at a dangling junction or a folder it can't read it ends the whole process with no error to catch. Copy with copyEntrySync from @instrument-org/workspace/launch (./move-entry in packages/workspace), which copies a link as a link and throws an Error. Where that can't be imported, take `// oxlint-disable-next-line studio/no-junction-following-fs -- <why>`.",
+      remove:
+        "A recursive fs.rmSync takes a Windows junction for a folder: it deletes everything a live one points to, and at a dangling one deletes nothing and reports success. Delete with removeEntrySync from @instrument-org/workspace/launch (./move-entry in packages/workspace), which unlinks every link under the folder first. Options not written out at the call count as recursive. Where that can't be imported, take `// oxlint-disable-next-line studio/no-junction-following-fs -- <why>`.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+/**
  * Calls that read a file's contents: `node:fs`'s and the repo's wrappers
  * (`readText`, `readJsonRecord`).
  */
@@ -2195,6 +2395,160 @@ const noChmodDenialOnWindows = defineRule({
   },
 });
 
+/** A value with its casts and parentheses taken off. */
+const bare = (node: ESTree.Node | null | undefined): ESTree.Node | undefined =>
+  node?.type === "TSAsExpression" ||
+  node?.type === "TSSatisfiesExpression" ||
+  node?.type === "ParenthesizedExpression"
+    ? bare(node.expression)
+    : (node ?? undefined);
+
+/** What a function answers: its expression, or what each `return` of its own gives. */
+const answersOf = (fn: FunctionNode): (ESTree.Node | undefined)[] =>
+  fn.body?.type === "BlockStatement"
+    ? fn.body.body.flatMap((statement) =>
+        statement.type === "ReturnStatement" ? [bare(statement.argument)] : [],
+      )
+    : [bare(fn.body)];
+
+/**
+ * A mock of the RPC client made by hand: written out route by route, which
+ * fails the day what it stands under reads one more route, or built by a
+ * function of the test's own, which answers as oRPC does only as far as
+ * whoever wrote it knew.
+ */
+const noHandmadeRpcMock = defineRule({
+  create(context) {
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (
+          callee.type !== "MemberExpression" ||
+          callee.object.type !== "Identifier" ||
+          callee.object.name !== "vi" ||
+          callee.property.type !== "Identifier" ||
+          !["doMock", "mock"].includes(callee.property.name)
+        ) {
+          return;
+        }
+        const [first, factory] = node.arguments;
+        const source =
+          first?.type === "ImportExpression" ? first.source : first;
+        if (
+          source?.type !== "Literal" ||
+          typeof source.value !== "string" ||
+          !/(?:^|\/)rpc\/client$/.test(source.value) ||
+          !isFunction(factory)
+        ) {
+          return;
+        }
+        // One laid over the real client takes it from `importOriginal`.
+        const isOverReal = factory.params.length > 0;
+        const isByHand = (value: ESTree.Node | undefined) =>
+          value?.type === "Identifier" ||
+          value?.type === "ObjectExpression" ||
+          (!isOverReal &&
+            value?.type === "CallExpression" &&
+            value.callee.type === "Identifier" &&
+            value.callee.name !== "fakeRpcClient");
+        for (const answer of answersOf(factory)) {
+          if (answer?.type !== "ObjectExpression") {
+            continue;
+          }
+          for (const property of answer.properties) {
+            if (
+              property.type === "Property" &&
+              property.key.type === "Identifier" &&
+              property.key.name === "rpcClient" &&
+              isByHand(bare(property.value))
+            ) {
+              context.report({ messageId: "byHand", node: property });
+            }
+          }
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      byHand:
+        'A client made by hand lacks the routes it does not name and treats query options unlike oRPC, so the test fails when the code under it reads one more. Use `async () => ({ rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({ ...routes }) })`: every route not named waits for an answer, and the second argument answers routes by path.',
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+/** The innermost function a node is in. */
+const functionAround = (node: ESTree.Node): FunctionNode | undefined => {
+  let at: ESTree.Node | null | undefined = node.parent;
+  while (at && !isFunction(at)) {
+    at = at.parent;
+  }
+  return at ?? undefined;
+};
+
+/**
+ * A wait on the clock in a test: a promise settled by a timer, or the timer
+ * `node:timers/promises` gives. No delay at all only lets queued work run.
+ */
+const noRealWait = defineRule({
+  create(context) {
+    const sites = ratchet(context, "no-real-wait");
+    const sleeps = new Set<string>();
+    const isDelay = (delay: ESTree.Node | undefined) =>
+      delay !== undefined && !(delay.type === "Literal" && delay.value === 0);
+    return {
+      CallExpression(node) {
+        if (node.callee.type !== "Identifier") {
+          return;
+        }
+        if (sleeps.has(node.callee.name)) {
+          if (isDelay(node.arguments[0])) {
+            sites.add("wait", node);
+          }
+          return;
+        }
+        if (node.callee.name !== "setTimeout" || !isDelay(node.arguments[1])) {
+          return;
+        }
+        const around = functionAround(node)?.parent;
+        if (
+          around?.type === "NewExpression" &&
+          around.callee.type === "Identifier" &&
+          around.callee.name === "Promise"
+        ) {
+          sites.add("wait", node);
+        }
+      },
+      ImportDeclaration(node) {
+        if (node.source.value !== "node:timers/promises") {
+          return;
+        }
+        for (const specifier of node.specifiers) {
+          if (
+            specifier.type === "ImportSpecifier" &&
+            specifier.imported.type === "Identifier" &&
+            specifier.imported.name === "setTimeout"
+          ) {
+            sleeps.add(specifier.local.name);
+          }
+        }
+      },
+      "Program:exit": sites.report,
+    };
+  },
+  meta: {
+    messages: {
+      fewer:
+        "This file has {{count}} real waits where {{allowed}} are recorded. Lower its count under studio/no-real-wait in this package's .oxlintrc.json, or drop the entry at none.",
+      wait: "This waits on the clock, which is too short on a busy machine and too long on every other ({{count}} real waits here, {{allowed}} recorded). Wait for the thing itself with vi.waitFor or expect.poll, pass the product's delay in, or use fake timers. To show that nothing happens, wait for something that happens after it would have. A wait with none of those takes `// oxlint-disable-next-line studio/no-real-wait -- <why>`.",
+    },
+    schema: RATCHET_SCHEMA,
+    type: "problem",
+  },
+});
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
@@ -2206,10 +2560,14 @@ export default definePlugin({
     "no-doubled-edge": noDoubledEdge,
     "no-either-command-key": noEitherCommandKey,
     "no-import-meta-url-pathname": noImportMetaUrlPathname,
+    "no-junction-following-fs": noJunctionFollowingFs,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,
+    "no-handmade-rpc-mock": noHandmadeRpcMock,
+    "no-pointer-hold-attribute": noPointerHoldAttribute,
     "no-raw-anchor": noRawAnchor,
     "no-read-error-as-missing": noReadErrorAsMissing,
+    "no-real-wait": noRealWait,
     "no-raw-webview": noRawWebview,
     "no-router-link": noRouterLink,
     "no-shared-shadow-on-float": noSharedShadowOnFloat,
@@ -2220,6 +2578,7 @@ export default definePlugin({
     "no-sync-write": noSyncWrite,
     "no-title-under-tooltip": noTitleUnderTooltip,
     "no-transition-colors": noTransitionColors,
+    "no-webview-pointer-events": noWebviewPointerEvents,
     "no-whole-query-result": noWholeQueryResult,
     "one-tooltip-provider": oneTooltipProvider,
     "scroll-fade": scrollFade,

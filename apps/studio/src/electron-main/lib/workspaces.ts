@@ -171,6 +171,12 @@ const RegistryEntrySchema = z.object({
        * else put there.
        */
       copyMark: z.string().min(1).optional().catch(undefined),
+      /**
+       * How many launches have started putting the records at the target
+       * without finishing, counted before each starts, so a step that ends
+       * the whole process is not taken up again forever.
+       */
+      copyAttempts: z.number().int().positive().optional().catch(undefined),
       from: z.string().min(1),
       /**
        * Set once the move is made but for deleting the original records it

@@ -1,5 +1,5 @@
 import { okAsync } from "neverthrow";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatReads } from "../lib/chat-reads";
 import { ownHistory } from "../lib/records/fold";
@@ -7,6 +7,7 @@ import { ownHistory } from "../lib/records/fold";
 import {
   FEEDBACK_OFFER_GAP_MS,
   feedbackOfferRefusal,
+  lastFeedbackOffer,
   recordFeedbackOffer,
 } from "../lib/feedback-offers";
 import {
@@ -17,7 +18,7 @@ import { ChatIdSchema } from "../schemas/chat-id";
 import { type SessionMessage } from "../schemas/session/message";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { runTool } from "../test/helpers/run-tool";
-import { OfferFeedback, offeredIn } from "./offer-feedback";
+import { askToSend, OfferFeedback, offeredIn } from "./offer-feedback";
 
 const role = vi.hoisted(() => ({ current: "chat" as "chat" | "task" }));
 vi.mock(import("../lib/chat/children"), async (importOriginal) => ({
@@ -36,7 +37,10 @@ beforeEach(async () => {
   await recordFeedbackOffer(new Date(0));
 });
 
-async function offer(attach?: { windowPicture: boolean }) {
+async function offer(attach?: {
+  userAsked?: boolean;
+  windowPicture?: boolean;
+}) {
   const result = await runTool(OfferFeedback, {
     chatId: CHAT,
     input: {
@@ -71,6 +75,96 @@ describe("offer_feedback", () => {
       mayOfferFeedback: () => false,
     });
     expect(await offer()).toEqual({ offered: false, reason: "off" });
+  });
+
+  describe("when the person asked to send something", () => {
+    const person = (text: string) =>
+      ({
+        parts: [{ text, type: "text" }],
+        role: "user",
+      }) as unknown as SessionMessage.WithParts;
+    const card = (output: object) =>
+      ({
+        parts: [
+          { output, state: "output-available", type: "tool-offer_feedback" },
+        ],
+        role: "assistant",
+      }) as unknown as SessionMessage.WithParts;
+    const ASK = person(
+      "One question from the Instrument team. Which of the two links is wrong? Then show me the card to send your answer to the Instrument team for report k7q2mxa4hn3w.",
+    );
+    const chat = (...messages: SessionMessage.WithParts[]) => {
+      vi.spyOn(ChatReads, "history").mockReturnValue(
+        okAsync(ownHistory(messages)),
+      );
+    };
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("shows the card past every limit, with the report they named, and counts toward none", async () => {
+      setWorkspaceConfig({
+        ...getWorkspaceConfig(),
+        mayOfferFeedback: () => false,
+      });
+      const last = new Date();
+      await recordFeedbackOffer(last);
+      chat(card({ offered: true }), ASK);
+      expect(await offer({ userAsked: true })).toEqual({
+        asked: true,
+        offered: true,
+        report: "k7q2mxa4hn3w",
+      });
+      expect(await lastFeedbackOffer()).toEqual(last);
+      expect(offeredIn([card({ asked: true, offered: true })])).toBe(false);
+    });
+
+    it("takes a message that names the report as the ask, until a card answers it", async () => {
+      await recordFeedbackOffer(new Date());
+      chat(ASK);
+      expect(await offer()).toEqual({
+        asked: true,
+        offered: true,
+        report: "k7q2mxa4hn3w",
+      });
+      chat(ASK, card({ asked: true, offered: true }));
+      expect(await offer()).toEqual({ offered: false, reason: "recent" });
+      chat(person("Instrument should report consistently. Is Zendesk up?"));
+      expect(await offer()).toEqual({ offered: false, reason: "recent" });
+    });
+
+    it("shows one card for each time they ask", async () => {
+      const answered = card({ asked: true, offered: true });
+      chat(ASK, answered);
+      expect(await offer({ userAsked: true })).toEqual({
+        offered: false,
+        reason: "this-chat",
+      });
+      chat(ASK, answered, person("Send that to the Instrument team too."));
+      expect(await offer({ userAsked: true })).toEqual({
+        asked: true,
+        offered: true,
+      });
+    });
+
+    it("keeps every limit when only the agent says they asked", async () => {
+      await recordFeedbackOffer(new Date());
+      chat(person("What does Zendesk cost?"), {
+        parts: [{ text: "The Instrument team should see this.", type: "text" }],
+        role: "assistant",
+      } as unknown as SessionMessage.WithParts);
+      expect(await offer({ userAsked: true })).toEqual({
+        offered: false,
+        reason: "recent",
+      });
+    });
+
+    it("finds the ask behind a later message that answers the agent", () => {
+      expect(askToSend([ASK, person("The second chat.")])).toEqual({
+        answered: false,
+        report: "k7q2mxa4hn3w",
+      });
+    });
   });
 
   it.each([

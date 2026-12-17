@@ -12,8 +12,14 @@ import { reportedContextLength } from "../../reported-context-windows";
 import { getProviderMetadata } from "../metadata";
 import { ClaudeCodeSession, loadAgentSdk } from "./session";
 
-/** The CLI's short names, which stand for whichever model is current. */
-const ALIASES = new Set(["haiku", "opus", "sonnet"]);
+/**
+ * Whether the CLI lists a model under a short name (`sonnet`, `fable`), which
+ * stands for whichever model is current, rather than a full id
+ * (`claude-fable-5-1`).
+ */
+function isShortName(value: string) {
+  return !value.startsWith("claude-");
+}
 
 /**
  * How long listing the models waits on Claude Code to say their windows, all
@@ -70,7 +76,7 @@ export function fetchClaudeAccountModels(config: AIGatewayProviderConfig.Type) {
       }
       // An alias names whatever model is current, so the model it resolves
       // to is listed instead and stays put when the alias moves.
-      const id = ALIASES.has(model.value) ? model.resolvedModel : model.value;
+      const id = isShortName(model.value) ? model.resolvedModel : model.value;
       if (!id) {
         return [];
       }
@@ -119,8 +125,8 @@ export function fetchClaudeAccountModels(config: AIGatewayProviderConfig.Type) {
 /**
  * The window each model runs in and the level it runs at when asked for none, by the name Claude Code lists it under, as
  * the process says when switched to it: the capacity, not the smaller window
- * Claude Code would compact at. Asked without a prompt, so no model is
- * called. Once a model finishes a turn, the window that turn reports is
+ * Claude Code would compact at. Asked without a prompt, and only of models
+ * listed under a short name, so nothing reaches the account. Once a model finishes a turn, the window that turn reports is
  * read instead.
  */
 async function readEachModel(
@@ -131,7 +137,11 @@ async function readEachModel(
   const windows = new Map<string, number>();
   const read = async () => {
     for (const { value } of models) {
-      if (value === "default") {
+      // Switching to a full model id makes Claude Code check it with a
+      // request on the person's account, run again every time the list is
+      // read; a short name switches with none. A full id's window comes from
+      // its first turn instead.
+      if (value === "default" || !isShortName(value)) {
         continue;
       }
       try {

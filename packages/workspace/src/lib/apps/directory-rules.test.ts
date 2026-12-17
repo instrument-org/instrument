@@ -4,8 +4,10 @@
 // is changed only when the code it stands for changes.
 import seed from "@instrument-org/directory/catalog-seed.json";
 import { isEqual, unique } from "radashi";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+
+import { stubPlatform } from "../../test/helpers/stub-platform";
 
 import { macAppWithBundleId } from "../mac-apps/bundled-apps";
 import {
@@ -21,6 +23,9 @@ import { guidePlaceholdersLeft, guideSkeleton } from "./store";
 import { catalogKeyPlacement, parseAuth } from "./way-in";
 import { catalogWays } from "./ways";
 
+// The directory as listed, which is how a Mac reaches it: off the Mac an
+// entry reached only through a Mac app is its web app alone.
+afterAll(stubPlatform("darwin"));
 const entries = getAppCatalog();
 
 /** Every entry's problems under one rule, each as `<slug>: <what is wrong>`. */

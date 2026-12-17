@@ -6,6 +6,7 @@ import { type Stopper, StopperSchema } from "../../schemas/stop-notice";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type Session } from "../../schemas/session";
 import { StoreId } from "../../schemas/store-id";
+import { type TaskAsk } from "../../schemas/task-ask";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { createWriteQueue } from "../create-write-queue";
@@ -35,7 +36,7 @@ const taskStarts = createWriteQueue();
 /**
  * Starts a task in its chat's store: a session whose parent is the
  * chat's own, under the next handle the chat has not given, `t1` for its
- * first. Returns it.
+ * first, or the one given when another computer asked for it. Returns it.
  */
 export function addChildTask(
   chatId: ChatId,
@@ -50,18 +51,17 @@ export function addChildTask(
     | "stoppedBy"
     | "title"
     | "updatedAt"
-  >,
+  > & {
+    /** The handle another computer gave it when it asked for it. */
+    handle?: string;
+  },
 ): Promise<ChatTask> {
   return taskStarts(chatId, async () => {
     const parentId = sessionOfChat(chatId);
     if (!parentId) {
       throw new Error(`${chatId} is not a chat.`);
     }
-    const given = (await listChildTasks(chatId)).flatMap((task) => {
-      const number = /^t(\d+)$/.exec(task.handle)?.[1];
-      return number === undefined ? [] : [Number(number)];
-    });
-    const handle = `t${Math.max(0, ...given) + 1}`;
+    const handle = fields.handle ?? (await nextHandle(chatId, parentId));
     const {
       forkedAtMessageId,
       rolledOverAfterMessageId,
@@ -95,6 +95,49 @@ export function addChildTask(
     }
     return taskOf(chatId, { ...fields, handle, parentId });
   });
+}
+
+/**
+ * Asks another computer to run a task of the chat: the `taskAsk` record in
+ * the chat's own session's log, under the next handle the chat has not
+ * given, which that computer starts the task under. Returns the ask.
+ */
+export function askTask(
+  chatId: ChatId,
+  fields: Omit<TaskAsk, "handle" | "withdrawn">,
+): Promise<TaskAsk> {
+  return taskStarts(chatId, async () => {
+    const parentId = sessionOfChat(chatId);
+    if (!parentId) {
+      throw new Error(`${chatId} is not a chat.`);
+    }
+    const ask = { ...fields, handle: await nextHandle(chatId, parentId) };
+    const written = await ChatWrites.taskAsk(chatId, parentId, ask);
+    if (written.isErr()) {
+      throw written.error;
+    }
+    return ask;
+  });
+}
+
+/**
+ * The next handle the chat has not given: one past the highest of its
+ * tasks' and of the tasks it asked other computers to run, which hold
+ * theirs before their logs arrive.
+ */
+async function nextHandle(
+  chatId: ChatId,
+  chatSessionId: StoreId.Session,
+): Promise<string> {
+  const asked = await ChatReads.taskAsks({ chatId, sessionId: chatSessionId });
+  const given = [
+    ...(await listChildTasks(chatId)).map(({ handle }) => handle),
+    ...(asked.isOk() ? asked.value.map(({ handle }) => handle) : []),
+  ].flatMap((handle) => {
+    const number = /^t(\d+)$/.exec(handle)?.[1];
+    return number === undefined ? [] : [Number(number)];
+  });
+  return `t${Math.max(0, ...given) + 1}`;
 }
 
 /**

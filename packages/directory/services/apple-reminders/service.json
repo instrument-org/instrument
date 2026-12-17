@@ -10,6 +10,11 @@
   ],
   "description": "The Mac's own Reminders app, with the lists synced to this Mac, iCloud's included. macOS asks once before Instrument reads your reminders.",
   "domain": "apple.com",
+  "offMac": {
+    "home": "https://www.icloud.com/reminders",
+    "tagline": "Reminders and lists in iCloud.",
+    "description": "Apple Reminders on the web, at icloud.com: the lists kept in iCloud. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+  },
   "authMethods": [],
   "interfaces": [
     {

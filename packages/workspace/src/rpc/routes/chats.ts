@@ -13,6 +13,7 @@ import { ChatWrites } from "../../lib/chat-writes";
 import { cappedTitle } from "../../lib/folder-name";
 import { projectDetails } from "../../lib/chat/projects";
 import { isWorking, ownMessages } from "../../lib/chat/activity";
+import { workingElsewhere } from "../../lib/chat/tasks-elsewhere";
 import { latestStepIn } from "../../lib/chat/step-label";
 import { taskSlices } from "../../lib/chat/task-slices";
 import { branchChat } from "../../lib/chat/branch-chat";
@@ -141,15 +142,17 @@ async function childTasks(id: ChatId): Promise<ChildTask[]> {
 async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
   const ref = { sessionId: task.id, chatId: id };
   const running = isWorking(id, task.id);
+  // Another computer's task is at work there and stops only there.
+  const working = running || (await workingElsewhere(id, task.id));
   const messages = await ownMessages(ref);
   const step = latestStepIn(messages);
   return {
     ...task,
     slices: taskSlices(messages),
-    status: await taskStatus({ ...ref, isRunning: running }),
+    status: await taskStatus({ ...ref, isRunning: working }),
     ...(step ? { step } : {}),
     stoppable: running || (await openAsksOf(id, task.id)).length > 0,
-    working: running,
+    working,
   };
 }
 
@@ -289,7 +292,13 @@ const ListedAtSchema = z
   .object({ epoch: z.string(), rev: z.number() })
   .nullable();
 
-type ChatChange = Extract<ActionInput, { kind: "change" }>;
+/** What was done to one chat, and what it was renamed from or moved or changed to. */
+type ChatChange =
+  Extract<ActionInput, { id: string; thing: "chat" }> extends infer Change
+    ? Change extends unknown
+      ? Omit<Change, "id" | "kind" | "name" | "thing">
+      : never
+    : never;
 
 /**
  * Records a change the person made to a chat, under the title given; a chat
@@ -298,7 +307,7 @@ type ChatChange = Extract<ActionInput, { kind: "change" }>;
 function recordChatChange(
   chatId: ChatId,
   title: string | undefined,
-  change: Pick<ChatChange, "did" | "from" | "to">,
+  change: ChatChange,
 ) {
   if (title !== undefined) {
     recordAction({

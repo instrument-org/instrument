@@ -145,6 +145,13 @@ export function describeMessageError(
       };
     }
     case "repetition": {
+      if (error.reasoningOnly) {
+        return {
+          detail:
+            "The model kept thinking without replying, so Instrument stopped it. Try again, or switch to another model.",
+          summary: "Model got stuck thinking",
+        };
+      }
       return {
         detail:
           "The model got stuck saying the same thing over and over, so Instrument stopped it. Try again, or switch to another model.",

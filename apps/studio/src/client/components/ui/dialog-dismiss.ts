@@ -14,7 +14,7 @@ export function keepOpenForToasts(event: {
   preventDefault: () => void;
 }) {
   const target = event.detail.originalEvent.target;
-  if (target instanceof Element && target.closest("[data-sonner-toaster]")) {
+  if (target instanceof Element && target.closest("[data-toaster]")) {
     event.preventDefault();
   }
 }

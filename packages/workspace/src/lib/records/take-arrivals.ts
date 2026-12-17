@@ -1,4 +1,4 @@
-import { ChatIdSchema } from "../../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { chatGone } from "../chat-gone";
 import { installedRecordsCopier } from "../local-records/held-copies";
 import { recordChanged, recordMessageChanged } from "../record-changes";
@@ -13,7 +13,7 @@ import { type DeviceId } from "./device-id";
  * wakes sees it; then the change is said the way this process's own writes
  * say theirs, so the chat list, an open conversation and its settings are read
  * again. A folder no chat had before is found as a chat by resolving it.
- * Nothing here starts a turn.
+ * Nothing here starts a turn; what does is a listener's (`onChatArrival`).
  */
 async function takeArrival(arrival: Arrival): Promise<void> {
   const chat = resolveChat(arrival.chat);
@@ -27,6 +27,20 @@ async function takeArrival(arrival: Arrival): Promise<void> {
   if (arrival.new || arrival.session) {
     recordChanged(chat, "session");
   }
+  for (const listener of arrivalListeners) {
+    listener(chat);
+  }
+}
+
+const arrivalListeners = new Set<(chat: ChatId) => void>();
+
+/**
+ * Hears each chat another device's files brought something into, once this
+ * process has caught up on it. Returns what stops hearing it.
+ */
+export function onChatArrival(listener: (chat: ChatId) => void): () => void {
+  arrivalListeners.add(listener);
+  return () => arrivalListeners.delete(listener);
 }
 
 /**

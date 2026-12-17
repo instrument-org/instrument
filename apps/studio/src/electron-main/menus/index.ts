@@ -7,9 +7,11 @@ import {
   canMergeWindows,
   canReopenClosedAppWindow,
   getAppWindow,
+  getAppWindows,
   isAppWindow,
   mergeAllWindows,
   openAppNewScheduledChat,
+  openAppScreen,
   openNewAppWindow,
   reopenClosedAppWindow,
   reopenLastClosedWindow,
@@ -21,9 +23,15 @@ import {
   type MenuItemConstructorOptions,
 } from "electron";
 
+import { SCREENS } from "@/shared/instrument-screens";
 import { createAppWindowMenu } from "./app-window";
 import { createOtherWindowMenu } from "./other-window";
-import { isMenuItemAnswered, onCommandsAnswered } from "./surface-answers";
+import {
+  isMenuItemAnswered,
+  menuActionsOf,
+  onCommandsAnswered,
+  recentlyClosedOf,
+} from "./surface-answers";
 import { setMenuUpdateReady } from "./utils";
 
 export function createApplicationMenu(): void {
@@ -106,6 +114,27 @@ function updateApplicationMenu(): void {
           isAnswered: (id) =>
             isMenuItemAnswered(focusedWindow ?? getAppWindow(), id),
           mergeAll: mergeAllWindows,
+          offered: menuActionsOf(focusedWindow ?? getAppWindow()),
+          openHelp: () => {
+            openAppScreen(SCREENS.help.href);
+          },
+          openWindows: getAppWindows()
+            .toSorted((a, b) => a.id - b.id)
+            .map((window) => ({
+              focus: () => {
+                window.show();
+                window.focus();
+              },
+              isFocused: window === focusedWindow,
+              title: window.getTitle(),
+            })),
+          recentlyClosed: recentlyClosedOf(focusedWindow ?? getAppWindow()),
+          reopenEntry: (entry) => {
+            const window = focusedWindow ?? getAppWindow();
+            if (window) {
+              askWindow(window, { entry, type: "reopenClosed" });
+            }
+          },
           openNew: openNewAppWindow,
           openNewScheduledChat: openAppNewScheduledChat,
           openNewWithChat: () => {
@@ -126,4 +155,5 @@ function updateApplicationMenu(): void {
 
   const menu = Menu.buildFromTemplate(template);
   Menu.setApplicationMenu(menu);
+  publisher.publish("menu.updated", null);
 }

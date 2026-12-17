@@ -77,6 +77,33 @@ describe("WriteFile", () => {
     ).resolves.toBe("const x = 2;");
   });
 
+  // Excel reads a CSV as UTF-8 only when it opens with a byte order mark,
+  // which a model rewriting the file does not write.
+  it.each([
+    ["keeps", "\uFEFFid,name\n", "id,name\n1,Ada\n", "\uFEFFid,name\n1,Ada\n"],
+    [
+      "writes no second",
+      "\uFEFFid,name\n",
+      "\uFEFFid,name\n1,Ada\n",
+      "\uFEFFid,name\n1,Ada\n",
+    ],
+    ["adds no", "id,name\n", "id,name\n1,Ada\n", "id,name\n1,Ada\n"],
+  ])(
+    "%s byte order mark when overwriting a file",
+    async (_, before, content, after) => {
+      mockFs({
+        [MOCK_WORKSPACE_DIRS.work]: { [chatId]: { "people.csv": before } },
+      });
+      await runTool(
+        WriteFile,
+        makeExecuteArgs({ content, filePath: "./people.csv" }),
+      );
+      await expect(
+        fs.readFile(path.join(workDir(chatId), "people.csv"), "utf8"),
+      ).resolves.toBe(after);
+    },
+  );
+
   it("writes the chat's own folder by its full path, making the folders it needs", async () => {
     mockFs({ [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} } });
 

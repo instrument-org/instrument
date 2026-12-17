@@ -1,5 +1,6 @@
 import { coveringOverlayCountAtom } from "@/client/atoms/guest-coverage";
 import { onShownPageLoaded } from "@/client/lib/browser-pool";
+import { isPointerHeld } from "@/client/lib/page-pointer";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
 import { useAtomValue, useStore } from "jotai";
@@ -37,7 +38,7 @@ const RETRIES = 5;
  * tooltips and popovers, a toast, the strip in the middle of a drag, or a side opening or closing.
  */
 const OVER =
-  '[data-radix-popper-content-wrapper], [role="tooltip"], [data-sonner-toast], [data-side-empty]';
+  '[data-radix-popper-content-wrapper], [role="tooltip"], [data-toast], [data-side-empty]';
 
 /** What is up in the window: a group as it is laid out. */
 interface Up {
@@ -112,7 +113,7 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
       Date.now() - changedAt < STILL_MS ||
       document.visibilityState === "hidden" ||
       store.get(coveringOverlayCountAtom) > 0 ||
-      document.documentElement.hasAttribute("data-tab-held") ||
+      isPointerHeld("tab-held") ||
       document.querySelector(OVER)
     ) {
       return false;

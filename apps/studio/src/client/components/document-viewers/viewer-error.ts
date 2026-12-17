@@ -32,6 +32,19 @@ export class PdfOpenError extends Error {
 }
 
 /**
+ * A file that does not read as the zip it is named as: cut short by a download
+ * that stopped or is still arriving, one part of a split archive, or another
+ * format under a zip's name. Like a PDF that is not a PDF, that is the file's
+ * state, so it is not reported.
+ */
+export class ArchiveFormatError extends Error {
+  constructor(cause: unknown) {
+    super("This archive could not be read.", { cause });
+    this.name = "ArchiveFormatError";
+  }
+}
+
+/**
  * The error a `ViewerSurface` caught, for the fallback card it draws. The card
  * is built by the caller before anything fails, so this is how it learns why.
  */
@@ -54,6 +67,9 @@ export function describeViewerError(error: unknown) {
  * the file itself explains.
  */
 export function viewerErrorReport(error: unknown) {
+  if (error instanceof ArchiveFormatError) {
+    return null;
+  }
   if (!(error instanceof PdfOpenError)) {
     return {};
   }

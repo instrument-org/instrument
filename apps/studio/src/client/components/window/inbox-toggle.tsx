@@ -4,13 +4,16 @@ import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { useSidebarAlert } from "@/client/hooks/use-sidebar-alert";
-import { toast } from "@/client/lib/toast";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
-import { ListIcon } from "@phosphor-icons/react/List";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/SidebarSimple";
 import { useQuery } from "@tanstack/react-query";
+import { AppMenuBar } from "./app-menu-bar";
+import { chatListOptions } from "./chat-list-query";
+import { isUnreadInGroups } from "./group-leads";
+import { useOpenGroups } from "./tab-groups";
+import { groupOnScreenAtom, useWindowTabs } from "./window-tabs";
 import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useRef } from "react";
 
@@ -21,25 +24,39 @@ import { type ReactNode, useEffect, useRef } from "react";
 const LIGHTS_AFTER_SLIDE_MS = 120;
 
 const ALERT_DOT = {
-  new: "bg-brand-600",
   problem: "bg-destructive",
+  unread: "bg-brand-500",
   warning: "bg-warning-500",
 } as const;
 
 const ALERT_HALO = {
-  new: "border-brand-600",
   problem: "border-destructive",
+  unread: "border-brand-500",
   warning: "border-warning-500",
 } as const;
 
+/** Whether a chat in the window's tab groups has a reply unseen (`isUnreadInGroups`). */
+function useIsUnreadInSidebar(): boolean {
+  const { open } = useOpenGroups();
+  const { layoutOf } = useWindowTabs();
+  const groupUp = useAtomValue(groupOnScreenAtom);
+  const { data: chats = [] } = useQuery(chatListOptions());
+  return isUnreadInGroups({
+    groupUp,
+    groups: open.map(({ group }) => ({ group, layout: layoutOf(group) })),
+    unread: new Set(chats.filter((chat) => chat.unread).map((chat) => chat.id)),
+  });
+}
+
 /**
  * Puts the sidebar of tab groups away and brings it back. While it is away
- * the button carries one dot for what waits in it (a pill in its top row or
- * foot, the ?'s dot), in that thing's color, so opening it shows what the dot meant.
+ * the button carries one dot for what waits in it (an amber pill in its top
+ * row or foot, the ?'s red dot, a chat's unread dot), in that thing's color,
+ * so opening it shows what the dot meant.
  */
 function InboxToggle() {
   const [isOpen, setOpen] = useAtom(sidebarOpenAtom);
-  const alert = useSidebarAlert();
+  const alert = useSidebarAlert(useIsUnreadInSidebar());
   // Keyed to the alert itself, so the sidebar going away shows a waiting
   // dot still; only one that arrives while it is away springs in.
   const { dotRef, haloRef } = useDotArrival(alert !== null);
@@ -158,51 +175,20 @@ export function TrafficLightsWithSidebar() {
   return null;
 }
 
-/** The window's top left corner: the traffic lights on a Mac, the app's menu elsewhere. */
+/** The window's top left corner: the traffic lights on a Mac, the app's menu bar elsewhere. */
 export function WindowCorner() {
-  return isMacOS() ? <TrafficLightsWithSidebar /> : <AppMenuButton />;
+  return isMacOS() ? <TrafficLightsWithSidebar /> : <AppMenuBar />;
 }
 
 /**
- * The app's menu, off the Mac, where no menu bar shows it, past the system's
- * caption buttons where a Linux desktop keeps them on the left.
- */
-function AppMenuButton() {
-  return (
-    <button
-      aria-label="Menu"
-      className="absolute top-1 z-30 grid size-6 shrink-0 place-items-center rounded-lg text-muted-foreground [-webkit-app-region:no-drag] hover:bg-foreground/5 hover:text-foreground"
-      onClick={({ currentTarget }) => {
-        const { bottom, left } = currentTarget.getBoundingClientRect();
-        void rpcClient.window.showAppMenu
-          .call({ x: left, y: bottom })
-          .catch((error: unknown) =>
-            toast.error("Couldn’t open the menu", { cause: error }),
-          );
-      }}
-      style={{
-        left: "calc(env(titlebar-area-x, 0px) / var(--app-zoom, 1) + 12px)",
-      }}
-      title="Menu"
-      type="button"
-    >
-      <ListIcon className="size-4" />
-    </button>
-  );
-}
-
-/**
- * How far the sidebar's top row starts from the window's left edge: past
- * the window's corner, whose system buttons keep their size whatever the
- * app's zoom. A Mac window in full screen has no lights there, since the
- * dropped title bar has them, so the row starts where the list does.
+ * How far a Mac's sidebar top row starts from the window's left edge: past
+ * the traffic lights, which keep their size whatever the app's zoom. A
+ * window in full screen has no lights there, since the dropped title bar
+ * has them, so the row starts where the list does.
  */
 export function useSidebarTopInset() {
   const { data: windowState } = useQuery(
     rpcClient.utils.live.windowState.experimental_liveOptions(),
   );
-  if (!isMacOS()) {
-    return "calc(env(titlebar-area-x, 0px) / var(--app-zoom, 1) + 42px)";
-  }
   return windowState?.fullScreen ? "0.5rem" : "calc(5rem / var(--app-zoom, 1))";
 }

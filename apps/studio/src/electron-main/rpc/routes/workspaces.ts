@@ -715,6 +715,13 @@ const move = base
         userDataDir: getUserDataDir(),
         workspace,
       });
+      recordPersonAction({
+        did: "moved",
+        kind: "change",
+        name: readWorkspaceIdentity(workspace.path).name,
+        thing: "workspace",
+        to: input.path,
+      });
       // A recorded move settles setup's folder step.
       refreshSetupFacts();
     };
@@ -785,6 +792,12 @@ const open = base
         ...registry,
         active: registered.id,
       }));
+      recordPersonAction({
+        did: "opened",
+        kind: "change",
+        name: readWorkspaceIdentity(input.path).name,
+        thing: "workspace",
+      });
     };
     if (!canRelaunch()) {
       choose();

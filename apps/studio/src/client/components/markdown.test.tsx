@@ -87,7 +87,7 @@ const APP_LINKS = vi.hoisted(() => ({
 vi.mock("@/client/rpc/client", async () => {
   const { skipToken } = await import("@tanstack/react-query");
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       // No tab has opened any page here, so a bare address is never a title.
       history: {
         live: {
@@ -132,7 +132,7 @@ vi.mock("@/client/rpc/client", async () => {
           "a rendering file link resolved a file over the network",
         );
       },
-    },
+    }),
   };
 });
 

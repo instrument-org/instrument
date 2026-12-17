@@ -110,6 +110,7 @@ import {
   promptListsPlugin,
   removeListMarker,
 } from "./prompt-editor-lists";
+import { selectedTokensPlugin } from "./prompt-editor-selected-tokens";
 import {
   dispatchPaste,
   pastedPathsPlugin,
@@ -132,7 +133,9 @@ import {
   promptSchema,
   projectOfNode,
   promptTextFromDoc,
+  moveOverQuote,
   quoteOfNode,
+  removeQuote,
 } from "./prompt-editor-model";
 import {
   closeSlashMenu,
@@ -155,7 +158,7 @@ const editorAttributes = (placeholder?: string) => (state: EditorState) => ({
   "aria-label": placeholder ?? "Prompt",
   "aria-multiline": "true",
   class:
-    "prompt-editor min-h-12 flex-1 whitespace-pre-wrap break-words text-[14px] leading-6 outline-none",
+    "prompt-editor min-h-12 flex-1 whitespace-pre-wrap short:min-h-6 break-words text-[14px] leading-6 outline-none",
   "data-placeholder": placeholder ?? "",
   ...(placeholder && holdsOnlyTokens(state.doc)
     ? {
@@ -222,6 +225,7 @@ const editorPlugins = () => [
   pastedPathsPlugin(),
   promptLinksPlugin(),
   promptListsPlugin(),
+  selectedTokensPlugin(),
   undoHistory,
   // A list item's own keys, ahead of the general ones below, each giving way
   // off a list item: Shift-Enter carries the marker on, Backspace just past
@@ -232,7 +236,11 @@ const editorPlugins = () => [
     "Shift-Tab": indentListItem(-1),
     Tab: indentListItem(1),
   }),
-  keymap({ Backspace: deleteQuoteBackward }),
+  keymap({
+    ArrowDown: moveOverQuote("down"),
+    ArrowUp: moveOverQuote("up"),
+    Backspace: deleteQuoteBackward,
+  }),
   keymap({
     Backspace: deleteTokenBackward,
     Delete: deleteTokenForward,
@@ -293,7 +301,7 @@ export interface PromptEditorRef {
   writeOver: (text: string) => void;
   /** Whether the words are drawn on one line: no line break, and no wrap at the box's width. */
   isOneLine: () => boolean;
-  /** Adds words as a quote over what is written, with the caret after it. */
+  /** Adds words as a quote after what is written, with the caret under it. */
   appendQuote: (words: string) => void;
   /** Insert at the caret, spaced off from whatever it lands between. */
   insertText: (text: string) => void;
@@ -450,11 +458,13 @@ const applyMenuEntry = (
 // The element a chip in the words is drawn into. A box of its own rather than
 // inline: with the caret just past an inline uneditable span, Chrome draws it
 // at the end of the span's last word, inside the chip, though the selection
-// is after it.
+// is after it. No wider than the line, so the chip's own `max-w-full` has a
+// width to cut its label at: a link whose site name is long ends in an ellipsis
+// rather than scrolling the box sideways.
 const tokenTarget = () => {
   const target = document.createElement("span");
   target.contentEditable = "false";
-  target.className = "inline-block";
+  target.className = "inline-block max-w-full";
   return target;
 };
 
@@ -1028,9 +1038,10 @@ export function PromptEditor({
           const remove = () => {
             const pos = getPos();
             if (pos !== undefined) {
+              const { state } = editorView;
               editorView.dispatch(
                 closeHistory(
-                  editorView.state.tr.delete(pos, pos + node.nodeSize),
+                  removeQuote(state, state.doc.resolve(pos).index(0)),
                 ),
               );
             }
@@ -1460,8 +1471,9 @@ export function PromptEditor({
             <div
               className={cn(
                 "min-h-0 flex-1 overflow-y-auto scroll-fade-y",
-                // A quote's card sits 6px past the words on three sides.
-                "has-data-quote:-mx-1.5 has-data-quote:-mt-1.5 has-data-quote:px-1.5",
+                // A quote's card sits 6px past the words on both sides, and
+                // on top as well when it opens the box.
+                "has-data-quote:-mx-1.5 has-data-quote:px-1.5 has-[.ProseMirror>[data-quote]:first-child]:-mt-1.5",
               )}
               ref={mountRef}
             />

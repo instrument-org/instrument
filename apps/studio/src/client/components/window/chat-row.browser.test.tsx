@@ -1,15 +1,17 @@
 import type * as FaviconUrl from "@/client/lib/favicon-url";
 
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
+import { Toaster } from "@/client/components/ui/toaster";
 import { resetDrafts } from "@/client/drafts/store";
 import { siteIconChanged } from "@/client/lib/favicon-url";
+import { toast } from "@/client/lib/toast";
+import { toastList } from "@/client/lib/toast-list";
 import { isMacOS } from "@/client/lib/utils";
 import { type Draft } from "@/shared/drafts";
 import { renderInBrowser } from "@/tests/render-browser";
 import { chatAddressOf } from "@instrument-org/shared";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { createStore } from "jotai";
-import { toast, Toaster } from "sonner";
 import {
   afterEach,
   beforeEach,
@@ -74,7 +76,7 @@ vi.mock("@/client/lib/favicon-url", async (importOriginal) => {
 // The routes the row's actions reach, each answering at once so what hangs
 // off a success can be seen, and the one the open gestures bind whether or
 // not they are used.
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const routeOf = (call: Mock) => ({
     call: (input: unknown) => {
       call(input);
@@ -89,7 +91,7 @@ vi.mock("@/client/rpc/client", () => {
     }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       chatLocation: {
         developerDetails: routeOf(calls.developerDetails),
         forAgent: routeOf(calls.forAgent),
@@ -122,7 +124,7 @@ vi.mock("@/client/rpc/client", () => {
           unread: routeOf(calls.unread),
         },
       },
-    },
+    }),
   };
 });
 
@@ -392,8 +394,8 @@ async function renderRows(
   const window = paneWindow(openScreen);
   const rendered = await renderInBrowser(
     <WindowContext value={window}>
-      {/* The toasts the row's actions raise land here, and stay until read. */}
-      <Toaster duration={Infinity} />
+      {/* The toasts the row's actions raise land here. */}
+      <Toaster />
       <Rows />
     </WindowContext>,
     store ? { store } : {},
@@ -583,11 +585,11 @@ describe("ChatRow", () => {
   it.each<[string, Partial<Chat>, string | undefined, string | undefined]>([
     ["quiet", {}, undefined, undefined],
     ["unseen", { unread: true }, "unread", "unread"],
-    ["working", { status: "working", working: true }, undefined, "working"],
+    ["working", { status: "working", working: true }, undefined, undefined],
     ["asking", { status: "waiting", working: true }, undefined, undefined],
     ["asking, unseen", { status: "waiting", unread: true }, "unread", "unread"],
   ])(
-    "wears its dot when %s: for what is unseen, and at one line for work too",
+    "wears its dot when %s: for what is unseen alone",
     async (_, overrides, atThree, atOne) => {
       const { row } = await renderRow(chat(overrides));
       expect(dotOf(row)?.dataset.chatMark).toBe(atThree);
@@ -595,6 +597,20 @@ describe("ChatRow", () => {
         density: "one",
       });
       expect(dotOf(short)?.dataset.chatMark).toBe(atOne);
+    },
+  );
+
+  it.each<[string, Partial<Chat>, boolean]>([
+    ["working", { status: "working", working: true }, true],
+    ["asking", { status: "waiting", working: true }, false],
+    ["quiet", {}, false],
+  ])(
+    "shimmers its title at one line when %s: %s",
+    async (_, overrides, shimmers) => {
+      const { row } = await renderRow(chat(overrides), { density: "one" });
+      expect(row.querySelector(".shiny-text")?.textContent ?? null).toBe(
+        shimmers ? TITLE : null,
+      );
     },
   );
 
@@ -1155,7 +1171,7 @@ async function undoOf(message: string) {
   await expect.element(line).toBeVisible();
   const undo = line
     .element()
-    .closest("[data-sonner-toast]")
+    .closest("[data-toast]")
     ?.querySelector<HTMLButtonElement>("[data-button]");
   if (!undo) {
     throw new Error(`no undo on ${message}`);
@@ -1168,9 +1184,11 @@ describe("the row's actions", () => {
     vi.clearAllMocks();
   });
 
-  afterEach(() => {
+  // A toast lingers through its exit, so the next case waits it out.
+  afterEach(async () => {
     toast.dismiss();
     developerMode.enabled = false;
+    await expect.poll(() => toastList.getToasts().length).toBe(0);
   });
 
   it("end the title's line while the pointer is on it, out of the flow at rest", async () => {
@@ -1205,7 +1223,7 @@ describe("the row's actions", () => {
     await userEvent.click(await undoOf("Archived"));
     expect(calls.unarchive).toHaveBeenCalledWith(INPUT);
     // The way back has its own undo, which is the way there again.
-    await userEvent.click(await undoOf("Moved to Inbox"));
+    await userEvent.click(await undoOf("Unarchived"));
     expect(calls.archive).toHaveBeenCalledTimes(2);
   });
 
@@ -1220,7 +1238,7 @@ describe("the row's actions", () => {
     await userEvent.click(actionOf(row, "Unarchive"));
     expect(calls.unarchive).toHaveBeenCalledWith(INPUT);
     expect(calls.archive).not.toHaveBeenCalled();
-    await expect.element(page.getByText("Moved to Inbox")).toBeVisible();
+    await expect.element(page.getByText("Unarchived")).toBeVisible();
   });
 
   it.each<[string, Partial<Chat>, Mock]>([
@@ -1236,7 +1254,7 @@ describe("the row's actions", () => {
       expect(onOpen).not.toHaveBeenCalled();
       // The route has answered by now; no toast followed.
       await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(document.querySelector("[data-sonner-toast]")).toBeNull();
+      expect(document.querySelector("[data-toast]")).toBeNull();
     },
   );
 

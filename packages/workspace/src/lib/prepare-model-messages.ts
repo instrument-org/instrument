@@ -35,6 +35,7 @@ import {
   dropRepeatingReplies,
   dropRetriedFailedMessages,
   dropTrailingFailedMessages,
+  dropUnfinishedReasoning,
 } from "./drop-trailing-failed-messages";
 import { effectiveContextLength } from "./effective-context-length";
 import { filterUnsupportedMedia } from "./filter-unsupported-media";
@@ -118,6 +119,33 @@ async function withRolloverDecision({
     windows: decided.rolloverWindows,
   });
   return saved.isOk() ? decided : session;
+}
+
+/** The messages, given oldest first, less the replies and reasoning no request sends. */
+function dropUnsent(messages: SessionMessage.WithParts[]) {
+  return dropUnfinishedReasoning(
+    dropTrailingFailedMessages(
+      dropRetriedFailedMessages(dropRepeatingReplies(messages)),
+    ),
+  );
+}
+
+/**
+ * How much of the window `messages` fill, read against what a request sends
+ * of them, so reasoning in a reply no request carries, or that another model
+ * wrote, is not counted.
+ */
+function occupancyOf(
+  messages: SessionMessage.WithParts[],
+  model: AIGatewayModel.Type,
+) {
+  return contextOccupancyFromMessages(
+    messages,
+    removeCrossModelReasoningDetails({
+      messages: dropUnsent(alphabetical(messages, (message) => message.id)),
+      model,
+    }).messages,
+  );
 }
 
 /**
@@ -415,9 +443,32 @@ async function withMemoryToldWhole({
   });
 }
 
+/** What a read-only request would first record, and so refuses to build. */
+export class WouldRecord extends Error {
+  constructor(
+    readonly what:
+      | "checklistTicks"
+      | "clearing"
+      | "modelAnswered"
+      | "modelChange"
+      | "rollover",
+  ) {
+    super(`The request would record ${WOULD_RECORD_NAMES[what]}.`);
+  }
+}
+
+const WOULD_RECORD_NAMES: Record<WouldRecord["what"], string> = {
+  checklistTicks: "checklist ticks",
+  clearing: "a clearing",
+  modelAnswered: "which model answered",
+  modelChange: "a model change",
+  rollover: "a rollover",
+};
+
 export async function prepareModelMessages({
   agent,
   model,
+  onNote,
   sessionId,
   signal,
   chatId,
@@ -426,6 +477,8 @@ export async function prepareModelMessages({
 }: {
   agent: AnyAgent;
   model: AIGatewayModel.Type;
+  /** Called with each note a user turn of the request carries. */
+  onNote?: SessionMessage.ModelNoteOptions["onNote"];
   sessionId: StoreId.Session;
   signal: AbortSignal;
   chatId: ChatId;
@@ -512,7 +565,7 @@ export async function prepareModelMessages({
     !newestMessage.parts.some((part) => part.type === "data-modelChange")
   ) {
     if (readOnly) {
-      return err(new Error("The request would record a model change."));
+      return err(new WouldRecord("modelChange"));
     }
     modelChangePart = {
       data: modelChange,
@@ -541,7 +594,7 @@ export async function prepareModelMessages({
   let modelAnsweredPart: SessionMessagePart.DataPart | undefined;
   if (answered && newestMessage) {
     if (readOnly) {
-      return err(new Error("The request would record which model answered."));
+      return err(new WouldRecord("modelAnswered"));
     }
     modelAnsweredPart = {
       data: answered,
@@ -569,7 +622,7 @@ export async function prepareModelMessages({
   let checklistTicksPart: SessionMessagePart.DataPart | undefined;
   if (ticked && newestMessage) {
     if (readOnly) {
-      return err(new Error("The request would record checklist ticks."));
+      return err(new WouldRecord("checklistTicks"));
     }
     checklistTicksPart = {
       data: ticked,
@@ -612,7 +665,7 @@ export async function prepareModelMessages({
     autoCompactTokenLimit,
     contextLength,
     modelId: model.canonicalId,
-    occupancy: contextOccupancyFromMessages(nonContextMessages),
+    occupancy: occupancyOf(nonContextMessages, model),
   });
 
   // A rollover spends history, so the verdict it acts on has to be a count this
@@ -641,7 +694,7 @@ export async function prepareModelMessages({
 
   if (rolloverIsWarranted && contextRolloverWouldReclaim(nonContextMessages)) {
     if (readOnly) {
-      return err(new Error("The request would record a rollover."));
+      return err(new WouldRecord("rollover"));
     }
     // Reset here rather than after assembling, so the request this call is
     // building is the smaller one, and the task continues in the same session
@@ -661,7 +714,7 @@ export async function prepareModelMessages({
         autoCompactTokenLimit,
         contextLength,
         modelId: model.canonicalId,
-        occupancy: contextOccupancyFromMessages(nonContextMessages),
+        occupancy: occupancyOf(nonContextMessages, model),
       });
     }
   }
@@ -699,17 +752,13 @@ export async function prepareModelMessages({
   const contextMessages = baselineResult.value;
   const ownIds = new Set(history.own.map((message) => message.id));
 
-  const orderedMessages = dropTrailingFailedMessages(
-    dropRetriedFailedMessages(
-      dropRepeatingReplies([
-        // ulid sorts oldest to newest
-        ...alphabetical(contextMessages, (message) => message.id),
-        ...withSwitchesOnUserTurns(
-          alphabetical(nonContextMessages, (message) => message.id),
-        ),
-      ]),
+  const orderedMessages = dropUnsent([
+    // ulid sorts oldest to newest
+    ...alphabetical(contextMessages, (message) => message.id),
+    ...withSwitchesOnUserTurns(
+      alphabetical(nonContextMessages, (message) => message.id),
     ),
-  );
+  ]);
 
   const portableMessagesResult = removeCrossModelReasoningDetails({
     messages: orderedMessages,
@@ -727,6 +776,7 @@ export async function prepareModelMessages({
     {
       attachmentsDir: shellPath(chatAttachmentsDir(chatDir(chatId))),
       chatsCopy: shellChatsCopy(),
+      ...(onNote && { onNote }),
       shellPath,
       workspaceRoot: getWorkspaceConfig().rootDir,
     },
@@ -740,11 +790,12 @@ export async function prepareModelMessages({
     model,
     modelMessages,
     readOnly,
+    sent: portableMessagesResult.messages,
     sessionId,
     usableTokens: usable,
   });
   if (cleared === undefined) {
-    return err(new Error("The request would record a clearing."));
+    return err(new WouldRecord("clearing"));
   }
   // The request was converted under the clearing before this one: which
   // repeated search excerpts are sent as pointers, and so what each
@@ -755,6 +806,7 @@ export async function prepareModelMessages({
       agent,
       chatId,
       model,
+      onNote,
       sessionId,
       signal,
       summarize,
@@ -895,7 +947,14 @@ export async function prepareModelMessages({
       },
     );
     if (rolled) {
-      return prepareModelMessages({ agent, chatId, model, sessionId, signal });
+      return prepareModelMessages({
+        agent,
+        chatId,
+        model,
+        onNote,
+        sessionId,
+        signal,
+      });
     }
     // A Stop while it was written is no failed summary, so the next turn
     // asks again.

@@ -1,3 +1,4 @@
+import { type IFileSystem } from "just-bash";
 import ms from "ms";
 import { err, ok } from "neverthrow";
 // Adapted from
@@ -10,6 +11,18 @@ import { sessionToolFs } from "../lib/tool-fs";
 import { defineCapability } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
 import { ReadFile } from "./read-file";
+
+const UTF8_BOM = "\uFEFF";
+
+/** Whether a file opens with the bytes of a UTF-8 byte order mark. */
+async function startsWithUtf8Bom(fs: IFileSystem, target: string) {
+  try {
+    const bytes = await fs.readFileBuffer(target);
+    return bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+  } catch {
+    return false;
+  }
+}
 
 const INPUT_PARAMS = {
   content: "content",
@@ -46,9 +59,18 @@ const writeFileCapability = defineCapability({
         const target = typed.value;
 
         const isNewFile = !(await files.fs.exists(target));
+        // A file that opened with a UTF-8 byte order mark keeps it, which
+        // Excel needs to read a CSV as UTF-8 and which a model rarely writes.
+        const keepsBom =
+          !isNewFile &&
+          !input.content.startsWith(UTF8_BOM) &&
+          (await startsWithUtf8Bom(files.fs, target));
         try {
           // Makes the folders it needs, as `tee` does.
-          await files.fs.writeFile(target, input.content);
+          await files.fs.writeFile(
+            target,
+            keepsBom ? `${UTF8_BOM}${input.content}` : input.content,
+          );
           const stats = await files.fs.stat(target);
 
           const [changedNote] = files.changedNotes();

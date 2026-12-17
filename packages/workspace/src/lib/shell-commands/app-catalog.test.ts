@@ -1,5 +1,6 @@
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { stubPlatform } from "../../test/helpers/stub-platform";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -143,7 +144,7 @@ describe("app catalog", () => {
 
   // The snapshots keep the exact lines the agent reads in review.
   it("sets an app up on the server it ships inside itself, and lists its steps", async () => {
-    const text = await catalog("fantastical");
+    const text = await catalogOnMac("fantastical");
     expect(text.split("\n\n")[0]).toMatchInlineSnapshot(`
       "fantastical  Fantastical  flexibits.com
         Calendar events and tasks in Fantastical.
@@ -169,14 +170,14 @@ describe("app catalog", () => {
         ).toISOString(),
       });
       onTestFinished(resetServedAppCatalog);
-      const text = await catalog("stopwatch");
+      const text = await catalogOnMac("stopwatch");
       expect(text).toContain("--auth env:STOPWATCH_TOKEN, then ask with");
       expect(text).toContain("3. Paste the token.");
     },
   );
 
   it("sets an app up on the package that drives it, with the app it drives and its steps", async () => {
-    const text = await catalog("airmail");
+    const text = await catalogOnMac("airmail");
     expect(text.split("\n\n")[0]).toMatchInlineSnapshot(`
       "airmail  Airmail  airmailapp.com
         Mail, calendars and contacts in Airmail.
@@ -370,6 +371,8 @@ describe("app catalog", () => {
     // A documentation server comes back when named, and only then.
     ["context7", "context7"],
   ])("answers %s with %s first", async (query, slug) => {
+    // Messages is offered only on a Mac.
+    onTestFinished(stubPlatform("darwin"));
     expect(searchAppCatalog(query)[0]?.slug).toBe(slug);
   });
 

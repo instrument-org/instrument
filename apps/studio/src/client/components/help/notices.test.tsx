@@ -15,11 +15,15 @@ const NOTICE = {
 
 const spies = vi.hoisted(() => ({
   claimToast: vi.fn<() => Promise<boolean>>(),
-  drawn: vi.fn(),
+  warning: vi.fn(),
 }));
 
 vi.mock("@/client/lib/toast", () => ({
-  toast: { dismiss: vi.fn(), drawn: spies.drawn, error: vi.fn() },
+  toast: Object.assign(vi.fn(), {
+    dismiss: vi.fn(),
+    error: vi.fn(),
+    warning: spies.warning,
+  }),
 }));
 vi.mock("@/client/components/window/context", () => ({
   useWindow: () => ({ openScreen: vi.fn() }),
@@ -27,7 +31,7 @@ vi.mock("@/client/components/window/context", () => ({
 vi.mock("@/client/components/window/tab-groups", () => ({
   useTabGroupActions: () => ({ revealChat: vi.fn() }),
 }));
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const query = (name: string) => ({
     experimental_liveOptions: () => ({
       initialData: name === "notices" ? [NOTICE] : [],
@@ -36,14 +40,14 @@ vi.mock("@/client/rpc/client", () => {
     }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       notices: {
         claimToast: { call: spies.claimToast },
         live: { list: query("notices") },
         markSeen: { mutationOptions: () => ({ mutationFn: vi.fn() }) },
       },
       problems: { live: { pending: query("problems") } },
-    },
+    }),
   };
 });
 
@@ -74,5 +78,5 @@ it.each([
     grant(true);
     await Promise.resolve();
   });
-  expect(spies.drawn).toHaveBeenCalledTimes(toasts);
+  expect(spies.warning).toHaveBeenCalledTimes(toasts);
 });

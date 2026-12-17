@@ -157,6 +157,7 @@ describe("prepareModelMessages", () => {
   function assistantMessageWithUsage(
     text: string,
     inputTokens: number,
+    reasoningTokens = 0,
   ): SessionMessage.AssistantWithParts {
     const message = assistantMessage(text);
     return {
@@ -170,8 +171,8 @@ describe("prepareModelMessages", () => {
             noCacheTokens: inputTokens,
           },
           inputTokens,
-          outputTokenDetails: { reasoningTokens: 0, textTokens: 0 },
-          outputTokens: 0,
+          outputTokenDetails: { reasoningTokens, textTokens: 0 },
+          outputTokens: reasoningTokens,
           totalTokens: inputTokens,
         },
       },
@@ -1049,6 +1050,65 @@ describe("prepareModelMessages", () => {
         expect(await storedBoundary()).toBeUndefined();
       });
 
+      // The reply reported 650 reasoning tokens, which take the reported 100
+      // past the warning at 680 when the request sends its reasoning.
+      const warning = expect.stringContaining("tokens of context remain");
+      it.each([
+        {
+          failed: false,
+          name: "this model's",
+          notice: warning,
+          sentBy: smallWindowModel,
+        },
+        {
+          failed: false,
+          name: "another model's",
+          notice: undefined,
+          sentBy: createMockAIGatewayModel({
+            canonicalId: "another-model",
+            contextLength: 1000,
+          }),
+        },
+        {
+          failed: true,
+          name: "a failed reply's",
+          notice: undefined,
+          sentBy: smallWindowModel,
+        },
+      ])(
+        "counts $name encrypted reasoning from an earlier turn only when the request sends it",
+        async ({ failed, notice, sentBy }) => {
+          await save(userMessage("First question"));
+          await save(assistantMessageWithUsage("First answer", 100));
+          await save(userMessage("Second question"));
+          const base = failed
+            ? failedMessage()
+            : assistantMessageWithUsage("", 100, 650);
+          await save({
+            ...base,
+            metadata: { ...base.metadata, aiGatewayModel: sentBy },
+            parts: [
+              {
+                metadata: partMetadata(base.id),
+                providerMetadata: {
+                  openai: {
+                    itemId: "rs_1",
+                    reasoningEncryptedContent: "x".repeat(4334),
+                  },
+                },
+                state: "done",
+                text: "",
+                type: "reasoning",
+              },
+              ...base.parts.filter(() => !failed),
+            ],
+          });
+          await save(userMessage("Third question"));
+
+          expect(noticeIn(await prepare(smallWindowModel))).toEqual(notice);
+        },
+      );
+
       it("puts the notice last, behind every cache breakpoint", async () => {
         await save(userMessage("First question"));
         await save(assistantMessageWithUsage("getting full", 700));
@@ -1873,6 +1933,48 @@ describe("prepareModelMessages", () => {
         await prepareWith(() => Promise.resolve(undefined));
 
         expect((await fs.readdir(saved)).toSorted()).toEqual(names.toSorted());
+      });
+
+      // The reply reported 650 reasoning tokens, which take a reported 250 to
+      // 900: past the 850 the step acts at, short of the 1,000 window.
+      it("summarizes before the window fills when earlier turns' encrypted reasoning nears it", async () => {
+        await save(userMessage("First question"));
+        const reasoned = assistantMessageWithUsage("turn 0", 200, 650);
+        await save({
+          ...reasoned,
+          metadata: { ...reasoned.metadata, aiGatewayModel: windowedModel },
+          parts: [
+            {
+              metadata: partMetadata(reasoned.id),
+              providerMetadata: {
+                openai: {
+                  itemId: "rs_1",
+                  reasoningEncryptedContent: "x".repeat(4334),
+                },
+              },
+              state: "done",
+              text: "",
+              type: "reasoning",
+            },
+            ...reasoned.parts,
+          ],
+        });
+        await save(userMessage("Go on"));
+        for (let index = 1; index <= 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 250));
+        }
+        const summarize = vi.fn(() =>
+          Promise.resolve({ summary: "Answered a first question.", usage: {} }),
+        );
+
+        const messages = await prepareWith(summarize, windowedModel);
+
+        expect(summarize).toHaveBeenCalledOnce();
+        expect(
+          modelTexts(messages).find((text) =>
+            text.includes("<context-rollover>"),
+          ),
+        ).toContain("Answered a first question.");
       });
 
       it.each(stepCases)(

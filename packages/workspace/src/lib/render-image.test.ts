@@ -288,6 +288,24 @@ describe("renderImage", () => {
     expect(image?.bytes.byteLength).toBeLessThanOrEqual(20_000);
   }, 30_000);
 
+  it("starts at JPEG when asked, where PNG would fit", async () => {
+    const result = await renderImage({
+      bytes: landscape,
+      format: "jpeg",
+      maxBytes: MAX_BYTES,
+      target: { height: 200, width: 400 },
+    });
+
+    const image = renderedImage(result);
+    expect(image?.mediaType).toBe("image/jpeg");
+    expect(measureImage(image?.bytes ?? Buffer.alloc(0))).toEqual({
+      format: "jpg",
+      height: 200,
+      mediaType: "image/jpeg",
+      width: 400,
+    });
+  }, 30_000);
+
   it("shrinks past the target when no encoding of it fits", async () => {
     const result = await renderImage({
       bytes: landscape,

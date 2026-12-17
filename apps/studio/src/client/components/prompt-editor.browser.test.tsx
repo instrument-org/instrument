@@ -51,12 +51,14 @@ const editorProps = {
 function EditorHost({
   commands,
   defaultValue,
+  disabled = false,
   editorRef,
   onChange,
   skills,
 }: {
   commands: NonNullable<ComponentProps<typeof PromptEditor>["commands"]>;
   defaultValue: string;
+  disabled?: boolean;
   editorRef: RefObject<null | PromptEditorRef>;
   onChange: () => void;
   skills: ComponentProps<typeof PromptEditor>["skills"];
@@ -76,6 +78,7 @@ function EditorHost({
         bounds={bounds}
         commands={commands}
         defaultValue={defaultValue}
+        disabled={disabled}
         onChange={onChange}
         ref={editorRef}
         skills={skills}
@@ -218,6 +221,39 @@ describe("PromptEditor in a browser", () => {
     await userEvent.keyboard("!");
 
     expect(onChange).toHaveBeenLastCalledWith("one src/app.ts !two");
+  });
+
+  // A send locks the box until the message is taken, and ProseMirror's
+  // `contenteditable="false"` blurs it. Typing on afterwards, without a click,
+  // has to land where the caret was.
+  it("takes typing at the caret again once a send unlocks it", async () => {
+    const onChange = vi.fn();
+    const ref = createRef<PromptEditorRef>();
+    const host = (disabled: boolean) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <TooltipProvider>
+          <EditorHost
+            commands={[]}
+            defaultValue=""
+            disabled={disabled}
+            editorRef={ref}
+            onChange={onChange}
+            skills={[]}
+          />
+        </TooltipProvider>
+      </QueryClientProvider>
+    );
+    const screen = await render(host(false));
+
+    await userEvent.click(editor());
+    await userEvent.keyboard("one two{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+    await screen.rerender(host(true));
+    await expect.element(editor()).toHaveAttribute("contenteditable", "false");
+    await screen.rerender(host(false));
+    await expect.element(editor()).toHaveAttribute("contenteditable", "true");
+    await userEvent.keyboard("!");
+
+    expect(onChange).toHaveBeenLastCalledWith("one !two");
   });
 
   // Plain Enter sends, so Shift-Enter is the only way to write a second line.

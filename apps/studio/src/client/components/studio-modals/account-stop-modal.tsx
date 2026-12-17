@@ -20,7 +20,8 @@ import {
   formatPlanPrice,
 } from "@/client/lib/billing";
 import { openAccount, openPlans } from "@/client/lib/billing-website";
-import { keptAtom } from "@/client/lib/kept-state";
+import { dismissalKey } from "@/client/lib/dismissal-keys";
+import { useDismissals } from "@/client/lib/dismissals";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -28,21 +29,6 @@ import { APP_NAME } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useAtom, useSetAtom } from "jotai";
 import { useEffect } from "react";
-import { z } from "zod";
-
-/**
- * When each account stop was announced, by `AccountStop.key`: kept for the
- * workspace, so a stop is announced once across windows and launches.
- */
-const announcedAtom = keptAtom<Record<string, number>>(
-  "layout",
-  "account-stops-announced.v1",
-  {},
-  (value, initial) => {
-    const parsed = z.record(z.string(), z.number()).safeParse(value);
-    return parsed.success ? parsed.data : initial;
-  },
-);
 
 const WORDS = {
   "access-revoked": {
@@ -216,12 +202,16 @@ function Plans({ onChosen }: { onChosen: () => void }) {
 function useAnnounceAccountStop() {
   const { data: status, isSignedIn } = useBillingStatus();
   const hasOwnAI = useHasOwnAI();
-  const [announced, setAnnounced] = useAtom(announcedAtom);
+  const { dismiss, dismissals } = useDismissals();
   const open = useSetAtom(accountStopModalAtom);
   const stop = isSignedIn ? accountStop(status) : undefined;
   const key = stop?.key;
   const outcome = stop?.outcome;
-  const isAnnounced = key !== undefined && announced[key] !== undefined;
+  // Until the dismissals are read, nothing is announced.
+  const isAnnounced =
+    dismissals === undefined ||
+    (key !== undefined &&
+      dismissals[dismissalKey.accountStop(key)] !== undefined);
   useEffect(() => {
     if (
       key === undefined ||
@@ -231,7 +221,7 @@ function useAnnounceAccountStop() {
     ) {
       return;
     }
-    setAnnounced((kept) => ({ ...kept, [key]: Date.now() }));
+    dismiss(dismissalKey.accountStop(key));
     open({ outcome });
-  }, [hasOwnAI, isAnnounced, key, outcome, open, setAnnounced]);
+  }, [dismiss, hasOwnAI, isAnnounced, key, outcome, open]);
 }

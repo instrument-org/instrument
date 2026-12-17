@@ -9,7 +9,7 @@ import { MESSAGE_CAP, takeMessageSlot } from "../../chat/message-cap";
 import { cardNamed } from "../../chat/wake";
 import { recordHandOff } from "../../shell-commands/task-hand-off";
 import { defineCapability } from "../define";
-import { requireChild } from "./children";
+import { requireChild, requireHere } from "./children";
 import { deliver } from "./delivery";
 import { TASKS_ARE_THE_CHATS } from "./roles";
 
@@ -39,6 +39,7 @@ export const taskSend = defineCapability({
   }),
   async run({ answer: withAnswer, message, now, task: named }, ctx) {
     const task = await requireChild(named, ctx);
+    await requireHere(task, "send");
     const prompt = message.trim();
     if (!prompt) {
       throw new Error(

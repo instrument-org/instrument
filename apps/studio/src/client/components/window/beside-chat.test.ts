@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { BROWSER_HREF, type WindowTab } from "@/client/atoms/window";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
@@ -10,6 +10,7 @@ import {
   CLICK_PLACES,
   comesUpOverWorkedIn,
   handOverBesideChat,
+  newTabHrefOn,
   openBesideChat,
   pageTypeOf,
   chatPickMakesGroup,
@@ -19,7 +20,7 @@ import {
   sideAcrossFromChat,
   sideAcrossFromChatUp,
 } from "./beside-chat";
-import { groupLayoutOf, type WindowTabs } from "./tab-model";
+import { backToOpenerOf, groupLayoutOf, type WindowTabs } from "./tab-model";
 import { chatHref, newChatHref } from "./window-href";
 
 const CHAT = ChatIdSchema.parse("2026-11-14-renewals");
@@ -531,6 +532,18 @@ describe("opening beside a chat", () => {
     expect(right?.tabs[0]?.past).toBeUndefined();
   });
 
+  it("takes the browser start's place across from it, Back returning to the chat", () => {
+    const start = { ...screenAt(BROWSER_HREF), id: "start", side: 1 as const };
+    const { state } = openBesideChat(
+      windowOf([chatTab, start], "chat", "start"),
+      opened,
+      PERSON,
+    );
+    const right = groupLayoutOf(state, G).sides[1];
+    expect(right?.tabs.map((tab) => tab.id)).toEqual(["opened"]);
+    expect(backToOpenerOf(state, "opened")?.id).toBe("chat");
+  });
+
   it("opens no tab for what an agent shows where the person is working", () => {
     const before = windowOf([chatTab, page("a", 1)], "a", "chat");
     const { front, id, state } = openBesideChat(before, agentOpened, SHOWN);
@@ -960,6 +973,7 @@ describe("where a plain click on each surface opens", () => {
     ["a folder", screenAt(folderHref("/Users/mac-user/Downloads")), "folder"],
     ["a new tab", newTab("n"), "newTab"],
     ["a new tab written in", newTab("n", undefined, "draft-1"), "chat"],
+    ["the browser's start page", screenAt(BROWSER_HREF), "newTab"],
     ["a built-in page", screenAt("/settings"), "builtIn"],
   ])("reads %s", (_label, tab, type) => {
     expect(pageTypeOf(tab)).toBe(type);
@@ -1230,5 +1244,45 @@ describe("a file a reply handed over, opened as the turn ends", () => {
       id: "mine",
       isNew: false,
     });
+  });
+});
+
+describe("what a new tab opens at", () => {
+  const NEW_CHAT = newChatHref();
+  it.each<[string, WindowTabs, 0 | 1, string]>([
+    [
+      "the side a chat alone makes",
+      windowOf([chatTab], "chat"),
+      1,
+      BROWSER_HREF,
+    ],
+    [
+      "the side an empty new chat alone makes",
+      windowOf([newTab("n")], "n"),
+      1,
+      BROWSER_HREF,
+    ],
+    [
+      "the page side across from a chat",
+      windowOf([chatTab, page("a", 1)], "a", "chat"),
+      1,
+      BROWSER_HREF,
+    ],
+    [
+      "the chat's own side across from a page",
+      windowOf([chatTab, page("a", 1)], "chat", "a"),
+      0,
+      NEW_CHAT,
+    ],
+    ["the side a page alone makes", windowOf([page("a")], "a"), 1, NEW_CHAT],
+    [
+      "beside two chats split on purpose",
+      windowOf([chatTab, onRight(newTab("n", undefined, "draft-1"))], "n"),
+      1,
+      NEW_CHAT,
+    ],
+    ["a chat alone's own side", windowOf([chatTab], "chat"), 0, NEW_CHAT],
+  ])("%s", (_label, state, side, expected) => {
+    expect(newTabHrefOn(state, G, side)).toBe(expected);
   });
 });

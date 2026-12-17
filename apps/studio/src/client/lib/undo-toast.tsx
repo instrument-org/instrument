@@ -44,7 +44,7 @@ export function undoOnShow() {
   return (
     document
       .querySelector(
-        '[data-sonner-toast][data-front="true"]:not([data-removed="true"]) [data-undo-keys]',
+        '[data-toast][data-front="true"]:not([data-removed="true"]) [data-undo-keys]',
       )
       ?.closest("button") ?? null
   );

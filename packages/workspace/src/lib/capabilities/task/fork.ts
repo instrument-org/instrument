@@ -4,7 +4,10 @@ import { z } from "zod";
 import { type ChatId } from "../../../schemas/chat-id";
 import { StoreId } from "../../../schemas/store-id";
 import { ChatReads } from "../../chat-reads";
-import { addChildTask, type ChatTask } from "../../chat/children";
+import { type TaskAsk } from "../../../schemas/task-ask";
+import { addChildTask, askTask, type ChatTask } from "../../chat/children";
+import { watchAsks } from "../../chat/tasks-elsewhere";
+import { findComputer, listComputers, otherComputersOn } from "../../computers";
 import { defaultTaskName } from "../../default-task-name";
 import { copyHandoffNotes } from "../../handoff-notes";
 import {
@@ -14,6 +17,7 @@ import {
 } from "../../background-processes";
 import { newMessage } from "../../new-message";
 import { getWorkspaceActorRef } from "../../workspace-actor-ref";
+import { getWorkspaceConfig } from "../../workspace-config";
 import { normalizeId } from "../../shell-commands/background-jobs";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { recordHandOff } from "../../shell-commands/task-hand-off";
@@ -36,6 +40,10 @@ export const taskNew = defineCapability({
       description:
         "Hands it a command of yours still running in the background (an id `jobs` lists), which it then waits on rather than you.",
     }),
+    on: z.string().optional().meta({
+      description:
+        "Runs it on another of the user's computers, by the name or id `instrument computers` shows. Only when the user asks for that computer, or the work needs it.",
+    }),
   }),
   name: "task.new",
   output: z.object({
@@ -44,8 +52,10 @@ export const taskNew = defineCapability({
     /** The background processes handed to it with `--job`. */
     jobs: z.array(z.string()).default([]),
     name: z.string(),
+    /** The computer it was asked of, by name, with `--on`. */
+    on: z.string().optional(),
   }),
-  async run({ brief, job, name }, ctx) {
+  async run({ brief, job, name, on }, ctx) {
     const directive = brief.trim();
     if (!directive) {
       throw new Error(
@@ -53,6 +63,24 @@ export const taskNew = defineCapability({
       );
     }
     const chatSessionId = ctx.sessionId;
+    if (on !== undefined) {
+      if (job.length > 0) {
+        throw new Error(
+          "--job hands over a command running on this computer, so it cannot go with --on.",
+        );
+      }
+      const title = name?.trim() || defaultTaskName(directive);
+      const ask = await askElsewhere({
+        brief: directive,
+        callPartId: ctx.asker.partId,
+        chatId: ctx.chatId,
+        chatSessionId,
+        on,
+        title,
+      });
+      recordHandOff({ kind: "created", sessionId: ask.id });
+      return { id: ask.handle, jobs: [], name: title, on: ask.on };
+    }
     const jobs = handedJobs(job, chatSessionId);
     const { model, modelURI } = await chatModel("new", ctx);
     const title = name?.trim() || defaultTaskName(directive);
@@ -93,8 +121,10 @@ id, t1. You are told when it finishes; do not poll it.`,
       words: ["task", "new"],
     },
   },
-  text: ({ id, jobs, name }) =>
-    `Started task ${id} ("${name}"). It is running now, in this folder with your folders.${jobs.length > 0 ? `\n${jobs.join(", ")} ${jobs.length === 1 ? "is" : "are"} ${id}'s now: it waits on ${jobs.length === 1 ? "it" : "them"}, and fg, kill and jobs here no longer see ${jobs.length === 1 ? "it" : "them"}.` : ""}\nYou will be told when it finishes; do not poll it or wait on it, and say nothing more about it until then unless the user asked something else.`,
+  text: ({ id, jobs, name, on }) =>
+    on !== undefined
+      ? `Asked ${on} to run task ${id} ("${name}"). It starts there once ${on} has this conversation, which can take a minute. You will be told when it finishes, or if ${on} has not started it within a few minutes; do not poll it or wait on it.`
+      : `Started task ${id} ("${name}"). It is running now, in this folder with your folders.${jobs.length > 0 ? `\n${jobs.join(", ")} ${jobs.length === 1 ? "is" : "are"} ${id}'s now: it waits on ${jobs.length === 1 ? "it" : "them"}, and fg, kill and jobs here no longer see ${jobs.length === 1 ? "it" : "them"}.` : ""}\nYou will be told when it finishes; do not poll it or wait on it, and say nothing more about it until then unless the user asked something else.`,
   where: TASKS_ARE_THE_CHATS,
 });
 
@@ -118,6 +148,84 @@ function handedJobs(args: string[], sessionId: StoreId.Session): string[] {
       );
     }
     return id;
+  });
+}
+
+/**
+ * Asks another of the person's computers to run a task of the chat, named
+ * by `on`: the `taskAsk` that computer starts it from once it has the
+ * chat's records (`startAskedTask`). Refused where the flag is off, for
+ * this computer, and for one that does not take tasks.
+ */
+async function askElsewhere({
+  brief,
+  callPartId,
+  chatId,
+  chatSessionId,
+  on,
+  title,
+}: {
+  brief: string;
+  callPartId: StoreId.Part | undefined;
+  chatId: ChatId;
+  chatSessionId: StoreId.Session;
+  on: string;
+  title: string;
+}): Promise<TaskAsk & { on: string }> {
+  if (!otherComputersOn()) {
+    throw new Error(
+      "--on: tasks on other computers are off on this computer. Run the task here.",
+    );
+  }
+  const found = findComputer(await listComputers(), on);
+  if ("error" in found) {
+    throw new Error(`--on: ${found.error}`);
+  }
+  const { computer } = found;
+  if (computer.here) {
+    throw new Error(
+      `--on: ${computer.name} is this computer. Leave out --on to run the task here.`,
+    );
+  }
+  if (!computer.takesTasks) {
+    throw new Error(
+      `--on: ${computer.name} does not take tasks. Tasks on other computers are off there, or its Instrument is older than this one.`,
+    );
+  }
+  const ask = await askTask(chatId, {
+    at: new Date(),
+    brief,
+    ...(callPartId && { call: callPartId }),
+    device: computer.device,
+    forkedAt: await forkPoint({ callPartId, chatId, chatSessionId }),
+    from: getWorkspaceConfig().deviceId,
+    id: StoreId.newSessionId(),
+    title,
+  });
+  watchAsks(chatId);
+  return { ...ask, on: computer.name };
+}
+
+/**
+ * Starts on this computer a task another computer asked it to run, as that
+ * computer named it, forked where it said, on the chat's model as this
+ * computer reaches it.
+ */
+export async function startAskedTask(
+  chatId: ChatId,
+  chatSessionId: StoreId.Session,
+  ask: TaskAsk,
+): Promise<ChatTask> {
+  const { model, modelURI } = await chatModel("new", { chatId });
+  return startFork({
+    asked: ask,
+    assignment: ask.brief,
+    callPartId: ask.call,
+    chatId,
+    chatSessionId,
+    model,
+    modelURI,
+    name: ask.title,
   });
 }
 
@@ -164,6 +272,7 @@ async function forkPoint({
  * been asked to start.
  */
 async function startFork({
+  asked,
   assignment,
   callPartId,
   chatId,
@@ -173,6 +282,8 @@ async function startFork({
   name,
   onSession,
 }: {
+  /** The ask another computer wrote for it, whose session, handle and fork point it takes. */
+  asked?: Pick<TaskAsk, "forkedAt" | "handle" | "id">;
   /** What the chat asks the task to do, as it wrote it. */
   assignment: string;
   /** The call starting it, whose step the task carries on from. */
@@ -195,8 +306,11 @@ async function startFork({
   const now = new Date();
   const task = await addChildTask(chatId, {
     createdAt: now,
-    forkedAtMessageId: await forkPoint({ callPartId, chatId, chatSessionId }),
-    id: StoreId.newSessionId(),
+    forkedAtMessageId:
+      asked?.forkedAt ??
+      (await forkPoint({ callPartId, chatId, chatSessionId })),
+    ...(asked && { handle: asked.handle }),
+    id: asked?.id ?? StoreId.newSessionId(),
     // The chat's rollover boundary holds for what the task carries on from,
     // so it sends what the chat sends rather than history the chat dropped.
     ...(chatSession.value.rolledOverAfterMessageId

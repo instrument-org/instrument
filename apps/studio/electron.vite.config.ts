@@ -15,6 +15,7 @@ import { build as viteBuild } from "vite";
 import { analyzer } from "vite-bundle-analyzer";
 
 import { recordBundledPackages } from "./electron-builder/bundled-packages";
+import { noElectronInWorkspace } from "./electron-builder/no-electron-in-workspace";
 import { recordStartupBundle } from "./electron-builder/startup-bundle";
 import { cacheTransforms, transformSalt } from "./scripts/dev-transform-cache";
 import { projectIconFill } from "./scripts/project-icon-fill";
@@ -74,7 +75,8 @@ const mainKeepsExternal = [
   "agent-browser",
   "dugite",
   "just-bash",
-  // Loads its native addon by a path relative to its own files.
+  // Each loads its native addon by a path relative to its own files.
+  "koffi",
   "velopack",
   "ws",
 ];
@@ -476,6 +478,11 @@ export default defineConfig(({ command }) => {
             "records-copier": createRequire(import.meta.url).resolve(
               "@instrument-org/workspace/records-copier",
             ),
+            // The workspace's host, which the app forks as a utility process
+            // (`workspace-host.ts`).
+            "workspace-host": createRequire(import.meta.url).resolve(
+              "@instrument-org/workspace/workspace-host",
+            ),
           },
         },
         rollupOptions: {
@@ -524,6 +531,10 @@ export default defineConfig(({ command }) => {
         ...(isProduction
           ? [
               recordBundledPackages("main"),
+              // The workspace runs in a process with no Electron; a
+              // production build bundles its dependencies, so the guard
+              // sees through them.
+              noElectronInWorkspace(),
               // `boot.ts` awaits `before-ready.ts` before `ready` and loads
               // `index.ts` once the first window is up, so all three are
               // startup, and the first two are what comes before the window.

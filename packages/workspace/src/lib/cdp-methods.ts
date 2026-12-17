@@ -55,14 +55,17 @@ export interface CdpMethodRule {
 }
 
 /** The agent-browser release whose commands this table was read from. */
-export const CDP_METHODS_READ_FROM = "0.45.0";
+export const CDP_METHODS_READ_FROM = "0.45.1";
 
 const TARGET_TREE =
   "the guest's debugger would answer with every Electron target (the app window, DevTools), so the bridge answers with the tabs the task holds";
 
 export const CDP_METHODS = {
   "Accessibility.enable": {},
-  "Accessibility.getFullAXTree": {},
+  "Accessibility.getFullAXTree": {
+    session: "wrapped",
+    why: "while the wrapper runs a `find role`, a tree in which more than one element matches is answered with an error, so agent-browser acts on none of them (`strict-role-find.ts`)",
+  },
   "Browser.close": {},
   "Browser.getVersion": {},
   "Browser.getWindowForTarget": {
@@ -99,6 +102,7 @@ export const CDP_METHODS = {
   "DOM.getNodeForLocation": {},
   "DOM.resolveNode": {},
   "DOM.setFileInputFiles": {},
+  "DOMSnapshot.captureSnapshot": {},
   "DOMStorage.setDOMStorageItem": {
     why: "sent only to restore saved state, which the agent-browser command refuses (`state`, `--state`, `--restore`)",
   },
@@ -215,10 +219,16 @@ export const CDP_METHODS = {
     main: "override",
     why: "a viewport capture is served from the guest's surface (a covered window made to draw), and a clip beyond the viewport, an element's or the whole page's, goes to the debugger a viewport's worth at a time, joined into one image of at most 16384 pixels a side",
   },
+  "Page.crash": {
+    main: "refuse",
+    sender: "none",
+    why: "agent-browser sends it only in its own tests; through a raw connection it would crash the renderer, and every page sharing it, the person's among them",
+  },
   "Page.createIsolatedWorld": {},
   "Page.enable": {},
   "Page.getFrameTree": {},
   "Page.getLayoutMetrics": {},
+  "Page.getNavigationHistory": {},
   "Page.handleJavaScriptDialog": {
     main: "override",
     why: "a page's alert, confirm, prompt and beforeunload are the app's own dialogs, asked in the tab, which main shows the agent as Page.javascriptDialogOpening and answers here; the debugger's own dialog events never reach the agent",
@@ -227,6 +237,10 @@ export const CDP_METHODS = {
     main: "wrapped",
     session: "wrapped",
     why: "the bridge refuses a file the agent's tools cannot read and holds the answer until the main frame loads; main gives it 20s, since Electron answers at commit",
+  },
+  "Page.navigateToHistoryEntry": {
+    main: "wrapped",
+    why: "agent-browser's back and forward; main takes it as the agent leaving the page, as for Page.navigate, so a page's beforeunload does not hold it up",
   },
   "Page.printToPDF": {
     main: "override",
@@ -259,6 +273,8 @@ export const CDP_METHODS = {
     main: "override",
     why: "stops main's own capture interval",
   },
+  "Preload.disable": {},
+  "Preload.enable": {},
   "Runtime.addBinding": {
     session: "wrapped",
     why: "recorded, and taken back when the connection closes, so nothing the agent left runs on the person's later loads in the tab",

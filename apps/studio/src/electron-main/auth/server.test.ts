@@ -129,7 +129,7 @@ describe("the assembled auth callback server", () => {
       );
       expect(response.status).toBe(400);
       expect(await response.text()).toBe("expired");
-      expect(mocks.capture).toHaveBeenCalledOnce();
+      expect(mocks.capture).not.toHaveBeenCalled();
     },
   );
 

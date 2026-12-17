@@ -28,17 +28,19 @@ export function permissionAnswerModelNote(
       ? data.target
       : `the ${data.file ? "file" : "folder"} ${data.target}`;
   const said =
-    data.answer === "declined"
-      ? data.kind === "folder" && !data.file
-        ? `The person said not now to ${what}. If you needed only a file or a few in it, call ${TOOL_NAMES.pickFiles} now so they can choose those themselves, rather than asking in words. Otherwise carry on without it, and say in a line what you skipped because of it.`
-        : `The person said not now to ${what}. Carry on without it, and say in a line what you skipped because of it.`
-      : data.through === "windows-protection"
-        ? `The person let ${APP_NAME} through Windows ransomware protection for ${what}. Run again what needed it.`
-        : data.through === "macos"
-          ? `macOS now lets ${APP_NAME} into ${what}. Run again what needed it.`
-          : data.home
-            ? `The person allowed their whole home folder in this chat, ${data.target} included. The folders in it that ask first still ask. Run again what needed it.`
-            : `The person allowed ${what}${data.answer === "always" ? " for every chat" : " in this chat"}. Run again what needed it.`;
+    data.answer === "declined" && data.macosPrivate
+      ? `The person allowed ${what}, but macOS keeps it to its own app: only Full Disk Access opens it, which ${APP_NAME} never asks for. Don't ask for it again. Carry on without it, and say in a line what you skipped because of it.`
+      : data.answer === "declined"
+        ? data.kind === "folder" && !data.file
+          ? `The person said not now to ${what}. If you needed only a file or a few in it, call ${TOOL_NAMES.pickFiles} now so they can choose those themselves, rather than asking in words. Otherwise carry on without it, and say in a line what you skipped because of it.`
+          : `The person said not now to ${what}. Carry on without it, and say in a line what you skipped because of it.`
+        : data.through === "windows-protection"
+          ? `The person let ${APP_NAME} through Windows ransomware protection for ${what}. Run again what needed it.`
+          : data.through === "macos"
+            ? `macOS now lets ${APP_NAME} into ${what}. Run again what needed it.`
+            : data.home
+              ? `The person allowed their whole home folder in this chat, ${data.target} included. The folders in it that ask first still ask. Run again what needed it.`
+              : `The person allowed ${what}${data.answer === "always" ? " for every chat" : " in this chat"}. Run again what needed it.`;
   return systemNote`${said}`;
 }
 

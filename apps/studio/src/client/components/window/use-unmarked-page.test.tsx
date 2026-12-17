@@ -15,8 +15,10 @@ const { downloadMark, marks } = vi.hoisted(() => {
   };
 });
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: { files: { downloadMark: { call: downloadMark } } },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    files: { downloadMark: { call: downloadMark } },
+  }),
 }));
 
 const PAGE = "/Users/mac-user/Dropbox/pricing.html";

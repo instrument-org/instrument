@@ -8,6 +8,7 @@ import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { type StoreId } from "../schemas/store-id";
+import { type TaskAsk } from "../schemas/task-ask";
 import { TypedError } from "./errors";
 import { isArriving } from "./records/arriving";
 import {
@@ -151,6 +152,17 @@ export namespace ChatWrites {
   ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
       wrote(writing.sites(chatId, sessionId, visited), undefined),
+    );
+  }
+
+  /** A task the chat asks another computer to run, whole, as this computer has it now. */
+  export function taskAsk(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    task: TaskAsk,
+  ): ResultAsync<void, TypedError.Storage> {
+    return records(chatId).andThen((writing) =>
+      wrote(writing.taskAsk(chatId, sessionId, task), undefined),
     );
   }
 

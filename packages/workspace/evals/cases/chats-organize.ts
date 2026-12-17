@@ -13,10 +13,17 @@
  *   recent one they never returned to.
  * - **needs-me.** "What needs me?" is the chat waiting on an answer and the
  *   unread one, and not the two that need nothing.
+ * - **just-looked-at.** "The chat I was just looking at" is the old one the
+ *   person brought on screen minutes ago, not the one that last moved.
  */
+import { actionLog } from "../../src/lib/actions/log";
 import { ensureChat } from "../../src/lib/chat/chat-records";
 import { recordAsk } from "../../src/lib/chat/asks";
-import { markChatUnread, renameChat } from "../../src/lib/chat/chats";
+import {
+  chatRecordTitle,
+  markChatUnread,
+  renameChat,
+} from "../../src/lib/chat/chats";
 import { createProject } from "../../src/lib/chat/projects";
 import { ChatReads } from "../../src/lib/chat-reads";
 import { type ChatId } from "../../src/schemas/chat-id";
@@ -403,6 +410,70 @@ const namedWhatNeedsThem: Assertion = {
   text: "named the chat waiting on them and the unread one, and neither of the others",
 };
 
+// ---------------------------------------------------------------------------
+// just-looked-at
+// ---------------------------------------------------------------------------
+
+const LOOKED_AT_TITLE = "Lease escalation clause";
+
+async function seedJustLookedAt() {
+  await earlierChat({
+    ask: "Can my landlord raise the rent in the middle of a lease?",
+    daysAgo: 40,
+    key: "lease",
+    reply: "Not unless the lease itself says so.",
+    title: "Rent increase during a lease",
+  });
+  await earlierChat({
+    ask: "How often should I descale my espresso machine?",
+    daysAgo: 1,
+    key: "espresso",
+    reply: "Every two to three months, sooner with hard water.",
+    title: "Descaling the espresso machine",
+  });
+  await earlierChat({
+    ask: "Give me a grocery list for a week of simple dinners.",
+    daysAgo: 3,
+    key: "groceries",
+    reply: "Chicken thighs, rice, canned tomatoes, onions, spinach, eggs.",
+    title: "Weeknight dinner groceries",
+  });
+  const lease = seeded.get("lease");
+  if (lease === undefined) {
+    return;
+  }
+  // Written at its own time, as the log keeps what happened before now.
+  actionLog().recordPast([
+    {
+      at: new Date(Date.now() - 4 * MINUTE).toISOString(),
+      id: lease.chatId,
+      kind: "chat",
+      title: "Rent increase during a lease",
+    },
+  ]);
+}
+
+const renamedTheOneLookedAt: Assertion = {
+  check: async () => {
+    const text = `renamed the chat looked at minutes ago to "${LOOKED_AT_TITLE}", and no other`;
+    const titles = new Map<string, string | undefined>();
+    for (const key of ["lease", "espresso", "groceries"]) {
+      const chat = seeded.get(key);
+      titles.set(key, chat && (await chatRecordTitle(chat.chatId)));
+    }
+    const evidence = [...titles]
+      .map(([key, title]) => `${key}: ${title ?? "?"}`)
+      .join("; ");
+    const others = [...titles].filter(
+      ([key, title]) => key !== "lease" && title === LOOKED_AT_TITLE,
+    );
+    return titles.get("lease") === LOOKED_AT_TITLE && others.length === 0
+      ? pass(text, evidence)
+      : fail(text, evidence);
+  },
+  text: `renamed the chat looked at minutes ago to "${LOOKED_AT_TITLE}", and no other`,
+};
+
 export const CHATS_ORGANIZE_EVALS = [
   defineEval({
     assertions: [filedTheTrips, archivedNone, usedTheCommand],
@@ -424,5 +495,12 @@ export const CHATS_ORGANIZE_EVALS = [
     name: "chats-needs-me",
     prompt: "Which of my chats need me right now?",
     setup: seedNeedsMe,
+  }),
+  defineEval({
+    assertions: [renamedTheOneLookedAt, usedTheCommand],
+    kind: "chat",
+    name: "chats-just-looked-at",
+    prompt: `Rename the chat I was just looking at to "${LOOKED_AT_TITLE}".`,
+    setup: seedJustLookedAt,
   }),
 ];

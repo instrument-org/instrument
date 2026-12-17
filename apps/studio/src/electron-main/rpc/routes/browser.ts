@@ -13,6 +13,7 @@ import {
 } from "@/electron-main/browser-view/download-list";
 import { retryDownloadFrom } from "@/electron-main/browser-view/downloads";
 import { passCommandMenuChordToPage } from "@/electron-main/menus/app-window";
+import { menuAnswerFor } from "@/electron-main/menus/menu-chord";
 import { configureGuestSession } from "@/electron-main/browser-view/guest-session";
 import {
   certificateExceptions,
@@ -73,7 +74,7 @@ import {
   getBrowserSessionDir,
 } from "@instrument-org/workspace/electron";
 import { log } from "@/electron-main/browser-view/log";
-import { app, nativeTheme } from "electron";
+import { app, Menu, nativeTheme } from "electron";
 import { z } from "zod";
 
 // Every recorded target and whether its guest has attached yet. The renderer
@@ -553,6 +554,77 @@ const noteWheelMissedPage = base
   .handler(({ input }) => {
     log.warn(
       `wheel missed page targetId=${input.targetId} asleep=${String(input.asleep)} opacity=${input.opacity} pointerEvents=${input.pointerEvents} pressesOffBy=${input.pressesOffBy} visibility=${input.visibility}${input.over ? ` over=${input.over}` : ""}`,
+    );
+  });
+
+// A key a person pressed with the window in front that nothing took: the
+// keyboard was on the window's body, in a part out of sight, or on a page's
+// element its guest had let go of. Told by the window once each time the
+// keyboard ends up nowhere. Only named keys are told, never what a key types.
+// See docs/follow-ups/keys-that-go-nowhere.md.
+const noteKeyWentNowhere = base
+  .input(
+    z.object({
+      /** What the keyboard was on: the body, a part out of sight, or a page's element. */
+      held: z.enum(["body", "hidden", "page"]),
+      /** A named key (`ArrowRight`), or `typing` for any key that types. */
+      key: z.string().max(40),
+      /** What the window's last press was on, by role or tag, and how long before. */
+      lastPress: z
+        .object({ ago: z.number(), on: z.string().max(40) })
+        .optional(),
+      pageOnScreen: z.boolean(),
+    }),
+  )
+  .handler(({ input }) => {
+    log.warn(
+      `key went nowhere key=${input.key} held=${input.held} pageOnScreen=${String(input.pageOnScreen)}${input.lastPress ? ` lastPress=${input.lastPress.on} pressAgo=${Math.round(input.lastPress.ago)}ms` : ""}`,
+    );
+  });
+
+// A Command or Control chord the window let through with the keyboard off
+// any text field: logged when no menu item can answer it either, so the press
+// did nothing. Told by the window at most once every 30 seconds.
+// See docs/follow-ups/keys-that-go-nowhere.md.
+let isChordLogOff = false;
+const noteChordLeftAlone = base
+  .input(
+    z.object({
+      alt: z.boolean(),
+      code: z.string().max(40),
+      control: z.boolean(),
+      /** What had the keyboard, by role or tag. */
+      held: z.string().max(40),
+      key: z.string().max(40),
+      meta: z.boolean(),
+      shift: z.boolean(),
+    }),
+  )
+  .handler(({ input }) => {
+    const menu = menuAnswerFor(Menu.getApplicationMenu(), input, {
+      isMac: process.platform === "darwin",
+    });
+    if (menu === "enabled" || isChordLogOff) {
+      return;
+    }
+    if (menu === "unread") {
+      isChordLogOff = true;
+      log.error(
+        "shortcut log off: this Electron gives no chord for the menu's role items (getDefaultRoleAccelerator)",
+      );
+      return;
+    }
+    const chord = [
+      input.control && "Ctrl",
+      input.alt && "Alt",
+      input.shift && "Shift",
+      input.meta && "Meta",
+      input.key.length === 1 ? input.key.toUpperCase() : input.key,
+    ]
+      .filter(Boolean)
+      .join("+");
+    log.warn(
+      `shortcut did nothing chord=${chord} held=${input.held} menu=${menu}`,
     );
   });
 
@@ -1244,6 +1316,8 @@ export const browser = {
   returnsKeyboard,
   syncHostFocus,
   syncRasterBudget,
+  noteChordLeftAlone,
+  noteKeyWentNowhere,
   noteWheelMissedPage,
   thumbnails,
   turnOnAdBlocking,

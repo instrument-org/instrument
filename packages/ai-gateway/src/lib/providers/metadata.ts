@@ -311,7 +311,8 @@ const PROVIDER_METADATA = {
     description:
       "Access to 200+ open-source AI models with optimized performance at scale",
     name: "Together AI",
-    tags: ["imageGeneration"],
+    // Together took its last image models off serverless on 2026-12-18.
+    tags: [],
     type: "together",
     url: addRef("https://www.together.ai"),
   },

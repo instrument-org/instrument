@@ -1,9 +1,16 @@
 import {
   configure,
+  ERR_BAD_FORMAT,
+  ERR_CENTRAL_DIRECTORY_NOT_FOUND,
+  ERR_EOCDR_LOCATOR_ZIP64_NOT_FOUND,
+  ERR_EOCDR_NOT_FOUND,
+  ERR_SPLIT_ZIP_FILE,
   type FileEntry,
   HttpRangeReader,
   ZipReader,
 } from "@zip.js/zip.js";
+
+import { ArchiveFormatError } from "./viewer-error";
 
 // Inflate on the thread that asked rather than in zip.js's own worker pool.
 // The workers are started from a blob URL, which the renderer's CSP does not
@@ -30,7 +37,7 @@ configure({ useWebWorkers: false });
 export async function readArchiveEntries(url: string): Promise<FileEntry[]> {
   const reader = openArchive(url);
   try {
-    const entries = await reader.getEntries();
+    const entries = await readEntries(reader);
     return entries.filter((entry): entry is FileEntry => !entry.directory);
   } finally {
     await closeQuietly(reader);
@@ -61,7 +68,7 @@ export async function readArchiveMember({
 }): Promise<Blob | null> {
   const reader = openArchive(url);
   try {
-    const entries = await reader.getEntries();
+    const entries = await readEntries(reader);
     const entry = entries.find(
       (candidate): candidate is FileEntry =>
         candidate.filename === name && !candidate.directory,
@@ -75,6 +82,30 @@ export async function readArchiveMember({
     return await inflateBounded({ entry, maxBytes });
   } finally {
     await closeQuietly(reader);
+  }
+}
+
+/**
+ * zip.js's messages for a file whose directory is missing or is not one: the
+ * end of the file never arrived, or the file was never a single zip.
+ */
+const FORMAT_ERRORS = new Set([
+  ERR_BAD_FORMAT,
+  ERR_CENTRAL_DIRECTORY_NOT_FOUND,
+  ERR_EOCDR_LOCATOR_ZIP64_NOT_FOUND,
+  ERR_EOCDR_NOT_FOUND,
+  ERR_SPLIT_ZIP_FILE,
+]);
+
+/** The archive's directory, with a file that is not a zip named as such. */
+async function readEntries(reader: ReturnType<typeof openArchive>) {
+  try {
+    return await reader.getEntries();
+  } catch (error) {
+    if (error instanceof Error && FORMAT_ERRORS.has(error.message)) {
+      throw new ArchiveFormatError(error);
+    }
+    throw error;
   }
 }
 

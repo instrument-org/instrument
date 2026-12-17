@@ -49,26 +49,9 @@ vi.mock("@/client/hooks/use-recent-files", async (importOriginal) => ({
 }));
 
 // Every query stays pending.
-vi.mock("@/client/rpc/client", () => {
-  const pending = () => new Promise(() => undefined);
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: pending,
-      get(_target, key) {
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({ queryFn: pending, queryKey: path });
-        }
-        if (key === "key") {
-          return () => path;
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({ mutationFn: pending, ...options });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 vi.mock("@/client/components/window/shell-context", () => ({
   useShell: () => ({
@@ -532,7 +515,7 @@ describe("the command menu's open tab at one of the app's own pages", () => {
         "# Pages",
         "Apps Settings · Settings",
         "History Settings · Settings",
-        "About · Settings",
+        "Labs · Settings",
         "Search the web for “settings”",
       ]
     `);

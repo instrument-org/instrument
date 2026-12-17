@@ -102,8 +102,6 @@ export function RatingCard({
               <ButtonGroup aria-label="Your answer" className="mt-2.5">
                 {ANSWERS.map(({ Icon, label, tag }) => (
                   <Button
-                    // The group joins them, so neighbors share one border.
-                    className="not-first:-ml-px"
                     key={tag}
                     onClick={() => {
                       openReportDialog(

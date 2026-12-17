@@ -19,6 +19,8 @@ export type ReportRequest = FeedbackRequest | ProblemReportRequest;
  * theirs to leave out.
  */
 export type FeedbackRequest = {
+  /** The id of the problem report this answers, when the team asked about one. */
+  answerTo?: string;
   /** Captures attached as it opens, as from a capture's own thumbnail. */
   captures?: readonly Capture[];
   /** The chat the feedback is about; none from Help or a new draft. */
@@ -89,6 +91,8 @@ export type FeedbackWriteup = NonNullable<FeedbackRequest["writeup"]>;
  * waits goes into that one (`withRequest`).
  */
 export type FeedbackDraft = {
+  /** The report it answers, from the request that started it or the first one that named one. */
+  answerTo: string | undefined;
   /** A chat a capture was taken in, when the dialog opened about none. */
   captureChat: ChatId | undefined;
   /** The chat the feedback is about, from the request that started it or the first one that named one. */
@@ -118,6 +122,7 @@ export type FeedbackDraft = {
 
 export function newFeedbackDraft(request: FeedbackRequest): FeedbackDraft {
   return {
+    answerTo: request.answerTo,
     captureChat: undefined,
     chatId: request.chatId,
     finished: false,
@@ -138,8 +143,8 @@ export function newFeedbackDraft(request: FeedbackRequest): FeedbackDraft {
 
 /**
  * The draft with what another request brings folded in: its captures,
- * pictures and write-up added, its chat and tag taken where the draft has
- * none, and its `onSent` heard too. A request about another chat than the draft's is held
+ * pictures and write-up added, its chat, tag and the report it answers taken
+ * where the draft has none, and its `onSent` heard too. A request about another chat than the draft's is held
  * as `offered` instead, since what it brings is about that chat.
  */
 function withRequest(
@@ -153,6 +158,7 @@ function withRequest(
   const { writeup } = request;
   return {
     ...draft,
+    answerTo: draft.answerTo ?? request.answerTo,
     chatId: draft.chatId ?? request.chatId,
     offered: undefined,
     onSent: request.onSent ? [...draft.onSent, request.onSent] : draft.onSent,

@@ -9,8 +9,8 @@ type Size = { bytes: number; complete: boolean } | null;
 const counts = new Map<string, null | number>();
 const sizes = vi.fn<(input: { path: string }) => Promise<Size>>();
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: {
       folderItemCount: {
         call: ({ path }: { path: string }) =>
@@ -18,7 +18,7 @@ vi.mock("@/client/rpc/client", () => ({
       },
       folderSize: { call: (input: { path: string }) => sizes(input) },
     },
-  },
+  }),
 }));
 
 beforeEach(() => {

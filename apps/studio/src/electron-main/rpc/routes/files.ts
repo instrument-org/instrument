@@ -75,6 +75,7 @@ import {
 } from "@/electron-main/lib/folder-asks";
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { pictureSize } from "@/electron-main/lib/picture-size";
+import { downloadFromCloud } from "@/electron-main/lib/cloud-download";
 import { findImage } from "@/electron-main/lib/vault-images";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
@@ -1255,6 +1256,22 @@ const findImageRoute = base
   .handler(async ({ input }) => ({ path: await findImage(input) }));
 
 /**
+ * Downloads a file a cloud service keeps here by name only, so it is on this
+ * computer by the time its tab comes up (`cloud-download.ts`). Whether it
+ * downloaded.
+ */
+const downloadFromCloudRoute = base
+  .input(z.object({ path: HostPathSchema }))
+  .output(z.boolean())
+  .handler(async ({ input }) => {
+    const filePath = await followAliases(input.path);
+    if (await isClosed(input.path, filePath)) {
+      return false;
+    }
+    return downloadFromCloud(filePath);
+  });
+
+/**
  * A picture's size in pixels from the head of its file (`picture-size.ts`),
  * or null for a kind not read that way, which the window measures itself.
  */
@@ -1671,6 +1688,7 @@ export const files = {
   read,
   rename,
   showInTrash,
+  downloadFromCloud: downloadFromCloudRoute,
   findImage: findImageRoute,
   folderItemCount: folderItemCountRoute,
   folderListed: folderListedRoute,

@@ -12,23 +12,9 @@ import { type Chat } from "./chats";
 import { currentDrag } from "./drag/session";
 
 // Every query stays pending.
-vi.mock("@/client/rpc/client", () => {
-  const pending = () => new Promise(() => undefined);
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: pending,
-      get(_target, key) {
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({ queryFn: pending, queryKey: path });
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({ mutationFn: pending, ...options });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 const CHAT: Chat = {
   archived: false,

@@ -2,6 +2,7 @@ import { ChatIdSchema, type Memory } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
 import {
+  cleanUpOffer,
   groupMemories,
   memoryLabel,
   memoryMatches,
@@ -103,5 +104,30 @@ describe("memoryLabel", () => {
     ["2fa-codes", "2fa codes"],
   ])("%s reads %j", (name, expected) => {
     expect(memoryLabel(name)).toBe(expected);
+  });
+});
+
+describe("cleanUpOffer", () => {
+  // Newest first, as the list gives them: `n` memories an hour apart,
+  // each from the chat `chatOf` names for its place.
+  const list = (n: number, chatOf: (i: number) => Memory["chat"]) =>
+    Array.from({ length: n }, (_, i) =>
+      memory(`m${i}`, NOON - i * 60_000, chatOf(i)),
+    );
+  const mixed = (i: number) => (i % 2 ? IMPORT : LISBON);
+
+  it.each([
+    ["too few saved since", list(60, mixed), NOON - 18.5 * 60_000, null],
+    ["a small list from many chats", list(30, mixed), 0, null],
+    ["a big list grown since", list(60, mixed), 0, { batch: null }],
+    ["one chat's run, at any size", list(25, () => IMPORT), 0, { batch: 25 }],
+    [
+      "one chat's run partly from before",
+      list(25, () => IMPORT),
+      NOON - 22.5 * 60_000,
+      null,
+    ],
+  ])("%s", (_, memories, since, offer) => {
+    expect(cleanUpOffer(memories, since)).toEqual(offer);
   });
 });

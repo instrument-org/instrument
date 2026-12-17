@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   groupTitleOf,
+  isUnreadInGroups,
   leadTabOf,
   type RowSides,
   useGroupLeadUpkeep,
@@ -237,5 +238,55 @@ describe("a group's name", () => {
         },
       ),
     ).toBe(name);
+  });
+});
+
+describe("whether the sidebar has a chat with a reply unseen", () => {
+  const unseen = ChatIdSchema.parse("2026-09-16-plan-the-garden");
+  const chatTab = (id: string, group: string): WindowTab => ({
+    group,
+    href: chatHref(unseen),
+    id,
+    kind: "screen",
+  });
+  const layouts = (tabs: WindowTab[], up: Record<string, string>) =>
+    ["a", "b"].map((group) => ({
+      group,
+      layout: groupLayoutOf({ activeByGroup: up, tabs }, group),
+    }));
+
+  it.each<
+    [string, WindowTab[], Record<string, string>, string | undefined, boolean]
+  >([
+    [
+      "in a group off screen",
+      [chatTab("a1", "a"), tab("b1", "b")],
+      {},
+      "b",
+      true,
+    ],
+    [
+      "behind the tab up on screen",
+      [tab("a1", "a"), chatTab("a2", "a")],
+      { a: "a1" },
+      "a",
+      true,
+    ],
+    [
+      "up in the group on screen",
+      [chatTab("a1", "a"), tab("a2", "a")],
+      { a: "a1" },
+      "a",
+      false,
+    ],
+    ["in no group", [tab("a1", "a"), tab("b1", "b")], {}, undefined, false],
+  ])("is %s: %s", (_, tabs, up, groupUp, expected) => {
+    expect(
+      isUnreadInGroups({
+        groupUp,
+        groups: layouts(tabs, up),
+        unread: new Set([unseen]),
+      }),
+    ).toBe(expected);
   });
 });

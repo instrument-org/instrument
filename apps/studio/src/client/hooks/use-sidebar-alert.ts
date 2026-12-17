@@ -64,9 +64,14 @@ export function isUpdateOnItsWay(status: string | undefined) {
 /**
  * The one dot the sidebar's button carries while the sidebar is away, for
  * something waiting in it: a warning for the connection or a build that
- * can't update (the amber pills in its top row and foot), or the ?'s dot.
+ * can't update (the amber pills in its top row and foot), a problem the ?
+ * holds (a crash to report, a critical notice), or a chat in it with a reply
+ * unseen (`isUnread`), green as that chat's own dot. What is only new in
+ * Help (a notice, an update ready) stays on the ?.
  */
-export function useSidebarAlert(): "new" | "problem" | "warning" | null {
+export function useSidebarAlert(
+  isUnread: boolean,
+): "problem" | "unread" | "warning" | null {
   const network = useNetworkStatus();
   const { data: updateState } = useQuery(
     rpcClient.updates.live.status.experimental_liveOptions(),
@@ -80,5 +85,8 @@ export function useSidebarAlert(): "new" | "problem" | "warning" | null {
   if (isOffline || isStuck) {
     return "warning";
   }
-  return help;
+  if (help === "problem") {
+    return "problem";
+  }
+  return isUnread ? "unread" : null;
 }

@@ -9,6 +9,7 @@ import {
   tabsActedInBy,
   takeTabNews,
 } from "../../../lib/tab-activity";
+import { armStrictRoleFind } from "../../../lib/strict-role-find";
 import { StoreId } from "../../../schemas/store-id";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { type WindowTabAction } from "../../../schemas/window-tab";
@@ -188,6 +189,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
     }[]
   >();
   const pages = new Map<BrowserTargetId, { title: string; url: string }>();
+  const titleWatchers = new Map<BrowserTargetId, (() => void)[]>();
   /** The guests the bridge closed itself, pages that never had a tab. */
   const closedPages: BrowserTargetId[] = [];
   const sent: Record<string, unknown>[] = [];
@@ -264,6 +266,13 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
         subscribers.set(targetId, [
           ...(subscribers.get(targetId) ?? []),
           { onDetach, onEvent },
+        ]);
+        return vi.fn();
+      },
+      subscribeTitle: (targetId: BrowserTargetId, onTitle: () => void) => {
+        titleWatchers.set(targetId, [
+          ...(titleWatchers.get(targetId) ?? []),
+          onTitle,
         ]);
         return vi.fn();
       },
@@ -357,6 +366,15 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       for (const { onEvent } of subscribers.get(targetId) ?? []) {
         onEvent("Page.frameNavigated", { frame: { id: "f", url: page.url } });
         onEvent("Page.loadEventFired", { timestamp: 1 });
+      }
+      await flush();
+    },
+    /** A tab's page setting its title from script, with no load or navigation. */
+    retitles: async (targetId: BrowserTargetId, title: string) => {
+      const page = pages.get(targetId) ?? { url: "https://example.com/" };
+      pages.set(targetId, { ...page, title });
+      for (const onTitle of titleWatchers.get(targetId) ?? []) {
+        onTitle();
       }
       await flush();
     },
@@ -556,6 +574,46 @@ describe("a session's browser", () => {
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it("refuses the tree a find role reads when more than one element matches, and only while the wrapper has it armed", async () => {
+    const only = tab();
+    const { command, sendCommand } = connect();
+    const button = (name: string, backendDOMNodeId: number) => ({
+      backendDOMNodeId,
+      ignored: false,
+      name: { type: "computedString", value: name },
+      nodeId: String(backendDOMNodeId),
+      role: { type: "role", value: "button" },
+    });
+    const tree = {
+      nodes: [button("Send later", 1), button("Send", 2), button("Cancel", 3)],
+    };
+    sendCommand.mockImplementation((_targetId, method) =>
+      Promise.resolve(method === "Accessibility.getFullAXTree" ? tree : {}),
+    );
+    const attached = await command("Target.attachToTarget", {
+      flatten: true,
+      targetId: only.tabId,
+    });
+    const page = attached.result?.sessionId as string;
+
+    const disarm = armStrictRoleFind(SESSION_ID, {
+      action: "click",
+      exact: false,
+      name: "Send",
+      role: "button",
+    });
+    const refused = await command("Accessibility.getFullAXTree", {}, page);
+    const told = disarm();
+    const after = await command("Accessibility.getFullAXTree", {}, page);
+
+    expect(refused).toEqual({
+      error: { code: -32_000, message: told?.trimEnd() },
+      id: expect.any(Number),
+    });
+    expect(told).toContain('"Send later", "Send"');
+    expect(after.result).toEqual(tree);
   });
 
   it("judges a tab's local files by the folders of the session's chat", async () => {
@@ -1005,6 +1063,25 @@ describe("a session's browser", () => {
         (info) => info.title,
       ),
     ).toEqual(["Glass - Wikipedia"]);
+  });
+
+  it("tells the agent a title its page set from script", async () => {
+    const driven = tab();
+    const { command, events, retitles } = connect();
+    await command("Target.setDiscoverTargets", { discover: true });
+    await command("Target.attachToTarget", {
+      flatten: true,
+      targetId: driven.tabId,
+    });
+
+    await retitles(driven.targetId, "Practice page · step 3 of 5");
+
+    expect(
+      events("Target.targetInfoChanged").map(
+        (params) =>
+          (params as { targetInfo: { title: string } }).targetInfo.title,
+      ),
+    ).toEqual(["Practice page · step 3 of 5"]);
   });
 
   it("tells the agent a tab whose page another window took is back, to attach to again", async () => {

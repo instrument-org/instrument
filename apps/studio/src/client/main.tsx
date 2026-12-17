@@ -15,6 +15,7 @@ import { initWheelZoom } from "./lib/page-chords";
 import { initNetworkStatusForwarding } from "./lib/network-status-forwarding";
 import { reportClosedRPCPort } from "./lib/report-closed-rpc-port";
 import { watchScrollFades } from "./lib/scroll-fades";
+import { watchSlowFrames } from "./lib/slow-frames";
 import { initDebugRpcBridge } from "./lib/debug-rpc-bridge";
 import { initStudioDrive } from "./lib/studio-drive";
 import { initSystemContextMenuOnShift } from "./lib/system-context-menu-on-shift";
@@ -73,6 +74,7 @@ function start() {
     initBrowserNavigationNotices();
     // The window's tabs, for driving scripts.
     initStudioDrive();
+    watchSlowFrames();
     reportClosedRPCPort().catch(() => {
       // The main process logs a report that failed to send.
     });

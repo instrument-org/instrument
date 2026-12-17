@@ -20,8 +20,10 @@ const { commandCall, router } = vi.hoisted(() => ({
   router: {},
 }));
 vi.mock("@tanstack/react-router", () => ({ useRouter: () => router }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: { window: { events: { command: { call: commandCall } } } },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    window: { events: { command: { call: commandCall } } },
+  }),
 }));
 
 function Commands({

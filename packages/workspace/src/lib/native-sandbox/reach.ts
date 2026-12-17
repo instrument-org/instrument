@@ -20,6 +20,17 @@ export interface NativeReach {
    * reach. Every one of them where absent.
    */
   closedServices?: readonly AppService[];
+  /**
+   * The one program run with the person's keychain open (`commandSignIn`),
+   * on macOS. The keychain opens as a whole, so nothing else runs beside it:
+   * the program starts only itself and the system's own `security`.
+   */
+  keychainFor?: {
+    /** Folders it saves a renewed sign-in to, beside the keychain. */
+    folders: readonly string[];
+    /** The program's real path, through any link. */
+    program: string;
+  };
 }
 
 const reachStorage = new AsyncLocalStorage<NativeReach>();

@@ -67,6 +67,15 @@ export const REPORT_NOTE_MAX_LENGTH = 5000;
 
 /** One report as it is sent: the body of `POST /reports`. */
 export const ReportInputSchema = z.object({
+  /**
+   * The id of the report this answers, when the team asked the person about
+   * one: the service puts it with that report, and takes an id it doesn't
+   * know as feedback of its own.
+   */
+  answer_to: z
+    .string()
+    .regex(/^[a-z2-7]{12}$/)
+    .optional(),
   automatic: z.boolean(),
   /** Exactly the text the person saw under Show details. Feedback has none. */
   details: z.string().max(MAX_REPORT_DETAILS).optional(),

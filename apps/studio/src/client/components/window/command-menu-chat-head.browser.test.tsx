@@ -14,23 +14,9 @@ import { GroupTabContext } from "./group-tab";
 import { chatHref } from "./window-href";
 
 // Every query stays pending.
-vi.mock("@/client/rpc/client", () => {
-  const pending = () => new Promise(() => undefined);
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: pending,
-      get(_target, key) {
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return () => ({ queryFn: pending, queryKey: path });
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({ mutationFn: pending, ...options });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 const { deleteChat } = vi.hoisted(() => ({
   deleteChat: vi.fn<(chat: Chat) => void>(),

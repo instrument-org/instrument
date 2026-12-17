@@ -1,6 +1,6 @@
 # Which parts of the app write their log too fast
 
-**Status:** open · **Check after:** 2026-12-10, after a week or more on a beta that carries the day warning · **Last checked:** 2026-11-26
+**Status:** resolved 2026-12-16: the warnings caught one flood in three weeks, and its cause is fixed (see Result) · **Last checked:** 2026-12-16
 
 ## What we're waiting to learn
 
@@ -36,4 +36,9 @@ Checked 2026-11-26 against the installed app's main log on two Macs: the primary
 - The sanity check failed on the laptop: the extension's background worker console, forwarded to the log at info under `BrowserViewManager`, was 94% of the current log, 5.4 MB in its busiest day at 35 to 500 KB an hour, and had cut the rotation from about eight days to two. Every other scope on either Mac stayed under 0.2 MB a day.
 - The commit that stops forwarding extension worker console output (Chrome keeps it in the worker's DevTools) fixes the cause; ten days of that log replayed without those lines go from 15.5 MB to 1.4 MB. The day warning was added beside it so the next drip shows. Replaying both Macs' logs through the meter, it fires only for that scope (five times in ten days on the laptop, never on the desktop).
 
-Left open for a week on a beta carrying the day warning.
+Checked again 2026-12-16 on the same two Macs, three weeks on.
+
+- One warning, on the desktop: `(none)` passed 1 MB within a day and, 33 seconds later, within an hour. Over 40 minutes one handled exception was logged 187 times at 7 to 30 KB each.
+- The size was a bug: the log asks for an exception with no breadcrumbs, and `slice(-0)` gave it all of them, up to 100 log lines, earlier copies of the same exception among them. It had been so since exceptions were first written this way, and breadcrumbs were 3.5 MB of the desktop's 15.0 MB of log. The commit that closes this fixes the count in `formatExceptionEvent`; an exception without them averages 2 to 4 KB.
+- No warning on the laptop, where extension worker output is gone from the log.
+- Outside that day the two logs grew by 30 to 800 KB a day, so the 8 to 16 MB kept is ten days at the busiest rate and months at the usual one. The largest scope is `BrowserViewManager`, about 0.35 MB a day on the desktop.

@@ -9,10 +9,13 @@ export const RECORD_ACTION_CHANNEL = "record-action";
 
 /**
  * The kinds of action a window may report: the screen in front once it
- * settles, and the errors it showed. Every other kind is recorded where it
- * happens, in the main process, and one a window sends is ignored.
+ * settles, the errors it showed, and the bookmarks the person added or
+ * removed in it, which main cannot tell from the ones the window changes on
+ * its own. Every other kind is recorded where it happens, in the main
+ * process, and one a window sends is ignored.
  */
 export const WINDOW_ACTION_KINDS = [
+  "change",
   "chat",
   "error",
   "folder",

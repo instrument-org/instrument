@@ -93,6 +93,7 @@ function importRegistryFile(contents: string) {
       );
     }
   } finally {
+    // oxlint-disable-next-line studio/no-junction-following-fs -- a folder made above holding one .reg file, and this module loads with Velopack's install hooks before anything of the app, so it takes nothing from the workspace package
     fs.rmSync(path.dirname(file), { force: true, recursive: true });
   }
 }

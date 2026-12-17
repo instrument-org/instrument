@@ -460,6 +460,9 @@ export function requestWorkspaceMove({
  */
 const COPY_MARK_FILE = "move-copy-mark";
 
+/** How many launches may stop partway through placing the records before the move is given up. */
+const COPY_ATTEMPTS = 2;
+
 /**
  * Make the move the registry entry records, before any store opens, and
  * answer the workspace where it now is.
@@ -503,7 +506,10 @@ const COPY_MARK_FILE = "move-copy-mark";
  * leaves everything where it was. Another live process holding the
  * workspace (a second development instance) postpones the steps left to a
  * launch that finds it closed, and this launch opens the live copy. Never
- * throws: a step that fails is reported and retried on the next launch.
+ * throws: a step that fails is reported and retried on the next launch. A
+ * launch that ends partway through step 1 throws nothing to catch, so each
+ * launch counts itself in the entry before step 1 (`copyAttempts`), and the
+ * third finds two and gives the move up, leaving everything where it was.
  *
  * Two launches at once take turns: the one making the move holds a lock in
  * the machine folder (`move.lock`) until it has marked the workspace open,
@@ -646,11 +652,44 @@ function makeMove({
             done.push(`found no records at ${fromData} to move to ${to}`);
             return { done, workspace };
           }
-          const how = placeEntrySync(fromData, toData, (copy) => {
-            const copyMark = randomUUID();
-            updatePendingMove(userDataDir, workspace.id, { copyMark });
-            fs.writeFileSync(path.join(copy, COPY_MARK_FILE), copyMark);
+          // A launch that ended partway through placing the records (a
+          // crash in the copy, a forced quit) left its count behind. After
+          // a second, the move is given up rather than tried on every
+          // launch, so nothing in it can keep the app from opening.
+          const attempts = pending.copyAttempts ?? 0;
+          if (attempts >= COPY_ATTEMPTS) {
+            clearPendingMove(userDataDir, workspace.id);
+            done.push(
+              `gave up the move to ${to}: ${attempts.toString()} launches stopped partway through putting ${fromData} there; left everything where it was`,
+            );
+            return { done, workspace };
+          }
+          updatePendingMove(userDataDir, workspace.id, {
+            copyAttempts: attempts + 1,
           });
+          let how: "copied" | "renamed";
+          try {
+            how = placeEntrySync(
+              fromData,
+              toData,
+              (copy) => {
+                const copyMark = randomUUID();
+                updatePendingMove(userDataDir, workspace.id, { copyMark });
+                fs.writeFileSync(path.join(copy, COPY_MARK_FILE), copyMark);
+              },
+              (link, error) => {
+                done.push(
+                  `left out the link ${link}, which ${to} cannot hold (${String(error)})`,
+                );
+              },
+            );
+          } catch (error) {
+            // An error this launch lived through is retried as before.
+            updatePendingMove(userDataDir, workspace.id, {
+              copyAttempts: attempts === 0 ? undefined : attempts,
+            });
+            throw error;
+          }
           done.push(
             `${how === "renamed" ? "moved" : "copied"} ${fromData} to ${toData}`,
           );
@@ -816,7 +855,11 @@ function isErrorCode(error: unknown, code: string) {
 function updatePendingMove(
   userDataDir: string,
   id: string,
-  change: { copyMark?: string; leftAside?: true },
+  change: {
+    copyAttempts?: number | undefined;
+    copyMark?: string;
+    leftAside?: true;
+  },
 ) {
   updateRegistry(userDataDir, (current) => ({
     ...current,

@@ -50,6 +50,18 @@ import { enqueueWake, holdWake, saveNote, type WakePart } from "./wake-queue";
 import { WAKE_SUMMARY_MAX_LENGTH } from "./wake-summary";
 import { type ChatId } from "../../schemas/chat-id";
 import { sleepsBetween } from "../awake-clock";
+import { startAskedTask } from "../capabilities/task/fork";
+import { onChatArrival } from "../records/take-arrivals";
+import { otherComputersOn } from "../computers";
+import {
+  askedFromElsewhere,
+  newsOfAsks,
+  runsElsewhere,
+  startTasksAskedHere,
+  startTasksLeftAskedHere,
+  watchAsksLeftOpen,
+  watchedAsks,
+} from "./tasks-elsewhere";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -121,6 +133,44 @@ export function startChatWake(
         getWorkspaceConfig().captureException(error);
       });
   });
+  // Another computer's files bring the tasks this one asked it to run, and
+  // the asks other computers made of this one.
+  onChatArrival((chatId) => {
+    if (!otherComputersOn()) {
+      return;
+    }
+    previous = previous
+      .then(async () => {
+        await startTasksAskedHere(chatId, startAskedTask);
+        await tellOfAsks(chatId, workspaceRef);
+      })
+      .catch((error: unknown) => {
+        getWorkspaceConfig().captureException(error);
+      });
+  });
+  // What no arrival brings again is looked for once the flag is on, at
+  // launch or when it is turned on: this computer's asks left open, and
+  // asks of this computer that reached it while it was closed or off.
+  let lookedWhileOn = false;
+  const lookOnceOn = () => {
+    if (!otherComputersOn()) {
+      lookedWhileOn = false;
+      return;
+    }
+    if (lookedWhileOn) {
+      return;
+    }
+    lookedWhileOn = true;
+    previous = previous
+      .then(async () => {
+        await watchAsksLeftOpen();
+        await startTasksLeftAskedHere(startAskedTask);
+      })
+      .catch((error: unknown) => {
+        getWorkspaceConfig().captureException(error);
+      });
+  };
+  lookOnceOn();
   // A task that stops making progress wakes its chat with where it is, so
   // a hung model call or a task lost in the weeds is found by the agent
   // rather than by the person. One still calling tools never does.
@@ -128,6 +178,16 @@ export function startChatWake(
     checkStalls(workspaceRef, callWaitMs).catch((error: unknown) => {
       getWorkspaceConfig().captureException(error);
     });
+    lookOnceOn();
+    // An ask another computer has not started is news only with time, so
+    // the clock checks the asks this process has seen.
+    for (const chatId of watchedAsks()) {
+      previous = previous
+        .then(() => tellOfAsks(chatId, workspaceRef))
+        .catch((error: unknown) => {
+          getWorkspaceConfig().captureException(error);
+        });
+    }
   }, STALL_CHECK_MS);
   timer.unref();
 }
@@ -277,12 +337,14 @@ export async function noteTasksInterruptedByQuit(
       await Promise.all(
         chatTasks.map((task) => settleCutOffCalls(task, closedAt)),
       );
-      const events = await Promise.all(chatTasks.map(interruptedEvent));
+      const events = await Promise.all(
+        (await reportedHere(chatTasks)).map(interruptedEvent),
+      );
       await Promise.all(
         chatTasks.map((task) => markTaskStopped(chatId, task.id, "app")),
       );
       const sessionId = sessionOfChat(chatId);
-      if (sessionId !== undefined) {
+      if (sessionId !== undefined && events.length > 0) {
         await saveNote(chatId, sessionId, {
           data: { events },
           type: "data-taskEvent",
@@ -324,10 +386,15 @@ async function noteTasksCutOffByCrash(
   if (tasks.length === 0) {
     return;
   }
-  const events = await Promise.all(tasks.map(interruptedEvent));
+  const events = await Promise.all(
+    (await reportedHere(tasks)).map(interruptedEvent),
+  );
   await Promise.all(
     tasks.map((task) => markTaskStopped(chatId, task.id, "app")),
   );
+  if (events.length === 0) {
+    return;
+  }
   await saveNote(chatId, chatSessionId, {
     data: { events },
     type: "data-taskEvent",
@@ -396,6 +463,44 @@ async function interruptedEvent(task: ChatTask): Promise<TaskEvent> {
   };
 }
 
+/**
+ * The tasks among these that this computer tells their chat about: all
+ * but those another computer asked it to run, which that computer reports.
+ */
+async function reportedHere(tasks: ChatTask[]): Promise<ChatTask[]> {
+  const asked = await Promise.all(
+    tasks.map((task) => askedFromElsewhere(task.chatId, task.id)),
+  );
+  return tasks.filter((_, index) => asked[index] === undefined);
+}
+
+/**
+ * Tells a chat what came of the tasks this computer asked others to run
+ * (`newsOfAsks`): a turn ended through the note a task here wakes it with,
+ * and an ask not started through a note of its own.
+ */
+async function tellOfAsks(
+  chatId: ChatId,
+  workspaceRef: WorkspaceActorRef,
+): Promise<void> {
+  for (const news of await newsOfAsks(chatId)) {
+    if (news.kind === "ended") {
+      // The person's stop leaves a note that starts no turn, as one here
+      // does; the app closing there is news this computer tells.
+      const notice = news.stoppedBy && {
+        by: news.stoppedBy,
+        wakesChat: true,
+      };
+      await onSessionDone(
+        { id: chatId, sessionId: news.sessionId, ...(notice && { notice }) },
+        workspaceRef,
+      );
+    } else {
+      schedule(chatId, news.event, workspaceRef);
+    }
+  }
+}
+
 async function checkStalls(
   workspaceRef: WorkspaceActorRef,
   callWaitMs: CallWaitMs | undefined,
@@ -412,7 +517,8 @@ async function checkStalls(
     )
   ).flat();
   stalls.keepOnly(new Set(working.map((task) => task.id)));
-  for (const task of working) {
+  // A task another computer asked for is that computer's to report.
+  for (const task of await reportedHere(working)) {
     const { chatId } = task;
     const ref = { sessionId: task.id, chatId };
     const messages = await ownMessages(ref);
@@ -492,7 +598,8 @@ async function onSessionDone(
     ...(said === undefined ? [] : needsNamedIn(said)),
     ...(stop ? [] : (await openAsksOf(chatId, sessionId)).map(cardNeed)),
   ];
-  if (stop) {
+  // The computer running it marks its own stop.
+  if (stop && !(await runsElsewhere(chatId, sessionId))) {
     await markTaskStopped(chatId, sessionId, stop.by);
   }
   // The pages it leaves open, which the chat may show the user.
@@ -503,6 +610,10 @@ async function onSessionDone(
     getWorkspaceConfig().captureException,
   );
   if (stop && !stop.wakesChat) {
+    return;
+  }
+  // The computer that asked for it tells the chat, from its log.
+  if (await askedFromElsewhere(chatId, sessionId)) {
     return;
   }
   // A chat nobody has written in has no conversation to report to: the eval

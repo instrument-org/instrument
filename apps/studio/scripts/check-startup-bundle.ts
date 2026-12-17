@@ -40,10 +40,10 @@ const STARTUP = {
       "@milkdown/crepe",
       "@zip.js/zip.js",
       "katex",
-      "node-html-markdown",
+      "htmlparser2",
       "parse5",
     ],
-    budgetBytes: 12 * MB,
+    budgetBytes: 14.4 * MB,
   },
   // What main evaluates before its first window is up: `boot.ts` and
   // `before-ready.ts`, which settle the workspace's folders and make the

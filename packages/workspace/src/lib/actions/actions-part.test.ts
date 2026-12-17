@@ -158,10 +158,17 @@ describe("actionsNoteRows", () => {
             name: "Kitchen remodel quotes",
             thing: "chat",
           }),
+          at(0, {
+            did: "added",
+            kind: "change",
+            name: "/Users/mac-user/Sites/garden",
+            thing: "folder",
+            to: "Garden",
+          }),
         ],
         { chatId, sentAt: SENT },
       ).map((row) => row.kind),
-    ).toEqual(["setting", "change-chat"]);
+    ).toEqual(["setting", "change-chat", "change-project"]);
   });
 
   it("names each app of a run of app rows once", () => {

@@ -187,9 +187,14 @@ const OpenedFileSchema = z.object({
 });
 
 const live = {
-  /** Selections for the browser start, excluding destinations already bookmarked. */
+  /** Selections for the browser start, excluding destinations already bookmarked and, from the frequent sites, the person's apps' sites. */
   startPages: base
-    .input(z.object({ excludedUrls: z.array(z.string()) }))
+    .input(
+      z.object({
+        appSites: z.array(z.string()).default([]),
+        excludedUrls: z.array(z.string()),
+      }),
+    )
     .output(
       eventIterator(
         z.object({
@@ -203,7 +208,8 @@ const live = {
       yield* distinct(
         liveRead({
           changes: [store.changes.subscribe("pages", { signal })],
-          read: () => store.startPages(input.excludedUrls, Date.now()),
+          read: () =>
+            store.startPages(input.excludedUrls, Date.now(), input.appSites),
         }),
       );
     }),

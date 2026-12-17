@@ -66,6 +66,123 @@ const PermissionSchema = z.object({
   title: z.string().optional(),
 });
 
+/** What every change to one of the app's own things has: the thing, and its name as the person sees it. */
+function changeFields<Thing extends string>(thing: Thing) {
+  return {
+    at: At,
+    kind: z.literal("change"),
+    name: z.string(),
+    thing: z.literal(thing),
+  };
+}
+
+/**
+ * Something of the app's own the person changed, by its name: one shape for
+ * each thing and what can be done to it, so `from` and `to` are read one way
+ * in each.
+ */
+const ChangeSchema = z.discriminatedUnion("thing", [
+  /** A bookmark added or removed, by its title. */
+  z.object({
+    ...changeFields("bookmark"),
+    did: z.enum(["added", "removed"]),
+  }),
+  /** Several bookmarks added or removed, or a card's changes to them an agent made undone, by how many. */
+  z.object({
+    ...changeFields("bookmarks"),
+    did: z.enum(["added", "removed", "undone"]),
+  }),
+  /** The browser's data cleared, its name what went, and `to` the site it was cleared for, where it was one site's. */
+  z.object({
+    ...changeFields("browsing data"),
+    did: z.literal("cleared"),
+    to: z.string().optional(),
+  }),
+  z.discriminatedUnion("did", [
+    /** A chat, with its id, archived or taken out of the archive, trashed or put back. */
+    z.object({
+      ...changeFields("chat"),
+      did: z.enum(["archived", "put back", "trashed", "unarchived"]),
+      id: z.string(),
+    }),
+    /** A chat renamed, `from` its old title where it had one. */
+    z.object({
+      ...changeFields("chat"),
+      did: z.literal("renamed"),
+      from: z.string().optional(),
+      id: z.string(),
+    }),
+    /** A chat moved `to` a project, or out of one without. */
+    z.object({
+      ...changeFields("chat"),
+      did: z.literal("moved"),
+      id: z.string(),
+      to: z.string().optional(),
+    }),
+    /** A chat given another model, `to` it. */
+    z.object({
+      ...changeFields("chat"),
+      did: z.literal("model changed"),
+      id: z.string(),
+      to: z.string(),
+    }),
+    /** A card's changes to chats an agent made undone, the name their titles. */
+    z.object({ ...changeFields("chat"), did: z.literal("undone") }),
+  ]),
+  /** A browser extension added, removed, or turned on or off. */
+  z.object({
+    ...changeFields("extension"),
+    did: z.enum(["added", "removed", "turned off", "turned on"]),
+  }),
+  z.discriminatedUnion("did", [
+    /** A folder added `to` a project, by its path. */
+    z.object({
+      ...changeFields("folder"),
+      did: z.literal("added"),
+      to: z.string(),
+    }),
+    /** A folder of skills loaded, by its path. */
+    z.object({ ...changeFields("folder"), did: z.literal("loaded") }),
+    /** A folder removed `from` a project, or without one a new folder taken back by Undo, by its path. */
+    z.object({
+      ...changeFields("folder"),
+      did: z.literal("removed"),
+      from: z.string().optional(),
+    }),
+  ]),
+  /** A memory forgotten or put back, or a card's changes to memories an agent made undone. */
+  z.object({
+    ...changeFields("memory"),
+    did: z.enum(["forgotten", "put back", "undone"]),
+  }),
+  z.discriminatedUnion("did", [
+    /** A project created, removed or restored, or a card's changes to projects an agent made undone. */
+    z.object({
+      ...changeFields("project"),
+      did: z.enum(["created", "removed", "restored", "undone"]),
+    }),
+    /** A project renamed, `from` its old name, which a feedback report leaves out. */
+    z.object({
+      ...changeFields("project"),
+      did: z.literal("renamed"),
+      from: z.string().optional(),
+    }),
+  ]),
+  z.discriminatedUnion("did", [
+    /** A workspace created, opened or removed. */
+    z.object({
+      ...changeFields("workspace"),
+      did: z.enum(["created", "opened", "removed"]),
+    }),
+    /** A workspace moved, `to` its new folder. */
+    z.object({
+      ...changeFields("workspace"),
+      did: z.literal("moved"),
+      to: z.string(),
+    }),
+  ]),
+]);
+
 const LOGGED = [
   /** A folder shown in Files, with what was selected in it once the selection settled. */
   z.object({
@@ -128,54 +245,7 @@ const LOGGED = [
   }),
   /** Files put back where they were from the Trash, by their paths there. */
   z.object({ at: At, kind: z.literal("put-back"), paths: PathsSchema }),
-  /**
-   * Something of the app's own the person changed, by its name: a chat
-   * (with its id) trashed, put back, archived, renamed (`from` its old
-   * title), moved to a project (`to` it, or out of one without), or given
-   * another model (`to` it); a project created, removed or restored; a
-   * memory forgotten or put back; a browser extension added, removed, or
-   * turned on or off; a workspace created, opened or removed; the
-   * browser's data cleared, its name what went and `to` the site or the
-   * time it was cleared for; a new folder taken back by Undo, by its path;
-   * or a card's changes an agent made undone.
-   */
-  z.object({
-    at: At,
-    did: z.enum([
-      "added",
-      "archived",
-      "cleared",
-      "created",
-      "forgotten",
-      "model changed",
-      "moved",
-      "opened",
-      "put back",
-      "removed",
-      "renamed",
-      "restored",
-      "trashed",
-      "turned off",
-      "turned on",
-      "unarchived",
-      "undone",
-    ]),
-    from: z.string().optional(),
-    id: z.string().optional(),
-    kind: z.literal("change"),
-    name: z.string(),
-    thing: z.enum([
-      "bookmarks",
-      "browsing data",
-      "chat",
-      "extension",
-      "folder",
-      "memory",
-      "project",
-      "workspace",
-    ]),
-    to: z.string().optional(),
-  }),
+  ChangeSchema,
   /** The app updated since this computer last ran it, from one version to another. */
   z.object({
     at: At,

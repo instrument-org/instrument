@@ -1,7 +1,7 @@
 import { recordStepPages } from "../transcript/step-facts";
 import { APP_NAME } from "@instrument-org/shared";
 import { execa } from "execa";
-import { defineCommand } from "just-bash";
+import { defineCommand, type ResolvedCommandContext } from "just-bash";
 import { spawn } from "node:child_process";
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
@@ -28,6 +28,7 @@ import {
   agentBrowserGuide,
   agentBrowserReferences,
 } from "../../model-text/guides/agent-browser-guide";
+import { focusUnknownSkipModelText } from "../../model-text/commands/agent-browser-focus-model-text";
 import { WINDOW_COMMAND } from "../../model-text/commands/window-command";
 import { withTcpListenerClosed } from "../native-sandbox";
 import { recordVisitedHosts } from "../browser-state";
@@ -46,6 +47,7 @@ import {
   pageOfTab,
   tabsActedInBy,
 } from "../tab-activity";
+import { armStrictRoleFind } from "../strict-role-find";
 import {
   closedTabsNote,
   pageOpenedTabsNote,
@@ -63,6 +65,7 @@ import {
   agentBrowserFlagName,
   END_OF_OPTIONS,
   parseAgentBrowserArgs,
+  roleFindOf,
 } from "./agent-browser-args";
 import { rewriteNavigationArgToFileUrl } from "./agent-browser-file-url";
 import {
@@ -108,14 +111,13 @@ import {
   tabSoundNote,
   withTabSound,
 } from "./agent-browser-sound";
+import {
+  describeInvocation,
+  focusLostAfter,
+  sendsToFocus,
+} from "./agent-browser-focus-guard";
 import { typedTextRuns } from "./agent-browser-typed-text";
 import { cappedWaitResult, capWait, uncappedWait } from "./agent-browser-wait";
-import {
-  frameWait,
-  frameWaitResult,
-  noteFrameCommand,
-  noteFrameLeft,
-} from "./agent-browser-frame";
 import { tabStanding } from "../capabilities/window";
 import {
   activeTabId,
@@ -173,10 +175,12 @@ export const BLOCKED_FLAGS = new Set([
   "--action-policy", // Kept in the session's settings file until `close`, like --allowed-domains; its path would also be read outside the folder rules.
   "--allowed-domains", // Kept in the session's settings file until `close`, which only the workspace runs, so one command would narrow every later one.
   "--ca-cert", // Trusts a certificate file for the CLI's own requests, read outside the folder rules.
+  "--capabilities", // W3C capabilities for a WebDriver server, a browser outside the app.
   "--capture", // Records the session as a flow file; `flow` is not available here.
   "--cdp-headers", // Credentials for a --cdp endpoint, which is refused.
   "--config", // A managed empty config is injected so an agent-browser.json in the chat's folder (agent-writable, can register plugins) is never discovered.
   "--confirm-actions", // Kept in the session's settings file until `close`, like --allowed-domains; `confirm` and `deny` are not available here.
+  "--max-sessions", // Caps the daemons in the socket folder, which every chat's sessions share; lifecycle is the workspace's.
   "--namespace", // Would move daemon/restore state outside the workspace-owned namespace.
   "--pin-tab", // Sticky for the session: later commands fail once the person closes the tab, where the workspace picks the tab a session works in.
   "--relaunch", // Drops the daemon's connection to the app's browser and makes another; lifecycle is the workspace's.
@@ -235,6 +239,7 @@ export const BLOCKED_SUBCOMMANDS = new Set([
   "mcp", // MCP tool hosting is managed outside the in-app browser wrapper.
   "plugin", // Plugin capabilities would bypass workspace policy.
   "plugins", // Upstream's alias for plugin.
+  "poppy", // `poppy join` runs its authorizer as a shell command from the daemon, outside the sandbox, in a browser of its own.
   "quit", // Upstream's alias for close.
   "session", // Session metadata is owned by the workspace.
   "state", // Persistence managed by the workspace.
@@ -265,6 +270,13 @@ const STRIPPED_VALUE_FLAGS = new Set([
   "--download-path", // Sandboxed under the app's tmp dir via AGENT_BROWSER_DOWNLOAD_PATH.
   "--screenshot-dir", // Made app-relative via AGENT_BROWSER_SCREENSHOT_DIR.
 ]);
+
+// Switches silently stripped, with a literal true or false after them: the
+// call already ends with what the page changed (`Page after`), so `--observe`
+// would report it twice, and in a page with a cross-site frame wait out its
+// network budget first
+// (docs/findings/agent-browser-observe-waits-on-cross-site-frames.md).
+const STRIPPED_SWITCH_FLAGS = new Set(["--observe"]);
 
 // Flags that short-circuit the CLI to print info and exit without needing a
 // browser target. Skip target creation and provider/--session injection so
@@ -1155,7 +1167,10 @@ export function createAgentBrowserCommand({
   role?: Role;
   sessionId: StoreId.Session;
 }) {
-  return defineCommand(AGENT_BROWSER_COMMAND.name, async (givenArgs, ctx) => {
+  const runCommand = async (
+    givenArgs: string[],
+    ctx: ResolvedCommandContext,
+  ) => {
     // `tab new --new` is the wrapper's, which agent-browser does not know.
     const tabNew = tabNewOf(givenArgs);
     // So is `open --here`.
@@ -1562,7 +1577,6 @@ export function createAgentBrowserCommand({
         (await closeChatTab({ chatId, sessionId }, only))
       ) {
         currentBrowserFollowUp()?.clear();
-        noteFrameLeft(sessionId);
         return {
           exitCode: 0,
           stderr: "",
@@ -1653,6 +1667,11 @@ export function createAgentBrowserCommand({
     const typedRuns =
       isInfoOnly || browserFreeRead ? undefined : typedTextRuns(resolvedArgs);
     let result: Awaited<ReturnType<typeof runAgentBrowser>>;
+    // A `find role` in the window's tabs does nothing when more than one
+    // element matches, which the CDP bridge checks while the CLI runs it,
+    // and this says in place of agent-browser's error.
+    const roleFind = drivesChatTabs ? roleFindOf(resolvedArgs) : undefined;
+    let ambiguousFind: string | undefined;
     // When the command began, which the follow-up reads the page's messages
     // from.
     const startedAtEpoch = Date.now();
@@ -1661,9 +1680,6 @@ export function createAgentBrowserCommand({
     const downloadFile = drivesChatTabs
       ? downloadFileIndex(resolvedArgs)
       : undefined;
-    // A wait upstream would run on the top document while the agent has a
-    // frame selected, run as an `eval` in the frame instead.
-    const inFrame = drivesPage ? frameWait(sessionId, resolvedArgs) : undefined;
     try {
       if (downloadFile !== undefined) {
         result = await downloadThroughTab({
@@ -1686,28 +1702,35 @@ export function createAgentBrowserCommand({
           signal: ctx.signal,
         });
       } else if (typedRuns === undefined) {
-        const runArgs = inFrame?.args ?? resolvedArgs;
-        result = await runAgentBrowser({
-          ...spawnOptions,
-          args: inFrame ? [...connectionArgs, ...inFrame.args] : commandArgs,
-          cancelSignal: ctx.signal,
-          input: subprocessStdin(ctx.stdin),
-        });
-        if (isEval(runArgs)) {
+        const disarm =
+          roleFind === undefined
+            ? undefined
+            : armStrictRoleFind(sessionId, roleFind);
+        try {
+          result = await runAgentBrowser({
+            ...spawnOptions,
+            args: commandArgs,
+            cancelSignal: ctx.signal,
+            input: subprocessStdin(ctx.stdin),
+          });
+        } finally {
+          ambiguousFind = disarm?.();
+        }
+        if (isEval(resolvedArgs)) {
           result = await awaitRunningScript({
             ask: (script) =>
               runAgentBrowser({
                 ...spawnOptions,
-                args: [...connectionArgs, ...askForAnswerArgs(runArgs, script)],
+                args: [
+                  ...connectionArgs,
+                  ...askForAnswerArgs(resolvedArgs, script),
+                ],
                 cancelSignal: ctx.signal,
                 input: undefined,
               }),
             first: result,
             signal: ctx.signal,
           });
-        }
-        if (inFrame) {
-          result = frameWaitResult(inFrame, result);
         }
       } else {
         // Each in turn, stopping at the first that fails, whose output is
@@ -1739,9 +1762,10 @@ export function createAgentBrowserCommand({
     const scrub = (text: string) => agentSpellingOfFileUrls(text, layout);
 
     const exitCode = result.exitCode ?? 1;
-    if (drivesPage) {
-      noteFrameCommand(sessionId, resolvedArgs, exitCode);
-    }
+    const stderr =
+      ambiguousFind !== undefined && exitCode !== 0
+        ? ambiguousFind
+        : result.stderr;
 
     // A page with no tab, or waiting behind a chat alone, comes across
     // beside it once the agent clicks or types in it, after that first act
@@ -1973,7 +1997,7 @@ export function createAgentBrowserCommand({
 
     const output = {
       exitCode,
-      stderr: scrub(result.stderr),
+      stderr: scrub(stderr),
       stdout: scrub(stdout),
     };
     const answer = cappedWait ? cappedWaitResult(cappedWait, output) : output;
@@ -1985,6 +2009,24 @@ export function createAgentBrowserCommand({
         failureLine(answer.stderr, answer.stdout),
       );
     }
+    return answer;
+  };
+
+  // The command is made once per bash call, so this is the call's: the
+  // invocation that failed while acting on the page, after which focus is
+  // unknown (`agent-browser-focus-guard.ts`).
+  let focusLostAt: string | undefined;
+  return defineCommand(AGENT_BROWSER_COMMAND.name, async (givenArgs, ctx) => {
+    if (focusLostAt !== undefined && sendsToFocus(givenArgs)) {
+      const stdout = focusUnknownSkipModelText({
+        failed: focusLostAt,
+        skipped: describeInvocation(givenArgs),
+      });
+      currentBrowserFollowUp()?.noteFailure(givenArgs, stdout.trim());
+      return { exitCode: 1, stderr: "", stdout };
+    }
+    const answer = await runCommand(givenArgs, ctx);
+    focusLostAt = focusLostAfter(focusLostAt, givenArgs, answer.exitCode);
     return answer;
   });
 }
@@ -2302,8 +2344,19 @@ function stripHarnessControlledFlags(args: string[]): string[] {
       i++;
       continue;
     }
+    if (STRIPPED_SWITCH_FLAGS.has(arg)) {
+      const next = args[i + 1];
+      if (i + 1 < endOfOptions && (next === "true" || next === "false")) {
+        i++;
+      }
+      continue;
+    }
     const eqIdx = arg.indexOf("=");
-    if (eqIdx > 0 && STRIPPED_VALUE_FLAGS.has(arg.slice(0, eqIdx))) {
+    if (
+      eqIdx > 0 &&
+      (STRIPPED_VALUE_FLAGS.has(arg.slice(0, eqIdx)) ||
+        STRIPPED_SWITCH_FLAGS.has(arg.slice(0, eqIdx)))
+    ) {
       continue;
     }
     out.push(arg);

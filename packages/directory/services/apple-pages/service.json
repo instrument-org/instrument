@@ -9,6 +9,11 @@
   ],
   "description": "Pages on this Mac, worked through the server Pages runs for agents with an Apple Creator Studio subscription: it reads and changes the documents open in Pages.",
   "domain": "apple.com",
+  "offMac": {
+    "home": "https://www.icloud.com/pages",
+    "tagline": "Documents in iCloud Drive.",
+    "description": "Pages on the web, at icloud.com: the documents kept in iCloud Drive. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+  },
   "authMethods": [
     {
       "type": "app",

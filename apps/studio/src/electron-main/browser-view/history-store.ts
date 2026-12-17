@@ -733,8 +733,12 @@ export function createHistoryStore(file: string) {
     },
 
     /** The start page's host-limited recents and frequently visited sites. */
-    startPages(excludedUrls: readonly string[], now: number) {
-      return readStartPages(database, excludedUrls, now);
+    startPages(
+      excludedUrls: readonly string[],
+      now: number,
+      appSites: readonly string[] = [],
+    ) {
+      return readStartPages(database, excludedUrls, now, appSites);
     },
 
     /**

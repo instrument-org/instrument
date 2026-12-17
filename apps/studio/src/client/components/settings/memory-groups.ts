@@ -81,3 +81,38 @@ export function toggleGroup(
   }
   return next;
 }
+
+/** How many memories saved since the last clean-up bring its offer back. */
+const CLEAN_UP_AFTER = 20;
+
+/** How many memories in all make the list worth cleaning up. */
+const CLEAN_UP_AT = 50;
+
+/**
+ * Whether the Memory page offers a chat that cleans the list up, and why.
+ *
+ * Only memories saved after `since` count: the last clean-up or the last
+ * time the offer was dismissed. Twenty of them bring it back once the list
+ * has fifty in all. A run of twenty from one chat in one sitting, the shape
+ * of an import, brings it back at any size, since an import is when
+ * memories most often repeat ones already there. `batch` is that run's size,
+ * or null when the list's size is the reason.
+ */
+export function cleanUpOffer(
+  memories: Memory[],
+  since: number,
+): null | { batch: null | number } {
+  const newer = memories.filter((memory) => memory.at > since);
+  if (newer.length < CLEAN_UP_AFTER) {
+    return null;
+  }
+  const [latest] = groupMemories(memories);
+  if (
+    latest &&
+    latest.memories.length >= CLEAN_UP_AFTER &&
+    latest.memories.every((memory) => memory.at > since)
+  ) {
+    return { batch: latest.memories.length };
+  }
+  return memories.length >= CLEAN_UP_AT ? { batch: null } : null;
+}

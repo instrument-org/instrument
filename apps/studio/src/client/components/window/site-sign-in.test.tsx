@@ -27,8 +27,8 @@ const { mocks } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
       live: {
         list: {
@@ -48,7 +48,7 @@ vi.mock("@/client/rpc/client", () => ({
         mutationOptions: () => ({ mutationFn: mocks.startWebSignIn }),
       },
     },
-  },
+  }),
 }));
 
 const CHAT = ChatIdSchema.parse("chat-1");

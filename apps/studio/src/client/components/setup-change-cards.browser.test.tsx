@@ -8,8 +8,8 @@ const { undoChanges } = vi.hoisted(() => ({
   undoChanges: vi.fn(() => Promise.resolve({ skipped: 0, undone: 2 })),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: { openExternalLink: { mutationOptions: () => ({}) } },
     workspace: {
       memory: { undoChanges: { call: undoChanges } },
@@ -22,7 +22,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const memories = [

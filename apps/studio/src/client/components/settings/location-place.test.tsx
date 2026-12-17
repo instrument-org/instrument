@@ -7,8 +7,8 @@ import { LocationPlace } from "./location-place";
 const lookUp = vi.fn<() => Promise<unknown>>();
 const kept = vi.fn<() => Promise<unknown>>();
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     approximateLocation: {
       get: {
         mutationOptions: (options: object) => ({
@@ -24,7 +24,7 @@ vi.mock("@/client/rpc/client", () => ({
         }),
       },
     },
-  },
+  }),
 }));
 
 const LISBON = { city: "Lisbon", country: "PT" };

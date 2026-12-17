@@ -14,8 +14,13 @@ const { answers, query } = vi.hoisted(() => ({
   }),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+// The synced dismissals store, kept across renders the way it outlasts a launch.
+const { dismissed } = vi.hoisted(() => ({
+  dismissed: {} as Record<string, unknown>,
+}));
+
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     auth: {
       live: {
         hasToken: { experimental_liveOptions: query("hasToken", () => true) },
@@ -73,7 +78,27 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+    workspace: {
+      dismissals: {
+        live: {
+          list: {
+            experimental_liveOptions: query("dismissals", () => ({
+              ...dismissed,
+            })),
+          },
+        },
+        set: {
+          mutationOptions: () => ({
+            mutationFn: async (input: {
+              dismissals: Record<string, unknown>;
+            }) => {
+              Object.assign(dismissed, input.dismissals);
+            },
+          }),
+        },
+      },
+    },
+  }),
 }));
 
 /** A trial that ended at `endsAt`, as the platform describes the account. */
@@ -103,6 +128,9 @@ async function dialogShows() {
 
 describe("AccountStopModal", () => {
   beforeEach(() => {
+    for (const key of Object.keys(dismissed)) {
+      delete dismissed[key];
+    }
     answers.chatgptSignedIn = false;
   });
 

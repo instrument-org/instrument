@@ -456,6 +456,29 @@ describe("actionText", () => {
     { at: time, kind: "error", message: "Couldn’t save. The disk is full." },
     { at: time, kind: "screen", name: "Settings › Models" },
     { at: time, kind: "setting", name: "Zoom", value: "110%" },
+    {
+      at: time,
+      did: "added",
+      kind: "change",
+      name: "/Users/sam/Sites/garden",
+      thing: "folder",
+      to: "Garden",
+    },
+    {
+      at: time,
+      did: "removed",
+      from: "Garden",
+      kind: "change",
+      name: "/Users/sam/Sites/garden",
+      thing: "folder",
+    },
+    {
+      at: time,
+      did: "loaded",
+      kind: "change",
+      name: "/Users/sam/Documents/agents/skills",
+      thing: "folder",
+    },
   ];
 
   it("names what each row is about, then what was done with it, without quotes", () => {
@@ -495,6 +518,112 @@ describe("actionText", () => {
         "error: Couldn’t save. The disk is full | Error",
         "screen: Settings › Models | ",
         "setting: Zoom | Changed to 110%",
+        "change: garden | Folder added to Garden",
+        "change: garden | Folder removed from Garden",
+        "change: skills | Skills folder loaded",
+      ]
+    `);
+  });
+
+  // Kept as a snapshot so review shows a change to the exact words a row
+  // of History says for a change.
+  it("says what was done with each of the app's own things", () => {
+    const chat = {
+      at: time,
+      id: "c1",
+      kind: "change",
+      name: "Roof quotes",
+      thing: "chat",
+    } as const;
+    const changes: PersonAction[] = [
+      { ...chat, did: "archived" },
+      { ...chat, did: "renamed", from: "New chat" },
+      { ...chat, did: "renamed" },
+      { ...chat, did: "moved", to: "House" },
+      { ...chat, did: "moved" },
+      { ...chat, did: "model changed", to: "GPT-6 via ChatGPT" },
+      { ...chat, did: "trashed" },
+      {
+        at: time,
+        did: "undone",
+        kind: "change",
+        name: "Roof quotes",
+        thing: "chat",
+      },
+      {
+        at: time,
+        did: "removed",
+        kind: "change",
+        name: "House",
+        thing: "project",
+      },
+      {
+        at: time,
+        did: "removed",
+        kind: "change",
+        name: "Dark Reader",
+        thing: "extension",
+      },
+      {
+        at: time,
+        did: "moved",
+        kind: "change",
+        name: "Home",
+        thing: "workspace",
+        to: "/Users/sam/Instrument",
+      },
+      {
+        at: time,
+        did: "cleared",
+        kind: "change",
+        name: "Cookies and site data",
+        thing: "browsing data",
+        to: "example.com",
+      },
+      {
+        at: time,
+        did: "cleared",
+        kind: "change",
+        name: "Browsing history",
+        thing: "browsing data",
+      },
+      {
+        at: time,
+        did: "removed",
+        kind: "change",
+        name: "/Users/sam/Desktop/untitled folder",
+        thing: "folder",
+      },
+      {
+        at: time,
+        did: "added",
+        kind: "change",
+        name: "Harbor timetable",
+        thing: "bookmark",
+      },
+    ];
+    expect(
+      changes.map((each) => {
+        const { context, title } = actionText(each, { trash: "Trash" });
+        return `${title} | ${context}`;
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        "Roof quotes | Chat archived",
+        "Roof quotes | Chat renamed from New chat",
+        "Roof quotes | Chat renamed",
+        "Roof quotes | Chat moved to House",
+        "Roof quotes | Chat taken out of its project",
+        "Roof quotes | Chat model changed to GPT-6 via ChatGPT",
+        "Roof quotes | Chat moved to the Trash",
+        "Roof quotes | Chat changes undone",
+        "House | Project deleted",
+        "Dark Reader | Extension removed",
+        "Home | Workspace moved to /Users/sam/Instrument",
+        "Cookies and site data | Cleared · example.com",
+        "Browsing history | Cleared",
+        "untitled folder | Folder removed",
+        "Harbor timetable | Bookmark added",
       ]
     `);
   });
@@ -533,6 +662,9 @@ describe("actionText", () => {
         "error: undefined",
         "error: undefined",
         "setting: {"href":"/settings/Zoom","kind":"screen"}",
+        "change: undefined",
+        "change: undefined",
+        "change: undefined",
       ]
     `);
   });

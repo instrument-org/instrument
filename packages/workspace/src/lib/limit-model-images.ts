@@ -39,9 +39,9 @@ export async function limitModelImages(
 ): Promise<ModelMessage[]> {
   const sizes: number[] = [];
   await mapModelMessageParts(messages, {
-    media: ({ bytes, mediaType }) => {
-      if (mediaType?.startsWith("image/") && bytes !== undefined) {
-        sizes.push(Math.ceil(bytes.byteLength / 3) * 4);
+    media: ({ byteLength, mediaType }) => {
+      if (mediaType?.startsWith("image/") && byteLength !== undefined) {
+        sizes.push(Math.ceil(byteLength / 3) * 4);
       }
       return { state: "unchanged" };
     },
@@ -54,8 +54,8 @@ export async function limitModelImages(
 
   let index = 0;
   return mapModelMessageParts(messages, {
-    media: ({ bytes, mediaType }) => {
-      if (!mediaType?.startsWith("image/") || bytes === undefined) {
+    media: ({ byteLength, mediaType }) => {
+      if (!mediaType?.startsWith("image/") || byteLength === undefined) {
         return { state: "unchanged" };
       }
       const position = index;

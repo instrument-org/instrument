@@ -27,7 +27,7 @@ export function toastWithUndo(
         : {
             label: UNDO_LABEL,
             onClick: () => {
-              // Sonner takes the toast away without calling `onDismiss`, and
+              // The toast goes after its action without calling `onDismiss`, and
               // an undo that stops partway would leave the rest held.
               dropUndoOffer(toastId);
               offer.undo();

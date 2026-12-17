@@ -35,8 +35,8 @@ vi.mock("@/client/hooks/use-developer-mode", () => ({
   useDeveloperMode: () => false,
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     captures: {
       build: {
         queryOptions: () => ({
@@ -104,7 +104,7 @@ vi.mock("@/client/rpc/client", () => ({
       },
       sendFeedback: { call: vi.fn() },
     },
-  },
+  }),
 }));
 
 vi.mock("@/client/components/dictation-controls", () => ({
@@ -407,6 +407,7 @@ describe("the feedback draft", () => {
     act(() => {
       openReportDialog(
         feedbackReport({
+          answerTo: "k7q2mxa4hn3w",
           chatId: chatA,
           onSent,
           surface: "agent-offer",
@@ -426,6 +427,13 @@ describe("the feedback draft", () => {
       screen.getByRole("button", { name: "Bug" }).getAttribute("aria-pressed"),
     ).toBe("true");
     expect(getDefaultStore().get(feedbackDraftAtom)?.onSent).toEqual([onSent]);
+    vi.mocked(rpcClient.problems.sendFeedback.call).mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => {
+      expect(
+        vi.mocked(rpcClient.problems.sendFeedback.call).mock.calls[0]?.[0],
+      ).toMatchObject({ answerTo: "k7q2mxa4hn3w" });
+    });
   });
 
   it("asks before starting feedback about another chat", async () => {

@@ -102,7 +102,11 @@ export function FileToolCard({
             reads a whole file at, so opening the file changes nothing but the
             room it has. */}
         <div className="text-sm">
-          <CodeBlock code={cleanedContent} language={detectedLanguage} />
+          <CodeBlock
+            code={cleanedContent}
+            isArriving={isStreaming}
+            language={detectedLanguage}
+          />
         </div>
       </ToolCardSection>
     </ToolCard>

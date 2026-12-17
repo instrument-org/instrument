@@ -15,8 +15,8 @@ vi.mock("@/client/lib/toast", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     browsingData: {
       clear: { call: clearSiteData },
       summary: {
@@ -42,7 +42,7 @@ vi.mock("@/client/rpc/client", () => ({
         }),
       },
     },
-  },
+  }),
 }));
 
 async function open() {

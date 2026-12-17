@@ -2,7 +2,7 @@ import { BrowserStartControls } from "@/client/components/window/browser-start-c
 import { WebStart } from "@/client/components/window/web-start";
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 /**
  * The web opened beside a chat from its plus: the sites kept and lately seen,
@@ -16,6 +16,7 @@ export const Route = createFileRoute("/_app/browser")({
 function WebRoute() {
   const { openPage } = useWindow();
   const groupTab = useGroupTab();
+  const navigate = useNavigate();
   const open = (url: string) => {
     if (groupTab) {
       groupTab.showPage(url);
@@ -26,7 +27,12 @@ function WebRoute() {
   return (
     <>
       <BrowserStartControls onOpenPage={open} />
-      <WebStart onOpenPage={open} />
+      <WebStart
+        onOpenPage={open}
+        onVisit={(href) => {
+          void navigate({ href });
+        }}
+      />
     </>
   );
 }

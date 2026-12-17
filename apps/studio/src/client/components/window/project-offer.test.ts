@@ -1,6 +1,8 @@
 import { expect, it, vi } from "vitest";
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 import { type Project } from "./chats";
 import { offeredProject } from "./project-offer";

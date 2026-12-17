@@ -56,7 +56,8 @@ function sharingWords(sharing: "screen" | "window") {
  * The mark a tab carries while its page shares a screen or uses the
  * microphone or camera, in place of its icon: the shared screen first, as
  * Chromium's tab puts it ahead of a call, then the camera for a page using
- * only that, else the mic, and grey while paused.
+ * only that, else the mic, in the red of a live mic as dictation's, and grey
+ * while paused.
  */
 export function CaptureTabIcon({
   paused,
@@ -71,7 +72,7 @@ export function CaptureTabIcon({
     return (
       <MonitorArrowUpIcon
         aria-label={`Sharing ${sharingWords(sharing)}`}
-        className="size-3.5 text-brand-700 dark:text-brand-300"
+        className="size-3.5 text-destructive"
         weight="fill"
       />
     );
@@ -89,7 +90,7 @@ export function CaptureTabIcon({
   return (
     <Icon
       aria-label={`Using your ${devicesWords(using)}`}
-      className="size-3.5 text-brand-700 dark:text-brand-300"
+      className="size-3.5 text-destructive"
       weight="fill"
     />
   );

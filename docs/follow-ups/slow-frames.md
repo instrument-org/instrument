@@ -1,0 +1,32 @@
+# Which work makes the app's own window drop frames
+
+**Status:** open · **Check after:** 2027-01-06, after two weeks on a beta that logs the line · **Last checked:** never
+
+## What we're waiting to learn
+
+Whether the app's window drops frames in real use, and which work is behind them. The delay line ([main-thread-delay](main-thread-delay.md)) and the stall line ([main-thread-stalls](main-thread-stalls.md)) measure the main process; a window that stutters while main is idle (a long reply streaming in, a big list, a tab group coming up) showed in neither, so it was found only when a person noticed it or a profiler was running.
+
+## The signal
+
+`Slow frames: n=… over100=… total=…ms max=…ms blocking=…ms script=…ms layout=…ms; most: <script> <N>ms/<runs> forced=…ms, …`, scope `frames`, from `apps/studio/src/client/lib/slow-frames.ts` and `apps/studio/src/electron-main/lib/slow-frames.ts`. One line per app window five minutes after its first slow frame, and none for a window that has had no slow frame.
+
+- `n` is the frames that took 50 ms or longer, the least Chromium's Long Animation Frames API reports, and `over100` the ones a person is likely to notice.
+- `blocking` is how much of their time kept a click or key waiting.
+- `script` and `layout` split the time between JavaScript and the style, layout and paint after it.
+- `most` is the three scripts that took the most time, by what ran them, their function and their file, with the number of runs. `forced` is layout a script made the window work out mid-run. React's own work shows as `MessagePort.onmessage performWorkUntilDeadline`, whichever component it was for.
+
+A frame between 16 and 50 ms is dropped too and is not counted. Pages in the in-app browser are processes of their own and are not measured. The delay lines of the same minutes, at about 7,500 samples a minute, say how long the app was in front.
+
+The line is about 270 bytes and a window writes 12 an hour at most, so a window slow without a break for a whole day writes 80 KB, a hundredth of one log file. The log volume warning covers it like any other scope.
+
+## Where to look
+
+The installed app's main log on the primary Mac, the laptop and the test hosts, and problem reports, which carry the main log's last lines.
+
+## What each answer means
+
+- **A few `over100` frames an hour or fewer:** the window keeps up. Close this and keep the line for reports.
+- **Many, mostly `script` under React's entry:** renders are the cost. Profile the screen that was up at those times, the laptop first, before choosing a fix.
+- **Many, mostly `layout`, or a `forced` that is a large part of a script's time:** something on screen is costly to lay out, or a script reads layout after writing it. The script's name says where to start.
+- **A script that is not React's leads:** it is one of the app's own timers or listeners, named by the line. Fix it directly.
+- **Slow only in the minutes whose delay line is late too:** the whole computer was short of CPU or memory. Read the load line before blaming the window.

@@ -109,7 +109,7 @@ describe("choose", () => {
         "The user answered your question "Which framework?": Plain HTML (in their own words)",
         "The user answered your question "Which framework?": React
       Their note: The team knows it.",
-        "The user skipped your question "Which framework?". Decide without the answer: take the likelier reading and say which, or say what you cannot do without it.
+        "The user skipped your question "Which framework?". If it settled where or how to make a change outside this chat (adding, sending, deleting, booking, writing to an app), leave that change undone and say so in a line. Otherwise decide without the answer: take the likelier reading and say which, or say what you cannot do without it.
       Their note: Ask design.",
       ]
     `);

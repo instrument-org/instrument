@@ -26,16 +26,16 @@ describe("a chat's next message", () => {
   });
 
   it.each([
-    ["another chat beside it names nothing", `/chats/${OTHER}`, undefined],
-    ["a new chat beside it names nothing", "/chats?draft=d1", undefined],
-    ["the same chat beside it names nothing", `/chats/${CHAT}`, undefined],
-  ])("%s", (_, href, kind) => {
+    ["a chat in its group", `/chats/${OTHER}`, "group:1"],
+    ["a new chat in its group", "/chats?draft=d1", "group:1"],
+    ["a chat of another group", `/chats/${OTHER}`, "group:2"],
+  ])("carries nothing for %s", (_, href, upGroup) => {
     const items = chatContextItems({
       finderOf: () => null,
       group: "group:1",
-      up: { group: "group:1", href, id: "beside", kind: "screen" },
+      up: { group: upGroup, href, id: "beside", kind: "screen" },
     });
-    expect(items[0]?.kind).toBe(kind);
+    expect(items).toEqual([]);
   });
 
   // Double-clicking down from home writes the home folder as `~`, as tabs

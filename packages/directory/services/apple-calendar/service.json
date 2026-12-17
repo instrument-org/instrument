@@ -5,6 +5,11 @@
   "benefit": "check your schedule and add events",
   "description": "The Mac's own Calendar app, with every account added to it, Google and Exchange ones included. macOS asks once before Instrument reads your calendars.",
   "domain": "apple.com",
+  "offMac": {
+    "home": "https://www.icloud.com/calendar",
+    "tagline": "Events from your iCloud calendars.",
+    "description": "Apple Calendar on the web, at icloud.com: the calendars kept in iCloud. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+  },
   "authMethods": [],
   "interfaces": [
     {

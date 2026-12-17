@@ -145,6 +145,9 @@ export function useReopenClosed({
           windowTabs.setGroupOwn(group, {
             name: reopening.name,
             ...(entry.namedByLink === true ? { namedByLink: true } : {}),
+            ...(entry.namedForDraft === undefined
+              ? {}
+              : { namedForDraft: entry.namedForDraft }),
           });
         }
       },

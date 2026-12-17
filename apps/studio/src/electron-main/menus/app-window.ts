@@ -9,6 +9,11 @@ import {
   toggleBookmarksBar,
 } from "@/electron-main/stores/workspace/preferences";
 import { CODE_EDITOR_FOCUS_CHANNEL } from "@/shared/constants";
+import {
+  type ClosedMenuEntry,
+  MENU_ACTIONS,
+  type MenuActionId,
+} from "@/shared/menu-actions";
 import { OS_CONVENTIONS, osOf } from "@/shared/os-conventions";
 import {
   type PageChordOwner,
@@ -30,6 +35,7 @@ import {
   webContents as allWebContents,
 } from "electron";
 
+import { pressMenuBarKey } from "./menu-bar";
 import { createOtherWindowViewMenu } from "./other-window";
 import { menuSymbol } from "./symbol";
 import {
@@ -129,6 +135,17 @@ function chord(
 const FILE_CHORDS: WindowChord[] = [
   // A new tab group, at the top of the sidebar's list.
   chord("newChat"),
+  chord("search", (window) => {
+    // The chord reaches the menu when a page guest has the keyboard, since
+    // its keys never reach the window's own renderer. The field is the
+    // window's, so the window takes the keyboard back before it is asked for.
+    window.webContents.focus();
+    commandWindow(window, "search");
+  }),
+];
+
+/** The command menu, in View, where VS Code keeps its palette. */
+const COMMAND_MENU_CHORDS: WindowChord[] = [
   chord("commandMenu", (window) => {
     // A chord just passed on to a page that the page left alone comes back
     // here through the menu, and would open the menu it closed.
@@ -140,19 +157,18 @@ const FILE_CHORDS: WindowChord[] = [
     window.webContents.focus();
     commandWindow(window, "commandMenu");
   }),
-  // The renderer opens the picker of the composer on the side with the
-  // keyboard, and the menu grays it where none is.
+];
+
+/** The Chat menu's rows for the composer on the side with the keyboard, grayed where none is. */
+const COMPOSER_CHORDS: WindowChord[] = [
+  // The renderer opens that composer's model picker.
   chord("chooseModel"),
-  // The renderer starts or stops dictation in that composer, grayed
-  // likewise.
+  // The renderer starts or stops dictation in that composer.
   chord("dictate"),
-  chord("search", (window) => {
-    // The chord reaches the menu when a page guest has the keyboard, since
-    // its keys never reach the window's own renderer. The field is the
-    // window's, so the window takes the keyboard back before it is asked for.
-    window.webContents.focus();
-    commandWindow(window, "search");
-  }),
+];
+
+/** Edit's Find submenu, as Safari has it. */
+const FIND_CHORDS: WindowChord[] = [
   // The renderer opens the find of the surface the keyboard is in (a chat,
   // a file, a page), and does nothing when none is on screen.
   chord("findInPage"),
@@ -164,9 +180,10 @@ const FILE_CHORDS: WindowChord[] = [
     window.webContents.focus();
     commandWindow(window, "searchChats");
   }),
-  // The page the person is looking at; nothing when none is.
-  chord("printPage"),
 ];
+
+/** The page the person is looking at; nothing when none is. */
+const PRINT_CHORDS: WindowChord[] = [chord("printPage")];
 
 /**
  * Save Page As… in the menu alone, left out of `WINDOW_CHORDS` as Info is,
@@ -215,9 +232,11 @@ const SHORTCUT_GUIDE_CHORD = chord("openShortcutGuide", (window) => {
 });
 
 /** The sidebar of tab groups put away and brought back, on the usual sidebar chord, and the side panel at the right edge. */
+const SIDEBAR_CHORD = chord("toggleSidebar");
+const SIDE_PANEL_CHORD = chord("toggleSidePanel");
 const VIEW_CHORDS: WindowChord[] = [
-  chord("toggleSidebar"),
-  chord("toggleSidePanel"),
+  SIDEBAR_CHORD,
+  SIDE_PANEL_CHORD,
   // The page in front of the user, never the window: reloading the window
   // takes every browser guest down with its document. The window decides
   // which page that is (page-chords.ts).
@@ -346,11 +365,15 @@ const VIEW_ALIAS_CHORDS = aliasChords("reloadPage", "toggleSidebar");
  * and Chrome.
  */
 const HISTORY_ALIAS_CHORDS = aliasChords("back", "forward");
-const FILE_ALIAS_CHORDS = aliasChords("findNext", "findPrevious");
+const FIND_ALIAS_CHORDS = aliasChords("findNext", "findPrevious");
 
 const WINDOW_CHORDS = [
   ...FILE_CHORDS,
-  ...FILE_ALIAS_CHORDS,
+  ...COMMAND_MENU_CHORDS,
+  ...COMPOSER_CHORDS,
+  ...FIND_CHORDS,
+  ...FIND_ALIAS_CHORDS,
+  ...PRINT_CHORDS,
   ...VIEW_CHORDS,
   ...VIEW_ALIAS_CHORDS,
   ...TAB_CHORDS,
@@ -389,7 +412,15 @@ export function bindAppWindowChords(webContents: WebContents) {
   });
   webContents.on("before-input-event", (event, input) => {
     // Setup is drawn over the app, which none of these may reach behind it.
-    if (input.type !== "keyDown" || isSetupUp()) {
+    if (isSetupUp()) {
+      return;
+    }
+    const window = BrowserWindow.fromWebContents(webContents);
+    if (window && pressMenuBarKey(window, webContents.id, input)) {
+      event.preventDefault();
+      return;
+    }
+    if (input.type !== "keyDown") {
       return;
     }
     const pressed = WINDOW_CHORDS.find(({ accelerator }) =>
@@ -410,7 +441,6 @@ export function bindAppWindowChords(webContents: WebContents) {
     if (input.isAutoRepeat && pressed.id === "closeTab") {
       return;
     }
-    const window = BrowserWindow.fromWebContents(webContents);
     if (window) {
       pressed.run(window);
     }
@@ -463,13 +493,14 @@ const GUEST_CHORDS: WindowChord[] = [
  * (`runShortcutAheadOfPage`). The menu would answer only the keys the page
  * left unhandled, and a page parked off screen hands none on. A page in full
  * screen is offered every `app` chord first, and the menu answers what it
- * leaves. Returns the chord's label when one was taken.
+ * leaves. Returns the chord's label when one was taken, and whether it put up
+ * something of the window's to type into.
  */
 export function runGuestChordAheadOfPage(
   window: BrowserWindow,
   input: Input,
   { pageFullScreen }: { pageFullScreen: boolean },
-): string | undefined {
+): undefined | { handsKeyboardToWindow: boolean; label: string } {
   if (input.type !== "keyDown" || isSetupUp()) {
     return undefined;
   }
@@ -479,14 +510,28 @@ export function runGuestChordAheadOfPage(
       matchesAccelerator(input, accelerator, { isMac: IS_MAC }),
   );
   if (!pressed) {
-    return runShortcutAheadOfPage(window, input, { pageFullScreen });
+    const label = runShortcutAheadOfPage(window, input, { pageFullScreen });
+    return label === undefined
+      ? undefined
+      : { handsKeyboardToWindow: false, label };
   }
   // A held Close Tab closes once, as in the window (`bindAppWindowChords`).
   if (!(input.isAutoRepeat && pressed.id === "closeTab")) {
     pressed.run(window);
   }
-  return pressed.label;
+  return {
+    handsKeyboardToWindow:
+      pressed.id !== undefined && KEYBOARD_TO_WINDOW.has(pressed.id),
+    label: pressed.label,
+  };
 }
+
+/** The chords that put up a box of the window's to type in. */
+const KEYBOARD_TO_WINDOW = new Set<WindowShortcutId>([
+  "newChat",
+  "newTab",
+  "newTabInSplit",
+]);
 
 const COMMAND_MENU_ACCELERATOR = resolveAccelerator(
   WINDOW_SHORTCUTS.commandMenu.accelerator,
@@ -549,6 +594,13 @@ export function passCommandMenuChordToPage(pageId: number) {
   guest.sendInputEvent({ keyCode: "K", modifiers, type: "keyUp" });
 }
 
+/** An app window as the Window menu lists it. */
+type OpenWindowRow = {
+  focus: () => void;
+  isFocused: boolean;
+  title: string;
+};
+
 /** What the menu does with the windows themselves, which the windows' own module answers. */
 export interface WindowMenuActions {
   canMerge: boolean;
@@ -558,6 +610,16 @@ export interface WindowMenuActions {
   /** Whether the focused window has something to act on for a chord's item (`isMenuItemAnswered`); the rest are gray. */
   isAnswered: (id: WindowShortcutId | undefined) => boolean;
   mergeAll: () => void;
+  /** Help › Instrument Help: the app's Help page, in the window in front. */
+  openHelp: () => void;
+  /** The app windows open, in the order they opened, for the Window menu where the system lists none. */
+  openWindows: readonly OpenWindowRow[];
+  /** What the focused window closed lately, newest first, for History › Recently Closed. */
+  recentlyClosed: readonly ClosedMenuEntry[];
+  /** One entry of the focused window's closed list back, by its id. */
+  reopenEntry: (id: string) => void;
+  /** The command menu's actions the focused window offers now, by id, with the names it gives them (`MENU_ACTIONS`); the rest are gray. */
+  offered: ReadonlyMap<MenuActionId, string>;
   openNew: () => void;
   /** A new window, with a new tab group up in it. */
   openNewWithChat: () => void;
@@ -579,6 +641,8 @@ export function createAppWindowMenu(
   latestWindowActions = windows;
   const fileMenu: MenuItemConstructorOptions = {
     label: "File",
+    // Opening, closing, saving and printing, in the order Safari and Chrome
+    // keep them.
     submenu: [
       ...menuItems(FILE_CHORDS.slice(0, 1), windows),
       ...(windows.hasScheduledChats
@@ -591,10 +655,32 @@ export function createAppWindowMenu(
             },
           ]
         : []),
+      ...menuItems(TAB_CHORDS.slice(0, 1), windows),
+      {
+        ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),
+        ...menuSymbol("macwindow.badge.plus"),
+        click: () => {
+          windows.openNew();
+        },
+      },
+      ...menuItems(FILE_CHORDS.slice(1), windows),
       { type: "separator" },
-      // Save Page As… and Share between Search Chats and Print…, where
-      // Chrome and Safari have them.
-      ...menuItems(FILE_CHORDS.slice(1, -1), windows),
+      ...menuItems(TAB_CHORDS.slice(1, 3), windows),
+      ...menuItems(TAB_ALIAS_CHORDS, windows),
+      {
+        ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.closeWindow),
+        role: "close" as const,
+      },
+      ...menuItems(TAB_CHORDS.slice(3), windows),
+      {
+        click: () => {
+          windows.reopenClosedWindow();
+        },
+        enabled: windows.canReopenClosed,
+        label: "Reopen Closed Window",
+        ...menuSymbol("arrow.uturn.backward.square"),
+      },
+      { type: "separator" },
       ...menuItems(SAVE_PAGE_CHORDS, windows),
       // The system's share menu, which only a Mac has.
       ...(IS_MAC
@@ -612,31 +698,42 @@ export function createAppWindowMenu(
             },
           ]
         : []),
-      ...menuItems(FILE_CHORDS.slice(-1), windows),
-      ...menuItems(FILE_ALIAS_CHORDS, windows),
       ...menuItems(FILE_INFO_CHORDS, windows),
       { type: "separator" },
+      ...menuItems(PRINT_CHORDS, windows),
+    ],
+  };
+
+  // The chat on the side with the keyboard: what it is sent with, stopping
+  // it, and what its own menu does to it, as the command menu offers them.
+  const action = (id: MenuActionId, symbol: string) =>
+    actionRow(id, symbol, windows);
+  const chatMenu: MenuItemConstructorOptions = {
+    label: "Chat",
+    submenu: [
+      ...menuItems(COMPOSER_CHORDS, windows),
+      { type: "separator" },
       {
-        ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),
-        ...menuSymbol("macwindow.badge.plus"),
-        click: () => {
-          windows.openNew();
-        },
+        ...action("stop-chat", "stop.circle"),
+        // Shown beside it, as the chat's own key, but left to the page,
+        // where Escape first closes whatever is open over the chat.
+        accelerator: "Escape",
+        registerAccelerator: false,
       },
-      ...menuItems(TAB_CHORDS, windows),
-      ...menuItems(TAB_ALIAS_CHORDS, windows),
+      action("stop-all-chats", "stop.circle.fill"),
+      { type: "separator" },
+      action("rename", "pencil"),
+      action("project", "folder"),
       {
-        click: () => {
-          windows.reopenClosedWindow();
-        },
-        enabled: windows.canReopenClosed,
-        label: "Reopen Closed Window",
-        ...menuSymbol("arrow.uturn.backward.square"),
+        label: "Copy",
+        submenu: [
+          action("copy-work-folder-path", "folder"),
+          action("copy-for-agent", "doc.on.clipboard"),
+        ],
+        ...menuSymbol("doc.on.doc"),
       },
-      {
-        ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.closeWindow),
-        role: "close" as const,
-      },
+      { type: "separator" },
+      action("delete", "trash"),
     ],
   };
 
@@ -649,7 +746,8 @@ export function createAppWindowMenu(
       ...menuItems(TAB_SWITCH_CHORDS, windows),
       ...menuItems(TAB_SWITCH_ALIAS_CHORDS, windows),
       { type: "separator" },
-      ...menuItems(SIDE_CHORDS, windows),
+      action("duplicate-tab", "plus.square.on.square"),
+      action("move-tab-to-group", "rectangle.stack"),
       {
         click: () => {
           const window = BrowserWindow.getFocusedWindow();
@@ -660,6 +758,15 @@ export function createAppWindowMenu(
         label: "Move Tab to New Window",
         ...menuSymbol("macwindow.on.rectangle"),
       },
+      action("close-other-tabs", "xmark.square"),
+      { type: "separator" },
+      ...menuItems(SIDE_CHORDS.slice(0, 2), windows),
+      action("move-to-other-side", "arrow.left.arrow.right"),
+      ...menuItems(SIDE_CHORDS.slice(2), windows),
+      { type: "separator" },
+      action("pin-tab-group", "pin"),
+      action("duplicate-tab-group", "square.on.square"),
+      action("close-other-tab-groups", "xmark.square.fill"),
     ],
   };
 
@@ -672,6 +779,21 @@ export function createAppWindowMenu(
       ...menuItems(HISTORY_ALIAS_CHORDS, windows),
       { type: "separator" },
       ...menuItems(ACTIVITY_CHORDS, windows),
+      // The list the sidebar's reopen menu shows, where Safari and Chrome
+      // keep theirs.
+      {
+        label: "Recently Closed",
+        submenu:
+          windows.recentlyClosed.length === 0
+            ? [{ enabled: false, label: "No Closed Tabs" }]
+            : windows.recentlyClosed.map(({ id, label }) => ({
+                click: () => {
+                  windows.reopenEntry(id);
+                },
+                label,
+              })),
+        ...menuSymbol("clock.arrow.circlepath"),
+      },
       { type: "separator" },
       {
         click: () => {
@@ -716,24 +838,51 @@ export function createAppWindowMenu(
   const viewMenu: MenuItemConstructorOptions = {
     ...shared,
     submenu: [
-      ...menuItems(VIEW_CHORDS.slice(0, 2), windows),
-      // Ticked while the bar shows, as Chrome's View menu has it. A preference
-      // the main process keeps for every window at once, so no window is asked.
+      // Named for what each will do, as the command menu names them.
       {
-        checked: showsBookmarksBar(),
+        ...menuItem(SIDEBAR_CHORD, windows),
+        label:
+          windows.offered.get("toggle-sidebar") ??
+          MENU_ACTIONS["toggle-sidebar"].label,
+      },
+      {
+        ...menuItem(SIDE_PANEL_CHORD, windows),
+        label:
+          windows.offered.get("toggle-side-panel") ??
+          MENU_ACTIONS["toggle-side-panel"].label,
+      },
+      // A preference the main process keeps for every window at once, so no
+      // window is asked; the window's report of its label is what rebuilds
+      // the menu when the bar is turned on or off elsewhere.
+      {
         click: () => {
           toggleBookmarksBar();
+          const value = showsBookmarksBar() ? "On" : "Off";
+          // The action log is the workspace's, which the window's chords
+          // load ahead of, so it is loaded here.
+          void import("@/electron-main/lib/actions").then(
+            ({ recordPersonAction }) =>
+              recordPersonAction({
+                kind: "setting",
+                name: "Show bookmarks bar",
+                value,
+              }),
+          );
         },
-        label: "Show Bookmarks Bar",
-        type: "checkbox" as const,
+        label: showsBookmarksBar()
+          ? "Hide Bookmarks Bar"
+          : "Show Bookmarks Bar",
         ...menuSymbol("book"),
       },
-      ...menuItems(VIEW_CHORDS.slice(2), windows),
-      ...menuItems(VIEW_ALIAS_CHORDS, windows),
-      ...menuItems(SOURCE_CHORDS, windows),
+      { type: "separator" },
+      ...menuItems(COMMAND_MENU_CHORDS, windows),
       { type: "separator" },
       ...menuItems(CHAT_CHORDS, windows),
       ...menuItems(GROUP_SWITCH_CHORDS, windows),
+      { type: "separator" },
+      ...menuItems(VIEW_CHORDS.slice(2), windows),
+      ...menuItems(VIEW_ALIAS_CHORDS, windows),
+      ...menuItems(SOURCE_CHORDS, windows),
       { type: "separator" },
       ...(Array.isArray(shared.submenu)
         ? shared.submenu.filter(
@@ -745,22 +894,39 @@ export function createAppWindowMenu(
 
   return withAppMenu([
     fileMenu,
-    createEditMenu(),
+    createEditMenu([
+      { type: "separator" },
+      {
+        label: "Find",
+        submenu: [
+          ...menuItems(FIND_CHORDS.slice(0, -1), windows),
+          ...menuItems(FIND_ALIAS_CHORDS, windows),
+          { type: "separator" },
+          ...menuItems(FIND_CHORDS.slice(-1), windows),
+        ],
+        ...menuSymbol("magnifyingglass"),
+      },
+    ]),
     viewMenu,
+    chatMenu,
     historyMenu,
     bookmarksMenu,
     tabMenu,
-    ...createWindowMenu([
-      {
-        click: () => {
-          windows.mergeAll();
+    ...createWindowMenu(
+      [
+        {
+          click: () => {
+            windows.mergeAll();
+          },
+          enabled: windows.canMerge,
+          label: "Merge All Windows",
+          ...menuSymbol("rectangle.stack"),
         },
-        enabled: windows.canMerge,
-        label: "Merge All Windows",
-        ...menuSymbol("rectangle.stack"),
-      },
-    ]),
+      ],
+      windows.openWindows,
+    ),
     createHelpMenu({
+      openHelp: windows.openHelp,
       reportProblem: () => {
         const window = BrowserWindow.getFocusedWindow();
         window?.webContents.focus();
@@ -772,6 +938,34 @@ export function createAppWindowMenu(
     }),
     ...(isDeveloperMode() ? createDevToolsMenu({ windowCommands: true }) : []),
   ]);
+}
+
+/**
+ * A row that runs the command menu's action of that id in the focused
+ * window, gray while the window does not offer it, under the window's name
+ * for it where that changes with the thing (`MENU_ACTIONS`). The window
+ * takes the keyboard back first, since some open a dialog or a field of its
+ * own and a page guest may hold it.
+ */
+function actionRow(
+  id: MenuActionId,
+  symbol: string,
+  windows: WindowMenuActions,
+): MenuItemConstructorOptions {
+  const own: { label: string; takesWindowLabel?: true } = MENU_ACTIONS[id];
+  const offered = windows.offered.get(id);
+  return {
+    click: () => {
+      const window = BrowserWindow.getFocusedWindow();
+      if (window) {
+        window.webContents.focus();
+        commandWindow(window, { id, type: "menuAction" });
+      }
+    },
+    label: (own.takesWindowLabel ? offered : undefined) ?? own.label,
+    ...(offered === undefined ? { enabled: false } : {}),
+    ...menuSymbol(symbol),
+  };
 }
 
 function resolvedMenuShortcut({

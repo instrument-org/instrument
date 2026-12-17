@@ -1,3 +1,4 @@
+import { isConnectFailureMessage } from "@instrument-org/shared";
 import { APICallError, RetryError } from "ai";
 import { z } from "zod";
 
@@ -43,4 +44,18 @@ export function isNonRetryableGatewayError(error: unknown): boolean {
   }
   const result = gatewayResponseBodySchema.safeParse(error.responseBody);
   return result.success && result.data.error?.retryable === false;
+}
+
+/**
+ * Whether the gateway answered that the provider could not be reached at all,
+ * which it relays as a 500 carrying undici's message: the network is down, or
+ * a model server on this computer is not running.
+ */
+export function isGatewayConnectFailure(error: unknown): boolean {
+  if (RetryError.isInstance(error)) {
+    return isGatewayConnectFailure(error.lastError);
+  }
+  return (
+    APICallError.isInstance(error) && isConnectFailureMessage(error.message)
+  );
 }

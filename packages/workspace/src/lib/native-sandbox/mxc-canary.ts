@@ -4,7 +4,6 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -12,6 +11,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 
+import { removeEntrySync } from "../move-entry";
 import { type Rules } from "../permissions/rules";
 import { runtimeLayout } from "../runtime-dir";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -232,7 +232,7 @@ export function runMxcCanary(
   try {
     return runInFolder(root, launch, fault);
   } finally {
-    rmSync(root, { force: true, recursive: true });
+    removeEntrySync(root);
   }
 }
 

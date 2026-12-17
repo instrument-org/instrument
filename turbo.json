@@ -35,6 +35,7 @@
         "HOME",
         "IDLE_RESTART_FAST",
         "IDLE_RESTART_SIMULATE",
+        "INSTRUMENT_CRASH_AT_STAGE",
         "INSTRUMENT_DEV_SUPERVISOR",
         "INSTRUMENT_DIAGNOSTICS_DIR",
         "INSTRUMENT_MEMORY_LEVEL_FILE",
@@ -172,6 +173,13 @@
     "//#check:types": {},
     "check:build": {
       "dependsOn": ["transit"]
+    },
+    "check:react-compiler": {
+      "inputs": [
+        "package.json",
+        "scripts/react-compiler-skips.ts",
+        "src/client/**"
+      ]
     },
     "check:startup": {
       "dependsOn": ["transit"],

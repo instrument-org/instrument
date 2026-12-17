@@ -21,12 +21,12 @@ const calls = vi.hoisted(() => ({
 }));
 
 /** The calls the cards make, recorded rather than sent, and the pickers' answers. */
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const mutation = (mutationFn: (input: unknown) => unknown) => ({
     mutationOptions: (options: object) => ({ ...options, mutationFn }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       mac: {
         appIcon: {
           queryOptions: () => ({
@@ -73,7 +73,7 @@ vi.mock("@/client/rpc/client", () => {
           retry: mutation(() => Promise.resolve()),
         },
       },
-    },
+    }),
   };
 });
 

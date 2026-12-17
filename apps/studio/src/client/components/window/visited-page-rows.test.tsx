@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { VisitedPageRows } from "./visited-page-rows";
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 vi.mock("@/client/components/favicon", () => ({ PageFavicon: () => null }));
 vi.mock("./page-menu", () => ({
   PageContextMenu: ({ children }: { children: React.ReactNode }) => children,

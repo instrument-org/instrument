@@ -1,8 +1,8 @@
 // ---- marks ----------------------------------------------------------------------
 // The small pieces every surface draws with: brand and letter marks, file-type marks,
-// a tab's mark and title, the agent's dot, grey bars for incidental text, the open-in
-// pill and Ask, a shortcut's key cap (shortcut-keys.tsx, kbd.tsx, measured 2026-12-08
-// from the components), and a project's tint.
+// a tab's mark and title, the agent's dot, grey bars for incidental text, Ask, a
+// shortcut's key cap (shortcut-keys.tsx, kbd.tsx, measured 2026-12-08 from the
+// components), and a project's tint.
 
 const brand = (key, cls = "size-4") =>
   `<img src="${BRAND_URI[key]}" class="${cls} shrink-0" alt="">`;
@@ -116,18 +116,6 @@ const bars2 = (...ws) =>
         `<div class="h-[7px] rounded-full bg-gray-300" style="width:${w}"></div>`,
     )
     .join("");
-
-/** The icon at the omnibar's round end that opens what is shown in its Mac app: the Finder for a folder, the browser for a page or an HTML file, a text editor or a spreadsheet for the rest. */
-const openIn = (kind) =>
-  ({
-    folder: `<span class="grid size-4 shrink-0 place-items-center rounded-[4px] bg-gradient-to-b from-[#5fb4ff] to-[#1e7ae8] text-white"><i class="ph ph-smiley text-[11px]"></i></span>`,
-    site: `<span class="grid size-4 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#5fb4ff] to-[#1e7ae8] text-white"><i class="ph ph-compass text-[11px]"></i></span>`,
-    html: `<span class="grid size-4 shrink-0 place-items-center rounded-full bg-gradient-to-b from-[#5fb4ff] to-[#1e7ae8] text-white"><i class="ph ph-compass text-[11px]"></i></span>`,
-    md: `<span class="grid size-4 shrink-0 place-items-center rounded-[4px] bg-white text-foreground/70 ring-1 ring-border"><i class="ph ph-note-pencil text-[10px]"></i></span>`,
-    csv: `<span class="grid size-4 shrink-0 place-items-center rounded-[4px] bg-[#2f8f5b] text-white"><i class="ph ph-chart-bar text-[10px]"></i></span>`,
-    video: `<span class="grid size-4 shrink-0 place-items-center rounded-[4px] bg-[#2b2b2e] text-white"><i class="ph ph-play text-[9px]"></i></span>`,
-    audio: `<span class="grid size-4 shrink-0 place-items-center rounded-[4px] bg-[#fa3e5f] text-white"><i class="ph ph-music-note text-[10px]"></i></span>`,
-  })[kind] ?? "";
 
 /** Ask, which starts a chat about what is shown: the Instrument glyph, and its word where the row has room (`label`). */
 const askButton = (label = true) =>

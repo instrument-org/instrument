@@ -121,7 +121,7 @@ it("tells the agent each question's answer, a skip, own words and the note", () 
     "The user answered the questions on your card:
     - "Which team size should I compare at?": skipped
     - "Which competitors go in the table?": Zendesk, Help Scout (in their own words)
-    For each one they skipped, decide without its answer: take the likelier reading and say which, or say what you cannot do without it.
+    For each one they skipped: if it settled where or how to make a change outside this chat (adding, sending, deleting, booking, writing to an app), leave that change undone and say so in a line; otherwise decide without its answer: take the likelier reading and say which, or say what you cannot do without it.
     Their note: List prices only."
   `);
 });

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { stubPlatform } from "../../test/helpers/stub-platform";
 
 import {
   type AppCatalogEntry,
@@ -273,6 +274,8 @@ describe("an entry first reached through an app on this computer", () => {
   });
 
   it("keeps the site of a service whose app on this computer is one of its other ways", () => {
+    // Day One's app is a Mac app, an other way only there.
+    onTestFinished(stubPlatform("darwin"));
     const dayOne = getAppCatalog().find((entry) => entry.slug === "day-one");
     expect(dayOne && catalogWays(dayOne).map((way) => way.id)).toEqual([
       "site",

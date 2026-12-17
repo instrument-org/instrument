@@ -1085,31 +1085,125 @@ export function redactedAction(action: Action): Action {
 
 /**
  * A change to one of the app's own things without the person's names for
- * them: a chat's, project's, memory's or workspace's name becomes its kind.
- * An extension, what browsing data was cleared and a model are no one's own
- * words and stay.
+ * them: a chat's, project's, memory's, workspace's or bookmark's name
+ * becomes its kind, the name a project had before a rename is dropped, the
+ * folder a workspace moved to becomes `a folder`, and the project a folder
+ * was added to or removed from `a project`.
+ * An extension, what browsing data was cleared, how many bookmarks and a
+ * model are no one's own words and stay.
  */
 function redactedChange(action: Extract<Action, { kind: "change" }>): Action {
+  // Each thing and what was done to it is listed, with no default, so a new
+  // one does not compile until it is said here which of its words are the
+  // person's.
   switch (action.thing) {
     case "chat": {
-      const { from: _from, ...rest } = action;
-      return {
-        ...rest,
-        ...(action.id === undefined ? {} : { id: "" }),
-        name: "a chat",
-        ...(action.to === undefined || action.did !== "moved"
-          ? {}
-          : { to: "a project" }),
-      };
+      switch (action.did) {
+        case "undone": {
+          return { ...action, name: "a chat" };
+        }
+        case "renamed": {
+          const { from: _from, ...rest } = action;
+          return { ...rest, id: "", name: "a chat" };
+        }
+        case "moved": {
+          return {
+            ...action,
+            id: "",
+            name: "a chat",
+            ...(action.to === undefined ? {} : { to: "a project" }),
+          };
+        }
+        case "archived":
+        case "model changed":
+        case "put back":
+        case "trashed":
+        case "unarchived": {
+          return { ...action, id: "", name: "a chat" };
+        }
+      }
     }
-    case "project":
-    case "memory":
-    case "workspace":
+    case "bookmark": {
+      switch (action.did) {
+        case "added":
+        case "removed": {
+          return { ...action, name: "a bookmark" };
+        }
+      }
+    }
+    case "memory": {
+      switch (action.did) {
+        case "forgotten":
+        case "put back":
+        case "undone": {
+          return { ...action, name: "a memory" };
+        }
+      }
+    }
+    case "project": {
+      switch (action.did) {
+        case "renamed": {
+          const { from: _from, ...rest } = action;
+          return { ...rest, name: "a project" };
+        }
+        case "created":
+        case "removed":
+        case "restored":
+        case "undone": {
+          return { ...action, name: "a project" };
+        }
+      }
+    }
+    case "workspace": {
+      switch (action.did) {
+        case "moved": {
+          return { ...action, name: "a workspace", to: "a folder" };
+        }
+        case "created":
+        case "opened":
+        case "removed": {
+          return { ...action, name: "a workspace" };
+        }
+      }
+    }
     case "folder": {
-      return { ...action, name: `a ${action.thing}` };
+      switch (action.did) {
+        case "added": {
+          return { ...action, name: "a folder", to: "a project" };
+        }
+        case "removed": {
+          return {
+            ...action,
+            name: "a folder",
+            ...(action.from === undefined ? {} : { from: "a project" }),
+          };
+        }
+        case "loaded": {
+          return { ...action, name: "a folder" };
+        }
+      }
     }
-    default: {
-      return action;
+    case "bookmarks": {
+      switch (action.did) {
+        case "added":
+        case "removed":
+        case "undone": {
+          return action;
+        }
+      }
+    }
+    case "browsing data": {
+      return action satisfies { did: "cleared" };
+    }
+    case "extension": {
+      switch (action.did) {
+        case "added":
+        case "removed":
+        case "turned off":
+        case "turned on": {
+          return action;
+        }
+      }
     }
   }
 }
@@ -1313,12 +1407,14 @@ export class FeedbackTooLargeError extends Error {
  * `actionsFeedback` already keeps it small.
  */
 export function feedbackReportInput({
+  answerTo,
   items,
   note,
   surface,
   tag,
   title,
 }: {
+  answerTo?: string;
   items: readonly FeedbackItem[];
   note?: string;
   surface: string;
@@ -1333,6 +1429,7 @@ export function feedbackReportInput({
     .toSorted((a, b) => b.lastAt - a.lastAt)
     .slice(0, MAX_REPORT_EVENTS);
   const compose = (): ReportInput => ({
+    ...(answerTo && { answer_to: answerTo }),
     automatic: false,
     ...(events.length > 0 && { events }),
     ...(files.length > 0 && { files }),

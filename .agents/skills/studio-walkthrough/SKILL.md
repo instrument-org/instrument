@@ -133,6 +133,15 @@ A page's `<video>` replays from its file's URL: `render` sets each video to its 
 
 For any clip of a page with a moving video in it, take one here, and render it with `--no-pixels` if the window's pixels, which cover the replay, show the video less smoothly. Studio's own screenshots (`studio-drive shot`, CDP `Page.captureScreenshot`) never draw a new video frame, and a video laid over screenshots afterwards, or a capture taken before a seek lands, stutters against the page.
 
+## Stills for one person's help page
+
+A page that walks one stuck person out (the instrument-page cookbook's "Click by click for one person") shows the build they have, not this checkout's. Stills come from `studio-drive` runs rather than a take, one `shot` per click, at `size(1280, 800)` with the developer strip closed.
+
+- **Their version.** PostHog's `api.apps.catalog.fetched` events carry `properties.email` and `properties.clientVersion`, so a query on their address gives the build and when it changed. A build from before 3.0 reports from `api.tryinstrument.com`.
+- **An older build.** `git worktree add --detach <path> v<version>`, then `.claude/hooks/worktree-setup.sh <path>`, and boot it with that checkout's own driver (`.agents/skills/studio-chrome-devtools/scripts/studio-drive.mjs` in builds from before `scripts/studio-drive`) on `--workspace documents`. A state that only the network brings, such as the Update pill, is reached by hard-coding the component's query result in that worktree; remove the worktree after.
+- **What 3.x shows someone coming from 2.x on first launch.** `rpc upgradeIntros.replay '{"id":"tab-groups"}'` puts the upgrade dialog and its two coach marks up again in any instance.
+- **The stand-in model.** Its name and replies show in the window; replace that text in the page before each `shot` with what the person would see.
+
 ## Limits
 
 - The in-app browser's pages run in their own processes, so the DOM recording, the stills and Open this moment show them blank; only the window's pixels show them. Those show whatever the clean room's browser profile shows, and presentation mode cannot reach inside a page, so a walk uses web pages that are not signed in to anything.

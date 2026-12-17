@@ -207,8 +207,9 @@ function MessageScroller({
 // self-disables (inert, hidden) when there is nothing to scroll toward. `busy`
 // rings the button with a spinner, so a reader scrolled away from the end can
 // see that content is still arriving there; the caret stays put underneath it,
-// since the button does the same thing either way. `waiting` puts a dot on its
-// corner instead, for a question down there that the work is stopped on.
+// since the button does the same thing either way. `waiting` puts an amber
+// question mark on its corner, for a question down there that the work is
+// stopped on: a plain dot reads as new messages.
 function MessageScrollerButton({
   busy = false,
   children,
@@ -225,7 +226,7 @@ function MessageScrollerButton({
   const owner = useScrollOwner();
   const scrollable = useMessageScrollerScrollable();
   const isActive = direction === "start" ? scrollable.start : scrollable.end;
-  // Springs in the dot for something new below as it arrives.
+  // Springs in the question mark as its question arrives.
   const { dotRef } = useDotArrival(waiting);
   return (
     <Button
@@ -271,6 +272,7 @@ function MessageScrollerButton({
         <>
           <CaretDownIcon
             className={cn("size-3", direction === "start" && "rotate-180")}
+            weight="bold"
           />
           {busy ? (
             // The ring's outer edge is its box's edge, so overhanging the
@@ -283,10 +285,15 @@ function MessageScrollerButton({
             />
           ) : null}
           {waiting ? (
+            // Its edge is as wide as the button's own, and the shadow lifts it
+            // off the button, whose fill is the color of that edge.
             <span
-              className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-foreground/70 ring-2 ring-background"
+              aria-hidden
+              className="pointer-events-none absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-warning-500 text-[10px] leading-none font-bold text-white shadow-(--shadow-badge) ring-1 ring-background"
               ref={dotRef}
-            />
+            >
+              ?
+            </span>
           ) : null}
           <span className="sr-only">
             {direction === "end" ? "Scroll to latest" : "Scroll to start"}

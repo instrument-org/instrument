@@ -910,8 +910,9 @@ describe("permissions.answer", () => {
       ]);
     });
 
-    it("says a folder only its own app opens is private, with no way in", async () => {
+    it("says a folder only its own app opens is private, and its OK wakes the asker with that rather than a no", async () => {
       const { chatId, own } = await chatWithTask();
+      const start = Date.now();
       await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
       const [card] = await openAsks(chatId);
       macos.look = () => Promise.resolve("system");
@@ -925,6 +926,33 @@ describe("permissions.answer", () => {
       expect(await openAsks(chatId)).toEqual([
         expect.objectContaining({ status: "macos-private" }),
       ]);
+
+      const sentBefore = sent.length;
+      // The card's one button, OK.
+      await call(
+        permissions.answer,
+        { askId: card?.id ?? "", decision: "declined", id: chatId },
+        { context: context() },
+      );
+
+      expect(await openAsks(chatId)).toEqual([]);
+      expect(
+        sent
+          .slice(sentBefore)
+          .filter((event) => event.type === "addMessage")
+          .flatMap((event) =>
+            (event.value.message?.parts ?? []).flatMap((part) =>
+              part.type === "data-permissionAnswer"
+                ? [[part.data.answer, part.data.macosPrivate]]
+                : [],
+            ),
+          ),
+      ).toEqual([["declined", true]]);
+      expect(
+        (await readActions({ since: start - 1000 })).flatMap((action) =>
+          action.kind === "permission" ? [action.did] : [],
+        ),
+      ).toEqual(["allowed"]);
     });
 
     it("keeps a folder macOS refuses open with the yes, and wakes the askers once a retry gets in", async () => {

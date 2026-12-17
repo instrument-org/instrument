@@ -27,6 +27,7 @@ const { mocks, mutation, query } = vi.hoisted(() => ({
     setEnabled:
       vi.fn<(input: { enabled: boolean; id: string }) => Promise<unknown>>(),
     signIn: vi.fn<() => Promise<unknown>>(),
+    allow: vi.fn<(input: { slug: string }) => Promise<unknown>>(),
     declineSignIn:
       vi.fn<(input: { askId: string; id: string }) => Promise<unknown>>(),
     dismiss:
@@ -47,10 +48,15 @@ const { mocks, mutation, query } = vi.hoisted(() => ({
   }),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
-      allow: mutation(),
+      allow: {
+        mutationOptions: (options: object) => ({
+          ...options,
+          mutationFn: mocks.allow,
+        }),
+      },
       cancelOAuth: mutation(),
       dismiss: {
         mutationOptions: (options: object) => ({
@@ -113,7 +119,7 @@ vi.mock("@/client/rpc/client", () => ({
         }),
       },
     },
-  },
+  }),
 }));
 
 const openPage = vi.fn<(url: string) => string | undefined>();
@@ -304,6 +310,98 @@ describe("the card for a local server that reads a key", () => {
     if (status === "needs-key") {
       expect(reads()).toContain("Sent only to the npm package service-mcp.");
     }
+  });
+
+  it("says what Allow runs on a skipped row too", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          authKind: "env",
+          bundled: false,
+          connection: { status: "declined", updatedAt: 1 },
+          credentialOrigin: "node-package:service-mcp",
+          endpoint: "service-mcp",
+          hasCredential: false,
+          keys: [],
+          name: "Local",
+          runs: "the npm package service-mcp",
+          slug: "outlook",
+          status: "declined",
+          type: "mcp-local",
+        },
+      ],
+    });
+    renderCard(undefined, {
+      kind: "run",
+      name: "Local",
+      runs: "the npm package service-mcp",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    expect(await screen.findByText("Skipped")).toBeTruthy();
+    expect(reads()).toContain("[Allow]");
+    expect(
+      screen.getByText(/^Instrument will install and run the npm package/),
+    ).toBeTruthy();
+  });
+});
+
+describe("the card for a command line", () => {
+  it("says whose sign-in Connect gives, and opens the service's page for another way", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [],
+      commandLines: [
+        {
+          command: "gh",
+          connection: {
+            account: "sam",
+            status: "needs-approval",
+            updatedAt: 1,
+          },
+          credentialOrigin: "",
+          endpoint: "gh",
+          givesSignIn: true,
+          hasCredential: false,
+          keys: [],
+          name: "GitHub",
+          service: "github",
+          slug: "github-cli",
+          status: "needs-approval",
+          type: "cli",
+        },
+      ],
+    });
+    const { openScreen } = renderCard(undefined, {
+      command: "gh",
+      kind: "run",
+      name: "GitHub",
+      slug: "github-cli",
+      state: "asked",
+    });
+
+    expect(
+      await screen.findByText(/^Signed in as sam with gh on/),
+    ).toBeTruthy();
+    expect(reads()).toContain("[Connect]");
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Other ways to connect" }),
+      { button: 0, ctrlKey: false, pointerType: "mouse" },
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Other Ways to Connect" }),
+    );
+    expect(openScreen).toHaveBeenCalledWith("/apps/github", {
+      gesture: "split",
+    });
+
+    mocks.allow.mockResolvedValue({ checks: [], passed: true });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await vi.waitFor(() => {
+      expect(mocks.allow.mock.calls[0]?.[0]).toMatchObject({
+        slug: "github-cli",
+      });
+    });
   });
 });
 

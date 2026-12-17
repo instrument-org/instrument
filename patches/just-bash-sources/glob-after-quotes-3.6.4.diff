@@ -1,9 +1,9 @@
 diff --git a/packages/just-bash/src/comparison-tests/fixtures/glob-quoted-prefix.comparison.fixtures.json b/packages/just-bash/src/comparison-tests/fixtures/glob-quoted-prefix.comparison.fixtures.json
 new file mode 100644
-index 0000000..1ff352b
+index 0000000..a56117d
 --- /dev/null
 +++ b/packages/just-bash/src/comparison-tests/fixtures/glob-quoted-prefix.comparison.fixtures.json
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,219 @@
 +{
 +  "008642820ecf37af": {
 +    "command": "printf '[%s]\\n' \"s*t\"/*",
@@ -41,6 +41,23 @@ index 0000000..1ff352b
 +    "stderr": "",
 +    "exitCode": 0
 +  },
++  "3f2d274b5c3977d3": {
++    "command": "printf '[%s]\\n' \"q\"/{\"a*\",b}* q/{'a*',b2} \"q\"/\"a*\"*",
++    "files": {
++      "d/a1/k": "",
++      "d/b1/k": "",
++      "d/c1/k": "",
++      "q/a*/k": "",
++      "q/a2/k": "",
++      "q/b2/k": "",
++      "s p/x-1a": "",
++      "s p/x-2b": "",
++      "s p/x-3c": ""
++    },
++    "stdout": "[q/a*]\n[q/b2]\n[q/a*]\n[q/b2]\n[q/a*]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
 +  "47d6f782c855ba3e": {
 +    "command": "d=\"App Support (x) [y]\"; for f in \"$d\"/*.txt; do echo \"[$f]\"; done",
 +    "files": {
@@ -50,6 +67,23 @@ index 0000000..1ff352b
 +      "s*t/k": "k"
 +    },
 +    "stdout": "[App Support (x) [y]/a.txt]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "4a2feea6f13d6ee6": {
++    "command": "set -f; printf '[%s]\\n' \"d\"/{a,b}*",
++    "files": {
++      "d/a1/k": "",
++      "d/b1/k": "",
++      "d/c1/k": "",
++      "q/a*/k": "",
++      "q/a2/k": "",
++      "q/b2/k": "",
++      "s p/x-1a": "",
++      "s p/x-2b": "",
++      "s p/x-3c": ""
++    },
++    "stdout": "[d/a*]\n[d/b*]\n",
 +    "stderr": "",
 +    "exitCode": 0
 +  },
@@ -101,6 +135,23 @@ index 0000000..1ff352b
 +    "stderr": "",
 +    "exitCode": 0
 +  },
++  "964a124649ab28ea": {
++    "command": "printf '[%s]\\n' \"d\"/{a,b}*",
++    "files": {
++      "d/a1/k": "",
++      "d/b1/k": "",
++      "d/c1/k": "",
++      "q/a*/k": "",
++      "q/a2/k": "",
++      "q/b2/k": "",
++      "s p/x-1a": "",
++      "s p/x-2b": "",
++      "s p/x-3c": ""
++    },
++    "stdout": "[d/a1]\n[d/b1]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
 +  "bdbfdda4e4bb1a18": {
 +    "command": "printf '[%s]\\n' \"no such (dir)\"/*.txt \"App Support (x) [y]\"/*.csv",
 +    "files": {
@@ -125,6 +176,40 @@ index 0000000..1ff352b
 +    "stderr": "",
 +    "exitCode": 0
 +  },
++  "f327a912c0c5fdba": {
++    "command": "printf '[%s]\\n' \"s p\"/{y,x-3}*",
++    "files": {
++      "d/a1/k": "",
++      "d/b1/k": "",
++      "d/c1/k": "",
++      "q/a*/k": "",
++      "q/a2/k": "",
++      "q/b2/k": "",
++      "s p/x-1a": "",
++      "s p/x-2b": "",
++      "s p/x-3c": ""
++    },
++    "stdout": "[s p/y*]\n[s p/x-3c]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
++  "f76b6e2c541abcef": {
++    "command": "d=\"s p\"; printf '[%s]\\n' \"$d\"/x-{1,2}*",
++    "files": {
++      "d/a1/k": "",
++      "d/b1/k": "",
++      "d/c1/k": "",
++      "q/a*/k": "",
++      "q/a2/k": "",
++      "q/b2/k": "",
++      "s p/x-1a": "",
++      "s p/x-2b": "",
++      "s p/x-3c": ""
++    },
++    "stdout": "[s p/x-1a]\n[s p/x-2b]\n",
++    "stderr": "",
++    "exitCode": 0
++  },
 +  "ffc31419ac299cf5": {
 +    "command": "shopt -s nullglob; printf '[%s]\\n' \"e m\"/* \"App Support (x) [y]\"/*.md end",
 +    "files": {
@@ -140,10 +225,10 @@ index 0000000..1ff352b
 +}
 diff --git a/packages/just-bash/src/comparison-tests/glob-quoted-prefix.comparison.test.ts b/packages/just-bash/src/comparison-tests/glob-quoted-prefix.comparison.test.ts
 new file mode 100644
-index 0000000..fd39736
+index 0000000..4799220
 --- /dev/null
 +++ b/packages/just-bash/src/comparison-tests/glob-quoted-prefix.comparison.test.ts
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,78 @@
 +import { afterEach, beforeEach, describe, it } from "vitest";
 +import {
 +  cleanupTestDir,
@@ -157,6 +242,18 @@ index 0000000..fd39736
 +  "App Support (x) [y]/b.md": "b",
 +  "e m/.keep": "",
 +  "s*t/k": "k",
++};
++
++const BRACE_FILES = {
++  "d/a1/k": "",
++  "d/b1/k": "",
++  "d/c1/k": "",
++  "q/a*/k": "",
++  "q/a2/k": "",
++  "q/b2/k": "",
++  "s p/x-1a": "",
++  "s p/x-2b": "",
++  "s p/x-3c": "",
 +};
 +
 +describe("glob after a quoted directory - Real Bash Comparison", () => {
@@ -187,11 +284,227 @@ index 0000000..fd39736
 +    await compareOutputs(env, testDir, command);
 +  });
 +});
++
++describe("glob after a quoted part with brace expansion - Real Bash Comparison", () => {
++  let testDir: string;
++
++  beforeEach(async () => {
++    testDir = await createTestDir();
++  });
++
++  afterEach(async () => {
++    await cleanupTestDir(testDir);
++  });
++
++  it.each([
++    `printf '[%s]\\n' "d"/{a,b}*`,
++    `d="s p"; printf '[%s]\\n' "$d"/x-{1,2}*`,
++    `printf '[%s]\\n' "s p"/{y,x-3}*`,
++    `printf '[%s]\\n' "q"/{"a*",b}* q/{'a*',b2} "q"/"a*"*`,
++    `set -f; printf '[%s]\\n' "d"/{a,b}*`,
++  ])("%s", async (command) => {
++    const env = await setupFiles(testDir, BRACE_FILES);
++    await compareOutputs(env, testDir, command);
++  });
++});
 diff --git a/packages/just-bash/src/interpreter/expansion.ts b/packages/just-bash/src/interpreter/expansion.ts
-index 10e945a..2ff37cd 100644
+index 10e945a..4cebca9 100644
 --- a/packages/just-bash/src/interpreter/expansion.ts
 +++ b/packages/just-bash/src/interpreter/expansion.ts
-@@ -695,6 +695,12 @@ export async function expandRedirectTarget(
+@@ -81,6 +81,7 @@ import {
+ import { applyTildeExpansion } from "./expansion/tilde.js";
+ import { getVariable, isVariableSet } from "./expansion/variable.js";
+ import {
++  type BraceWord,
+   expandWordWithGlobImpl,
+   type WordGlobExpansionDeps,
+ } from "./expansion/word-glob-expansion.js";
+@@ -337,7 +338,82 @@ function hasBraceExpansion(parts: WordPart[]): boolean {
+ // Maximum total operations across all recursive calls (internal safety cap)
+ const MAX_BRACE_OPERATIONS = 100000;
+ 
+-type BraceExpandedPart = string | WordPart;
++type BraceExpandedPart = BraceWord | WordPart;
++
++/**
++ * Expand one part to its text and to that text as a glob pattern, from a
++ * single expansion so side effects run once. As in expandWordForGlobbing,
++ * the pattern escapes the glob characters of quoted and escaped text, and of
++ * a tilde's home directory, which bash does not glob.
++ */
++async function expandPartWithGlobPattern(
++  ctx: InterpreterContext,
++  part: WordPart,
++): Promise<BraceWord> {
++  switch (part.type) {
++    case "SingleQuoted":
++      return { value: part.value, pattern: escapeGlobChars(part.value) };
++    case "Escaped":
++      return {
++        value: part.value,
++        pattern: "*?[]\\()|".includes(part.value)
++          ? `\\${part.value}`
++          : part.value,
++      };
++    case "DoubleQuoted":
++    case "TildeExpansion": {
++      const value = await expandPart(ctx, part);
++      return { value, pattern: escapeGlobChars(value) };
++    }
++    case "Glob": {
++      const pattern = patternHasCommandSubstitution(part.pattern)
++        ? await expandVariablesInPatternAsync(ctx, part.pattern)
++        : expandVariablesInPattern(ctx, part.pattern);
++      return { value: pattern, pattern };
++    }
++    default: {
++      const value = await expandPart(ctx, part);
++      return { value, pattern: value };
++    }
++  }
++}
++
++/** Join one brace expansion result, expanding its deferred parts. */
++async function joinBraceExpandedParts(
++  ctx: InterpreterContext,
++  parts: BraceExpandedPart[],
++): Promise<BraceWord> {
++  let value = "";
++  let pattern = "";
++  for (const part of parts) {
++    const expanded =
++      "type" in part ? await expandPartWithGlobPattern(ctx, part) : part;
++    value += expanded.value;
++    pattern += expanded.pattern;
++  }
++  return { value, pattern };
++}
++
++/**
++ * Tilde expansion of a joined brace result, as `~{/src,root}` needs. The
++ * home directory is literal in the pattern; what follows the tilde prefix is
++ * unchanged in both.
++ */
++function applyTildeExpansionToBraceWord(
++  ctx: InterpreterContext,
++  word: BraceWord,
++): BraceWord {
++  const value = applyTildeExpansion(ctx, word.value);
++  if (value === word.value) {
++    return word;
++  }
++  const prefixLength = /^~[a-zA-Z0-9_-]*/.exec(word.value)?.[0].length ?? 1;
++  const home = value.slice(0, value.length - word.value.length + prefixLength);
++  return {
++    value,
++    pattern: escapeGlobChars(home) + word.pattern.slice(prefixLength),
++  };
++}
+ 
+ /**
+  * Expand brace expansion in word parts, producing multiple arrays of parts.
+@@ -362,7 +438,7 @@ async function expandBracesInPartsAsync(
+       "brace expansion",
+     );
+   };
+-  const pushBraceValue = (values: string[], value: string): void => {
++  const pushBraceValue = (values: BraceWord[], value: BraceWord): void => {
+     if (values.length >= ctx.limits.maxBraceExpansionResults) {
+       throw new ExecutionLimitError(
+         `brace expansion result limit exceeded (${ctx.limits.maxBraceExpansionResults})`,
+@@ -377,7 +453,7 @@ async function expandBracesInPartsAsync(
+ 
+   for (const part of parts) {
+     if (part.type === "BraceExpansion") {
+-      const braceValues: string[] = [];
++      const braceValues: BraceWord[] = [];
+       let hasInvalidRange = false;
+       let invalidRangeLiteral = "";
+       for (const item of part.items) {
+@@ -395,7 +471,7 @@ async function expandBracesInPartsAsync(
+           );
+           if (range.expanded) {
+             for (const val of range.expanded) {
+-              pushBraceValue(braceValues, val);
++              pushBraceValue(braceValues, { value: val, pattern: val });
+             }
+           } else {
+             hasInvalidRange = true;
+@@ -410,16 +486,7 @@ async function expandBracesInPartsAsync(
+             operationCounter,
+           );
+           for (const exp of expanded) {
+-            // Join all parts, expanding any deferred WordParts
+-            const joinedParts: string[] = [];
+-            for (const p of exp) {
+-              if (typeof p === "string") {
+-                joinedParts.push(p);
+-              } else {
+-                joinedParts.push(await expandPart(ctx, p));
+-              }
+-            }
+-            pushBraceValue(braceValues, joinedParts.join(""));
++            pushBraceValue(braceValues, await joinBraceExpandedParts(ctx, exp));
+           }
+         }
+       }
+@@ -427,7 +494,10 @@ async function expandBracesInPartsAsync(
+       if (hasInvalidRange) {
+         for (const result of results) {
+           chargeBraceOperation();
+-          result.push(invalidRangeLiteral);
++          result.push({
++            value: invalidRangeLiteral,
++            pattern: invalidRangeLiteral,
++          });
+         }
+         continue;
+       }
+@@ -470,36 +540,23 @@ async function expandBracesInPartsAsync(
+ }
+ 
+ /**
+- * Async version of expandWordWithBraces
++ * Async version of expandWordWithBraces. Each word comes with its glob
++ * pattern, so a word with a quoted part still globs its unquoted ones.
+  */
+ async function expandWordWithBracesAsync(
+   ctx: InterpreterContext,
+   word: WordNode,
+-): Promise<string[]> {
+-  const parts = word.parts;
+-
+-  if (!hasBraceExpansion(parts)) {
+-    return [await expandWord(ctx, word)];
+-  }
+-
+-  const expanded = await expandBracesInPartsAsync(ctx, parts);
++): Promise<BraceWord[]> {
++  const expanded = await expandBracesInPartsAsync(ctx, word.parts);
+ 
+   // Now expand each result, evaluating deferred parts separately for each
+   // This ensures side effects like $((i++)) are evaluated fresh for each brace alternative
+-  const results: string[] = [];
++  const results: BraceWord[] = [];
+   for (const resultParts of expanded) {
+-    const joinedParts: string[] = [];
+-    for (const p of resultParts) {
+-      if (typeof p === "string") {
+-        joinedParts.push(p);
+-      } else {
+-        // Expand the deferred WordPart now (async)
+-        joinedParts.push(await expandPart(ctx, p));
+-      }
+-    }
++    const joined = await joinBraceExpandedParts(ctx, resultParts);
+     // Apply tilde expansion to each result - this handles cases like ~{/src,root}
+     // where brace expansion produces ~/src and ~root, which then need tilde expansion
+-    results.push(applyTildeExpansion(ctx, joinedParts.join("")));
++    results.push(applyTildeExpansionToBraceWord(ctx, joined));
+   }
+   return results;
+ }
+@@ -695,6 +752,12 @@ export async function expandRedirectTarget(
  
    const matches = await globExpander.expand(globPattern);
  
@@ -205,18 +518,74 @@ index 10e945a..2ff37cd 100644
      // No matches
      if (globExpander.hasFailglob()) {
 diff --git a/packages/just-bash/src/interpreter/expansion/word-glob-expansion.ts b/packages/just-bash/src/interpreter/expansion/word-glob-expansion.ts
-index 311f2f3..a49b6b1 100644
+index 311f2f3..7c2a347 100644
 --- a/packages/just-bash/src/interpreter/expansion/word-glob-expansion.ts
 +++ b/packages/just-bash/src/interpreter/expansion/word-glob-expansion.ts
-@@ -67,6 +67,7 @@ import {
+@@ -67,6 +67,16 @@ import {
    handleUnquotedVarNamePrefix,
  } from "./unquoted-expansion.js";
  import { getArrayElements } from "./variable.js";
 +import { isPartSplittable } from "./word-split.js";
++
++/**
++ * One word brace expansion produced: its text, and that text as a glob
++ * pattern in which the glob characters its quoted parts produced are escaped.
++ */
++export interface BraceWord {
++  value: string;
++  pattern: string;
++}
  
  /**
   * Dependencies injected to avoid circular imports
-@@ -890,6 +891,21 @@ async function expandGlobPattern(
+@@ -80,7 +90,7 @@ export interface WordGlobExpansionDeps {
+   expandWordWithBracesAsync: (
+     ctx: InterpreterContext,
+     word: WordNode,
+-  ) => Promise<string[] | null>;
++  ) => Promise<BraceWord[] | null>;
+   expandWordPartsAsync: (
+     ctx: InterpreterContext,
+     parts: WordPart[],
+@@ -213,24 +223,31 @@ export async function expandWordWithGlobImpl(
+ }
+ 
+ /**
+- * Handle brace expansion results with glob expansion
++ * Handle brace expansion results with glob expansion. Each word globs by its
++ * pattern, so a quoted part stays literal and the rest still globs:
++ * `"$d"/{a,b}*` lists what starts with `a` or `b` in `$d`.
+  */
+ async function handleBraceExpansionResults(
+   ctx: InterpreterContext,
+-  braceExpanded: string[],
++  braceExpanded: BraceWord[],
+   hasQuoted: boolean,
+ ): Promise<{ values: string[]; quoted: boolean }> {
+   const allValues: string[] = [];
+-  for (const value of braceExpanded) {
++  for (const { value, pattern } of braceExpanded) {
+     if (!hasQuoted && value === "") {
+       continue;
+     }
+     if (
+-      !hasQuoted &&
+       !ctx.state.options.noglob &&
+-      hasGlobPattern(value, ctx.state.shoptOptions.extglob)
++      hasGlobPattern(pattern, ctx.state.shoptOptions.extglob)
+     ) {
+-      const matches = await expandGlobPattern(ctx, value);
++      const matches = await expandGlobPattern(ctx, pattern);
++      // The pattern itself back means it matched nothing or all its glob
++      // characters were quoted, so the word stands as written minus quoting
++      if (matches.length === 1 && matches[0] === pattern) {
++        allValues.push(value);
++        continue;
++      }
+       appendBoundedElements(
+         allValues,
+         matches,
+@@ -890,6 +907,21 @@ async function expandGlobPattern(
    return [pattern];
  }
  
@@ -238,7 +607,7 @@ index 311f2f3..a49b6b1 100644
  /**
   * Handle final glob expansion after word expansion
   */
-@@ -919,17 +935,18 @@ async function handleFinalGlobExpansion(
+@@ -919,17 +951,18 @@ async function handleFinalGlobExpansion(
        }
      }
  
@@ -261,7 +630,7 @@ index 311f2f3..a49b6b1 100644
    }
  
    if (
-@@ -953,7 +970,7 @@ async function handleFinalGlobExpansion(
+@@ -953,7 +986,7 @@ async function handleFinalGlobExpansion(
  
    if (hasGlobParts && !hasQuoted) {
      const unescapedValue = unescapeGlobPattern(value);
@@ -369,7 +738,7 @@ index 0000000..c507593
 +  });
 +});
 diff --git a/packages/just-bash/src/shell/glob.ts b/packages/just-bash/src/shell/glob.ts
-index 95e11e9..19affe1 100644
+index 95e11e9..9e2de16 100644
 --- a/packages/just-bash/src/shell/glob.ts
 +++ b/packages/just-bash/src/shell/glob.ts
 @@ -10,6 +10,7 @@
@@ -380,7 +749,22 @@ index 95e11e9..19affe1 100644
  import {
    createUserRegex,
    DEFAULT_MAX_REGEX_PATTERN_LENGTH,
-@@ -284,15 +285,27 @@ export class GlobExpander {
+@@ -247,8 +248,12 @@ export class GlobExpander {
+     ) {
+       results = await this.expandRecursive(pattern);
+     } else {
+-      // When globstar is disabled or ** is not a complete segment, treat ** as *
+-      const normalizedPattern = pattern.replace(/\*\*+/g, "*");
++      // When globstar is disabled or ** is not a complete segment, treat ** as *.
++      // An escaped `*` is literal and stays: `"a*"*` is `a\**`, not `a\*`
++      const normalizedPattern = pattern.replace(
++        /(\\.)|\*\*+/g,
++        (run, escaped: string | undefined) => escaped ?? "*",
++      );
+       results = await this.expandSimple(normalizedPattern);
+     }
+ 
+@@ -284,15 +289,27 @@ export class GlobExpander {
    }
  
    /**
@@ -415,7 +799,7 @@ index 95e11e9..19affe1 100644
      }
      return false;
    }
-@@ -315,7 +328,8 @@ export class GlobExpander {
+@@ -315,7 +332,8 @@ export class GlobExpander {
        }
      }
  
@@ -425,7 +809,7 @@ index 95e11e9..19affe1 100644
      if (firstGlobIndex === -1) {
        return [pattern];
      }
-@@ -334,7 +348,11 @@ export class GlobExpander {
+@@ -334,7 +352,11 @@ export class GlobExpander {
          resultPrefix = ""; // Results should be relative, no prefix
        }
      } else {
@@ -438,7 +822,7 @@ index 95e11e9..19affe1 100644
        if (isAbsolute) {
          fsBasePath = `/${baseSegments.join("/")}`;
          resultPrefix = `/${baseSegments.join("/")}`;
-@@ -564,8 +582,10 @@ export class GlobExpander {
+@@ -564,8 +586,10 @@ export class GlobExpander {
  
      // Split pattern at first **
      const doubleStarIndex = pattern.indexOf("**");

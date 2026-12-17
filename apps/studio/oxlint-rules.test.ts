@@ -283,6 +283,42 @@ new RuleTester({
   ],
 });
 
+const junctionRule = plugin.rules["no-junction-following-fs"];
+if (!junctionRule) {
+  throw new Error("The plugin has no studio/no-junction-following-fs rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-junction-following-fs", junctionRule, {
+  invalid: [
+    ...[
+      `fs.cpSync(from, to, { recursive: true });`,
+      `fs.cpSync(file, copy);`,
+      `import { cpSync as copy } from "node:fs"; copy(from, to);`,
+    ].map((code) => ({ code, errors: [{ messageId: "copy" }] })),
+    ...[
+      `fs.rmSync(dir, { force: true, recursive: true });`,
+      `import { rmSync } from "fs"; rmSync(dir, { recursive: true });`,
+      `syncFs.rmSync(dir, { "recursive": true });`,
+      `fs.rmSync(dir, { recursive: deep });`,
+      `fs.rmSync(dir, options);`,
+      `fs.rmSync(dir, { force: true, ...options });`,
+      `fs.rmSync(dir, { recursive: false, ...options });`,
+    ].map((code) => ({ code, errors: [{ messageId: "remove" }] })),
+  ],
+  valid: [
+    `fs.rmSync(file);`,
+    `fs.rmSync(file, { force: true });`,
+    `fs.rmSync(file, { force: true, recursive: false });`,
+    `fs.rmSync(file, { ...options, recursive: false });`,
+    `await fs.promises.cp(from, to, { recursive: true });`,
+    `fs.copyFileSync(from, to);`,
+    `removeEntrySync(dir);`,
+    `copyEntrySync(from, to);`,
+  ],
+});
+
 const queryResultRule = plugin.rules["no-whole-query-result"];
 if (!queryResultRule) {
   throw new Error("The plugin has no studio/no-whole-query-result rule");
@@ -747,4 +783,99 @@ try { const b = readFileSync(two); } catch { b = ""; }`,
   ].map((code, index) =>
     index === 7 ? { code, options: [{ "file.ts": 1 }] } : code,
   ),
+});
+
+const pointerHoldRule = plugin.rules["no-pointer-hold-attribute"];
+if (!pointerHoldRule) {
+  throw new Error("The plugin has no studio/no-pointer-hold-attribute rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-pointer-hold-attribute", pointerHoldRule, {
+  invalid: [
+    `document.documentElement.toggleAttribute("data-tab-held", true);`,
+    `document.documentElement.removeAttribute("data-tab-held");`,
+    `root.setAttribute("data-pressing", "");`,
+  ].map((code) => ({ code, errors: [{ messageId: "pointerHoldAttribute" }] })),
+  valid: [
+    `document.documentElement.toggleAttribute("data-drop-refused", true);`,
+    `document.documentElement.hasAttribute("data-tab-held");`,
+    `document.documentElement.classList.add("dark");`,
+  ],
+});
+
+const webviewPointerRule = plugin.rules["no-webview-pointer-events"];
+if (!webviewPointerRule) {
+  throw new Error("The plugin has no studio/no-webview-pointer-events rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-webview-pointer-events", webviewPointerRule, {
+  invalid: [
+    `Object.assign(webview.style, { left: "0", pointerEvents: "auto" });`,
+    `Object.assign(webview.style, { pointerEvents: "auto" } satisfies Partial<CSSStyleDeclaration>);`,
+    `Object.assign(pooled.webview.style, { pointerEvents: takes ? "auto" : "none" });`,
+    `webview.style.pointerEvents = "auto";`,
+    `webview.style.setProperty("pointer-events", "auto");`,
+  ].map((code) => ({ code, errors: [{ messageId: "webviewPointerEvents" }] })),
+  valid: [
+    `Object.assign(webview.style, { pointerEvents: "" });`,
+    `Object.assign(webview.style, { pointerEvents: "none" });`,
+    `webview.style.pointerEvents = "none";`,
+    `Object.assign(container.style, { pointerEvents: "auto" });`,
+  ],
+});
+
+const handmadeRpcMockRule = plugin.rules["no-handmade-rpc-mock"];
+if (!handmadeRpcMockRule) {
+  throw new Error("The plugin has no studio/no-handmade-rpc-mock rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-handmade-rpc-mock", handmadeRpcMockRule, {
+  invalid: [
+    `vi.mock("@/client/rpc/client", () => ({ rpcClient: { files: {} } }));`,
+    `vi.mock("../rpc/client", () => ({ rpcClient: { files: {} } }));`,
+    `vi.mock(import("@/client/rpc/client"), () => ({ rpcClient: { files: {} } }));`,
+    `vi.doMock("@/client/rpc/client", () => { return { rpcClient: {} }; });`,
+    `vi.mock("@/client/rpc/client", () => ({ rpcClient: { files: {} } as never }));`,
+    `vi.mock("@/client/rpc/client", () => ({ rpcClient: routes }));`,
+    `vi.mock("@/client/rpc/client", () => { const route = () => new Proxy({}, {}); return { rpcClient: route([]) }; });`,
+    `vi.mock("@/client/rpc/client", async (original) => ({ ...(await original()), rpcClient: {} }));`,
+  ].map((code) => ({ code, errors: [{ messageId: "byHand" }] })),
+  valid: [
+    `vi.mock("@/client/rpc/client", async () => ({ rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({ files: {} }) }));`,
+    `vi.mock("@/client/rpc/client", async () => { const { fakeRpcClient } = await import("@/tests/rpc-client"); return { rpcClient: fakeRpcClient() }; });`,
+    `vi.mock("@/client/rpc/client", async (original) => { const real = await original(); return { ...real, rpcClient: over(real.rpcClient, "files", files) }; });`,
+    `vi.mock("@/client/rpc/client", () => ({ rpcClient: new Proxy({}, {}) }));`,
+    `vi.mock("@/client/rpc/client");`,
+    `vi.mock("@/client/lib/api-client", () => ({ rpcClient: {} }));`,
+  ],
+});
+
+const realWaitRule = plugin.rules["no-real-wait"];
+if (!realWaitRule) {
+  throw new Error("The plugin has no studio/no-real-wait rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-real-wait", realWaitRule, {
+  invalid: [
+    `await new Promise((resolve) => setTimeout(resolve, 50));`,
+    `await new Promise((resolve) => { setTimeout(() => resolve(1), DELAY); });`,
+    `import { setTimeout as sleep } from "node:timers/promises"; await sleep(50);`,
+    `import { setTimeout } from "node:timers/promises"; await setTimeout(50);`,
+  ].map((code) => ({ code, errors: [{ messageId: "wait" }] })),
+  valid: [
+    `await new Promise((resolve) => setTimeout(resolve));`,
+    `await new Promise((resolve) => setTimeout(resolve, 0));`,
+    `import { setTimeout as sleep } from "node:timers/promises"; await sleep(0);`,
+    // A timer nothing waits on is a deadline or a late answer.
+    `const late = setTimeout(() => answer(), 50);`,
+    `await sleep(50);`,
+  ],
 });

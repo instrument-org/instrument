@@ -2,12 +2,23 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  onTestFinished,
+} from "vitest";
+import { stubPlatform } from "../test/helpers/stub-platform";
 
 import { instrumentAgent } from "../agents/instrument";
 import { getSystemInfoText, getUserText } from "./context/context-message";
 import { STOPPED_TOOL_CALL_ERROR_TEXT } from "../constants";
+import * as agentBrowserFocus from "./commands/agent-browser-focus-model-text";
 import * as agentBrowserGuide from "./guides/agent-browser-guide";
+import * as agentBrowserRoleFind from "./commands/agent-browser-role-find-model-text";
 import * as adminCommand from "./notes/admin-command-model-text";
 import * as appEvent from "./notes/app-event-model-text";
 import * as asks from "./notes/asks-model-text";
@@ -300,7 +311,10 @@ describe.skipIf(WINDOWS)("the context message", () => {
     );
   }
 
+  // Both as a Mac reads them: the services the directory knows leave out
+  // the Mac-only ones everywhere else.
   it("is pinned for a signed-in user with folders", async () => {
+    onTestFinished(stubPlatform("darwin"));
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       getUser: () =>
@@ -310,6 +324,7 @@ describe.skipIf(WINDOWS)("the context message", () => {
   });
 
   it("is pinned for a signed-out user with no folders", async () => {
+    onTestFinished(stubPlatform("darwin"));
     state.folders = false;
     state.pythonReady = false;
     expect(
@@ -606,6 +621,31 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       tabSoundLabels: (["muted", "mutedByPerson", "playing", "silent"] as const)
         .map((each) => String(tabSound.tabSoundLabel(each)))
         .join(", "),
+      focusUnknownSkip: agentBrowserFocus.focusUnknownSkipModelText({
+        failed: "click @e6",
+        skipped: "press Enter",
+      }),
+      ambiguousRoleFind: (["exact", "name", "ref"] as const)
+        .map((advice) =>
+          agentBrowserRoleFind.ambiguousRoleFindModelText({
+            advice,
+            find: {
+              action: advice === "name" ? "text" : "click",
+              exact: advice === "ref",
+              ...(advice === "name" ? {} : { name: "Send" }),
+              role: "button",
+            },
+            names: [
+              "Send later",
+              "Send",
+              "",
+              "Send feedback",
+              "Send this message to everyone in the channel, including guests and people who joined late",
+              "Send again",
+            ],
+          }),
+        )
+        .join(""),
       humanCheckChallenge: humanCheck.humanCheckModelNote({
         host: "shop.example.com",
         reason: "challenge",

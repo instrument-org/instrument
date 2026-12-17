@@ -183,6 +183,29 @@ describe("EditFile", () => {
     `);
   });
 
+  // Diffing line by line costs the square of the lines changed, on the
+  // app's main thread, so a large edit shows as one removed and added block.
+  it("shows an edit that changes over a thousand lines as one block", async () => {
+    const content = Array.from({ length: 1200 }, (_, i) => `line ${i}`);
+    setupMockFs({ "big.txt": content.join("\n") + "\n" });
+
+    const result = await runTool(
+      TOOLS.EditFile,
+      makeExecuteArgs({
+        filePath: "./big.txt",
+        newString: content
+          .map((line, i) => (i === 600 ? line : `${line}!`))
+          .join("\n"),
+        oldString: content.join("\n"),
+      }),
+    );
+
+    const diff = result._unsafeUnwrap().diff ?? "";
+    expect(diff).toContain("@@ -1,1200 +1,1200 @@");
+    expect(diff).toContain("\n-line 600\n");
+    expect(diff).toContain("\n+line 600\n");
+  });
+
   it("reads a result stored before the counts were kept as it did then", () => {
     expect(
       TOOLS.EditFile.toModelOutput({
@@ -261,6 +284,41 @@ describe("EditFile", () => {
     },
   );
 
+  // The Unicode matcher compares normalized text, where trailing spaces are
+  // gone and an ellipsis is three dots, so a place found there sits at a
+  // different offset in the file than in the text it searched.
+  it.each([
+    {
+      content: "x  \nit\u2019s here\nit's there\n",
+      expected: "x  \nREPLACED\nit's there\n",
+      name: "trailing spaces on an earlier line",
+      oldString: "it's here",
+    },
+    {
+      content: "Wait\u2026\nSaving\u2026 done\n",
+      expected: "Wait\u2026\nREPLACED\n",
+      name: "an ellipsis that normalizes to three dots",
+      oldString: "Saving... done",
+    },
+  ])(
+    "replaces the text a Unicode match found after $name",
+    async ({ content, expected, oldString }) => {
+      setupMockFs({ "notes.md": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./notes.md",
+          newString: "REPLACED",
+          oldString,
+        }),
+      );
+
+      expect(result.isOk()).toBe(true);
+      await expect(readBack("notes.md")).resolves.toBe(expected);
+    },
+  );
+
   describe("empty oldString", () => {
     it("refuses to replace an existing file and leaves it untouched", async () => {
       const original = "const x = 1;\nconst y = 2;\n";
@@ -306,6 +364,183 @@ describe("EditFile", () => {
     });
   });
 
+  it("replaces every place a loose match finds with replaceAll", async () => {
+    setupMockFs({ "calls.ts": "a();  \nb();\na();\t\nb();\n" });
+
+    const result = await runTool(
+      TOOLS.EditFile,
+      makeExecuteArgs({
+        filePath: "./calls.ts",
+        newString: "c();",
+        oldString: "a();\nb();",
+        replaceAll: true,
+      }),
+    );
+
+    expect(result._unsafeUnwrap().replacements).toBe(2);
+    await expect(readBack("calls.ts")).resolves.toBe("c();\nc();\n");
+  });
+
+  // These matchers drop the empty line after oldString's final newline, so
+  // their match ended before the newline that newString then wrote again.
+  it.each([
+    {
+      content: "a  \nb\nc\n",
+      expected: "x\nb\nc\n",
+      name: "trimmed lines",
+      newString: "x\nb\n",
+      oldString: "a\nb\n",
+    },
+    {
+      content: "function keep() {\n  doWork(1);\n}\nnext();\n",
+      expected: "function keep() {\n  done();\n}\nnext();\n",
+      name: "block anchors",
+      newString: "function keep() {\n  done();\n}\n",
+      oldString: "function keep() {\n  doWork(2);\n}\n",
+    },
+  ])(
+    "replaces the newline that ends a match by $name",
+    async ({ content, expected, newString, oldString }) => {
+      setupMockFs({ "lines.ts": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({ filePath: "./lines.ts", newString, oldString }),
+      );
+
+      expect(result.isOk()).toBe(true);
+      await expect(readBack("lines.ts")).resolves.toBe(expected);
+    },
+  );
+
+  // An oldString found in more than one place is ambiguous however loosely
+  // the later matchers would read it: one of them finding a single place
+  // among those picks one the model never chose.
+  it.each([
+    {
+      content: "a\n  foo();\nb\n    foo();\n",
+      name: "twice exactly, once more deeply indented",
+      oldString: "foo();",
+    },
+    {
+      content: "if (a) {\n  run(1);  \n}\nif (a) {\n  run(1);\n}\n",
+      name: "twice by trimmed lines, once with trailing spaces",
+      oldString: "if (a) {\n run(1);\n}",
+    },
+  ])(
+    "refuses an oldString found $name, leaving the file as it was",
+    async ({ content, oldString }) => {
+      setupMockFs({ "twice.ts": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./twice.ts",
+          newString: "bar();",
+          oldString,
+        }),
+      );
+
+      expect(result._unsafeUnwrapErr().message).toContain(
+        "Found multiple matches",
+      );
+      await expect(readBack("twice.ts")).resolves.toBe(content);
+    },
+  );
+
+  // read_file shows CRLF as "\n", so oldString and newString come with "\n"
+  // whatever the file has. Ported from anomalyco/opencode#53166.
+  describe("line endings", () => {
+    it.each([
+      {
+        content: "a\r\nb\r\n",
+        expected: "x\r\ny\r\nz\r\n",
+        name: "a CRLF file's lines all CRLF",
+        newString: "x\ny\nz",
+        oldString: "a\nb",
+      },
+      {
+        content: "head\r\nAAA OLD BBB\ntail\n",
+        expected: "head\r\nAAA NEW\nLINE2\ntail\n",
+        name: "lines added to an LF line in a file with one CRLF on LF",
+        newString: "AAA NEW\nLINE2",
+        oldString: "AAA OLD BBB",
+      },
+      {
+        content: "one\r\ntwo\r\nthree\nfour\r\n",
+        expected: "one\r\ntwO\r\nTHREE\nFOur\r\n",
+        name: "each line's own ending in a match across both kinds",
+        newString: "O\nTHREE\nFO",
+        oldString: "o\nthree\nfo",
+      },
+      {
+        // A CRLF file with a block pasted in from an LF editor, edited with
+        // the lines around it.
+        content:
+          "All(item.Sku);\r\n\r\nFind(sku);\r\n\r\nvoid Add()\n{\n  _items[item.Sku] = item;\n}\r\n",
+        expected:
+          "All(item.Code);\r\n\r\nFind(code);\r\n\r\nvoid Add()\n{\n  _items[item.Code] = item;\n}\r\n\r\nbool Remove()\r\n{\r\n}\r\n",
+        name: "the endings of unchanged and changed lines inside a match, and the region's most common for added ones",
+        newString:
+          "All(item.Code);\n\nFind(code);\n\nvoid Add()\n{\n  _items[item.Code] = item;\n}\n\nbool Remove()\n{\n}",
+        oldString:
+          "All(item.Sku);\n\nFind(sku);\n\nvoid Add()\n{\n  _items[item.Sku] = item;\n}",
+      },
+    ])("keeps $name", async ({ content, expected, newString, oldString }) => {
+      setupMockFs({ "endings.txt": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({ filePath: "./endings.txt", newString, oldString }),
+      );
+
+      expect(result.isOk()).toBe(true);
+      await expect(readBack("endings.txt")).resolves.toBe(expected);
+    });
+  });
+
+  describe("file encoding", () => {
+    it("refuses a file that is not UTF-8 and leaves its bytes as they were", async () => {
+      // "Zoë,Köln" in Latin-1, on a line the edit does not touch.
+      const bytes = Buffer.from("Zo\xeb,K\xf6ln\nprice,10\n", "latin1");
+      setupMockFs({ "cities.csv": bytes });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./cities.csv",
+          newString: "price,12",
+          oldString: "price,10",
+        }),
+      );
+
+      expect(result._unsafeUnwrapErr().message).toContain("is not UTF-8");
+      await expect(
+        fs.readFile(path.join(MOCK_WORKSPACE_DIRS.work, chatId, "cities.csv")),
+      ).resolves.toEqual(bytes);
+    });
+
+    // The trimmed-line matcher takes the first line whole, so a BOM read as
+    // part of that line went out with the text it replaced.
+    it("keeps a UTF-8 BOM when a loose match replaces the first line", async () => {
+      setupMockFs({ "Program.cs": "\uFEFFusing System;  \nclass A {}\n" });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./Program.cs",
+          newString: "using Up;\nclass A {}",
+          oldString: "using System;\nclass A {}",
+        }),
+      );
+
+      expect(result._unsafeUnwrap().diff).not.toContain("\uFEFF");
+      await expect(readBack("Program.cs")).resolves.toBe(
+        "\uFEFFusing Up;\nclass A {}\n",
+      );
+    });
+  });
+
   describe("block anchor guard rails", () => {
     // Every real source file has a blank line in it, and the block anchors
     // are what answers when the model's oldString is close but not exact,
@@ -338,6 +573,53 @@ describe("EditFile", () => {
       await expect(readBack("blanks.ts")).resolves.toBe(
         [...around, "function keep() {", "  done();", "}", ...after].join("\n"),
       );
+    });
+
+    // Both blocks share the anchors. The model's middle line is the first
+    // one's with a straight quote for its curly one, and one character away
+    // from the second's, which the block anchors score higher.
+    it("takes a match that differs only in typography over a nearer block", async () => {
+      const first = ["start", "  it\u2019s one", "end"].join("\n");
+      const second = ["start", "  it's one!", "end"].join("\n");
+      setupMockFs({ "blocks.txt": `${first}\n${second}\n` });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./blocks.txt",
+          newString: "REPLACED",
+          oldString: ["start", "  it's one", "end"].join("\n"),
+        }),
+      );
+
+      expect(result.isOk()).toBe(true);
+      await expect(readBack("blocks.txt")).resolves.toBe(
+        `REPLACED\n${second}\n`,
+      );
+    });
+
+    // Comparing two lines costs the product of their lengths. Edits run on
+    // the app's main thread, so a near miss that would take more than the
+    // matcher's budget is not found rather than compared.
+    it("gives up on a near-miss block too long to compare, leaving the file as it was", async () => {
+      const long = (mark: string) =>
+        Array.from({ length: 3000 }, (_, i) =>
+          i % 10 === 0 ? mark : "x",
+        ).join("");
+      const content = `start\n${long("a")}\nend\n`;
+      setupMockFs({ "long.txt": content });
+
+      const result = await runTool(
+        TOOLS.EditFile,
+        makeExecuteArgs({
+          filePath: "./long.txt",
+          newString: "REPLACED",
+          oldString: `start\n${long("b")}\nend`,
+        }),
+      );
+
+      expect(result._unsafeUnwrapErr().message).toContain("not found");
+      await expect(readBack("long.txt")).resolves.toBe(content);
     });
 
     it.each([

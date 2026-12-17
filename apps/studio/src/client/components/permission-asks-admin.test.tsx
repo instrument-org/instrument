@@ -16,12 +16,12 @@ const { answer, asks } = vi.hoisted(() => ({
 }));
 
 /** The calls the card makes, with the answer recorded rather than sent. */
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const mutation = (mutationFn: (input: unknown) => unknown) => ({
     mutationOptions: (options: object) => ({ ...options, mutationFn }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       workspace: {
         // The card names a folder in an app's iCloud container by its app.
         computer: {
@@ -52,7 +52,7 @@ vi.mock("@/client/rpc/client", () => {
           retry: mutation(() => Promise.resolve()),
         },
       },
-    },
+    }),
   };
 });
 

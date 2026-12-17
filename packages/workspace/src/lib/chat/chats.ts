@@ -7,7 +7,8 @@ import { publisher } from "../../rpc/publisher";
 import { type QuestionAsk } from "../../schemas/chat-state";
 import { ScheduleSchema } from "../../schemas/schedule";
 import { type Session } from "../../schemas/session";
-import { type SettingChange } from "../records/chat-records";
+import { type DeviceId } from "../../schemas/device-id";
+import { chatRecords, type SettingChange } from "../records/chat-records";
 import { SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { isTypedByUser } from "../typed-by-user";
@@ -32,6 +33,7 @@ import {
 } from "./activity";
 import { listChatIds } from "./chat-records";
 import { listChildTasks } from "./children";
+import { turnEndedAt } from "./tasks-elsewhere";
 import { joinedMidTurn } from "./mid-turn";
 import { latestStepIn } from "./step-label";
 import { shownTitleFrom } from "./shown-title";
@@ -629,6 +631,12 @@ interface ChatDigest {
   stepInTurn?: string;
   /** Whether the user stopped the chat's own turn, and no turn has started since. */
   stopped: boolean;
+  /**
+   * The chat's own turn its records leave open: the device whose log holds
+   * its newest message, and when that device last started a part of it, in
+   * ms. Absent once the turn ended, was stopped, or before one began.
+   */
+  openTurn?: { device: DeviceId; heardAt: number };
 }
 
 /**
@@ -854,9 +862,14 @@ function chatDigest(
     const stop = await ChatReads.stopped({ chatId, sessionId });
     const asks = await ChatReads.asks({ chatId, sessionId });
     const tasks = (await listChildTasks(chatId)).map((task) => task.id);
+    const openTurn =
+      messages.isOk() && stop.isOk()
+        ? await openTurnOf(chatId, messages.value, stop.value)
+        : undefined;
     return messages.isOk() && stop.isOk() && asks.isOk()
       ? kept({
           ...digestOf(session.value, messages.value, stop.value),
+          ...(openTurn && { openTurn }),
           tasks,
           asks: askStates({
             ...asks.value,
@@ -985,6 +998,53 @@ function digestOf(
     ...(stepInTurn !== undefined && { stepInTurn }),
     stopped,
   };
+}
+
+/** The chat's own turn its records leave open (`ChatDigest.openTurn`), read from every device's log. */
+async function openTurnOf(
+  chatId: ChatId,
+  messages: readonly SessionMessage.WithParts[],
+  stop: { at: Date } | undefined,
+): Promise<ChatDigest["openTurn"]> {
+  const last = messages.at(-1);
+  if (
+    last === undefined ||
+    !messages.some(startsTurn) ||
+    turnEndedAt(messages, stop) !== undefined
+  ) {
+    return undefined;
+  }
+  const writers = await ChatReads.writers({ chatId });
+  const device = writers.isOk() ? writers.value.get(last.id) : undefined;
+  if (device === undefined) {
+    return undefined;
+  }
+  const heardAt = Math.max(
+    last.metadata.createdAt.getTime(),
+    ...last.parts.map((part) => part.metadata.createdAt.getTime()),
+  );
+  return { device, heardAt };
+}
+
+/**
+ * The chat's own turn while another of the person's computers runs it, as
+ * the records that computer wrote last said: which computer, and when it
+ * last started a part of the turn. None while this computer runs the turn,
+ * or once the turn ended. A computer that quit or lost power mid-turn
+ * leaves its turn open in the records, so how long ago it was last heard
+ * from is the measure of whether it still runs.
+ */
+export async function chatTurnElsewhere(
+  chatId: ChatId,
+): Promise<ChatDigest["openTurn"]> {
+  const sessionId = sessionOfChat(chatId);
+  if (sessionId === undefined || hasOwnTurn(chatId)) {
+    return undefined;
+  }
+  const open = (await chatDigest(chatId, sessionId))?.openTurn;
+  return open !== undefined && open.device !== chatRecords().device
+    ? open
+    : undefined;
 }
 
 /** The connection a reply ran on, by its provider config id. */

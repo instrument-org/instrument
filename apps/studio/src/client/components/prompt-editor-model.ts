@@ -8,9 +8,10 @@ import {
 import { type SkillTextSegment, splitSkillText } from "@/client/lib/skill-text";
 import { SKILL_TOKEN_CLASS_NAME } from "@/client/lib/skill-tokens";
 import {
-  joinLeadingQuotes,
-  splitLeadingQuotes,
-} from "@/client/lib/leading-quotes";
+  joinQuotes,
+  type MessagePart,
+  splitQuotes,
+} from "@/client/lib/message-quotes";
 import { isWebPage } from "@/client/lib/open-target";
 import { markdownLinkText, splitMarkdownLinks } from "@/shared/link-text";
 import {
@@ -43,8 +44,9 @@ import {
 
 export const promptSchema = new Schema({
   nodes: {
-    doc: { content: "quote* paragraph+" },
-    /** Words of a reply being answered, a card over what is written. */
+    // A line after every quote, so the caret has somewhere to answer it.
+    doc: { content: "(quote? paragraph)+" },
+    /** Words of a reply being answered, a card among what is written. */
     quote: {
       atom: true,
       attrs: { words: {} },
@@ -335,13 +337,21 @@ export function pastedBytesOf(doc: ProseMirrorNode) {
   return bytes;
 }
 
-/** A whole prompt's document: its quotes as cards, then its words. */
+/** A whole prompt's document: its quotes as cards among its words. */
 export function promptDocFromText(value: string) {
-  const { quotes, words } = splitLeadingQuotes(value);
-  return promptSchema.nodes.doc.create(null, [
-    ...quotes.map(quoteNode),
-    ...promptDocFromWords(words).content.content,
-  ]);
+  const parts = splitQuotes(value);
+  return promptSchema.nodes.doc.create(
+    null,
+    parts.flatMap((part, index) => {
+      if ("words" in part) {
+        return promptDocFromWords(part.words).content.content;
+      }
+      const next = parts[index + 1];
+      return next && "words" in next
+        ? [quoteNode(part.quote)]
+        : [quoteNode(part.quote), promptSchema.nodes.paragraph.create()];
+    }),
+  );
 }
 
 /** Words going in among others, where a quote's marks are only characters. */
@@ -359,37 +369,113 @@ export function promptDocFromWords(value: string) {
   );
 }
 
-/** Where a document's quotes end and its words start. */
-function quotesEnd(doc: ProseMirrorNode): number {
-  let end = 0;
-  doc.forEach((node, offset) => {
-    if (quoteOfNode(node) !== undefined) {
-      end = offset + node.nodeSize;
-    }
-  });
-  return end;
-}
-
-/** Adds `words` as a quote under the ones already there, with the caret after what is written. */
+/**
+ * Adds `words` as a quote after everything written, with the caret on a line
+ * under it. An empty last line takes the quote over it, unless that line is
+ * the answer to a quote before it.
+ */
 export function appendQuote(state: EditorState, words: string): Transaction {
   const quoted = words
     .trim()
     .replaceAll(/[^\S\n]+$/gm, "")
     .replaceAll(/\n{3,}/g, "\n\n");
-  const tr = state.tr.insert(quotesEnd(state.doc), quoteNode(quoted));
+  const { doc } = state;
+  const last = doc.lastChild;
+  const beforeLast = doc.childCount > 1 ? doc.child(doc.childCount - 2) : null;
+  const lastIsFree =
+    last?.content.size === 0 &&
+    (beforeLast === null || quoteOfNode(beforeLast) === undefined);
+  const tr = lastIsFree
+    ? state.tr.insert(doc.content.size - last.nodeSize, quoteNode(quoted))
+    : state.tr.insert(doc.content.size, [
+        quoteNode(quoted),
+        promptSchema.nodes.paragraph.create(),
+      ]);
   return tr.setSelection(TextSelection.atEnd(tr.doc)).scrollIntoView();
 }
 
-/** Backspace before the first word takes out the quote above it. */
+/**
+ * Takes out the quote that is the document's `index`th child, and the empty
+ * line under it with it when the document can do without that line, so a
+ * quote added and taken back leaves what was written as it was.
+ */
+export function removeQuote(state: EditorState, index: number): Transaction {
+  const { doc } = state;
+  let start = 0;
+  for (let each = 0; each < index; each++) {
+    start += doc.child(each).nodeSize;
+  }
+  const quote = doc.child(index);
+  const under = index + 1 < doc.childCount ? doc.child(index + 1) : null;
+  const children: ProseMirrorNode[] = [];
+  doc.forEach((node, _offset, each) => {
+    if (each !== index && each !== index + 1) {
+      children.push(node);
+    }
+  });
+  const takesLine =
+    under !== null &&
+    under.content.size === 0 &&
+    doc.type.validContent(Fragment.from(children));
+  const end = start + quote.nodeSize + (takesLine ? under.nodeSize : 0);
+  return state.tr.delete(start, end);
+}
+
+/** Backspace at the start of a line takes out the quote right above it. */
 export const deleteQuoteBackward: Command = (state, dispatch) => {
   const { $cursor } = state.selection as TextSelection;
-  const end = quotesEnd(state.doc);
-  if (!$cursor || end === 0 || $cursor.pos !== end + 1) {
+  if (!$cursor || $cursor.parentOffset !== 0 || $cursor.depth !== 1) {
     return false;
   }
-  dispatch?.(state.tr.delete(end - 1, end));
+  const index = $cursor.index(0);
+  const above = index > 0 ? state.doc.child(index - 1) : null;
+  if (!above || quoteOfNode(above) === undefined) {
+    return false;
+  }
+  const tr = removeQuote(state, index - 1);
+  if (dispatch) {
+    // With its line gone too, the caret goes back to the end of what is
+    // over where the quote was.
+    const at = tr.mapping.map($cursor.pos, -1);
+    dispatch(
+      tr
+        .setSelection(TextSelection.near(tr.doc.resolve(at), -1))
+        .scrollIntoView(),
+    );
+  }
   return true;
 };
+
+/**
+ * The arrow keys step over a quote to the line on its other side: the card is
+ * no line the caret can stand on, so the browser stops at it.
+ */
+export function moveOverQuote(dir: "down" | "up"): Command {
+  return (state, dispatch, view) => {
+    const { $cursor } = state.selection as TextSelection;
+    if (!$cursor || $cursor.depth !== 1 || !view?.endOfTextblock(dir)) {
+      return false;
+    }
+    const index = $cursor.index(0);
+    const step = dir === "up" ? -1 : 1;
+    const next = state.doc.maybeChild(index + step);
+    const beyond = state.doc.maybeChild(index + 2 * step);
+    if (!next || quoteOfNode(next) === undefined || !beyond) {
+      return false;
+    }
+    const lineStart = $cursor.before(1);
+    const at =
+      dir === "up"
+        ? lineStart - next.nodeSize - 1
+        : $cursor.after(1) + next.nodeSize + 1;
+    dispatch?.(
+      state.tr
+        .setSelection(TextSelection.create(state.doc, at))
+        .scrollIntoView(),
+    );
+    return true;
+  };
+}
 
 /**
  * The space dictated words need before them at the end of `doc`: none on an
@@ -437,13 +523,20 @@ export function appendDictated(state: EditorState, text: string): Transaction {
 }
 
 export function promptTextFromDoc(doc: ProseMirrorNode) {
-  const paragraphs: string[] = [];
-  const quotes: string[] = [];
+  const parts: MessagePart[] = [];
+  let paragraphs: string[] = [];
+  const endWords = () => {
+    if (paragraphs.length > 0) {
+      parts.push({ words: paragraphs.join("\n") });
+      paragraphs = [];
+    }
+  };
   for (let index = 0; index < doc.childCount; index++) {
     const paragraph = doc.child(index);
     const quote = quoteOfNode(paragraph);
     if (quote !== undefined) {
-      quotes.push(quote);
+      endWords();
+      parts.push({ quote });
       continue;
     }
     let value = "";
@@ -487,7 +580,8 @@ export function promptTextFromDoc(doc: ProseMirrorNode) {
     }
     paragraphs.push(value);
   }
-  return joinLeadingQuotes(quotes, paragraphs.join("\n"));
+  endWords();
+  return joinQuotes(parts);
 }
 
 /** The text of a line as nodes: its apps and projects as tokens, the rest as text with `marks`. */

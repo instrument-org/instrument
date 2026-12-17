@@ -428,9 +428,61 @@ describe("a strip that scrolls", () => {
       .poll(() => tab("t2").getBoundingClientRect().width)
       .toBe(whole);
 
+    // A slow machine can finish the collapse and drop the tab before the
+    // rerender returns, so the close is watched for as it happens, and a
+    // tab already gone counts as collapsed.
+    const closed = () =>
+      document.querySelector('[data-tab-key="t2"]') ?? undefined;
+    let isClosing = false;
+    const watchClose = new MutationObserver(() => {
+      const t2 = closed();
+      isClosing ||= !t2 || t2.getAttribute("aria-hidden") === "true";
+    });
+    watchClose.observe(document.body, {
+      attributeFilter: ["aria-hidden"],
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
     await screen.rerender(<Scrolling selectedKey="t0" shown={few} />);
-    expect(tab("t2").getAttribute("aria-hidden")).toBe("true");
-    await expect.poll(() => tab("t2").getBoundingClientRect().width).toBe(0);
+    watchClose.disconnect();
+    expect(isClosing).toBe(true);
+    await expect
+      .poll(() => closed()?.getBoundingClientRect().width ?? 0)
+      .toBe(0);
+  });
+
+  it("scrolls no further while a tab collapses than once it is gone", async () => {
+    const screen = await renderInBrowser(
+      <Scrolling selectedKey="t11" shown={many} />,
+    );
+    await expect
+      .poll(() => scroller().scrollLeft)
+      .toBe(scroller().scrollWidth - scroller().clientWidth);
+    // Read as the collapse is drawn, since a slow machine can finish it
+    // before the rerender returns.
+    const during: number[] = [];
+    const watch = new MutationObserver(() => {
+      const closing = document.querySelector('[data-tab-key="t11"]');
+      if (closing?.getAttribute("aria-hidden") === "true") {
+        during.push(scroller().scrollWidth);
+      }
+    });
+    watch.observe(document.body, {
+      attributeFilter: ["aria-hidden", "class"],
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+    await screen.rerender(
+      <Scrolling selectedKey="t10" shown={many.slice(0, 11)} />,
+    );
+    watch.disconnect();
+    await expect
+      .poll(() => document.querySelector('[data-tab-key="t11"]'))
+      .toBeNull();
+    expect(during.length).toBeGreaterThan(0);
+    expect(Math.max(...during)).toBeLessThanOrEqual(scroller().scrollWidth + 1);
   });
 });
 
@@ -471,6 +523,30 @@ describe("a strip that squeezes", () => {
     );
     expect(name?.classList.contains("sr-only")).toBe(false);
     expect(name?.getBoundingClientRect().width).toBeGreaterThan(10);
+  });
+
+  it("takes the widths a close leaves its tabs as the closed tab starts to collapse", async () => {
+    // Nine tabs in 600px are icons, eight have room for a few characters.
+    const screen = await renderInBrowser(<Squeezing count={9} width={600} />);
+    const strip = () => document.querySelector('[role="tablist"]');
+    expect(strip()?.getAttribute("data-density")).toBe("icon");
+    const during: (string | null | undefined)[] = [];
+    const watch = new MutationObserver(() => {
+      const closing = document.querySelector('[data-tab-key="t8"]');
+      if (closing?.getAttribute("aria-hidden") === "true") {
+        during.push(strip()?.getAttribute("data-density"));
+      }
+    });
+    watch.observe(document.body, {
+      attributeFilter: ["aria-hidden", "data-density"],
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+    await screen.rerender(<Squeezing count={8} width={600} />);
+    watch.disconnect();
+    expect(during.length).toBeGreaterThan(0);
+    expect(new Set(during)).toEqual(new Set(["compact"]));
   });
 
   it("scrolls its tabs as icons, the one up named, once icons no longer fit", async () => {

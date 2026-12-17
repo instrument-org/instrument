@@ -1,4 +1,5 @@
 import { visitIdOf } from "./tab-history";
+import { newTabHrefOn } from "./beside-chat";
 import {
   sidebarOpenAtom,
   sidebarWidthAtom,
@@ -6,6 +7,7 @@ import {
 } from "@/client/atoms/tab-groups";
 import { type WindowTab } from "@/client/atoms/window";
 import { SCREEN_UP, sideShowingPage } from "@/client/lib/keyboard-place";
+import { usePointerHold } from "@/client/lib/page-pointer";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
 import { ResizeHandle } from "@/client/components/resize-handle";
@@ -98,12 +100,7 @@ import { useSideMotion } from "./side-motion";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
-import {
-  type GroupLayout,
-  type GroupSide,
-  newTabHrefIn,
-  selectedTabIn,
-} from "./tab-model";
+import { type GroupLayout, type GroupSide, selectedTabIn } from "./tab-model";
 import { ShowSidePanelControl } from "./side-panel";
 import { sidesResizingAtom, useSidePanel } from "./side-panel-state";
 import {
@@ -327,6 +324,8 @@ function GroupSides({
   /** The room `draggedNow` is a share of, once the rails the drag holds shut have gone. */
   const draggedRoom = useRef(0);
   const rowRef = useRef<HTMLDivElement>(null);
+  // The pages let the pointer pass while the gutter is held.
+  const gutterHold = usePointerHold("tab-held");
   const scrollerRef = useRef<HTMLDivElement>(null);
   const isTwo = layout.sides.length === 2;
   const sidePanel = useSidePanel(group);
@@ -445,8 +444,9 @@ function GroupSides({
     if (!hasGutter) {
       push.current = undefined;
       setSidesResizing(false);
+      gutterHold.letGo();
     }
-  }, [hasGutter, setSidesResizing]);
+  }, [gutterHold, hasGutter, setSidesResizing]);
   /** How much of the row a side at `at` takes of two, the left one taking `left`. */
   const growOf = (at: 0 | 1, left = share) => (at === 0 ? left : 1 - left);
   /** A side's width in two, as it stands once the row settles. */
@@ -899,7 +899,7 @@ function GroupSides({
               }
               push.current = undefined;
               setSidesResizing(false);
-              document.documentElement.removeAttribute("data-tab-held");
+              gutterHold.letGo();
             }}
             onResizeStart={() => {
               const row = rowRef.current;
@@ -923,7 +923,7 @@ function GroupSides({
                   : undefined;
               setSidesResizing(true);
               // The pages under the pointer let it pass while the gutter moves.
-              document.documentElement.toggleAttribute("data-tab-held", true);
+              gutterHold.hold();
             }}
             value={gutterAt}
             variant="grip"
@@ -1382,7 +1382,7 @@ const SideCard = memo(function SideCard({
       windowTabs.openIn(
         {
           group,
-          href: newTabHrefIn(windowTabs.groupOwn, group),
+          href: newTabHrefOn(store.get(windowTabsAtom), group, otherSide),
           id: newScreenId(),
           kind: "screen",
         },
@@ -1415,12 +1415,10 @@ const SideCard = memo(function SideCard({
       copyOf(tab, { after: tab.id, side: "same" });
     },
     onNew: () => {
-      windowTabs.openScreen(newTabHrefIn(windowTabs.groupOwn, group), {
-        from: { reason: "newTab" },
-        group,
-        select: true,
-        side: sideIndex,
-      });
+      windowTabs.openScreen(
+        newTabHrefOn(store.get(windowTabsAtom), group, sideIndex),
+        { from: { reason: "newTab" }, group, select: true, side: sideIndex },
+      );
     },
     // A page tab's page comes up from the press, ahead of the render, where
     // the press is from the page up on the side the window's page stage is
@@ -1483,12 +1481,10 @@ const SideCard = memo(function SideCard({
     drawn.carriedKey !== undefined ||
     isLandedOn;
   const newTabHere = () => {
-    windowTabs.openScreen(newTabHrefIn(windowTabs.groupOwn, group), {
-      from: { reason: "newTab" },
-      group,
-      select: true,
-      side: sideIndex,
-    });
+    windowTabs.openScreen(
+      newTabHrefOn(store.get(windowTabsAtom), group, sideIndex),
+      { from: { reason: "newTab" }, group, select: true, side: sideIndex },
+    );
   };
   // The side panel's button for a group of one side while the panel is
   // closed there, since its own × closes it; in a split, each side's × in

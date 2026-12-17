@@ -1,7 +1,9 @@
 // Adapted from
 // https://github.com/sst/opencode/blob/dev/packages/opencode/src/tool/edit.ts
 // Kept as a single file for now so we can easily merge changes from upstream.
-import { createTwoFilesPatch } from "diff";
+import { isUtf8 } from "node:buffer";
+
+import { createTwoFilesPatch, formatPatch } from "diff";
 import ms from "ms";
 import { err, ok } from "neverthrow";
 import { dedent } from "radashi";
@@ -21,19 +23,156 @@ import { ReadFile } from "./read-file";
 
 const MAX_FILE_SIZE = 250 * 1024; // 250KB
 
-function convertToLineEnding(text: string, ending: "\n" | "\r\n"): string {
-  if (ending === "\n") {
-    return text;
-  }
-  return text.replaceAll("\n", "\r\n");
-}
-
-function detectLineEnding(text: string): "\n" | "\r\n" {
-  return text.includes("\r\n") ? "\r\n" : "\n";
-}
-
 function normalizeLineEndings(text: string): string {
   return text.replaceAll("\r\n", "\n");
+}
+
+/** The line ending most of `text` uses, or `fallback` when neither wins. */
+function lineEnding(text: string, fallback: string): string {
+  if (!text.includes("\r\n")) {
+    return text.includes("\n") ? "\n" : fallback;
+  }
+  const crlf = text.split("\r\n").length - 1;
+  const lf = text.split("\n").length - 1 - crlf;
+  if (crlf === lf) {
+    return fallback;
+  }
+  return crlf > lf ? "\r\n" : "\n";
+}
+
+function hasBareLf(text: string): boolean {
+  for (
+    let index = text.indexOf("\n");
+    index !== -1;
+    index = text.indexOf("\n", index + 1)
+  ) {
+    if (index === 0 || text.charCodeAt(index - 1) !== 13) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Most lines an edit's replacement and the region it replaces may have
+ * between them for `alignLines` to pair them by content; past it they pair
+ * by position, so the table stays a few megabytes.
+ */
+const LINE_ALIGNMENT_LIMIT = 1_000_000;
+
+/**
+ * For each line of `after`, the line of `before` it keeps (longest common
+ * subsequence) or, between kept lines, the one it takes the place of;
+ * undefined for lines with no counterpart.
+ */
+function alignLines(before: string[], after: string[]): (number | undefined)[] {
+  if ((before.length + 1) * (after.length + 1) > LINE_ALIGNMENT_LIMIT) {
+    return after.map((_, index) => (index < before.length ? index : undefined));
+  }
+  const width = after.length + 1;
+  const table = new Uint32Array((before.length + 1) * width);
+  for (let i = before.length - 1; i >= 0; i--) {
+    for (let j = after.length - 1; j >= 0; j--) {
+      table[i * width + j] =
+        before[i] === after[j]
+          ? (table[(i + 1) * width + j + 1] ?? 0) + 1
+          : Math.max(
+              table[(i + 1) * width + j] ?? 0,
+              table[i * width + j + 1] ?? 0,
+            );
+    }
+  }
+  const result: (number | undefined)[] = [];
+  let gapBefore: number[] = [];
+  let gapAfter: number[] = [];
+  const flush = () => {
+    for (const [k, j] of gapAfter.entries()) {
+      result[j] = gapBefore[k];
+    }
+    gapBefore = [];
+    gapAfter = [];
+  };
+  let i = 0;
+  let j = 0;
+  while (i < before.length && j < after.length) {
+    if (before[i] === after[j]) {
+      flush();
+      result[j++] = i++;
+      continue;
+    }
+    if ((table[(i + 1) * width + j] ?? 0) >= (table[i * width + j + 1] ?? 0)) {
+      gapBefore.push(i++);
+    } else {
+      gapAfter.push(j++);
+    }
+  }
+  while (i < before.length) {
+    gapBefore.push(i++);
+  }
+  while (j < after.length) {
+    gapAfter.push(j++);
+  }
+  flush();
+  return result;
+}
+
+/**
+ * `replacement`, written with "\n", joined with the line endings of the
+ * `region` of the file it replaces. A line it keeps from the region, or
+ * one changed in place, takes that line's ending; a line beyond those
+ * takes `fallback`. So unchanged lines inside a match keep their bytes in
+ * a file whose endings are mixed.
+ */
+function withRegionEndings(
+  region: string,
+  replacement: string,
+  fallback: string,
+): string {
+  if (!replacement.includes("\n")) {
+    return replacement;
+  }
+  if (!region.includes("\n")) {
+    return fallback === "\n"
+      ? replacement
+      : replacement.replaceAll("\n", fallback);
+  }
+  if (fallback === "\n" && !region.includes("\r\n")) {
+    return replacement;
+  }
+  if (fallback === "\r\n" && !hasBareLf(region)) {
+    return replacement.replaceAll("\n", "\r\n");
+  }
+  const before = region.split(/\r?\n/);
+  const endings = [...region.matchAll(/\r?\n/g)].map((match) => match[0]);
+  const after = replacement.split("\n");
+  const key = (line: string) => normalizeTypography(line.trimEnd());
+  const source = alignLines(before.map(key), after.map(key));
+  return after
+    .map((line, index) => {
+      if (index === after.length - 1) {
+        return line;
+      }
+      const kept = source[index];
+      return (
+        line + ((kept === undefined ? undefined : endings[kept]) ?? fallback)
+      );
+    })
+    .join("");
+}
+
+/** How many of the sorted `positions` are before `offset`. */
+function countBefore(positions: number[], offset: number): number {
+  let low = 0;
+  let high = positions.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((positions[middle] ?? 0) < offset) {
+      low = middle + 1;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
 }
 
 function trimDiff(diff: string): string {
@@ -110,10 +249,72 @@ const INPUT_PARAMS = {
   replaceAll: "replaceAll",
 } as const;
 
+/** Where a match sits in the text searched, `end` not included. */
+type Span = { end: number; start: number };
+
+/**
+ * One way of finding `find` in `content`: every place it matches. The first
+ * replacer to find any decides the edit, so a looser one never picks one of
+ * several places a stricter one found.
+ */
 type Replacer = (
   content: string,
   find: string,
-) => Generator<string, void, unknown>;
+  budget: Budget,
+) => Generator<Span, void, unknown>;
+
+/**
+ * How much work one loose matcher may do on one edit, counted in characters
+ * compared and Levenshtein cells. Edits run on the app's main thread,
+ * so a matcher that would need more gives up and finds nothing: no
+ * oldString can hold the app for long, and whether an edit matches never
+ * depends on how fast the computer is.
+ */
+const LOOSE_MATCH_BUDGET = 8_000_000;
+
+type Budget = { left: number };
+
+class OutOfBudget extends Error {}
+
+function spend(budget: Budget, units: number): void {
+  budget.left -= units;
+  if (budget.left < 0) {
+    throw new OutOfBudget();
+  }
+}
+
+/** Each line of `content` and the offset it starts at. */
+function splitLines(content: string): { lines: string[]; starts: number[] } {
+  const lines = content.split("\n");
+  const starts: number[] = [];
+  let offset = 0;
+  for (const line of lines) {
+    starts.push(offset);
+    offset += line.length + 1;
+  }
+  return { lines, starts };
+}
+
+/**
+ * The span of `count` lines from line `first`, with the newline after the
+ * last when `throughNewline` and there is one. A matcher that drops the
+ * empty line after a search's final newline passes it, so the newline that
+ * ends the search replaces the one that ends its match rather than adding
+ * a second.
+ */
+function linesSpan(
+  { lines, starts }: { lines: string[]; starts: number[] },
+  first: number,
+  count: number,
+  throughNewline = false,
+): Span {
+  const last = first + count - 1;
+  const end = (starts[last] ?? 0) + (lines[last]?.length ?? 0);
+  return {
+    end: throughNewline && last < lines.length - 1 ? end + 1 : end,
+    start: starts[first] ?? 0,
+  };
+}
 
 // Similarity thresholds for block anchor fallback matching. A block whose
 // middle lines score below these against the search text is rejected rather
@@ -123,94 +324,104 @@ const SINGLE_CANDIDATE_SIMILARITY_THRESHOLD = 0.65;
 const MULTIPLE_CANDIDATES_SIMILARITY_THRESHOLD = 0.65;
 
 /**
- * Levenshtein distance algorithm implementation
+ * Levenshtein distance between `a` and `b`, compared by UTF-16 code unit.
+ * Only what lies between their common prefix and suffix is compared, in two
+ * rows, and each cell is paid for from `budget`.
  */
-function levenshtein(a: string, b: string): number {
-  // Handle empty strings
-  if (a === "" || b === "") {
-    return Math.max(a.length, b.length);
+function levenshtein(a: string, b: string, budget: Budget): number {
+  let start = 0;
+  while (
+    start < a.length &&
+    start < b.length &&
+    a.charCodeAt(start) === b.charCodeAt(start)
+  ) {
+    start++;
   }
-  const matrix = Array.from({ length: a.length + 1 }, (_, i) =>
-    Array.from({ length: b.length + 1 }, (_2, j) =>
-      i === 0 ? j : j === 0 ? i : 0,
-    ),
-  );
-
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      const matrixRow = matrix[i];
-      const prevMatrixRow = matrix[i - 1];
-      if (matrixRow && prevMatrixRow) {
-        matrixRow[j] = Math.min(
-          (matrixRow[j - 1] ?? 0) + 1,
-          (prevMatrixRow[j] ?? 0) + 1,
-          (prevMatrixRow[j - 1] ?? 0) + cost,
-        );
-      }
+  let endA = a.length;
+  let endB = b.length;
+  while (
+    endA > start &&
+    endB > start &&
+    a.charCodeAt(endA - 1) === b.charCodeAt(endB - 1)
+  ) {
+    endA--;
+    endB--;
+  }
+  const rows = endA - start;
+  const columns = endB - start;
+  if (rows === 0 || columns === 0) {
+    return Math.max(rows, columns);
+  }
+  spend(budget, rows * columns);
+  let previous = new Uint32Array(columns + 1);
+  let current = new Uint32Array(columns + 1);
+  for (let j = 0; j <= columns; j++) {
+    previous[j] = j;
+  }
+  for (let i = 1; i <= rows; i++) {
+    current[0] = i;
+    const code = a.charCodeAt(start + i - 1);
+    for (let j = 1; j <= columns; j++) {
+      const cost = code === b.charCodeAt(start + j - 1) ? 0 : 1;
+      current[j] = Math.min(
+        (current[j - 1] ?? 0) + 1,
+        (previous[j] ?? 0) + 1,
+        (previous[j - 1] ?? 0) + cost,
+      );
     }
+    [previous, current] = [current, previous];
   }
-  const lastRow = matrix[a.length];
-  return lastRow?.[b.length] ?? 0;
+  return previous[columns] ?? 0;
 }
 
-const SimpleReplacer: Replacer = function* (_content, find) {
-  yield find;
+const SimpleReplacer: Replacer = function* (content, find) {
+  // Overlapping places each count, so "aa" is in "aaa" twice.
+  for (
+    let index = content.indexOf(find);
+    index !== -1;
+    index = content.indexOf(find, index + 1)
+  ) {
+    yield { end: index + find.length, start: index };
+  }
 };
 
-const LineTrimmedReplacer: Replacer = function* (content, find) {
-  const originalLines = content.split("\n");
+const LineTrimmedReplacer: Replacer = function* (content, find, budget) {
+  const split = splitLines(content);
+  const originalLines = split.lines;
+  const originalTrimmed = originalLines.map((line) => line.trim());
   const searchLines = find.split("\n");
 
   if (searchLines.at(-1) === "") {
     searchLines.pop();
   }
+  const searchTrimmed = searchLines.map((line) => line.trim());
 
   for (let i = 0; i <= originalLines.length - searchLines.length; i++) {
     let matches = true;
 
-    for (const [j, searchLine] of searchLines.entries()) {
-      const originalLine = originalLines[i + j];
-      if (!originalLine) {
+    for (const [j, searchLine] of searchTrimmed.entries()) {
+      spend(budget, 1 + searchLine.length);
+      if (!originalLines[i + j]) {
         matches = false;
         break;
       }
-      const originalTrimmed = originalLine.trim();
-      const searchTrimmed = searchLine.trim();
 
-      if (originalTrimmed !== searchTrimmed) {
+      if (originalTrimmed[i + j] !== searchLine) {
         matches = false;
         break;
       }
     }
 
     if (matches) {
-      let matchStartIndex = 0;
-      for (let k = 0; k < i; k++) {
-        const line = originalLines[k];
-        if (line !== undefined) {
-          matchStartIndex += line.length + 1;
-        }
-      }
-
-      let matchEndIndex = matchStartIndex;
-      for (let k = 0; k < searchLines.length; k++) {
-        const line = originalLines[i + k];
-        if (line !== undefined) {
-          matchEndIndex += line.length;
-          if (k < searchLines.length - 1) {
-            matchEndIndex += 1; // Add newline character except for the last line
-          }
-        }
-      }
-
-      yield content.substring(matchStartIndex, matchEndIndex);
+      yield linesSpan(split, i, searchLines.length, find.endsWith("\n"));
     }
   }
 };
 
-const BlockAnchorReplacer: Replacer = function* (content, find) {
-  const originalLines = content.split("\n");
+const BlockAnchorReplacer: Replacer = function* (content, find, budget) {
+  const split = splitLines(content);
+  const originalLines = split.lines;
+  const trimmedLines = originalLines.map((line) => line.trim());
   const searchLines = find.split("\n");
 
   if (searchLines.at(-1) === "") {
@@ -240,15 +451,21 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
   // Collect all candidate positions where both anchors match
   const candidates: { endLine: number; startLine: number }[] = [];
   for (let i = 0; i < originalLines.length; i++) {
-    const originalLine = originalLines[i];
-    if (!originalLine || originalLine.trim() !== firstLineSearch) {
+    spend(budget, 1 + firstLineSearch.length);
+    if (!originalLines[i] || trimmedLines[i] !== firstLineSearch) {
       continue;
     }
 
-    // Look for the matching last line after this first line
-    for (let j = i + 2; j < originalLines.length; j++) {
-      const lastLine = originalLines[j];
-      if (lastLine?.trim() === lastLineSearch) {
+    // Look for the matching last line after this first line. Only the
+    // first one counts, and one past the size limit would be rejected, so
+    // the search stops there.
+    const lastAllowed = Math.min(
+      originalLines.length - 1,
+      i + searchBlockSize - 1 + maxLineDelta,
+    );
+    for (let j = i + 2; j <= lastAllowed; j++) {
+      spend(budget, 1 + lastLineSearch.length);
+      if (trimmedLines[j] === lastLineSearch) {
         const actualBlockSize = j - i + 1;
         if (Math.abs(actualBlockSize - searchBlockSize) <= maxLineDelta) {
           candidates.push({ endLine: j, startLine: i });
@@ -277,13 +494,14 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
 
     if (linesToCheck > 0) {
       for (let j = 1; j < searchBlockSize - 1 && j < actualBlockSize - 1; j++) {
-        const originalLine = originalLines[startLine + j]?.trim() ?? "";
+        const originalLine = trimmedLines[startLine + j] ?? "";
         const searchLine = searchLines[j]?.trim() ?? "";
         const maxLen = Math.max(originalLine.length, searchLine.length);
+        spend(budget, 1 + maxLen);
         if (maxLen === 0) {
           continue;
         }
-        const distance = levenshtein(originalLine, searchLine);
+        const distance = levenshtein(originalLine, searchLine, budget);
         similarity += (1 - distance / maxLen) / linesToCheck;
 
         // Exit early when threshold is reached
@@ -297,24 +515,7 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
     }
 
     if (similarity >= SINGLE_CANDIDATE_SIMILARITY_THRESHOLD) {
-      let matchStartIndex = 0;
-      for (let k = 0; k < startLine; k++) {
-        const line = originalLines[k];
-        if (line !== undefined) {
-          matchStartIndex += line.length + 1;
-        }
-      }
-      let matchEndIndex = matchStartIndex;
-      for (let k = startLine; k <= endLine; k++) {
-        const line = originalLines[k];
-        if (line !== undefined) {
-          matchEndIndex += line.length;
-          if (k < endLine) {
-            matchEndIndex += 1; // Add newline character except for the last line
-          }
-        }
-      }
-      yield content.substring(matchStartIndex, matchEndIndex);
+      yield linesSpan(split, startLine, actualBlockSize, find.endsWith("\n"));
     }
     return;
   }
@@ -332,13 +533,14 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
 
     if (linesToCheck > 0) {
       for (let j = 1; j < searchBlockSize - 1 && j < actualBlockSize - 1; j++) {
-        const originalLine = originalLines[startLine + j]?.trim() ?? "";
+        const originalLine = trimmedLines[startLine + j] ?? "";
         const searchLine = searchLines[j]?.trim() ?? "";
         const maxLen = Math.max(originalLine.length, searchLine.length);
+        spend(budget, 1 + maxLen);
         if (maxLen === 0) {
           continue;
         }
-        const distance = levenshtein(originalLine, searchLine);
+        const distance = levenshtein(originalLine, searchLine, budget);
         similarity += 1 - distance / maxLen;
       }
       similarity /= linesToCheck; // Average similarity
@@ -356,128 +558,220 @@ const BlockAnchorReplacer: Replacer = function* (content, find) {
   // Threshold judgment
   if (maxSimilarity >= MULTIPLE_CANDIDATES_SIMILARITY_THRESHOLD && bestMatch) {
     const { endLine, startLine } = bestMatch;
-    let matchStartIndex = 0;
-    for (let k = 0; k < startLine; k++) {
-      const line = originalLines[k];
-      if (line !== undefined) {
-        matchStartIndex += line.length + 1;
-      }
-    }
-    let matchEndIndex = matchStartIndex;
-    for (let k = startLine; k <= endLine; k++) {
-      const line = originalLines[k];
-      if (line !== undefined) {
-        matchEndIndex += line.length;
-        if (k < endLine) {
-          matchEndIndex += 1;
-        }
-      }
-    }
-    yield content.substring(matchStartIndex, matchEndIndex);
+    yield linesSpan(
+      split,
+      startLine,
+      endLine - startLine + 1,
+      find.endsWith("\n"),
+    );
   }
 };
 
-const WhitespaceNormalizedReplacer: Replacer = function* (content, find) {
+const WhitespaceNormalizedReplacer: Replacer = function* (
+  content,
+  find,
+  budget,
+) {
   const normalizeWhitespace = (text: string) =>
     text.replaceAll(/\s+/g, " ").trim();
   const normalizedFind = normalizeWhitespace(find);
+  // The find's words with any whitespace between them, to take the matching
+  // text out of a line that holds it.
+  const words = find.trim().split(/\s+/);
+  const wordsPattern = new RegExp(
+    words
+      .map((word) => word.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("\\s+"),
+  );
 
   // Handle single line matches
-  const lines = content.split("\n");
-  for (const line of lines) {
-    if (normalizeWhitespace(line) === normalizedFind) {
-      yield line;
-    } else {
+  const split = splitLines(content);
+  const { lines, starts } = split;
+  const normalizedLines = lines.map(normalizeWhitespace);
+  for (const [i, line] of lines.entries()) {
+    spend(budget, 1 + line.length);
+    const lineStart = starts[i] ?? 0;
+    const normalizedLine = normalizedLines[i] ?? "";
+    if (normalizedLine === normalizedFind) {
+      yield { end: lineStart + line.length, start: lineStart };
+    } else if (normalizedLine.includes(normalizedFind)) {
       // Only check for substring matches if the full line doesn't match
-      const normalizedLine = normalizeWhitespace(line);
-      if (normalizedLine.includes(normalizedFind)) {
-        // Find the actual substring in the original line that matches
-        const words = find.trim().split(/\s+/);
-        if (words.length > 0) {
-          const pattern = words
-            .map((word) => word.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-            .join("\\s+");
-          try {
-            const regex = new RegExp(pattern);
-            const match = line.match(regex);
-            if (match) {
-              yield match[0];
-            }
-          } catch {
-            // Invalid regex pattern, skip
-          }
-        }
+      const match = wordsPattern.exec(line);
+      if (match) {
+        const start = lineStart + match.index;
+        yield { end: start + match[0].length, start };
       }
     }
   }
 
-  // Handle multi-line matches
+  // Handle multi-line matches. A block's normalized text is its lines'
+  // normalized text, the empty ones left out, joined by single spaces, so
+  // it is compared a line at a time without building it.
   const findLines = find.split("\n");
   if (findLines.length > 1) {
     for (let i = 0; i <= lines.length - findLines.length; i++) {
-      const block = lines.slice(i, i + findLines.length);
-      if (normalizeWhitespace(block.join("\n")) === normalizedFind) {
-        yield block.join("\n");
+      let offset = 0;
+      let matches = true;
+      for (let k = 0; k < findLines.length && matches; k++) {
+        const piece = normalizedLines[i + k] ?? "";
+        spend(budget, 1 + piece.length);
+        if (piece === "") {
+          continue;
+        }
+        if (offset > 0) {
+          matches = normalizedFind[offset] === " ";
+          offset++;
+        }
+        matches &&= normalizedFind.startsWith(piece, offset);
+        offset += piece.length;
+      }
+      if (matches && offset === normalizedFind.length) {
+        yield linesSpan(split, i, findLines.length);
       }
     }
   }
 };
 
-const IndentationFlexibleReplacer: Replacer = function* (content, find) {
-  const removeIndentation = (text: string) => {
-    const lines = text.split("\n");
-    const nonEmptyLines = lines.filter((line) => line.trim().length > 0);
-    if (nonEmptyLines.length === 0) {
-      return text;
+const IndentationFlexibleReplacer: Replacer = function* (
+  content,
+  find,
+  budget,
+) {
+  const indentOf = (line: string) => /^(\s*)/.exec(line)?.[1]?.length ?? 0;
+  const isBlank = (line: string) => line.trim().length === 0;
+  // Blank lines are kept as they are; every other line loses the indentation
+  // all of them share.
+  const removeIndentation = (lines: string[]) => {
+    let minIndent = Number.POSITIVE_INFINITY;
+    for (const line of lines) {
+      if (!isBlank(line)) {
+        minIndent = Math.min(minIndent, indentOf(line));
+      }
     }
-
-    const minIndent = Math.min(
-      ...nonEmptyLines.map((line) => {
-        const match = /^(\s*)/.exec(line);
-        return match?.[1]?.length ?? 0;
-      }),
-    );
-
-    return lines
-      .map((line) => (line.trim().length === 0 ? line : line.slice(minIndent)))
-      .join("\n");
+    return lines.map((line) => (isBlank(line) ? line : line.slice(minIndent)));
   };
 
-  const normalizedFind = removeIndentation(find);
-  const contentLines = content.split("\n");
   const findLines = find.split("\n");
+  const normalizedFind = removeIndentation(findLines);
+  const findTrimmed = findLines.map((line) => line.trim());
+  const split = splitLines(content);
+  const contentLines = split.lines;
+  const contentTrimmed = contentLines.map((line) => line.trim());
+  const count = findLines.length;
 
-  for (let i = 0; i <= contentLines.length - findLines.length; i++) {
-    const block = contentLines.slice(i, i + findLines.length).join("\n");
-    if (removeIndentation(block) === normalizedFind) {
-      yield block;
+  for (let i = 0; i <= contentLines.length - count; i++) {
+    // Lines equal once their shared indentation is gone are equal trimmed,
+    // which rules most blocks out a line in.
+    let matches = true;
+    for (let k = 0; k < count && matches; k++) {
+      spend(budget, 1 + (findTrimmed[k]?.length ?? 0));
+      matches = contentTrimmed[i + k] === findTrimmed[k];
+    }
+    if (!matches) {
+      continue;
+    }
+    const block = contentLines.slice(i, i + count);
+    spend(budget, find.length);
+    if (
+      removeIndentation(block).every((line, k) => line === normalizedFind[k])
+    ) {
+      yield linesSpan(split, i, count);
     }
   }
 };
 
-const normalizeUnicode = (text: string) =>
+const normalizeTypography = (text: string) =>
   text
-    .normalize("NFKC")
-    .split("\n")
-    .map((line) => line.trimEnd())
-    .join("\n")
     .replaceAll(/[\u2018\u2019\u201A\u201B]/g, "'")
     .replaceAll(/[\u201C\u201D\u201E\u201F]/g, '"')
     .replaceAll(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, "-")
     .replaceAll(/[\u00A0\u2002-\u200A\u202F\u205F\u3000]/g, " ");
 
+/** A character with the combining marks after it, or marks with none before. */
+const UNICODE_UNIT = /\P{M}\p{M}*|\p{M}+/uy;
+
+/**
+ * `text` in NFKC with typographic quotes, dashes and spaces made plain and
+ * each line's trailing whitespace dropped, and for each of its characters
+ * where the character it came from starts and ends in `text`. A character
+ * and its combining marks normalize together, so NFKC composing them, or
+ * expanding one into several (an ellipsis into three dots), still maps back.
+ */
+function normalizeUnicode(text: string): {
+  ends: number[];
+  starts: number[];
+  text: string;
+} {
+  const parts: string[] = [];
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let lineEnd = -1;
+  let keptEnd = 0;
+  let index = 0;
+  while (index < text.length) {
+    if (index > lineEnd) {
+      const newline = text.indexOf("\n", index);
+      lineEnd = newline === -1 ? text.length : newline;
+      keptEnd = index + text.slice(index, lineEnd).trimEnd().length;
+    }
+    if (index >= keptEnd && index < lineEnd) {
+      index = lineEnd;
+      continue;
+    }
+    let unitEnd = index + 1;
+    // Below U+0300 nothing is a combining mark, so ASCII before such a
+    // character is its own unit and normalizes to itself.
+    let normalized = text[index] ?? "";
+    if (text.charCodeAt(index) >= 0x80 || text.charCodeAt(index + 1) >= 0x300) {
+      if (normalized !== "\n") {
+        UNICODE_UNIT.lastIndex = index;
+        unitEnd = index + (UNICODE_UNIT.exec(text)?.[0].length ?? 1);
+      }
+      normalized = normalizeTypography(
+        text.slice(index, unitEnd).normalize("NFKC"),
+      );
+    }
+    parts.push(normalized);
+    for (let k = 0; k < normalized.length; k++) {
+      starts.push(index);
+      ends.push(unitEnd);
+    }
+    index = unitEnd;
+  }
+  return { ends, starts, text: parts.join("") };
+}
+
 // Inspired by https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/src/core/tools/edit-diff.ts
 const UnicodeNormalizedReplacer: Replacer = function* (content, find) {
-  const normalizedFind = normalizeUnicode(find);
-  const normalizedContent = normalizeUnicode(content);
-
-  const index = normalizedContent.indexOf(normalizedFind);
-  if (index !== -1) {
-    yield content.substring(index, index + normalizedFind.length);
+  const normalizedFind = normalizeUnicode(find).text;
+  if (normalizedFind === "") {
+    return;
+  }
+  const normalized = normalizeUnicode(content);
+  const { ends, starts } = normalized;
+  for (
+    let index = normalized.text.indexOf(normalizedFind);
+    index !== -1;
+    index = normalized.text.indexOf(normalizedFind, index + 1)
+  ) {
+    const last = index + normalizedFind.length - 1;
+    const start = starts[index];
+    const end = ends[last];
+    // A match that begins or ends partway through what one character
+    // expanded to has no span of its own in the file.
+    if (
+      start === undefined ||
+      end === undefined ||
+      starts[index - 1] === start ||
+      ends[last + 1] === end
+    ) {
+      continue;
+    }
+    yield { end, start };
   }
 };
 
-const TrimmedBoundaryReplacer: Replacer = function* (content, find) {
+const TrimmedBoundaryReplacer: Replacer = function* (content, find, budget) {
   const trimmedFind = find.trim();
 
   if (trimmedFind === find) {
@@ -485,25 +779,12 @@ const TrimmedBoundaryReplacer: Replacer = function* (content, find) {
     return;
   }
 
-  // Try to find the trimmed version
-  if (content.includes(trimmedFind)) {
-    yield trimmedFind;
-  }
-
-  // Also try finding blocks where trimmed content matches
-  const lines = content.split("\n");
-  const findLines = find.split("\n");
-
-  for (let i = 0; i <= lines.length - findLines.length; i++) {
-    const block = lines.slice(i, i + findLines.length).join("\n");
-
-    if (block.trim() === trimmedFind) {
-      yield block;
-    }
-  }
+  // A block whose trimmed text is the trimmed find holds it, so the places
+  // the trimmed find is are every place this can match.
+  yield* SimpleReplacer(content, trimmedFind, budget);
 };
 
-const ContextAwareReplacer: Replacer = function* (content, find) {
+const ContextAwareReplacer: Replacer = function* (content, find, budget) {
   const findLines = find.split("\n");
   if (findLines.length < 3) {
     // Need at least 3 lines to have meaningful context
@@ -515,7 +796,9 @@ const ContextAwareReplacer: Replacer = function* (content, find) {
     findLines.pop();
   }
 
-  const contentLines = content.split("\n");
+  const split = splitLines(content);
+  const contentLines = split.lines;
+  const trimmedLines = contentLines.map((line) => line.trim());
 
   // Extract first and last lines as context anchors
   const firstLine = findLines[0]?.trim();
@@ -527,18 +810,23 @@ const ContextAwareReplacer: Replacer = function* (content, find) {
 
   // Find blocks that start and end with the context anchors
   for (let i = 0; i < contentLines.length; i++) {
-    const currentLine = contentLines[i];
-    if (!currentLine || currentLine.trim() !== firstLine) {
+    spend(budget, 1 + firstLine.length);
+    if (!contentLines[i] || trimmedLines[i] !== firstLine) {
       continue;
     }
 
-    // Look for the matching last line
-    for (let j = i + 2; j < contentLines.length; j++) {
-      const endLine = contentLines[j];
-      if (endLine?.trim() === lastLine) {
+    // Look for the matching last line. Only the first one counts, and a
+    // block of any other size than the find is rejected, so the search
+    // stops at that size.
+    const lastAllowed = Math.min(
+      contentLines.length - 1,
+      i + findLines.length - 1,
+    );
+    for (let j = i + 2; j <= lastAllowed; j++) {
+      spend(budget, 1 + lastLine.length);
+      if (trimmedLines[j] === lastLine) {
         // Found a potential context block
         const blockLines = contentLines.slice(i, j + 1);
-        const block = blockLines.join("\n");
 
         // Check if the middle content has reasonable similarity
         // (simple heuristic: at least 50% of non-empty lines should match when trimmed)
@@ -547,8 +835,9 @@ const ContextAwareReplacer: Replacer = function* (content, find) {
           let totalNonEmptyLines = 0;
 
           for (let k = 1; k < blockLines.length - 1; k++) {
-            const blockLine = blockLines[k]?.trim() ?? "";
+            const blockLine = trimmedLines[i + k] ?? "";
             const findLine = findLines[k]?.trim() ?? "";
+            spend(budget, 1 + findLine.length);
 
             if (blockLine.length > 0 || findLine.length > 0) {
               totalNonEmptyLines++;
@@ -562,29 +851,13 @@ const ContextAwareReplacer: Replacer = function* (content, find) {
             totalNonEmptyLines === 0 ||
             matchingLines / totalNonEmptyLines >= 0.5
           ) {
-            yield block;
+            yield linesSpan(split, i, blockLines.length, find.endsWith("\n"));
             break; // Only match the first occurrence
           }
         }
         break;
       }
     }
-  }
-};
-
-const MultiOccurrenceReplacer: Replacer = function* (content, find) {
-  // This replacer yields all exact matches, allowing the replace function
-  // to handle multiple occurrences based on replaceAll parameter
-  let startIndex = 0;
-
-  while (true) {
-    const index = content.indexOf(find, startIndex);
-    if (index === -1) {
-      break;
-    }
-
-    yield find;
-    startIndex = index + find.length;
   }
 };
 
@@ -642,82 +915,188 @@ function changedLines(before: string, after: string) {
   };
 }
 
+/**
+ * Most lines a diff of an edit may add and remove before it is drawn as
+ * one block. The diff's cost grows with the square of this, and it runs on
+ * the app's main thread: a 5,000-line rewrite took two seconds.
+ */
+const DIFF_MAX_EDIT_LENGTH = 1000;
+
+/**
+ * A patch showing the lines an edit changed as removed and then added in
+ * one hunk, for an edit too large to diff line by line.
+ */
+function changedSpanPatch(
+  fileName: string,
+  before: string,
+  after: string,
+  { end, oldEnd, start }: ReturnType<typeof changedLines>,
+): string {
+  const old = linesOf(before);
+  const now = linesOf(after);
+  const contextStart = Math.max(1, start - 4);
+  const leading = old.slice(contextStart - 1, start - 1);
+  const removed = old.slice(start - 1, oldEnd);
+  const added = now.slice(start - 1, end);
+  const trailing = old.slice(oldEnd, oldEnd + 4);
+  const oldLines = leading.length + removed.length + trailing.length;
+  const newLines = leading.length + added.length + trailing.length;
+  return formatPatch({
+    hunks: [
+      {
+        lines: [
+          ...leading.map((line) => ` ${line}`),
+          ...removed.map((line) => `-${line}`),
+          ...added.map((line) => `+${line}`),
+          ...trailing.map((line) => ` ${line}`),
+        ],
+        newLines,
+        newStart: newLines === 0 ? contextStart - 1 : contextStart,
+        oldLines,
+        oldStart: oldLines === 0 ? contextStart - 1 : contextStart,
+      },
+    ],
+    newFileName: fileName,
+    newHeader: undefined,
+    oldFileName: fileName,
+    oldHeader: undefined,
+  });
+}
+
 function lineWords(start: number, end: number): string {
   return start === end ? `line ${start}` : `lines ${start}-${end}`;
 }
 
-/** The file after the edit, and how many places in it changed. */
+/**
+ * The file after the edit, and how many places in it changed. Matching runs
+ * on the file as read_file shows it, with each CRLF as "\n", so `oldString`
+ * matches whatever endings the file has; each place found is then replaced
+ * in the file itself, `newString` taking the endings of the lines it
+ * replaces, so lines outside a match, and a mixed file's other endings,
+ * keep their bytes.
+ */
 function replace(
-  content: string,
+  source: string,
   oldString: string,
   newString: string,
   replaceAll = false,
 ): { content: string; replacements: number } {
-  if (oldString === newString) {
+  const view = source.includes("\r") ? normalizeLineEndings(source) : source;
+  const find = normalizeLineEndings(oldString);
+  const replacement = normalizeLineEndings(newString);
+  if (find === replacement) {
     throw new Error("oldString and newString must be different");
   }
-  if (oldString === "") {
+  if (find === "") {
     throw new Error(
       `oldString cannot be empty when editing an existing file. Provide the exact text to replace, or use ${TOOL_NAMES.writeFile} for an intentional full-file replacement.`,
     );
   }
+  const places = findPlaces(view, find, replaceAll);
 
-  let notFound = true;
+  // The "\n" of each CRLF, as an offset in `view`, to map offsets back.
+  const crlfs: number[] = [];
+  if (view !== source) {
+    for (const [index, match] of [...source.matchAll(/\r\n/g)].entries()) {
+      crlfs.push(match.index - index);
+    }
+  }
+  const fileEnding = lineEnding(source, "\n");
+  const parts: string[] = [];
+  let end = 0;
+  for (const place of places) {
+    const start = place.start + countBefore(crlfs, place.start);
+    const region = source.slice(
+      start,
+      place.end + countBefore(crlfs, place.end),
+    );
+    parts.push(
+      source.slice(end, start),
+      withRegionEndings(region, replacement, lineEnding(region, fileEnding)),
+    );
+    end = start + region.length;
+  }
+  parts.push(source.slice(end));
+  return { content: parts.join(""), replacements: places.length };
+}
 
+/**
+ * Where `find` is in `content`: the one place, or with `replaceAll` every
+ * place that does not overlap an earlier one.
+ */
+function findPlaces(
+  content: string,
+  find: string,
+  replaceAll: boolean,
+): Span[] {
+  // The Unicode matcher only forgives typography, so it answers before the
+  // block anchors' fuzzy comparison of whole lines gets a say.
   for (const replacer of [
     SimpleReplacer,
     LineTrimmedReplacer,
+    UnicodeNormalizedReplacer,
     BlockAnchorReplacer,
     WhitespaceNormalizedReplacer,
     IndentationFlexibleReplacer,
-    UnicodeNormalizedReplacer,
     TrimmedBoundaryReplacer,
     ContextAwareReplacer,
-    MultiOccurrenceReplacer,
   ]) {
-    for (const search of replacer(content, oldString)) {
-      const index = content.indexOf(search);
-      if (index === -1) {
+    let spans: Span[];
+    try {
+      spans = distinctSpans(
+        replacer(content, find, { left: LOOSE_MATCH_BUDGET }),
+      );
+    } catch (error) {
+      if (error instanceof OutOfBudget) {
         continue;
       }
-      notFound = false;
-      if (isDisproportionateMatch(search, oldString)) {
-        throw new Error(
-          "Refusing replacement because the matched span is much larger than oldString. Re-read the file and provide the full exact oldString for the intended replacement.",
-        );
-      }
-      if (replaceAll) {
-        return {
-          content: content.replaceAll(search, newString),
-          replacements: content.split(search).length - 1,
-        };
-      }
-      const lastIndex = content.lastIndexOf(search);
-      if (index !== lastIndex) {
-        continue;
-      }
-      return {
-        content:
-          content.slice(0, Math.max(0, index)) +
-          newString +
-          content.slice(Math.max(0, index + search.length)),
-        replacements: 1,
-      };
+      throw error;
     }
+    if (spans.length === 0) {
+      continue;
+    }
+    if (
+      spans.some(({ end, start }) =>
+        isDisproportionateMatch(content.slice(start, end), find),
+      )
+    ) {
+      throw new Error(
+        "Refusing replacement because the matched span is much larger than oldString. Re-read the file and provide the full exact oldString for the intended replacement.",
+      );
+    }
+    if (spans.length > 1 && !replaceAll) {
+      throw new Error(
+        "Found multiple matches for oldString. Include more surrounding code lines in oldString to uniquely identify which occurrence to replace.",
+      );
+    }
+    // Overlapping places are replaced left to right, as String.replaceAll does.
+    const places: Span[] = [];
+    for (const span of spans) {
+      if (span.start >= (places.at(-1)?.end ?? 0)) {
+        places.push(span);
+      }
+    }
+    return places;
   }
 
-  if (notFound) {
-    throw new Error("oldString not found in content");
+  throw new Error("oldString not found in content");
+}
+
+/** Spans in order, each place once. */
+function distinctSpans(found: Iterable<Span>): Span[] {
+  const byPlace = new Map<string, Span>();
+  for (const span of found) {
+    byPlace.set(`${span.start}:${span.end}`, span);
   }
-  throw new Error(
-    "Found multiple matches for oldString. Include more surrounding code lines in oldString to uniquely identify which occurrence to replace.",
+  return [...byPlace.values()].toSorted(
+    (a, b) => a.start - b.start || a.end - b.end,
   );
 }
 
 const editFileCapability = defineCapability({
   input: z.object({
     [INPUT_PARAMS.filePath]: z.string().meta({
-      description: `Relative path to the file to modify. Generate this after ${TOOL_EXPLANATION_PARAM_NAME}.`,
+      description: `Path to the file to modify, relative to your work folder or the full path of a file in one of the user's folders. Generate this after ${TOOL_EXPLANATION_PARAM_NAME}.`,
     }),
     [INPUT_PARAMS.newString]: z.string().meta({
       description:
@@ -763,6 +1142,8 @@ const editFileCapability = defineCapability({
         let contentOld = "";
         let contentNew = input.newString;
         let replacements = 1;
+        // Kept out of matching and the diff, and written back as it was.
+        let bom = "";
 
         if (input.oldString === "") {
           // An empty oldString only creates a file. Models reach for it meaning
@@ -788,21 +1169,23 @@ const editFileCapability = defineCapability({
             );
           }
 
+          // Decoding replaces each byte that is not UTF-8 with U+FFFD, which
+          // writing the text back would save over the file's real characters.
+          if (!isUtf8(bytes)) {
+            return executeError(
+              `File ${fixedPath} is not UTF-8 text, so it was left unchanged: editing it as text would replace every byte that is not UTF-8 with U+FFFD. Edit it with \`python\`, reading and writing it in its own encoding (such as cp1252, latin-1 or gbk), or convert it to UTF-8 first if the user wants that.`,
+            );
+          }
           contentOld = Buffer.from(bytes).toString("utf8");
-          const ending = detectLineEnding(contentOld);
-          const oldStringConverted = convertToLineEnding(
-            normalizeLineEndings(input.oldString),
-            ending,
-          );
-          const newStringConverted = convertToLineEnding(
-            normalizeLineEndings(input.newString),
-            ending,
-          );
+          if (contentOld.startsWith("\uFEFF")) {
+            bom = "\uFEFF";
+            contentOld = contentOld.slice(1);
+          }
           try {
             ({ content: contentNew, replacements } = replace(
               contentOld,
-              oldStringConverted,
-              newStringConverted,
+              input.oldString,
+              input.newString,
               input.replaceAll,
             ));
           } catch (error) {
@@ -815,28 +1198,31 @@ const editFileCapability = defineCapability({
         let modifiedAt: number;
         try {
           // Makes the folders a new file needs, as `tee` does.
-          await files.fs.writeFile(target, contentNew);
+          await files.fs.writeFile(target, bom + contentNew);
           modifiedAt = (await files.fs.stat(target)).mtime.getTime();
         } catch (error) {
           return files.failure(error, target);
         }
 
+        const before = normalizeLineEndings(contentOld);
+        const after = normalizeLineEndings(contentNew);
+        const lines = changedLines(before, after);
         const diff = trimDiff(
           createTwoFilesPatch(
             fixedPath,
             fixedPath,
-            normalizeLineEndings(contentOld),
-            normalizeLineEndings(contentNew),
-          ),
+            before,
+            after,
+            undefined,
+            undefined,
+            { maxEditLength: DIFF_MAX_EDIT_LENGTH },
+          ) ?? changedSpanPatch(fixedPath, before, after, lines),
         );
 
         return ok({
           diff,
           filePath: fixedPath,
-          lines: changedLines(
-            normalizeLineEndings(contentOld),
-            normalizeLineEndings(contentNew),
-          ),
+          lines,
           modifiedAt,
           replacements,
         });

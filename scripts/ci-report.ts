@@ -9,7 +9,11 @@
 // and go, with each change as a reply in its thread, and shrunk to one green
 // line once every job passes. The card's message metadata (`ci_breakage`)
 // marks it open or fixed, which is how the next run finds it in the channel's
-// history, so the bot needs `channels:history` as well as `chat:write`.
+// history, so the bot needs `channels:history` as well as `chat:write`. The
+// first post mentions whoever pushed the breaking commits, so the card reaches
+// them in a muted channel; edits and thread replies mention no one. Authors are
+// matched by GitHub login (`slackIdsByLogin`), else by commit email with
+// `users:read.email`.
 //
 //   node scripts/ci-report.ts    in a job that runs after the others in its run
 import { appendFileSync } from "node:fs";
@@ -23,7 +27,7 @@ type Run = {
 };
 type Commit = {
   author: null | { login: string };
-  commit: { author: { name: string }; message: string };
+  commit: { author: { email: string; name: string }; message: string };
   html_url: string;
   sha: string;
 };
@@ -192,7 +196,8 @@ type Breakage = {
 type Rich =
   | { style?: { bold: true }; text: string; type: "text" }
   | { color: "green" | "red"; text: string; type: "tag" }
-  | { text: string; type: "link"; url: string };
+  | { text: string; type: "link"; url: string }
+  | { style?: { bold: true }; type: "user"; user_id: string };
 type Message = {
   metadata?: { event_payload?: unknown; event_type?: string };
   ts: string;
@@ -217,34 +222,46 @@ async function slack(bot: string, method: string, body: object) {
   return parsed;
 }
 
-/** The newest breakage card for this repo in the channel's last 30 days, if it is still open. */
+/**
+ * The newest breakage card for this repo in the channel's last 30 days, if it
+ * is still open. Paged newest first from now: given `oldest` alone,
+ * conversations.history answers the page just after `oldest`, the window's
+ * earliest messages, so a busy channel would hide every recent card.
+ */
 async function openCard(bot: string, channel: string) {
-  const oldest = Math.floor(Date.now() / 1000) - 30 * 86_400;
-  const response = await fetch(
-    `https://slack.com/api/conversations.history?${new URLSearchParams({
-      channel,
-      include_all_metadata: "true",
-      limit: "200",
-      oldest: String(oldest),
-    })}`,
-    { headers: { authorization: `Bearer ${bot}` } },
-  );
-  // `as`: Slack's Web API answers untyped JSON; these are the fields read.
-  const answer = (await response.json()) as {
-    error?: string;
-    messages?: Message[];
-    ok: boolean;
-  };
-  if (!answer.ok)
-    throw new Error(
-      `Slack refused conversations.history: ${answer.error ?? "no reason"}`,
+  const oldest = Date.now() / 1000 - 30 * 86_400;
+  let cursor = "";
+  for (let page = 0; page < 10; page++) {
+    const response = await fetch(
+      `https://slack.com/api/conversations.history?${new URLSearchParams({
+        channel,
+        include_all_metadata: "true",
+        limit: "200",
+        ...(cursor ? { cursor } : {}),
+      })}`,
+      { headers: { authorization: `Bearer ${bot}` } },
     );
-  for (const message of answer.messages ?? []) {
-    if (message.metadata?.event_type !== "ci_breakage") continue;
-    // `as`: this script wrote the payload, in the Breakage shape.
-    const payload = message.metadata.event_payload as Breakage;
-    if (payload.repo !== repo) continue;
-    return payload.state === "open" ? { payload, ts: message.ts } : undefined;
+    // `as`: Slack's Web API answers untyped JSON; these are the fields read.
+    const answer = (await response.json()) as {
+      error?: string;
+      messages?: Message[];
+      ok: boolean;
+      response_metadata?: { next_cursor?: string };
+    };
+    if (!answer.ok)
+      throw new Error(
+        `Slack refused conversations.history: ${answer.error ?? "no reason"}`,
+      );
+    for (const message of answer.messages ?? []) {
+      if (Number(message.ts) < oldest) return undefined;
+      if (message.metadata?.event_type !== "ci_breakage") continue;
+      // `as`: this script wrote the payload, in the Breakage shape.
+      const payload = message.metadata.event_payload as Breakage;
+      if (payload.repo !== repo) continue;
+      return payload.state === "open" ? { payload, ts: message.ts } : undefined;
+    }
+    cursor = answer.response_metadata?.next_cursor ?? "";
+    if (!cursor) return undefined;
   }
   return undefined;
 }
@@ -288,24 +305,91 @@ const authorsOf = (commits: Commit[]) => [
     ),
   ),
 ];
-const pushedBy = (authors: string[]) =>
-  authors.length === 0
-    ? "the last green run"
-    : authors.length === 1
-      ? `${authors[0] ?? ""}'s push`
-      : `pushes by ${listed(authors.length > 3 ? [...authors.slice(0, 3), "others"] : authors)}`;
+/** A run of text with some authors as Slack user ids, to mention them. */
+type Part = string | { user: string };
+const partsText = (parts: Part[]) =>
+  parts
+    .map((part) => (typeof part === "string" ? part : `<@${part.user}>`))
+    .join("");
+/** "Jeremy's push", "pushes by Jeremy and Neil", each author mentioned where `ids` has their Slack id. */
+function pushedByParts(
+  authors: string[],
+  ids = new Map<string, string>(),
+): Part[] {
+  if (authors.length === 0) return ["the last green run"];
+  const named: Part[] = (
+    authors.length > 3 ? [...authors.slice(0, 3), "others"] : authors
+  ).map((author) => {
+    const id = ids.get(author);
+    return id ? { user: id } : author;
+  });
+  const [first = "", second = ""] = named;
+  if (named.length === 1) return [first, "'s push"];
+  if (named.length === 2) return ["pushes by ", first, " and ", second];
+  return [
+    "pushes by ",
+    ...named.slice(0, -1).flatMap((part) => [part, ", "]),
+    "and ",
+    named.at(-1) ?? "",
+  ];
+}
+const pushedBy = (authors: string[]) => partsText(pushedByParts(authors));
+
+/**
+ * Slack ids by GitHub login, for authors whose commit email Slack can't match
+ * (a GitHub noreply address).
+ */
+const slackIdsByLogin: Record<string, string> = {
+  mutewinter: "U07QNRMCGQM",
+  neilrenicker: "U0B2BT8MT42",
+};
+/** Each author's Slack id, by the first name `authorsOf` gives them, for those found. */
+async function slackIdsOf(bot: string, commits: Commit[]) {
+  const ids = new Map<string, string>();
+  for (const commit of commits) {
+    const [name] = authorsOf([commit]);
+    if (!name || ids.has(name)) continue;
+    const known = slackIdsByLogin[commit.author?.login ?? ""];
+    if (known) {
+      ids.set(name, known);
+      continue;
+    }
+    const { email } = commit.commit.author;
+    if (email.endsWith("@users.noreply.github.com")) continue;
+    // users.lookupByEmail needs `users:read.email`; without it, or for someone
+    // not in the workspace, the author is named without a mention.
+    const response = await fetch(
+      `https://slack.com/api/users.lookupByEmail?${new URLSearchParams({ email })}`,
+      { headers: { authorization: `Bearer ${bot}` } },
+    );
+    // `as`: Slack's Web API answers untyped JSON; these are the fields read.
+    const answer = (await response.json()) as {
+      error?: string;
+      ok: boolean;
+      user?: { id: string };
+    };
+    if (answer.ok && answer.user) ids.set(name, answer.user.id);
+    else console.log(`No Slack user for ${name}: ${answer.error ?? "no id"}`);
+  }
+  return ids;
+}
 const subjectOf = (commit: Commit) =>
   commit.commit.message.split("\n")[0] ?? "";
 
-/** The card for main while it is red: what fails, since whose push, and links to the run and the commits. */
-function breakageCard(breakage: Breakage) {
+/**
+ * The card for main while it is red: what fails, since whose push, and links
+ * to the run and the commits. Authors in `ids` are mentioned, which only the
+ * first post passes, so an edit notifies no one.
+ */
+function breakageCard(breakage: Breakage, ids?: Map<string, string>) {
   const all = failing.flatMap(({ failures }) => failures);
   const tests = all.filter((name) => !name.startsWith("step: "));
   const jobs = failing.map(({ job }) => job.name);
-  const sentence =
-    tests.length > 0
-      ? `${tests.length === 1 ? "A test fails" : `${tests.length} tests fail`} on main since ${pushedBy(breakage.authors ? breakage.authors.split(",") : [])}.`
-      : `${listed(jobs)} ${jobs.length === 1 ? "fails" : "fail"} on main since ${pushedBy(breakage.authors ? breakage.authors.split(",") : [])}.`;
+  const parts: Part[] = [
+    `${tests.length > 0 ? plural(tests.length, "test", "tests") : listed(jobs)} on main since `,
+    ...pushedByParts(breakage.authors ? breakage.authors.split(",") : [], ids),
+    ".",
+  ];
   const files = new Set(tests.map((name) => name.split(" > ")[0]));
   const subtitle =
     tests.length > 0
@@ -319,7 +403,12 @@ function breakageCard(breakage: Breakage) {
       line(
         { color: "red", text: "Failing", type: "tag" },
         { text: " ", type: "text" },
-        { style: { bold: true }, text: sentence, type: "text" },
+        ...parts.map(
+          (part): Rich =>
+            typeof part === "string"
+              ? { style: { bold: true }, text: part, type: "text" }
+              : { style: { bold: true }, type: "user", user_id: part.user },
+        ),
       ),
       {
         elements: [
@@ -373,7 +462,7 @@ function breakageCard(breakage: Breakage) {
         type: "actions",
       },
     ],
-    text: sentence,
+    text: `Failing: ${partsText(parts)}`,
   };
 }
 
@@ -492,10 +581,9 @@ async function reportToSlack(bot: string, channel: string) {
   if (!open) {
     // Only a run that turns something red starts a card.
     if (!changes.some((change) => change.kind !== "green")) return;
+    const commits = await commitsBetween(lastRun.head_sha, current.head_sha);
     const breakage: Breakage = {
-      authors: authorsOf(
-        await commitsBetween(lastRun.head_sha, current.head_sha),
-      ).join(","),
+      authors: authorsOf(commits).join(","),
       base: lastRun.head_sha,
       jobs: [...new Set(failing.map(({ job }) => family(job.name)))].join(","),
       repo,
@@ -503,7 +591,7 @@ async function reportToSlack(bot: string, channel: string) {
       state: "open",
     };
     await slack(bot, "chat.postMessage", {
-      ...breakageCard(breakage),
+      ...breakageCard(breakage, await slackIdsOf(bot, commits)),
       channel,
       metadata: metadata(breakage),
       unfurl_links: false,

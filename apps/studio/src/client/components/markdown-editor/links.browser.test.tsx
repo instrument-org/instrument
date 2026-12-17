@@ -8,8 +8,8 @@ import { userEvent } from "vitest/browser";
 // See openMarkdownEditor; the links plugin also asks which linked files are
 // missing, which is none of them unless a test names the files that are there.
 const disk = vi.hoisted(() => ({ files: null as null | Set<string> }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: {
       missing: {
         call: ({ paths }: { paths: string[] }) =>
@@ -18,7 +18,7 @@ vi.mock("@/client/rpc/client", () => ({
           }),
       },
     },
-  },
+  }),
 }));
 
 afterEach(() => {

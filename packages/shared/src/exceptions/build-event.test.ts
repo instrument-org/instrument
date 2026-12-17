@@ -444,3 +444,24 @@ describe("a Windows home folder", () => {
     `);
   });
 });
+
+describe("formatExceptionEvent", () => {
+  it("lists the last breadcrumbs asked for, and none when asked for none", () => {
+    const event = {
+      ...build(new Error("failed")),
+      breadcrumbs: ["first", "second"].map((message) => ({
+        category: "log",
+        level: "info" as const,
+        message,
+        timestamp: 0,
+      })),
+    };
+    expect(formatExceptionEvent(event, { breadcrumbs: 1 })).toContain("second");
+    expect(formatExceptionEvent(event, { breadcrumbs: 1 })).not.toContain(
+      "first",
+    );
+    expect(formatExceptionEvent(event, { breadcrumbs: 0 })).not.toContain(
+      "Breadcrumbs",
+    );
+  });
+});

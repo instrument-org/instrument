@@ -13,6 +13,7 @@ import {
   type ChannelRequest,
 } from "../capabilities/channel";
 import { type ScriptShell } from "../capabilities/context";
+import { type AppCommandGate } from "../apps/command-gate";
 import { type BashEnvOptions } from "../create-bash-env";
 import { type ShellProjects } from "../chat/folder-reach";
 import { type Asker } from "../chat/asks";
@@ -172,7 +173,7 @@ export type ToWorker =
       result: undefined | VenvError;
       type: "venv-result";
     }
-  | { refusal?: string; requestId: number; type: "app-command-result" }
+  | { gate?: AppCommandGate; requestId: number; type: "app-command-result" }
   | { requestId: number; route: ProxyRoute; type: "proxy-route-result" }
   | {
       requestId: number;

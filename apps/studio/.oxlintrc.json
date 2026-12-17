@@ -35,6 +35,13 @@
       }
     },
     {
+      // The one writer of the root's pointer holds.
+      "files": ["src/client/lib/page-pointer.ts"],
+      "rules": {
+        "studio/no-pointer-hold-attribute": "off"
+      }
+    },
+    {
       "files": ["src/client/**"],
       "rules": {
         "studio/curly-apostrophes": "error",
@@ -70,6 +77,7 @@
       "rules": {
         "studio/no-bare-windows-program": "error",
         "studio/no-either-command-key": "error",
+        "studio/no-junction-following-fs": "error",
         "studio/no-read-error-as-missing": [
           "error",
           {
@@ -134,7 +142,67 @@
       "files": ["**/*.test.*", "src/tests/**"],
       "rules": {
         "studio/no-bare-windows-program": "off",
+        "studio/no-junction-following-fs": "off",
         "studio/no-read-error-as-missing": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.*", "src/tests/**"],
+      "rules": {
+        "studio/no-handmade-rpc-mock": "error",
+        "studio/no-real-wait": [
+          "error",
+          {
+            // Waits on the clock from before the rule. A count only falls:
+            // wait for the thing itself, then lower the file's count.
+            "src/client/components/billing/billing-surfaces.test.tsx": 3,
+            "src/client/components/extend/file-system-hidden.browser.test.tsx": 1,
+            "src/client/components/extend/file-thumbnail.browser.test.tsx": 1,
+            "src/client/components/folder-row-card.browser.test.tsx": 1,
+            "src/client/components/image-viewer.browser.test.tsx": 1,
+            "src/client/components/media-card-shell.browser.test.tsx": 1,
+            "src/client/components/mermaid-diagram.browser.test.tsx": 4,
+            "src/client/components/message-part/tool-choose.browser.test.tsx": 2,
+            "src/client/components/message-part/tool-connect-app.test.tsx": 1,
+            "src/client/components/prompt-editor-pasted-paths.browser.test.tsx": 2,
+            "src/client/components/setup/setup-pictures.browser.test.tsx": 1,
+            "src/client/components/setup/steps/model.test.tsx": 1,
+            "src/client/components/studio-modals/add-provider-sheet.test.tsx": 1,
+            "src/client/components/studio-sidebar-rail.test.tsx": 9,
+            "src/client/components/transcript/quote-selection.browser.test.tsx": 1,
+            "src/client/components/transcript/use-working-floor.browser.test.tsx": 1,
+            "src/client/components/ui/layer-focus.browser.test.tsx": 1,
+            "src/client/components/ui/toaster.browser.test.tsx": 4,
+            "src/client/components/window/chat-row.browser.test.tsx": 1,
+            "src/client/components/window/command-menu-chat-head.browser.test.tsx": 1,
+            "src/client/components/window/command-menu.browser.test.tsx": 8,
+            "src/client/components/window/computer-page-drop.browser.test.tsx": 1,
+            "src/client/components/window/drag/session.browser.test.tsx": 1,
+            "src/client/components/window/drag/use-group-drag.browser.test.tsx": 1,
+            "src/client/components/window/page-capture-mark.test.tsx": 1,
+            "src/client/components/window/tab-strip.browser.test.tsx": 2,
+            "src/client/components/window/typed-address-surfaces.browser.test.tsx": 1,
+            "src/client/components/window/use-side-caret.browser.test.tsx": 1,
+            "src/client/hooks/use-dictation.test.tsx": 1,
+            "src/client/lib/browser-pool.test.tsx": 5,
+            "src/client/lib/focus-ring.browser.test.tsx": 1,
+            "src/client/lib/keyboard-home-layers.browser.test.tsx": 1,
+            "src/client/lib/keyboard-home-overlays.browser.test.tsx": 1,
+            "src/client/lib/keyboard-loan.browser.test.tsx": 1,
+            "src/client/lib/live-computer-folder.test.ts": 1,
+            "src/client/lib/message-sends.test.ts": 1,
+            "src/client/lib/toast.browser.test.tsx": 1,
+            "src/electron-main/bookmarks/serve-bookmarks.test.ts": 1,
+            "src/electron-main/drafts/draft-store.test.ts": 3,
+            "src/electron-main/drafts/send-asked-drafts.test.ts": 3,
+            "src/electron-main/lib/create-app-updater.test.ts": 1,
+            "src/electron-main/lib/file-thumbnails.test.ts": 1,
+            "src/electron-main/lib/outside-links.test.ts": 1,
+            "src/electron-main/lib/register-crash-diagnostics.test.ts": 1,
+            "src/electron-main/lib/watch-host-file.test.ts": 1,
+            "src/tests/render-count.ts": 1
+          }
+        ]
       }
     },
     {
@@ -573,6 +641,7 @@
     "react/rules-of-hooks": "error",
     "studio/bold-icons": "error",
     "studio/no-doubled-edge": "error",
+    "studio/no-pointer-hold-attribute": "error",
     "studio/no-raw-anchor": "error",
     "studio/no-raw-webview": "error",
     "studio/no-router-link": "error",
@@ -580,6 +649,7 @@
     "studio/no-shell-open-path": "error",
     "studio/no-stacked-doc-comments": "error",
     "studio/no-transition-colors": "error",
+    "studio/no-webview-pointer-events": "error",
     "studio/no-title-under-tooltip": "error",
     "studio/one-tooltip-provider": "error",
     "react/error-boundaries": "warn",

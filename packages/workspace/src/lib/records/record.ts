@@ -12,6 +12,7 @@ import { SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { StopperSchema } from "../../schemas/stop-notice";
 import { StoreId } from "../../schemas/store-id";
+import { TaskAskSchema } from "../../schemas/task-ask";
 import { DEVICE_ID_PATTERN, DeviceIdSchema } from "./device-id";
 import { GENERATION_PATTERN } from "./file-names";
 
@@ -185,6 +186,16 @@ const LogRecordSchema = z.discriminatedUnion("t", [
      * record of an ask stands.
      */
     ask: AskRecordSchema,
+  }),
+  z.object({
+    t: z.literal("taskAsk"),
+    ...envelope,
+    /**
+     * A task the chat asked another computer to run, whole, as the asking
+     * computer last wrote it, in the chat's own session's log; the newest
+     * record of a task stands.
+     */
+    task: TaskAskSchema,
   }),
   z.object({
     t: z.literal("answer"),

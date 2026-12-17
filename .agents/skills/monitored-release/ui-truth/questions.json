@@ -36,7 +36,7 @@
   {
     "id": 3,
     "question": "How do I rename a tab group?",
-    "answer": "Right-click the group's row › Name Tab Group (Rename Tab Group once it has a name), or click the row of the group already up once more, as a Finder file is renamed (either is correct); the name shows as a chip on the row's second line, under its title. Every group can be named, one with a chat in it too; the row's title stays the lead chat's, which renaming the chat (press its title, or chat menu › Rename) changes.",
+    "answer": "Right-click the group's row › Name Tab Group (Rename Tab Group once it has a name), offered once the group has more than one tab or a name; or click the row of the group already up once more, as a Finder file is renamed, which names any group (either is correct). The name shows as a chip on the row's second line, under its title. A one-tab group's right-click menu leads with its chat's or page's own items, where Rename renames the chat; the row's title stays the lead chat's, which renaming the chat (press its title, or chat menu › Rename) changes.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
@@ -53,6 +53,10 @@
       {
         "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
         "text": "naming.start();"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
+        "text": "sides && (tabCount > 1 || name !== undefined)"
       }
     ]
   },
@@ -131,7 +135,7 @@
       },
       {
         "file": "apps/studio/src/electron-main/menus/app-window.ts",
-        "text": "label: \"Show Bookmarks Bar\""
+        "text": ": \"Show Bookmarks Bar\","
       },
       {
         "file": "apps/studio/src/electron-main/stores/workspace/preferences.ts",
@@ -483,7 +487,7 @@
   {
     "id": 32,
     "question": "Can I name a tab group?",
-    "answer": "Yes, any group: right-click its row › Name Tab Group (Rename Tab Group once named), and the name shows as a chip on the row's second line, under its title. A group led by a chat keeps the chat's title on its first line.",
+    "answer": "Yes: right-click its row › Name Tab Group (Rename Tab Group once named), offered once the group has more than one tab or a name, or click the row of the group already up once more, which names any group. The name shows as a chip on the row's second line, under its title. A group led by a chat keeps the chat's title on its first line.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
@@ -492,6 +496,10 @@
       {
         "file": "apps/studio/src/client/components/window/group-row-lines.tsx",
         "text": "line: name,"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
+        "text": "sides && (tabCount > 1 || name !== undefined)"
       }
     ]
   },
@@ -856,6 +864,36 @@
       {
         "file": "apps/studio/src/client/components/window/chats-downloading-toast.tsx",
         "text": "${lastTotal.current} chat"
+      }
+    ]
+  },
+  {
+    "id": 53,
+    "question": "How do I make a model think harder before I pick it?",
+    "answer": "In the model picker at the bottom right of the reply box, point at or arrow to the model's row and press its sliders button (Change effort and speed), or → on the highlighted row; choosing a level there picks that model at that level in one step, and Fast toggles in the same menu. The chosen row always shows the button.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/model-picker.tsx",
+        "text": "Change effort and speed for ${model.name.trim()}"
+      },
+      {
+        "file": "apps/studio/src/client/components/model-picker.tsx",
+        "text": "group-data-[selected=true]/row:grid"
+      }
+    ]
+  },
+  {
+    "id": 54,
+    "question": "Can I get to my apps from a new browser tab?",
+    "answer": "Yes: the browser's start page opens on an Apps line above Frequently visited, every app set up, A to Z; pressing one opens its site, or its page in Instrument where it has none, and the Apps heading opens the Apps page. The side panel's Web section (Browse the web) lists the same Frequently visited sites.",
+    "readOff": [
+      {
+        "file": "apps/studio/src/client/components/window/web-start.tsx",
+        "text": "title=\"Apps\""
+      },
+      {
+        "file": "apps/studio/src/client/components/window/side-panel.tsx",
+        "text": "Browse the web"
       }
     ]
   }

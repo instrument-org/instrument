@@ -26,8 +26,8 @@ const { putBack, running, tasks, toastWithUndo, trash } = vi.hoisted(() => ({
     >(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       chats: {
         backgroundProcesses: { list: { call: running } },
@@ -37,7 +37,7 @@ vi.mock("@/client/rpc/client", () => ({
         trash: { call: trash },
       },
     },
-  },
+  }),
 }));
 
 vi.mock("./undo-offers", () => ({ toastWithUndo }));

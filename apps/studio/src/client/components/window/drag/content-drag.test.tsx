@@ -11,12 +11,12 @@ import {
 } from "./content-drag";
 import { currentDrag } from "./session";
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: {
       prepareDrag: { call: vi.fn(() => Promise.resolve()) },
     },
-  },
+  }),
 }));
 
 /** The bridge the shared preload stub leaves off, since it is Electron-only. */

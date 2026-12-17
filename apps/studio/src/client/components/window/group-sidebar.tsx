@@ -22,6 +22,8 @@ import { Input } from "@/client/components/ui/input";
 import { plainGroupName } from "@instrument-org/shared";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { getInitials } from "@/client/lib/get-initials";
+import { dismissalKey } from "@/client/lib/dismissal-keys";
+import { useDismissals } from "@/client/lib/dismissals";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { SCREENS } from "@/shared/instrument-screens";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
@@ -77,7 +79,7 @@ import {
 import { projectWellCommand } from "@/shared/project-wells";
 import { type SidebarPlace } from "@/shared/tabs";
 import { tabGroupListCommand } from "./tab-group-list-ops";
-import { projectsGroupIn } from "./tab-model";
+import { chatOfTab, projectsGroupIn } from "./tab-model";
 import { starterNoteAtom } from "./starter-note";
 import { StarterNoteCard } from "./starter-note-card";
 import { useDeleteProject } from "./use-delete-project";
@@ -97,10 +99,12 @@ import {
 import { Slot } from "@radix-ui/react-slot";
 import { HoverPicture } from "./hover-picture";
 import { useGroupPicture } from "./hover-pictures";
-import { groupTitleOf, rowSidesOf } from "./group-leads";
+import { groupTitleOf, leadTabOf, rowSidesOf } from "./group-leads";
+import { GroupLeadItems } from "./group-lead-items";
+import { ChatTabRenameField } from "./chat-tab-menu";
 import { stopHere } from "./row-shell";
 import { GroupRowLines, leadsWithName } from "./group-row-lines";
-import { RowLinesView } from "./row-half";
+import { ROW_HEIGHT_GLIDE, RowLinesView } from "./row-half";
 import { quiet } from "./row-lines";
 import { useTabNames } from "./tab-title";
 import {
@@ -229,6 +233,7 @@ export function GroupSidebar({
   const listGroup = useSetAtom(windowTabGroupsAtom);
   const deleteProject = useDeleteProject();
   const [starterNote, setStarterNote] = useAtom(starterNoteAtom);
+  const { dismiss, dismissals } = useDismissals();
   // The group up as the person folded its well, which folds with the rest;
   // a group that comes up in a folded well later stays out of it.
   const [foldedAway, setFoldedAway] = useState<string>();
@@ -653,16 +658,20 @@ export function GroupSidebar({
             />
           </div>
           <AnimatePresence initial={false}>
-            {starterNote === id && !well.folded && (
-              <StarterNoteCard
-                onClose={() => {
-                  setStarterNote("");
-                }}
-                onDelete={() => {
-                  deleteProject(well.project);
-                }}
-              />
-            )}
+            {starterNote === id &&
+              !well.folded &&
+              dismissals !== undefined &&
+              dismissals[dismissalKey.starterNote(id)] === undefined && (
+                <StarterNoteCard
+                  onClose={() => {
+                    setStarterNote("");
+                    dismiss(dismissalKey.starterNote(id));
+                  }}
+                  onDelete={() => {
+                    deleteProject(well.project);
+                  }}
+                />
+              )}
           </AnimatePresence>
           <AnimatePresence initial={false}>
             {well.shown.map((entry) =>
@@ -687,7 +696,7 @@ export function GroupSidebar({
           <ListItem key=":pinned" {...moves} {...place(":pinned")}>
             <h2
               className={cn(
-                "flex h-7 items-center pt-1 pl-2.5 text-xs font-medium text-muted-foreground",
+                "flex h-7 items-end pl-2.5 text-xs font-medium text-muted-foreground",
                 LIST_GROUND,
               )}
             >
@@ -1166,11 +1175,34 @@ function ListItem({
  */
 function GroupList({ children }: { children: ReactNode }) {
   const ground = useSharedTooltipGround(useSharedTooltips());
+  const list = useRef<HTMLDivElement>(null);
+  // A window made shorter keeps the group up in sight.
+  useEffect(() => {
+    const element = list.current;
+    if (!element) {
+      return;
+    }
+    let height = element.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const was = height;
+      height = element.clientHeight;
+      if (height < was) {
+        element
+          .querySelector("[data-up]")
+          ?.scrollIntoView({ block: "nearest" });
+      }
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
   return (
     <div
       {...ground}
       className="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto scroll-fade-y pr-1 pb-2 pl-2"
       data-group-list=""
+      ref={list}
     >
       {children}
     </div>
@@ -1299,7 +1331,17 @@ export function GroupRow({
   // Named as a group, by the title its row shows, so a row whose tab is a
   // page the sidebar also has a button for (Activity) is told apart from
   // that button.
-  const label = `${sides && leadsWithName(name, sides) ? name : (groupTitleOf(layout, held, names) ?? entry.title)} tab group`;
+  const isNamedDraft = sides !== undefined && leadsWithName(name, sides);
+  const title = isNamedDraft
+    ? name
+    : (groupTitleOf(layout, held, names) ?? entry.title);
+  const label = `${title} tab group`;
+  // The tab the row is named for, whose own items lead its menu; none where
+  // the row goes by the group's name.
+  const lead = sides && !isNamedDraft ? leadTabOf(sides, held) : undefined;
+  // The lead chat being renamed in the row, in place of its title.
+  const [renamingChat, setRenamingChat] = useState<ChatId>();
+  const tabCount = sides?.flatMap((side) => side.tabs).length ?? 0;
   // The chord closes the group on screen, so only that row shows it.
   const closeChord = isUp ? WINDOW_SHORTCUTS.closeGroup.accelerator : undefined;
   const close = onClose && {
@@ -1318,7 +1360,7 @@ export function GroupRow({
         chord !== undefined && (
           // Pulled into the row's padding, so its gap to the row's edge
           // matches its gap to the row's top.
-          <ChordHint className="-mr-1 shrink-0">
+          <ChordHint className="-mr-1 shrink-0 short:order-1">
             {groupChordLabel(chord)}
           </ChordHint>
         )
@@ -1363,6 +1405,27 @@ export function GroupRow({
           : { isPinned: menu.isPinned, run: menu.onTogglePin })
       }
       sides={sides}
+      titleField={
+        renamingChat && (
+          // Clicks, presses and keys in the field are the field's, not the row's.
+          <span
+            className="-my-1.5 flex min-w-0 flex-1"
+            onAuxClick={stopHere}
+            onClick={stopHere}
+            onKeyDown={stopHere}
+            onMouseDown={stopHere}
+            onPointerDown={stopHere}
+          >
+            <ChatTabRenameField
+              chatId={renamingChat}
+              className="text-[13px] font-medium"
+              onDone={() => {
+                setRenamingChat(undefined);
+              }}
+            />
+          </span>
+        )
+      }
       well={well}
     />
   ) : (
@@ -1376,7 +1439,8 @@ export function GroupRow({
   const shown = (
     <div
       className={cn(
-        "group/row relative flex shrink-0 flex-col rounded-lg px-2.5 py-1.5",
+        "group/row relative flex shrink-0 flex-col rounded-lg px-2.5 py-1.5 short:py-1",
+        ROW_HEIGHT_GLIDE,
         // The keys stand in for the controls at the first line's end.
         chord !== undefined && "[&_[data-row-end]]:hidden",
         isDropInto
@@ -1456,9 +1520,25 @@ export function GroupRow({
       wrap={(trigger) => (
         <GroupRowMenu
           closeChord={closeChord}
+          lead={
+            lead &&
+            ((keepFocus) => (
+              <GroupLeadItems
+                isOnScreen={isUp}
+                keepFocus={keepFocus}
+                onRenameChat={() => {
+                  setRenamingChat(chatOfTab(lead));
+                }}
+                tab={lead}
+                title={title}
+              />
+            ))
+          }
           menu={menu}
           naming={
-            sides
+            // A group of one tab goes by that tab, which the lead's own
+            // items rename, until it has a name of its own.
+            sides && (tabCount > 1 || name !== undefined)
               ? { hasName: name !== undefined, start: naming.start }
               : undefined
           }
@@ -1525,18 +1605,30 @@ function GroupRowPicture({
 }
 
 /**
- * The sidebar's top row, which drags the window, centered on a Mac on the tab
- * strips beside it, and elsewhere on the ground above their card: room for
- * the window's corner, then search, which takes the room the connection's
- * pill leaves it while one shows.
+ * The sidebar's top: on a Mac a row that drags the window, centered on the
+ * tab strips beside it, with room for the traffic lights, then search, which
+ * takes the room the connection's pill leaves it while one shows. Elsewhere
+ * the window's own menu bar has the band above the card, so search is the
+ * first row under it.
  */
 function SidebarTop() {
+  return isMacOS() ? (
+    <MacSidebarTop />
+  ) : (
+    <>
+      <div className="h-8 shrink-0 [-webkit-app-region:drag]" />
+      <div className="flex shrink-0 items-center gap-1.5 pr-1 pb-1 pl-2">
+        <SidebarSearch />
+        <NetworkStatusIndicator isSlim />
+      </div>
+    </>
+  );
+}
+
+function MacSidebarTop() {
   return (
     <div
-      className={cn(
-        "relative flex shrink-0 items-center gap-1.5 pr-1 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]",
-        isMacOS() ? "h-12 pt-2" : "h-8",
-      )}
+      className="relative flex h-12 shrink-0 items-center gap-1.5 pt-2 pr-1 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]"
       style={{ paddingLeft: useSidebarTopInset() }}
     >
       <SidebarSearch />

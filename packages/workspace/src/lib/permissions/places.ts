@@ -90,6 +90,11 @@ const SIGN_IN_PLACES = [
   ".cargo/credentials.toml",
   ".gem/credentials",
   ".terraform.d/credentials.tfrc.json",
+  // Tools that renew a sign-in by spending the one on disk: a command that
+  // could read it here and save nothing back would sign the person out.
+  ".config/neonctl",
+  ".railway",
+  ".render",
   ".cache/huggingface/token",
   ".cache/huggingface/stored_tokens",
 ];

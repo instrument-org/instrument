@@ -1106,6 +1106,53 @@ describe("finishPendingMove", () => {
       },
     );
 
+    // A copy that ends the whole process (a native crash) throws nothing the
+    // launch can catch: what it leaves is the registry as it was mid-copy.
+    it("gives the move up after two launches ended partway through the copy", () => {
+      requestWorkspaceMove({ target: picked, userDataDir, workspace });
+      let midCopy: string | undefined;
+      const dieInTheCopy = () => {
+        crossVolumes();
+        failWhen("copy", (from) => {
+          if (from !== original()) {
+            return false;
+          }
+          midCopy = fs.readFileSync(registryFile(), "utf8");
+          return true;
+        });
+      };
+      for (const n of [1, 2]) {
+        dieInTheCopy();
+        launch(n);
+        vi.restoreAllMocks();
+        fs.writeFileSync(registryFile(), midCopy ?? "");
+        midCopy = undefined;
+      }
+      crossVolumes();
+
+      const { done, opened } = launch(3);
+
+      expect(opened).toBe(workspace.path);
+      expect(done.join("\n")).toContain("gave up the move");
+      expect(
+        readRegistry(userDataDir).workspaces[0]?.pendingMove,
+      ).toBeUndefined();
+      expect(fs.existsSync(workspaceLayout(picked).dataDir)).toBe(false);
+    });
+
+    it("takes the move up again after a copy error the launch lived through", () => {
+      requestWorkspaceMove({ target: picked, userDataDir, workspace });
+      for (const n of [1, 2, 3]) {
+        crossVolumes();
+        failWhen("copy", (from) => from === original());
+        launch(n);
+        vi.restoreAllMocks();
+      }
+      crossVolumes();
+
+      expect(launch(4).opened).toBe(picked);
+    });
+
     it("keeps the move pending while the original's aside cannot be deleted, and never reads it", () => {
       requestWorkspaceMove({ target: picked, userDataDir, workspace });
       crossVolumes();
@@ -1225,14 +1272,17 @@ function listing(dir: string): string[] {
     .toSorted();
 }
 
-/** `copy` is the copy across volumes: ditto on macOS, `fs.cpSync` elsewhere. */
+/**
+ * `copy` is the copy across volumes: ditto on macOS, and elsewhere a file at a
+ * time (`copyTreeSync`), so a fault there is one on any file inside it.
+ */
 type FaultyMethod = "copy" | "renameSync" | "rmSync";
 
 /** How an injected fault fails: as a move across volumes, part of the way, or outright. */
 type Failure = "EXDEV" | "part-way" | "refused";
 
 const real = {
-  cpSync: fs.cpSync,
+  copyFileSync: fs.copyFileSync,
   execFileSync: childProcess.execFileSync,
   renameSync: fs.renameSync,
   rmSync: fs.rmSync,
@@ -1252,7 +1302,7 @@ function failWhen(
   when: (from: string, to: string) => boolean,
   failure: Failure = "refused",
 ) {
-  if (!vi.isMockFunction(method === "copy" ? fs.cpSync : fs[method])) {
+  if (!vi.isMockFunction(method === "copy" ? fs.copyFileSync : fs[method])) {
     faults = faults.filter((fault) => fault.method !== method);
     spyOn(method);
   }
@@ -1286,23 +1336,20 @@ function spyOn(method: FaultyMethod) {
           throw injected(failure);
         },
       );
-      vi.spyOn(fs, "cpSync").mockImplementation((from, to, options) => {
-        const failure = fault(String(from), String(to));
-        if (failure === undefined) {
-          real.cpSync(from, to, options);
-          return;
+      let copied = 0;
+      vi.spyOn(fs, "copyFileSync").mockImplementation((from, to, mode) => {
+        let failure: Failure | undefined;
+        for (
+          let [a, b] = [String(from), String(to)];
+          failure === undefined && a !== path.dirname(a);
+          [a, b] = [path.dirname(a), path.dirname(b)]
+        ) {
+          failure = fault(a, b);
         }
-        let copied = 0;
-        real.cpSync(from, to, {
-          ...options,
-          filter: () => {
-            copied++;
-            if (copied > 4) {
-              throw injected(failure);
-            }
-            return true;
-          },
-        });
+        if (failure !== undefined && ++copied > 4) {
+          throw injected(failure);
+        }
+        real.copyFileSync(from, to, mode);
       });
       break;
     }

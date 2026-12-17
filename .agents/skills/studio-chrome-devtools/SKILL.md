@@ -357,6 +357,24 @@ Dictation needs a microphone, and a real one raises the system's permission prom
 
 Offline is two states. A scenario's `network` (`INSTRUMENT_NETWORK_STATUS`) moves only main's status; to take the page offline too, send `Network.emulateNetworkConditions` with `offline: true` from a `run` script, which fires the page's `offline` event and pauses remote queries while main's own requests still go through. A dead API is `INSTRUMENT_PLATFORM_API=http://localhost:<unused port>` on `boot`, which wins over the API server set in Settings (a plain boot otherwise talks to whatever the developer picked there).
 
+## Ordering bugs: a slow window and real input
+
+An idle Mac runs the window's renderer fast enough that events from main and the pages land in one order; a person with fifty tabs gets the other. `run --slow <rate>` slows the app window's renderer that many times (`Emulation.setCPUThrottlingRate`) for the run, through reloads, and sets it back when the run ends; main and the pages' guests keep their speed, which is what puts the window behind them. `tabs:drive --slow <rate>` does the same for the tab sequences (apps/studio `CLAUDE.md`, Tests) and stretches its waits for the window by the rate, so a finding is a window that drew the wrong thing, not one still drawing; it plays about a third as many sequences a minute, so give it longer, and replay a finding unslowed. A script of your own waits on what it expects (`until`, `see`) rather than a fixed pause, for the same reason. Rates of 6 to 20 are the useful range.
+
+```bash
+scripts/studio-drive run $F --slow 20 sequence.js
+pnpm --filter @instrument-org/studio tabs:drive --slow 10 --seed 3
+```
+
+What CDP input cannot show is focus. A click or key sent over CDP reaches the page without moving the browser process's focus the way a real press does, so a race between a press, the window's focus and a `<webview>`'s blur coming back through main never happens in a driven instance, slowed or not. Those need real input on the macOS test VM:
+
+1. `test-studio-on-mac`: `reset-vm`, then `install-release` (or `install-preview`).
+2. Launch past setup on a disposable workspace: `open -n -g -a /Applications/Instrument.app --env INSTRUMENT_TEST_COPY=1 --env SKIP_ONBOARDING=true --env INSTRUMENT_WORKSPACE=<empty dir> --args --remote-debugging-port=48183` over SSH, then `tunnel`.
+3. Hold the slowdown for as long as the presses take: `scripts/studio-drive run --port <local port> --slow 20 -e 'await new Promise((r) => setTimeout(r, 600_000))'` in the background, and use other commands over the same port to set up and read (`keyboard()`, `state`).
+4. Press with `drive-host-desktop`: `click` / `right_click` with `delivery_mode=foreground` at the window's screen coordinates, keys with `press_key scope=desktop`.
+
+A bug like this showed in two of three tries that way and never over CDP. Hover-only controls (a row's ✕) do not appear for the desktop driver's pointer moves; show them for the run by injecting a style over CDP (`js` that appends a `<style>` making them visible).
+
 ## Traps
 
 The words handle these, so they matter for a module or a single command:

@@ -38,12 +38,12 @@ function undoOfToast(message: string) {
   action?.onClick();
 }
 
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const mutation =
     (mutationFn: (input: object) => Promise<unknown>) =>
     (options: object = {}) => ({ ...options, mutationFn });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       apps: {
         connectBannerAt: {
           queryOptions: (options: { input: unknown }) => ({
@@ -88,7 +88,7 @@ vi.mock("@/client/rpc/client", () => {
           },
         },
       },
-    },
+    }),
   };
 });
 

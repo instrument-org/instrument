@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { isWorking, leftRunning } from "../../chat/activity";
+import { workingElsewhere } from "../../chat/tasks-elsewhere";
 import { type ChatTask, listChildTasks } from "../../chat/children";
 import { TaskStatusKindSchema, taskStatus } from "../../chat/task-status";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
@@ -133,7 +134,9 @@ export const taskList = defineCapability({
 function listRowsOf(tasks: ChatTask[]): Promise<TaskListRow[]> {
   return Promise.all(
     tasks.map(async (task) => {
-      const isRunning = isWorking(task.chatId, task.id);
+      const isRunning =
+        isWorking(task.chatId, task.id) ||
+        (await workingElsewhere(task.chatId, task.id));
       const status = await taskStatus({
         isRunning,
         sessionId: task.id,

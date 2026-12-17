@@ -69,7 +69,7 @@ for (const sha of writers) {
     if (
       contract !== undefined &&
       line.trim() !== "" &&
-      !/^(Rejected|Commits-to|Not-tested|Tested|Related|Related-report|Report|Review|Follow-up|Slack|Fixes-CI|Upstream|Co-Authored-By|Signed-off-by): /i.test(
+      !/^(Rejected|Commits-to|Not-tested|Tested|Related|Related-report|Report|Review|Follow-up|Slack|Copy-change|Fixes-CI|Upstream|Co-Authored-By|Signed-off-by): /i.test(
         line,
       )
     ) {

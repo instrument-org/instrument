@@ -134,7 +134,7 @@ export function closeGroupTab(
  * A whole tab group closed, on the window's closed list beside its own
  * tabs: at the group's address, holding every tab it had, which of them
  * were up (`ups`, by their places among them), its project, pin and name,
- * whether a link gave the name, and its place in the sidebar, so a reopen brings the group back as it was.
+ * whether a link gave the name or the draft it stood for, and its place in the sidebar, so a reopen brings the group back as it was.
  */
 export function closeTabGroup(
   model: TabsModel,
@@ -142,6 +142,7 @@ export function closeTabGroup(
     id,
     name,
     namedByLink,
+    namedForDraft,
     pathname,
     pinned,
     project,
@@ -152,6 +153,7 @@ export function closeTabGroup(
     id: TabId;
     name?: string;
     namedByLink?: true;
+    namedForDraft?: string;
     pathname: string;
     pinned?: boolean;
     project?: string;
@@ -169,6 +171,7 @@ export function closeTabGroup(
         id,
         ...(name === undefined ? {} : { name }),
         ...(namedByLink === undefined ? {} : { namedByLink }),
+        ...(namedForDraft === undefined ? {} : { namedForDraft }),
         pathname,
         pinned,
         project,

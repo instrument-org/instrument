@@ -3,6 +3,7 @@ import { ArrowElbowDownLeftIcon } from "@phosphor-icons/react/ArrowElbowDownLeft
 import { ArrowsHorizontalIcon } from "@phosphor-icons/react/ArrowsHorizontal";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
+import { cluster } from "radashi";
 import { createContext, use, useDeferredValue, useState } from "react";
 
 import { useSyntaxHighlighting } from "../hooks/use-syntax-highlighting";
@@ -159,20 +160,29 @@ export const CodeWithCopy = ({
   </div>
 );
 
+const LINES_PER_BLOCK = 64;
+
 export const CodeBlock = ({
   code,
+  isArriving = false,
   language,
 }: {
   code: string;
+  /** The code is still streaming in, growing at its end. */
+  isArriving?: boolean;
   language?: string;
 }) => {
   const deferredCode = useDeferredValue(code);
-  const { highlightedHtml } = useSyntaxHighlighting({
+  // Deferred with the code, so the render that colors every line again is the
+  // one that has the finished code.
+  const deferredIsArriving = useDeferredValue(isArriving);
+  const { highlightedLines } = useSyntaxHighlighting({
     code: deferredCode,
+    isArriving: deferredIsArriving,
     language,
   });
 
-  if (!highlightedHtml) {
+  if (!highlightedLines) {
     return (
       <pre>
         <code>{code}</code>
@@ -180,8 +190,27 @@ export const CodeBlock = ({
     );
   }
 
+  // The lines in blocks of their own, so an update replaces the markup of
+  // the blocks it changed, which as code streams in is the last, and only
+  // that block is laid out again. Every block but the last ends in the
+  // newline after its last line: a blank last line needs it to be drawn.
+  const blocks = cluster(highlightedLines.lines, LINES_PER_BLOCK);
   return (
-    <div dangerouslySetInnerHTML={{ __html: highlightedHtml.join("\n") }} />
+    <div>
+      <pre className="code-highlight" data-language={highlightedLines.language}>
+        <code>
+          {blocks.map((lines, index) => (
+            <span
+              className="block"
+              dangerouslySetInnerHTML={{
+                __html: `${lines.join("\n")}${index < blocks.length - 1 ? "\n" : ""}`,
+              }}
+              key={index}
+            />
+          ))}
+        </code>
+      </pre>
+    </div>
   );
 };
 
@@ -311,7 +340,7 @@ export const MarkdownCodeBlock = ({
           label && "[&_pre]:pt-8",
         )}
       >
-        <CodeBlock code={code} language={language} />
+        <CodeBlock code={code} isArriving={isArriving} language={language} />
       </div>
 
       {isCollapsible && (

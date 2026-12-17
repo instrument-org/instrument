@@ -12,6 +12,7 @@ import {
   catalogEntryExtension,
   catalogEntryForApp,
   getAppCatalog,
+  isOfferedOn,
   isWebsiteEntry,
 } from "./catalog";
 import {
@@ -69,7 +70,9 @@ export async function buildAppsContextText(): Promise<string> {
   const known = catalog
     .filter(
       (entry) =>
-        !isWebsiteEntry(entry) && catalogEntryExtension(entry) === undefined,
+        !isWebsiteEntry(entry) &&
+        catalogEntryExtension(entry) === undefined &&
+        isOfferedOn(entry),
     )
     .map((entry) => entry.slug)
     .join(", ");

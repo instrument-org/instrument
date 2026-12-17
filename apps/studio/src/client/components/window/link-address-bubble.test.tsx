@@ -43,8 +43,8 @@ vi.mock("@/client/lib/browser-pool", () => ({
   pagePointInWindow: (_targetId: string, point: { x: number; y: number }) =>
     point,
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     browser: {
       events: {
         linkPointer: {
@@ -53,7 +53,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 /** A stand-in guest whose page the test says the pointer is on a link of. */

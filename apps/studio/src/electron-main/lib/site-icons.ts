@@ -254,6 +254,26 @@ export async function siteMarkFor(
   }
 }
 
+/**
+ * The service's icon for a host in a theme, or none: never a page's or a
+ * stand-in. Undefined as well when the service could not be reached. For a
+ * caller that wants a larger copy of a site's icon than its page named.
+ */
+export async function siteServedIconFor(
+  host: string,
+  theme: Theme,
+  deps: Deps,
+): Promise<SiteIcon | undefined> {
+  if (!isSiteIconHost(host)) {
+    return undefined;
+  }
+  try {
+    return await servedIcon(host, theme, deps);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The service's icon or mark for a host, kept or fresh. */
 async function servedIcon(
   host: string,

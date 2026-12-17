@@ -15,12 +15,12 @@ const { feed, older } = vi.hoisted(() => ({
   older: vi.fn<(input: { before: string }) => Promise<unknown>>(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       message: { live: { feed: { call: feed } }, older: { call: older } },
     },
-  },
+  }),
 }));
 
 const { transcriptFeedOptions, useTranscriptFeed } =

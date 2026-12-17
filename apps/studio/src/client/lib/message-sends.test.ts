@@ -5,14 +5,14 @@ import { createMessageOptions, holdSendsUntilOpened } from "./message-sends";
 
 const { call } = vi.hoisted(() => ({ call: vi.fn() }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       message: {
         create: { call, mutationOptions: () => ({}) },
       },
     },
-  },
+  }),
 }));
 
 const id = ChatIdSchema.parse("2026-10-01-message-sends");

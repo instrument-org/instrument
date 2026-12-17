@@ -1459,7 +1459,10 @@ export function PermissionAnswerNote({
                 ? `You allowed ${shown} in this chat.`
                 : data.answer === "always"
                   ? `You allowed ${shown} for every chat.`
-                  : `You didn’t allow ${shown} in this chat.`}
+                  : data.macosPrivate
+                    ? // oxlint-disable-next-line studio/no-os-words -- only a macOS-private folder's answer
+                      `Your Mac keeps ${shown} private.`
+                    : `You didn’t allow ${shown} in this chat.`}
       </span>
       {data.answer === "always" ? (
         // Where an answer for every chat is taken back.

@@ -1,3 +1,4 @@
+import { Button } from "@/client/components/ui/button";
 import { AppUpdateControls } from "@/client/components/window/app-update";
 import { waitingLine } from "@/client/components/window/apps-home";
 import { ConnectControls } from "@/client/components/window/connect-controls";
@@ -5,9 +6,12 @@ import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
 import { type SignInDestinationOrLink } from "@/client/components/window/use-sign-in-landing";
 import { formatRelativeTime } from "@/client/lib/relative-time";
 import { cn, osConventions } from "@/client/lib/utils";
-import { type RPCOutput } from "@/client/rpc/client";
+import { toast } from "@/client/lib/toast";
+import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { PlugIcon } from "@phosphor-icons/react/Plug";
+import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
+import { useMutation } from "@tanstack/react-query";
 import { type ComponentType, type ReactNode } from "react";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
@@ -64,6 +68,47 @@ export function AppWaysIn({
         isSignedOut={isSignedOut}
         name={name}
         waitingIn={waitingIn}
+      />
+    </div>
+  );
+}
+
+/** A service's command line on this computer, which chats use with the sign-in it has. */
+export function CommandLineRow({
+  app: { command, connection, slug },
+}: {
+  app: Extract<App, { type: "cli" }>;
+}) {
+  const disconnect = useMutation(
+    rpcClient.apps.disconnect.mutationOptions({
+      onError: (error) => {
+        toast.error(`Couldn’t disconnect ${command}`, { cause: error });
+      },
+    }),
+  );
+  return (
+    <div className="py-2">
+      <WayRow
+        end={
+          <Button
+            className="text-foreground"
+            disabled={disconnect.isPending}
+            onClick={() => {
+              disconnect.mutate({ slug });
+            }}
+            size="sm"
+            variant="outline"
+          >
+            Disconnect
+          </Button>
+        }
+        icon={TerminalWindowIcon}
+        line={`${command} · ${
+          connection?.account === undefined
+            ? "Connected"
+            : `Signed in as ${connection.account}`
+        } on ${osConventions().thisComputer}`}
+        title="Command line"
       />
     </div>
   );

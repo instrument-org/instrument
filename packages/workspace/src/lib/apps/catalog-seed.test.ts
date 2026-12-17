@@ -3,8 +3,9 @@ import {
   directoryByUse,
 } from "@instrument-org/shared/app-directory";
 import { group } from "radashi";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
+import { stubPlatform } from "../../test/helpers/stub-platform";
 import {
   catalogEntryIconApp,
   getAppCatalog,
@@ -16,6 +17,11 @@ import {
   directoryKeyWay,
 } from "./set-up";
 import { catalogSignInKind, catalogWayIn } from "./way-in";
+
+// The directory as listed, which is how a Mac reaches it: off the Mac an
+// entry reached only through a Mac app is its web app alone, and Apple's
+// apps would each count as a site on apple.com.
+afterAll(stubPlatform("darwin"));
 
 describe("the Apps page's categories", () => {
   // The page shows each category's first nine. A new row that passes a

@@ -106,10 +106,12 @@ const config: Configuration = {
   // (pnpm 10 was unpacked as a side effect of its top-level reflink `.node`).
   // Unpack it explicitly; afterPack verifies the entry survived.
   //
-  // agent-browser's binary, in its platform package, is spawned as well.
+  // agent-browser's binary, in its platform package, is spawned as well, and
+  // koffi's addon, in its platform package, is loaded from beside its loader.
   asarUnpack: [
     "resources/**",
     "**/node_modules/@agent-browser/cli-*/**",
+    "**/node_modules/@koromix/koffi-*/**",
     "**/node_modules/dugite/git/**",
     "**/node_modules/pnpm/**",
   ],
@@ -239,6 +241,18 @@ const config: Configuration = {
     // one, and the others are not executables Windows can check the
     // signature of, which every one in a Windows update must have.
     "!**/node_modules/velopack/lib/native/velopack_nodeffi_{linux,osx,win_arm64,win_x86}*",
+    // Only Windows loads Velopack's addon or koffi, which reads which app is in
+    // front (windows/windows-foreground.ts), so both stay out of the others.
+    // These sit here and not under `mac.files` or `linux.files`: electron-builder
+    // starts a platform's own list of nothing but exclusions from every file in
+    // apps/studio, which packs src/ and the source maps.
+    ...(process.platform === "win32"
+      ? []
+      : [
+          "!**/node_modules/velopack/lib/native/**",
+          "!**/node_modules/koffi/**",
+          "!**/node_modules/@koromix/**",
+        ]),
     // date-fns resolves its default locale by requiring `locale/en-US`, so
     // that one locale and the builders it shares under `locale/_lib` load
     // whether or not anything asks for a locale by name. Nothing here asks:

@@ -90,6 +90,12 @@ Where your Instrument folder is, how this computer’s chats sync with it, and c
 - **LibreOffice** (`libreoffice`): The LibreOffice downloaded for Word, PowerPoint and Excel files, and removing it.
 - **Chats that can’t be opened** (`broken-folders`): Chats in your Instrument folder that can’t be opened.
 
+### Computers (`computers`)
+
+The computers using your Instrument folder, and whether each is awake.
+
+The sidebar lists this page only when the Other Computers flag is on in developer mode and a second computer uses the Instrument folder, though a link opens it either way.
+
 ### About (`about`)
 
 Which version of Instrument you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source, and third-party licenses.
@@ -101,6 +107,12 @@ Which version of Instrument you have, updates, what it sends when something goes
 - **Ask for feedback** (`offer-feedback`): Instrument asks how a chat went, and offers to report a problem. You can change it.
 - **Help count active users** (`count-active-users`): A daily count of the copies of Instrument in use, without anything that identifies you.
 
+### Labs (`labs`)
+
+Experimental features anyone can turn on before they’re released.
+
+The sidebar lists this page only when a feature is in Labs, though a link opens it either way.
+
 ## Screens
 
 Link one as `[Label](instrument://screen/<name>)`. A row listed under one is linked as a setting is, `[Label](instrument://settings/<name>)`.
@@ -108,7 +120,7 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 - **History** (`activity`): What you did in Instrument, with the AI your chats used, to search and clear.
 - **Apps** (`apps`): The services Instrument can work in for you, and connecting one.
 - **Bookmarks** (`bookmarks`): Every bookmark, in the bookmarks bar's order with its folders, to search, edit, sort and tidy.
-- **Browser** (`browser`): The web's start page, with the sites you kept and lately saw.
+- **Browser** (`browser`): The web's start page, with your apps and the sites you kept and lately saw.
 - **Chats** (`chats`): Every chat there is, open or not, in the side panel, to search and open.
 - **Extensions** (`extensions`): The Chrome extensions in your browser, and adding more from the Chrome Web Store.
 - **Files** (`files`): The folders and files on this computer, starting at home.
@@ -121,16 +133,18 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 
 ## Menu bar
 
-On a Mac these are the menu bar’s menus, the first named for Instrument; on Windows and Linux the same menus open from the Menu button in the window’s bar, with Settings and Quit at the end of File and updates and About at the end of Help.
+On a Mac these are the menu bar’s menus, the first named for Instrument; on Windows and Linux the same menus are across the top of the window, opened by a click, F10 or Alt (Alt+F for File), with Settings and Quit at the end of File and updates and About at the end of Help.
 
 - **Instrument**: Check for Updates…, Settings…, Quit Instrument
-- **File**: New Tab Group, Command Menu, Choose Model, Dictate, Open Location…, Find, Find Next, Find Previous, Search Chats, Save Page As…, Share…, Print…, Info, New Window, New Tab, Close Tab, Close Tab Group, Reopen Closed Tab, Reopen Closed Window, Close Window
-- **View**: Toggle Sidebar, Toggle Side Panel, Show Bookmarks Bar, Reload Page, View Page Source, Next Tab Group, Previous Tab Group, Actual Size, Zoom In, Zoom Out
-- **History**: Back, Forward, Show History, Clear Browsing Data…
+- **File**: New Tab Group, New Tab, New Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…
+- **Edit**: Find, Speech
+- **View**: Show Sidebar, Show Side Panel, Hide Bookmarks Bar, Command Menu, Next Tab Group, Previous Tab Group, Reload Page, View Page Source, Actual Size, Zoom In, Zoom Out
+- **Chat**: Choose Model, Dictate, Stop Chat, Stop All Chats, Rename Chat…, Add to Project…, Copy, Delete Chat
+- **History**: Back, Forward, Show History, Recently Closed, Clear Browsing Data…
 - **Bookmarks**: Bookmark Manager, Bookmark This Tab…, Bookmark All Tabs…
-- **Tab**: Show Next Tab, Show Previous Tab, New Tab in Split, Close Split, Focus Left Side, Focus Right Side, Move Tab to New Window
+- **Tab**: Show Next Tab, Show Previous Tab, Duplicate Tab, Move Tab to Tab Group…, Move Tab to New Window, Close Other Tabs, New Tab in Split, Close Split, Move Tab to Other Side, Focus Left Side, Focus Right Side, Pin Tab Group, Duplicate Tab Group, Close Other Tab Groups
 - **Window**: Merge All Windows
-- **Help**: Send Feedback…, Support, Keyboard Shortcuts
+- **Help**: Instrument Help, Keyboard Shortcuts, Send Feedback…, Support
 
 ## Keyboard shortcuts
 

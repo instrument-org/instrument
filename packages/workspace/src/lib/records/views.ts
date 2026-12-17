@@ -1,3 +1,5 @@
+import { modelDisplayName } from "@instrument-org/ai-gateway";
+
 import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -297,13 +299,15 @@ export function chatSitesView(read: ChatRead): string[] {
 
 /**
  * What the session's context meter shows: the input tokens the last reply
- * that reported any was built from, and the model asked for that reply, whose
- * tokenizer counted them. Zero, and no model, where no reply has reported one.
+ * that reported any was built from, the model asked for that reply, whose
+ * tokenizer counted them, and the name of the model that served it (the
+ * one a router such as Auto picked). Zero, and no model, where no reply has
+ * reported one.
  */
 export function contextTokensView(
   read: ChatRead,
   sessionId: StoreId.Session,
-): { inputTokens: number; modelId?: string } {
+): { inputTokens: number; modelId?: string; modelName?: string } {
   const reported = recordedMessagesOf(read, sessionId, {}).findLast(
     (message) =>
       message.role === "assistant" &&
@@ -314,8 +318,27 @@ export function contextTokensView(
     ? {
         inputTokens: reported.metadata.usage?.inputTokens ?? 0,
         modelId: reported.metadata.modelId,
+        ...(modelNameOf(reported.metadata) !== undefined && {
+          modelName: modelNameOf(reported.metadata),
+        }),
       }
     : { inputTokens: 0 };
+}
+
+/**
+ * The name of the model that served a reply: its catalog record's, or one
+ * derived from the id a router reported (most replies carry only the id),
+ * or the model asked for.
+ */
+function modelNameOf(metadata: SessionMessage.AssistantWithParts["metadata"]) {
+  const served = metadata.aiGatewayModelServed;
+  if (served !== undefined || metadata.modelIdServed !== undefined) {
+    return modelDisplayName(
+      served?.canonicalId ?? metadata.modelIdServed ?? "",
+      served?.name,
+    );
+  }
+  return metadata.aiGatewayModel?.name;
 }
 
 /** The session's messages with the content they hold, and no developer's note. */

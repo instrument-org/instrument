@@ -14,6 +14,8 @@ import {
   getAppCatalog,
   isWebsiteEntry,
   resetServedAppCatalog,
+  isOfferedOn,
+  searchAppCatalog,
   applyServedAppCatalog,
   searchAppCatalogByMeaning,
 } from "./catalog";
@@ -80,14 +82,16 @@ describe("searchAppCatalogByMeaning", () => {
     const about = asked.bodies.flatMap((body) => Object.keys(body.questions));
     expect(about.toSorted()).toEqual(
       getAppCatalog()
-        .filter((entry) => entry.tier !== "hidden")
+        .filter((entry) => entry.tier !== "hidden" && isOfferedOn(entry))
         .map((entry) => entry.slug)
         .toSorted(),
     );
   });
 
   it("offers what the parts that answered found when one part fails", async () => {
-    const browsed = getAppCatalog().filter((entry) => entry.tier !== "hidden");
+    const browsed = getAppCatalog().filter(
+      (entry) => entry.tier !== "hidden" && isOfferedOn(entry),
+    );
     const first = browsed[0]?.slug ?? "";
     asked.refuseWith = first;
     const found = await searchAppCatalogByMeaning("watch movies tonight", {
@@ -559,6 +563,24 @@ describe("applyServedAppCatalog", () => {
     ).toBe("same");
   });
 
+  // The API serves an account's copy under the directory's own hash, so a
+  // release build, whose revision is later than the served one, still takes
+  // the sign-in client laid over the entries it shipped.
+  it("uses an account's copy of the built-in entries, whatever its revision", () => {
+    expect(
+      applyServedAppCatalog({
+        entries: seed.entries.map((entry) =>
+          entry.slug === "slack" ? { ...entry, tagline: "Served." } : entry,
+        ),
+        entriesHash: seed.entriesHash,
+        revision: "2026-01-01T00:00:00.000Z",
+      }),
+    ).toBe("used");
+    expect(
+      getAppCatalog().find((entry) => entry.slug === "slack")?.tagline,
+    ).toBe("Served.");
+  });
+
   // The served seed reaches every build installed, older ones included, so a
   // field added to an entry must leave it readable by a build that predates it.
   it("reads an entry with a field this build does not know, leaving the field out", () => {
@@ -790,5 +812,93 @@ describe("the Mac app an entry is drawn as", () => {
     ["figma", undefined],
   ])("draws %s as %s", (slug, bundleId) => {
     expect(catalogEntryIconApp(entry(slug))).toBe(bundleId);
+  });
+});
+
+describe("what the directory offers on each platform", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const entry = (slug: string) => {
+    const found = getAppCatalog().find((each) => each.slug === slug);
+    if (!found) {
+      throw new Error(`no entry ${slug}`);
+    }
+    return found;
+  };
+  const on = (platform: NodeJS.Platform) => {
+    vi.stubGlobal("process", { ...process, platform });
+  };
+
+  it.each([
+    // Apple's own app, on iCloud's page off the Mac.
+    ["apple-notes", true],
+    // Apple's own app with no web app.
+    ["apple-messages", false],
+    // A program inside a Mac app, with the service's web app.
+    ["day-one", true],
+    // A program inside a Mac app, and nothing else.
+    ["bear", false],
+    // A Mac app's scripts.
+    ["things", false],
+    // A server its app serves, found by the bundle id macOS knows the app by.
+    ["logseq", false],
+    // A server its app serves, found by the server answering.
+    ["paper", true],
+    // A hosted server beside the server its Mac app serves.
+    ["figma", true],
+    ["gmail", true],
+  ])("offers %s off the Mac: %s", (slug, offered) => {
+    on("win32");
+    expect(isOfferedOn(entry(slug))).toBe(offered);
+    on("darwin");
+    expect(isOfferedOn(entry(slug))).toBe(true);
+  });
+
+  it("reaches Apple's own app on the Mac and its iCloud page elsewhere", () => {
+    on("darwin");
+    expect(catalogWayIn(entry("apple-notes")).kind).toBe("mac-app");
+    expect(catalogEntryAt("https://www.icloud.com/notes")?.slug).toBe("icloud");
+    on("win32");
+    expect(catalogWayIn(entry("apple-notes"))).toEqual({
+      kind: "web",
+      url: "https://www.icloud.com/notes",
+    });
+    expect(catalogEntryAt("https://www.icloud.com/notes")?.slug).toBe(
+      "apple-notes",
+    );
+  });
+
+  // The directory's text is data, which the no-os-words lint never reads.
+  it("speaks of no Mac as the person's own in an entry offered off it", () => {
+    on("win32");
+    const saysMac = getAppCatalog()
+      .filter((each) => isOfferedOn(each))
+      .filter((each) =>
+        [
+          each.name,
+          each.tagline,
+          each.benefit,
+          each.description,
+          ...(each.examples ?? []),
+          ...each.interfaces.map((surface) => surface.limits),
+        ].some(
+          (text) =>
+            text !== undefined &&
+            /\b(?:[Tt]his|[Yy]our) Mac\b|\bthe Mac['’]s\b|\bmacOS\b/.test(text),
+        ),
+      )
+      .map(({ slug }) => slug);
+    expect(saysMac).toEqual([]);
+  });
+
+  it("leaves an entry with no way off the Mac out of a search there", () => {
+    on("win32");
+    expect(searchAppCatalog("imessage").map(({ slug }) => slug)).not.toContain(
+      "apple-messages",
+    );
+    expect(
+      searchAppCatalog("apple reminders").map(({ slug }) => slug),
+    ).toContain("apple-reminders");
   });
 });

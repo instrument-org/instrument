@@ -1,5 +1,5 @@
 import { SetupNetworkStatusPill } from "@/client/components/network-status/network-status-pill";
-import { Toaster } from "@/client/components/ui/sonner";
+import { Toaster } from "@/client/components/ui/toaster";
 import { useHoldWindow } from "@/client/hooks/use-hold-window";
 import { rpcClient } from "@/client/rpc/client";
 import { TOOLBAR_HEIGHT } from "@/shared/constants";

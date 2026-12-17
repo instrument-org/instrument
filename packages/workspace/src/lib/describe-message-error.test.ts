@@ -38,6 +38,12 @@ const cases: Record<string, MessageError> = {
     kind: "repetition",
     message: "The reply kept repeating itself and was stopped",
   },
+  "a reply that only thought": {
+    kind: "repetition",
+    message:
+      "The reply opened 100 reasoning parts with no words and no reply, and was stopped",
+    reasoningOnly: true,
+  },
   "a turn the user stopped": { kind: "aborted", message: "Aborted" },
   "a reply the provider's content rules blocked": {
     classification: "content-policy",
@@ -83,6 +89,10 @@ describe("describeMessageError", () => {
         "a reply that fell into a loop": {
           "detail": "The model got stuck saying the same thing over and over, so Instrument stopped it. Try again, or switch to another model.",
           "summary": "Model got stuck repeating itself",
+        },
+        "a reply that only thought": {
+          "detail": "The model kept thinking without replying, so Instrument stopped it. Try again, or switch to another model.",
+          "summary": "Model got stuck thinking",
         },
         "a reply the provider's content rules blocked": {
           "detail": "The model's provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it.",

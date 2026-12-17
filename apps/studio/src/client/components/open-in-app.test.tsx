@@ -32,8 +32,8 @@ const {
   openPath: vi.fn(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: {
       browserOpenTarget: {
         queryOptions: ({ enabled, ...rest }: { enabled: boolean }) => ({
@@ -79,7 +79,7 @@ vi.mock("@/client/rpc/client", () => ({
         }),
       },
     },
-  },
+  }),
 }));
 
 beforeEach(() => {

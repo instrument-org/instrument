@@ -5,8 +5,8 @@ import { userEvent } from "vitest/browser";
 
 import { ProjectDialog } from "./project-dialog";
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: { showFolderPicker: { call: vi.fn() } },
     // A folder's path names the places the computer has.
     workspace: {
@@ -33,7 +33,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 // The emoji picker's set and its decision-model results are out of reach here.
 vi.mock("./emoji-set", () => ({ useEmojiSet: () => [] }));

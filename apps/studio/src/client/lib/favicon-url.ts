@@ -37,6 +37,15 @@ export function siteMarkUrl(url: string, theme: SiteIconTheme): string {
 }
 
 /**
+ * The address of a site's icon as the icon service has it, never a page's:
+ * often a larger copy than the one a page names. One it has none for
+ * answers 404.
+ */
+export function siteServedIconUrl(url: string, theme: SiteIconTheme): string {
+  return `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}&variant=served`;
+}
+
+/**
  * The address to draw the icon a page named for itself from, as main fetches
  * it for the page it is on: the web is not the renderer's to load images
  * from. A browser tab draws this ahead of its site's icon, as Chromium does.

@@ -49,7 +49,8 @@ function withoutTime({ at: _at, ...action }: LoggedAction): ActionInput {
 /**
  * A window's report of what the person did as the log takes it: one of the
  * kinds only a window sees (`WINDOW_ACTION_KINDS`), whole by the log's own
- * schema; anything else is nothing.
+ * schema, and of the changes only one to the bookmarks; anything else is
+ * nothing.
  */
 export function windowActionOf(payload: unknown): ActionInput | undefined {
   if (
@@ -66,7 +67,19 @@ export function windowActionOf(payload: unknown): ActionInput | undefined {
     ...payload,
     at: new Date(0).toISOString(),
   });
-  return parsed.success ? withoutTime(parsed.data) : undefined;
+  if (!parsed.success) {
+    return undefined;
+  }
+  // Of the app's own things, a window changes only the bookmarks for the
+  // person; every other change is recorded where main makes it.
+  if (
+    parsed.data.kind === "change" &&
+    parsed.data.thing !== "bookmark" &&
+    parsed.data.thing !== "bookmarks"
+  ) {
+    return undefined;
+  }
+  return withoutTime(parsed.data);
 }
 
 /**

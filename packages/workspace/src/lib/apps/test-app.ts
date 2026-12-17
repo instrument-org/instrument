@@ -36,7 +36,14 @@ import { webInsteadUrl } from "./site";
 import { webInsteadCommand } from "./web-instead";
 import { performAppRequest, redactKeys } from "./request";
 import { scanAppRecord } from "./secret-scan";
+import { commandCannotConnect } from "../../model-text/commands/command-sign-in-model-text";
 import { wayOfApp } from "./app-way";
+import {
+  canGiveSignIn,
+  type CommandSignIn,
+  commandSignInFor,
+  commandStanding,
+} from "./command-sign-ins";
 import { stepStates, stepsTakenAmong } from "./step-checks";
 import { stepProbesHere } from "./step-probes";
 import {
@@ -63,6 +70,7 @@ interface AppTestCheck {
 
 type AppTestCheckName =
   | "canary"
+  | "command"
   | "credential"
   | "guide"
   | "macos"
@@ -145,6 +153,10 @@ export async function runAppTest({
     return finishWeb(
       await testWebApp({ app: { ...app, manifest: app.manifest }, checks }),
     );
+  }
+  const signIn = commandSignInFor(app.manifest);
+  if (signIn !== undefined) {
+    return finishSignIn(signIn);
   }
   const waiting = await stepWaitedOn(app);
   if (waiting !== undefined || app.manifest.type === "cli") {
@@ -250,7 +262,7 @@ export async function runAppTest({
     // OAuth tokens live in the OAuth store, not the credential store. The
     // connect check cannot stand in for this: a server that answers a
     // stranger's tools/list passes it with no sign-in behind it.
-    const signIn = await apps.oauth?.store.getTokens(slug);
+    const tokens = await apps.oauth?.store.getTokens(slug);
     const origin = credentialOrigin(app.manifest);
     if (apps.oauth === undefined) {
       checks.push({
@@ -258,7 +270,7 @@ export async function runAppTest({
         name: "credential",
         status: "skip",
       });
-    } else if (signIn === undefined) {
+    } else if (tokens === undefined) {
       missing = "sign-in";
       checks.push({
         name: "credential",
@@ -266,14 +278,14 @@ export async function runAppTest({
           `No sign-in is stored for this app. Ask the user to sign in with ${TOOL_NAMES.connectApp}; the app connects on its own when they do.`,
         ),
       });
-    } else if (signIn.origin !== origin) {
+    } else if (tokens.origin !== origin) {
       missing = "sign-in";
       checks.push({
         name: "credential",
         ...failure(
           credentialMovedMessage({
             noun: "sign-in",
-            savedFor: signIn.origin,
+            savedFor: tokens.origin,
             sendsTo: origin,
           }),
         ),
@@ -506,6 +518,48 @@ export async function runAppTest({
           }
         : { status: "needs-steps" },
     );
+    return result;
+  }
+
+  /**
+   * A command whose sign-in the sandbox hides connects only on the person's
+   * word, however ready it is: using that sign-in is what they are asked.
+   */
+  async function finishSignIn(entry: CommandSignIn): Promise<AppTestReport> {
+    const standing = canGiveSignIn(entry)
+      ? await commandStanding(entry)
+      : { kind: "unsupported" as const };
+    const cannot = commandCannotConnect(entry, standing);
+    const isApproved =
+      (await readConnection(slug))?.approvedManifestHash === app.manifestHash;
+    checks.push(
+      cannot !== undefined
+        ? { name: "command", ...failure(cannot) }
+        : isApproved
+          ? {
+              detail: `\`${entry.command}\` is signed in.`,
+              name: "credential",
+              status: "pass",
+            }
+          : {
+              name: "credential",
+              ...failure(
+                `The user has not allowed this yet. Ask with ${TOOL_NAMES.connectApp} for "${slug}".`,
+              ),
+            },
+    );
+    const result = report();
+    await recordConnection(slug, {
+      ...(standing.kind === "signed-in" && { account: standing.account }),
+      ...(result.passed
+        ? { connectedAt: Date.now(), manifestHash: app.manifestHash }
+        : { error: cannot }),
+      status: result.passed
+        ? "connected"
+        : cannot === undefined
+          ? "needs-approval"
+          : "failed",
+    });
     return result;
   }
 

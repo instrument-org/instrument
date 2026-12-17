@@ -24,6 +24,20 @@ for (const folder of ["Desktop", "Music"]) {
 }
 vi.spyOn(os, "homedir").mockReturnValue(home);
 
+// The folders macOS keeps to their own app, which a look inside as the app
+// is refused.
+const macosPrivate = vi.hoisted(() => new Set<string>());
+vi.mock(import("../lib/chat/folder-look"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    listFolder: (folderPath: string) =>
+      macosPrivate.has(folderPath)
+        ? Promise.resolve("system" as const)
+        : original.listFolder(folderPath),
+  };
+});
+
 /** `value` with the home folder written `~`, as the host or the shell spells it. */
 function inHome(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value), (_key, field: unknown) =>
@@ -211,6 +225,22 @@ describe("ask_permission", () => {
         ),
         state: "refused",
       });
+    },
+  );
+
+  it.runIf(process.platform === "darwin")(
+    "refuses a folder only its own app opens before any card goes up",
+    async () => {
+      const chatId = await chatNamed("ask-permission-trash");
+      const trash = path.join(home, ".Trash");
+      mkdirSync(trash);
+      macosPrivate.add(trash);
+      expect(inHome(await ask(chatId, "folder", "~/.Trash"))).toEqual({
+        message:
+          "macOS keeps \"~/.Trash\" to its own app: only Full Disk Access opens it, which Instrument never asks for, so no card can. Instrument moves things to the Trash itself, so a command that couldn't isn't helped by asking. Say in a line what you can't do without it.",
+        state: "refused",
+      });
+      expect(await openAsks(chatId)).toEqual([]);
     },
   );
 

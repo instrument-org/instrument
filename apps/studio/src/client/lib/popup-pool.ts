@@ -17,9 +17,11 @@ import type { GuestEventMap, GuestHandle } from "./guest-handle";
  * so there is no `<webview>` here: the pool hands these targets to this one,
  * which tells main where the tab's slot is and drives the page through it.
  *
- * A native view draws over everything the window draws, so while a menu, a
- * dialog or anything else of the window's own floats over the slot, the view
- * hides and a picture of the page stands in its place.
+ * A native view draws over everything the window draws and takes every
+ * press over it, so while a menu, a dialog or anything else of the window's
+ * own floats over the slot, or the slot takes no presses (a tab or the
+ * gutter held, a modal layer open), the view hides and a picture of the page
+ * stands in its place.
  */
 
 interface Bounds {
@@ -34,13 +36,16 @@ interface Claim {
   clip?: Bounds;
   layer: number;
   since: number;
+  /** Whether a press over the slot would reach it (see `showOverSlot`). */
+  takesPointer: boolean;
 }
 
 interface Popup {
   claims: Map<symbol, Claim>;
   // Where the picture stands while the view is hidden under the window's own layers.
   cover: HTMLDivElement;
-  // Whether the window's own layers cover the slot, so the picture shows.
+  // Whether the picture shows in the view's place: the window's own layers
+  // cover the slot, or the slot takes no presses.
   covered: boolean;
   handle: GuestHandle;
   listeners: Map<keyof GuestEventMap, Set<(event: never) => void>>;
@@ -59,7 +64,7 @@ let nextClaimOrder = 0;
 // Anything of the window's own that floats over the page: Radix's menus,
 // popovers and selects, dialogs, and toasts.
 const FLOATING_LAYERS =
-  "[data-radix-popper-content-wrapper], [role=dialog], [role=alertdialog], [data-sonner-toast]";
+  "[data-radix-popper-content-wrapper], [role=dialog], [role=alertdialog], [data-toast]";
 
 const RECONNECT_DELAY_MS = 1000;
 
@@ -275,7 +280,7 @@ function place(popup: Popup) {
     width: `${bounds.width}px`,
     zIndex: String(claim?.layer ?? 0),
   } satisfies Partial<CSSStyleDeclaration>);
-  const covered = isCovered(bounds);
+  const covered = claim?.takesPointer === false || isCovered(bounds);
   if (!covered) {
     popup.covered = false;
     popup.cover.style.display = "none";

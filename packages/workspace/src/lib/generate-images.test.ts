@@ -144,12 +144,21 @@ describe("generateBufferedImage parameter mapping", () => {
   });
 
   it("drops values outside the model's allowed set", async () => {
-    // Google's Gemini image config allows fewer ratios than OpenRouter's.
-    await callBuffered("google", { aspectRatio: "21:9" });
+    // Google's Gemini image config takes no 2:1, which OpenRouter's does.
+    await callBuffered("google", { aspectRatio: "2:1" });
     expect(lastAspectRatio()).toBeUndefined();
 
     await callBuffered("google", { aspectRatio: "16:9" });
     expect(lastAspectRatio()).toBe("16:9");
+  });
+
+  // GPT Image takes a size and drops an aspect ratio with only a warning.
+  it("sends an OpenAI key's aspect ratio as a size", async () => {
+    await callBuffered("openai", { aspectRatio: "16:9" });
+
+    const call = vi.mocked(generateImage).mock.calls.at(-1);
+    expect(call?.[0].size).toBe("1536x864");
+    expect(call?.[0].aspectRatio).toBeUndefined();
   });
 
   it("omits providerOptions and aspectRatio when no parameters are given", async () => {

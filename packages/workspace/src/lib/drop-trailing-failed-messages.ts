@@ -90,8 +90,39 @@ export function dropRetriedFailedMessages(
 }
 
 /**
- * Drop each reply stopped for repeating itself, wherever it is. Its text is
- * the loop, which tells the model nothing and invites the same loop again,
+ * Drop the reasoning in each failed reply that no tool call or text followed,
+ * wherever the reply is.
+ *
+ * A failed reply stays in history once the user answers it
+ * (`dropRetriedFailedMessages`), as the context for what they reacted to. Its
+ * reasoning tells the model nothing when nothing came of it, and a stream that
+ * failed after reasoning for minutes can hold thousands of encrypted items,
+ * which every later request would carry. Leaving it out from the first request
+ * after the failure keeps the history every later request sends the same.
+ */
+export function dropUnfinishedReasoning(
+  messages: SessionMessage.WithParts[],
+): SessionMessage.WithParts[] {
+  return messages.map((message) => {
+    if (message.role !== "assistant" || !message.metadata.error) {
+      return message;
+    }
+    const lastOutput = message.parts.findLastIndex(
+      (part) =>
+        isToolPart(part) || (part.type === "text" && part.text.trim() !== ""),
+    );
+    const parts = message.parts.filter(
+      (part, index) => part.type !== "reasoning" || index < lastOutput,
+    );
+    return parts.length === message.parts.length
+      ? message
+      : { ...message, parts };
+  });
+}
+
+/**
+ * Drop each reply stopped for repeating itself, wherever it is. What it
+ * streamed is the loop, which tells the model nothing and invites it again,
  * so no request ever carries it, and leaving it out from the first request
  * after it keeps the history every later request sends the same.
  */

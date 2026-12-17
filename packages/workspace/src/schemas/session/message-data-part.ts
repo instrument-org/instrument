@@ -1348,9 +1348,11 @@ export namespace SessionMessageDataPart {
           /**
            * Done and error end a turn, error being a model error rather than
            * a stop; overdue is a task still at work that has stalled, with
-           * no tool call finished or running within its wait for minutes.
+           * no tool call finished or running within its wait for minutes;
+           * unstarted is one another computer was asked to run and has not
+           * started, `ended` saying how long and whether it was taken back.
            */
-          status: z.enum(["done", "error", "overdue"]),
+          status: z.enum(["done", "error", "overdue", "unstarted"]),
           /**
            * Set when the turn did not finish because something stopped it.
            * `person`: the person stopped the task, from its page or the
@@ -1687,6 +1689,12 @@ export namespace SessionMessageDataPart {
     ]),
     /** The folder ask was for one file directly in the home folder, which `target` names. */
     file: z.literal(true).optional(),
+    /**
+     * With `declined`: the person allowed the folder, and macOS keeps it to
+     * its own app (`macos-private`), so they could only dismiss the card.
+     * An older build reads it as a plain no.
+     */
+    macosPrivate: z.literal(true).optional(),
     /**
      * The folders the yes granted the chat, each with the computer that
      * granted it. This note tells the agent of them, so the next message's

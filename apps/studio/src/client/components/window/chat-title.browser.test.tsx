@@ -14,8 +14,8 @@ const calls = vi.hoisted(() => ({
   retitle: vi.fn<() => Promise<{ title?: string }>>(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       chats: {
         rename: {
@@ -35,7 +35,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const sessionId = StoreId.newSessionId();

@@ -1646,6 +1646,9 @@ export default async (app, args) => {
   const before = await app.rpc("preferences.get");
   await app.cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await wait(800);
+  // A signed-in account whose trial has ended opens the plan dialog over everything.
+  await app.eval(`[...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent.trim() === "Not now")?.click()`);
+  await wait(300);
   // The first time the sidebar is put away, a card under its toggle says how to bring it
   // back (sidebar-hidden-hint.tsx), so it is put away and back once here, before any
   // state, and no state that hides it shows the card.

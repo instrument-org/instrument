@@ -1,10 +1,9 @@
 import { ORPCError } from "@orpc/client";
 import { EyeIcon } from "@phosphor-icons/react/Eye";
-import type { ReactElement, ReactNode } from "react";
-import { toast as sonnerToast, type ExternalToast } from "sonner";
-
+import type { ReactNode } from "react";
 import { recordWindowAction } from "./actions";
 import { logger } from "./logger";
+import { type ToastOptions, type ToastText, toastList } from "./toast-list";
 
 // Every toast in the app goes through here, so how a toast behaves is decided
 // in one place rather than by each call site.
@@ -13,8 +12,9 @@ import { logger } from "./logger";
 // with a second line, longer still with an action to reach for. An error stays
 // as long as one with an action, since it may need reading twice; a problem
 // that lasts belongs beside the work it affects, not in a toast. A caller that
-// passes its own `duration` keeps it. Sonner holds the clock while the pointer
-// is over the stack or the window is hidden.
+// passes its own `duration` keeps it. The toaster holds the clock while the
+// pointer is over a toast or pressing on one, while the keyboard is on one, or
+// while the window is hidden.
 //
 // An error with a plain-text title and no `id` of its own takes the title as
 // its id, so the same failure again replaces the one showing rather than
@@ -36,8 +36,8 @@ const BRIEF_MS = 4000;
 const DESCRIBED_MS = 6000;
 const ACTIONABLE_MS = 8000;
 
-type Message = Parameters<typeof sonnerToast>[0];
-type ErrorToast = ExternalToast & { cause?: unknown };
+type Message = ToastText;
+type ErrorToast = ToastOptions & { cause?: unknown };
 
 let isDeveloperMode = false;
 
@@ -63,15 +63,14 @@ export function spokenMessage(
 }
 
 function withDuration(
-  data: ExternalToast | undefined,
-  // A toast that draws its own action says so here, since `data` has none.
-  { actionable = !!data?.action, isError = false } = {},
-): ExternalToast {
+  data: ToastOptions | undefined,
+  { isError = false } = {},
+): ToastOptions {
   if (data?.duration !== undefined) {
     return data;
   }
   const duration =
-    isError || actionable
+    isError || Boolean(data?.action)
       ? ACTIONABLE_MS
       : data?.description
         ? DESCRIBED_MS
@@ -79,10 +78,11 @@ function withDuration(
   return { ...data, duration };
 }
 
+// A toast is the theme's inverse, so its `dark:` shades are a light page's.
 const DEV_MARK = (
-  <EyeIcon className="size-5 text-dev-700 dark:text-dev-300" weight="fill" />
+  <EyeIcon className="size-5 text-dev-300 dark:text-dev-700" weight="fill" />
 );
-const DEV_TOAST = "ring-1 ring-dev-700/40 dark:ring-dev-500";
+const DEV_TOAST = "ring-1 ring-dev-500 dark:ring-dev-700/40";
 
 /** An error's own words, as only developer mode shows them. */
 export function detailOf(cause: unknown): string | undefined {
@@ -98,9 +98,9 @@ export function detailOf(cause: unknown): string | undefined {
  * message is.
  */
 function errorDescription(
-  description: ExternalToast["description"],
+  description: ToastOptions["description"],
   cause: unknown,
-): ExternalToast["description"] {
+): ToastOptions["description"] {
   const detail = isDeveloperMode ? detailOf(cause) : undefined;
   if (detail === undefined || detail === description) {
     return description;
@@ -130,7 +130,7 @@ export function CauseDetail({ detail }: { detail: string }) {
 /** An error or a warning a toast showed, as the person read it, when its title is text. */
 function recordShown(
   message: Message,
-  description: ExternalToast["description"],
+  description: ToastOptions["description"],
 ) {
   if (typeof message !== "string" || message === "") {
     return;
@@ -149,7 +149,8 @@ function showError(message: Message, data?: ErrorToast) {
     logger.error(typeof message === "string" ? message : "Toast", cause);
   }
   recordShown(message, rest.description);
-  return sonnerToast.error(
+  return toastList.show(
+    "error",
     message,
     withDuration(
       {
@@ -186,10 +187,10 @@ function showWork({
   const attempt = () => {
     // A toast shown again under its id keeps what it had, so the failure's
     // action is taken off here.
-    sonnerToast.loading(running, { action: undefined, id });
+    toastList.show("loading", running, { action: undefined, id });
     run().then(
       () => {
-        sonnerToast.success(done, withDuration({ id }));
+        toastList.show("success", done, withDuration({ id }));
         onDone?.();
       },
       (cause: unknown) => {
@@ -197,7 +198,7 @@ function showWork({
           action: {
             label: "Try again",
             onClick: (event) => {
-              // Sonner closes a toast after its action unless told not to,
+              // A toast closes after its action unless told not to,
               // and this one is about to show the new attempt.
               event.preventDefault();
               attempt();
@@ -212,11 +213,12 @@ function showWork({
   attempt();
 }
 
-function showDev(message: Message, data?: ExternalToast) {
+function showDev(message: Message, data?: ToastOptions) {
   if (!isDeveloperMode) {
     return undefined;
   }
-  return sonnerToast(
+  return toastList.show(
+    "default",
     message,
     withDuration({
       ...data,
@@ -227,52 +229,23 @@ function showDev(message: Message, data?: ExternalToast) {
 }
 
 export const toast = Object.assign(
-  (message: Message, data?: ExternalToast) =>
-    sonnerToast(message, withDuration(data)),
+  (message: Message, data?: ToastOptions) =>
+    toastList.show("default", message, withDuration(data)),
   {
-    custom: sonnerToast.custom,
-    /**
-     * A toast that draws its own card, so its words and whether it has an
-     * action come along to time it like the rest; a `warning` one goes in
-     * the action log, as `toast.warning` does.
-     */
-    drawn: (
-      render: (id: number | string) => ReactElement,
-      {
-        actionable,
-        title,
-        warning,
-        ...data
-      }: ExternalToast & {
-        actionable: boolean;
-        title: string;
-        warning: boolean;
-      },
-    ) => {
-      if (warning) {
-        recordShown(title, data.description);
-      }
-      // Sonner draws a description under a custom card too, so it times the
-      // toast and goes no further.
-      const { description: _, ...shown } = withDuration(data, { actionable });
-      return sonnerToast.custom(render, shown);
-    },
     dev: showDev,
-    dismiss: sonnerToast.dismiss,
+    dismiss: toastList.dismiss,
     error: showError,
-    getHistory: sonnerToast.getHistory,
-    getToasts: sonnerToast.getToasts,
-    info: (message: Message, data?: ExternalToast) =>
-      sonnerToast.info(message, withDuration(data)),
-    loading: sonnerToast.loading,
-    message: (message: Message, data?: ExternalToast) =>
-      sonnerToast.message(message, withDuration(data)),
-    promise: sonnerToast.promise,
-    success: (message: Message, data?: ExternalToast) =>
-      sonnerToast.success(message, withDuration(data)),
-    warning: (message: Message, data?: ExternalToast) => {
+    info: (message: Message, data?: ToastOptions) =>
+      toastList.show("info", message, withDuration(data)),
+    loading: (message: Message, data?: ToastOptions) =>
+      toastList.show("loading", message, data),
+    message: (message: Message, data?: ToastOptions) =>
+      toastList.show("default", message, withDuration(data)),
+    success: (message: Message, data?: ToastOptions) =>
+      toastList.show("success", message, withDuration(data)),
+    warning: (message: Message, data?: ToastOptions) => {
       recordShown(message, data?.description);
-      return sonnerToast.warning(message, withDuration(data));
+      return toastList.show("warning", message, withDuration(data));
     },
     work: showWork,
   },

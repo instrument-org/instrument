@@ -14,12 +14,11 @@ import { getDefaultStore } from "jotai";
 import { afterEach, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
-vi.mock("@/client/rpc/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/client/rpc/client")>()),
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: { dragged: { call: () => Promise.resolve({ files: null }) } },
     utils: { prepareDrag: { call: () => Promise.resolve() } },
-  },
+  }),
 }));
 
 const NOTE = "Drop to attach to your message";

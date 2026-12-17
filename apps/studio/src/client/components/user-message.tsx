@@ -16,7 +16,7 @@ import { debounce } from "radashi";
 import { memo, useEffect, useRef, useState } from "react";
 
 import { CopyButton } from "./copy-button";
-import { splitLeadingQuotes } from "@/client/lib/leading-quotes";
+import { splitQuotes } from "@/client/lib/message-quotes";
 
 import { SkillMentionText } from "./skill-mention-text";
 import { useKeptOpen } from "./transcript/kept-open";
@@ -109,7 +109,7 @@ export function MessageBubble({
   const [isExpanded = false, setIsExpanded] = useKeptOpen(`bubble:${tone}`);
   const [isOverflowing, setIsOverflowing] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
-  const { quotes, words } = splitLeadingQuotes(messageText);
+  const parts = splitQuotes(messageText);
 
   const handleCopy = async () => {
     // Copy what is on screen. Neither form round trips back into the composer
@@ -213,8 +213,10 @@ export function MessageBubble({
                   which the window's zoom would throw off. */}
               <div
                 className={cn(
-                  // A quote's card sits past the words on three sides.
-                  "has-data-quote:-mx-2 has-data-quote:-mt-0.5 has-data-quote:px-2",
+                  // A quote's card sits past the words on both sides, and
+                  // on top as well when it opens the message.
+                  "has-data-quote:-mx-2 has-data-quote:px-2",
+                  parts[0] && "quote" in parts[0] && "-mt-0.5",
                   isExpanded
                     ? "max-h-400 overflow-y-auto scroll-fade-y"
                     : "overflow-hidden",
@@ -228,22 +230,26 @@ export function MessageBubble({
                 }
               >
                 <div className="text-sm break-words whitespace-pre-wrap">
-                  {quotes.map((quote, index) => (
-                    <div
-                      className={cn(
-                        "-mx-2 flex gap-2.5 rounded-[10px] bg-black/6 p-2.5 text-[13px] leading-[22px] text-foreground/75 dark:bg-black/20",
-                        words === "" && index === quotes.length - 1
-                          ? "mb-0.5"
-                          : "mb-2",
-                      )}
-                      data-quote=""
-                      key={index}
-                    >
-                      <span className="w-[3px] shrink-0 rounded-full bg-foreground/25" />
-                      <span className="min-w-0">{quote}</span>
-                    </div>
-                  ))}
-                  {words !== "" && <SkillMentionText text={words} />}
+                  {parts.map((part, index) =>
+                    "quote" in part ? (
+                      <div
+                        className={cn(
+                          "-mx-2 flex gap-2.5 rounded-[10px] bg-black/6 p-2.5 text-[13px] leading-[22px] text-foreground/75 dark:bg-black/20",
+                          index > 0 && "mt-2",
+                          index === parts.length - 1 ? "mb-0.5" : "mb-2",
+                        )}
+                        data-quote=""
+                        key={index}
+                      >
+                        <span className="w-[3px] shrink-0 rounded-full bg-foreground/25" />
+                        <span className="min-w-0">{part.quote}</span>
+                      </div>
+                    ) : (
+                      part.words !== "" && (
+                        <SkillMentionText key={index} text={part.words} />
+                      )
+                    ),
+                  )}
                 </div>
               </div>
 

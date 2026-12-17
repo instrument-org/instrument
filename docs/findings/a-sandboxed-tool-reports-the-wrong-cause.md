@@ -13,8 +13,8 @@ The macOS profile's service rules were run against about forty commands, beside 
 | What is closed | What the tool says | What the agent gets |
 | --- | --- | --- |
 | Signals, which closed `kill(pid, 0)` too | `hex status`: "Hex is not running" | macOS answers signal 0. On Linux and Windows the process is hidden, and `hiddenProcessNote` says so |
-| The Keychain, and on Linux the session bus its secret service is on | `gh auth status`: "The token in default is invalid"; `gh repo view`: HTTP 401 | `hiddenSignInNote` |
-| The same | `gh api` on a public endpoint: exit 0, signed out, 60 requests an hour rather than 5,000 | nothing |
+| The Keychain, and on Linux the session bus its secret service is on | `gh auth status`: "The token in default is invalid"; `gh repo view`: HTTP 401 | For `gh` and `stripe`, run by name: a refusal until the person connects the command line as an app, then the sign-in itself ([agent-sandbox.md](../architecture/agent-sandbox.md)). From a script: nothing |
+| The same | `gh api` on a public endpoint: exit 0, signed out, 60 requests an hour rather than 5,000 | The same as the row above |
 | The same | `security find-identity`: "0 valid identities found" | nothing |
 | Apple Events, refused to any sandboxed sender | `utmctl list`: exit 0 and an empty list | nothing |
 
@@ -24,6 +24,12 @@ Unaffected on macOS: https in `curl`, Python and Node, `git` over https, `xcodeb
 
 On Linux, loopback and the system bus answer, and `systemctl --user` fails saying it cannot reach the bus. On Windows nothing was run for this: Hex's check there is `OpenProcess`, and [windows-sandbox.md](../architecture/windows-sandbox.md) records that a held program sees only its own processes and an empty credential store.
 
+### A sign-in that is read and renewed, and not saved
+
+Some tools renew a sign-in by spending the one on disk. Where a command may read that file and not write it, the service accepts the old sign-in once, the new one is lost, and the person's own terminal is signed out. Render's command line did this against a stand-in service with made-up tokens: one command in the sandbox, then `render login` asked for in the terminal. Neon's and Railway's did the same. With the folder closed to reading as well, the terminal stayed signed in, so the three folders are sign-in places (`places.ts`) and ask first. The same is why `stripe` gets its Keychain and config folder to write, not only to read.
+
+Railway documents that it replaces the sign-in on each renewal. Neon's and Render's real services were not asked.
+
 ## How other agents' sandboxes compare
 
 - The macOS profiles of Codex, Grok Build (a copy of Codex's), Anthropic's sandbox-runtime and MXC all deny by default and allow `signal (target same-sandbox)`, so the same pid check fails in each. None lets signal 0 through.
@@ -32,6 +38,6 @@ On Linux, loopback and the system bus answer, and `systemctl --user` fails sayin
 
 ## What might resolve the rest
 
-macOS reports each Keychain refusal to the system log by process, and of ten commands tried only `gh`'s two and `security`'s caused one, so `SeatbeltRefusals` could carry the refusal of a service as it does a file's, which would reach `gh api` and any other tool.
+macOS reports each Keychain refusal to the system log by process, and of ten commands tried only `gh`'s two and `security`'s caused one, so `SeatbeltRefusals` could carry the refusal of a service as it does a file's, which would reach any other tool, and `gh` in a script.
 
 When a tool the agent runs says something is missing, signed out or not running, run it outside the sandbox before believing it.

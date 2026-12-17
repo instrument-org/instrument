@@ -18,7 +18,7 @@ const open: EditorSession[] = [];
  *
  * The session reads and writes its file through the main process, so the file
  * using this mocks `@/client/rpc/client` (a mock belongs to the file that
- * declares it); nothing here saves, so the mock is never reached. Pair it with
+ * declares it) and answers `files.write` where its edits save. Pair it with
  * `afterEach(closeMarkdownEditors)`.
  */
 export async function openMarkdownEditor(

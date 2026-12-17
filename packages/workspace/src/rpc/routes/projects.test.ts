@@ -116,6 +116,57 @@ it("records a project made, and nothing for a name already in use", async () => 
   ).toEqual(["created Garden", "created Pantry"]);
 });
 
+it("records a project renamed, and nothing for a change that keeps its name", async () => {
+  const garden = await call(
+    projects.create,
+    { name: "Garden" },
+    { context: createContext() },
+  );
+  forgetRecordedActions();
+  const update = (change: { emoji?: string; name?: string }) =>
+    call(
+      projects.update,
+      { ...change, projectId: garden.id },
+      { context: createContext() },
+    );
+  await update({ emoji: "🌱" });
+  await update({ name: "Garden" });
+  await update({ name: "Yard" });
+  expect(
+    (await readActions({ since: 0 })).filter(
+      (action) => action.kind === "change",
+    ),
+  ).toMatchObject([{ did: "renamed", from: "Garden", name: "Yard" }]);
+});
+
+it("records a folder added to a project and one removed from it", async () => {
+  const site = path.join(folder, "site");
+  const notes = path.join(folder, "notes");
+  fs.mkdirSync(site);
+  fs.mkdirSync(notes);
+  const garden = await call(
+    projects.create,
+    { folders: [{ path: site }], name: "Garden" },
+    { context: createContext() },
+  );
+  forgetRecordedActions();
+
+  await call(
+    projects.update,
+    { folders: [{ path: notes }], projectId: garden.id },
+    { context: createContext() },
+  );
+
+  expect(
+    (await readActions({ since: 0 })).filter(
+      (action) => action.kind === "change",
+    ),
+  ).toMatchObject([
+    { did: "added", name: notes, to: "Garden" },
+    { did: "removed", from: "Garden", name: site },
+  ]);
+});
+
 it("makes a project on a folder the person picked, writing nothing into it", async () => {
   fs.writeFileSync(path.join(folder, "notes.txt"), "seeds");
 

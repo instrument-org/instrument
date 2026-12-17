@@ -66,7 +66,12 @@ import { webSignInStanding } from "../apps/browser-site-data";
 import { appSiteFor } from "../apps/site";
 import { mcpSignInSupport, packageExists } from "../apps/preflight";
 import { entrySignsInDirectly } from "../apps/update-connection";
-import { catalogKeyPlacement, catalogWayIn, parseAuths } from "../apps/way-in";
+import {
+  addsAccountOnWeb,
+  catalogKeyPlacement,
+  catalogWayIn,
+  parseAuths,
+} from "../apps/way-in";
 import { wayOfApp } from "../apps/app-way";
 import { catalogWays } from "../apps/ways";
 import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
@@ -232,7 +237,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
           ),
         ]
       : []),
-    ...(entry.addAccount && role === "chat"
+    ...(addsAccountOnWeb(entry) && role === "chat"
       ? [
           `  another account: on the web, \`${APP_COMMAND.name} new ${entry.slug}-2 --name '${entry.name}' --web ${entry.home ?? `https://${entry.domain}`}\` beside the one already here; its card opens ${entry.name}'s page for adding an account.`,
         ]

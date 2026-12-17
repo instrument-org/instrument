@@ -52,6 +52,7 @@ import {
   runGuestCommandMenuChord,
   runGuestChordAheadOfPage,
 } from "../menus/app-window";
+import { pressMenuBarKey } from "../menus/menu-bar";
 import { commandWindow } from "../windows/window-command";
 import { carryAgentPointer } from "./agent-pointer";
 import {
@@ -137,10 +138,12 @@ import {
 import {
   createKeptSessionStorage,
   readSessionStorage,
+  clearSessionStorage,
   restoreWithSessionStorage,
   TAB_SESSION_STORAGE_FILE,
 } from "./tab-session-storage";
-import { noteFrameSession } from "./keyboard-without-focus";
+import { noteFrameSession, enableFrameNetwork } from "./keyboard-without-focus";
+import { createKeysForWindow, windowKeyTarget } from "./keys-for-window";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
 import { log } from "./log";
@@ -442,9 +445,12 @@ export interface BrowserViewManager {
   // Write every tab's history for the next launch at once, while the guests
   // are still up, and nothing after: a quit's first step.
   saveHistoriesForQuit: () => void;
-  // Forget every tab's `sessionStorage` kept for its next guest, for clearing
-  // the browser's site data.
-  forgetSessionStorage: () => void;
+  // Forget the `sessionStorage` of the origins `isForgotten` names, every
+  // origin's where it names none, in the live pages and as kept for each
+  // tab's next guest, for clearing the browser's site data.
+  forgetSessionStorage: (
+    isForgotten?: (origin: string) => boolean,
+  ) => Promise<void>;
   // Close every tab's page for an approved quit, running its unload as a
   // tab's close does, once its `sessionStorage` is read and saved for the
   // next launch. Settles once every page is gone.
@@ -697,6 +703,14 @@ function createBrowserViewManager(): BrowserViewManager {
   });
   // Bounces focus stolen by agent CDP activity back to the host renderer.
   const focusGuard = createFocusGuard({ restoreHostFocus });
+  // Holds a page's keys for the window after a chord there put up a box of
+  // the window's to type in.
+  const keysForWindow = createKeysForWindow({
+    isShown: (targetId) => entries.get(targetId)?.shown ?? false,
+    note: (line) => {
+      log.info(line);
+    },
+  });
 
   // Whether the user could have seen a target's guest: its window's state, and
   // whether the host renderer shows its tab or parks it (see browser-pool.ts).
@@ -781,6 +795,7 @@ function createBrowserViewManager(): BrowserViewManager {
         }
         const frameSession = sessionId || undefined;
         noteFrameSession(current, method, params);
+        enableFrameNetwork(wc, method, params);
         if (takesRefusedPicker(current, method, params)) {
           return;
         }
@@ -1203,6 +1218,7 @@ function createBrowserViewManager(): BrowserViewManager {
         // A press takes the page's keyboard even where the window fires no
         // focus for it, its element already being the focused one.
         focusGuard.personTookGuest(targetId);
+        keysForWindow.returned(targetId);
         publisher.publish("browser.page-pressed", { targetId });
       }
       if (byPerson) {
@@ -1234,6 +1250,10 @@ function createBrowserViewManager(): BrowserViewManager {
       if (!window || focusGuard.isGuarded(targetId)) {
         return;
       }
+      if (pressMenuBarKey(window, guest.id, input)) {
+        event.preventDefault();
+        return;
+      }
       // A page with the keyboard keeps every key from its window, which
       // still puts up the numbers a held modifier shows.
       const pageKey = pageKeyOfInput(input);
@@ -1242,6 +1262,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       if (runGuestCommandMenuChord(window, guest, input)) {
         event.preventDefault();
+        keysForWindow.hold(targetId, windowKeyTarget(window.webContents));
         return;
       }
       const tabChord = runGuestChordAheadOfPage(window, input, {
@@ -1250,8 +1271,44 @@ function createBrowserViewManager(): BrowserViewManager {
       if (tabChord !== undefined) {
         event.preventDefault();
         log.info(
-          `tab chord from page targetId=${targetId} chord="${tabChord}" shown=${String(entry.shown)} asleep=${String(entry.asleep)} windowFocused=${String(window.isFocused())}`,
+          `tab chord from page targetId=${targetId} chord="${tabChord.label}" shown=${String(entry.shown)} asleep=${String(entry.asleep)} windowFocused=${String(window.isFocused())}`,
         );
+        if (tabChord.handsKeyboardToWindow) {
+          keysForWindow.hold(targetId, windowKeyTarget(window.webContents));
+        }
+        return;
+      }
+      // No slot shows a parked page, so a key of the person's reaching one
+      // was meant for something on screen: the keyboard was taken from them,
+      // and the key goes to the window. A page just parked keeps the keyboard
+      // while the pool waits to see whether it is moving to another slot,
+      // which is no one taking it.
+      if (
+        !entry.shown &&
+        Date.now() - entry.parkedAt > PARKED_KEYBOARD_SETTLE_MS &&
+        input.type === "keyDown"
+      ) {
+        alarms.raise(
+          "browser:key-in-parked-page",
+          () =>
+            `Keyboard taken: a key went to a page no slot shows targetId=${targetId} agentDriven=${String(entry.hasAgentInput)} asleep=${String(entry.asleep)}`,
+          (line) => log.warn(line),
+        );
+        // The window's record of which page has the keyboard missed this
+        // one taking it, so the window is asked to take it back.
+        if (
+          keysForWindow.passOn(targetId, windowKeyTarget(window.webContents))
+        ) {
+          publisher.publish("browser.restore-host-focus", {
+            taken: true,
+            targetId,
+          });
+        }
+      }
+      // A key typed after a chord that gave the window the keyboard, before
+      // the window took it, or into a page off screen.
+      if (keysForWindow.take(targetId, input)) {
+        event.preventDefault();
       }
     });
     // While the pointer is on a link, the window hears where it goes, so the
@@ -1305,23 +1362,6 @@ function createBrowserViewManager(): BrowserViewManager {
         }
       }
       const byPerson = !focusGuard.isGuarded(targetId);
-      // No slot shows a parked page, so a key of the person's reaching one
-      // was meant for something on screen: the keyboard was taken from them.
-      // A page just parked keeps the keyboard while the pool waits to see
-      // whether it is moving to another slot, which is no one taking it.
-      if (
-        byPerson &&
-        !entry.shown &&
-        Date.now() - entry.parkedAt > PARKED_KEYBOARD_SETTLE_MS &&
-        (input.type === "rawKeyDown" || input.type === "keyDown")
-      ) {
-        alarms.raise(
-          "browser:key-in-parked-page",
-          () =>
-            `Keyboard taken: a key went to a page no slot shows targetId=${targetId} agentDriven=${String(entry.hasAgentInput)} asleep=${String(entry.asleep)}`,
-          (line) => log.warn(line),
-        );
-      }
       // A page on screen an agent drove that the person did not put the
       // keyboard in, which an agent's command kept it in: the person took
       // any page they meant to type into, which moves where they hold it.
@@ -1436,6 +1476,7 @@ function createBrowserViewManager(): BrowserViewManager {
         return;
       }
       focusGuard.forgetTarget(targetId);
+      keysForWindow.gone(targetId);
       handleDetach(entries, targetId);
       notifyEntriesChanged();
     });
@@ -1445,6 +1486,7 @@ function createBrowserViewManager(): BrowserViewManager {
         return;
       }
       focusGuard.forgetTarget(targetId);
+      keysForWindow.gone(targetId);
       destroyEntry(entries, targetId);
       notifyEntriesChanged();
     });
@@ -2520,6 +2562,18 @@ function createBrowserViewManager(): BrowserViewManager {
         onEvent,
         targetId,
       }),
+    subscribeTitle: (targetId, onTitle) => {
+      const guest = entries.get(targetId)?.webContents;
+      if (!guest || guest.isDestroyed()) {
+        return noop;
+      }
+      guest.on("page-title-updated", onTitle);
+      return () => {
+        if (!guest.isDestroyed()) {
+          guest.off("page-title-updated", onTitle);
+        }
+      };
+    },
   };
 
   // The panel calls this to reconcile a guest's device emulation to the
@@ -2543,7 +2597,11 @@ function createBrowserViewManager(): BrowserViewManager {
     log.info(
       `page keyboard ${focused ? "taken" : "left"} targetId=${targetId} shown=${String(entry?.shown ?? false)} asleep=${String(entry?.asleep ?? false)}`,
     );
-    if (!focused || focusGuard.bounceGuestFocus(targetId)) {
+    if (!focused) {
+      keysForWindow.letGo(targetId);
+      return;
+    }
+    if (focusGuard.bounceGuestFocus(targetId)) {
       return;
     }
     // Only a user taking the guest hands the claim over. Focus that the
@@ -2817,8 +2875,11 @@ function createBrowserViewManager(): BrowserViewManager {
         const changed = entry.shown !== shown;
         entry.shown = shown;
         if (changed) {
-          if (!shown) {
+          if (shown) {
+            keysForWindow.returned(targetId);
+          } else {
             entry.parkedAt = Date.now();
+            keysForWindow.letGo(targetId);
           }
           log.info(
             `guest ${shown ? "shown" : "parked"} targetId=${targetId} page=${pageKindOf(entry.webContents)} pid=${entry.webContents && !entry.webContents.isDestroyed() ? entry.webContents.getOSProcessId() : "none"}`,
@@ -2909,9 +2970,16 @@ function createBrowserViewManager(): BrowserViewManager {
       isQuitting = true;
     },
     setHostFocus,
-    forgetSessionStorage: () => {
-      keptSessionStorage.clear();
-      keptSessionStorage.writeNow([]);
+    forgetSessionStorage: async (isForgotten = () => true) => {
+      // The live pages first, which the next periodic read would keep again.
+      await Promise.all(
+        [...entries.values()].flatMap((entry) => {
+          const guest = entry.spare ? undefined : liveGuestOf(entry.targetId);
+          return guest ? [clearSessionStorage(guest, isForgotten)] : [];
+        }),
+      );
+      keptSessionStorage.forgetOrigins(isForgotten);
+      keptSessionStorage.writeNow(sessionStorageToSave());
     },
     closePagesForQuit: async () => {
       // A popup left in a window of its own has no entry, and closes too.

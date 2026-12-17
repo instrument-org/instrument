@@ -341,14 +341,19 @@ export function isReadableImage(mimeType: string) {
  * worth keeping deliberately: re-encoding it would soften exactly the hairlines
  * and small text a region read exists to make legible, and there is nothing to
  * gain when the file is already the size the model will see.
+ *
+ * `format: "jpeg"` re-encodes anything that is not already a JPEG, inside the
+ * budget or not (`renderImage` says at what quality).
  */
 export async function previewImage({
   fileData,
+  format = "png",
   signal,
   size,
   target,
 }: {
   fileData: Buffer;
+  format?: "jpeg" | "png";
   signal: AbortSignal;
   size: ImageSize & { mediaType?: string };
   target: ImageSize;
@@ -360,6 +365,7 @@ export async function previewImage({
   if (
     mediaType !== undefined &&
     SUPPORTED_IMAGE_FORMATS.includes(mediaType) &&
+    (format === "png" || mediaType === "image/jpeg") &&
     withinBudget &&
     fileData.byteLength <= MAX_RENDERED_BYTES
   ) {
@@ -372,6 +378,7 @@ export async function previewImage({
 
   const rendered = await renderImage({
     bytes: fileData,
+    format,
     maxBytes: MAX_RENDERED_BYTES,
     signal,
     target,

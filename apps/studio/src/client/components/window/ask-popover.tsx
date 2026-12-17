@@ -53,7 +53,7 @@ export function AskPopover({
       ref={floating}
     >
       <div className="flex items-center gap-1.5 px-1 pb-1.5 text-xs">
-        <span className="font-medium text-foreground">Ask</span>
+        <span className="font-medium text-foreground">Comment</span>
         <span className="min-w-0 truncate text-muted-foreground">{target}</span>
       </div>
       <input

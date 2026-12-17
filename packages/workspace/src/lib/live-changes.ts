@@ -13,6 +13,7 @@ import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
  */
 const FOLDERS: Record<LiveEvent, (say: () => void) => (() => void)[]> = {
   "app.updated": () => [],
+  "dismissal.changed": () => [],
   "memory.changed": (say) => [
     watchFolder(memoryDir(), { depth: 0, onChange: say }),
   ],

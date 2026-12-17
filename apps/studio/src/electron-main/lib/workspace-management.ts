@@ -1,5 +1,6 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { WORKSPACE_LAYOUT_VERSION } from "@instrument-org/workspace/electron";
+import { removeEntrySync } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import path from "node:path";
@@ -252,7 +253,7 @@ export function removeFolderIfEmpty(dir: string): void {
   try {
     const left = fs.readdirSync(dir);
     if (left.every((name) => FILE_MANAGER_RECORDS.has(name))) {
-      fs.rmSync(dir, { force: true, recursive: true });
+      removeEntrySync(dir);
     }
   } catch {
     // Not there, or not readable: either way it stays as it is.

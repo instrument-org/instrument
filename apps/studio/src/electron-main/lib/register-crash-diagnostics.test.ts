@@ -29,7 +29,6 @@ const CONTEXTS = {
 
 const {
   buildMainExceptionEvent,
-  crashReporter,
   log,
   recordEndedSession,
   recordExceptionEvent,
@@ -37,7 +36,6 @@ const {
   storeExceptionEvent,
 } = vi.hoisted(() => ({
   buildMainExceptionEvent: vi.fn(),
-  crashReporter: { start: vi.fn() },
   log: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
   recordEndedSession: vi.fn(),
   recordExceptionEvent: vi.fn(),
@@ -45,7 +43,7 @@ const {
   storeExceptionEvent: vi.fn(),
 }));
 
-vi.mock("electron", () => ({ crashReporter }));
+vi.mock("electron", () => ({}));
 vi.mock("./problem-reports", () => ({ recordEndedSession }));
 
 vi.mock("./electron-logger", () => ({
@@ -603,12 +601,6 @@ describe("registerCrashDiagnostics", () => {
       mechanism: "unhandledRejection",
     });
     expect(fs.existsSync(crashRecordPath())).toBe(false);
-  });
-
-  it("keeps native crash dumps on this computer", () => {
-    registerCrashDiagnostics(createFakeApp().app);
-
-    expect(crashReporter.start).toHaveBeenCalledWith({ uploadToServer: false });
   });
 
   it("says when the last session never exited, and marks this one", () => {

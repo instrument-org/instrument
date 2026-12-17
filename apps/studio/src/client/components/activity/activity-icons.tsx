@@ -41,6 +41,7 @@ const GLYPH = "size-4 text-foreground/60";
 
 /** The glyph of a change to one of the app's own things, by the thing. */
 const CHANGE_GLYPHS = {
+  bookmark: BookmarkSimpleIcon,
   bookmarks: BookmarkSimpleIcon,
   "browsing data": BroomIcon,
   chat: ChatCircleIcon,

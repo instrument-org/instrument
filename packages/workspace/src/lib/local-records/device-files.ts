@@ -68,9 +68,11 @@ export const DEVICES_KINDS: readonly CopiedKind[] = [
   wholeKind(DEVICE_FILE_NAME),
   // Read by the other computers' History.
   wholeKind(TAB_GROUPS_FILE_NAME),
+  // Whether a computer is awake, read by a phone and by the other
+  // computers' Settings.
+  wholeKind(DEVICE_STATUS_FILE_NAME),
   // Read only by a phone.
   wholeKind(CHAT_LIST_FILE_NAME, true),
-  wholeKind(DEVICE_STATUS_FILE_NAME, true),
 ];
 
 /** The kind of a synced store's files, the same object every time, as a copy compares them. */

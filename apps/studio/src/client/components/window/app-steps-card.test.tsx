@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
   takeStep: vi.fn<(input: { index: number; slug: string }) => Promise<void>>(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     apps: {
       closeStepsCard: {
         mutationOptions: () => ({ mutationFn: mocks.closeStepsCard }),
@@ -45,7 +45,7 @@ vi.mock("@/client/rpc/client", () => ({
         }),
       },
     },
-  },
+  }),
 }));
 
 beforeEach(() => {

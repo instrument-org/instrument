@@ -132,7 +132,7 @@ export function answerModelLines(
   if (questions.length === 1) {
     const question = questions[0]?.question ?? "";
     const line = skipped(0)
-      ? `The user skipped your question "${question}". Decide without the answer: take the likelier reading and say which, or say what you cannot do without it.`
+      ? `The user skipped your question "${question}". If it settled where or how to make a change outside this chat (adding, sending, deleting, booking, writing to an app), leave that change undone and say so in a line. Otherwise decide without the answer: take the likelier reading and say which, or say what you cannot do without it.`
       : `The user answered your question "${question}": ${said(0)}`;
     return answer.note === undefined
       ? [line]
@@ -145,7 +145,7 @@ export function answerModelLines(
     ),
     ...(questions.some((_, index) => skipped(index))
       ? [
-          "For each one they skipped, decide without its answer: take the likelier reading and say which, or say what you cannot do without it.",
+          "For each one they skipped: if it settled where or how to make a change outside this chat (adding, sending, deleting, booking, writing to an app), leave that change undone and say so in a line; otherwise decide without its answer: take the likelier reading and say which, or say what you cannot do without it.",
         ]
       : []),
   ];

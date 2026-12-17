@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { TOOL_NAMES } from "./name";
 import ms from "ms";
 import { ok } from "neverthrow";
@@ -9,9 +10,11 @@ import { z } from "zod";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { recordAsk } from "../lib/chat/asks";
+import { listFolder } from "../lib/chat/folder-look";
 import {
   lookAsTheApp,
   macosAppCard,
+  macosGuardedRoot,
   macosRefusalStatus,
 } from "../lib/permissions/macos";
 import { withoutDataVolume } from "../lib/host-path";
@@ -271,11 +274,30 @@ async function folderToAsk(
       target: shellPath(hostPath),
     };
   }
+  if (!decided.file && (await macosKeepsPrivate(decided.folder))) {
+    return {
+      message: `macOS keeps ${JSON.stringify(shellPath(decided.folder))} to its own app: only Full Disk Access opens it, which ${APP_NAME} never asks for, so no card can. ${decided.folder === nodePath.join(home, ".Trash") ? `${APP_NAME} moves things to the Trash itself, so a command that couldn't isn't helped by asking. ` : ""}Say in a line what you can't do without it.`,
+      state: "refused",
+    };
+  }
   return {
     ...(decided.file && { file: true }),
     state: "ask",
     target: decided.folder,
   };
+}
+
+/**
+ * Whether macOS keeps `folder` to its own app (Mail's folder, the Trash, an
+ * app's container), so a yes on its card could never open it: looked inside
+ * as the app, and only where that look can raise no macOS prompt.
+ */
+async function macosKeepsPrivate(folder: string): Promise<boolean> {
+  return (
+    process.platform === "darwin" &&
+    macosGuardedRoot(folder) === undefined &&
+    (await listFolder(folder)) === "system"
+  );
 }
 
 /** The app a card asks for by `given`, or why none can. */

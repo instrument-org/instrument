@@ -54,7 +54,7 @@ So `rg --files /mnt/Home | awk '...'` stalls the window for about as long as the
 rg --files ~   →  1,478,220 lines   194,036,698 bytes   (185 MiB)
 ```
 
-That is nearly three times the 64 MiB `maxOutputSize` in `create-bash-env.ts`, so that call fails outright. A listing under the ceiling succeeds, and the window stops painting while it is carried. `rg --files` over three large folders under `~/Library` prints about 49 MB; piped into `rg -i` or even `head -1`, it froze the thread for 7.9 s and grew the heap by 2.1 GB, where the same search filtered inside ripgrep with `--iglob` took 26 ms. Profiled, none of that is the walk. It is the passes over the string, each linear in its size: the URL-credential regex in `filterShellOutput`, execa escaping the whole output into the error message it builds for rg's exit 2, `virtualizeOutput`, just-bash's handoff to the next stage, and the garbage collection behind all of them.
+That was nearly three times the 64 MiB `maxOutputSize` then in `create-bash-env.ts`, so that call failed outright; the ceiling is 256 MiB now (`SANDBOX_MAX_BYTES` in `shell-fs.ts`). A listing under the ceiling succeeds, and the window stops painting while it is carried. `rg --files` over three large folders under `~/Library` prints about 49 MB; piped into `rg -i` or even `head -1`, it froze the thread for 7.9 s and grew the heap by 2.1 GB, where the same search filtered inside ripgrep with `--iglob` took 26 ms. Profiled, none of that is the walk. It is the passes over the string, each linear in its size: the URL-credential regex in `filterShellOutput`, execa escaping the whole output into the error message it builds for rg's exit 2, `virtualizeOutput`, just-bash's handoff to the next stage, and the garbage collection behind all of them.
 
 So `rg` stops itself after 8 MB of stdout (`RG_MAX_STDOUT` in `shell-commands/rg.ts`) and answers with an error that names `--iglob` and `-g`, which puts the fix in front of the agent at the moment it needs it. The prefix it wrote is dropped rather than returned, since a downstream filter over it would read as a complete answer. The same pipeline then stalls 322 ms and grows 115 MB. The bash description also tells the agent to filter names inside `rg` rather than in a pipe.
 
@@ -73,7 +73,7 @@ There are two, both defaulting to 1,000,000, with different messages that are ea
 | `maxTraversalWork` | operations, charged 1 each by `checkpoint()` and `count` at once by `discover()` | `filesystem traversal work limit exceeded` |
 | `maxTraversalEntries` | entries visited | a distinct entry-limit message |
 
-`create-bash-env.ts` sets both to 300,000 for a task's shell and 20,000 for the orchestrator's; `maxTraversalDepth` is unset. Hitting either returns nothing, because the stage buffers rather than streams, so there is no partial output to show for it.
+`create-bash-env.ts` sets both to 300,000, and `shell-fs.ts` holds walks over the home folder to 20,000 on their own (`HOME_MAX_TRAVERSAL`); `maxTraversalDepth` is unset. Hitting either returns nothing, because the stage buffers rather than streams, so there is no partial output to show for it.
 
 Both count entries, not time, and what an entry costs depends on the command, the tree and the platform, so one number buys very different stalls. Measured 2026-09-22 against one attached macOS home directory of about 8M files, every row ending at the same 300,000 with the same empty result:
 
@@ -85,7 +85,7 @@ Both count entries, not time, and what an entry costs depends on the command, th
 | `grep -r` | 48s (`maxGlobOperations`) |
 | `ls -R`, stock 3.4.1 | 367s, 223s of CPU, 3.6 GB |
 
-The same `find` medians 80ms on macOS and 561ms on Windows across the production record, and in one Windows session four `find` calls over `/mnt/Home` and `/mnt/D:` outlived their `yieldMs` and were promoted to background jobs, still walking after the agent had moved on. That is why the orchestrator's budget is fifteen times smaller: its shell only reads what tasks produced, it holds the user's whole home folder, and a walk worth more than 20,000 entries is a task's to do.
+The same `find` medians 80ms on macOS and 561ms on Windows across the production record, and in one Windows session four `find` calls over `/mnt/Home` and `/mnt/D:` outlived their `yieldMs` and were promoted to background jobs, still walking after the agent had moved on. That is why walks over the home folder get a budget fifteen times smaller: a stray `find` there is the likeliest runaway walk there is.
 
 Stock `ls -R` was the outlier for two reasons, both in upstream `ls` and both carried as a local patch (see [just-bash upstream](../architecture/just-bash-upstream.md)). Its output accumulator re-measured everything written so far on every append, which made `ls -l` on one 20,000-entry directory take two minutes on its own. And 3.4.1's `ls` charges the budget once per directory entered rather than once per name read, so a recursive listing stops after about 300,000 *directories*, more than half of a home folder, where `find` stops after 300,000 names. awk's `printf` had the same accumulator shape: 42 seconds for 40,000 records where `print` takes 0.15.
 

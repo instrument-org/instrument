@@ -16,6 +16,7 @@ import {
   type MenuItemConstructorOptions,
 } from "electron";
 
+import { drawsMenuBar } from "./menu-bar";
 import { shortcutMenuItem } from "./shortcuts";
 import { menuSymbol } from "./symbol";
 
@@ -182,14 +183,21 @@ export function withAppMenu(
 
 /**
  * F10 as a hidden row, so it reaches the menu from a focused page guest too:
- * it opens the window's menu under the bar's left corner, told it came from
- * the keyboard, where the arrows walk it and a letter opens a menu.
+ * it opens the first menu of the bar a window draws for itself, and in a
+ * window without one the window's menu under its left corner, told it came
+ * from the keyboard, where the arrows walk it and a letter opens a menu.
  */
 function menuKeyItem(): MenuItemConstructorOptions {
   return {
     accelerator: "F10",
     click: (_item, focusedWindow) => {
       if (!focusedWindow) {
+        return;
+      }
+      // The click's window is typed as any window; the bar's is a browser one.
+      const window = BrowserWindow.getFocusedWindow();
+      if (window && drawsMenuBar(window.webContents.id)) {
+        commandWindow(window, { type: "openMenuBar" });
         return;
       }
       const zoom = getAppZoom();
@@ -264,10 +272,41 @@ export function createDevToolsMenu({
   ];
 }
 
-export function createEditMenu(): MenuItemConstructorOptions {
+/**
+ * The Edit menu, written out row by row so a menu drawn in the window can
+ * show it too; each row keeps its role, which holds its chord on each system
+ * (Redo is Ctrl+Y on Windows) and does the editing. `more` follows the rows.
+ */
+export function createEditMenu(
+  more: MenuItemConstructorOptions[] = [],
+): MenuItemConstructorOptions {
   return {
     label: "Edit",
     role: "editMenu" as const,
+    submenu: [
+      { role: "undo" as const },
+      { role: "redo" as const },
+      { type: "separator" as const },
+      { role: "cut" as const },
+      { role: "copy" as const },
+      { role: "paste" as const },
+      ...(IS_MAC ? [{ role: "pasteAndMatchStyle" as const }] : []),
+      { role: "delete" as const },
+      { role: "selectAll" as const },
+      ...more,
+      ...(IS_MAC
+        ? [
+            { type: "separator" as const },
+            {
+              label: "Speech",
+              submenu: [
+                { role: "startSpeaking" as const },
+                { role: "stopSpeaking" as const },
+              ],
+            },
+          ]
+        : []),
+    ],
   };
 }
 
@@ -278,9 +317,12 @@ export function createEditMenu(): MenuItemConstructorOptions {
  * The order matches the links on the app's Help page.
  */
 export function createHelpMenu({
+  openHelp,
   reportProblem,
   shortcutGuide,
 }: {
+  /** The app's own Help page, first, as a Mac app's Help menu opens its help. */
+  openHelp?: () => void;
   reportProblem?: () => void;
   /** Its menu row, chord and all, which the app window draws from its own chords. */
   shortcutGuide?: MenuItemConstructorOptions;
@@ -289,6 +331,20 @@ export function createHelpMenu({
     label: "Help",
     role: "help" as const,
     submenu: [
+      ...(openHelp
+        ? ([
+            {
+              // Not the function itself: a menu click passes it the menu item.
+              click: () => {
+                openHelp();
+              },
+              label: "Instrument Help",
+              ...menuSymbol("book.closed"),
+            },
+            ...(shortcutGuide ? [shortcutGuide] : []),
+            { type: "separator" },
+          ] satisfies MenuItemConstructorOptions[])
+        : []),
       ...(reportProblem
         ? ([
             {
@@ -305,7 +361,7 @@ export function createHelpMenu({
         label: "Support",
         ...menuSymbol("questionmark.circle"),
       },
-      ...(shortcutGuide
+      ...(shortcutGuide && !openHelp
         ? ([
             { type: "separator" },
             shortcutGuide,
@@ -324,11 +380,54 @@ export function createHelpMenu({
  */
 export function createWindowMenu(
   windowItems: MenuItemConstructorOptions[] = [],
+  openWindows: readonly {
+    focus: () => void;
+    isFocused: boolean;
+    title: string;
+  }[] = [],
 ): MenuItemConstructorOptions[] {
   if (!IS_MAC) {
-    return windowItems.length > 0
-      ? [{ label: "Window", submenu: windowItems }]
-      : [];
+    if (windowItems.length === 0) {
+      return [];
+    }
+    // What a Mac's Window menu has without asking, with no chords, so the
+    // system's own keys stay the system's.
+    return [
+      {
+        label: "Window",
+        submenu: [
+          {
+            click: () => {
+              BrowserWindow.getFocusedWindow()?.minimize();
+            },
+            label: "Minimize",
+          },
+          {
+            click: () => {
+              const window = BrowserWindow.getFocusedWindow();
+              if (window?.isMaximized()) window.unmaximize();
+              else window?.maximize();
+            },
+            label: "Maximize",
+          },
+          { type: "separator" },
+          ...windowItems,
+          ...(openWindows.length > 0
+            ? [
+                { type: "separator" as const },
+                ...openWindows.map(({ focus, isFocused, title }) => ({
+                  checked: isFocused,
+                  click: () => {
+                    focus();
+                  },
+                  label: title,
+                  type: "checkbox" as const,
+                })),
+              ]
+            : []),
+        ],
+      },
+    ];
   }
   return [
     {

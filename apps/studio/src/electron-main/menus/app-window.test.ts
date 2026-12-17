@@ -1,11 +1,16 @@
 import { CODE_EDITOR_FOCUS_CHANNEL } from "@/shared/constants";
-import { type Input, type WebContents } from "electron";
+import { MENU_ACTION_IDS, type MenuActionId } from "@/shared/menu-actions";
+import {
+  type Input,
+  type MenuItemConstructorOptions,
+  type WebContents,
+} from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const inFront = vi.hoisted(() => ({
   window: null as null | {
     isDestroyed: () => boolean;
-    webContents: { id: number };
+    webContents: { focus?: () => void; id: number };
   },
 }));
 const quit = vi.hoisted(() => vi.fn<() => void>());
@@ -26,11 +31,18 @@ const publish = vi.hoisted(() =>
   vi.fn<(name: string, data: unknown) => void>(),
 );
 vi.mock("@/electron-main/rpc/publisher", () => ({ publisher: { publish } }));
+const bookmarksBar = vi.hoisted(() => ({ shown: true }));
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
   isDeveloperMode: () => false,
-  showsBookmarksBar: () => true,
-  toggleBookmarksBar: () => undefined,
+  showsBookmarksBar: () => bookmarksBar.shown,
+  toggleBookmarksBar: () => {
+    bookmarksBar.shown = !bookmarksBar.shown;
+  },
 }));
+const recordPersonAction = vi.hoisted(() =>
+  vi.fn<(action: unknown) => boolean>(),
+);
+vi.mock("@/electron-main/lib/actions", () => ({ recordPersonAction }));
 vi.mock("@/electron-main/lib/setup-state", () => ({ isSetupUp: () => false }));
 vi.mock("./other-window", () => ({
   createOtherWindowViewMenu: () => ({ label: "View", submenu: [] }),
@@ -38,12 +50,21 @@ vi.mock("./other-window", () => ({
 vi.mock("./utils", () => ({
   withAppMenu: (menus: unknown[]) => [{ label: "App" }, ...menus],
   createDevToolsMenu: () => [],
-  createEditMenu: () => ({ label: "Edit" }),
+  createEditMenu: (more: unknown[] = []) => ({ label: "Edit", submenu: more }),
   createHelpMenu: () => ({ label: "Help" }),
   createWindowMenu: () => [],
 }));
 
 const PLATFORM = process.platform;
+
+/** Every row under a menu, a submenu's rows after the row that opens it. */
+function submenuRows(
+  menu: MenuItemConstructorOptions,
+): MenuItemConstructorOptions[] {
+  return Array.isArray(menu.submenu)
+    ? menu.submenu.flatMap((item) => [item, ...submenuRows(item)])
+    : [];
+}
 
 const NO_WINDOW_ACTIONS = {
   canMerge: false,
@@ -51,15 +72,22 @@ const NO_WINDOW_ACTIONS = {
   hasScheduledChats: false,
   isAnswered: () => true,
   mergeAll: () => {},
+  offered: new Map(),
+  openHelp: () => {},
+  openWindows: [],
   openNew: () => {},
   openNewWithChat: () => {},
   openNewScheduledChat: () => {},
   reopenClosed: () => {},
+  reopenEntry: () => {},
+  recentlyClosed: [],
   reopenClosedWindow: () => {},
 };
 
 afterEach(() => {
   Object.defineProperty(process, "platform", { value: PLATFORM });
+  bookmarksBar.shown = true;
+  recordPersonAction.mockClear();
 });
 
 /** The command a publish on the window's stream carried. */
@@ -256,8 +284,11 @@ describe("the items acting on the tab up", () => {
       createAppWindowMenu({
         ...NO_WINDOW_ACTIONS,
         isAnswered: (id) => isMenuItemAnswered(window, id),
+        // Every action offered, so only the rows the surfaces answer gray.
+        offered: new Map(MENU_ACTION_IDS.map((id) => [id, id])),
+        recentlyClosed: [{ id: "closed-1", label: "Help desk pricing" }],
       })
-        .flatMap((menu) => (Array.isArray(menu.submenu) ? menu.submenu : []))
+        .flatMap(submenuRows)
         .filter((item) => item.enabled === false && item.visible !== false)
         .map((item) => item.label)
         // Gray by what the windows offer, not by the tab up.
@@ -319,6 +350,88 @@ describe("the items acting on the tab up", () => {
         "View Page Source",
       ].toSorted(),
     );
+  });
+});
+
+describe("a row running the command menu's action", () => {
+  it("is gray until the window offers it, takes the window's name where that changes, and sends its id", async () => {
+    vi.resetModules();
+    const { createAppWindowMenu } = await import("./app-window");
+    const rows = (offered: [MenuActionId, string][]) =>
+      createAppWindowMenu({ ...NO_WINDOW_ACTIONS, offered: new Map(offered) })
+        .flatMap(submenuRows)
+        .filter((item) => item.click !== undefined);
+    const row = (offered: [MenuActionId, string][], label: string) =>
+      rows(offered).find((item) => item.label === label);
+
+    expect(row([], "Pin Tab Group")?.enabled).toBe(false);
+    // Unpin is the window's word for a pinned group; Rename keeps the menu's own.
+    const offered: [MenuActionId, string][] = [
+      ["pin-tab-group", "Unpin Tab Group"],
+      ["rename", "Rename"],
+    ];
+    expect(row(offered, "Unpin Tab Group")?.enabled).toBeUndefined();
+    const rename = row(offered, "Rename Chat…");
+    expect(rename?.enabled).toBeUndefined();
+
+    const focus = vi.fn<() => void>();
+    inFront.window = {
+      isDestroyed: () => false,
+      webContents: { focus, id: 7 },
+    };
+    publish.mockClear();
+    (rename?.click as ((...args: unknown[]) => void) | undefined)?.({}, {}, {});
+    expect(focus).toHaveBeenCalled();
+    expect(publish).toHaveBeenCalledWith("window.command", {
+      command: { id: "rename", type: "menuAction" },
+      webContentsId: 7,
+    });
+  });
+});
+
+describe("the View and History rows the window names", () => {
+  it("say what the sidebar and side panel rows will do, and reopen a closed entry by its id", async () => {
+    vi.resetModules();
+    const { createAppWindowMenu } = await import("./app-window");
+    const reopenEntry = vi.fn<(id: string) => void>();
+    const menus = createAppWindowMenu({
+      ...NO_WINDOW_ACTIONS,
+      offered: new Map<MenuActionId, string>([
+        ["toggle-side-panel", "Hide Side Panel"],
+        ["toggle-sidebar", "Hide Sidebar"],
+      ]),
+      recentlyClosed: [{ id: "closed-1", label: "Help desk pricing" }],
+      reopenEntry,
+    });
+    const labels = menus.flatMap(submenuRows).map((item) => item.label);
+    expect(labels).toContain("Hide Sidebar");
+    expect(labels).toContain("Hide Side Panel");
+    // A window that has said nothing names neither as hiding.
+    const silent = createAppWindowMenu(NO_WINDOW_ACTIONS)
+      .flatMap(submenuRows)
+      .map((item) => item.label);
+    expect(silent).toContain("Show Sidebar");
+
+    const closed = menus
+      .flatMap(submenuRows)
+      .find((item) => item.label === "Help desk pricing");
+    (closed?.click as ((...args: unknown[]) => void) | undefined)?.({}, {}, {});
+    expect(reopenEntry).toHaveBeenCalledWith("closed-1");
+  });
+});
+
+describe("Hide Bookmarks Bar", () => {
+  it("records the bar hidden as the setting Settings changes", async () => {
+    vi.resetModules();
+    const { createAppWindowMenu } = await import("./app-window");
+    const row = createAppWindowMenu(NO_WINDOW_ACTIONS)
+      .flatMap(submenuRows)
+      .find((item) => item.label === "Hide Bookmarks Bar");
+    (row?.click as ((...args: unknown[]) => void) | undefined)?.({}, {}, {});
+    await vi.dynamicImportSettled();
+    expect(recordPersonAction.mock.calls).toEqual([
+      [{ kind: "setting", name: "Show bookmarks bar", value: "Off" }],
+    ]);
   });
 });
 
@@ -502,13 +615,13 @@ describe("a tab chord sent to a page", () => {
     publish.mockClear();
     // The mock's stand-in, with only what a command to the window reads.
     const window = new BrowserWindow();
-    const label = runGuestChordAheadOfPage(
+    const taken = runGuestChordAheadOfPage(
       window,
       { ...input, type: "keyDown" } as Input,
       { pageFullScreen },
     );
     expect(commandOf(publish.mock.calls[0]?.[1])).toEqual(ran);
-    expect(label !== undefined).toBe(ran !== null);
+    expect(taken !== undefined).toBe(ran !== null);
   });
 
   it("closes once for a held Cmd+W", async () => {
@@ -520,7 +633,7 @@ describe("a tab chord sent to a page", () => {
       isDestroyed: () => false,
       webContents: { id: 1 },
     } as unknown as Parameters<typeof runGuestChordAheadOfPage>[0];
-    const label = runGuestChordAheadOfPage(
+    const taken = runGuestChordAheadOfPage(
       window,
       {
         ...press("w", "KeyW", "meta"),
@@ -529,9 +642,29 @@ describe("a tab chord sent to a page", () => {
       } as Input,
       { pageFullScreen: false },
     );
-    expect(label).toBe("Close Tab");
+    expect(taken?.label).toBe("Close Tab");
     expect(publish).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["Cmd+N", press("n", "KeyN", "meta"), true],
+    ["Cmd+W", press("w", "KeyW", "meta"), false],
+  ])(
+    "says whether %s hands the keyboard to the window",
+    async (_name, input, hands) => {
+      Object.defineProperty(process, "platform", { value: "darwin" });
+      vi.resetModules();
+      const { runGuestChordAheadOfPage } = await import("./app-window");
+      const { BrowserWindow } = await import("electron");
+      expect(
+        runGuestChordAheadOfPage(
+          new BrowserWindow(),
+          { ...input, type: "keyDown" } as Input,
+          { pageFullScreen: false },
+        )?.handsKeyboardToWindow,
+      ).toBe(hands);
+    },
+  );
 
   it.each([
     [
@@ -560,10 +693,15 @@ describe("a tab chord sent to a page", () => {
       hasScheduledChats: false,
       isAnswered: () => true,
       mergeAll: () => {},
+      offered: new Map(),
+      openHelp: () => {},
+      openWindows: [],
       openNew,
       openNewWithChat: () => {},
       openNewScheduledChat: () => {},
       reopenClosed: () => {},
+      reopenEntry: () => {},
+      recentlyClosed: [],
       reopenClosedWindow: () => {},
     });
     quit.mockClear();
@@ -576,7 +714,7 @@ describe("a tab chord sent to a page", () => {
     expect(
       runGuestChordAheadOfPage(window, { ...input, type: "keyDown" } as Input, {
         pageFullScreen,
-      }),
+      })?.label,
     ).toBe(label);
     expect({
       closed: close.mock.calls.length,

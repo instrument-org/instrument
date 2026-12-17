@@ -43,13 +43,35 @@ beforeAll(async () => {
 
 /**
  * The text a save writes over `disk` once the editor holds what `edited`
- * parses into, checked to mean exactly that.
+ * parses into, checked to mean exactly that, a list's bullet marker and
+ * number delimiter aside: a save writes the disk list's own.
  */
 function save(disk: string, edited: string) {
   const sync = createDocSync({ parse, serialize, view: () => view });
   const text = sync.splicedBody(parse(edited), sync.loadDisk(disk, "1"));
-  expect(parse(text).toJSON()).toEqual(parse(edited).toJSON());
+  expect(withoutListMarkers(parse(text))).toEqual(
+    withoutListMarkers(parse(edited)),
+  );
   return text;
+}
+
+function withoutListMarkers(doc: PMNode): unknown {
+  return JSON.parse(JSON.stringify(doc.toJSON()), (_key, value: unknown) => {
+    if (
+      value &&
+      typeof value === "object" &&
+      "type" in value &&
+      "attrs" in value &&
+      typeof value.attrs === "object" &&
+      (value.type === "bullet_list" || value.type === "ordered_list")
+    ) {
+      return {
+        ...value,
+        attrs: { ...value.attrs, delimiter: null, marker: null },
+      };
+    }
+    return value;
+  });
 }
 
 describe("splicedBody", () => {

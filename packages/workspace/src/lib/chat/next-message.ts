@@ -1,5 +1,11 @@
-import { fetchAISDKModel } from "@instrument-org/ai-gateway";
-import { APP_NAME } from "@instrument-org/shared";
+import {
+  type AIGatewayModel,
+  fetchAISDKModel,
+} from "@instrument-org/ai-gateway";
+import {
+  APP_NAME,
+  CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+} from "@instrument-org/shared";
 import {
   generateText,
   type LanguageModelUsage,
@@ -18,6 +24,7 @@ import { activityTelemetry, connectionFor } from "../activity/record";
 import { ChatReads } from "../chat-reads";
 import { prepareModelMessages, TRANSIENT } from "../prepare-model-messages";
 import { turnRequest } from "../turn-request";
+import { isAnthropic } from "../is-anthropic";
 import { getWorkspaceConfig } from "../workspace-config";
 import { chatIsWorking } from "./chats";
 import { withoutInlineThinking } from "../without-inline-thinking";
@@ -136,6 +143,27 @@ export async function chatNextMessages(
 }
 
 /**
+ * Whether a suggestion can ask at low effort and still read the turn's cache.
+ * Anthropic's API drops the cached messages when the effort changes, keeping
+ * only the system prompt and tools; a Claude account asks through Claude
+ * Code, and other providers key their cache on the prompt alone.
+ */
+export function effortKeepsCache(model: AIGatewayModel.Type) {
+  return (
+    !isAnthropic(model) ||
+    model.params.provider === CLAUDE_ACCOUNT_PROVIDER_CONFIG.type
+  );
+}
+
+/**
+ * Logs why a settled chat shows no suggestions, so a run of turns without any
+ * can be told apart from one the model answered with none.
+ */
+function noteNoSuggestions(chatId: ChatId, why: string) {
+  console.info(`[next-message] ${chatId} shows no suggestions: ${why}`);
+}
+
+/**
  * Suggests the person's next messages each time a chat settles, on the model
  * its last reply ran on and with that reply's own request as the prefix, so
  * the provider's cache serves all of it but the instruction. Nothing is
@@ -152,7 +180,15 @@ export function startNextMessageSuggestions(): void {
       if (suggestions.delete(settle.id)) {
         publisher.publish("chat.nextMessage", { id: settle.id });
       }
-      if (settle.by !== undefined || !maySuggest() || !watched(settle.id)) {
+      if (!maySuggest()) {
+        continue;
+      }
+      if (settle.by !== undefined) {
+        noteNoSuggestions(settle.id, "the turn was stopped");
+        continue;
+      }
+      if (!watched(settle.id)) {
+        noteNoSuggestions(settle.id, "no window shows the chat");
         continue;
       }
       // Not awaited: one chat's call never holds another's.
@@ -174,10 +210,12 @@ async function suggestOnSettle(
   token: symbol,
 ): Promise<void> {
   if ((await openAsksUntil(chatId)).asks.length > 0) {
+    noteNoSuggestions(chatId, "a card or question waits on the person");
     return;
   }
   const transcript = await ChatReads.transcript({ chatId, sessionId });
   if (transcript.isErr()) {
+    noteNoSuggestions(chatId, "its transcript could not be read");
     return;
   }
   const reply = transcript.value.findLast(
@@ -186,6 +224,7 @@ async function suggestOnSettle(
   );
   const model = reply?.metadata.aiGatewayModel;
   if (!reply || !model || reply.metadata.error !== undefined) {
+    noteNoSuggestions(chatId, "the reply failed");
     return;
   }
   const signal = AbortSignal.timeout(30_000);
@@ -200,6 +239,7 @@ async function suggestOnSettle(
     signal,
   });
   if (messages.isErr()) {
+    noteNoSuggestions(chatId, "its messages could not be prepared");
     return;
   }
   const workspaceConfig = getWorkspaceConfig();
@@ -212,6 +252,7 @@ async function suggestOnSettle(
     workspaceServerURL: getWorkspaceServerURL(),
   });
   if (!aiSDKModel.ok) {
+    noteNoSuggestions(chatId, "its model is not available");
     return;
   }
   // The turn's own tools, as definitions: they open the prefix the cache
@@ -221,12 +262,14 @@ async function suggestOnSettle(
     tools[tool.name as string] = await tool.aiSDKTool({ chatId, model });
   }
   // The turn's own request, so its cache serves all but the instruction,
-  // asked beside the chat so the answer is never part of it.
+  // asked beside the chat so the answer is never part of it. Anthropic's
+  // API keeps cached messages only for a request at the same effort, so a
+  // Claude model it serves asks at the turn's; elsewhere, low.
   const request = await turnRequest({
     aiSDKModel: aiSDKModel.value,
     aside: true,
     chatId,
-    effort: "low",
+    effort: effortKeepsCache(model) ? "low" : undefined,
     model,
     sessionId,
     tools,
@@ -268,11 +311,17 @@ async function suggestOnSettle(
   });
   // A turn that started while the model answered, or a later settle, has
   // moved past the reply this was for.
-  if (
-    lines.length === 0 ||
-    (await chatIsWorking(chatId)) ||
-    latestSettle.get(chatId) !== token
-  ) {
+  if (lines.length === 0) {
+    noteNoSuggestions(
+      chatId,
+      result.text.trim() === "NONE"
+        ? "the model answered NONE"
+        : "every line the model wrote was left out",
+    );
+    return;
+  }
+  if ((await chatIsWorking(chatId)) || latestSettle.get(chatId) !== token) {
+    noteNoSuggestions(chatId, "a later turn overtook them");
     return;
   }
   suggestions.set(chatId, lines);

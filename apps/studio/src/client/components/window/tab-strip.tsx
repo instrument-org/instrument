@@ -69,11 +69,11 @@ export interface StripTab {
   /** Drawn first and held there: not dragged, not closed. */
   isFixed?: boolean;
   /**
-   * A second drawing of a one-color icon, which takes the shimmer's color and
-   * its glint while the tab works or waits. Left out for a picture, which stays as it is.
+   * A second drawing of a one-color icon, which takes the amber glint while
+   * the tab waits on the person. Left out for a picture, which stays as it is.
    */
   glintIcon?: ReactNode;
-  /** An agent is at work in it: its name shimmers, and its icon with `glintIcon`. */
+  /** An agent is at work in it: its name shimmers gray. A chat's icon is the spinner by then (`ChatMarkIcon`). */
   isWorking?: boolean;
   /** A chat waits on the person in it: its icon glints amber with `glintIcon`, and its name stays still. */
   isWaiting?: boolean;
@@ -357,6 +357,10 @@ export function TabStrip({
     ({ tab }) => !movableKeys.includes(tab.key),
   );
   const drawnCount = movableTabs.length + collapsing.length;
+  // What the row fits is worked out for the tabs staying, so they take the
+  // widths a close leaves them as its tab starts to collapse, while it gives
+  // its room up.
+  const openCount = movableTabs.length;
   const fixedCount = fixedTabs.length;
   // A row that scrolls has room for every tab at its full width, or, squeezed
   // past its icons, for every tab as an icon and the one up named.
@@ -383,7 +387,7 @@ export function TabStrip({
     const apply = () => {
       const room = row.clientWidth - ROW_PADDING - (hasNew ? NEW_TAB_ROOM : 0);
       setIconsFit(
-        stripLayout(room, drawnCount, fixedCount).visibleCount >= drawnCount,
+        stripLayout(room, openCount, fixedCount).visibleCount >= openCount,
       );
     };
     apply();
@@ -392,7 +396,7 @@ export function TabStrip({
     return () => {
       observer.disconnect();
     };
-  }, [drawnCount, fixedCount, hasNew, squeezes]);
+  }, [openCount, fixedCount, hasNew, squeezes]);
 
   useLayoutEffect(() => {
     const strip = stripRef.current;
@@ -403,12 +407,12 @@ export function TabStrip({
     const apply = () => {
       const row = stripLayout(
         strip.clientWidth - (fixedCount > 0 ? FIXED_MARGIN : 0),
-        drawnCount,
+        openCount,
         fixedCount,
       );
       const files = stripLayout(
         area.clientWidth - (hasNew ? NEW_TAB_ROOM : 0),
-        drawnCount,
+        openCount,
         0,
       );
       const next = { ...files, fixedIsNamed: row.density === "full" };
@@ -428,7 +432,7 @@ export function TabStrip({
     return () => {
       observer.disconnect();
     };
-  }, [drawnCount, fixedCount, hasNew, scrolls]);
+  }, [openCount, fixedCount, hasNew, scrolls]);
 
   // A scrolling row keeps the tab up in view, gliding to it as it changes or a
   // tab opens, and again once an opening tab has grown to its width.
@@ -466,7 +470,9 @@ export function TabStrip({
 
   // The run of tabs there is room for, kept over the selection.
   const selectedIndex = movableKeys.indexOf(selectedKey ?? "");
-  const liveCount = Math.max(0, visibleCount - collapsing.length);
+  // Counted for the tabs staying, as the layout is, since a scrolling row's
+  // count also has the ones collapsing.
+  const liveCount = Math.min(movableTabs.length, visibleCount);
   const start = Math.max(
     0,
     Math.min(selectedIndex - liveCount + 1, movableTabs.length - liveCount),
@@ -515,6 +521,7 @@ export function TabStrip({
       {drawnTabs.map(({ isClosing, tab }, index) => (
         <Tab
           density={tab.key === selectedKey ? selectedDensity : density}
+          easesWidth={collapsing.length > 0}
           isArriving={arriving.includes(tab.key)}
           isCarried={carriedKey === tab.key}
           isClosing={isClosing}
@@ -878,6 +885,7 @@ function tabWidths(area: HTMLElement | null): Map<string, number> {
 
 function Tab({
   density,
+  easesWidth,
   heldGrab,
   isArriving,
   isCarried,
@@ -899,6 +907,8 @@ function Tab({
   tab,
 }: {
   density: TabDensity;
+  /** A tab beside it is collapsing, so a change to its own width, as when it is the tab up next, keeps that tab's pace. */
+  easesWidth?: boolean;
   /** In the pointer's hand: how far left of the pointer its left edge stands, on screen. */
   heldGrab?: number;
   isArriving?: boolean;
@@ -988,11 +998,16 @@ function Tab({
         ? // A cap and floor to match the width, which the arriving motion
           // opens from nothing. A named tab is cut to the row's own width in
           // a narrow pane, so the one up shows its start and its close.
-          density === "icon"
-          ? "w-8 max-w-8 min-w-0 shrink-0"
-          : "w-40 max-w-[min(10rem,100cqw)] min-w-0 shrink-0"
+          cn(
+            density === "icon"
+              ? "w-8 max-w-8 min-w-0 shrink-0"
+              : "w-40 max-w-[min(10rem,100cqw)] min-w-0 shrink-0",
+            easesWidth &&
+              "transition-[width,max-width] duration-(--tab-motion) ease-out motion-reduce:transition-none",
+          )
         : cn(
             "max-w-60 flex-1 transition-[max-width] duration-(--tab-motion) ease-out motion-reduce:transition-none",
+            easesWidth && "transition-[max-width,min-width]",
             { compact: "min-w-15", full: "min-w-20", icon: "min-w-8" }[density],
             keptWidth !== undefined &&
               (isClosing
@@ -1044,8 +1059,10 @@ function Tab({
       cn(
         "pointer-events-none transition-all duration-(--tab-motion) ease-out",
         // A tab of its own width has no share to give up, so it gives the
-        // width. A class, since a motion element keeps a style value.
-        isScrolled && "w-0!",
+        // width. A class, since a motion element keeps a style value. What it
+        // shows is cut to that width, since a scroller counts anything past it
+        // as room to scroll and would jump once the tab is gone.
+        isScrolled && "w-0! overflow-clip",
       ),
   );
 
@@ -1059,19 +1076,14 @@ function Tab({
   };
 
   const hasIcon = tab.icon !== null && tab.icon !== undefined;
-  const glints =
-    (tab.isWorking === true || tab.isWaiting === true) &&
-    tab.glintIcon !== undefined;
+  const glints = tab.isWaiting === true && tab.glintIcon !== undefined;
   const contents = (
     <>
       {hasIcon && (
         <span
           className={cn(
             "relative flex size-4 shrink-0 items-center justify-center",
-            glints &&
-              (tab.isWaiting === true
-                ? "waiting-shiny-icon"
-                : "brand-shiny-icon"),
+            glints && "waiting-shiny-icon",
           )}
         >
           {tab.icon}
@@ -1099,7 +1111,7 @@ function Tab({
         <span
           className={cn(
             "min-w-0 whitespace-nowrap",
-            tab.isWorking && "brand-shiny-text",
+            tab.isWorking && "shiny-text",
           )}
         >
           {tab.title}
@@ -1121,7 +1133,7 @@ function Tab({
                   (isSelected
                     ? "title-fade-under-close"
                     : "group-hover/pane-tab:title-fade-under-close")),
-            tab.isWorking && "brand-shiny-text",
+            tab.isWorking && "shiny-text",
           )}
         >
           {tab.title}

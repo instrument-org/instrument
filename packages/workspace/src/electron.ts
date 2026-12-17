@@ -33,6 +33,7 @@ export {
   type AppCatalogEntry,
   catalogEntryIconApp,
   isDesktopAppOnly,
+  isOfferedOn,
   catalogEntryMcpEndpoint,
   catalogEntrySupportsApiKey,
   catalogEntryForApp,
@@ -77,6 +78,10 @@ export {
   type SignInEnd,
   type SignInOpensIn,
 } from "./lib/apps/connection";
+export {
+  commandSignInFor,
+  isServicesOnlyApp,
+} from "./lib/apps/command-sign-ins";
 export { computerName, waitInChat } from "./lib/chat/asks";
 export { computerPlaces } from "./lib/chat/computer-places";
 export {
@@ -135,7 +140,11 @@ export {
   setUpSite,
   switchWayIn,
 } from "./lib/apps/set-up";
-export { catalogSignInKind, catalogWayIn } from "./lib/apps/way-in";
+export {
+  catalogSignInKind,
+  catalogWayIn,
+  offersAnotherAccount,
+} from "./lib/apps/way-in";
 export {
   askMacosForBundledApp,
   bundledMacApp,
@@ -177,6 +186,7 @@ export {
   warmBashWorker,
 } from "./lib/bash-worker/client";
 export { CdpCommandTimeoutError } from "./lib/cdp-command-timeout-error";
+export { setHtmlToMarkdownWorkerFactory } from "./lib/html-to-markdown/convert";
 export { openTabGuest } from "./lib/open-tab-guest";
 export {
   runningScriptAskedFor,
@@ -293,9 +303,11 @@ export {
 } from "./lib/records/device-id";
 export {
   DEVICE_FILE_NAME,
+  readComputerForm,
   readComputerName,
   readDeviceFile,
   readDeviceName,
+  whenWorkspaceHasOtherDevice,
   whenWorkspaceHasPhone,
   writeDeviceFile,
 } from "./lib/records/device-file";

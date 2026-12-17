@@ -126,6 +126,9 @@ vi.mock("@/client/rpc/client", () => {
         return typeof key === "string" ? procedure([...route, key]) : undefined;
       },
     });
+  // Every answer is there on the first render, since a screen is read for its
+  // places as soon as it is up.
+  // oxlint-disable-next-line studio/no-handmade-rpc-mock -- see above
   return { rpcClient: procedure([]) };
 });
 vi.mock("@/client/components/theme-provider", () => ({
@@ -184,7 +187,7 @@ const CHAT: Chat = {
 };
 const PAGE = {
   group: "group",
-  id: "tab-page",
+  id: "tab_01M7EKJA7JST69N0RVMKWTP7Q9",
   kind: "page",
   openedAt: 0,
   title: "<page>",
@@ -257,16 +260,17 @@ const SITE_APP = {
 } as ComponentProps<typeof AppMenuButton>["app"];
 
 rpc.answers["apps.live.catalog"] = [
-  { name: "<app>", slug: "app" },
+  { name: "<app>", offeredHere: true, offersAnotherAccount: true, slug: "app" },
   {
     category: "notes",
     domain: "example.org",
     name: "<service>",
+    offeredHere: true,
     slug: "service",
   },
 ];
 rpc.answers["apps.live.catalogMarks"] = [
-  { name: "<app>", slug: "app" },
+  { name: "<app>", offersAnotherAccount: true, slug: "app" },
   { domain: "example.org", name: "<service>", slug: "service" },
 ];
 rpc.answers["apps.live.list"] = {
@@ -798,11 +802,14 @@ const SECTIONS: {
       [
         "Right-click a tab group",
         () => {
-          // A group of a page, whose row shows a name it is given, in a
-          // project with another one to move to.
+          // A group of two pages, which offers a name and is led by the
+          // first, in a project with another one to move to.
           show(
             <HeldTabsContext.Provider
-              value={atom<WindowTabs>({ activeByGroup: {}, tabs: [PAGE] })}
+              value={atom<WindowTabs>({
+                activeByGroup: {},
+                tabs: [PAGE, { ...PAGE, id: "tab_01M7EKJA7JST69N0RVMKWTP7QA" }],
+              })}
             >
               <GroupRow
                 chatTitles={new Map()}

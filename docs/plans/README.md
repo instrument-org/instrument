@@ -76,15 +76,16 @@ Each entry is the plan's title and the opening of its status.
 - [Seeded, disposable workspaces for driving and testing Studio](seeded-test-workspaces.md): Corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` wiring landed, on the 2.0 chat layout.
 - [Seeded workspaces on the Windows test host](seeded-workspaces-on-windows.md): The helper side has landed;
 - [Semantic prompt composer](semantic-prompt-composer.md): Landed for skills and apps, deferred for the rest.
-- [One shortcut table: in-app menu bar and a shortcut guide](shortcut-table-menu-bar-and-guide.md): Phases 1-3 landed, phase 4 not started (the Radix menubar primitive went with the developer panel that was its only user, so phase 4 adds it back;
 - [Sign in through the API, and run without one](sign-in-through-the-api.md): Sign-in through the API is built on both sides (`922527fee`), and the production build no longer requires any variable.
 - [Sign in with Apple](sign-in-with-apple.md): Planned, not started.
 - [Structure after the chat rework](structure-after-the-chat-rework.md): In progress.
+- [Tasks on your other computers](tasks-on-other-computers.md): Step 1 is built: the flag, `device.json` `form`, `status.json` once a second computer uses the folder with `takesTasks`, and Settings › Computers.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
 - [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only;
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
-- [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.0.4, with the contributor agreement accepted for Old Habit Softw...
-- [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed, nothing built (checked 2026-10-29: no host process, no protocol router, no command line).
+- [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.2 (bumped in place from 3.0.4), with the contributor agreement...
+- [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed.
+- [Run the workspace in its host process](workspace-in-its-host-process.md): Planned.
 - [The workspace is a folder you pick; this machine keeps the rest](workspace-layout.md): Built and landed on main (through 17a6cf898).
 
 ### Done
@@ -155,6 +156,7 @@ Each entry is the plan's title and the opening of its status.
 - [Sandbox and workspace adjustments](sandbox-and-workspace-adjustments.md): Landed.
 - [Sandboxed script runtimes as the default](sandboxed-script-runtimes.md): Landed 2026-09-10, all phases, in the end state the plan recommends: `python`/`python3` are the sandboxed CPython, `python-native` is the virtualenv interpre...
 - [Recovering a session whose history the provider will not accept](session-recovery-from-unsendable-content.md): Every phase has landed.
+- [One shortcut table: in-app menu bar and a shortcut guide](shortcut-table-menu-bar-and-guide.md): Phases 1-4 landed;
 - [A side panel down the window's right edge](side-panel.md): The panel, its open state per tab group, the corner controls, the Chat chip and the bookmarks bar's move to web pages are built.
 - [One window browser](single-window-browser.md): Landed.
 - [Weight the skill catalog so a named skill keeps its trigger](skill-catalog-weighting.md): Complete for the code half.

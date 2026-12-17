@@ -1,4 +1,3 @@
-import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import {
   Popover,
   PopoverContent,
@@ -16,7 +15,7 @@ import { type OpenAddress } from "./bookmark-menu";
 import { useChatActionsFor } from "./chat-actions";
 import { type RowDensity } from "./chat-list-view";
 import { chatListOptions } from "./chat-list-query";
-import { chatDotOf, ChatMarkIcon, isAsking } from "./chat-mark";
+import { ChatMarkIcon, chatStateIcon, isAtWork } from "./chat-mark";
 import { ChatRow } from "./chat-row";
 import { showChatsInPanel } from "./chats-ask";
 import { byLastUserMessage, type Chat } from "./chats";
@@ -151,12 +150,11 @@ export function RecentChatRow({
       isProjectShown={isProjectShown}
       mark={
         <ChatMarkIcon
-          dot={chatDotOf(chat)}
+          isUnread={chat.unread}
+          isWorking={isAtWork(chat)}
           icon={
             <span className="grid h-3.5 w-4 shrink-0 place-items-center [&_svg]:size-3.5">
-              {isAsking(chat) ? (
-                <ChatAskIcon />
-              ) : (
+              {chatStateIcon(chat) ?? (
                 <ScreenMark
                   appsBySlug={appsBySlug}
                   chatId={undefined}

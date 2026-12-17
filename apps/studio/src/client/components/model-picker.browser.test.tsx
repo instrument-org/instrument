@@ -842,51 +842,56 @@ describe("ModelPicker in a browser", () => {
 });
 
 describe("a model's choices", () => {
-  const thinks: AIGatewayModel.Type = {
-    ...sonnet,
-    choices: {
-      defaultLabel: "Medium",
-      efforts: [
-        { id: "medium", label: "Medium" },
-        { description: "Takes its time", id: "high", label: "High" },
-      ],
-      fast: { off: { note: "Fast is off.", row: "Usage credits are off" } },
-    },
+  const choices: AIGatewayModel.Type["choices"] = {
+    defaultLabel: "Medium",
+    efforts: [
+      { id: "medium", label: "Medium" },
+      { description: "Takes its time", id: "high", label: "High" },
+    ],
+    fast: { off: { note: "Fast is off.", row: "Usage credits are off" } },
+  };
+  const thinks: AIGatewayModel.Type = { ...sonnet, choices };
+  const opus: AIGatewayModel.Type = {
+    ...anthropic({ canonicalId: "claude-opus-5.5", name: "Claude Opus 5.5" }),
+    choices,
   };
   function Harness({
-    model,
+    models: listed,
     onPick,
   }: {
-    model: AIGatewayModel.Type;
-    onPick: () => void;
+    models: AIGatewayModel.Type[];
+    onPick: (...args: unknown[]) => void;
   }) {
+    const [uri, setUri] = useState(listed[0]?.uri);
     const [choice, setChoice] = useState<ModelChoice>();
     return (
       <div className="p-40 pt-80">
         <ModelPicker
           choice={choice}
-          models={[model]}
-          modelURI={model.uri}
+          models={listed}
+          modelURI={uri}
           onChoiceChange={setChoice}
-          onValueChange={onPick}
-          selectedModel={model}
+          onValueChange={(next, picked) => {
+            onPick(next, picked);
+            setUri(next);
+            setChoice(picked?.choice);
+          }}
+          selectedModel={listed.find((model) => model.uri === uri)}
         />
       </div>
     );
   }
   const trigger = () => page.getByRole("combobox", { name: "Model" });
   const words = () => page.getByRole("button", { name: /^Effort and speed/ });
+  const levels = (name: string) =>
+    page.getByRole("button", { name: `Change effort and speed for ${name}` });
 
   it("are first made on the model's row, without picking the model again", async () => {
     const onPick = vi.fn();
-    await renderInBrowser(<Harness model={thinks} onPick={onPick} />);
+    await renderInBrowser(<Harness models={[thinks]} onPick={onPick} />);
     await expect.element(words()).not.toBeInTheDocument();
     await userEvent.click(trigger());
-    await userEvent.click(
-      page.getByRole("button", {
-        name: "Change effort and speed for Claude Sonnet 5.5",
-      }),
-    );
+    await userEvent.click(levels("Claude Sonnet 5.5"));
     expect(await ariaSnapshot("[role=menu]")).toMatchInlineSnapshot(`
       "- menu "Change effort and speed for Claude Sonnet 5.5":
         - menuitemcheckbox "Default (Medium)" [checked]
@@ -897,31 +902,91 @@ describe("a model's choices", () => {
         - menuitemcheckbox "Fast Usage credits are off" [disabled]"
     `);
     await userEvent.click(page.getByRole("menuitemcheckbox", { name: "High" }));
-    // The menu stays up over the picker, and neither closes.
-    await expect
-      .element(page.getByRole("menuitemcheckbox", { name: "High" }))
-      .toBeChecked();
+    // A level closes the menu and the picker together.
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    await expect.element(trigger()).toHaveAttribute("aria-expanded", "false");
+    await expect.element(words()).toHaveTextContent("High");
     expect(onPick).not.toHaveBeenCalled();
   });
 
   it("are changed from the words in the button, which go on Default", async () => {
-    await renderInBrowser(<Harness model={thinks} onPick={vi.fn()} />);
+    await renderInBrowser(<Harness models={[thinks]} onPick={vi.fn()} />);
     await userEvent.click(trigger());
-    await userEvent.click(
-      page.getByRole("button", {
-        name: "Change effort and speed for Claude Sonnet 5.5",
-      }),
-    );
+    await userEvent.click(levels("Claude Sonnet 5.5"));
     await userEvent.click(page.getByRole("menuitemcheckbox", { name: "High" }));
-    // The menu, whatever tooltip is up over it, then the picker.
-    await userEvent.keyboard("{Escape}");
-    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
-    await userEvent.keyboard("{Escape}");
     await expect.element(words()).toHaveTextContent("High");
     await userEvent.click(words());
     await userEvent.click(
       page.getByRole("menuitemcheckbox", { name: "Default (Medium)" }),
     );
     await expect.element(words()).not.toBeInTheDocument();
+  });
+
+  it("pick another model at a level from its row", async () => {
+    const onPick = vi.fn();
+    await renderInBrowser(<Harness models={[thinks, opus]} onPick={onPick} />);
+    await userEvent.click(trigger());
+    // Only the chosen row shows its levels until another is highlighted.
+    await expect.element(levels("Claude Opus 5.5")).not.toBeInTheDocument();
+    await userEvent.hover(
+      page.getByRole("option", { name: /Claude Opus 5\.5/ }),
+    );
+    await userEvent.click(levels("Claude Opus 5.5"));
+    // Another model's levels start on Default, whatever the chosen one has.
+    await expect
+      .element(page.getByRole("menuitemcheckbox", { name: "Default (Medium)" }))
+      .toBeChecked();
+    await userEvent.click(page.getByRole("menuitemcheckbox", { name: "High" }));
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(opus.uri, {
+      choice: {
+        effort: "high",
+        model: opus.canonicalId,
+        provider: opus.params.provider,
+      },
+    });
+    await expect.element(trigger()).toHaveAttribute("aria-expanded", "false");
+    await expect.element(trigger()).toMatchTextContent("Claude Opus 5.5");
+    await expect.element(words()).toHaveTextContent("High");
+  });
+
+  it("open from the search with → on the highlighted row", async () => {
+    const onPick = vi.fn();
+    await renderInBrowser(<Harness models={[thinks, opus]} onPick={onPick} />);
+    await userEvent.click(trigger());
+    await userEvent.keyboard("opus");
+    // With the caret inside the search, → moves the caret.
+    await userEvent.keyboard("{ArrowLeft}{ArrowRight}");
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect
+      .element(page.getByRole("menu"))
+      .toHaveAccessibleName("Change effort and speed for Claude Opus 5.5");
+    // ← backs out to the search, which keeps the keys.
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("combobox", { name: "Search models" }))
+      .toHaveFocus();
+    // The menu opens on its first level, Default.
+    await userEvent.keyboard("{ArrowRight}");
+    await expect
+      .element(page.getByRole("menuitemcheckbox", { name: "Default (Medium)" }))
+      .toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect
+      .element(page.getByRole("menuitemcheckbox", { name: "Medium" }))
+      .toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect
+      .element(page.getByRole("menuitemcheckbox", { name: "High" }))
+      .toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(opus.uri, {
+      choice: {
+        effort: "high",
+        model: opus.canonicalId,
+        provider: opus.params.provider,
+      },
+    });
   });
 });

@@ -1,5 +1,6 @@
 import { DICTATION_LANGUAGES } from "@/shared/dictation";
 import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
+import { osConventionsFor } from "@/shared/os-conventions";
 import { SEARCH_ENGINES, SearchEngineIdSchema } from "@/shared/search-engines";
 import { APP_NAME } from "@instrument-org/shared";
 import {
@@ -8,6 +9,8 @@ import {
 } from "@instrument-org/workspace/electron";
 import path from "node:path";
 import { z } from "zod";
+
+import type { preferences } from "./routes/preferences";
 
 /**
  * The calls a window makes for the person that the action log keeps, by
@@ -113,7 +116,26 @@ const RELEASE_CHANNELS: Record<string, string> = {
   latest: "Stable",
 };
 
-const ROUTES: Record<string, Mapper> = {
+/**
+ * The preference setters the log does not keep: a toolbar's arrangement,
+ * where a development build finds the API, and that the Open at login offer
+ * was shown.
+ */
+type UnrecordedSetter =
+  | "setAdBlockingPinned"
+  | "setOpenAtLoginOffered"
+  | "setPlatformApiServer";
+
+/**
+ * Every other preference setter, by its route. `ROUTES` has to name each,
+ * so a new setter does not compile until it is recorded or listed above.
+ */
+type RecordedSetter = `preferences.${Exclude<
+  Extract<keyof typeof preferences, `set${string}`>,
+  UnrecordedSetter
+>}`;
+
+const ROUTES = {
   // A sign-in that went on to the website is signed in all the same.
   "auth.signInSocial": mapper(z.unknown(), z.string(), (_input, outcome) =>
     outcome === "signed-in" || outcome === "on-web"
@@ -197,6 +219,16 @@ const ROUTES: Record<string, Mapper> = {
     "Download updates automatically",
     z.object({ on: z.boolean() }),
     ({ on }) => onOff(on),
+  ),
+  "preferences.setKeepRunning": setting(
+    `Keep running in ${osConventionsFor(process.platform).trayPlace}`,
+    Enabled,
+    ({ enabled }) => onOff(enabled),
+  ),
+  "preferences.setOpenAtLogin": setting(
+    "Open at login",
+    Enabled,
+    ({ enabled }) => onOff(enabled),
   ),
   // Turned off, the log stops before the call is through, so only an On is
   // kept: the gap before it reads as the history being off.
@@ -290,12 +322,24 @@ const ROUTES: Record<string, Mapper> = {
     Enabled,
     ({ enabled }) => onOff(enabled),
   ),
+  // A link type the person ticked "Always open" for, as Settings lists it.
+  "utils.openAppLink": mapper(
+    z.object({ answer: z.literal("always"), url: z.url() }),
+    z.object({ opened: z.literal(true) }),
+    ({ url }) => [
+      {
+        kind: "setting",
+        name: "Open links without asking",
+        value: `Always open ${new URL(url).protocol} links`,
+      },
+    ],
+  ),
   "utils.forgetAlwaysOpenAppLinks": setting(
     "Open links without asking",
     z.object({ scheme: z.string() }),
     ({ scheme }) => `Ask first for ${scheme} links`,
   ),
-};
+} satisfies Record<RecordedSetter, Mapper> & Record<string, Mapper>;
 
 /** What a successful call to `route` says the person did: nothing for most calls, one action or a few for these. */
 export function actionsOfCall(
@@ -303,5 +347,6 @@ export function actionsOfCall(
   input: unknown,
   output: unknown,
 ): ActionInput[] {
-  return ROUTES[route.join(".")]?.(input, output) ?? [];
+  const routes: Record<string, Mapper> = ROUTES;
+  return routes[route.join(".")]?.(input, output) ?? [];
 }

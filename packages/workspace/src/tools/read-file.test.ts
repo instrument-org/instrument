@@ -5,12 +5,13 @@ import { cpSync, mkdtempSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { FFMPEG_PATH } from "../lib/ffmpeg";
 import { type RegionInput } from "../lib/image-preview";
 import { measureImage } from "../lib/render-image";
 import { grantFolder } from "../lib/chat/grants";
+import { SANDBOX_MAX_BYTES } from "../lib/shell-fs";
 import { shellPath } from "../lib/workspace-fs-layout";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
@@ -216,7 +217,123 @@ describe("ReadFile", () => {
     expect(Buffer.from(content, "utf8").toString("utf8")).toStrictEqual(
       content,
     );
-    expect(content).toContain(`${"a".repeat(1999)}...`);
+    expect(content.split("\n")[0]).toBe("a".repeat(1999));
+  });
+
+  it("says a line was cut on a line of its own, never in the file's text", async () => {
+    // A marker inside the line read as part of it: a model copying what it
+    // read wrote the `...` back into JSON and CSV.
+    const filePath = await probe(
+      "cut-line-probe.json",
+      `{\n  "data": "${"x".repeat(2400)}"\n}\n`,
+    );
+    const value = await readText({ filePath });
+    expect(value.content.split("\n")[1]).toBe(`  "data": "${"x".repeat(1989)}`);
+
+    const text = ReadFile.toModelOutput({
+      input: { explanation: "read", filePath },
+      output: value,
+      toolCallId: "123",
+    });
+    expect(
+      text.type === "text" &&
+        text.value.replace(/x{1989}/, "<1989 x>").replace(/\s+$/, ""),
+    ).toMatchInlineSnapshot(`
+      "<path>./cut-line-probe.json</path>
+      <content>
+         1→{
+         2→  "data": "<1989 x>
+      [line 2 is 2KB; only its first 2000 characters are shown above]
+         3→}
+         4→
+      </content>"
+    `);
+  });
+
+  // Windows tools (PowerShell's Out-File, Excel's Unicode Text) write UTF-16
+  // with a byte order mark, which read as UTF-8 is every other byte NUL.
+  it.each([
+    ["little-endian", "utf-16le", [0xff, 0xfe]],
+    ["big-endian", "utf-16be", [0xfe, 0xff]],
+  ])(
+    "reads UTF-16 %s text by its byte order mark",
+    async (_, encoding, bom) => {
+      const text = "name,city\r\nAdé,Zürich\r\n";
+      const little = Buffer.from(text, "utf16le");
+      const filePath = await probe(
+        `utf16-${encoding}.csv`,
+        Buffer.concat([
+          Buffer.from(bom),
+          encoding === "utf-16le" ? little : little.swap16(),
+        ]),
+      );
+      expect(await readText({ filePath })).toMatchObject({
+        content: "name,city\nAdé,Zürich\n",
+        totalLines: 3,
+      });
+    },
+  );
+
+  it("measures each line once when cutting a read to the byte cap", async () => {
+    // Re-measuring every remaining line once per line dropped took a second
+    // on this file (three with CJK text), on the thread that paints the
+    // window. Counted rather than timed: the characters measured stay a
+    // small multiple of the file's.
+    const text = `${"a".repeat(2000)}\n`.repeat(2000);
+    const filePath = await probe("byte-cap-probe.txt", text);
+    const byteLength = vi.spyOn(Buffer, "byteLength");
+    try {
+      const value = await readText({ filePath });
+      expect(value).toMatchObject({
+        displayedLines: 25,
+        truncatedByBytes: true,
+      });
+      const measured = byteLength.mock.calls.reduce(
+        (sum, [input]) => sum + (typeof input === "string" ? input.length : 0),
+        0,
+      );
+      expect(measured).toBeLessThan(3 * text.length);
+    } finally {
+      byteLength.mockRestore();
+    }
+  });
+
+  it("reads a page deep in a large file without decoding the rest", async () => {
+    // A large file read, decoded and split whole held the window, since
+    // read_file runs on the main process: 200 MB of log took a gigabyte.
+    const text = Array.from(
+      { length: 100_000 },
+      (_, i) => `line ${i + 1} ${"x".repeat(20)}`,
+    ).join("\n");
+    const filePath = await probe("large-probe.log", text);
+    const toString = vi.spyOn(Buffer.prototype, "toString");
+    try {
+      const value = await readText({ filePath, limit: 2, offset: 70_000 });
+      expect(value).toMatchObject({
+        content: `line 70000 ${"x".repeat(20)}\nline 70001 ${"x".repeat(20)}`,
+        offset: 70_000,
+        totalLines: 100_000,
+      });
+      const decoded = toString.mock.contexts.map((bytes) =>
+        Buffer.isBuffer(bytes) ? bytes.byteLength : 0,
+      );
+      expect(Math.max(...decoded)).toBeLessThan(text.length / 10);
+    } finally {
+      toString.mockRestore();
+    }
+  });
+
+  it("refuses a file past the shell's read limit, as cat does", async () => {
+    // Sparse, so the test writes almost nothing.
+    const filePath = await probe("over-limit.log", "start\n");
+    await fs.truncate(
+      path.join(fixturesPath, "over-limit.log"),
+      SANDBOX_MAX_BYTES + 1,
+    );
+    const result = await read({ filePath });
+    expect(result.isErr() && result.error.message).toContain(
+      "too large to read whole",
+    );
   });
 
   it("tells the model which media it can read", async () => {
@@ -270,6 +387,23 @@ describe("ReadFile", () => {
   });
 
   describe("images", () => {
+    // A name with no extension, or one a download or a script got wrong,
+    // said nothing of an image whose bytes plainly are one.
+    it.each(["screenshot", "screenshot.dat"])(
+      "reads an image named %s by its bytes",
+      async (name) => {
+        const drawn = await drawPng("named-by-bytes.png", "32x24");
+        await fs.rename(
+          path.join(fixturesPath, drawn),
+          path.join(fixturesPath, name),
+        );
+        expect(await readImage({ filePath: `./${name}` })).toMatchObject({
+          mimeType: "image/png",
+          width: 32,
+        });
+      },
+    );
+
     it.each([
       {
         expected: { height: 240, viewHeight: 240, viewWidth: 320, width: 320 },

@@ -1,11 +1,9 @@
 import { logger } from "@/electron-main/lib/electron-logger";
+import { runProgram } from "@instrument-org/workspace/program-runner";
 import { BrowserWindow, powerMonitor } from "electron";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 
 import { windowsPowerShell } from "../lib/windows-system-program";
-
-const execFileAsync = promisify(execFile);
+import { foregroundProcessIdFromUser32 } from "./windows-foreground";
 
 const LOOKUP_TIMEOUT_MS = 5000;
 
@@ -52,7 +50,8 @@ export function readsAsInFront({
 
 /**
  * Whether the person has one of the app's windows in front of them. On
- * Windows this asks the OS, through a PowerShell start, but only when
+ * Windows this asks the OS, through user32 (PowerShell where user32 could
+ * not be loaded), but only when
  * Electron says a window has focus, since its "not focused" is right.
  * A window the main process puts up, the app's own and a native dialog
  * alike, belongs to this process.
@@ -73,24 +72,49 @@ export async function isAppInFront(): Promise<boolean> {
   });
 }
 
+// Why user32 could not be read, once it failed; PowerShell answers from then on.
+let user32Failure: unknown;
+
 async function windowsForegroundProcessId(): Promise<number | undefined> {
-  try {
-    const { stdout } = await execFileAsync(
-      windowsPowerShell(),
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        // Encoded, so the script's double quotes reach PowerShell intact.
-        "-EncodedCommand",
-        Buffer.from(FOREGROUND_PROCESS_SCRIPT, "utf16le").toString("base64"),
-      ],
-      { timeout: LOOKUP_TIMEOUT_MS, windowsHide: true },
+  if (user32Failure === undefined) {
+    try {
+      return foregroundProcessIdFromUser32();
+    } catch (error) {
+      user32Failure = error;
+      logger.warn(
+        "Could not read the foreground window from user32; asking PowerShell",
+        error,
+      );
+    }
+  }
+  return foregroundProcessIdFromPowerShell();
+}
+
+// Started from the program runner's thread: starting PowerShell from main
+// held it about a second, which froze typing as each chat finished.
+async function foregroundProcessIdFromPowerShell(): Promise<
+  number | undefined
+> {
+  const result = await runProgram({
+    args: [
+      "-NoProfile",
+      "-NonInteractive",
+      // Encoded, so the script's double quotes reach PowerShell intact.
+      "-EncodedCommand",
+      Buffer.from(FOREGROUND_PROCESS_SCRIPT, "utf16le").toString("base64"),
+    ],
+    env: process.env,
+    file: windowsPowerShell(),
+    timeoutMs: LOOKUP_TIMEOUT_MS,
+  });
+  if (result.exitCode !== 0) {
+    logger.warn(
+      "Could not ask Windows which app is in front",
+      result.shortMessage ?? result.all,
     );
-    const owner = Number.parseInt(stdout.trim(), 10);
-    // 0, no window in front at all (a locked screen), is not this app.
-    return Number.isInteger(owner) ? owner : undefined;
-  } catch (error) {
-    logger.warn("Could not ask Windows which app is in front", error);
     return undefined;
   }
+  const owner = Number.parseInt(result.stdout.trim(), 10);
+  // 0, no window in front at all (a locked screen), is not this app.
+  return Number.isInteger(owner) ? owner : undefined;
 }

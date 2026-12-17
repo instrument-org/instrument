@@ -60,14 +60,16 @@ export function moveEntrySync(from: string, to: string): void {
  * so a copy cut short is never taken for a finished one. A partial copy an
  * earlier run left beside `to`, from whichever process, goes first: `from` is
  * still whole, so it was only ever a copy of it. `beforeRename` runs on the
- * whole copy before it takes its place. Answers which it did: a copy leaves
- * `from` where it was, for the caller to remove. Throws when a step fails,
- * leaving `from` where it was and `to` free but for a partial copy.
+ * whole copy before it takes its place, and `onLinkLeft` hears of each link
+ * the copy left out. Answers which it did: a copy leaves `from` where it
+ * was, for the caller to remove. Throws when a step fails, leaving `from`
+ * where it was and `to` free but for a partial copy.
  */
 export function placeEntrySync(
   from: string,
   to: string,
   beforeRename?: (copy: string) => void,
+  onLinkLeft?: LinkLeft,
 ): "copied" | "renamed" {
   fs.mkdirSync(path.dirname(to), { recursive: true });
   for (const partial of partialCopiesOf(to)) {
@@ -82,7 +84,7 @@ export function placeEntrySync(
     }
   }
   const partial = `${to}${PARTIAL_INFIX}${process.pid.toString()}`;
-  copyEntrySync(from, partial);
+  copyEntrySync(from, partial, onLinkLeft);
   beforeRename?.(partial);
   renameRetrying(partial, to);
   return "copied";
@@ -93,23 +95,104 @@ export function placeEntrySync(
  * kept. On macOS through `ditto`, which also carries what Node's copies leave
  * behind: extended attributes (Finder tags, where a download came from),
  * resource forks and ACLs. ditto follows a link given as the whole entry, so
- * that one is copied as Node copies it.
+ * that one is copied as {@link copyTreeSync} copies it, as is everything on
+ * other systems.
  */
-export function copyEntrySync(from: string, to: string): void {
+export function copyEntrySync(
+  from: string,
+  to: string,
+  onLinkLeft?: LinkLeft,
+): void {
   if (process.platform === "darwin" && !fs.lstatSync(from).isSymbolicLink()) {
     childProcess.execFileSync(DITTO_PATH, [from, to], {
       stdio: ["ignore", "ignore", "pipe"],
     });
     return;
   }
-  fs.cpSync(from, to, {
-    preserveTimestamps: true,
-    recursive: true,
-    verbatimSymlinks: true,
-  });
+  copyTreeSync(from, to, onLinkLeft);
 }
 
 const DITTO_PATH = "/usr/bin/ditto";
+
+/** Told of a link a copy could not make at `to`, which it left out. */
+type LinkLeft = (link: string, error: unknown) => void;
+
+/**
+ * Copies a file or folder entry by entry, never through a link: a link,
+ * a Windows junction included, is made again as a link to the same place,
+ * whether or not anything is there. Where the place copied to cannot hold
+ * that link (a junction on a network share, a symbolic link on Windows
+ * without the right to make one), it is left out and named to `onLinkLeft`,
+ * since what a link points to is never in the folder copied. Files and
+ * folders keep their timestamps where the place allows it. Throws a
+ * JavaScript error when a file or folder cannot be read or written.
+ *
+ * `fs.cpSync` is not used: its native copy follows a junction as a folder
+ * and ends the whole process, with no error to catch, on one it cannot
+ * open or on a folder it cannot read.
+ */
+export function copyTreeSync(
+  from: string,
+  to: string,
+  onLinkLeft?: LinkLeft,
+): void {
+  const stats = fs.lstatSync(from);
+  if (stats.isSymbolicLink()) {
+    copyLinkSync(from, to, onLinkLeft);
+    return;
+  }
+  if (stats.isDirectory()) {
+    fs.mkdirSync(to);
+    // oxlint-disable-next-line studio/no-sync-content-read -- a move runs before anything opens what it moves, so it stays synchronous like the rest of this module
+    for (const name of fs.readdirSync(from)) {
+      copyTreeSync(path.join(from, name), path.join(to, name), onLinkLeft);
+    }
+  } else if (stats.isFile()) {
+    // oxlint-disable-next-line studio/no-sync-content-read -- a move runs before anything opens what it moves, so it stays synchronous like the rest of this module
+    fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
+  } else {
+    // A socket or a pipe is a program's, gone with it.
+    return;
+  }
+  try {
+    fs.utimesSync(to, stats.atime, stats.mtime);
+  } catch {
+    // A place that keeps no times of its own still has the whole copy.
+  }
+}
+
+function copyLinkSync(from: string, to: string, onLinkLeft?: LinkLeft) {
+  const target = fs.readlinkSync(from);
+  // Windows makes a link to a folder and one to a file differently, and a
+  // junction, unlike a symbolic link, needs no special right, though only
+  // on a local disk. A link to nothing is most often a junction a package
+  // manager made.
+  const kinds: (fs.symlink.Type | undefined)[] =
+    process.platform !== "win32"
+      ? [undefined]
+      : (statOrUndefined(from)?.isDirectory() ?? true)
+        ? ["junction", "dir"]
+        : ["file"];
+  let failure: unknown;
+  for (const kind of kinds) {
+    try {
+      fs.symlinkSync(target, to, kind);
+      return;
+    } catch (error) {
+      failure = error;
+      removeIfEmptySync(to);
+    }
+  }
+  onLinkLeft?.(from, failure);
+}
+
+function statOrUndefined(entry: string): fs.Stats | undefined {
+  try {
+    return fs.statSync(entry);
+  } catch {
+    return undefined;
+  }
+}
 
 /** The partial copies {@link placeEntrySync} left beside `to`, by any process. */
 function partialCopiesOf(to: string): string[] {
@@ -166,9 +249,32 @@ export function removeEntrySync(entry: string): void {
     return;
   }
   if (stats.isDirectory()) {
+    if (process.platform === "win32") {
+      unlinkLinksWithinSync(entry);
+    }
+    // oxlint-disable-next-line studio/no-junction-following-fs -- on Windows the links under it are unlinked above, so this walks none; elsewhere it takes a link for a link
     fs.rmSync(entry, { force: true, maxRetries: 3, recursive: true });
   } else {
     fs.unlinkSync(entry);
+  }
+}
+
+/**
+ * Unlinks every link under a folder, never following one. On Windows,
+ * Node's own recursive delete walks into a junction as a folder, deleting
+ * what it points to, and stops at a junction to nothing as if the delete
+ * were done.
+ */
+function unlinkLinksWithinSync(dir: string): void {
+  // oxlint-disable-next-line studio/no-sync-content-read -- a move runs before anything opens what it moves, so it stays synchronous like the rest of this module
+  for (const name of fs.readdirSync(dir)) {
+    const entry = path.join(dir, name);
+    const stats = fs.lstatSync(entry);
+    if (stats.isSymbolicLink()) {
+      fs.unlinkSync(entry);
+    } else if (stats.isDirectory()) {
+      unlinkLinksWithinSync(entry);
+    }
   }
 }
 

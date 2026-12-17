@@ -15,6 +15,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A draft names another computer's file by its path](a-draft-names-another-computers-file-by-its-path.md): open, low impact, checked 2026-12-11.
 - [A drag area under a screen still takes the press](a-drag-area-under-a-screen-still-takes-the-press.md): fixed for inert content by a rule in `globals.css`, and `drag-audit.mjs` finds any other case.
 - [A driven chord opens the About panel](a-driven-chord-opens-the-about-panel.md): fixed on both paths (drive skill and guest relay d91dd7a74), checked 2026-10-02.
+- [A faked `process.platform` on a Mac cannot stand in for Linux and Windows CI](a-faked-platform-cannot-stand-in-for-linux-and-windows-ci.md): closed as not workable, measured 2026-12-16.
 - [A fetch that succeeds and returns no content](a-fetch-that-succeeds-and-returns-no-content.md): open.
 - [A file the user asks for gets copied somewhere writable](a-fetched-file-gets-copied-somewhere-writable.md): fixed in 0c256870d, measured below;
 - [A file tab's new page loses what the workspace kept by page](a-file-tabs-new-page-loses-what-was-kept-by-page.md): fixed for the records;
@@ -27,11 +28,13 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A sleeping Mac answers in dark wakes, late and with no promise](a-sleeping-mac-answers-in-dark-wakes.md): working as the platform designs it, researched and observed 2026-11-12.
 - [A stalled disk parks whatever reads it, the app and a test run alike](a-stalled-disk-parks-the-whole-test-run.md): the app path is bounded;
 - [A task cannot look at what it drew](a-task-cannot-look-at-what-it-drew.md): harness gap fixed in 95af4cfc3 (`hasNoWindow`;
+- [A copier started from Terminal or SSH cannot ask iCloud to download](a-terminal-launched-copier-cannot-ask-icloud-to-download.md): open, affects testing only.
 - [A thumbnail request nobody wants is still drawn](a-thumbnail-request-nobody-wants-is-still-drawn.md): contained, checked 2026-10-27.
 - [A window stuck above other apps that macOS reports as normal](a-window-stuck-above-other-apps.md): open, seen twice, on 2.1.0-beta.22 (macOS 27.0) and 3.0.10-beta.0 (macOS 27.0.1, 2026-12-10), and not reproduced.
 - [Admin asks added values that older builds drop](admin-asks-added-values-older-builds-drop.md): open, checked 2026-11-28.
 - [Agent-browser `download` never restores the browser's download behavior](agent-browser-download-behavior-not-reset.md): moot here.
 - [Agent-browser's network-idle wait reported success when it timed out](agent-browser-network-idle-reports-done-on-timeout.md): fixed upstream.
+- [Agent-browser's `--observe` waits out a cross-site frame in the app's tabs](agent-browser-observe-waits-on-cross-site-frames.md): fixed in the CDP bridge, found 2026-12-16 against agent-browser 0.45.1, the release that added `--observe`.
 - [Orphaned agent-browser daemons](agent-browser-orphaned-daemons.md): partly fixed.
 - [Agent-browser snapshot refs die on the daemon idle timeout](agent-browser-ref-map-idle-ttl.md): fixed in 20647086c by raising the daemon idle timeout to five minutes;
 - [Agent-browser's `type` presses Enter for every line break](agent-browser-type-presses-enter-for-line-breaks.md): worked around in the wrapper (`agent-browser-typed-text.ts`), which types text with a line break inside it as one insertion;
@@ -56,6 +59,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A chat's pane tabs drift from the window's tabs](chat-pane-tabs-drift-from-window-tabs.md): resolved in 6271b8163 and e77442cdb, checked 2026-11-07: the pane draws the window's strip in its squeezing mode.
 - [A ChatGPT account cannot generate images, so a plan-only user has no image tool](chatgpt-account-cannot-generate-images.md): known, by design upstream.
 - [OpenAI models cite our search results in ChatGPT's private-use encoding, and the fix costs more than the bug](chatgpt-citation-markers-in-model-output.md): known, deliberately not fixed.
+- [A ChatGPT account's default thinking level is its own](chatgpt-default-reasoning-level-differs-by-account.md): working as designed, measured 2026-12-16 on 3.1.3;
 - [The tab groups introduction shows over setup's notifications step](coach-marks-show-over-setup.md): resolved: the window counts a page setup holds on screen as setup being up, and the introduction waits under setup.
 - [Command-drag never drops in Electron on the Mac](command-drag-never-drops-in-electron-on-mac.md)
 - [Connector authentication: technical notes](connector-authentication-technical-notes.md): reference, partly overtaken.
@@ -122,10 +126,12 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Token cost per task: where it goes and what would move it](token-cost-per-task-baseline.md): record of one baseline, measured 2026-09-24 over one developer's local task history.
 - [Tool errors that invite repair loops](tool-errors-that-invite-repair-loops.md): fixed, checked 2026-10-02.
 - [The transcript column jumps while a turn runs](transcript-column-jumps-while-a-turn-runs.md): still open, instrumented but not diagnosed, checked 2026-10-02.
+- [Typed text landed reversed in a search box](typed-text-landed-reversed-in-a-search-box.md): open, seen once (a chat on 2026-12-10), checked 2026-12-16 across every chat on one Mac.
 - [TypeScript 7 (tsgo): why we ran a dual TypeScript setup](typescript-7-native-preview-dual-package.md): resolved, checked 2026-10-15.
 - [A macOS update check un-stages the build it just confirmed](update-check-un-stages-the-macos-build.md): resolved in `create-app-updater.ts` (a check downloads only when nothing is staged) and `update.ts` (on macOS a download is reported only once Squirrel.Mac h...
 - [WebMCP: what it would take for the agent's browser to call a site's own tools](webmcp-agent-browser-readiness.md): working as of 2026-10-15.
 - [WhatsApp Web refuses the in-app browser](whatsapp-web-refuses-the-in-app-browser.md): fixed 2026-12-09.
+- [Where animations lost their frames](where-animations-lost-their-frames.md): a record of causes found and fixed, each measured at the time;
 - [Where coding agents lose time in this repo](where-coding-agents-lose-time-in-this-repo.md): measured on 2026-10-12 over coding-agent sessions from 2026-09-28 to then;
 - [Where the in-app agent fails](where-the-in-app-agent-fails.md): measured on 2026-10-12 over real chats and eval runs from 2026-10-01 to then;
 - [Which Workers AI models can run the product](which-workers-ai-models-can-run-the-product.md): measured 2026-09-06/07 against the Cloudflare Workers AI catalog, GPT 5.6 Luna as the control.

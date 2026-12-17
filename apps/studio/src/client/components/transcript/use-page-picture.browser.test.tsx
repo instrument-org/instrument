@@ -14,12 +14,12 @@ const rpc = vi.hoisted(() => ({
     >(),
   get: vi.fn<(input: { key: string }) => Promise<Picture>>(),
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     browser: {
       thumbnails: { capture: { call: rpc.capture }, get: { call: rpc.get } },
     },
-  },
+  }),
 }));
 
 // The window's guest for the tab, there or not as the test says.

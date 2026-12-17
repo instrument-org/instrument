@@ -742,6 +742,17 @@ describe("feedback", () => {
     ).toBe("bad");
   });
 
+  it("names the report it answers as the service reads it", () => {
+    expect(
+      reports.feedbackReportInput({
+        answerTo: "k7q2mxa4hn3w",
+        items: [],
+        surface: "agent-offer",
+        title: "The link was wrong",
+      }),
+    ).toHaveProperty("answer_to", "k7q2mxa4hn3w");
+  });
+
   it("sends the items' files and events, with no details", () => {
     const sent = input([
       item("chat", [
@@ -863,6 +874,30 @@ describe("feedback", () => {
     ],
     [{ kind: "screen", name: "Tasks › Draft the lease" }, { name: "Tasks" }],
     [
+      {
+        did: "moved",
+        kind: "change",
+        name: "Home",
+        thing: "workspace",
+        to: "/Users/mac-user/Documents/Instrument",
+      },
+      { name: "a workspace", to: "a folder" },
+    ],
+    [
+      {
+        did: "removed",
+        from: "Garden",
+        kind: "change",
+        name: "/Users/mac-user/Sites/garden",
+        thing: "folder",
+      },
+      { from: "a project", name: "a folder" },
+    ],
+    [
+      { did: "added", kind: "change", name: "Trip plans", thing: "bookmark" },
+      { name: "a bookmark" },
+    ],
+    [
       { kind: "setting", name: "Theme", value: "Dark" },
       { name: "Theme", value: "Dark" },
     ],
@@ -873,6 +908,25 @@ describe("feedback", () => {
         typeof reports.redactedAction
       >[0]),
     ).toMatchObject(kept);
+  });
+
+  it("drops the name a project had before a rename", () => {
+    expect(
+      reports.redactedAction({
+        at: "2026-11-05T22:18:00.000Z",
+        did: "renamed",
+        from: "Garden",
+        kind: "change",
+        name: "Yard",
+        thing: "project",
+      }),
+    ).toEqual({
+      at: "2026-11-05T22:18:00.000Z",
+      did: "renamed",
+      kind: "change",
+      name: "a project",
+      thing: "project",
+    });
   });
 
   it.each([

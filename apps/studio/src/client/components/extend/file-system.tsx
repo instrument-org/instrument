@@ -1194,6 +1194,13 @@ export function FileSystem({
           listingNavRef.current?.rows.map((entry) => entry.path) ?? [],
           paths,
         ),
+      rowsBeside: (path) => {
+        const rows = listingNavRef.current?.rows ?? [];
+        const at = rows.findIndex((row) => row.path === path);
+        return at === -1
+          ? []
+          : [rows[at + 1], rows[at - 1]].filter((row) => row !== undefined);
+      },
       select: (paths) => {
         commitSelection(selectExactly(selectOnly(null), paths));
       },

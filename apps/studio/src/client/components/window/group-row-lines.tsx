@@ -15,7 +15,7 @@ import {
 import { type ReactNode, useState } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
-import { chatDotOf, ChatMarkIcon } from "./chat-mark";
+import { ChatMarkIcon, isAtWork } from "./chat-mark";
 import { ProjectBadge, type ProjectMarkSpec } from "./project-mark";
 import { FadeTitle } from "./fade-title";
 import {
@@ -34,6 +34,7 @@ import { type RowLines, siteOf, tabsBesideLead } from "./row-lines";
 import {
   DRAFT_INK,
   isPageOfWell,
+  ROW_HEIGHT_GLIDE,
   TabMark,
   TONE_INK,
   useRowLines,
@@ -45,6 +46,19 @@ import { useTaskTitles } from "./task-titles";
 
 /** How many marks a row draws after its title. */
 const MOST_MARKS = 5;
+
+/**
+ * A sidebar row in a short window is one line, so more groups fit: its two
+ * lines lay out as one (`contents`), the title first, then the other tabs'
+ * marks, then the controls at the row's end. The words under the title are
+ * left out, all but the word that a page failed or a task stopped, which no
+ * mark says; a stopped chat's bubble says it. The title of a chat at work
+ * shimmers as its line does. A group's name is left out with them.
+ */
+const ONE_LINE_ROW =
+  "short:in-data-group-list:h-auto short:in-data-group-list:min-h-6 short:in-data-group-list:flex-row short:in-data-group-list:items-center short:in-data-group-list:justify-start short:in-data-group-list:gap-2 short:in-data-group-list:[&_[data-row-end]]:order-1";
+const ONE_LINE_PART = "short:in-data-group-list:contents";
+const ONE_LINE_HIDDEN = "short:in-data-group-list:hidden";
 
 /** The tabs that wear the same mark, wherever each sits, drawn once with their count. */
 interface MarkRun {
@@ -66,13 +80,12 @@ interface MarkRun {
  * same mark (five pages of one site, three wireframes), wherever each sits,
  * are one mark and their count, standing where the first of them would, and a tab on the very thing the lead tab is
  * on (one file open twice, a second new tab) has none. Only the first few marks are drawn, so
- * a group of many tabs still shows its title. A chat that is not the lead
- * has no line to say it is at work, so its mark wears the working pulse.
+ * a group of many tabs still shows its title. While any chat in the group
+ * works, the lead tab's mark is a spinner, whichever chat it is.
  * A group with a name (`GroupOwn.name`) shows it on the second line as a
  * gray filled chip, set apart from a folder path without a color, which in
  * the sidebar means a project; it stands in place of the lead tab's folders,
- * site, or a chat's line, and a lead chat at work then wears the pulse. While
- * the person names the group, the field for it (`nameField`) stands there.
+ * site, or a chat's line. While the person names the group, the field for it (`nameField`) stands there.
  * A named group whose one tab is a new chat on a draft is one line, its
  * name alone; the draft's words show in the box once it is opened.
  * A row that can be pinned (`pin`) shows Pin just before the X under the
@@ -94,6 +107,7 @@ export function GroupRowLines({
   nameField,
   pin,
   sides,
+  titleField,
   titleRanges = null,
   well,
 }: {
@@ -115,6 +129,8 @@ export function GroupRowLines({
   /** Whether the group is pinned, what pins or unpins it, and what its button is called where that is not the group's own pin. */
   pin?: { isPinned: boolean; label?: string; run: () => void } | undefined;
   sides: RowSides;
+  /** The field the person renames the lead chat in, shown in place of the title while they do. */
+  titleField?: ReactNode;
   /** What a search matched in the title. */
   titleRanges?: null | number[];
   /** The project whose well the row sits in: a page of it reads as a new tab, its mark the new tab's glyph. */
@@ -180,20 +196,25 @@ export function GroupRowLines({
       }
       return runs;
     }, []);
-  const dotOf = (chat: ChatId, tab: WindowTab) => {
-    const dot = chatDotOf(
-      chats.find((each) => each.id === chat),
-      // The lead chat's line says it is at work, unless a name stands there.
-      { isWorkShown: tab.id !== lead.id || name !== undefined },
-    );
+  const chatOf = (chatId: ChatId | undefined) =>
+    chats.find((each) => each.id === chatId);
+  // One spinner for the whole group, in the lead tab's mark, while any chat
+  // in it works; the other tabs' marks stay still.
+  const isGroupWorking = sides.some((side) =>
+    side.tabs.some((tab) => isAtWork(chatOf(chatOfTab(tab)))),
+  );
+  const stateOf = (chatId: ChatId | undefined, tab: WindowTab) => {
     const isSeen = isOnScreen && sides.some((side) => side.up.id === tab.id);
-    return dot === "unread" && isSeen ? undefined : dot;
+    return {
+      isUnread: chatOf(chatId)?.unread === true && !isSeen,
+      isWorking: tab.id === lead.id && isGroupWorking,
+    };
   };
   const markOf = (tab: WindowTab) => {
     const chat = chatOfTab(tab);
     return (
       <ChatMarkIcon
-        dot={chat === undefined ? undefined : dotOf(chat, tab)}
+        {...stateOf(chat, tab)}
         icon={
           isPageOfWell(tab, well) ? (
             <NewTabGlyph />
@@ -229,12 +250,33 @@ export function GroupRowLines({
       ))}
     </span>
   );
+  const isNameShown = name !== undefined && !isNamedDraft;
+  // A one-line row has no line to say its lead chat is at work, so there the
+  // title shimmers. Under a name the mark says it.
+  const isTitleAtWork =
+    !nameField && !titleField && !isNameShown && lines.tone === "work";
+  const hasSecondLine = Boolean(lines.line !== "" || otherMarks || nameField);
   return (
     <div
-      className="flex h-10 min-w-0 flex-1 basis-0 flex-col justify-center"
+      className={cn(
+        "flex h-10 min-w-0 flex-1 basis-0 flex-col justify-center",
+        // The sidebar's row is a column, where the half is as tall as its
+        // least height: the lines' own, which the glide moves.
+        hasSecondLine
+          ? "in-data-group-list:min-h-10"
+          : "in-data-group-list:min-h-5",
+        ROW_HEIGHT_GLIDE,
+        // The field a group is named in keeps its own line.
+        !nameField && ONE_LINE_ROW,
+      )}
       data-row-half=""
     >
-      <div className="flex h-5 min-w-0 items-center gap-2">
+      <div
+        className={cn(
+          "flex h-5 min-w-0 items-center gap-2",
+          !nameField && ONE_LINE_PART,
+        )}
+      >
         <span className="grid w-4 shrink-0 place-items-center text-foreground/65">
           {badge === undefined ? (
             markOf(lead)
@@ -242,19 +284,34 @@ export function GroupRowLines({
             <ProjectBadge project={badge}>{markOf(lead)}</ProjectBadge>
           )}
         </span>
-        <FadeTitle
-          className={cn(
-            "min-w-0 flex-1 text-[13px] leading-5",
-            lines.strong
-              ? "font-semibold text-foreground"
-              : cn(
-                  "font-medium",
-                  lines.isDraft ? DRAFT_INK : "text-foreground/85",
-                ),
-          )}
-        >
-          <FuzzyHighlight ranges={titleRanges} text={lines.title} />
-        </FadeTitle>
+        {titleField ?? (
+          <FadeTitle
+            className={cn(
+              "min-w-0 flex-1 text-[13px] leading-5",
+              // The title at work stands in its place.
+              isTitleAtWork && ONE_LINE_HIDDEN,
+              lines.strong
+                ? "font-semibold text-foreground"
+                : cn(
+                    "font-medium",
+                    lines.isDraft ? DRAFT_INK : "text-foreground/85",
+                  ),
+            )}
+          >
+            <FuzzyHighlight ranges={titleRanges} text={lines.title} />
+          </FadeTitle>
+        )}
+        {isTitleAtWork && (
+          <FadeTitle
+            className={cn(
+              "shiny-text hidden min-w-0 flex-1 text-[13px] leading-5 [--shimmer-base:var(--muted-foreground)] short:in-data-group-list:block",
+              lines.strong ? "font-semibold" : "font-medium",
+            )}
+          >
+            {lines.title}
+            <ShimmerSweep text={lines.title} />
+          </FadeTitle>
+        )}
         {close && (
           <RowActionBar
             actions={[
@@ -339,15 +396,33 @@ export function GroupRowLines({
         )}
         {end}
       </div>
-      {(lines.line !== "" || otherMarks || nameField) && (
-        <div className="flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5">
+      {hasSecondLine && (
+        <div
+          className={cn(
+            "flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5",
+            !nameField && ONE_LINE_PART,
+          )}
+        >
           {nameField ??
-            (name === undefined || isNamedDraft ? (
-              <SecondLine lines={lines} />
-            ) : (
-              <span className="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">
-                {name}
+            (isNameShown ? (
+              <span className={cn("flex min-w-0", ONE_LINE_HIDDEN)}>
+                <span className="min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">
+                  {name}
+                </span>
               </span>
+            ) : (
+              lines.line !== "" && (
+                <span
+                  className={cn(
+                    "flex min-w-0",
+                    lines.tone === "fail" && chatOfTab(lead) === undefined
+                      ? "short:in-data-group-list:shrink-0"
+                      : ONE_LINE_HIDDEN,
+                  )}
+                >
+                  <SecondLine lines={lines} />
+                </span>
+              )
             ))}
           {otherMarks}
         </div>

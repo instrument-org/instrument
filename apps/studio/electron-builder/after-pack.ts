@@ -3,6 +3,7 @@
 // pure function; this module is the only place that touches `AfterPackContext`.
 
 import { MAC_BRIDGE_FILES, MAC_KEYCHAIN_CHECK } from "@instrument-org/shared";
+import { listPackage } from "@electron/asar";
 import { type AfterPackContext, Arch } from "electron-builder";
 import { execFileSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
@@ -34,6 +35,7 @@ import {
   writeThirdPartyLicenses,
 } from "./third-party-licenses";
 import { verifyAgentBrowserBinary } from "./verify-agent-browser";
+import { findStrayAsarFiles } from "./verify-asar-files";
 import { verifyFfmpegBinary, verifyFfmpegTree } from "./verify-ffmpeg";
 import { writeThirdPartyNotices } from "./third-party-notices";
 import {
@@ -49,6 +51,7 @@ import { verifyUvBinary } from "./verify-uv";
 export function runAfterPack(context: AfterPackContext) {
   pruneForeignPackagedBinaries(context);
   pruneUnreachableGitTooling(context);
+  verifyPackagedAsarFiles(context);
   verifyPackagedAgentBrowser(context);
   verifyPackagedRipgrep(context);
   verifyPackagedUv(context);
@@ -195,6 +198,27 @@ function pruneUnreachableGitTooling(context: AfterPackContext) {
       `afterPack: relinked ${relinked.length} git builtins that were copies of their target`,
     );
   }
+}
+
+function verifyPackagedAsarFiles(context: AfterPackContext) {
+  const platformName = context.electronPlatformName;
+  if (!isElectronPlatform(platformName)) {
+    throw new Error(`Unsupported electron platform: ${platformName}`);
+  }
+
+  const asarPath = path.join(
+    resolveResourcesDir(context.appOutDir, platformName),
+    "app.asar",
+  );
+  const stray = findStrayAsarFiles(listPackage(asarPath, { isPack: false }));
+  if (stray.length > 0) {
+    throw new Error(
+      `${asarPath} holds ${stray.length} files the app never loads, such as ${stray.slice(0, 5).join(", ")}. Exclude them in \`files\` in electron-builder.ts.`,
+    );
+  }
+  console.log(
+    `afterPack: verified app.asar holds only the app (${statSync(asarPath).size} bytes)`,
+  );
 }
 
 function verifyPackagedFfmpeg(context: AfterPackContext) {

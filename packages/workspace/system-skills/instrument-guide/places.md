@@ -7,7 +7,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## Sidebar
 
 - Top to bottom: Search (⌘K / Ctrl+K), Projects, New project, <project>, New chat in “<project>”, Unpin “<project>” from Sidebar, New (⌘N / Ctrl+N), Settings, History, Help
-- Right-click a tab group: Open in New Window, Duplicate Tab Group; Move to Project › [<project>], Remove from Project, Pin Tab Group, Name Tab Group; Close Tab Group, Close Other Tab Groups, Close Tab Groups Above, Close Tab Groups Below
+- Right-click a tab group: Add to Bookmarks, Copy Link, Open With <default browser>; Open in New Window, Duplicate Tab Group; Move to Project › [<project>], Remove from Project, Pin Tab Group, Name Tab Group; Close Tab Group, Close Other Tab Groups, Close Tab Groups Above, Close Tab Groups Below
 - Right-click the empty space: New Tab Group (⌘N / Ctrl+N), Reopen Closed Tab (⇧⌘T / Ctrl+Shift+T); New Window (⇧⌘N / Ctrl+Shift+N), Merge All Windows
 - Right-click a pinned project: New Chat, Collapse; Edit Project…, Edit Instructions, Show in Files, Unpin from Sidebar; Close Tab Group, Delete Project…
 - Right-click the Projects heading: New Project…
@@ -57,7 +57,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Side panel
 
-- Top to bottom, a heading opening all of its list: Close Side Panel, Apps, Chats, Files, Bookmarks
+- Top to bottom, a heading opening all of its list: Close Side Panel, Apps, Chats, Files, Web, Bookmarks
 - Right-click an app in it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Manage; Check Connection; Name Account…, Connect Another Account; Disconnect, Remove <app>…
 
 ## Chats in the side panel

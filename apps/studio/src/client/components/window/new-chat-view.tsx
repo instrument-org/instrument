@@ -1,6 +1,9 @@
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import { useChatNote } from "@/client/components/billing/chat-note";
-import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
+import {
+  noteHttpsByDefault,
+  noteTypedPage,
+} from "@/client/hooks/use-browser-history";
 import { AnimatedOutlineBrandIconGlyph } from "@/client/components/brand-icon";
 import { APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
@@ -97,6 +100,10 @@ import { useOpenPageTab } from "./open-page-tab";
 import { type PageRow } from "./page-rows";
 import { useComposerAsks } from "./staged-asks";
 import { glintingNewChatTabsAtom, useWindowTabs } from "./window-tabs";
+
+/** Where a new tab's box stops growing: a share of the window's height, in layout px. */
+const NEW_TAB_COMPOSER_MAX_HEIGHT =
+  "min(400px, calc(100vh / var(--app-zoom) * 0.45))";
 
 /**
  * A new chat, written in its tab group: the room a chat would have, with the
@@ -483,7 +490,8 @@ export function NewChatView({
   }
   // Whether the person has typed or changed the words since the box was put
   // here: words that came with a draft or a link are not a choice to make,
-  // so they show no list until then.
+  // so they show no list until then. The editor takes a paste, a drop and a
+  // cut itself, so those come with no beforeinput and are listened for too.
   const [isEditedHere, setEditedHere] = useState(false);
   const noteEdits = (composer: HTMLDivElement | null) => {
     if (composer === null) {
@@ -492,9 +500,14 @@ export function NewChatView({
     const edited = () => {
       setEditedHere(true);
     };
-    composer.addEventListener("beforeinput", edited);
+    const edits = ["beforeinput", "paste", "drop", "cut"];
+    for (const edit of edits) {
+      composer.addEventListener(edit, edited);
+    }
     return () => {
-      composer.removeEventListener("beforeinput", edited);
+      for (const edit of edits) {
+        composer.removeEventListener(edit, edited);
+      }
     };
   };
   // A slash or @ menu up in the box has the keys, and the list stays out of
@@ -674,6 +687,8 @@ export function NewChatView({
     }
     takeBackWords();
     if (target.kind === "page") {
+      // Opened from the box, as from the address field, so it completes.
+      noteTypedPage(target.url);
       groupTab?.showPage(target.url);
     } else {
       windowTabs.visitHref(tabId, hrefOfTarget(target));
@@ -716,7 +731,9 @@ export function NewChatView({
   const searchWeb = () => {
     if (searchWords !== undefined) {
       takeBackWords();
-      groupTab?.showPage(webSearchUrl(searchWords));
+      const url = webSearchUrl(searchWords);
+      noteTypedPage(url);
+      groupTab?.showPage(url);
     }
   };
   /** What a row under the box does, as Return does it while the row is lit. */
@@ -800,14 +817,18 @@ export function NewChatView({
           fills whole. */}
       <div
         className={cn(
-          "flex min-h-0 flex-col items-center px-6",
+          "flex flex-col items-center px-6",
           pageOf
             ? isCentered
-              ? "shrink-0 pt-16 pb-6"
-              : "flex-1 overflow-y-auto scroll-fade-y pt-6 pb-4"
+              ? "min-h-0 shrink-0 pt-16 pb-6"
+              : "min-h-0 flex-1 overflow-y-auto scroll-fade-y pt-6 pb-4"
             : cn(
                 "flex-1 overflow-hidden",
-                isCentered ? "justify-end pb-12" : "justify-center",
+                // The mark and its line keep their height as a long draft
+                // grows the box: the room under the box gives first.
+                isCentered
+                  ? "min-h-fit justify-end pb-12 short:pb-8"
+                  : "min-h-0 justify-center",
               ),
         )}
       >
@@ -1015,6 +1036,11 @@ export function NewChatView({
             ) : undefined
           }
           autoFocus={takesCaret}
+          // A share of the window, so a long draft leaves the line over the
+          // box in view in a short one.
+          autoResizeMaxHeight={
+            isCentered ? NEW_TAB_COMPOSER_MAX_HEIGHT : undefined
+          }
           commands={commands}
           onMenuOpenChange={setBoxMenuOpen}
           opensAddresses={groupTab !== null}
@@ -1078,6 +1104,12 @@ export function NewChatView({
           onModelChange={shell.setDefaultModelURI}
           onModelChoiceChange={shell.setDefaultModelChoice}
           onWordsChange={takeWords}
+          // Dictated words are written in by the editor, with no beforeinput.
+          onDictatingChange={(dictating) => {
+            if (dictating) {
+              setEditedHere(true);
+            }
+          }}
           // Once, as a new tab or New is asked for over an empty new tab
           // (`glintingNewChatTabsAtom`): never as the tab is shown again or
           // its first words name a draft. Over the box alone, so a note

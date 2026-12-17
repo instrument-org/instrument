@@ -40,7 +40,6 @@ import {
   MainModelList,
   useMainModelChoice,
 } from "@/client/components/setup/steps/model";
-import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type ConnectOutcome,
@@ -605,7 +604,10 @@ function KeyRow({
   );
 }
 
-/** The provider's mark, badged with what the answer is about. */
+/**
+ * The provider's mark, badged with what the answer is about, as setup's own
+ * answer pages show it (`BrandTile`).
+ */
 function AnswerMark({
   outcome,
   provider,
@@ -615,15 +617,10 @@ function AnswerMark({
 }) {
   const Badge = outcome.kind === "out-of-usage" ? ClockIcon : WarningIcon;
   return (
-    <div className="relative mb-4 flex size-14 items-center justify-center rounded-2xl bg-muted">
+    <div className="relative mb-4 flex size-14 items-center justify-center rounded-2xl border bg-card shadow-xs">
       <ConnectIcon className="size-7" provider={provider} />
-      <span
-        className={cn(
-          "absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-background ring-1 ring-border",
-          "text-warning-700 dark:text-warning-300",
-        )}
-      >
-        <Badge className="size-3.5" weight="fill" />
+      <span className="absolute -right-1.5 -bottom-1.5 flex size-6 items-center justify-center rounded-full bg-warning-100 text-warning-700 shadow-(--shadow-badge) ring-1 ring-background">
+        <Badge className="size-3" weight="bold" />
       </span>
     </div>
   );

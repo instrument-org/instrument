@@ -3,6 +3,8 @@ import { z } from "zod";
 /** What `connect_app` did about one app: put it on the card, found it connected, or could not ask. */
 const ConnectAppResultSchema = z.discriminatedUnion("state", [
   z.object({
+    /** For a command line whose sign-in the app may use (`commandSignIn`), the command. */
+    command: z.string().optional(),
     /**
      * What the card asks for: a browser sign-in, a key, leave to run a
      * server on this machine, the steps of a way on this computer, a

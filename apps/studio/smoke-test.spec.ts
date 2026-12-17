@@ -619,12 +619,13 @@ describe("Studio Smoke Test", () => {
                   (
                     await readJson(
                       path.join(keptDir, "groups.json"),
-                      z.record(
-                        z.string(),
-                        z.object({
+                      // Only the group the change was made in: the file
+                      // holds markers beside the groups (`tab-ids-moved.v1`).
+                      z.object({
+                        [`tab-groups.v4/${GROUPS.a1}`]: z.object({
                           sides: z.array(z.object({ up: z.string() })),
                         }),
-                      ),
+                      }),
                     )
                   )?.[`tab-groups.v4/${GROUPS.a1}`]?.sides[0]?.up,
                 ],

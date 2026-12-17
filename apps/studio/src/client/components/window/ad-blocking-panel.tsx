@@ -112,11 +112,11 @@ function Notice({
   onAction?: () => void;
 }) {
   return (
-    <div className="mx-3 mb-1.5 flex items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-[13px]">
+    <div className="mx-3 mb-1.5 flex items-center gap-4 rounded-lg border border-border px-3 py-2.5 text-[13px]">
       <p className="min-w-0 flex-1 text-muted-foreground">{children}</p>
       {action && (
         <Button
-          className="shrink-0"
+          className="shrink-0 text-[length:inherit]"
           onClick={onAction}
           size="xs"
           variant="default"

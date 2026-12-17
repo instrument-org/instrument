@@ -1,4 +1,5 @@
 import { type GettingStartedGroups } from "@/shared/getting-started";
+import { type MenuActionId } from "@/shared/menu-actions";
 import { type ChatId } from "@instrument-org/workspace/electron";
 import { type AppUpdaterStatus } from "@/electron-main/lib/update-status";
 import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
@@ -240,6 +241,8 @@ interface PublisherEvents {
   // does what the picked one says.
   "window.open-menu-link": { id: LinkMenuRowId; webContentsId: number };
   "window.state-changed": null;
+  // Main built the window's menu again.
+  "menu.updated": null;
 }
 
 /** What one window is asked to do; see `window.command`. */
@@ -292,6 +295,14 @@ export type WindowCommand =
   | "closeSplit"
   | "closeGroup"
   | AppWindowAsk
+  /** A menu bar row that runs the command menu's action for what is in front, by its id there. */
+  | { id: MenuActionId; type: "menuAction" }
+  /**
+   * F10 or Alt where the window draws its own menu bar: its first menu, or
+   * the one with this command id (Alt and its access key), opened from the
+   * keyboard. `toggle` closes the bar's open menu in place of opening one.
+   */
+  | { menu?: number; toggle?: boolean; type: "openMenuBar" }
   /**
    * A chat a phone started here, or given its tab group with no window open
    * (`group`): into a tab group behind the one up, and say so

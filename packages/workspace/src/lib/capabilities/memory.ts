@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { findSecrets } from "@instrument-org/shared/secrets";
 import { z } from "zod";
 
@@ -76,6 +77,18 @@ function memoryName(verb: string) {
 
 function noMemory(name: string): Error {
   return new Error(`no memory named "${name}". ${NAME} list names them.`);
+}
+
+/**
+ * Why a memory is still there when the Trash refused its file: the app
+ * moves it there itself, so no folder the agent asks for changes that, and
+ * a file moved by hand leaves Memory with no way back.
+ */
+function notForgotten(error: unknown): Error {
+  const why = error instanceof Error ? error.message : String(error);
+  return new Error(
+    `${why}\nThe memory is kept. ${APP_NAME} moves memory files to the Trash itself, so no folder permission fixes this. Tell the user forgetting failed; never move or delete memory files by hand.`,
+  );
 }
 
 export const memoryList = defineCapability({
@@ -203,7 +216,11 @@ export const memoryForget = defineCapability({
   name: "memory.forget",
   output: Said,
   async run({ name }) {
-    const memory = await forgetMemory(memoryDir(), name);
+    const memory = await forgetMemory(memoryDir(), name).catch(
+      (error: unknown) => {
+        throw notForgotten(error);
+      },
+    );
     if (!memory) {
       throw noMemory(name);
     }

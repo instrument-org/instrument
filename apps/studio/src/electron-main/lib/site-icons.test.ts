@@ -9,6 +9,7 @@ import {
   rememberPageIcon,
   siteIconFor,
   siteMarkFor,
+  siteServedIconFor,
 } from "./site-icons";
 
 const MINUTE_MS = 60 * 1000;
@@ -372,5 +373,33 @@ describe("siteMarkFor", () => {
     expect(await markOf()).toBeUndefined();
     site.mark = mark("mark");
     expect(await markOf()).toBe("mark");
+  });
+});
+
+describe("siteServedIconFor", () => {
+  it("answers the service's icon past a page's kept one", async () => {
+    const iconUrl = "https://example.com/a.ico";
+    site.light = image("the service's");
+    site.pages = { [iconUrl]: image("the page's") };
+    await rememberPageIcon(
+      {
+        iconUrls: [iconUrl],
+        pageUrl: "https://example.com/",
+        theme: "light",
+      },
+      deps,
+    );
+
+    expect(await iconOf()).toBe("the page's");
+    expect(
+      (await siteServedIconFor("example.com", "light", deps))?.bytes.toString(),
+    ).toBe("the service's");
+  });
+
+  it("is none, rather than Google's, when the service cannot be asked", async () => {
+    site.google = image("google's");
+    expect(
+      await siteServedIconFor("example.com", "light", deps),
+    ).toBeUndefined();
   });
 });

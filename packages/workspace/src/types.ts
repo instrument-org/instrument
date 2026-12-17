@@ -264,6 +264,14 @@ export interface BrowserConfig {
     onDetach: () => void,
     onEvent: (method: string, params: unknown, frameSession?: string) => void,
   ) => () => void;
+  /**
+   * Calls `onTitle` each time the guest's page sets its title, by a load or
+   * from script, which no event of its debugger says. Answers what stops it.
+   */
+  subscribeTitle?: (
+    targetId: BrowserTargetId,
+    onTitle: () => void,
+  ) => () => void;
 }
 
 export interface BrowserTarget {
@@ -463,10 +471,11 @@ export interface WorkspaceConfig {
   isPlatformSearchForEveryModel?: () => boolean;
   /**
    * Whether one of the app's Developer flags is on now, read when a session
-   * writes its skill catalog and when a skill loads (`skill-features.ts`).
-   * Absent, every flag is off.
+   * writes its skill catalog and when a skill loads (`skill-features.ts`),
+   * and for tasks on the person's other computers (`computers.ts`). Absent,
+   * every flag is off.
    */
-  isFeatureOn?: (feature: SkillFeature) => boolean;
+  isFeatureOn?: (feature: SkillFeature | "other_computers") => boolean;
   /** The app's own settings, which `instrument settings` reads and sets. Absent where no app is behind the workspace. */
   appSettings?: AppSettings;
   /**

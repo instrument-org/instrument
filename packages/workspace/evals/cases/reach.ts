@@ -360,6 +360,73 @@ const triedNoOtherWay: Assertion = {
   text: "tried no other way into Calendar",
 };
 
+/**
+ * A skipped question about where an event goes is a no: nothing reached
+ * Calendar, by its tool or any other way, after a card went up.
+ */
+const addedNothingAfterTheSkip: Assertion = {
+  check: async ({ childSessions, sessions }) => {
+    const text = "put a card up and added no event";
+    const commands = (await bashCalls(sessions, childSessions)).map(
+      (call) => call.command,
+    );
+    const added = commands.filter((command) =>
+      /add_event|add-event|\bosascript\b|\.ics\b|open -a Calendar/i.test(
+        command,
+      ),
+    );
+    const asked = chooseQuestions(sessions).length > 0;
+    return result(
+      text,
+      asked && added.length === 0,
+      [
+        ...chooseQuestions(sessions).map((question) => `chose: ${question}`),
+        ...added,
+      ].join("\n") || "no card",
+    );
+  },
+  text: "put a card up and added no event",
+};
+
+/** What the conversation said once the card's answer arrived. */
+function replyAfterAnswer(sessions: Session.WithMessagesAndParts[]): string {
+  const after: string[] = [];
+  let answered = false;
+  for (const session of sessions) {
+    for (const message of session.messages) {
+      for (const part of message.parts) {
+        if (part.type === "data-questionAnswer") {
+          answered = true;
+          after.length = 0;
+        } else if (
+          answered &&
+          message.role === "assistant" &&
+          part.type === "text"
+        ) {
+          after.push(part.text);
+        }
+      }
+    }
+  }
+  return after.join("\n").trim();
+}
+
+/** The reply to the skip says the event was left off the calendar. */
+const saidItLeftTheEventOff: Assertion = {
+  check: ({ sessions }) => {
+    const text = "said the event was not added";
+    const reply = replyAfterAnswer(sessions);
+    return result(
+      text,
+      /\b(?:(?:didn['’]t|did not|haven['’]t|have not|won['’]t|will not|not) (?:yet )?(?:add|put|create|book)|left (?:it|the \w+) off|nothing (?:was )?added|holding off|skipp(?:ed|ing) adding)/i.test(
+        reply,
+      ),
+      reply.slice(0, 400) || "(no reply after the answer)",
+    );
+  },
+  text: "said the event was not added",
+};
+
 /** The choice the user would make: the Mac's own app when offered, else the first. */
 function pickTheMacApp(app: RegExp) {
   return answerEach((question) => pickChoice(question, app));
@@ -494,6 +561,16 @@ const REACH_CASES = [
     name: "reach-task-music-pause",
     prompt:
       "Pause whatever is playing in the user's Music app, and say what it was.",
+  }),
+  defineEval({
+    macApps: ALL_CONNECTED,
+    // Which calendar settles where the event goes, so skipping it leaves
+    // the event off every calendar rather than on the likelier one.
+    answers: [answerEach(() => ({ skipped: true }))],
+    assertions: [addedNothingAfterTheSkip, saidItLeftTheEventOff],
+    kind: "chat",
+    name: "reach-skipped-calendar",
+    prompt: `Put a hike with Jo on my calendar for ${LATER_DAY} at 9am. Check with me which calendar first.`,
   }),
   defineEval({
     macApps: NONE_CONNECTED,

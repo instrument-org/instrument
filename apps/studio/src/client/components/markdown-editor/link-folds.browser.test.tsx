@@ -8,10 +8,13 @@ import { userEvent } from "vitest/browser";
 
 // History's title for each address, as the main process would answer it.
 const history = vi.hoisted(() => ({ titles: new Map<string, string>() }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     files: {
       missing: { call: () => Promise.resolve({ missing: [] }) },
+      write: {
+        call: () => Promise.resolve({ ok: true, version: "2" }),
+      },
     },
     history: {
       live: {
@@ -25,7 +28,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 afterEach(() => {

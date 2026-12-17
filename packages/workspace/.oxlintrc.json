@@ -68,6 +68,7 @@
         // app programs and icons, an app's local server, CUPS, the browser
         // CLI's own config, temp folders, the programs the shell runs.
         "src/lib/apps/app-program.ts",
+        "src/lib/apps/command-sign-ins.ts",
         "src/lib/chat/branch-chat.ts",
         "src/lib/chat/output-folder.ts",
         "src/lib/chat/turn-file-versions.ts",
@@ -143,6 +144,7 @@
       "files": ["src/**"],
       "rules": {
         "studio/no-bare-windows-program": "error",
+        "studio/no-junction-following-fs": "error",
         "studio/no-read-error-as-missing": [
           "error",
           {
@@ -210,7 +212,7 @@
             "src/lib/key-folder-case.ts": 1,
             "src/lib/legacy-outputs.ts": 1,
             "src/lib/move-app-folders.ts": 2,
-            "src/lib/move-entry.ts": 5,
+            "src/lib/move-entry.ts": 4,
             "src/lib/native-sandbox/disk.ts": 2,
             "src/lib/permissions/chat-rules.ts": 1,
             "src/lib/read-store-copy.ts": 2,
@@ -230,6 +232,7 @@
       "files": ["**/*.test.*", "src/test/**"],
       "rules": {
         "studio/no-bare-windows-program": "off",
+        "studio/no-junction-following-fs": "off",
         "studio/no-read-error-as-missing": "off"
       }
     },
@@ -279,6 +282,50 @@
       ],
       "rules": {
         "studio/no-sync-content-read": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.*", "src/test/**"],
+      "rules": {
+        "studio/no-real-wait": [
+          "error",
+          {
+            // Waits on the clock from before the rule. A count only falls:
+            // wait for the thing itself, then lower the file's count.
+            "evals/lib/process-guard.test.ts": 1,
+            "src/lib/apps/events.test.ts": 7,
+            "src/lib/apps/mcp/fetch.test.ts": 1,
+            "src/lib/background-processes.test.ts": 1,
+            "src/lib/capabilities/browser-script.test.ts": 2,
+            "src/lib/chat/chat-list-file.test.ts": 1,
+            "src/lib/chat/chat-settle.test.ts": 1,
+            "src/lib/chat/chats.test.ts": 9,
+            "src/lib/chat/job-wake.test.ts": 5,
+            "src/lib/chat/live-chat-list.test.ts": 3,
+            "src/lib/chat/live-computer-folder.test.ts": 1,
+            "src/lib/create-bash-env-env-write.test.ts": 1,
+            "src/lib/folder-watch.test.ts": 2,
+            "src/lib/local-records/chats-copy-sync.test.ts": 1,
+            "src/lib/local-records/copier-process.test.ts": 3,
+            "src/lib/local-records/copier.test.ts": 1,
+            "src/lib/local-records/records-copy.test.ts": 2,
+            "src/lib/node-preload.test.ts": 2,
+            "src/lib/permissions/macos.test.ts": 2,
+            "src/lib/python-base.test.ts": 4,
+            "src/lib/shell-commands/exec-shim.test.ts": 1,
+            "src/lib/shell-commands/pipe-stage.test.ts": 2,
+            "src/lib/synced-store/synced-store.test.ts": 1,
+            "src/lib/turn-context.test.ts": 2,
+            "src/lib/workspace-files.test.ts": 1,
+            "src/machines/agent.test.ts": 2,
+            "src/machines/session.test.ts": 2,
+            "src/rpc/live-read.test.ts": 2,
+            "src/rpc/routes/chats-live-reads.test.ts": 1,
+            "src/rpc/routes/chats-retitle.test.ts": 1,
+            "src/rpc/routes/permissions.test.ts": 2,
+            "src/tools/bash-background.test.ts": 2
+          }
+        ]
       }
     }
   ]

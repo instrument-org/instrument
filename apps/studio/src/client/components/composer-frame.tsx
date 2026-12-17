@@ -42,6 +42,7 @@ export function ComposerFrame({
   actionsInto,
   attachments,
   children,
+  folds = false,
   maxHeight,
   overlay,
   ref,
@@ -62,8 +63,14 @@ export function ComposerFrame({
   attachments?: React.ReactNode;
   /** The editor. Fills the row it is given and scrolls past it. */
   children: React.ReactNode;
-  /** Layout px: inside the zoom root, so the cap scales with the rest of the UI. Null for no cap but the host's layout. */
-  maxHeight: null | number;
+  /**
+   * Whether the box is only its editor's line while it has neither the
+   * keyboard nor a menu of its own open: the button row comes back with
+   * either.
+   */
+  folds?: boolean;
+  /** Layout px, or a CSS length in them: inside the zoom root, so the cap scales with the rest of the UI. Null for no cap but the host's layout. */
+  maxHeight: null | number | string;
   /** Laid over the whole box, out of flow: the drop target, the re-entry ring. */
   overlay?: React.ReactNode;
   /** The box itself, for anything that has to be sized or placed against it. */
@@ -98,6 +105,12 @@ export function ComposerFrame({
         // relative also lifts the box over the folder tray tucked under its top
         // edge.
         "relative isolate grid w-full grid-rows-[auto_minmax(3rem,1fr)_auto]",
+        // A short window's box starts at one line.
+        "short:grid-rows-[auto_minmax(1.5rem,1fr)_auto]",
+        // Folded, it is one line with no row of controls until it has the
+        // keyboard or a menu of its own open.
+        folds &&
+          "[&:not(:focus-within):not(:has([data-state=open]))]:grid-rows-[auto_minmax(1.5rem,1fr)_auto] [&:not(:focus-within):not(:has([data-state=open]))]:pb-3 [&:not(:focus-within):not(:has([data-state=open]))_.prompt-editor]:min-h-6 [&:not(:focus-within):not(:has([data-state=open]))>[data-slot=composer-actions]]:hidden",
         // The box gives way to the host's layout: squeezed, its editor row
         // scrolls, since the host sets the floor and the room around it.
         "min-h-0 px-3 pt-3 pb-2",

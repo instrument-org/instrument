@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { BROWSER_HREF, type WindowTab } from "@/client/atoms/window";
 import { hostPathOfFileUrl } from "@/client/lib/file-url";
 import { isWebPage, type OpenTarget } from "@/client/lib/open-target";
 import { type SettingsSection } from "@/shared/instrument-screens";
@@ -11,8 +11,11 @@ import {
   groupLayoutOf,
   isChatTab,
   isHomeTab,
+  isNewChatTab,
   isWrittenNewTab,
+  linkedBack,
   moveTabTo,
+  newTabHrefIn,
   openInGroup,
   raiseTab,
   replaceTab,
@@ -49,9 +52,9 @@ const SETTINGS_LISTS: ReadonlySet<SettingsSection> = new Set([
  * (`openBesideChat`); the same, in place of what the tab's last plain click
  * opened there while that is up, so a list keeps one place beside it for
  * what is picked from it (`replaceAcross`); a new tab right after that tab, in front; or in place,
- * where the window puts an open from the tab up (`pagePlacementOf`,
- * `screenPlacementOf`, and `chatPlacementOf`, which gives a chat a tab of
- * its own right after the tab up unless that is a blank New Tab).
+ * where the window puts an open from the tab up (`placementOf`, which gives
+ * a chat a tab of its own right after the tab up unless that is a blank New
+ * Tab).
  */
 export type ClickPlace = "across" | "here" | "newTab" | "replaceAcross";
 
@@ -181,7 +184,7 @@ export function pageTypeOf(tab: WindowTab): PageType {
   if (computer) {
     return computer.file === undefined ? "folder" : "file";
   }
-  if (screen.kind === "inbox") {
+  if (screen.kind === "inbox" || screen.kind === "browser") {
     return "newTab";
   }
   const isList =
@@ -643,6 +646,9 @@ export function openBesideChat(
     next = state;
   } else if (placement.kind === "replace") {
     next = replaceTab(state, placement.tab, placed);
+    if (ask.gesture !== undefined) {
+      next = linkedBack(next, tab.id, ask.chatTab);
+    }
   } else {
     next = openInGroup(state, placed, {
       ...(placement.after === undefined ? {} : { after: placement.after }),
@@ -751,4 +757,35 @@ export function handOverBesideChat(
     },
   );
   return { ...placed, isNew: placed.id !== undefined };
+}
+
+/** Whether a tab is a conversation: a chat, a task, or a new chat, written in or not. */
+function isConversation(tab: WindowTab): boolean {
+  return pageTypeOf(tab) === "chat" || isNewChatTab(tab);
+}
+
+/**
+ * The address a new tab on a side of a group opens at (`side` 1 for the
+ * side it makes where the group has one): the browser's start page where it
+ * stands across from a conversation and its own side shows none, since the
+ * chat is already in view beside it; else the group's own new tab
+ * (`newTabHrefIn`).
+ */
+export function newTabHrefOn(
+  state: WindowTabs,
+  group: string,
+  side: 0 | 1,
+): string {
+  const { sides } = groupLayoutOf(state, group);
+  const upOn = (at: 0 | 1) => {
+    const up = sides[at]?.up;
+    return state.tabs.find((tab) => tab.id === up);
+  };
+  const across = upOn(side === 0 ? 1 : 0);
+  const here = upOn(side);
+  return across !== undefined &&
+    isConversation(across) &&
+    (here === undefined || !isConversation(here))
+    ? BROWSER_HREF
+    : newTabHrefIn(state.groups, group);
 }

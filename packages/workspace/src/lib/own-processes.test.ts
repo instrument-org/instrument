@@ -67,7 +67,9 @@ describe("jobOwning", () => {
       undefined,
     ],
   ])("%s", (_name, pid, jobs, owner) => {
-    expect(jobOwning(pid, jobs, table)?.id).toBe(owner);
+    expect(jobOwning(pid, jobs, table)).toBe(
+      owner === undefined ? undefined : jobs.find((each) => each.id === owner),
+    );
   });
 
   it("keeps the group of a leader that ended while nothing took its pid", () => {

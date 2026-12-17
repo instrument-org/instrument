@@ -7,12 +7,12 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 // Preparing a drag asks the main process to render the file's drag image.
 // Nothing here is about that round trip, and a rendering surface must not
 // make one.
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     utils: {
       prepareDrag: { call: vi.fn(() => Promise.resolve()) },
     },
-  },
+  }),
 }));
 
 const HOST_PATH = "/Users/casey/tasks/a-task/output/a.png";
@@ -169,6 +169,25 @@ describe("the click after a gesture", () => {
     fireEvent.click(button);
 
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("text selection after a drag", () => {
+  /** Whether a selection Blink starts now goes ahead. */
+  const selects = () =>
+    document.dispatchEvent(new Event("selectstart", { cancelable: true }));
+
+  it("refuses it after the system's drag takes the press, until the next press", () => {
+    const button = drawCard();
+
+    press(button);
+    fireEvent.pointerMove(window, { clientX: 40, clientY: 30 });
+    // The system's drag ends with no release in the window.
+    fireEvent.pointerMove(window, { buttons: 0, clientX: 300, clientY: 300 });
+    expect(selects()).toBe(false);
+
+    fireEvent.pointerDown(document.body);
+    expect(selects()).toBe(true);
   });
 });
 

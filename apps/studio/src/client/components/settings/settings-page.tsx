@@ -8,6 +8,8 @@ import { NoSearchResults } from "@/client/components/window/search-field";
 import { AccountSection } from "@/client/components/settings/account-section";
 import { ActivitySection } from "@/client/components/settings/activity-section";
 import { AppsSection } from "@/client/components/settings/apps-section";
+import { ComputersSection } from "@/client/components/settings/computers-section";
+import { LabsSection } from "@/client/components/settings/labs-section";
 import { DeveloperSection } from "@/client/components/settings/developer-section";
 import { AboutSection } from "@/client/components/settings/about-section";
 import { GeneralSection } from "@/client/components/settings/general-section";
@@ -668,11 +670,17 @@ function SettingsSectionBody({ tab }: { tab: SettingsTab }) {
     case "Apps": {
       return <AppsSection />;
     }
+    case "Computers": {
+      return <ComputersSection />;
+    }
     case "Developer": {
       return <DeveloperSection />;
     }
     case "General": {
       return <GeneralSection />;
+    }
+    case "Labs": {
+      return <LabsSection />;
     }
     case "Memory": {
       return <MemorySection />;

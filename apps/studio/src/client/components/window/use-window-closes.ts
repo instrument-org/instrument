@@ -88,6 +88,7 @@ export function useWindowCloses({
         id,
         name: own?.name,
         namedByLink: own?.namedByLink,
+        namedForDraft: own?.namedForDraft,
         pathname: groupHref(group),
         ...(own?.pinned === true ? { pinned: true } : {}),
         project: groupList.open.find((entry) => entry.group === group)?.project,

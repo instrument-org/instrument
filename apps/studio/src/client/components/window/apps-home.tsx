@@ -106,7 +106,7 @@ function aiOrder(slug: string) {
 /** The words of the band shown while no AI plan is connected. */
 const AI_BAND = {
   button: "Set up",
-  line: `Access all your chats and use your existing plan to power ${APP_NAME}.`,
+  line: `Access all your chats and use your own paid AI subscription to power ${APP_NAME}.`,
   title: "Use ChatGPT, Claude or Grok in Instrument",
 };
 
@@ -393,13 +393,18 @@ export function AppsHome({
       );
     };
   // A search lays a service already here out account by account, with a
-  // row that connects another beside them.
+  // row that connects another beside them where the service offers one.
   const searchRows = (entry: CatalogEntry): Row[] => {
     const mine = mineOf(entry);
-    return mine.length === 0
-      ? [entryRow(entry)]
-      : [
-          ...mine.map((app) => ownRow(app, { account: true }, entry)),
+    if (mine.length === 0) {
+      return [entryRow(entry)];
+    }
+    const accountRows = mine.map((app) =>
+      ownRow(app, { account: true }, entry),
+    );
+    return entry.offersAnotherAccount
+      ? [
+          ...accountRows,
           (isLast) => (
             <AppRow
               icon={entryIcon(entry)}
@@ -412,7 +417,8 @@ export function AppsHome({
               }}
             />
           ),
-        ];
+        ]
+      : accountRows;
   };
   const unlistedRow: Row = (isLast) => (
     <AppRow
@@ -847,8 +853,9 @@ export function useDirectory() {
   // Every service the directory lists stays in its place, the ones already
   // here included, so a search finds an app whoever forgot it was set up;
   // most used first, and the documentation servers and the like left out
-  // until a search names one.
-  const listed = catalog ?? NO_ENTRIES;
+  // until a search names one. A service this computer can't connect (Apple
+  // Notes off the Mac) is left out.
+  const listed = (catalog ?? NO_ENTRIES).filter((entry) => entry.offeredHere);
   const more = directoryByUse(listed);
   // Each category's services, most used first, the AIs in their own order.
   const byCategory = new Map<AppCategory, CatalogEntry[]>();

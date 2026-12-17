@@ -40,6 +40,7 @@ import { WorkingMark } from "../icons/working-mark";
 import { MessageError } from "../message-error";
 import { RatingCard } from "../message-part/rating-card";
 import { ScheduleStoppedLine } from "../schedule-stopped-line";
+import { ToolOfferFeedback } from "../message-part/tool-offer-feedback";
 import { ToolCallBody } from "../message-part/tool-call";
 import { SentFolderChips } from "../sent-folder-chips";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
@@ -581,6 +582,9 @@ function TurnBody({
             key={part.metadata.id}
           />
         ))}
+      {replyEnd?.askedOffer && !isHolding && (
+        <ToolOfferFeedback chatId={chatId} part={replyEnd.askedOffer} />
+      )}
       {replyEnd?.ratingCard && !isHolding && (
         <RatingCard chatId={chatId} part={replyEnd.ratingCard} />
       )}

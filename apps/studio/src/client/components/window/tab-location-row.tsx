@@ -27,6 +27,7 @@ import {
 } from "@/client/components/window/drag/content-drag";
 import { Omnibar } from "@/client/components/window/omnibar";
 import { editField } from "@/client/components/window/omnibar-field";
+import { holdOffSelection } from "@/client/lib/hold-off-selection";
 import { SiteInfo } from "./site-info";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { fileUrlOf } from "@/client/lib/file-url";
@@ -43,6 +44,7 @@ import {
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { ChartDonutIcon } from "@phosphor-icons/react/ChartDonut";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { LinkBreakIcon } from "@phosphor-icons/react/LinkBreak";
@@ -339,6 +341,13 @@ export function TabLocationRow({
             // While the words are being edited, a press selects in them.
             if (input && document.activeElement === input) {
               return;
+            }
+            // The press either carries the address out or is a click that
+            // edits the field, and a selection Blink starts from it (a move
+            // before a link's hold, or after a file's drag) runs on past the
+            // field over the page.
+            if (event.target !== input) {
+              holdOffSelection();
             }
             // Anywhere else in the field, the chip and the place's parts
             // included, a press that moves carries what the address names
@@ -919,8 +928,9 @@ function WordsMark({
 /**
  * Whether where you are is set in words rather than in a field: Files, a
  * file and the app's own pages. A web page and the web's start are an
- * address, a new tab and a new chat are nowhere yet, and a chat, a task, a
- * debug page and a page that doesn't exist keep the field.
+ * address, and Extensions is the browser's own page, in its field as Chrome
+ * shows its own; a new tab and a new chat are nowhere yet, and a chat, a task,
+ * a debug page and a page that doesn't exist keep the field.
  */
 function readsInWords(location: TabLocation) {
   switch (location.kind) {
@@ -931,10 +941,11 @@ function readsInWords(location: TabLocation) {
       return true;
     }
     case "builtin": {
-      return location.screen !== "browser";
+      return location.screen !== "browser" && location.screen !== "extensions";
     }
     case "chat":
     case "chats":
+    case "context":
     case "debug":
     case "missing":
     case "newChat":
@@ -1053,6 +1064,11 @@ function locationMark(location: TabLocation): ReactNode {
         <CheckSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
       );
     }
+    case "context": {
+      return (
+        <ChartDonutIcon className="size-3.5 shrink-0 text-muted-foreground" />
+      );
+    }
   }
 }
 
@@ -1070,6 +1086,7 @@ function locationText(location: TabLocation, address: string | undefined) {
     case "builtin":
     case "chat":
     case "chats":
+    case "context":
     case "newChat":
     case "newTab":
     case "task": {

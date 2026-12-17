@@ -33,12 +33,15 @@ export function ChatTabItems({
   onArchived,
   onDelete,
   onRename,
+  tabKeepsBookmark = true,
 }: {
   chatId: ChatId;
   components: MenuComponents;
   onArchived: () => void;
   onDelete: (chat: Chat) => void;
   onRename: () => void;
+  /** Whether the menu's own rows already add or remove the chat's bookmark, as a tab's do. */
+  tabKeepsBookmark?: boolean;
 }) {
   const shell = useShell();
   const chat = useListedChat(chatId);
@@ -63,7 +66,7 @@ export function ChatTabItems({
         },
         projects: shell.projects,
       }}
-      tabKeepsBookmark
+      tabKeepsBookmark={tabKeepsBookmark}
     />
   );
 }
@@ -110,9 +113,11 @@ export function DraftTabItems({
  */
 export function ChatTabRenameField({
   chatId,
+  className = "text-sm font-medium",
   onDone,
 }: {
   chatId: ChatId;
+  className?: string;
   onDone: () => void;
 }) {
   const rename = useChatRename(useListedChat(chatId));
@@ -130,7 +135,7 @@ export function ChatTabRenameField({
   }
   return (
     <ChatTitleField
-      className="text-sm font-medium"
+      className={className}
       grow
       rename={rename}
       width={undefined}

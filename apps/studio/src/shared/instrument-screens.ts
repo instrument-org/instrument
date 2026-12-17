@@ -29,7 +29,8 @@ export const SCREENS = {
     title: "Bookmarks",
   },
   browser: {
-    detail: "The web's start page, with the sites you kept and lately saw.",
+    detail:
+      "The web's start page, with your apps and the sites you kept and lately saw.",
     href: "/browser",
     title: "Browser",
   },
@@ -119,7 +120,9 @@ export const SETTINGS_SECTIONS = {
   permissions: "Permissions",
   activity: "History",
   storage: "Storage",
+  computers: "Computers",
   about: "About",
+  labs: "Labs",
   developer: "Developer",
 } as const;
 

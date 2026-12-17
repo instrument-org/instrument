@@ -1046,7 +1046,7 @@ export function createWords(app, config = {}) {
     open() {
       return step("open the command menu", async () => {
         if (!(await commandMenuDialog.exists())) {
-          await menuWord("File", "Command Menu");
+          await menuWord("View", "Command Menu");
         }
         await locate(commandMenuDialog.spec);
       });
@@ -1082,7 +1082,7 @@ export function createWords(app, config = {}) {
     async isOpen() {
       return (await look()).sidebarOpen;
     },
-    toggle: () => menuWord("View", "Toggle Sidebar"),
+    toggle: async () => menuWord("View", (await look()).sidebarOpen ? "Hide Sidebar" : "Show Sidebar"),
     async width(px) {
       const edge = find("separator", "Resize the sidebar");
       const box = await edge.box();

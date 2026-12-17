@@ -42,7 +42,7 @@ import { ProjectMenuItems } from "./chat-header";
 import { ChatCopyMenu } from "./chat-copy-menu";
 import { chatMenuGroups } from "./chat-actions";
 import { type RowDensity } from "./chat-list-view";
-import { chatDotOf, ChatMarkDot, isAsking } from "./chat-mark";
+import { ChatMarkDot, chatStateIcon, isAtWork } from "./chat-mark";
 import { ChatTitleField } from "./chat-title";
 import { useContentDrag } from "./drag/content-drag";
 import {
@@ -232,6 +232,9 @@ export function ChatRow({
   // control in the corner's bar.
   const shownProject = isProjectShown ? filed : undefined;
   const projectWords = shownProject && <ProjectWords project={shownProject} />;
+  // A one-line row with no mark has no line to say the chat is at work, so
+  // its title shimmers, as a one-line group row's does.
+  const isTitleAtWork = density === "one" && !mark && isAtWork(chat);
   // The title takes only its own width, so the draft's word stands right
   // after it and keeps its place as the title truncates before it.
   const title = rename.isEditing ? (
@@ -255,9 +258,12 @@ export function ChatRow({
       <span
         className={cn(
           "min-w-0 truncate text-[13px] leading-5 tracking-[-0.005em]",
-          isUnseen
-            ? "font-semibold text-foreground"
-            : "font-medium text-foreground/85",
+          isUnseen ? "font-semibold" : "font-medium",
+          isTitleAtWork
+            ? "shiny-text [--shimmer-base:var(--muted-foreground)]"
+            : isUnseen
+              ? "text-foreground"
+              : "text-foreground/85",
           titleArrival.className,
         )}
         onAnimationEnd={titleArrival.onAnimationEnd}
@@ -266,16 +272,18 @@ export function ChatRow({
           ranges={wordRanges(chat.title, search)}
           text={chat.title}
         />
+        {isTitleAtWork && <ShimmerSweep text={chat.title} />}
       </span>
       {hasDraft && (
         <span className="shrink-0 text-[13px] text-error-700 dark:text-error-300">
           Draft
         </span>
       )}
-      {/* A one-line row has no line for the question, and here no mark. */}
-      {density === "one" && !mark && isAsking(chat) && (
-        <ChatAskIcon className="size-3.5 shrink-0 text-foreground/80" />
-      )}
+      {/* A one-line row has no line for the question or the stop, and here
+        no mark. */}
+      {density === "one" &&
+        !mark &&
+        chatStateIcon(chat, "size-3.5 shrink-0 text-foreground/80")}
     </>
   );
   // When the user last messaged the chat, which the list is ordered by, at
@@ -452,7 +460,7 @@ export function ChatRow({
               </div>
             )}
           </div>
-          {!mark && <RowDot chat={chat} density={density} />}
+          {!mark && <RowDot chat={chat} />}
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent
@@ -516,18 +524,16 @@ function isBusy(chat: Chat) {
 
 /**
  * The dot in the row's gutter: green while the chat has something not yet
- * seen. A one-line row has no line to say the chat is at work, so there the
- * dot pulses for that too. It springs in as the chat turns unread.
+ * seen. It springs in as the chat turns unread.
  */
-function RowDot({ chat, density }: { chat: Chat; density: RowDensity }) {
-  const shown = chatDotOf(chat, { isWorkShown: density === "one" });
-  const { dotRef } = useDotArrival(shown === "unread");
-  if (!shown) {
+function RowDot({ chat }: { chat: Chat }) {
+  const { dotRef } = useDotArrival(chat.unread);
+  if (!chat.unread) {
     return null;
   }
   return (
     <span className="absolute top-4.5 left-1.5 flex size-1.5">
-      <ChatMarkDot className="static size-1.5" mark={shown} ref={dotRef} />
+      <ChatMarkDot className="static size-1.5" ref={dotRef} />
     </span>
   );
 }

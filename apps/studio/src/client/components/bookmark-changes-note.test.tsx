@@ -7,8 +7,10 @@ import { BookmarkChangesNote } from "./bookmark-changes-note";
 
 const { markUndone } = vi.hoisted(() => ({ markUndone: vi.fn() }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: { workspace: { bookmarks: { markUndone: { call: markUndone } } } },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    workspace: { bookmarks: { markUndone: { call: markUndone } } },
+  }),
 }));
 
 const docs = {

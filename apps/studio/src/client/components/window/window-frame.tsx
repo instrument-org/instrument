@@ -1,22 +1,10 @@
-import {
-  DEVELOPER_STRIP_HEIGHT,
-  useDeveloperStripShown,
-} from "@/client/atoms/developer-strip";
 import { SetupHost } from "@/client/components/setup/setup-host";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { StudioModals } from "@/client/components/studio-modals/studio-modals";
-import {
-  NOTICE_TOASTER,
-  TOAST_WIDTH,
-  Toaster,
-} from "@/client/components/ui/sonner";
+import { TOAST_WIDTH, Toaster } from "@/client/components/ui/toaster";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { ChromeInsetProvider } from "@/client/hooks/use-chrome-inset";
-import {
-  TOOLBAR_HEIGHT,
-  WINDOW_CARD_GAP,
-  windowCardTop,
-} from "@/shared/constants";
+import { TOOLBAR_HEIGHT, windowCardTop } from "@/shared/constants";
 import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 
 import { cn, isMacOS } from "@/client/lib/utils";
@@ -25,8 +13,10 @@ import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
 import { RightClickMenu } from "./right-click-menu";
 
-/** How far inside the card's lower left corner a toast stands, from its left and its foot alike. */
-const TOAST_CARD_INSET = 8;
+/** How far in from the window's right edge toasts stand, and the least room they leave at its left. */
+const TOAST_WINDOW_INSET = 16;
+/** The space between the tab row's foot and the top toast. */
+const TOAST_TAB_ROW_GAP = 8;
 
 /** The card everything past the rail stands on: rounded, lifted off the window's ground. */
 export const WINDOW_CARD =
@@ -65,35 +55,23 @@ export function WindowFrame({
   // the app would put up over itself (a dialog, a toast)
   // waits rather than landing over setup.
   const isSetupUp = useIsSetupUp();
-  const isStripShown = useDeveloperStripShown();
   const cardTop = windowCardTop(isMacOS());
-  // Where the card's column starts: past the rail, however wide it is
-  // dragged, opened or shut.
-  const [columnBounds, setColumnBounds] = useState({ left: 0, width: 0 });
-  const cardLeft = columnBounds.left + (hasBar ? 0 : WINDOW_CARD_GAP);
-  // Toasts and notices alike stand in the card's lower left corner, as far
-  // from its left as from its foot, whether the sidebar is out or not: clear
-  // of the sidebar's account, History and Help, and of the card's edge,
-  // which a toast's outline would run into. They are placed from the
-  // viewport's foot, which the developer band sits on.
+  const [windowWidth, setWindowWidth] = useState(0);
+  // Toasts stand at the window's top right, just under the tab row at the
+  // card's top (and so under the caption buttons off the Mac), whatever is
+  // open in it: a split, the side panel, a page and its toolbar.
   const toastCorner = {
-    bottom:
-      (isStripShown ? DEVELOPER_STRIP_HEIGHT : 0) +
-      WINDOW_CARD_GAP +
-      TOAST_CARD_INSET,
-    left: cardLeft + TOAST_CARD_INSET,
+    right: TOAST_WINDOW_INSET,
+    top: cardTop + TOOLBAR_HEIGHT + TOAST_TAB_ROW_GAP,
   };
-  // Narrower than usual when the card is, so a toast never runs past its
-  // right edge (a narrow window, a wide sidebar, a large zoom). The card
-  // ends `WINDOW_CARD_GAP` short of the column's right.
-  const cardWidth =
-    columnBounds.left + columnBounds.width - WINDOW_CARD_GAP - cardLeft;
+  // Narrower than usual when the window is, so it never runs past an edge
+  // (a narrow window, a large zoom).
   const toastWidth =
-    columnBounds.width === 0
+    windowWidth === 0
       ? TOAST_WIDTH
-      : Math.min(TOAST_WIDTH, cardWidth - 2 * TOAST_CARD_INSET);
-  // React's style type has no custom properties; Sonner sizes its stack and
-  // every toast in it from this one.
+      : Math.min(TOAST_WIDTH, windowWidth - 2 * TOAST_WINDOW_INSET);
+  // React's style type has no custom properties; the toaster sizes every
+  // toast from this one.
   const toastStyle = { "--width": `${toastWidth}px` } as CSSProperties;
   return (
     // The band across the top is the window's, so every menu, popover and
@@ -109,6 +87,18 @@ export function WindowFrame({
         className="relative flex h-full flex-col bg-ground"
         data-testid={bar || !hasBar ? "app-page" : undefined}
         inert={isSetupUp}
+        ref={(frame) => {
+          if (!frame) {
+            return;
+          }
+          const observer = new ResizeObserver(() => {
+            setWindowWidth(frame.offsetWidth);
+          });
+          observer.observe(frame);
+          return () => {
+            observer.disconnect();
+          };
+        }}
       >
         {/* The bar is the window's own row and reserves the band the traffic
           lights are drawn in, so no column below has to leave a gap for them. */}
@@ -136,26 +126,7 @@ export function WindowFrame({
             left at its right and foot. A view that draws cards of its own
             (`data-own-cards`) stands in the card's place, which keeps only
             its bounds. */}
-          <div
-            className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-            ref={(column) => {
-              if (!column) {
-                return;
-              }
-              // The column narrows as the rail widens, which is when it
-              // moves.
-              const observer = new ResizeObserver(() => {
-                setColumnBounds({
-                  left: column.offsetLeft,
-                  width: column.offsetWidth,
-                });
-              });
-              observer.observe(column);
-              return () => {
-                observer.disconnect();
-              };
-            }}
-          >
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             <div
               className={cn(
                 "relative mr-2 mb-2 flex min-h-0 min-w-0 flex-1 flex-col [--background:var(--pane)] [--guest-bottom-radius:var(--pane-radius)]",
@@ -190,33 +161,7 @@ export function WindowFrame({
             </PageOpenContext>
             {/* The menu a right click on a link, a path or a file row raises. */}
             <RightClickMenu />
-            {/* In the card’s lower left: clear of a chat’s Send, the
-              side panel floating over a narrow window, and put-down
-              feedback, which are at the bottom right. */}
-            <Toaster
-              mobileOffset={toastCorner}
-              offset={toastCorner}
-              style={toastStyle}
-            />
-            {/* A notice toast draws its own card, so the toaster only
-              gives it the popover's surface and width. */}
-            <Toaster
-              id={NOTICE_TOASTER}
-              mobileOffset={toastCorner}
-              offset={toastCorner}
-              position="bottom-left"
-              style={toastStyle}
-              toastOptions={{
-                classNames: {
-                  toast:
-                    // A card stacked behind another is cut to the front one's
-                    // height, so what's in it hides until the stack opens.
-                    "w-(--width) overflow-hidden rounded-[10px] bg-popover p-1 text-popover-foreground shadow-float-md data-[expanded=false]:data-[front=false]:*:opacity-0",
-                },
-                style: { pointerEvents: "auto" },
-                unstyled: true,
-              }}
-            />
+            <Toaster offset={toastCorner} style={toastStyle} />
           </>
         )}
       </div>

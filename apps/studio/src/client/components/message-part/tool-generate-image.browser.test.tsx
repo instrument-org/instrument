@@ -161,6 +161,21 @@ async function renderCards() {
 // sentence here pushes it past what the filesystem will take -- which fails the
 // whole file at the first failure and takes the cases after it down unrun.
 describe("the generated image card", () => {
+  // A call names its settings as fields of its own; one an earlier build
+  // stored carries them in a `parameters` object, and old chats still show it.
+  it.each([
+    ["a call", { ...INPUT, quality: "high" }],
+    ["an old call", { ...INPUT, parameters: { quality: "high" } }],
+  ])("tags the quality %s asked for", async (_, input) => {
+    const part = { ...generating(), input } as unknown as Part;
+    const rendered = await renderInBrowser(
+      <ToolGenerateImage id={TASK_ID} onRetry={vi.fn()} part={part} />,
+    );
+
+    await expect.element(rendered.getByText("Quality")).toBeInTheDocument();
+    await expect.element(rendered.getByText("high")).toBeInTheDocument();
+  });
+
   // The card is on screen for the whole of a generation that runs the better
   // part of a minute, so a resize when it ends lands under a reader looking
   // straight at it, and takes the rest of the transcript down with it.

@@ -1,5 +1,4 @@
 import { visitIdOf } from "./tab-history";
-import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { type WindowTab } from "@/client/atoms/window";
 import { PageFavicon } from "@/client/components/favicon";
 import { ShimmerSweep } from "@/client/components/shimmer-sweep";
@@ -26,7 +25,7 @@ import { createContext, type ReactNode, use, useEffect, useState } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
 import { chatListOptions } from "./chat-list-query";
-import { isAsking } from "./chat-mark";
+import { chatStateIcon } from "./chat-mark";
 import { type Chat } from "./chats";
 import { useTasksOf } from "./child-tasks-query";
 import { FadeTitle } from "./fade-title";
@@ -91,6 +90,14 @@ export const TONE_INK: Record<Exclude<LineTone, "work">, string> = {
   quiet: "text-muted-foreground",
 };
 
+/**
+ * A row's height glides between two lines and one as the window crosses the
+ * short mark, at the pace the side panel's rows move, so the rows under it
+ * slide to their places. What is on the lines changes at once.
+ */
+export const ROW_HEIGHT_GLIDE =
+  "motion-safe:in-data-group-list:transition-[height,min-height,padding] motion-safe:in-data-group-list:duration-160 motion-safe:in-data-group-list:ease-out";
+
 /** The ink of a title that is the words typed in a new tab (`RowLines.isDraft`). */
 export const DRAFT_INK = "text-foreground/70";
 
@@ -119,7 +126,12 @@ export function RowLinesView({
       data-row-half=""
     >
       {/* A blank second line leaves the title centered in the same height. */}
-      <div className="flex h-10 min-w-0 flex-1 flex-col justify-center">
+      <div
+        className={cn(
+          "flex h-10 min-w-0 flex-1 flex-col justify-center short:in-data-group-list:h-6",
+          ROW_HEIGHT_GLIDE,
+        )}
+      >
         <div className="flex h-5 min-w-0 items-center gap-1.5">
           {mark && (
             <span className="flex shrink-0 text-foreground/65">{mark}</span>
@@ -288,6 +300,9 @@ export function useRowLines(
         location.part === undefined ? startLines.apps : "Apps",
       );
     }
+    case "context": {
+      return quiet(title, location.chat.title);
+    }
     case "task": {
       return taskLines(
         named && tasks.get(named.task),
@@ -437,8 +452,15 @@ export function TabMark({
       />
     );
   }
-  if (chat !== undefined && isAsking(chats.find((each) => each.id === chat))) {
-    return <ChatAskIcon className="size-3.5 shrink-0" />;
+  const stateIcon =
+    chat === undefined
+      ? undefined
+      : chatStateIcon(
+          chats.find((each) => each.id === chat),
+          "size-3.5 shrink-0",
+        );
+  if (stateIcon) {
+    return stateIcon;
   }
   // Every mark is capped at the slot's 14px, so a larger one (a 16px version
   // badge) never spills into the count beside it.

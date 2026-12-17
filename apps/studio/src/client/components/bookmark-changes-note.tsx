@@ -50,7 +50,8 @@ export function BookmarkChangesNote({
         undone: count,
       } = undoBookmarkChanges(store.get(bookmarksStateAtom), changes);
       if (count > 0) {
-        await store.set(applyBookmarkOpsAtom, ops);
+        // The card's route records the undo as one line.
+        await store.set(applyBookmarkOpsAtom, ops, { logged: false });
         if (card) {
           await rpcClient.workspace.bookmarks.markUndone.call({
             card,

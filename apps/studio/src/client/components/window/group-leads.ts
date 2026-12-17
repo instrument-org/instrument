@@ -1,4 +1,5 @@
 import { type WindowTab } from "@/client/atoms/window";
+import { type ChatId } from "@instrument-org/workspace/client";
 import { useLayoutEffect, useRef } from "react";
 
 import { type ScreenNames } from "./screen-presentation";
@@ -84,4 +85,32 @@ export function useGroupLeadUpkeep(
       }
     }
   });
+}
+
+/**
+ * Whether a chat in one of the groups has a reply unseen where its sidebar
+ * row would show the dot: any tab of a group, but the tabs up in the group on
+ * screen, which are seen.
+ */
+export function isUnreadInGroups({
+  groupUp,
+  groups,
+  unread,
+}: {
+  groupUp: string | undefined;
+  groups: readonly { group: string; layout: GroupLayout }[];
+  unread: ReadonlySet<ChatId>;
+}): boolean {
+  return groups.some(({ group, layout }) =>
+    (rowSidesOf(layout) ?? []).some((side) =>
+      side.tabs.some((tab) => {
+        const chat = chatOfTab(tab);
+        return (
+          chat !== undefined &&
+          unread.has(chat) &&
+          !(group === groupUp && side.up.id === tab.id)
+        );
+      }),
+    ),
+  );
 }

@@ -5,15 +5,21 @@ import {
   isSameDeviceStatus,
   readDarkWake,
   runningDevicesFolder,
+  whenWorkspaceHasOtherDevice,
   whenWorkspaceHasPhone,
   writeDeviceStatusFile,
   writeDeviceStatusFileSync,
 } from "@instrument-org/workspace/electron";
 import { app, powerMonitor } from "electron";
 
+import { publisher } from "../rpc/publisher";
+import { getWorkspaceFeatures } from "../stores/workspace/preferences";
 import { createScopedLogger } from "./electron-logger";
 
 const log = createScopedLogger("deviceStatus");
+
+/** Whether this computer runs tasks other computers ask of it. */
+const takesTasks = () => getWorkspaceFeatures().other_computers === true;
 
 let closeStatus: (() => void) | undefined;
 
@@ -31,9 +37,15 @@ let closeStatus: (() => void) | undefined;
  * heartbeat, at a wake, and with every write that is not going to sleep; a
  * turn starting or ending writes nothing of its own.
  *
- * Only a phone reads the file, so nothing is written, the quit's write
- * included, until a phone has used the workspace (`whenWorkspaceHasPhone`),
- * and the file is written at once when one first does.
+ * Says it takes tasks other computers ask of it while the `other_computers`
+ * flag is on, written again as the flag changes.
+ *
+ * Only another device reads the file: a phone, or a second computer while
+ * this one's flag is on. So nothing is written, the quit's write included,
+ * until a phone uses the workspace (`whenWorkspaceHasPhone`) or, with the
+ * flag on, a second computer does (`whenWorkspaceHasOtherDevice`), and the
+ * file is written at once when one first does. Turning the flag off writes
+ * the file once more, saying it takes no tasks, before writes stop.
  */
 export function startDeviceStatus({
   countBusy,
@@ -51,6 +63,7 @@ export function startDeviceStatus({
     power: powerMonitor.isOnBatteryPower() ? "battery" : "plugged-in",
     since: new Date(),
     state: "awake",
+    takesTasks: takesTasks(),
   };
   let written: DeviceStatus | undefined;
   // The file as the last write left it, which the quit's write goes over.
@@ -58,7 +71,9 @@ export function startDeviceStatus({
   // One write at a time, so a slow read for one cannot land after the next.
   let queue = Promise.resolve();
   let hasPhone = false;
-  const stopLookingForPhone = new AbortController();
+  let hasOtherDevice = false;
+  const isRead = () => hasPhone || (hasOtherDevice && takesTasks());
+  const stopLookingForDevice = new AbortController();
 
   const update = (
     reason: string,
@@ -70,11 +85,12 @@ export function startDeviceStatus({
         ...status,
         ...change,
         power: powerMonitor.isOnBatteryPower() ? "battery" : "plugged-in",
+        takesTasks: takesTasks(),
       };
       if (change.state !== undefined && change.state !== status.state) {
         next.since = new Date();
       }
-      if (!hasPhone) {
+      if (!isRead() && written?.takesTasks !== true) {
         status = next;
         return;
       }
@@ -105,13 +121,43 @@ export function startDeviceStatus({
 
   void whenWorkspaceHasPhone({
     devicesDir,
-    signal: stopLookingForPhone.signal,
+    signal: stopLookingForDevice.signal,
   }).then((found) => {
     if (found) {
       hasPhone = true;
       update("phone", {}, { always: true });
     }
   });
+
+  // Looked for only once the flag is on, since only then is it read.
+  let lookingForDevice = false;
+  const lookForDevice = () => {
+    if (lookingForDevice || !takesTasks()) {
+      return;
+    }
+    lookingForDevice = true;
+    void whenWorkspaceHasOtherDevice({
+      device: deviceId,
+      devicesDir,
+      signal: stopLookingForDevice.signal,
+    }).then((found) => {
+      if (found) {
+        hasOtherDevice = true;
+        update("other device", {}, { always: true });
+      }
+    });
+  };
+  lookForDevice();
+
+  const stopHearingPreferences = publisher.subscribe(
+    "preferences.updated",
+    () => {
+      if (takesTasks() !== status.takesTasks) {
+        lookForDevice();
+        update("other_computers flag", {}, { reread: false });
+      }
+    },
+  );
 
   const heartbeat = setInterval(() => {
     update(
@@ -148,8 +194,9 @@ export function startDeviceStatus({
 
   closeStatus = () => {
     clearInterval(heartbeat);
-    stopLookingForPhone.abort();
-    if (!hasPhone) {
+    stopLookingForDevice.abort();
+    stopHearingPreferences();
+    if (!isRead()) {
       return;
     }
     const closed: DeviceStatus = {

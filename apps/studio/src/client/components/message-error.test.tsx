@@ -46,8 +46,8 @@ vi.mock("./window/chat-list-query", () => ({
   }),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     auth: {
       live: {
         hasToken: {
@@ -93,7 +93,7 @@ vi.mock("@/client/rpc/client", () => ({
         }),
       },
     },
-  },
+  }),
 }));
 
 // Recorded from a task that hit this. Every clause of it is the problem: it

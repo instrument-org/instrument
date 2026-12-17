@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { readJsonRecord, updateJsonRecord } from "../json-record-file";
 import { watchDevices } from "../synced-store/watch-devices";
-import { DEVICE_ID_PATTERN, type DeviceId } from "./device-id";
+import { type DeviceId, DeviceIdSchema } from "./device-id";
 
 /**
  * What a device says about itself to every other reader of the workspace,
@@ -29,7 +29,19 @@ import { DEVICE_ID_PATTERN, type DeviceId } from "./device-id";
 
 export const DEVICE_FILE_NAME = "device.json";
 
+/**
+ * What kind of computer a device is, for its icon: a laptop has a built-in
+ * battery, a desktop has none.
+ */
+export type ComputerForm = "desktop" | "laptop";
+
 const DeviceFileSchema = z.object({
+  /**
+   * A `ComputerForm`; none when it could not be read, from a build before
+   * this field, or from the phone. A string, so a kind a later build writes
+   * does not make the whole file unreadable.
+   */
+  form: z.string().optional(),
   /** The computer's home folder, as a host path; none from a build before this field. */
   home: z.string().optional(),
   /** The computer's own name, as its system shows it. */
@@ -51,9 +63,16 @@ export type DeviceFile = z.output<typeof DeviceFileSchema>;
 const SEEN_REFRESH_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
+ * How long since a computer's `seenAt` before it no longer counts as using
+ * the workspace.
+ */
+export const DEVICE_IN_USE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
  * Writes this device's file when what it says has changed or its `seenAt`
  * is a week old, so a launch that changes nothing leaves the synced folder
- * alone. Fields this build does not write stay as the file had them.
+ * alone. Fields this build does not write stay as the file had them, and so
+ * does a `form` this launch could not read.
  */
 export async function writeDeviceFile({
   device,
@@ -64,7 +83,7 @@ export async function writeDeviceFile({
   device: DeviceId;
   /** The workspace's devices folder (`workspaceLayout(…).devicesDir`). */
   devicesDir: string;
-  file: Omit<DeviceFile, "seenAt">;
+  file: Omit<DeviceFile, "form" | "seenAt"> & { form?: ComputerForm };
   now?: Date;
 }): Promise<void> {
   await updateJsonRecord(
@@ -76,9 +95,14 @@ export async function writeDeviceFile({
         current.platform === file.platform &&
         current.home === file.home &&
         current.workspace === file.workspace &&
+        (file.form === undefined || current.form === file.form) &&
         now.getTime() - seenAt < SEEN_REFRESH_MS
         ? undefined
-        : { ...file, seenAt: now.toISOString() };
+        : {
+            ...file,
+            form: file.form ?? current.form,
+            seenAt: now.toISOString(),
+          };
     },
   );
 }
@@ -116,46 +140,112 @@ export async function readDeviceName(place: {
 }
 
 /** The platform the iPhone app writes into its `device.json`. */
-const PHONE_PLATFORM = "ios";
+export const PHONE_PLATFORM = "ios";
 
-const DEVICE_FOLDER = new RegExp(`^${DEVICE_ID_PATTERN}$`);
-
-/**
- * Whether a phone has used the workspace: some device's `device.json` names
- * the platform the iPhone app writes. A computer writes `chat-list.json` and
- * `status.json` only for a phone to read, each sent whole to the sync engine
- * again on every write, so it writes neither while no phone has used the
- * workspace; nothing on a computer reads them.
- */
-export async function workspaceHasPhone(devicesDir: string): Promise<boolean> {
+/** The device folders in the devices folder, none when it cannot be read. */
+async function deviceFolders(devicesDir: string): Promise<DeviceId[]> {
   let folders: string[];
   try {
     folders = await fs.readdir(devicesDir);
   } catch {
-    return false;
+    return [];
   }
+  return folders.flatMap((folder) => {
+    const device = DeviceIdSchema.safeParse(folder);
+    return device.success ? [device.data] : [];
+  });
+}
+
+/**
+ * Whether a phone has used the workspace: some device's `device.json` names
+ * the platform the iPhone app writes. A computer writes `chat-list.json`
+ * only for a phone to read, sent whole to the sync engine again on every
+ * write, so it writes none while no phone has used the workspace.
+ */
+export async function workspaceHasPhone(devicesDir: string): Promise<boolean> {
   const platforms = await Promise.all(
-    folders
-      .filter((folder) => DEVICE_FOLDER.test(folder))
-      .map(async (folder) => {
-        const read = await readJsonRecord(
-          path.join(devicesDir, folder, DEVICE_FILE_NAME),
-        );
-        return read.kind === "read" ? read.record.platform : undefined;
-      }),
+    (await deviceFolders(devicesDir)).map(async (folder) => {
+      const read = await readJsonRecord(
+        path.join(devicesDir, folder, DEVICE_FILE_NAME),
+      );
+      return read.kind === "read" ? read.record.platform : undefined;
+    }),
   );
   return platforms.includes(PHONE_PLATFORM);
 }
 
-/** How long a burst of watch events is gathered before a look. */
-const PHONE_SETTLE_MS = 250;
+/**
+ * Whether a device's file says it uses the workspace: a phone once it has,
+ * since it writes no `seenAt`, and a computer while its `seenAt` is within
+ * `DEVICE_IN_USE_MS`.
+ */
+function isDeviceInUse(file: DeviceFile, now = Date.now()): boolean {
+  if (file.platform === PHONE_PLATFORM) {
+    return true;
+  }
+  const seenAt = Date.parse(file.seenAt ?? "");
+  return !Number.isNaN(seenAt) && now - seenAt <= DEVICE_IN_USE_MS;
+}
 
 /**
- * How often the devices folder is looked at again while no phone has used
- * the workspace, for a phone's `device.json` the watch did not hear of, as
- * when the watch could not start.
+ * Every device using the workspace (`isDeviceInUse`) with its file, in the
+ * order of their folders' names. A device whose file is not there yet or
+ * cannot be read is left out.
  */
-const PHONE_LOOK_EVERY_MS = 5 * 60 * 1000;
+export async function devicesInUse({
+  devicesDir,
+  now = Date.now(),
+}: {
+  devicesDir: string;
+  now?: number;
+}): Promise<{ device: DeviceId; file: DeviceFile }[]> {
+  const read = await Promise.all(
+    (await deviceFolders(devicesDir)).sort().map(async (device) => ({
+      device,
+      file: await readDeviceFile({ device, devicesDir }),
+    })),
+  );
+  return read.flatMap(({ device, file }) =>
+    file !== undefined && isDeviceInUse(file, now) ? [{ device, file }] : [],
+  );
+}
+
+/**
+ * Whether a device other than `device` uses the workspace
+ * (`devicesInUse`): a phone, or a second computer. A computer writes
+ * `status.json` only for another device to read, sent whole to the sync
+ * engine again on every write, so it writes none while it is alone.
+ */
+export async function workspaceHasOtherDevice({
+  device,
+  devicesDir,
+  now,
+}: {
+  device: DeviceId;
+  devicesDir: string;
+  now?: number;
+}): Promise<boolean> {
+  return (await devicesInUse({ devicesDir, now })).some(
+    (each) => each.device !== device,
+  );
+}
+
+/** How long a burst of watch events is gathered before a look. */
+const DEVICES_SETTLE_MS = 250;
+
+/**
+ * How often the devices folder is looked at again while it has not shown
+ * what is waited for, for a `device.json` the watch did not hear of, as when
+ * the watch could not start.
+ */
+const DEVICES_LOOK_EVERY_MS = 5 * 60 * 1000;
+
+type WhenDevicesOptions = {
+  devicesDir: string;
+  platform?: NodeJS.Platform;
+  settleMs?: number;
+  signal?: AbortSignal;
+};
 
 /**
  * Answers true once a phone has used the workspace (`workspaceHasPhone`):
@@ -164,17 +254,36 @@ const PHONE_LOOK_EVERY_MS = 5 * 60 * 1000;
  * false when `signal` aborts first. The watch and the look behind it end as
  * it answers, and never keep the process alive.
  */
-export function whenWorkspaceHasPhone({
-  devicesDir,
-  platform = process.platform,
-  settleMs = PHONE_SETTLE_MS,
-  signal,
-}: {
-  devicesDir: string;
-  platform?: NodeJS.Platform;
-  settleMs?: number;
-  signal?: AbortSignal;
-}): Promise<boolean> {
+export function whenWorkspaceHasPhone(
+  options: WhenDevicesOptions,
+): Promise<boolean> {
+  return whenDevicesShow(() => workspaceHasPhone(options.devicesDir), options);
+}
+
+/**
+ * Answers true once a device other than `device` uses the workspace
+ * (`workspaceHasOtherDevice`), as `whenWorkspaceHasPhone` answers for a
+ * phone.
+ */
+export function whenWorkspaceHasOtherDevice({
+  device,
+  ...options
+}: WhenDevicesOptions & { device: DeviceId }): Promise<boolean> {
+  return whenDevicesShow(
+    () => workspaceHasOtherDevice({ device, devicesDir: options.devicesDir }),
+    options,
+  );
+}
+
+function whenDevicesShow(
+  look: () => Promise<boolean>,
+  {
+    devicesDir,
+    platform = process.platform,
+    settleMs = DEVICES_SETTLE_MS,
+    signal,
+  }: WhenDevicesOptions,
+): Promise<boolean> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
       resolve(false);
@@ -193,8 +302,8 @@ export function whenWorkspaceHasPhone({
       signal?.removeEventListener("abort", onAbort);
       resolve(found);
     };
-    const look = async () => {
-      if (!answered && (await workspaceHasPhone(devicesDir))) {
+    const lookNow = async () => {
+      if (!answered && (await look())) {
         answer(true);
       }
     };
@@ -206,17 +315,17 @@ export function whenWorkspaceHasPhone({
       isOurs: (name) => name === DEVICE_FILE_NAME,
       onChange: () => {
         clearTimeout(settleTimer);
-        settleTimer = setTimeout(() => void look(), settleMs);
+        settleTimer = setTimeout(() => void lookNow(), settleMs);
       },
-      // A watch that fails leaves the look below to find the phone.
+      // A watch that fails leaves the look below to find the device.
       onError: () => undefined,
       persistent: false,
       platform,
     });
-    const lookTimer = setInterval(() => void look(), PHONE_LOOK_EVERY_MS);
+    const lookTimer = setInterval(() => void lookNow(), DEVICES_LOOK_EVERY_MS);
     lookTimer.unref();
     signal?.addEventListener("abort", onAbort);
-    void look();
+    void lookNow();
   });
 }
 
@@ -244,4 +353,94 @@ export async function readComputerName(
     }
   }
   return os.hostname();
+}
+
+/**
+ * The form `pmset -g batt` says a Mac is: one with a built-in battery lists
+ * `-InternalBattery-0`, and one without lists none, or only a UPS plugged
+ * into it. None when the output is not `pmset`'s.
+ */
+export function formFromPmset(output: string): ComputerForm | undefined {
+  if (output.includes("InternalBattery")) {
+    return "laptop";
+  }
+  return output.includes("Now drawing from") ? "desktop" : undefined;
+}
+
+/**
+ * The form a count of Windows' `Win32_Battery` instances says a PC is; none
+ * when the output is not a count.
+ */
+export function formFromBatteryCount(output: string): ComputerForm | undefined {
+  const text = output.trim();
+  if (!/^\d+$/.test(text)) {
+    return undefined;
+  }
+  return Number(text) > 0 ? "laptop" : "desktop";
+}
+
+/**
+ * The form Linux's power supplies say a computer is: a laptop has one whose
+ * `type` is `Battery` and that powers the system itself, where a wireless
+ * mouse's or keyboard's battery says `scope` `Device`. None when the folder
+ * cannot be read, as in a container.
+ */
+export async function formFromPowerSupplies(
+  dir = "/sys/class/power_supply",
+): Promise<ComputerForm | undefined> {
+  let supplies: string[];
+  try {
+    supplies = await fs.readdir(dir);
+  } catch {
+    return undefined;
+  }
+  const readLine = (supply: string, name: string) =>
+    fs
+      .readFile(path.join(dir, supply, name), "utf8")
+      .then((text) => text.trim())
+      .catch(() => undefined);
+  const batteries = await Promise.all(
+    supplies.map(
+      async (supply) =>
+        (await readLine(supply, "type")) === "Battery" &&
+        (await readLine(supply, "scope")) !== "Device",
+    ),
+  );
+  return batteries.includes(true) ? "laptop" : "desktop";
+}
+
+/**
+ * Whether this computer is a laptop or a desktop, from whether it has a
+ * built-in battery; none when that cannot be read. Reads in a few hundred
+ * milliseconds at most on macOS and Linux; on Windows it starts PowerShell,
+ * which can take a few seconds, so nothing waits on it at launch.
+ */
+export async function readComputerForm(
+  platform: NodeJS.Platform = process.platform,
+): Promise<ComputerForm | undefined> {
+  try {
+    if (platform === "darwin") {
+      const { stdout } = await run("pmset", ["-g", "batt"], {
+        encoding: "utf8",
+        timeout: 5000,
+      });
+      return formFromPmset(stdout);
+    }
+    if (platform === "win32") {
+      const { stdout } = await run(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "(Get-CimInstance -ClassName Win32_Battery | Measure-Object).Count",
+        ],
+        { encoding: "utf8", timeout: 15_000, windowsHide: true },
+      );
+      return formFromBatteryCount(stdout);
+    }
+    return await formFromPowerSupplies();
+  } catch {
+    return undefined;
+  }
 }

@@ -74,6 +74,7 @@ import { isWorking } from "./activity";
 import { listChatIds } from "./chat-records";
 import { chatAskStatesOf } from "./chats";
 import { grantFile, grantFolder } from "./grants";
+import { askedFromElsewhere } from "./tasks-elsewhere";
 import { wakeChatForApp } from "./wake";
 import { enqueueWake, saveNote, type WakePart } from "./wake-queue";
 import { askWindow } from "./window-tab";
@@ -203,6 +204,27 @@ async function step(
         return undefined;
       }
       const { failed: _failed, ...rest } = now.ask;
+      // A card macOS keeps private has only OK, which no answer gets past:
+      // it closes on it as no refusal, and nothing is carried out.
+      if (
+        rest.kind === "permission" &&
+        rest.on === "folder" &&
+        rest.stage.is === "waiting" &&
+        rest.stage.on === "macos-private"
+      ) {
+        return {
+          ...rest,
+          stage: closedStage(
+            permissionOutcome({
+              answer: "declined",
+              kind: "folder",
+              macosPrivate: true,
+              target: rest.target,
+            }),
+            pending,
+          ),
+        };
+      }
       return { ...rest, stage: { answer: pending, is: "taken" } };
     });
   }
@@ -909,7 +931,11 @@ async function wake(
       await wakeChatForApp(events, workspaceRef, chatId, {
         ask: ask.id,
         ...(notOnCard && { notOnCard }),
-        quiet,
+        // A task another computer asked for starts no turn in the chat
+        // here: the chat runs on that computer.
+        quiet:
+          quiet ||
+          (await askedFromElsewhere(chatId, asker.sessionId)) !== undefined,
         ...(signIns && { signIns }),
       });
       continue;

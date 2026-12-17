@@ -3,7 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { type JsonRecord, updateJsonRecord } from "../json-record-file";
+import {
+  type JsonRecord,
+  readJsonRecord,
+  updateJsonRecord,
+} from "../json-record-file";
 import { type DeviceId } from "./device-id";
 
 /**
@@ -11,9 +15,10 @@ import { type DeviceId } from "./device-id";
  * `.instrument/devices/<device>/status.json` beside its `device.json`,
  * written by that computer alone while the app runs: awake, asleep or
  * closed, since when, and what would make a reply slow (a dark wake, a
- * battery, a locked screen, turns already running). A phone reads it to show
- * each computer's state on its chat list and to let the person pick which one
- * answers a new chat; the phone writes none.
+ * battery, a locked screen, turns already running), and whether it runs
+ * tasks other computers ask of it. A phone reads it to show each computer's
+ * state on its chat list and to let the person pick which one answers a new
+ * chat, and another computer to show it in Settings; the phone writes none.
  *
  * A computer going to sleep writes `asleep` as it goes, which may not reach
  * the sync engine before it sleeps, so a reader also takes a `writtenAt`
@@ -42,6 +47,12 @@ export type DeviceStatus = {
   /** When `state` last changed. */
   since: Date;
   state: "asleep" | "awake" | "closed";
+  /**
+   * Whether it runs tasks other computers ask of it, which only a build with
+   * the `other_computers` flag on does. Written only when true, so a file
+   * without it, from any build, reads as no.
+   */
+  takesTasks?: boolean;
 };
 
 /** The file's contents for a status written at `writtenAt`. */
@@ -61,6 +72,7 @@ export function deviceStatusFile(
     locked: status.locked,
     busy: status.busy,
     app: status.app,
+    takesTasks: status.takesTasks === true ? true : undefined,
   };
 }
 
@@ -73,12 +85,64 @@ export function isSameDeviceStatus(a: DeviceStatus, b: DeviceStatus): boolean {
     a.locked === b.locked &&
     a.power === b.power &&
     a.since.getTime() === b.since.getTime() &&
-    a.state === b.state
+    a.state === b.state &&
+    (a.takesTasks === true) === (b.takesTasks === true)
   );
 }
 
 function statusFilePath(devicesDir: string, device: DeviceId): string {
   return path.join(devicesDir, device, DEVICE_STATUS_FILE_NAME);
+}
+
+/**
+ * How old a `writtenAt` gets before a reader takes the computer as asleep
+ * since then, whatever the file says: a few missed heartbeats.
+ */
+const DEVICE_STATUS_STALE_MS = 12 * 60 * 1000;
+
+/** What a reader takes from another computer's status file. */
+export type DeviceState = {
+  since: Date;
+  state: DeviceStatus["state"];
+  takesTasks: boolean;
+};
+
+/**
+ * What a computer's status file says of it at `now`, or none when there is no
+ * file, it cannot be read, or it is a format this build does not know. A
+ * file not written for `DEVICE_STATUS_STALE_MS` reads as asleep since it was
+ * written, unless it says closed.
+ */
+export async function readDeviceState({
+  device,
+  devicesDir,
+  now = Date.now(),
+}: {
+  device: DeviceId;
+  devicesDir: string;
+  now?: number;
+}): Promise<DeviceState | undefined> {
+  const read = await readJsonRecord(statusFilePath(devicesDir, device));
+  if (read.kind !== "read" || read.record.format !== DEVICE_STATUS_FORMAT) {
+    return undefined;
+  }
+  const { since, state, takesTasks, writtenAt } = read.record;
+  const sinceAt = typeof since === "string" ? Date.parse(since) : NaN;
+  const writtenTime =
+    typeof writtenAt === "string" ? Date.parse(writtenAt) : NaN;
+  if (
+    (state !== "asleep" && state !== "awake" && state !== "closed") ||
+    Number.isNaN(sinceAt) ||
+    Number.isNaN(writtenTime)
+  ) {
+    return undefined;
+  }
+  const stale = state === "awake" && now - writtenTime > DEVICE_STATUS_STALE_MS;
+  return {
+    since: new Date(stale ? writtenTime : sinceAt),
+    state: stale ? "asleep" : state,
+    takesTasks: takesTasks === true,
+  };
 }
 
 /**

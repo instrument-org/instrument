@@ -50,10 +50,10 @@ const KEY_HANDLED_TIMEOUT_MS = 1000;
 const KEYPRESS_GRACE_MS = 50;
 
 // Input.dispatchKeyEvent modifier bits.
-const ALT = 1;
-const CONTROL = 2;
-const META = 4;
-const SHIFT = 8;
+export const ALT = 1;
+export const CONTROL = 2;
+export const META = 4;
+export const SHIFT = 8;
 
 /**
  * The keys with a name, as CDP's `key` gives them, mapped to Electron's key
@@ -468,6 +468,32 @@ export function noteFrameSession(
         entry.frameSessions.delete(frameId);
       }
     }
+  }
+}
+
+/**
+ * Switches on the network events of a frame the guest's debugger just
+ * attached in a process of its own. A frame is attached running (the agent's
+ * CDP bridge never pauses one at its start), and its document's
+ * `Network.loadingFinished` comes on the frame's own session alone, often
+ * before the agent has heard of the frame and switched them on itself; main
+ * hears the attach first, so the finish is not over before anyone listens.
+ */
+export function enableFrameNetwork(
+  wc: WebContents,
+  method: string,
+  params: unknown,
+): void {
+  if (method !== "Target.attachedToTarget") {
+    return;
+  }
+  // Cast: debugger events arrive untyped.
+  const { sessionId, targetInfo } =
+    params as Protocol.Target.AttachedToTargetEvent;
+  if (targetInfo.type === "iframe") {
+    void wc.debugger
+      .sendCommand("Network.enable", {}, sessionId)
+      .catch(() => undefined);
   }
 }
 

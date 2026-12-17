@@ -44,7 +44,7 @@ export function ColorRow({
   return (
     // Eight to a row on a faint tray, the pale row square over the deep one
     // so the two read as two families. The one picked wears a check.
-    <div className="grid grid-cols-8 justify-items-center gap-y-2.5 rounded-xl bg-foreground/4 py-4">
+    <div className="grid grid-cols-8 justify-items-center gap-y-2.5 rounded-xl bg-foreground/4 py-4 short:py-3">
       {PROJECT_COLORS.map((color) => (
         <button
           aria-label={`Color ${color}`}

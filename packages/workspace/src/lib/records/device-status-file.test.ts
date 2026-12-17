@@ -11,6 +11,7 @@ import {
   isDarkWake,
   isSameDeviceStatus,
   parseSystemCapabilities,
+  readDeviceState,
   writeDeviceStatusFile,
   writeDeviceStatusFileSync,
 } from "./device-status-file";
@@ -57,6 +58,7 @@ describe("deviceStatusFile", () => {
         "power": "plugged-in",
         "since": "2026-11-12T17:40:00.000Z",
         "state": "awake",
+        "takesTasks": undefined,
         "writtenAt": "2026-11-12T18:04:00.000Z",
       }
     `);
@@ -144,6 +146,104 @@ describe("writeDeviceStatusFile", () => {
   });
 });
 
+describe("takesTasks", () => {
+  it("is written while true, and dropped once false", async () => {
+    await writeDeviceStatusFile({
+      device,
+      devicesDir,
+      status: { ...awake, takesTasks: true },
+      writtenAt,
+    });
+    expect(JSON.parse(read())).toMatchObject({ takesTasks: true });
+
+    await writeDeviceStatusFile({
+      device,
+      devicesDir,
+      status: { ...awake, takesTasks: false },
+      writtenAt,
+    });
+    expect(JSON.parse(read())).not.toHaveProperty("takesTasks");
+  });
+
+  it("is dropped by the quit's write once false", async () => {
+    const written = await writeDeviceStatusFile({
+      device,
+      devicesDir,
+      status: { ...awake, takesTasks: true },
+      writtenAt,
+    });
+    writeDeviceStatusFileSync({
+      device,
+      devicesDir,
+      status: { ...awake, state: "closed" },
+      written,
+      writtenAt,
+    });
+    expect(JSON.parse(read())).not.toHaveProperty("takesTasks");
+  });
+});
+
+describe("readDeviceState", () => {
+  const minute = 60 * 1000;
+  const readAt = (now: number) => readDeviceState({ device, devicesDir, now });
+
+  it("reads the state the computer wrote, and whether it takes tasks", async () => {
+    await writeDeviceStatusFile({
+      device,
+      devicesDir,
+      status: { ...awake, takesTasks: true },
+      writtenAt,
+    });
+    expect(await readAt(writtenAt.getTime() + minute)).toEqual({
+      since: awake.since,
+      state: "awake",
+      takesTasks: true,
+    });
+  });
+
+  it("reads a file without takesTasks as not taking tasks", async () => {
+    await writeDeviceStatusFile({
+      device,
+      devicesDir,
+      status: awake,
+      writtenAt,
+    });
+    expect(await readAt(writtenAt.getTime())).toMatchObject({
+      takesTasks: false,
+    });
+  });
+
+  it("reads awake gone quiet as asleep since it was written", async () => {
+    await writeDeviceStatusFile({
+      device,
+      devicesDir,
+      status: awake,
+      writtenAt,
+    });
+    expect(await readAt(writtenAt.getTime() + 13 * minute)).toEqual({
+      since: writtenAt,
+      state: "asleep",
+      takesTasks: false,
+    });
+  });
+
+  it("reads closed as closed however long ago", async () => {
+    await writeDeviceStatusFile({
+      device,
+      devicesDir,
+      status: { ...awake, state: "closed" },
+      writtenAt,
+    });
+    expect(await readAt(writtenAt.getTime() + 60 * minute)).toMatchObject({
+      state: "closed",
+    });
+  });
+
+  it("reads nothing where there is no file", async () => {
+    expect(await readAt(writtenAt.getTime())).toBeUndefined();
+  });
+});
+
 describe("isSameDeviceStatus", () => {
   it.each([
     ["the same status", awake, true],
@@ -151,6 +251,8 @@ describe("isSameDeviceStatus", () => {
     ["a dark wake", { ...awake, darkWake: true }, false],
     ["an unknown dark wake", { ...awake, darkWake: undefined }, false],
     ["a new since", { ...awake, since: writtenAt }, false],
+    ["taking tasks", { ...awake, takesTasks: true }, false],
+    ["not taking tasks said outright", { ...awake, takesTasks: false }, true],
   ] satisfies [string, DeviceStatus, boolean][])("%s", (_, other, same) => {
     expect(isSameDeviceStatus(awake, { ...other })).toBe(same);
   });

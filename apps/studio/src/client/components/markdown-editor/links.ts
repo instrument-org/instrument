@@ -265,10 +265,22 @@ export function linksPlugin({
               clicksTo(href).onClick(event);
               return true;
             },
-            // Kept from starting a scroll or, on Linux, pasting the selection.
+            // A middle press is kept from starting a scroll or, on Linux,
+            // pasting the selection. A command-key press on a link is the
+            // start of opening it, not a selection: ProseMirror would select
+            // on the press, and the selection toolbar that shows can land
+            // under the pointer and take the click.
             mousedown(view, event) {
               if (event.button === MIDDLE_BUTTON && hrefAt(view, event)) {
                 event.preventDefault();
+              }
+              if (
+                event.button === 0 &&
+                commandKeyHeld(event) &&
+                hrefAt(view, event)
+              ) {
+                event.preventDefault();
+                return true;
               }
               return false;
             },

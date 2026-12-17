@@ -242,7 +242,7 @@ function SectionHead({ children }: { children: ReactNode }) {
  * edge and a faint fill while its radio is the one picked, all of it neutral.
  */
 const FOLDER_CHOICE =
-  "flex min-w-0 cursor-default items-start gap-3 rounded-xl border p-3 not-has-data-[state=checked]:hover:bg-foreground/2 has-data-[state=checked]:border-foreground/20 has-data-[state=checked]:bg-foreground/3 dark:has-data-[state=checked]:border-foreground/25 dark:has-data-[state=checked]:bg-foreground/5";
+  "flex min-w-0 cursor-default items-start gap-3 rounded-xl border p-3 short:py-2 not-has-data-[state=checked]:hover:bg-foreground/2 has-data-[state=checked]:border-foreground/20 has-data-[state=checked]:bg-foreground/3 dark:has-data-[state=checked]:border-foreground/25 dark:has-data-[state=checked]:bg-foreground/5";
 
 /**
  * A new project's folder: a new one in `Projects/` in the Instrument folder,
@@ -661,8 +661,9 @@ function ProjectForm({
     <DialogContent
       // One step of 24px under the title and between sections, three times
       // the 8px from a section's label to what it heads, and 32px over the
-      // buttons, so each group reads as one and the answer stands apart.
-      className="gap-6"
+      // buttons, so each group reads as one and the answer stands apart;
+      // 16px in a short window, where the folder choices would be cut off.
+      className="gap-6 short:gap-4 short:pt-5 short:pb-4 short:[&>[data-slot=dialog-close]]:top-3.5"
       edits={isEdited ? "unsaved" : undefined}
       maxWidth="32rem"
       // The name is what the dialog is for, so the caret starts in it, with
@@ -676,7 +677,7 @@ function ProjectForm({
     >
       <DialogTitle>{title}</DialogTitle>
       <DialogDescription className="sr-only">{description}</DialogDescription>
-      <DialogBody className="flex flex-col gap-6">
+      <DialogBody className="flex flex-col gap-6 short:gap-4">
         <div className="flex items-start gap-3">
           <ProjectMarkPicker
             color={color}

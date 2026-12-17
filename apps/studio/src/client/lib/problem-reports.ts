@@ -53,6 +53,7 @@ export function discardFeedback(draft: FeedbackDraft) {
 const UNSENT_FEEDBACK_KEY = "unsent-feedback.v1";
 
 const UnsentFeedbackSchema = z.object({
+  answerTo: z.string().optional(),
   chatId: ChatIdSchema.optional(),
   note: z.string(),
   sendActions: z.boolean(),
@@ -65,6 +66,7 @@ const UnsentFeedbackSchema = z.object({
 /** Keeps the draft's words until the service confirms them. */
 export function keepUnsentFeedback(draft: FeedbackDraft) {
   writeKept(WINDOW_KEPT_FILE, UNSENT_FEEDBACK_KEY, {
+    answerTo: draft.answerTo,
     chatId: draft.chatId ?? draft.captureChat,
     note: draft.note,
     sendActions: draft.sendActions,
@@ -92,9 +94,17 @@ export function restoreUnsentFeedback() {
   if (!kept.success || isFeedbackWaiting(store.get(feedbackDraftAtom))) {
     return;
   }
-  const { chatId, note, sendActions, sendChat, surface, tag, writeups } =
-    kept.data;
-  const request = feedbackReport({ chatId, surface, tag });
+  const {
+    answerTo,
+    chatId,
+    note,
+    sendActions,
+    sendChat,
+    surface,
+    tag,
+    writeups,
+  } = kept.data;
+  const request = feedbackReport({ answerTo, chatId, surface, tag });
   const draft = {
     ...newFeedbackDraft(request),
     note,

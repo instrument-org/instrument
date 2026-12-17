@@ -1,4 +1,6 @@
 import { type ChatTask, listChildTasks } from "../../chat/children";
+import { runsElsewhere, taskAsks } from "../../chat/tasks-elsewhere";
+import { listComputers } from "../../computers";
 import { type ChatId } from "../../../schemas/chat-id";
 
 /**
@@ -19,6 +21,16 @@ export async function requireChild(
   const task =
     children.find((child) => child.handle === named || child.id === rawId) ??
     children.find((child) => child.title.trim().toLowerCase() === named);
+  const asked = task
+    ? undefined
+    : (await taskAsks(chatId)).find(({ handle }) => handle === named);
+  if (asked) {
+    throw new Error(
+      asked.withdrawn
+        ? `${asked.handle} ("${asked.title}") never started on ${await computerName(asked.device)}, and the ask was taken back.`
+        : `${asked.handle} ("${asked.title}") has not started on ${await computerName(asked.device)} yet. You will be told when it finishes, or if it does not start.`,
+    );
+  }
   if (!task) {
     // An id is most often mistyped from the title it was given rather than
     // copied from what `new` printed, so the nearest of the chat's own
@@ -29,6 +41,31 @@ export async function requireChild(
     );
   }
   return task;
+}
+
+/**
+ * Refuses a command that steers a task running on another computer: only
+ * that computer runs it, and so only that computer sends it a message or
+ * stops it.
+ */
+export async function requireHere(
+  task: ChatTask,
+  command: string,
+): Promise<void> {
+  const ask = await runsElsewhere(task.chatId, task.id);
+  if (ask) {
+    const name = await computerName(ask.device);
+    throw new Error(
+      `${command}: ${task.handle} runs on ${name}, so only ${name} can ${command} it. You will be told when it finishes.`,
+    );
+  }
+}
+
+async function computerName(device: string): Promise<string> {
+  return (
+    (await listComputers()).find((computer) => computer.device === device)
+      ?.name ?? "another computer"
+  );
 }
 
 /**

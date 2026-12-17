@@ -18,13 +18,16 @@ const autoUpdater = vi.hoisted(() => ({
   // Not a boolean to begin with, so a test that sees one knows the wiring
   // assigned it rather than finding the value it started from.
   autoInstallOnAppQuit: undefined as boolean | undefined,
+  autoRunAppAfterInstall: undefined as boolean | undefined,
   checkForUpdates: vi.fn(),
   disableWebInstaller: false,
   downloadUpdate: vi.fn(),
   forceDevUpdateConfig: false,
   isUpdaterActive: () => true,
   logger: undefined as unknown,
+  off: vi.fn(),
   on: vi.fn<(event: string, listener: (info: object) => void) => void>(),
+  once: vi.fn<(event: string, listener: () => void) => void>(),
   quitAndInstall: vi.fn(),
   setFeedURL: vi.fn(),
 }));
@@ -62,7 +65,10 @@ vi.mock("electron", () => ({
 const spawn = vi.hoisted(() =>
   vi.fn((_file: string, _args: string[]) => ({ unref: vi.fn() })),
 );
-vi.mock("node:child_process", () => ({ spawn }));
+vi.mock("node:child_process", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:child_process")>()),
+  spawn,
+}));
 
 // The port the app's updater is built on, kept so a test can drive it as the
 // updater would.
@@ -116,6 +122,7 @@ afterAll(() => {
 
 beforeEach(() => {
   autoUpdater.autoInstallOnAppQuit = undefined;
+  autoUpdater.autoRunAppAfterInstall = undefined;
   vi.spyOn(os, "platform").mockReturnValue("linux");
   vi.clearAllMocks();
   fs.mkdirSync(userData, { recursive: true });
@@ -391,6 +398,63 @@ describe("installing a staged Linux update", () => {
     },
   );
 
+  // electron-updater's own restart is `app.relaunch()`, and the run it starts
+  // can never authenticate the next update (electron/electron#41463).
+  it.each(["rpm\n", "pacman\n"])(
+    "starts a %j package again itself once electron-updater has installed it",
+    (packageType) => {
+      stageOnLinux(
+        packageType,
+        stagedArtifact("Instrument-2.0.0.x86_64.rpm", "rpm"),
+      ).install();
+
+      expect(autoUpdater.autoRunAppAfterInstall).toBe(false);
+      expect(autoUpdater.quitAndInstall).toHaveBeenCalledOnce();
+      expect(spawn).toHaveBeenCalledOnce();
+      expect(spawn.mock.calls[0]?.[1]).toContain(String(process.pid));
+    },
+  );
+
+  it("starts nothing again when the rpm install fails", () => {
+    autoUpdater.quitAndInstall.mockImplementationOnce(() => {
+      for (const [event, listener] of autoUpdater.once.mock.calls) {
+        if (event === "error") {
+          listener();
+        }
+      }
+    });
+
+    stageOnLinux(
+      "rpm\n",
+      stagedArtifact("Instrument-2.0.0.x86_64.rpm", "rpm"),
+    ).install();
+
+    expect(autoUpdater.quitAndInstall).toHaveBeenCalledOnce();
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it.each(["rpm\n", "deb\n"])(
+    "asks to open the app again before a %j install that could not ask for the password",
+    (packageType) => {
+      const readFileSync = fs.readFileSync;
+      vi.spyOn(fs, "readFileSync").mockImplementation((file, options) =>
+        file === "/proc/self/status"
+          ? "Name:\tinstrument\nNoNewPrivs:\t1\nSeccomp:\t0\n"
+          : readFileSync(file, options),
+      );
+
+      const staged = stageOnLinux(
+        packageType,
+        stagedArtifact("Instrument-2.0.0.x86_64.rpm", "rpm"),
+      );
+
+      expect(() => staged.install()).toThrow("open it again");
+      expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+      expect(spawn).not.toHaveBeenCalled();
+      vi.mocked(fs.readFileSync).mockRestore();
+    },
+  );
+
   // Every Linux package but the Debian one installs from electron-updater's
   // own quit handler when the person quits with an update staged.
   it("turns off the install on quit for a replaced artifact, and leaves it on for the published one", () => {
@@ -408,6 +472,36 @@ describe("installing a staged Linux update", () => {
     stageOnLinux("rpm\n", artifact).quit();
     expect(autoUpdater.autoInstallOnAppQuit).toBe(false);
     expect(fs.existsSync(artifact.file)).toBe(false);
+  });
+
+  // electron-updater's AppImage install deletes the running app's file first,
+  // then fails on the one the refusal removed.
+  it("turns off the install on quit once an explicit install was refused", () => {
+    const staged = stageOnLinux(
+      "",
+      stagedArtifact("Instrument-2.0.0.AppImage", "appimage", "planted"),
+    );
+    expect(() => staged.install()).toThrow(StagedUpdateRejectedError);
+
+    staged.quit();
+
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false);
+  });
+
+  it("checks the artifact again on quit after an install that failed", () => {
+    const artifact = stagedArtifact("Instrument-2.0.0.x86_64.rpm", "rpm");
+    const staged = stageOnLinux("rpm\n", artifact);
+    staged.install();
+    for (const [event, listener] of autoUpdater.on.mock.calls) {
+      if (event === "error") {
+        listener(new Error("declined"));
+      }
+    }
+    fs.writeFileSync(artifact.file, "planted");
+
+    staged.quit();
+
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false);
   });
 
   it("leaves an AppImage staged for a later quit when a restart defers it", () => {

@@ -53,10 +53,15 @@ async function macMenuBar() {
       hasScheduledChats: false,
       isAnswered: () => true,
       mergeAll: () => {},
+      offered: new Map(),
+      openHelp: () => {},
+      openWindows: [],
       openNew: () => {},
       openNewWithChat: () => {},
       openNewScheduledChat: () => {},
       reopenClosed: () => {},
+      reopenEntry: () => {},
+      recentlyClosed: [],
       reopenClosedWindow: () => {},
     });
   } finally {

@@ -38,7 +38,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): open · Check after: 2026-12-15, and only once a build that runs these migrations has been the newest release for four weeks · Last checked: never
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): open · Check after: 2026-12-10, after a week on a beta that times reads without the time the computer slept · Last checked: 2026-11-26
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
-- [Whether CI stays near four minutes a run](ci-wall-clock.md): open · Check after: 2026-12-21 · Last checked: 2026-12-07
+- [Whether CI stays near four minutes a run](ci-wall-clock.md): open · Check after: 2026-12-23 · Last checked: 2026-12-16
 - [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): open · Check after: 2026-12-24, or a week of real chats on a Claude account · Last checked: 2026-12-10 (30 requests in 3 chats, not yet a week of use)
 - [Whether copy marks stop agents rewriting a person's words](copy-marks.md): open · Check after: 2026-12-21
 - [Why reply streams drop partway](dropped-reply-streams.md): open · Check after: 2026-11-22, or when production exception reports are accessible · Last checked: 2026-11-08
@@ -46,8 +46,9 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether Electron lets extensions block requests beside the browser's own listeners](electron-extension-request-fixes.md): open · Check after: 2026-12-18, or at the next Electron upgrade · Last checked: 2026-11-27
 - [Whether extension native helpers stay one per connection](extension-native-helpers.md): open · Check after: 2026-12-16 · Last checked: 2026-12-02
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): open · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked: never
+- [Keys that go nowhere](keys-that-go-nowhere.md): open · Check after: 2027-01-05, or the next report of keys that stop working · Last checked: 2026-12-15
 - [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2026-12-14, after two weeks of many sessions landing at once · Last checked: never
-- [Which parts of the app write their log too fast](log-volume.md): open · Check after: 2026-12-10, after a week or more on a beta that carries the day warning · Last checked: 2026-11-26
+- [Which parts of the app write their log too fast](log-volume.md): resolved 2026-12-16: the warnings caught one flood in three weeks, and its cause is fixed (see Result) · Last checked: 2026-12-16
 - [How late the main thread runs under a quarter second](main-thread-delay.md): open · Check after: 2026-12-19, after a week on a beta that logs the line · Last checked: never
 - [How often the main thread freezes in real use, and whether the watchdog tells the truth](main-thread-freezes.md): closed 2026-12-10 · Check after: 2026-12-05 · Last checked: 2026-12-10
 - [How often and how long the main thread stalls in real use](main-thread-stalls.md): open · Check after: 2026-12-24, or the first update installed on the Windows test host after that, whichever is later · Last checked: 2026-12-09
@@ -66,12 +67,14 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether the bundled 7-Zip needs a newer release](seven-zip-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-14
 - [How many skills the agent saves on its own, and how many get used](skills-the-agent-saves.md): closed 2026-12-11, the note removed (finding) · Check after: 2026-12-12 · Last checked: 2026-12-11
 - [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: the first lapse of a sign-in made with the Marketplace-approved Slack app · Last checked: 2026-12-11
+- [Which work makes the app's own window drop frames](slow-frames.md): open · Check after: 2027-01-06, after two weeks on a beta that logs the line · Last checked: never
 - [Whether the stacking guardrails help agents or get in their way](stacking-guardrails.md): open · Check after: 2026-12-24, two weeks after the guardrails reach main · Last checked: never
 - [Whether the unattended-step and output-limit caps ever trip](step-and-output-caps.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Why the stopped-reply test fails on Linux CI](stopped-reply-words-on-disk.md): closed 2026-10-26 · Check after: 2026-11-08, or the next CI failure of the test · Last checked: 2026-10-26
 - [Pages that keep playing after their tab steps away](stray-sound.md): closed 2026-12-10 · Check after: 2026-12-03, after a week or more on a beta that closes put-away pages for their sound · Last checked: 2026-12-10
 - [Why an agent-browser command sometimes never comes back](stuck-agent-browser-commands.md): open · Check after: 2026-12-10, or the next time the Linux or Windows test host is up, whichever is later · Last checked: 2026-11-26
 - [Whether Studio's own lint rules still pay for themselves](studio-lint-rule-health.md): open · Check after: 2026-12-24 · Last checked: never
+- [Why finished replies show no suggestions](suggestion-skips.md): open · Check after: 2026-12-30 · Last checked: never
 - [Which processes stay busy in real use, and whether tab sleep ended the hidden-tab cost](sustained-cpu-and-tab-sleep.md): closed as answered: no sustained-CPU episode in about two weeks of daily use, and tab sleep holds (see Result) · Last checked: 2026-11-08
 - [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): closed 2026-12-10 · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: 2026-12-10
 - [Whether chats use instrument window look, and whether its pictures help](window-look-use.md): open · Check after: 2027-01-06 · Last checked: never

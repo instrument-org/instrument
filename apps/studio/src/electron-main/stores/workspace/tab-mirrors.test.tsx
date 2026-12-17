@@ -73,7 +73,9 @@ import { changesOfAsk, outcomeOfAsk, tabMembersIn } from "./tab-service";
 
 // A window's modules load again for each page, and the RPC client would
 // open a channel each time, holding every copy; nothing here calls it.
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 /**
  * Two windows and an agent changing the tabs at once, every message on its

@@ -10,7 +10,7 @@ import {
   QuoteSelection,
   type QuoteSelectionRef,
 } from "@/client/components/transcript/quote-selection";
-import { splitLeadingQuotes } from "@/client/lib/leading-quotes";
+import { quotesOf } from "@/client/lib/message-quotes";
 import {
   type PromptDraftKey,
   promptDraftRefAtom,
@@ -186,8 +186,10 @@ const SEND_THIS: Record<
   text: "Send this text",
 };
 
-// Layout px: the composer's whole box, notes inside it and buttons included.
-const CONVERSATION_COMPOSER_MAX_HEIGHT = 280;
+// The composer's whole box, notes inside it and buttons included: a share of
+// the chat's height (`--conversation-height`), up to a handful of lines.
+const CONVERSATION_COMPOSER_MAX_HEIGHT =
+  "min(280px, max(7.5rem, calc(var(--conversation-height, 40rem) * 0.4)))";
 
 /**
  * A chat's conversation: its transcript and its composer.
@@ -1458,6 +1460,8 @@ export function ChatConversation({
       // it sooner than a box on a page of its own: a handful of lines, then
       // the words scroll.
       autoResizeMaxHeight={CONVERSATION_COMPOSER_MAX_HEIGHT}
+      // Under a question, answered in its card, the box waits as one line.
+      folds={questionDock.docked.length > 0}
       keyboardHome
       className="relative z-10"
       draftFor={staging.draftId}
@@ -1493,7 +1497,7 @@ export function ChatConversation({
         void quoteSelectionRef.current?.show(words);
       }}
       onWordsChange={(words) => {
-        setQuoted(JSON.stringify(splitLeadingQuotes(words).quotes));
+        setQuoted(JSON.stringify(quotesOf(words)));
       }}
       // Stop reaches the chat's own turn and every task it started, so it is
       // offered while any of them is working.
@@ -1991,9 +1995,9 @@ function TranscriptStream({
 }
 
 /**
- * The button to the end, with a dot for a question the chat waits on. It spins
- * while the chat works or one of its tasks does, whose card or line is at the
- * end.
+ * The button to the end, with a question mark for a question the chat waits
+ * on. It spins while the chat works or one of its tasks does, whose card or
+ * line is at the end.
  */
 function JumpToLatest({ busy, waiting }: { busy: boolean; waiting: boolean }) {
   const isTaskWorking = useRunningWork().some((item) => item.kind === "task");

@@ -11,6 +11,8 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { removeEntrySync } from "../move-entry";
+
 /** A page with every kind of select and listbox the fold decides about. */
 const SNAPSHOT_PAGE = `<!doctype html>
 <html lang="en">
@@ -144,7 +146,7 @@ export function recordAgentBrowserOutput(
     } catch {
       // The browser never opened.
     }
-    fs.rmSync(dir, { force: true, recursive: true });
+    removeEntrySync(dir);
   }
 }
 

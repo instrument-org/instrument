@@ -94,6 +94,28 @@ describe("setupTouchesBetween", () => {
 
     expect(setupTouchesBetween(before, await snapshotSetup())).toEqual([]);
   });
+
+  // A file with contents and no blocks on disk is how macOS shows one kept in
+  // the cloud; a sparse file looks the same to `lstat`.
+  it.runIf(process.platform === "darwin")(
+    "sees no change when a skill's other file comes down from the cloud",
+    async () => {
+      await write(skill("video"));
+      const file = path.join(rootDir, skill("video", "rules/captions.md"));
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, "");
+      await fs.truncate(file, 4096);
+      // A whole second, which `utimes` sets back exactly.
+      const time = new Date("2026-07-27T14:43:03Z");
+      await fs.utimes(file, time, time);
+      const before = await snapshotSetup();
+
+      await fs.writeFile(file, "x".repeat(4096));
+      await fs.utimes(file, time, time);
+
+      expect(setupTouchesBetween(before, await snapshotSetup())).toEqual([]);
+    },
+  );
 });
 
 describe("createSetupNewsPart", () => {

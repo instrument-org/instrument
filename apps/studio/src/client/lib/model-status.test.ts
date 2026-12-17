@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { noticeFor, readModelStatus } from "./model-status";
+import { dismissedOffersIn, noticeFor, readModelStatus } from "./model-status";
 import { modelStatusScenarios as cases } from "./model-status-scenarios";
 
 describe("readModelStatus and noticeFor", () => {
@@ -112,5 +112,20 @@ describe("readModelStatus and noticeFor", () => {
         },
       }
     `);
+  });
+});
+
+describe("dismissedOffersIn", () => {
+  it("sets aside every offer until the dismissals are read", () => {
+    expect(dismissedOffersIn(undefined).has("any>offer")).toBe(true);
+  });
+
+  it("takes the offers out of the model-offer dismissals alone", () => {
+    expect([
+      ...dismissedOffersIn({
+        "billing-note/search:paused": { at: 1 },
+        "model-offer/sonnet>opus": { at: 2 },
+      }),
+    ]).toEqual(["sonnet>opus"]);
   });
 });

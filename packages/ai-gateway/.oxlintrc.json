@@ -4,5 +4,40 @@
   "jsPlugins": ["../../apps/studio/oxlint-rules.ts"],
   "rules": {
     "studio/no-stacked-doc-comments": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "rules": {
+        "studio/no-junction-following-fs": "error"
+      }
+    },
+    {
+      // shipped-claude-code.ts downloads Claude Code for the live suites
+      // alone, into a cache folder it makes and fills with one extracted
+      // binary, and this package can't import the workspace package's
+      // removeEntrySync.
+      "files": [
+        "**/*.test.*",
+        "src/lib/providers/claude-account/shipped-claude-code.ts"
+      ],
+      "rules": {
+        "studio/no-junction-following-fs": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.*"],
+      "rules": {
+        "studio/no-real-wait": [
+          "error",
+          {
+            // Waits on the clock from before the rule. A count only falls:
+            // wait for the thing itself, then lower the file's count.
+            "src/lib/providers/claude-account/language-model.test.ts": 2,
+            "src/lib/providers/claude-account/live-probe.test.ts": 2
+          }
+        ]
+      }
+    }
+  ]
 }

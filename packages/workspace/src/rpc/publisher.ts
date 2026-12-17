@@ -17,6 +17,7 @@ import { EventPublisherWithDropAlarm } from "./event-publisher-with-drop-alarm";
  */
 export type LiveEvent =
   | "app.updated"
+  | "dismissal.changed"
   | "memory.changed"
   | "project.changed"
   | "skill.changed";
@@ -118,6 +119,12 @@ export const publisher = new EventPublisherWithDropAlarm<{
     /** The guest the command went to: a window tab a chat or one of its tasks holds. */
     targetId: BrowserTargetId;
   };
+  /**
+   * Something was dismissed, declined or shown, here or on another
+   * computer (`lib/dismissals.ts`). Carries no payload because every
+   * listener re-reads the store.
+   */
+  "dismissal.changed": null;
   /**
    * A memory was saved, corrected, or forgotten. Carries no payload because
    * every listener re-reads the folder.

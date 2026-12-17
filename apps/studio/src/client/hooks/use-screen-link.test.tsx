@@ -17,7 +17,9 @@ vi.mock("@/client/components/window/drag/press-bookmark", () => ({
 vi.mock("@/client/hooks/use-open-external-link", () => ({
   useOpenExternalLink: () => () => undefined,
 }));
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 const HREF = "/settings/memory";
 

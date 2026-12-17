@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const sent = vi.fn();
 const preferences = { sendErrorReportsAutomatically: true };
 
-vi.mock("@/client/rpc/client", () => ({
+vi.mock("@/client/rpc/client", async () => ({
   CLOSED_PORT_TO_REPORT_KEY: "rpc.closedPortToReport",
-  rpcClient: {
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     preferences: { get: { call: () => Promise.resolve(preferences) } },
     problems: { send: { call: sent } },
-  },
+  }),
 }));
 vi.mock("@/client/lib/problem-reports", async (actual) => ({
   ...(await actual<typeof import("@/client/lib/problem-reports")>()),

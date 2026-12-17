@@ -9,8 +9,8 @@ vi.mock("./drag/press-bookmark", () => ({ pressPlace }));
 vi.mock("@/client/hooks/use-active-tab", () => ({
   useRefreshWhileShown: () => ({}),
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       computer: {
         drives: {
@@ -21,7 +21,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 describe("ComputerOverview", () => {

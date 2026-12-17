@@ -31,6 +31,7 @@ import { Route as AppAppsIndexRouteImport } from './routes/_app/apps/index'
 import { Route as AppAppsSlugRouteImport } from './routes/_app/apps/$slug'
 import { Route as AppChatsIndexRouteImport } from './routes/_app/chats/index'
 import { Route as AppChatsIdRouteImport } from './routes/_app/chats/$id'
+import { Route as AppContextIdRouteImport } from './routes/_app/context/$id'
 import { Route as AppHelpIndexRouteImport } from './routes/_app/help/index'
 import { Route as AppHelpAboutRouteImport } from './routes/_app/help/about'
 import { Route as AppHelpShortcutsRouteImport } from './routes/_app/help/shortcuts'
@@ -165,6 +166,11 @@ const AppChatsIndexRoute = AppChatsIndexRouteImport.update({
 const AppChatsIdRoute = AppChatsIdRouteImport.update({
   id: '/chats/$id',
   path: '/chats/$id',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppContextIdRoute = AppContextIdRouteImport.update({
+  id: '/context/$id',
+  path: '/context/$id',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppHelpIndexRoute = AppHelpIndexRouteImport.update({
@@ -326,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/debug/': typeof DebugIndexRoute
   '/apps/$slug': typeof AppAppsSlugRoute
   '/chats/$id': typeof AppChatsIdRoute
+  '/context/$id': typeof AppContextIdRoute
   '/help/about': typeof AppHelpAboutRoute
   '/help/shortcuts': typeof AppHelpShortcutsRoute
   '/help/whats-new': typeof AppHelpWhatsNewRoute
@@ -373,6 +380,7 @@ export interface FileRoutesByTo {
   '/debug': typeof DebugIndexRoute
   '/apps/$slug': typeof AppAppsSlugRoute
   '/chats/$id': typeof AppChatsIdRoute
+  '/context/$id': typeof AppContextIdRoute
   '/help/about': typeof AppHelpAboutRoute
   '/help/shortcuts': typeof AppHelpShortcutsRoute
   '/help/whats-new': typeof AppHelpWhatsNewRoute
@@ -424,6 +432,7 @@ export interface FileRoutesById {
   '/debug/': typeof DebugIndexRoute
   '/_app/apps/$slug': typeof AppAppsSlugRoute
   '/_app/chats/$id': typeof AppChatsIdRoute
+  '/_app/context/$id': typeof AppContextIdRoute
   '/_app/help/about': typeof AppHelpAboutRoute
   '/_app/help/shortcuts': typeof AppHelpShortcutsRoute
   '/_app/help/whats-new': typeof AppHelpWhatsNewRoute
@@ -475,6 +484,7 @@ export interface FileRouteTypes {
     | '/debug/'
     | '/apps/$slug'
     | '/chats/$id'
+    | '/context/$id'
     | '/help/about'
     | '/help/shortcuts'
     | '/help/whats-new'
@@ -522,6 +532,7 @@ export interface FileRouteTypes {
     | '/debug'
     | '/apps/$slug'
     | '/chats/$id'
+    | '/context/$id'
     | '/help/about'
     | '/help/shortcuts'
     | '/help/whats-new'
@@ -572,6 +583,7 @@ export interface FileRouteTypes {
     | '/debug/'
     | '/_app/apps/$slug'
     | '/_app/chats/$id'
+    | '/_app/context/$id'
     | '/_app/help/about'
     | '/_app/help/shortcuts'
     | '/_app/help/whats-new'
@@ -762,6 +774,13 @@ declare module '@tanstack/react-router' {
       path: '/chats/$id'
       fullPath: '/chats/$id'
       preLoaderRoute: typeof AppChatsIdRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/context/$id': {
+      id: '/_app/context/$id'
+      path: '/context/$id'
+      fullPath: '/context/$id'
+      preLoaderRoute: typeof AppContextIdRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/help/': {
@@ -962,6 +981,7 @@ interface AppRouteRouteChildren {
   AppSkillsRoute: typeof AppSkillsRoute
   AppAppsSlugRoute: typeof AppAppsSlugRoute
   AppChatsIdRoute: typeof AppChatsIdRoute
+  AppContextIdRoute: typeof AppContextIdRoute
   AppHelpAboutRoute: typeof AppHelpAboutRoute
   AppHelpShortcutsRoute: typeof AppHelpShortcutsRoute
   AppHelpWhatsNewRoute: typeof AppHelpWhatsNewRoute
@@ -986,6 +1006,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppSkillsRoute: AppSkillsRoute,
   AppAppsSlugRoute: AppAppsSlugRoute,
   AppChatsIdRoute: AppChatsIdRoute,
+  AppContextIdRoute: AppContextIdRoute,
   AppHelpAboutRoute: AppHelpAboutRoute,
   AppHelpShortcutsRoute: AppHelpShortcutsRoute,
   AppHelpWhatsNewRoute: AppHelpWhatsNewRoute,

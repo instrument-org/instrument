@@ -9,7 +9,9 @@ import {
 } from "./window-sequences";
 
 // `listedWith` sits beside the hooks, whose module reaches the RPC client.
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 /**
  * Runs 200 sequences, or as many as `WINDOW_SEQUENCES` gives;

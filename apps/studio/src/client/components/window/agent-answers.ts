@@ -8,7 +8,6 @@ import {
   type WindowTabAction,
 } from "@instrument-org/workspace/client";
 
-import { type ChatDot } from "./chat-mark";
 import { type LineTone, type RowLines } from "./row-lines";
 import { type GroupOwn } from "./tab-model";
 import { type TabOp } from "./tab-ops";
@@ -132,11 +131,13 @@ export const WINDOW_CHANGE_ANSWERS = {
 
 /**
  * What a sidebar row shows: the fields of its lines (`RowLines`) but the
- * line itself, its line in each tone, and the dot on a chat's mark.
+ * line itself, its line in each tone, and the unread dot and working glint
+ * on a chat's mark.
  */
 type RowFact =
   | Exclude<keyof RowLines, "line" | "tone">
-  | `dot.${ChatDot}`
+  | "dot.unread"
+  | "glint.working"
   | `line.${LineTone}`;
 
 /** Where `instrument window list` says it: a field of a group, a tab, a page's mark, a chat's state, or the list's other facts. */
@@ -150,7 +151,7 @@ type ListField =
 /** What a sidebar row shows, answered by where `instrument window list` says the same. */
 export const ROW_FACT_ANSWERS = {
   "dot.unread": "chat.unread",
-  "dot.working": "chat.working",
+  "glint.working": "chat.working",
   isDraft: "group.drafts",
   "line.ask": ["chat.status", "chat.latest"],
   "line.fail": ["chat.status", "mark.failed", "mark.stopped"],

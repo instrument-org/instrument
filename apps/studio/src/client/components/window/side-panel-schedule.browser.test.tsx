@@ -10,7 +10,12 @@ import { page } from "vitest/browser";
 import { chatListOptions } from "./chat-list-query";
 import { runWindowCommand } from "./use-window-commands";
 
-const FEATURES = { context_ring: false, guides: false };
+const FEATURES = {
+  context_ring: false,
+  guides: false,
+  other_computers: false,
+  workspace_process: false,
+};
 
 /** The side panel with no chat scheduled, scheduled chats on or off. */
 async function panelWithNothingScheduled(isOn: boolean) {

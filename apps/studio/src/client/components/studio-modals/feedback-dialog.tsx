@@ -505,6 +505,7 @@ export function FeedbackDialogContent({
         : [],
     );
     const feedback = {
+      answerTo: draft.answerTo,
       ...(captures.length > 0 && { captures }),
       images: images.map((image) => ({ data: image.file, name: image.name })),
       note: trimmed || undefined,
@@ -652,12 +653,11 @@ export function FeedbackDialogContent({
               <XIcon className="size-4" />
             </HeadButton>
           </div>
-          <div className="flex shrink-0 flex-col gap-2 px-6 pt-6 pb-5">
+          <div className="flex shrink-0 flex-col gap-2 px-6 pt-6 pb-5 short:gap-1 short:pt-5 short:pb-3">
             {/* Only the title shares a line with the corner buttons; the description runs under them. */}
             <DialogTitle className="pr-14">Send feedback</DialogTitle>
             <DialogDescription>
-              Only the {APP_NAME} team will see what you send, and you can look
-              it over first.
+              Only the {APP_NAME} team will see what you send.
             </DialogDescription>
           </div>
           {draft.offered && (
@@ -675,7 +675,7 @@ export function FeedbackDialogContent({
             />
           )}
 
-          <DialogBody className="mx-0 flex flex-col gap-5">
+          <DialogBody className="mx-0 flex flex-col gap-5 short:gap-3">
             <div className="flex shrink-0 flex-col gap-2">
               <p className="text-[13px] font-medium text-muted-foreground">
                 What’s it about?
@@ -751,7 +751,7 @@ export function FeedbackDialogContent({
               <Textarea
                 aria-label="Your note"
                 autoFocus
-                className="min-h-24 bg-none shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent"
+                className="min-h-24 bg-none shadow-none focus-visible:outline-0 focus-visible:[outline-style:none] dark:border-0 dark:bg-transparent short:min-h-12"
                 maxLength={NOTE_MAX_LENGTH}
                 onChange={(event) => {
                   setNote(event.target.value);
@@ -817,7 +817,7 @@ export function FeedbackDialogContent({
             </div>
           </DialogBody>
 
-          <div className="flex shrink-0 items-center gap-2 px-6 pt-5 pb-6">
+          <div className="flex shrink-0 items-center gap-2 px-6 pt-5 pb-6 short:pt-3 short:pb-4">
             <div className="min-w-0 flex-1">
               {problem && (
                 <p className="flex items-start gap-1.5 text-xs text-destructive">

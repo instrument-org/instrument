@@ -441,6 +441,25 @@ it("moves the tabs an earlier build kept to the ids agents held, once, at launch
   expect(getWindowKeptState("open", "tab-group-list.v2")).toEqual(["group:a"]);
 });
 
+it("moves a file's tabs once, though its new keys empty in use", async () => {
+  fs.writeFileSync(
+    path.join(dir, "layout.json"),
+    JSON.stringify({
+      "closes-waiting.v1": [
+        { id: "entry", kind: "tab", tab: { id: "t1", kind: "page" } },
+      ],
+    }),
+  );
+  const first = await launch();
+  expect(first.getKeptState("layout", "closes-waiting.v2")).toHaveLength(1);
+  // The first window takes the closes waiting.
+  first.setKeptState("layout", "closes-waiting.v2", undefined);
+  first.flushKeptState();
+
+  const second = await launch();
+  expect(second.getKeptState("layout", "closes-waiting.v2")).toBeUndefined();
+});
+
 describe("whether a window's sidebar is out", () => {
   const writeWindow = (id: string, keys: object) => {
     fs.mkdirSync(path.join(dir, "windows"), { recursive: true });
@@ -631,6 +650,45 @@ describe("a tab group's lifetime", () => {
       "group:empty",
     ]);
   });
+
+  it("records a window's write of the app's zoom as a setting the person changed", async () => {
+    const handlers = new Map<string, (...args: unknown[]) => void>();
+    const recordPersonAction = vi.fn();
+    vi.resetModules();
+    const launchedIn = dir;
+    vi.doMock("@/electron-main/lib/get-workspace-folder", () => ({
+      workspaceWindowDir: () => launchedIn,
+    }));
+    vi.doMock("@/electron-main/lib/actions", () => ({ recordPersonAction }));
+    vi.doMock("electron", () => ({
+      BrowserWindow: { getAllWindows: () => [] },
+      ipcMain: {
+        on: (channel: string, handler: (...args: unknown[]) => void) => {
+          handlers.set(channel, handler);
+        },
+      },
+    }));
+    const { serveKeptState } = await import("./kept-state");
+    serveKeptState();
+    const set = handlers.get("kept-state:set");
+    // The recorder is loaded when a write comes, so each call lands a beat on.
+    set?.({ sender: { id: 1 } }, "view", "zoom.v1", 1.5);
+    await vi.waitFor(() => {
+      expect(recordPersonAction.mock.calls).toEqual([
+        [{ kind: "setting", name: "Zoom", value: "150%" }],
+      ]);
+    });
+    // Any other view the person likes is no setting with a name.
+    set?.({ sender: { id: 1 } }, "view", "side-panel-width.v1", 300);
+    // Back at the default, the window clears what it kept.
+    set?.({ sender: { id: 1 } }, "view", "zoom.v1", undefined);
+    await vi.waitFor(() => {
+      expect(recordPersonAction.mock.calls).toEqual([
+        [{ kind: "setting", name: "Zoom", value: "150%" }],
+        [{ kind: "setting", name: "Zoom", value: "100%" }],
+      ]);
+    });
+  });
 });
 
 describe("writing a beat later", () => {
@@ -731,7 +789,10 @@ it("keeps every tab group while a window's file cannot be read", async () => {
     vi.doUnmock("@/electron-main/lib/get-workspace-folder");
     vi.doUnmock("electron");
   }
-  expect(read("groups.json")).toEqual({ "tab-groups.v4/group:a": group });
+  expect(read("groups.json")).toEqual({
+    "tab-groups.v4/group:a": group,
+    "tab-ids-moved.v1": true,
+  });
 });
 
 describe("an agent's close on the closed list", () => {

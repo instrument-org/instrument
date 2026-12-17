@@ -66,14 +66,14 @@ vi.mock("@/client/lib/browser-host", () => ({ WINDOW_BROWSER_HOST: "main" }));
 vi.mock("@/client/lib/capture-exception", () => ({
   captureException: vi.fn(),
 }));
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const stream = {
     call: (_input: unknown, options?: { signal?: AbortSignal }) =>
       Promise.resolve(quiet(options?.signal)),
   };
   const done = { call: () => Promise.resolve() };
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       browser: {
         events: {
           focusGuest: stream,
@@ -107,7 +107,7 @@ vi.mock("@/client/rpc/client", () => {
         syncHostFocus: done,
         syncRasterBudget: done,
       },
-    },
+    }),
   };
 });
 

@@ -21,8 +21,8 @@ const mocks = vi.hoisted(() => ({
   settle: vi.fn<(input: { outcome: string }) => Promise<void>>(),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     problems: {
       setOfferFeedback: {
         mutationOptions: (options: object) => ({
@@ -42,7 +42,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 const chatId = ChatIdSchema.parse("2026-10-27-pricing");
@@ -104,6 +104,35 @@ describe("ToolOfferFeedback", () => {
       tag: "bug",
       writeup: { text: input.writeup, title: input.title },
     });
+  });
+
+  it("says it sends the answer when the person asked, and carries the report it is for", async () => {
+    renderWithDefaultStore(
+      <ToolOfferFeedback
+        chatId={chatId}
+        part={part({ asked: true, offered: true, report: "k7q2mxa4hn3w" })}
+      />,
+    );
+    expect(
+      screen.getByText("Send this answer to the Instrument team"),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Review and send", "Not now"]);
+    fireEvent.click(screen.getByRole("button", { name: "Review and send" }));
+    await waitFor(
+      () => {
+        expect(getDefaultStore().get(reportDialogAtom)).toMatchObject({
+          answerTo: "k7q2mxa4hn3w",
+          tag: undefined,
+          writeup: {
+            text: `${input.writeup}\n\nFor report k7q2mxa4hn3w.`,
+            title: input.title,
+          },
+        });
+      },
+      { interval: 1 },
+    );
   });
 
   // A stored offer's picture is a blob's name: the conversation reads no

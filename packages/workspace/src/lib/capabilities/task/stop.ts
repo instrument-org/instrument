@@ -18,7 +18,7 @@ import { openAsksOf } from "../../chat/open-asks";
 import { getWorkspaceActorRef } from "../../workspace-actor-ref";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { type CapabilityContext, defineCapability } from "../define";
-import { requireChild } from "./children";
+import { requireChild, requireHere } from "./children";
 import { TASKS_ARE_THE_CHATS } from "./roles";
 import { awakeMs } from "../../awake-clock";
 
@@ -82,12 +82,16 @@ async function runStop(
     );
   }
   const task = await requireChild(first, context);
+  await requireHere(task, "stop");
   if (processId !== undefined) {
     return await stopBackground(task, processId);
   }
   const others = await Promise.all(
     more.map((raw) => requireChild(raw, context)),
   );
+  for (const each of others) {
+    await requireHere(each, "stop");
+  }
   const said: string[] = [];
   for (const each of [task, ...others]) {
     said.push(await stopOne(each, { all, context }));

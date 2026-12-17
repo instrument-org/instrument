@@ -4,8 +4,8 @@ import { type WindowTab } from "@/client/atoms/window";
  * Which tab each tab was opened from, after Chromium's `TabStripModel` and
  * `BackToOpenerController`: where the next link opened behind a tab lands,
  * what comes up as a tab closes, and where Back goes from the start of a tab
- * a link opened. A strip here is one side of a tab group, and every function
- * takes that side's tabs in order. Tabs are named by their ids, which a
+ * a link opened, which may be across the split from it. A strip here is one
+ * side of a tab group, and every function takes that side's tabs in order. Tabs are named by their ids, which a
  * tab keeps as it turns from a screen to a page.
  */
 export interface TabOpeners {
@@ -159,6 +159,7 @@ export function withOpened(
   links: TabOpeners,
   {
     isFront,
+    linkedFrom,
     opening,
     side,
     source,
@@ -166,6 +167,8 @@ export function withOpened(
     up,
   }: {
     isFront: boolean;
+    /** The tab a link in which opened it, on either side of the group: where Back from its start returns (`backToOpenerOf`). */
+    linkedFrom: undefined | WindowTab;
     opening: Opening;
     /** The side as it stood before the tab. */
     side: readonly WindowTab[];
@@ -180,7 +183,7 @@ export function withOpened(
   // One in front starts a task of its own, as Chromium has it.
   const kept = isFront ? forgetOpeners(links, side) : links;
   const opener = isFront ? up : source;
-  const at = source && addressOfTab(source);
+  const at = linkedFrom && addressOfTab(linkedFrom);
   return {
     openers:
       opener === undefined
@@ -193,8 +196,8 @@ export function withOpened(
             },
           },
     sources:
-      opening.reason === "link" && source && at !== undefined
-        ? { ...kept.sources, [key]: { at, tab: source.id } }
+      opening.reason === "link" && linkedFrom && at !== undefined
+        ? { ...kept.sources, [key]: { at, tab: linkedFrom.id } }
         : kept.sources,
   };
 }

@@ -62,52 +62,66 @@ export function SetupPage({
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {/* The slide goes on a box of its own around the scroller: on the
+        scroller its animation would replace the scroll fade's, and a page
+        taller than the window would lose its fade edges while it moves. */}
       <div
-        className={cn(
-          "flex min-h-0 flex-1 flex-col",
-          scrolls === "page"
-            ? "overflow-y-auto scroll-fade-y"
-            : "overflow-hidden",
-          fit === "dialog" ? "px-10" : "px-17",
-        )}
+        className="flex min-h-0 flex-1 flex-col"
         {...(heroMorph ? {} : moves)}
       >
-        {/* Clear of the window's band, which lies over the page. */}
-        {fit === "window" && (
-          <div className="shrink-0" style={{ height: `${TOOLBAR_HEIGHT}px` }} />
-        )}
         <div
           className={cn(
-            "flex flex-1 flex-col items-center",
-            scrolls === "page" ? "shrink-0" : "min-h-0",
-            fit === "dialog" ? "pt-12 pb-4" : "pb-6",
-            align === "center"
-              ? "justify-center-safe"
-              : fit === "window" && "pt-11",
-            className,
+            "flex min-h-0 flex-1 flex-col",
+            scrolls === "page"
+              ? "overflow-y-auto scroll-fade-y"
+              : "overflow-hidden",
+            fit === "dialog" ? "px-10" : "px-17",
           )}
         >
-          {hero && <div className="mb-6 flex justify-center">{hero}</div>}
+          {/* Clear of the window's band, which lies over the page. */}
+          {fit === "window" && (
+            <div
+              className="shrink-0"
+              style={{ height: `${TOOLBAR_HEIGHT}px` }}
+            />
+          )}
           <div
-            className={
-              heroMorph ? "flex flex-col items-center self-stretch" : "contents"
-            }
-            {...(heroMorph ? moves : {})}
-          >
-            <h1 className="max-w-235 text-center font-serif text-3xl/[38px] font-medium text-foreground">
-              {title}
-            </h1>
-            {subtitle && (
-              <p className="mt-3 max-w-150 text-center text-base text-pretty text-muted-foreground">
-                {subtitle}
-              </p>
+            className={cn(
+              "flex flex-1 flex-col items-center",
+              scrolls === "page" ? "shrink-0" : "min-h-0",
+              fit === "dialog" ? "pt-12 pb-4" : "pb-6",
+              align === "center"
+                ? "justify-center-safe"
+                : fit === "window" && "pt-11",
+              className,
             )}
-            {children}
+          >
+            {hero && <div className="mb-6 flex justify-center">{hero}</div>}
+            <div
+              className={
+                heroMorph
+                  ? "flex flex-col items-center self-stretch"
+                  : "contents"
+              }
+              {...(heroMorph ? moves : {})}
+            >
+              <h1 className="max-w-235 text-center font-serif text-3xl/[38px] font-medium text-foreground">
+                {title}
+              </h1>
+              {subtitle && (
+                <p className="mt-3 max-w-150 text-center text-base text-pretty text-muted-foreground">
+                  {subtitle}
+                </p>
+              )}
+              {children}
+            </div>
           </div>
         </div>
       </div>
-      {/* Marked so a page leaving hides its footer at once. */}
-      <div className="contents" data-setup-footer>
+      {/* The footer stays put and changes while the body is out of sight:
+        a page leaving shows its own until its body has gone, and a page
+        arriving shows its own once its body starts in (`globals.css`). */}
+      <div className="contents" data-footer-motion={motion}>
         {footer}
       </div>
     </div>

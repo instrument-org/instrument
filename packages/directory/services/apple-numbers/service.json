@@ -9,6 +9,11 @@
   ],
   "description": "Numbers on this Mac, worked through the server Numbers runs for agents with an Apple Creator Studio subscription: it reads and changes the spreadsheets open in Numbers.",
   "domain": "apple.com",
+  "offMac": {
+    "home": "https://www.icloud.com/numbers",
+    "tagline": "Spreadsheets in iCloud Drive.",
+    "description": "Numbers on the web, at icloud.com: the spreadsheets kept in iCloud Drive. Reached on the web: the user signs in to icloud.com in Instrument's browser."
+  },
   "authMethods": [
     {
       "type": "app",

@@ -168,7 +168,7 @@ describe("what comes up as a tab closes", () => {
     const state = startedOver(newTab(strip("a p", "a"), "n"), "n");
     expect(read(closeTab(state, "n"))).toBe("*a p");
   });
-  it("stays on the side", () => {
+  it("stays on the side, Back returning across it", () => {
     let state = moveTabTo(strip("a b c", "a"), {
       group: GROUP,
       id: "c",
@@ -183,7 +183,7 @@ describe("what comes up as a tab closes", () => {
       side: 1,
     });
     expect(read(closeTab(state, "r"), 1)).toBe("*c");
-    expect(backToOpenerOf(state, "r")).toBeUndefined();
+    expect(backToOpenerOf(state, "r")?.id).toBe("a");
   });
   it("is by the links of a tab moved along its strip", () => {
     const state = moveTabTo(front(strip("a p z", "p"), "1", "p"), {
@@ -218,13 +218,13 @@ describe("where Back returns past a tab's start", () => {
       undefined,
     ],
     [
-      "nowhere once that tab is on the other side",
+      "still, once that tab is on the other side",
       moveTabTo(front(strip("p z", "p"), "1", "p"), {
         group: GROUP,
         id: "p",
         side: 1,
       }),
-      undefined,
+      "p",
     ],
     ["nowhere for a new tab", newTab(strip("p", "p"), "1"), undefined],
     [

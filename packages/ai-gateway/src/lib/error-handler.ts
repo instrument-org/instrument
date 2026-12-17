@@ -1,3 +1,4 @@
+import { isExpectedNetworkError } from "@instrument-org/shared";
 import { type ErrorHandler } from "hono";
 
 import { type AIGatewayEnv } from "../types";
@@ -8,10 +9,14 @@ import { type AIGatewayEnv } from "../types";
  * "Internal Server Error", and the client would retry it, log it, and show it
  * with the cause gone. The body carries the message in the shape the
  * workspace reads back out of an `APICallError`, which both SDK error schemas
- * accept, and the exception reaches the host's reporter.
+ * accept, and the exception reaches the host's reporter, unless the provider
+ * could not be reached at all: that is the network, or a server on this
+ * computer that is not running, and the chat already says it couldn't connect.
  */
 export const gatewayErrorHandler: ErrorHandler<AIGatewayEnv> = (error, c) => {
-  c.var.captureException(error);
+  if (!isExpectedNetworkError(error)) {
+    c.var.captureException(error);
+  }
   return c.json(
     { error: { message: error.message, type: "gateway_error" }, type: "error" },
     500,

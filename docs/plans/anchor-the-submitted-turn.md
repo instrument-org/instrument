@@ -104,7 +104,7 @@ In `geometry.ts`, walk `getUnanchoredScrollAnchor` from the end instead of the s
 
 The `geometry.test.ts` case pinning the old scan direction was rewritten to assert the last unhandled anchor.
 
-**Commit 2: zoom-correct the rest of the geometry.** Convert rect-derived values to layout px before they meet `scrollTop`, `clientHeight`, `scrollTo`, or a spacer height. `element.currentCSSZoom` gives the effective ancestor zoom with no wiring (the same lever `patches/sonner@2.0.7.patch` uses); fall back to `rect.width / element.offsetWidth` where it is unavailable. Sites:
+**Commit 2: zoom-correct the rest of the geometry.** Convert rect-derived values to layout px before they meet `scrollTop`, `clientHeight`, `scrollTo`, or a spacer height. `element.currentCSSZoom` gives the effective ancestor zoom with no wiring (the same lever the toaster's swipe uses, through `cssZoomOf`); fall back to `rect.width / element.offsetWidth` where it is unavailable. Sites:
 
 - `getElementTop` and `getElementViewportTop`, whose deltas are added to `scrollTop`
 - `getContentBottom`, which feeds `getTailSpacerHeight` and therefore the spacer's `style.height`

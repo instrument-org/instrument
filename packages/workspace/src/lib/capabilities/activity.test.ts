@@ -162,6 +162,45 @@ describe("instrument activity", () => {
       [ago(40), { did: "signed in", kind: "app", name: "Gmail" }],
       [ago(39), { did: "sign-in failed", kind: "app", name: "Linear" }],
       [ago(38), { did: "disconnected", kind: "app", name: "Gmail" }],
+      [
+        ago(37),
+        {
+          did: "moved",
+          kind: "change",
+          name: "Home",
+          thing: "workspace",
+          to: `${HOME}/Documents/Instrument`,
+        },
+      ],
+      [
+        ago(36),
+        {
+          did: "added",
+          kind: "change",
+          name: `${HOME}/Sites/garden`,
+          thing: "folder",
+          to: "Garden",
+        },
+      ],
+      [
+        ago(35),
+        {
+          did: "removed",
+          from: "Garden",
+          kind: "change",
+          name: `${HOME}/Sites/garden`,
+          thing: "folder",
+        },
+      ],
+      [
+        ago(34),
+        {
+          did: "loaded",
+          kind: "change",
+          name: `${HOME}/Documents/agents/skills`,
+          thing: "folder",
+        },
+      ],
     ]);
     const original = getWorkspaceConfig();
     const kitchen = ChatIdSchema.parse("kitchen-remodel-quotes");
@@ -200,6 +239,10 @@ describe("instrument activity", () => {
           1:50 PM  signed in to the app "Gmail"
           1:51 PM  couldn't sign in to the app "Linear"
           1:52 PM  disconnected the app "Gmail"
+          1:53 PM  moved the workspace "Home" to /Users/mac-user/Documents/Instrument
+          1:54 PM  added the folder /Users/mac-user/Sites/garden to the project "Garden"
+          1:55 PM  removed the folder /Users/mac-user/Sites/garden from the project "Garden"
+          1:56 PM  let Instrument load the skills in the folder /Users/mac-user/Documents/agents/skills
           2:00 PM  allowed the chat "Kitchen remodel quotes" to use /Users/mac-user/Downloads
           2:10 PM  allowed the chat "Kitchen remodel quotes" to use Mail
           2:20 PM  refused the chat "Kitchen remodel quotes" /Users/mac-user

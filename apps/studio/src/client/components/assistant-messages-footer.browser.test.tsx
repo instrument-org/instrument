@@ -12,8 +12,8 @@ import { AssistantMessagesFooter } from "./assistant-messages-footer";
 const sessionId = StoreId.newSessionId();
 const messageId = StoreId.newMessageId();
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       chats: {
         undoableReplies: {
@@ -38,7 +38,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 vi.mock("@/client/hooks/use-agent-session-status", () => ({
   useAgentSessionStatus: () => ({ isChatRunning: false }),

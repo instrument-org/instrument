@@ -22,27 +22,16 @@ const ANSWERS: Record<string, unknown> = {
   "workspaces.current": { name: "A rather long workspace name", pinned: false },
 };
 
-/** Any `rpcClient` path, answering queries from `ANSWERS` and doing nothing else. */
-function rpcPath(path: string[]): unknown {
-  const options = () => ({
-    queryFn: () => ANSWERS[path.join(".")] ?? null,
-    queryKey: path,
-  });
-  const end: Record<string, unknown> = {
-    call: () => Promise.resolve((async function* () {})()),
-    experimental_liveOptions: options,
-    mutationOptions: () => ({ mutationFn: () => Promise.resolve() }),
-    queryOptions: options,
-  };
-  return new Proxy(end, {
-    get: (target, key) =>
-      typeof key === "string" && key in target
-        ? target[key]
-        : rpcPath([...path, String(key)]),
-  });
-}
-
-vi.mock("@/client/rpc/client", () => ({ rpcClient: rpcPath([]) }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      call: () => (async function* () {})(),
+      mutate: () => null,
+      query: (path) => ANSWERS[path] ?? null,
+    },
+  ),
+}));
 
 vi.mock("@/client/components/theme-provider", () => ({
   useTheme: () => ({

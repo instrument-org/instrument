@@ -4,7 +4,12 @@
     "electron": {
       "source": "npm:electron@45.7.0",
       "directory": ".",
-      "description": "The Electron apps/studio builds against. docs/api/ covers the APIs this build ships, lib/ the browser and renderer JS behind them, spec/ the maintainers' tests. directory is \".\" and it reports unverified because the repository root manifest is @electron-ci/dev-root and default_app/ claims the package name without a version; both are deliberate."
+      "description": "The Electron apps/studio builds against. docs/api/ covers the APIs this build ships, lib/ the browser and renderer JS behind them, spec/ the maintainers' tests. DEPS pins the Chromium and Node it bundles, and patches/ holds Electron's changes to each (patches/chromium, patches/node). Chromium itself is too large to be a reference; read a file at that version from GitHub's mirror, raw.githubusercontent.com/chromium/chromium/<chromium_version>/<path>. directory is \".\" and it reports unverified because the repository root manifest is @electron-ci/dev-root and default_app/ claims the package name without a version; both are deliberate."
+    },
+    "node": {
+      "source": "github:nodejs/node",
+      "ref": "v24.23.0",
+      "description": "The Node.js Electron 45.7.0 bundles (DEPS node_version), which the main process and the workspace server run on; libuv is deps/uv. Move ref with electron."
     },
     "electron-chrome-extensions": {
       "source": "npm:electron-chrome-extensions@4.10.0",
@@ -29,6 +34,17 @@
       "directory": "packages/electron-builder",
       "description": "How Studio is packaged and its updates published. Monorepo, so directory points at the package; the root manifest is private and carries no version."
     },
+    "velopack": {
+      "source": "npm:velopack@1.3.39-g8d2844f",
+      "ref": "8d2844f324a69bd848719ef465b1ae12c5060524",
+      "description": "The Windows installer and updater apps/studio ships with (docs/architecture/auto-updater.md). src/lib-nodejs is the npm package Studio imports, src/vpk the vpk CLI that packs a release, src/bins the Rust Update.exe it installs beside the app. The installed version is a prerelease build named for its commit, which no tag matches, so ref pins that commit; move both together."
+    },
+    "@microsoft/mxc-sdk": {
+      "source": "npm:@microsoft/mxc-sdk@1.0.1",
+      "repository": "github:microsoft/mxc",
+      "ref": "v1.0.1",
+      "description": "Microsoft Execution Containers (MXC), the sandbox that holds the agent's native commands on Windows. The path is sdk/node, the Node SDK the app calls; two levels up, src/ is the Rust core and its backends, schemas/ the policy schema, docs/ the design. apps/studio/scripts/download-mxc.ts fetches the npm tarball outside the lockfile, so its VERSION and this entry's version and ref move together."
+    },
     "@tanstack/react-router": {
       "source": "npm:@tanstack/react-router@1.170.45",
       "directory": ".",
@@ -41,6 +57,10 @@
     "agent-browser": {
       "source": "github:vercel-labs/agent-browser",
       "description": "Browser-automation CLI for agents, a native Rust binary. Upstream of the agent's browser tool."
+    },
+    "agent-desktop": {
+      "source": "github:vercel-labs/agent-desktop",
+      "description": "Vercel Labs' computer-use CLI (Rust): reads a desktop app's accessibility tree as JSON with a ref per element and acts on refs, no screenshots. The layer chosen for the agent's computer use beyond the browser. crates/macos, crates/windows and crates/linux are the per-OS backends over crates/core; src/ is the CLI."
     },
     "electron-apps": {
       "description": "Open-source Electron apps whose source shows how a desktop app shaped like Studio solves the same platform and product problems. opencode, filed under harnesses, is an Electron app too (packages/desktop) and belongs in any Electron comparison.",
@@ -72,6 +92,10 @@
         "hex": {
           "source": "github:anomalyco/hex",
           "description": "Hex: Anomaly's local voice dictation app for Mac, Windows and Linux. Not Electron: Rust with their Rune UI and native shims, filed here as a desktop app solving the same OS problems. native/permission_guide.m is the helper that docks beside System Settings while a permission is granted: it reads another app's window frame with CGWindowListCopyWindowInfo (owner and bounds need no Screen Recording grant), follows it on a timer, hides while that app is not in front, and flies a tile from the click to the helper."
+        },
+        "openwork": {
+          "source": "github:different-ai/openwork",
+          "description": "OpenWork: an opencode-based Electron desktop agent, the nearest product to Studio, with an org control plane in ee/ (source-available, not MIT). Browser secrets the agent never sees: docs/private-values.md and apps/desktop/electron/private-values.mjs. MCP Apps drawn in chat: apps/app/src/components/chat/mcp-app-frame.tsx. Computer use: packages/computer-use (Swift, C#, X11). Scheduled runs: packages/automations and apps/desktop/electron/automation-runner.mjs. The opt-in microVM sandbox: packages/sandbox-microsandbox and apps/server/src/local-sandbox-runtime.ts. xlsx tools for the agent: packages/workbook. TLA+ models of its state machines: specs/formal."
         }
       }
     },
@@ -118,7 +142,7 @@
       }
     },
     "harnesses": {
-      "description": "Agent harness reference repos",
+      "description": "Open-source agent harnesses: the loop, tools, permissions, context management and session storage behind a coding or computer-use agent, for comparing how each solves what the workspace package does.",
       "references": {
         "opencode": {
           "source": "github:anomalyco/opencode",
@@ -139,8 +163,24 @@
         "deepseek-harness": {
           "source": "github:deepseek-ai/deepseek-harness",
           "description": "DeepSeek's agent harness, built so that every capability is a plugin. Its .agents/notes/implemented/architecture/ folder carries dated design notes, each with the decision, the alternatives rejected, and why."
+        },
+        "cline": {
+          "source": "github:cline/cline",
+          "description": "Cline: a coding agent shipped as a VS Code extension (apps/vscode) and a CLI (apps/cli) over a shared SDK (sdk/, whose ARCHITECTURE.md maps it)."
+        },
+        "gemini-cli": {
+          "source": "github:google-gemini/gemini-cli",
+          "description": "Google's terminal coding agent (TypeScript). packages/core is the agent loop and tools, packages/cli the terminal UI."
+        },
+        "goose": {
+          "source": "github:block/goose",
+          "description": "Block's local agent (Rust) with a CLI and an Electron desktop app (ui/desktop); crates/goose is the agent loop and crates/goose-mcp its built-in MCP extensions."
         }
       }
+    },
+    "sandbox-runtime": {
+      "source": "github:anthropic-experimental/sandbox-runtime",
+      "description": "Anthropic's sandbox runtime (srt) behind Claude Code: Seatbelt profiles on macOS, bubblewrap with a network namespace on Linux, a proxy enforcing a host allowlist. A peer of the agent's own Seatbelt and bubblewrap sandbox (docs/architecture/agent-sandbox.md), for comparing how each closes the same holes."
     }
   }
 }

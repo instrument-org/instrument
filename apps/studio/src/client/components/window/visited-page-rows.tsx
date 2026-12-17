@@ -47,7 +47,7 @@ export function VisitedPageRows({
   });
   if (isCompact) {
     return (
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-x-2 gap-y-2">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-x-2 gap-y-2 short:grid-cols-[repeat(auto-fill,minmax(min(100%,12.5rem),1fr))]">
         {visits.map(({ page }) => (
           <PageDrag key={page.url} page={page}>
             {(dragProps) => (
@@ -60,7 +60,7 @@ export function VisitedPageRows({
                   white, too close to its own tint to read as a step, so
                   the step there is drawn outright. */}
                     <button
-                      className="flex min-h-16 w-full min-w-0 items-center gap-2.5 rounded-lg bg-accent/60 px-3 py-2.5 text-left hover:bg-accent data-[state=open]:bg-accent dark:hover:bg-white/8 dark:data-[state=open]:bg-white/8"
+                      className="flex min-h-16 w-full min-w-0 items-center gap-2.5 rounded-lg bg-accent/60 px-3 py-2.5 text-left hover:bg-accent data-[state=open]:bg-accent dark:hover:bg-white/8 dark:data-[state=open]:bg-white/8 short:min-h-0 short:py-2"
                       {...clicksFor(page.url, onOpen)}
                       {...dragProps}
                       type="button"

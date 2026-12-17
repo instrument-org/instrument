@@ -8,6 +8,7 @@ import {
   readModelURI,
   routeModel,
 } from "@instrument-org/ai-gateway/client";
+import { dismissalKey } from "@/client/lib/dismissal-keys";
 import {
   isSignInAccountType,
   SIGN_IN_ACCOUNT_NAMES,
@@ -106,6 +107,28 @@ export const offerKeyOf = (
   model: AIGatewayModel.Type,
   newer: AIGatewayModel.Type,
 ) => `${model.uri}>${newer.canonicalId}`;
+
+/** Every offer, set aside while the dismissals are still being read, so none shows for a moment before they are. */
+const EVERY_OFFER: ReadonlySet<string> = new (class extends Set<string> {
+  override has() {
+    return true;
+  }
+})();
+
+/** The offers set aside, by `offerKeyOf`, out of the dismissals; every offer until they are read. */
+export function dismissedOffersIn(
+  dismissals: Readonly<Record<string, unknown>> | undefined,
+): ReadonlySet<string> {
+  if (dismissals === undefined) {
+    return EVERY_OFFER;
+  }
+  const prefix = dismissalKey.modelOffer("");
+  return new Set(
+    Object.keys(dismissals).flatMap((key) =>
+      key.startsWith(prefix) ? [key.slice(prefix.length)] : [],
+    ),
+  );
+}
 
 /** What the models list says this computer has: its models, its connections in the order added, and its routes. */
 export interface ModelsHere {

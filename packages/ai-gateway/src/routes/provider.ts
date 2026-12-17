@@ -9,6 +9,16 @@ import { CLIENT_SESSION_ID_HEADER, PROVIDERS_PATH } from "../constants";
 import { isWorkersAiProviderConfig } from "../lib/fetch-models/parse-workers-ai-base-url";
 import { isOpenCodeProviderConfig } from "../lib/opencode";
 import { type HostedRelease, releaseWhenBodyEnds } from "../lib/hosted-limiter";
+import {
+  bodyOfText,
+  type HeldBody,
+  holdBody,
+  streamedBody,
+} from "../lib/held-body";
+import {
+  droppingStaleThinking,
+  isStaleThinkingRefusal,
+} from "../lib/providers/anthropic-stale-thinking";
 import { apiURL } from "../lib/providers/api-url";
 import {
   guardResponsesStream,
@@ -101,11 +111,10 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     context.req.raw.method === "POST" &&
     pathResult.data === "/responses"
   ) {
-    const { body, streamed } = rewriteChatGPTAccountResponsesBody(
-      await context.req.json<Record<string, unknown>>(),
-      { sessionId },
+    const { body, streamed } = await chatGPTAccountBody(
+      context.req.raw,
+      sessionId,
     );
-    headers.delete("content-length");
     // The plan keeps a session's steps on one cache only by this header; it
     // ignores `prompt_cache_key`.
     if (sessionId) {
@@ -113,13 +122,11 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     }
     const upstream = await guardResponsesStream({
       onEndedEarly: reportEndedEarly,
-      send: () =>
-        proxy(targetUrl.toString(), {
-          body: JSON.stringify(body),
-          headers,
-          method: "POST",
-          signal: context.req.raw.signal,
-        }),
+      send: sendHeldBody(targetUrl, {
+        body,
+        headers,
+        signal: context.req.raw.signal,
+      }),
       signal: context.req.raw.signal,
     });
     const answered = await withoutRetryOnSpentLimit(upstream);
@@ -147,25 +154,31 @@ providerApp.all("/:providerConfigId/*", async (context) => {
 
   let response: Response;
   try {
-    // Read whole so it can be sent again; a Responses request is JSON.
+    // Held so it can be sent again; a Responses request is JSON.
     response = isResponsesRequest
       ? await guardResponsesStream({
           onEndedEarly: reportEndedEarly,
-          send: async () =>
-            proxy(targetUrl.toString(), {
-              body: await context.req.arrayBuffer(),
-              headers,
-              method: "POST",
-              signal: context.req.raw.signal,
-            }),
+          send: sendHeldBody(targetUrl, {
+            body: await holdBody(context.req.raw.body),
+            headers,
+            signal: context.req.raw.signal,
+          }),
           signal: context.req.raw.signal,
         })
-      : await proxy(targetUrl.toString(), {
-          body: context.req.raw.body,
-          headers,
-          method: context.req.raw.method,
-          signal: context.req.raw.signal,
-        });
+      : config.type === "anthropic" &&
+          context.req.raw.method === "POST" &&
+          pathResult.data.endsWith("/messages")
+        ? await sendDroppingStaleThinking(targetUrl, {
+            body: await holdBody(context.req.raw.body),
+            headers,
+            signal: context.req.raw.signal,
+          })
+        : await proxy(targetUrl.toString(), {
+            body: context.req.raw.body,
+            headers,
+            method: context.req.raw.method,
+            signal: context.req.raw.signal,
+          });
   } catch (error) {
     release?.();
     throw error;
@@ -187,3 +200,80 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     ? releaseWhenBodyEnds(response, release, context.req.raw.signal)
     : response;
 });
+
+/**
+ * The request a ChatGPT account is sent, encoded once. Read and rewritten in
+ * a function of its own so the parsed request is let go before it is sent,
+ * rather than kept by the route until the reply ends.
+ */
+async function chatGPTAccountBody(
+  request: Request,
+  sessionId: null | string,
+): Promise<{ body: HeldBody; streamed: boolean }> {
+  // A Responses request is a JSON object; the rewrite reads only its fields.
+  const parsed = (await request.json()) as Record<string, unknown>;
+  const { body, streamed } = rewriteChatGPTAccountResponsesBody(parsed, {
+    sessionId,
+  });
+  return { body: bodyOfText(JSON.stringify(body)), streamed };
+}
+
+/**
+ * Sends a held body upstream as often as the stream guard asks. Only the
+ * returned send holds the body, so it is let go once the guard is done with
+ * it, whatever of the route the reply's stream keeps. A redirect is refused
+ * rather than followed: `fetch` follows one only by keeping its own reference
+ * to every chunk until the reply ends, and a streamed body cannot be sent to
+ * a redirect's target anyway.
+ */
+function sendHeldBody(
+  url: URL,
+  {
+    body,
+    headers,
+    signal,
+  }: { body: HeldBody; headers: Headers; signal: AbortSignal },
+): () => Promise<Response> {
+  headers.set("content-length", String(body.length));
+  return () =>
+    proxy(url.toString(), {
+      ...streamedBody(body),
+      headers,
+      method: "POST",
+      redirect: "error",
+      signal,
+    });
+}
+
+/**
+ * Sends an Anthropic request, and once more with Anthropic told to drop the
+ * thinking it cannot verify when it refuses the request over that thinking
+ * (`isStaleThinkingRefusal`). Without the second send, a chat whose history
+ * changed under its thinking would be refused on every turn from then on.
+ */
+async function sendDroppingStaleThinking(
+  url: URL,
+  {
+    body,
+    headers,
+    signal,
+  }: { body: HeldBody; headers: Headers; signal: AbortSignal },
+): Promise<Response> {
+  const response = await sendHeldBody(url, {
+    body,
+    headers: new Headers(headers),
+    signal,
+  })();
+  if (!(await isStaleThinkingRefusal(response))) {
+    return response;
+  }
+  const retried = droppingStaleThinking(body, headers);
+  if (!retried) {
+    return response;
+  }
+  console.warn(
+    "[ai-gateway] Anthropic refused thinking it could not verify; sending again with it dropped",
+  );
+  await response.body?.cancel();
+  return sendHeldBody(url, { ...retried, signal })();
+}

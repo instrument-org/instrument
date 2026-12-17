@@ -1,16 +1,18 @@
 import { ORPCError } from "@orpc/client";
-import type { ExternalToast } from "sonner";
+import type { ToastKind, ToastOptions } from "@/client/lib/toast-list";
 import { describe, expect, it, vi } from "vitest";
 
-const shown: { title: unknown; data: ExternalToast | undefined }[] = [];
-vi.mock("sonner", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("sonner")>()),
-  toast: Object.assign(vi.fn(), {
-    error: (title: unknown, data?: ExternalToast) => {
-      shown.push({ data, title });
+const shown: { title: unknown; data: ToastOptions | undefined }[] = [];
+vi.mock("@/client/lib/toast-list", () => ({
+  toastList: {
+    dismiss: vi.fn(),
+    show: (kind: ToastKind, title: unknown, data?: ToastOptions) => {
+      if (kind === "error") {
+        shown.push({ data, title });
+      }
       return 1;
     },
-  }),
+  },
 }));
 
 const { setToastDeveloperMode } = await import("@/client/lib/toast");

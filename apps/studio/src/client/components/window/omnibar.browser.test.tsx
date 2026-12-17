@@ -11,7 +11,7 @@ import { editField } from "./omnibar-field";
 import { seedWindowTabsAtom } from "./window-tabs";
 import { ShellContext, type WindowShell } from "./shell-context";
 
-/** What each folder's listing answers, by its path; every other query stays pending. */
+/** What each folder's listing answers, by its path; every other folder stays loading. */
 const listings = vi.hoisted(() => new Map<string, unknown>());
 /** What other queries answer, by their procedure's path. */
 const answers = vi.hoisted(() => new Map<string, unknown>());
@@ -24,56 +24,36 @@ const calls = vi.hoisted(() =>
   vi.fn((_path: string, _input: unknown) => undefined),
 );
 
-vi.mock("@/client/rpc/client", () => {
-  const pending = () => new Promise(() => undefined);
-  const answer = (path: string[], input: unknown) => {
-    if (answers.has(path.join("."))) {
-      return Promise.resolve(answers.get(path.join(".")));
-    }
-    const folder =
-      path.join(".") === "workspace.computer.list" &&
-      typeof input === "object" &&
-      input !== null &&
-      "path" in input &&
-      typeof input.path === "string"
-        ? input.path
-        : undefined;
-    return folder !== undefined && listings.has(folder)
-      ? Promise.resolve(listings.get(folder))
-      : pending();
+vi.mock("@/client/rpc/client", async () => {
+  const { fakeRpcClient } = await import("@/tests/rpc-client");
+  const folderAt = (input: unknown) =>
+    typeof input === "object" &&
+    input !== null &&
+    "path" in input &&
+    typeof input.path === "string"
+      ? listings.get(input.path)
+      : undefined;
+  return {
+    rpcClient: fakeRpcClient(
+      {},
+      {
+        call: (route, input) => {
+          calls(route, input);
+          const folder = folderAt(input);
+          // A folder's live listing answers with the folder whole, then nothing more.
+          return route === "workspace.computer.live.list" &&
+            folder !== undefined
+            ? (async function* () {
+                yield await Promise.resolve({ folder, kind: "snapshot" });
+              })()
+            : undefined;
+        },
+        query: (route, input) =>
+          answers.get(route) ??
+          (route === "workspace.computer.list" ? folderAt(input) : undefined),
+      },
+    ),
   };
-  // A folder's live listing answers with the folder whole, then nothing more.
-  const follow = (input: unknown) =>
-    answer(["workspace", "computer", "list"], input).then((folder) =>
-      (async function* () {
-        yield { folder, kind: "snapshot" };
-      })(),
-    );
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: (_target, _this, args: unknown[]) => {
-        calls(path.join("."), args[0]);
-        return path.join(".") === "workspace.computer.live.list.call"
-          ? follow(args[0])
-          : pending();
-      },
-      get(_target, key) {
-        if (key === "queryKey") {
-          return (options?: { input?: unknown }) => [...path, options?.input];
-        }
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return (options?: { input?: unknown }) => ({
-            queryFn: () => answer(path, options?.input),
-            queryKey: [...path, options?.input],
-          });
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({ mutationFn: pending, ...options });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
 });
 
 // Nothing is at any path the field looks for.
@@ -102,6 +82,20 @@ vi.mock("./context", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./context")>()),
   useWindow: () => ({ openPage: openedPages, showTab: shownTabs }),
 }));
+
+/** What each row says, without the site's initial, drawn once its icon is known to be missing. */
+function rowsShown() {
+  return page
+    .getByRole("option")
+    .elements()
+    .map((row) => {
+      const text = row.cloneNode(true) as Element;
+      for (const icon of text.querySelectorAll("svg")) {
+        icon.remove();
+      }
+      return text.textContent;
+    });
+}
 
 afterEach(() => {
   listings.clear();
@@ -377,12 +371,7 @@ describe("words searched before", () => {
     await expect
       .element(page.getByRole("option", { name: "learn rust" }))
       .toBeVisible();
-    expect(
-      page
-        .getByRole("option")
-        .elements()
-        .map((row) => row.textContent),
-    ).toMatchInlineSnapshot(`
+    expect(rowsShown()).toMatchInlineSnapshot(`
       [
         "Search the web for “rust”↩",
         "rust lifetimes2 days ago",
@@ -413,12 +402,7 @@ describe("a site the engine names", () => {
     await expect
       .element(page.getByRole("option", { name: /GitHub/ }))
       .toBeVisible();
-    expect(
-      page
-        .getByRole("option")
-        .elements()
-        .map((row) => row.textContent),
-    ).toMatchInlineSnapshot(`
+    expect(rowsShown()).toMatchInlineSnapshot(`
       [
         "Search the web for “githu”↩",
         "How people build software · GitHubgithub.com",
@@ -457,12 +441,7 @@ describe("a site the engine names", () => {
     await expect
       .element(page.getByRole("option", { name: "hubspot login" }))
       .toBeVisible();
-    expect(
-      page
-        .getByRole("option")
-        .elements()
-        .map((row) => row.textContent),
-    ).toMatchInlineSnapshot(`
+    expect(rowsShown()).toMatchInlineSnapshot(`
       [
         "Search the web for “hubs”↩",
         "Hhubspot.comHubSpot",
@@ -520,15 +499,10 @@ describe("a page open in another tab", () => {
 
   it("loads it here on Return, and goes to its tab from Switch to tab", async () => {
     const { field } = await typeToRow();
-    expect(
-      page
-        .getByRole("option")
-        .elements()
-        .map((each) => each.textContent),
-    ).toMatchInlineSnapshot(`
+    expect(rowsShown()).toMatchInlineSnapshot(`
       [
         "Search the web for “pricing interc”↩",
-        "IPricing · IntercomSwitch to tab",
+        "Pricing · IntercomSwitch to tab",
       ]
     `);
 
@@ -610,7 +584,7 @@ describe("a page in history", () => {
 
     const removed = () =>
       calls.mock.calls
-        .filter(([path]) => path === "history.remove.call")
+        .filter(([path]) => path === "history.remove")
         .map(([, input]) => input);
     await userEvent.keyboard("{Shift>}{Delete}{/Shift}");
     await expect.element(help).not.toBeInTheDocument();
@@ -657,12 +631,6 @@ describe("the web's rows", () => {
       },
     ]);
   };
-  const shown = () =>
-    page
-      .getByRole("option")
-      .elements()
-      .map((row) => row.textContent);
-
   it("lists bookmarks, pages and searches, and no chats", async () => {
     seedHistory();
     // A chat picked here by an earlier build matches no row.
@@ -680,11 +648,11 @@ describe("the web's rows", () => {
     await expect
       .element(page.getByRole("option", { name: /weather tomorrow/ }))
       .toBeVisible();
-    expect(shown()).toMatchInlineSnapshot(`
+    expect(rowsShown()).toMatchInlineSnapshot(`
       [
         "Search the web for “weather”↩",
-        "EWeather Radarradar.example.com",
-        "W10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
+        "Weather Radarradar.example.com",
+        "10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
         "weather tomorrow2 hours ago",
       ]
     `);
@@ -719,7 +687,7 @@ describe("the web's rows", () => {
     await expect
       .element(page.getByRole("option", { name: "weather alerts" }))
       .toBeVisible();
-    expect(shown().slice(0, 2)).toMatchInlineSnapshot(`
+    expect(rowsShown().slice(0, 2)).toMatchInlineSnapshot(`
       [
         "Search the web for “weather”↩",
         "weather alerts",
@@ -752,12 +720,12 @@ describe("the web's rows", () => {
     await expect
       .element(page.getByRole("option", { name: "weather map" }))
       .toBeVisible();
-    expect(shown()).toMatchInlineSnapshot(`
+    expect(rowsShown()).toMatchInlineSnapshot(`
       [
         "Search the web for “weather”↩",
         "weather map",
-        "EWeather Radarradar.example.com",
-        "W10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
+        "Weather Radarradar.example.com",
+        "10-day forecast · Weather Undergroundwunderground.com/forecast1 hour ago",
         "weather tomorrow2 hours ago",
         "weather today",
         "weather radar",
@@ -769,12 +737,10 @@ describe("the web's rows", () => {
 
     await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
     expect(
-      calls.mock.calls.filter(
-        ([path]) => path === "history.noteFieldPicked.call",
-      ),
+      calls.mock.calls.filter(([path]) => path === "history.noteFieldPicked"),
     ).toEqual([
       [
-        "history.noteFieldPicked.call",
+        "history.noteFieldPicked",
         {
           picked: "page:https://www.wunderground.com/forecast",
           typed: "weather",

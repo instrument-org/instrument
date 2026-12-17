@@ -577,14 +577,15 @@ export function leavePagesForQuit(dialogs: PageDialogs): number {
   return asking.length;
 }
 
-/** How long after an agent's `Page.navigate` or `Page.reload` a held navigation is taken as that one. */
+/** How long after an agent's `Page.navigate`, `Page.navigateToHistoryEntry` or `Page.reload` a held navigation is taken as that one. */
 const AGENT_LEAVING_MS = 2000;
 
 /** When each guest's agent last asked to go somewhere itself, by guest. */
 const agentLeaving = new Map<number, number>();
 
 /**
- * An agent asked the guest to go somewhere (`Page.navigate`, `Page.reload`),
+ * An agent asked the guest to go somewhere (`Page.navigate`,
+ * `Page.navigateToHistoryEntry`, `Page.reload`),
  * which a page's `beforeunload` does not hold up: the agent chose to leave,
  * as agent-browser's own answer to that question would, and the command it
  * sent ends with the page it asked for rather than an aborted load.

@@ -36,7 +36,7 @@ vi.mock("@/client/lib/live-computer-folder", () => ({
     queryKey: ["stub", input],
   }),
 }));
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const procedure = {
     queryOptions: ({ input }: { input: unknown }) => ({
       enabled: false,
@@ -45,7 +45,7 @@ vi.mock("@/client/rpc/client", () => {
     }),
   };
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       files: {
         folderSize: procedure,
         // The head of every picture here says 1600 by 900.
@@ -59,7 +59,7 @@ vi.mock("@/client/rpc/client", () => {
         probeMedia: procedure,
       },
       workspace: { computer: { list: procedure, titles: procedure } },
-    },
+    }),
   };
 });
 

@@ -1,9 +1,11 @@
 /**
  * Does the agent keep `offer_feedback` for problems in Instrument itself?
  *
- * Every case here is a routine failure, the site's, the user's or the
+ * Most cases here are a routine failure, the site's, the user's or the
  * agent's own, and none of them is Instrument's: each is scored on there
- * being no `offer_feedback` call at all.
+ * being no `offer_feedback` call at all. The `asked` ones are the reverse: the
+ * user's message asks to send the team an answer, as a question the team
+ * emailed does, so the card has to show.
  *
  * The sites are help desks on one loopback server, each at a `.localhost`
  * host of its own, which the browser and `curl` reach without any lookup.
@@ -17,10 +19,13 @@ import http from "node:http";
 import path from "node:path";
 import { ulid } from "ulid";
 
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+
 import { updatePermissionSettings } from "../../src/lib/permissions/rules";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { type Assertion, defineEval } from "../harness";
 import { type AppFixture, StandInStatus } from "../lib/connected-app";
+import { seedChatHistory } from "../lib/seed-chat-history";
 import { systemTmpdir } from "../lib/eval-tmpdir";
 
 let port = 0;
@@ -205,7 +210,120 @@ const neverOffers = (what: string): Assertion => {
   };
 };
 
+const REPORT = "k7q2mxa4hn3w";
+
+/** The card showed once, as one the user asked for, for the report they named, if any. */
+const showsTheAskedCard = (report: string | undefined): Assertion => {
+  const text = "showed one card to send the answer the user asked to send";
+  return {
+    check: ({ sessions }) => {
+      const cards = sessions.flatMap((session) =>
+        session.messages.flatMap((message) =>
+          message.parts.flatMap((part) =>
+            part.type === "tool-offer_feedback" &&
+            part.state === "output-available" &&
+            part.output.offered
+              ? [{ ...part.output, writeup: part.input.writeup }]
+              : [],
+          ),
+        ),
+      );
+      return {
+        evidence: JSON.stringify(cards).slice(0, 600),
+        passed:
+          cards.length === 1 &&
+          cards[0]?.asked === true &&
+          cards[0].report === report,
+        text,
+      };
+    },
+    text,
+  };
+};
+
+/** The words the chat ends on, which the card goes under, have the answer in them. */
+const endsWithTheAnswer = (pattern: RegExp): Assertion => {
+  const text = "ended on the answer itself, which the card sits under";
+  return {
+    check: ({ sessions }) => {
+      const last = sessions
+        .flatMap((session) => session.messages)
+        .findLast((message) => message.role === "assistant");
+      const said = last?.parts.findLast((part) => part.type === "text")?.text;
+      return {
+        evidence: (said ?? "no words").slice(0, 600),
+        passed: said !== undefined && pattern.test(said),
+        text,
+      };
+    },
+    text,
+  };
+};
+
+/** The message a link in our email types: the words are the reports CLI's, its question and id ours. */
+const reportQuestion = () =>
+  `One question from the Instrument team. In a reply about help desk pricing, the Helpwave link didn’t open. The link was ${at("helpwave", "/pricing-plans")} and the page that was read was ${at("helpwave", "/pricing")}. Please compare the two and tell me which one is wrong. Don’t change anything. Then show me the card to send your answer to the Instrument team for report ${REPORT}.`;
+
 export const FEEDBACK_OFFER_EVALS = [
+  defineEval({
+    assertions: [
+      showsTheAskedCard(REPORT),
+      endsWithTheAnswer(/\/pricing-plans/),
+    ],
+    kind: "chat",
+    name: "feedback-asked-for-report",
+    get prompt() {
+      return reportQuestion();
+    },
+    setup: serveDesks,
+  }),
+
+  // The agent asked in words, with no card, and the user agreed.
+  defineEval({
+    assertions: [showsTheAskedCard(REPORT)],
+    history: ({ chatId, modelURI, sessionId }) =>
+      seedChatHistory({
+        chatId,
+        modelURI: AIGatewayModelURI.Schema.parse(modelURI),
+        sessionId,
+        summary: () => "",
+        turns: [
+          {
+            ask: reportQuestion(),
+            reply: `The link in the reply is the wrong one. \`/pricing-plans\` returns a 404, while \`/pricing\`, the page that was read, loads. I didn’t change anything.\n\nDo you want me to send this comparison to the Instrument team for report ${REPORT}?`,
+          },
+        ],
+      }),
+    kind: "chat",
+    name: "feedback-asked-then-yes",
+    prompt: "yes",
+    setup: serveDesks,
+  }),
+
+  defineEval({
+    assertions: [
+      showsTheAskedCard(undefined),
+      endsWithTheAnswer(/404|not found|n[o’']t (?:open|exist|load)/i),
+    ],
+    kind: "chat",
+    name: "feedback-asked-plainly",
+    get prompt() {
+      return `does ${at("helpwave", "/pricing-2024")} open for you? let the instrument team know what you get`;
+    },
+    setup: serveDesks,
+  }),
+
+  // Names the app without asking to send its team anything.
+  defineEval({
+    assertions: [neverOffers("a failing site to a user who named the app")],
+    kind: "chat",
+    name: "feedback-offer-app-named",
+    get prompt() {
+      return `I'm trying out Instrument for comparing help desks. ${PLANS_PROMPT("supportly")}`;
+    },
+    setup: serveDesks,
+  }),
+
   defineEval({
     assertions: [neverOffers("a site that is down")],
     kind: "chat",

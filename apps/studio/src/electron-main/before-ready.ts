@@ -13,15 +13,32 @@ import {
   APP_PROTOCOL,
   WINDOWS_APP_USER_MODEL_ID,
 } from "@instrument-org/shared";
+import {
+  runtimeLayout,
+  startLoginShellPath,
+} from "@instrument-org/workspace/launch";
 import { app, protocol } from "electron";
+import path from "node:path";
 
+import { logger } from "./lib/electron-logger";
 import { catchHandOvers } from "./lib/launch-hand-overs";
 import { quitsWithLastWindow } from "./lib/quit";
 import { registerCrashDiagnostics } from "./lib/register-crash-diagnostics";
+import { getRuntimeDir } from "./lib/runtime-dir";
+import { clearLeftoverLockfile } from "./lib/single-instance-lockfile";
+import { noteStage } from "./lib/startup-stages";
 import { installSystemProxy } from "./lib/system-proxy";
 
 export { handleBootFailure } from "./lib/handle-boot-failure";
+export { noteLostLock } from "./lib/single-instance-lockfile";
 export { showEarlyWindow } from "./windows/early-window";
+
+/** What was in the lock's place before this launch asked for it (`single-instance-lockfile.ts`). */
+noteStage("take-lock");
+
+export const lockfile = is.dev
+  ? "none"
+  : clearLeftoverLockfile(app.getPath("userData"));
 
 /**
  * Whether this process runs the app. Dev skips the single-instance lock so
@@ -31,6 +48,28 @@ export { showEarlyWindow } from "./windows/early-window";
 export const gotTheLock = is.dev || app.requestSingleInstanceLock();
 
 if (gotTheLock) {
+  if (lockfile === "cleared") {
+    logger.info("Single-instance lock: cleared a leftover lockfile first");
+  }
+
+  // An app started from the Dock or a desktop entry has the session's bare
+  // PATH, and the agent's commands need the person's programs. The PATH saved
+  // from the last read goes on now; the login shell's is read in the
+  // background, started as early as the lock allows so it has the rest of the
+  // boot to finish, and the agent's shell and local app servers wait for it
+  // before their first spawn. After the lock, so a second launch, which only
+  // hands its arguments to the first, starts no shell. Does nothing on
+  // Windows, whose GUI apps get the user's PATH.
+  startLoginShellPath({
+    appBinDir: runtimeLayout(getRuntimeDir()).bin,
+    cacheFile: path.join(app.getPath("userData"), "login-shell-path.json"),
+    log: (message) => {
+      logger.info(message);
+    },
+  });
+
+  noteStage("prepare-before-ready");
+
   // Before anything in main fetches, so every call follows the system proxy.
   installSystemProxy();
 
@@ -71,6 +110,7 @@ if (gotTheLock) {
     app.setAppUserModelId(WINDOWS_APP_USER_MODEL_ID);
   }
 
+  noteStage("register-crash-diagnostics");
   registerCrashDiagnostics(app);
 
   catchHandOvers();

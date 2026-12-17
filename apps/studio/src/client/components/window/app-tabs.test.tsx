@@ -30,9 +30,10 @@ vi.mock("@/client/hooks/use-files-start-href", () => ({
   useFilesStartHref: () => "/files?path=&root=~",
 }));
 
-vi.mock("@/client/rpc/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/client/rpc/client")>()),
-  rpcClient: { window: { showInOtherWindow: { call: showInOtherWindow } } },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    window: { showInOtherWindow: { call: showInOtherWindow } },
+  }),
 }));
 
 beforeEach(() => {

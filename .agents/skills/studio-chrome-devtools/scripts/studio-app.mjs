@@ -642,15 +642,31 @@ const WAIT_POLL_MS = 100;
  * that way than a single command is, so the default is to stop at the step where
  * it happened and say so. Pass `{ allowReload: true }` when the sequence is
  * meant to survive one, or is testing one.
+ *
+ * `slow` runs the page's renderer that many times slower
+ * (`Emulation.setCPUThrottlingRate`) while the connection is open, for the
+ * ordering bugs a busy computer shows and an idle one hides. It holds across a
+ * reload of the page and ends when the connection closes. Only this page is
+ * slowed: the main process and the pages' guests keep their speed, which is
+ * what moves the window's renderer behind them.
  */
 export async function connect({
   allowReload = false,
   page,
   port,
+  slow,
   workspace,
 } = {}) {
   const resolved = await resolvePort({ port, workspace });
   const cdp = await openCdp(`http://127.0.0.1:${resolved}`, { page });
+  if (slow !== undefined) {
+    const rate = Number(slow);
+    if (!(rate >= 1)) {
+      cdp.close();
+      fail(`--slow takes a rate of 1 or more (how many times slower), not ${JSON.stringify(slow)}.`);
+    }
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+  }
 
   const trace = [];
   const app = {

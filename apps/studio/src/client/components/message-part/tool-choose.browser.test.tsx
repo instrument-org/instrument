@@ -417,15 +417,13 @@ it.each([
   },
 );
 
-it("keeps a narrow chat's detail short until the pointer is on it", async () => {
+it("keeps a narrow chat's detail the same height with the pointer on it", async () => {
   const { area } = await renderDetail(420);
-  const short = area().getBoundingClientRect().height;
-  expect(short).toBeLessThanOrEqual(100);
+  const before = area().getBoundingClientRect().height;
 
   await userEvent.hover(area());
-  await expect
-    .poll(() => area().getBoundingClientRect().height)
-    .toBeGreaterThan(short);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(area().getBoundingClientRect().height).toBe(before);
 });
 
 it("keeps the choices still in a narrow chat as the detail changes under them", async () => {

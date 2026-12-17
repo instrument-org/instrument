@@ -389,11 +389,12 @@ describe("moveMachineData", () => {
       }
       rename(from, to);
     });
-    // ditto on macOS, which carries extended attributes; Node's copy elsewhere.
+    // ditto on macOS, which carries extended attributes; a file at a time
+    // elsewhere.
     const copy =
       process.platform === "darwin"
         ? vi.spyOn(childProcess, "execFileSync")
-        : vi.spyOn(fs, "cpSync");
+        : vi.spyOn(fs, "copyFileSync");
 
     const { machineDir } = moveMachineData({
       userDataDir,

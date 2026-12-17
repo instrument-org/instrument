@@ -123,10 +123,10 @@ function servedModelId(
 const SOURCE_IMAGE_LIMITS: Partial<
   Record<ImageGenerationProviderType, number>
 > = {
-  fireworks: 1,
-  "grok-account": 1,
-  together: 1,
-  "x-ai": 1,
+  // FLUX.1 schnell only makes pictures from text.
+  fireworks: 0,
+  "grok-account": 5,
+  "x-ai": 5,
 };
 
 // Buffered (non-streaming) generation from an already-resolved image model.
@@ -157,9 +157,12 @@ export async function generateBufferedImage({
       maxSourceImages !== undefined &&
       sourceImages.length > maxSourceImages
     ) {
+      const provider = config.displayName ?? config.type;
       return err(
         new TypedError.ProviderLimitation(
-          `The ${config.displayName ?? config.type} provider supports at most ${maxSourceImages} source image${maxSourceImages === 1 ? "" : "s"} per request, but ${sourceImages.length} were provided.`,
+          maxSourceImages === 0
+            ? `The ${provider} image model makes pictures from text only and takes no source images.`
+            : `The ${provider} provider supports at most ${maxSourceImages} source image${maxSourceImages === 1 ? "" : "s"} per request, but ${sourceImages.length} were provided.`,
         ),
       );
     }
@@ -174,12 +177,11 @@ export async function generateBufferedImage({
       // Validate agent params against the selected model's capabilities and
       // route them: aspectRatio as a standard AI SDK param, the rest under the
       // provider's own options key. Unsupported knobs are dropped.
-      const { aspectRatio, namespace, providerParams } = resolveImageParameters(
-        {
+      const { aspectRatio, namespace, providerParams, size } =
+        resolveImageParameters({
           parameters,
           providerType: config.type,
-        },
-      );
+        });
       const providerOptions =
         Object.keys(providerParams).length > 0
           ? { [namespace]: providerParams }
@@ -196,6 +198,7 @@ export async function generateBufferedImage({
             ? { images: sourceImages, text: prompt }
             : prompt,
         providerOptions,
+        size,
       });
 
       const appliedParameters = appliedParametersFrom({

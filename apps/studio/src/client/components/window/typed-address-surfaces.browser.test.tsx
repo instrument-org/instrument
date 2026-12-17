@@ -21,34 +21,17 @@ const HISTORY = [
 ];
 
 // History answers with one page on github.com; every other query stays pending.
-vi.mock("@/client/rpc/client", () => {
-  const pending = () => new Promise(() => undefined);
-  const answer = (path: string[]) =>
-    path.join(".") === "history.live.recent" ||
-    path.join(".") === "history.live.completions"
-      ? Promise.resolve(HISTORY)
-      : pending();
-  const procedure = (path: string[]): unknown =>
-    new Proxy(() => undefined, {
-      apply: pending,
-      get(_target, key) {
-        if (key === "queryKey") {
-          return (options?: { input?: unknown }) => [...path, options?.input];
-        }
-        if (key === "queryOptions" || key === "experimental_liveOptions") {
-          return (options?: { input?: unknown }) => ({
-            queryFn: () => answer(path),
-            queryKey: [...path, options?.input],
-          });
-        }
-        if (key === "mutationOptions") {
-          return (options: object) => ({ mutationFn: pending, ...options });
-        }
-        return typeof key === "string" ? procedure([...path, key]) : undefined;
-      },
-    });
-  return { rpcClient: procedure([]) };
-});
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      query: (route) =>
+        ["history.live.completions", "history.live.recent"].includes(route)
+          ? HISTORY
+          : undefined,
+    },
+  ),
+}));
 
 // A path is looked for and nothing is there, so the look itself is what a
 // surface did with the words.

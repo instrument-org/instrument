@@ -27,7 +27,10 @@ import { type WorkspaceConfig } from "../types";
 import { activityTelemetry, connectionFor } from "./activity/record";
 import { TypedError } from "./errors";
 import { withoutInlineThinking } from "./without-inline-thinking";
-import { isNonRetryableGatewayError } from "./gateway-response-body";
+import {
+  isGatewayConnectFailure,
+  isNonRetryableGatewayError,
+} from "./gateway-response-body";
 import { TASK_NAME_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
 import { truncateAtWordBoundary } from "./sanitize-model-text";
 import { textForMessage } from "./text-for-message";
@@ -279,7 +282,8 @@ export function generateTitleFromUserMessage({
     if (
       originalError instanceof UnnameableMessage ||
       originalError instanceof CommentaryAnswer ||
-      isNonRetryableGatewayError(originalError)
+      isNonRetryableGatewayError(originalError) ||
+      isGatewayConnectFailure(originalError)
     ) {
       return;
     }

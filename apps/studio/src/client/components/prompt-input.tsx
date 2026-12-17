@@ -2,7 +2,8 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
 import { skillPickRank } from "@/client/lib/skill-source";
 import { lookAtAtom, lookTargetOf } from "@/client/components/window/look-at";
-import { dismissedModelOffersAtom } from "@/client/atoms/dismissed-model-offers";
+import { dismissalKey } from "@/client/lib/dismissal-keys";
+import { useDismissals } from "@/client/lib/dismissals";
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
 import { openLogin } from "@/client/atoms/login-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
@@ -63,6 +64,7 @@ import {
 } from "@/client/lib/app-commands";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import {
+  dismissedOffersIn,
   type ModelAction,
   noticeFor,
   reachModel,
@@ -110,7 +112,7 @@ import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 import { ImageIcon } from "@phosphor-icons/react/Image";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { useQuery } from "@tanstack/react-query";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { AnimatePresence, motion } from "motion/react";
 import { BLOCK_CLOSE, BLOCK_OPEN } from "@/client/lib/motion";
 import {
@@ -173,7 +175,7 @@ export interface PromptInputDraft {
 }
 
 export interface PromptInputRef {
-  /** Adds words as a quote over what is written, with the caret after it. */
+  /** Adds words as a quote after what is written, with the caret under it. */
   appendQuote: (words: string) => void;
   clear: () => void;
   /** Writes the rest of what the words start after the caret, selected (`PromptEditorRef.completeAhead`). */
@@ -256,8 +258,10 @@ interface PromptInputProps {
   autoFocus?: boolean;
   /** Whether the screen showing the box is worked from it, so the keyboard lands in it as the screen comes up (`keyboard-home.ts`). */
   keyboardHome?: boolean;
-  /** Where the box stops growing and the draft starts scrolling. Null leaves the cap to the host's layout. */
-  autoResizeMaxHeight?: null | number;
+  /** Where the box stops growing and the draft starts scrolling, in layout px or a CSS length in them. Null leaves the cap to the host's layout. */
+  autoResizeMaxHeight?: null | number | string;
+  /** Whether the box with nothing to send is only its line until it has the keyboard (`ComposerFrame`'s `folds`). */
+  folds?: boolean;
   className?: string;
   draftKey: PromptDraftKey;
   /** Whether `attachmentsLead` holds anything, which is enough to send with no words. */
@@ -370,6 +374,7 @@ export const PromptInput = ({
   autoFocus = false,
   keyboardHome = false,
   autoResizeMaxHeight,
+  folds = false,
   className,
   draftFor,
   draftKey,
@@ -652,16 +657,20 @@ export const PromptInput = ({
   );
   const selectedModel = reached.model;
   const readModelChoice = readChoice(selectedModel, modelChoice);
-  // A model's choices go with it: another starts on its defaults.
-  const changeModel = (uri: AIGatewayModelURI.Type) => {
-    if (uri !== reached.uri) {
+  // A model's choices go with it: another starts on its defaults, unless it
+  // was picked with a choice of its own.
+  const changeModel = (
+    uri: AIGatewayModelURI.Type,
+    picked?: { choice: ModelChoice | undefined },
+  ) => {
+    if (picked) {
+      onModelChoiceChange?.(picked.choice);
+    } else if (uri !== reached.uri) {
       onModelChoiceChange?.(undefined);
     }
     onModelChange(uri);
   };
-  const [dismissedOffers, setDismissedOffers] = useAtom(
-    dismissedModelOffersAtom,
-  );
+  const { dismiss, dismissals } = useDismissals();
   // Read on every render rather than at pick time: a selection made before a
   // policy change, a withdrawn model or a newer release can change underneath
   // the user without anything here being touched.
@@ -670,7 +679,7 @@ export const PromptInput = ({
   const modelStatus = readModelStatus({
     connections: modelsData?.connections,
     disabled,
-    dismissedOffers: new Set(dismissedOffers),
+    dismissedOffers: dismissedOffersIn(dismissals),
     errors: modelsErrors,
     isError: modelsIsError,
     isLoading: modelsIsLoading,
@@ -738,7 +747,7 @@ export const PromptInput = ({
   const dismissOffer =
     modelStatus.kind === "newer"
       ? () => {
-          setDismissedOffers((current) => [...current, modelStatus.offerKey]);
+          dismiss(dismissalKey.modelOffer(modelStatus.offerKey));
         }
       : undefined;
   const noticeRow = modelNotice && (
@@ -1514,10 +1523,10 @@ export const PromptInput = ({
                         void modelsRefetch();
                       }
                     }}
-                    onValueChange={(uri) => {
+                    onValueChange={(uri, picked) => {
                       hasPicked.current = true;
                       setAfterNotePick(undefined);
-                      changeModel(uri);
+                      changeModel(uri, picked);
                       if (afterNotePick && uri !== reached.uri) {
                         afterNotePick.onPick(uri);
                       }
@@ -1700,6 +1709,7 @@ export const PromptInput = ({
               </AnimatePresence>
             )
           }
+          folds={folds && hasNothing}
           maxHeight={maxHeight}
           overlay={overlay}
           ref={setComposerBounds}

@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { addedFailures, ciState } from "./ci-state.ts";
+import { addedFailures, ciState, sharedReads } from "./ci-state.ts";
 
 const TIP = "tip0000000";
 
@@ -273,4 +275,39 @@ it("says so, and exits 0, when CI cannot be read", () => {
       { encoding: "utf8" },
     ),
   ).toContain("land: could not read CI on no-such-branch");
+});
+
+describe("sharedReads", () => {
+  it("reads each answer from GitHub once while it holds, and a finished one for good", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-state-reads-"));
+    let time = 0;
+    const asked: string[] = [];
+    const answers: Record<string, unknown> = {
+      "actions/runs/1/jobs": { jobs: [{ status: "completed" }] },
+      "actions/runs/2/jobs": { jobs: [{ status: "in_progress" }] },
+      "actions/workflows/ci.yml/runs?branch=main": { workflow_runs: [] },
+      "check-runs/7/annotations": [],
+    };
+    const read = () => {
+      const reads = sharedReads(
+        (pathname) => {
+          asked.push(pathname);
+          return Promise.resolve(answers[pathname]);
+        },
+        dir,
+        () => time,
+      );
+      return Promise.all(Object.keys(answers).map(async (key) => reads(key)));
+    };
+    await read();
+    await read();
+    expect(asked).toHaveLength(4);
+    time += 60_000;
+    // A second process, as another landing's wait is, reads the same files.
+    expect(await read()).toEqual(Object.values(answers));
+    expect(asked.slice(4).sort()).toEqual([
+      "actions/runs/2/jobs",
+      "actions/workflows/ci.yml/runs?branch=main",
+    ]);
+  });
 });

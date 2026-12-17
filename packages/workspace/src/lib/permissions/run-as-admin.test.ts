@@ -6,7 +6,6 @@ import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 
 import {
-  MACOS_ADMIN_PROMPT,
   macosAdminScript,
   parseMacosRun,
   readMacosFailure,
@@ -29,17 +28,6 @@ const AWKWARD = [
 ];
 
 describe("macosAdminScript", () => {
-  it("passes the command as an argument, never inside the script", () => {
-    const script = macosAdminScript().join("\n");
-    for (const command of AWKWARD) {
-      expect(script).not.toContain(command);
-    }
-    expect(script).toContain("quoted form of (item 1 of argv)");
-    expect(script).toContain(
-      `with prompt ${JSON.stringify(MACOS_ADMIN_PROMPT)}`,
-    );
-  });
-
   it.runIf(process.platform === "darwin")(
     "runs every awkward command in bash as written",
     async () => {

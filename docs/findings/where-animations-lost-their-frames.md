@@ -1,0 +1,78 @@
+# Where animations lost their frames
+
+**Status:** a record of causes found and fixed, each measured at the time; two leads still open (below). Checked against the code 2026-12-16.
+
+These are things that were found making motion in Studio stutter, what was measured, and what was done about each. They are not rules. Each was the best answer found for one case, a few were reversed later, and a new approach that measures better is worth more than matching what is here. Read the cited commit before relying on a number: its body has the setup, the trace and what was rejected.
+
+The one part already written up as architecture is holding a page at one width or height through a slide ([responsive-layout.md › Animating a width](../architecture/responsive-layout.md#animating-a-width)). Hover and press feedback not easing is a [decision](../decisions/2026-07-27-hover-and-press-feedback-does-not-ease.md), and which text moves is a [principle](../principles/text-animates-when-changed-out-from-under.md).
+
+## How the measuring was done
+
+Most of these were found with per-frame sampling or a CDP trace against a driven instance (`scripts/studio-drive`, `studio-chrome-devtools` skill), often at 4x CPU slowdown, counting frames over 16 or 33 ms, style recalcs, elements styled and paints. A dev build overstates costs; several were rechecked on a production build on a laptop. 2d72ba3d0 and 9a4b26f8c added the drive probes that time tab switches and trace parks, placements and a CPU profile.
+
+## What was found
+
+### Animated properties that cannot run on the compositor
+
+Motion on `left`, `top`, `width`, `height` or `background-position` lays out or repaints every frame; `transform` and `opacity` on an HTML element usually don't.
+
+- The capture's flight into the corner animated position and size: one 100 ms frame per flight. Moving only a transform, every frame was 16 to 18 ms (543247fec).
+- The working shimmer animated `background-position` on text clipped to its background: 145 paints a second across five shimmering places. A copy of the text masked to its glyphs with a bar sliding by `translate` took it to none (b40e530d8, whose body lists the rejected variants).
+- `transform` on an SVG element did not run on the compositor: the planning dot cost 188 style passes over three seconds, 25 as a plain element with the same gradient (d4880ae3d).
+
+### Selectors and properties that restyle far more than they look like
+
+- A `:root:has(...) *` rule made Chromium invalidate the whole document whenever a matching subtree landed, as every streamed reply row did: 3.6 s of style recalc in a replay at 4x against 0.42 s once the rule keyed off an attribute a MutationObserver keeps (af96d38ff). That commit commits to no `:root`, `html` or `body` `:has()` subject; nothing lints for it.
+- A custom property on the split row's scroller, changed per frame to place the gutter, was inherited by every element of both sides and restyled them all each frame (ac6fc8245).
+- A modal Radix menu still restyles the whole document twice on open, about 3 ms per thousand nodes (noted in 620e993e4, not acted on).
+
+### Work kept mounted behind the screen on show
+
+Tabs, tab groups and sides hidden with `visibility` and `opacity` stayed in layout, so a rail slide laid out and styled all of them. `content-visibility: hidden` cut elements styled per sidebar toggle from 41k to 53k down to about 5.8k with a chat up, and main-thread time by about half (0be457858, `group-view.tsx`). The transcript deliberately does not use it on rows, since paint containment clips hover chrome that overflows a row (`message-scroller.tsx`).
+
+Related: a split re-rendered both side cards on every frame of a rail slide because it kept the row's width in state; handing them the same props took that from 34 renders to 2 (c799139b8). A split whose share follows a chat side's width still renders per frame.
+
+### Looping animations out of sight
+
+A spinner or shimmer left running in a closed rail costs nothing: the sidebar's spinners, kept mounted while it is away, sit under a container of width 0 with `overflow: hidden` and opacity 0, and Chromium then neither begins nor draws a frame for them. Opacity 0 alone, unclipped, still begins a frame every vsync without drawing one, and `content-visibility: hidden` stops the animations outright. Measured in headless Chromium with six of the app's spinners over 2 s: 121 frames drawn while visible, 0 begun or drawn in the closed-rail shape, 120 begun and 0 drawn at opacity 0 alone. A spinner is a transform on an HTML element with `will-change`, so a visible one draws frames but never repaints (`ui/spinner.tsx`).
+
+### A heavy mount landing on the motion's frames
+
+When the thing that animates in also mounts expensive content in the same task, the mount takes the frames.
+
+- A split's new side mounted its whole content on the click: an 83 to 117 ms frame stalling the side panel's slide. Deferring the content behind an empty card (`useDeferredValue`) took the longest frame to 33 ms (674a1ce55).
+- Waiting for that content before growing then left the click sitting still for 150 to 290 ms on a Markdown file. Starting the grow on the click and mounting after it landed brought click to movement to 61 to 85 ms (e50277cc1).
+- Setup mounted the next page in the task that started the leaving page's slide. Mounting a frame later, with the leaving slide already on the compositor, removed a 65 to 70 ms freeze (56465ff14).
+- A link opened beside a chat started a page process on the click frame; taking the window's spare guest instead kept that off the slide (7283d0231).
+
+### Animation that was cut because it cost more than it gave
+
+- Menus, popovers, selects, tooltips and hover cards faded and zoomed over 150 ms. A menu's first frame arrived about 14 ms after the press, so the animation was about ten times the cost of opening it. All of those now open and close at once; dialogs and sheets still animate (620e993e4).
+- Stepping an animation to 15 fps (`steps(45)` over 3 s) saved paint on the small shimmer and card glint. On the agent page's arc, which travels across a whole page, it read as dropped frames and saved nothing, because the glow's breathing already had the compositor drawing every frame; that arc runs linear (872c9cb23).
+
+### Animation that ran when nothing was resizing
+
+- Side panel rows grew in on every height change (6c648bd19), which included the first measure from 0, so opening the panel animated every row. They now animate only while the window is resizing and 200 ms after (f465e19fe).
+- A CSS transition starts only from a style the element already had, so the sidebar rows' height glide at the short mark runs on a crossing and not on first render or a new row (47c94e409).
+
+## Tried, then reversed
+
+The split's side opening went through five shapes in ten days, each measured and each fixing what the last one exposed:
+
+1. An empty card at zero width that grew in once its deferred content drew (674a1ce55, 11-30).
+2. Grown from the click, content mounted on landing (e50277cc1, 12-03).
+3. A web page's side slid in whole with its toolbar, since an empty card read as a black slab sweeping across in the dark theme (e9e823d98, 12-09).
+4. No slide: drawn at its landed width on the click frame, empty for one frame (ea8f7f068, 12-10).
+5. Content mounted on the click frame too, since with no slide the empty card only showed a side with nothing in it (46cdbf614, 12-10).
+
+The rails (sidebar, side panel) kept their slides throughout. Side panel rows animating on any height change and then only on resize (above) is the other reversal. The global `--default-transition-duration: 0s` tried and reverted is in the hover decision.
+
+## Open leads
+
+- The connect banner's fold into the address field still resizes the page under it every frame; the bookmarks and sign-in bars use `usePageHeldThroughFold` (8c67f5e77).
+- A split whose share follows a chat side still renders both sides per frame of a rail slide (c799139b8).
+- Most of the above was measured on macOS only; Windows and Linux frame costs are largely unmeasured.
+
+## Testing note
+
+Browser tests zero every transition and animation (`apps/studio/src/tests/setup-browser.ts`), so a test of motion checks the values a transition runs between, or turns motion back on for itself as `split-page-hold.browser.test.tsx` does.

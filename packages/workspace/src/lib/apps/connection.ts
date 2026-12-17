@@ -10,6 +10,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { z } from "zod";
 
 import { getWorkspaceConfig } from "../workspace-config";
+import { commandSignInFor } from "./command-sign-ins";
 import { appChanged } from "./changed";
 import { catalogEntryForApp } from "./catalog";
 import {
@@ -404,7 +405,9 @@ function startingStatus(manifest: AppManifest): AppConnectionStatus {
     return "needs-approval";
   }
   if (manifest.type === "cli") {
-    return "needs-steps";
+    return commandSignInFor(manifest) === undefined
+      ? "needs-steps"
+      : "needs-approval";
   }
   if (manifest.type === "web" || manifest.auth.kind === "oauth") {
     return "needs-sign-in";

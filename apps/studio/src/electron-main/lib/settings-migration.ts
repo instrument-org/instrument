@@ -6,6 +6,7 @@ import {
   MACHINE_PREFERENCES_NAME,
   MACHINE_STATE_NAME,
 } from "@/electron-main/stores/machine/names";
+import { removeEntrySync } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import path from "node:path";
@@ -303,7 +304,7 @@ function moveKeptDraftsToFolders(workspacePath: string, done: string[]) {
     done.push(`moved ${moved.length.toString()} drafts into their folders`);
   }
   for (const itemDir of stagedItems) {
-    fs.rmSync(itemDir, { force: true, recursive: true });
+    removeEntrySync(itemDir);
     removeIfEmpty(path.dirname(itemDir));
   }
   if (text === undefined || stored !== undefined) {
@@ -413,7 +414,7 @@ function keepTarget(to: string, overwrite: boolean): boolean {
   if (!overwrite) {
     return true;
   }
-  fs.rmSync(to, { force: true, recursive: true });
+  removeEntrySync(to);
   return false;
 }
 

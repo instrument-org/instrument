@@ -10,7 +10,7 @@ import { type BashEnvOptions, type BashRunner } from "../create-bash-env";
 import { shellProjects } from "../chat/folder-reach";
 import { chatRules } from "../permissions/chat-rules";
 import { roleLayout } from "../session-layout";
-import { appCommandRefusalHere } from "../apps/command-gate";
+import { appCommandGateHere } from "../apps/command-gate";
 import { ensureVenv } from "../venv";
 import { keepOriginal } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
@@ -415,11 +415,11 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "app-command": {
-      const refusal = await appCommandRefusalHere(message.name).catch(
+      const gate = await appCommandGateHere(message.name).catch(
         () => undefined,
       );
       instance.post({
-        ...(refusal !== undefined && { refusal }),
+        ...(gate !== undefined && { gate }),
         requestId: message.requestId,
         type: "app-command-result",
       });

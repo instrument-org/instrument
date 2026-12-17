@@ -62,6 +62,7 @@ import grok from "@lobehub/icons-static-svg/icons/grok.svg?raw";
 import openai from "@lobehub/icons-static-svg/icons/openai.svg?raw";
 import opencode from "@lobehub/icons-static-svg/icons/opencode.svg?raw";
 import { type ChatId, type Memory } from "@instrument-org/workspace/client";
+import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { ClipboardTextIcon } from "@phosphor-icons/react/ClipboardText";
@@ -69,6 +70,7 @@ import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
+import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSettingsAsk } from "@/client/components/settings/settings-ask";
 import { type ReactNode, useContext, useEffect, useState } from "react";
@@ -76,6 +78,7 @@ import { toast } from "@/client/lib/toast";
 import { toastWithUndo } from "@/client/components/window/undo-offers";
 
 import {
+  cleanUpOffer,
   groupMemories,
   type MemoryGroup,
   memoryLabel,
@@ -178,6 +181,7 @@ export function MemorySection() {
 
   return (
     <Memories
+      cleanUpSince={data?.cleanUpSince ?? 0}
       dir={data?.dir}
       isLoading={data === undefined}
       memories={memories}
@@ -613,11 +617,14 @@ async function putMemoriesBack(
  * one group that can be picked, and forgotten, whole.
  */
 function Memories({
+  cleanUpSince,
   dir,
   isLoading,
   memories,
   onImport,
 }: {
+  /** When memories start counting toward the offer to clean them up. */
+  cleanUpSince: number;
   /** The Memory folder, once the list is known. */
   dir: string | undefined;
   isLoading: boolean;
@@ -723,6 +730,7 @@ function Memories({
       ) : (
         // 28px from the head to the search, and 16px on to the list.
         <div className="-mt-1 flex flex-col gap-4">
+          <CleanUpOffer memories={memories} since={cleanUpSince} />
           <SettingsSearch
             onChange={setQuery}
             placeholder="Search memories"
@@ -772,6 +780,93 @@ function Memories({
         />
       ) : null}
     </SettingsPageBody>
+  );
+}
+
+/** How long after a clean-up starts the memories its chat saves count as its own. */
+const CLEAN_UP_OWN_MS = 60 * 60 * 1000;
+
+/**
+ * What a clean-up asks the conversation: the same words every time, since
+ * the agent reads the memories itself and nothing from the page goes with
+ * them. Forgotten memories go to the Trash, so it acts and reports rather
+ * than asking first.
+ */
+const CLEAN_UP_PROMPT = `Clean up my memories.
+
+Go through every memory you have about me. Merge memories that say the same thing into one. Where two disagree, keep the newer and tell me which you dropped. Forget memories that are out of date or were only about one conversation. Keep my own words. Tell me what you merged, changed and forgot.`;
+
+/**
+ * The offer above the list to start a chat that cleans it up, shown only
+ * when `cleanUpOffer` finds the list has grown enough to need it. Clean up
+ * starts the chat beside Settings, the way an import does; ✕ hides the offer
+ * until enough new memories arrive. Both hold on every computer that shares
+ * the workspace.
+ */
+function CleanUpOffer({
+  memories,
+  since,
+}: {
+  memories: Memory[];
+  /** When memories start counting, kept in the workspace's synced memory store. */
+  since: number;
+}) {
+  const appWindow = useContext(WindowContext);
+  const from = useGroupTab()?.id;
+  const sinceMutation = useMutation(
+    rpcClient.workspace.memory.setCleanUpSince.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t save the change", { cause: error });
+      },
+    }),
+  );
+  const setSince = (next: number) => {
+    sinceMutation.mutate({ since: next });
+  };
+  const offer = cleanUpOffer(
+    memories,
+    sinceMutation.isPending ? sinceMutation.variables.since : since,
+  );
+  if (!appWindow || !offer) {
+    return null;
+  }
+  return (
+    <SettingsCard>
+      <SettingsRow
+        description={
+          offer.batch === null
+            ? "Merge memories that repeat and remove ones that are out of date."
+            : `${offer.batch} memories were added at once, and some may repeat ones you had.`
+        }
+        lead={
+          <SettingsRowIcon>
+            <BroomIcon />
+          </SettingsRowIcon>
+        }
+        title="Clean up memories"
+      >
+        <Button
+          onClick={() => {
+            setSince(Date.now() + CLEAN_UP_OWN_MS);
+            appWindow.ask(CLEAN_UP_PROMPT, { from });
+          }}
+          size="sm"
+          variant="brand"
+        >
+          Clean up
+        </Button>
+        <Button
+          aria-label="Dismiss"
+          onClick={() => {
+            setSince(Date.now());
+          }}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <XIcon />
+        </Button>
+      </SettingsRow>
+    </SettingsCard>
   );
 }
 

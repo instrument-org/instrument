@@ -1,3 +1,4 @@
+import { rpcClient } from "@/client/rpc/client";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { type ReactNode } from "react";
@@ -7,9 +8,11 @@ import { AppFront } from "./app-front";
 import { WindowContext, type WindowContextValue } from "./context";
 import { type GroupTab, GroupTabContext } from "./group-tab";
 import { connectsDueAtom, signInsDueAtom } from "./use-connect-from-directory";
+import { seedWindowTabsAtom } from "./window-tabs";
 
 const served = vi.hoisted(() => ({
   apps: [] as unknown[],
+  commandLines: [] as unknown[],
   calls: [] as [string, unknown][],
   catalog: [] as unknown[],
   extensions: [] as unknown[],
@@ -18,47 +21,39 @@ const served = vi.hoisted(() => ({
 
 // Every call the page makes answers with nothing, but the apps and the
 // directory, which the test serves. Each mutation and call is noted by its path.
-vi.mock("@/client/rpc/client", () => {
-  const answers: Record<string, () => unknown> = {
-    "apps.live.catalog": () => served.catalog,
-    "apps.live.list": () => ({ apps: served.apps, invalid: [], toSetUp: [] }),
-    "browserExtensions.live.list": () => served.extensions,
-    "apps.live.catalogMarks": () => served.catalog,
-  };
-  const at = (path: string[]): unknown =>
-    new Proxy(() => {}, {
-      apply: () => null,
-      get: (_target, key) => {
-        if (typeof key !== "string") {
-          return;
-        }
-        const named = path.join(".");
-        if (key === "experimental_liveOptions" || key === "queryOptions") {
-          return () => ({
-            queryFn: answers[named] ?? (() => null),
-            queryKey: [named],
-          });
-        }
-        if (key === "mutationOptions") {
-          return (options: object = {}) => ({
-            ...options,
-            mutationFn: async (input: unknown) => {
-              served.mutations.push([named, input]);
-              return null;
-            },
-          });
-        }
-        if (key === "call") {
-          return async (input: unknown) => {
-            served.calls.push([named, input]);
-            return null;
-          };
-        }
-        return at([...path, key]);
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      call: (route, input) => {
+        served.calls.push([route, input]);
+        return null;
       },
-    });
-  return { rpcClient: at([]) };
-});
+      mutate: (route, input) => {
+        served.mutations.push([route, input]);
+        return null;
+      },
+      query: (route) => {
+        switch (route) {
+          case "apps.live.catalog":
+          case "apps.live.catalogMarks":
+            return served.catalog;
+          case "apps.live.list":
+            return {
+              apps: served.apps,
+              commandLines: served.commandLines,
+              invalid: [],
+              toSetUp: [],
+            };
+          case "browserExtensions.live.list":
+            return served.extensions;
+          default:
+            return null;
+        }
+      },
+    },
+  ),
+}));
 
 // The box is a whole composer, which wants the window's shell.
 vi.mock("./app-ask", async (original) => ({
@@ -115,6 +110,7 @@ function setUp(apps: unknown[]) {
       examples: [],
       interfaces: [],
       name: "Gmail",
+      offersAnotherAccount: true,
       signInKind: "web",
       slug: "gmail",
       tagline: "",
@@ -148,11 +144,13 @@ function setUp(apps: unknown[]) {
 }
 
 function setApps(
-  queryClient: { setQueryData: (key: string[], data: unknown) => void },
+  queryClient: {
+    setQueryData: (key: readonly unknown[], data: unknown) => void;
+  },
   apps: unknown[],
 ) {
   act(() => {
-    queryClient.setQueryData(["apps.live.list"], {
+    queryClient.setQueryData(rpcClient.apps.live.list.experimental_liveKey(), {
       apps,
       invalid: [],
       toSetUp: [],
@@ -162,6 +160,7 @@ function setApps(
 
 beforeEach(() => {
   served.calls = [];
+  served.commandLines = [];
   served.mutations = [];
 });
 
@@ -183,6 +182,26 @@ describe("a service with several accounts", () => {
     fireEvent.click(opens[1] as HTMLElement);
     expect(openPage).toHaveBeenCalledWith(personal.home);
   });
+
+  it.each([true, false])(
+    "offers to add another account as the directory says: %s",
+    async (offers) => {
+      const { onToApps, wrap } = setUp([gmail, personal]);
+      Object.assign(served.catalog[0] as object, {
+        offersAnotherAccount: offers,
+      });
+      renderWithProviders(
+        wrap(
+          <AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />,
+        ),
+      );
+
+      expect(await screen.findByText("sam.lee@gmail.com")).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: "Add another account" }) !== null,
+      ).toBe(offers);
+    },
+  );
 
   it("keeps Open in the head with one account", async () => {
     const { onToApps, wrap } = setUp([gmail]);
@@ -224,6 +243,76 @@ describe("a service with several accounts", () => {
   });
 });
 
+describe("a service's command line", () => {
+  const commandLine = {
+    ...gmail,
+    account: undefined,
+    command: "gmail",
+    connection: { account: "sam", status: "connected", updatedAt: 3 },
+    givesSignIn: true,
+    slug: "gmail-cli",
+    type: "cli",
+  };
+
+  it("is a row beside the one account, which disconnects it alone", async () => {
+    const { onToApps, wrap } = setUp([gmail]);
+    served.commandLines = [commandLine];
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    expect(
+      await screen.findByText(/^gmail · Signed in as sam on/),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Gmail" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    await waitFor(() => {
+      expect(served.mutations).toEqual([
+        ["apps.disconnect", { slug: "gmail-cli" }],
+      ]);
+    });
+  });
+
+  it("is what the page stands on when opened as the service", async () => {
+    const { onToApps, wrap } = setUp([commandLine]);
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    expect(await screen.findByText("Command line")).toBeTruthy();
+    expect(screen.queryByText("Connect Gmail")).toBeNull();
+  });
+
+  it("is what the page stands on alone, and the service is offered again once it goes", async () => {
+    const { onToApps, wrap } = setUp([commandLine]);
+    const { queryClient } = renderWithProviders(
+      wrap(
+        <AppFront onToApps={onToApps} reportsScreen={false} slug="gmail-cli" />,
+      ),
+    );
+    expect(await screen.findByText("Command line")).toBeTruthy();
+    expect(screen.queryByText("Connect Gmail")).toBeNull();
+
+    act(() => {
+      const list: readonly unknown[] =
+        rpcClient.apps.live.list.experimental_liveKey();
+      queryClient.setQueryData(list, {
+        apps: [],
+        commandLines: [
+          {
+            ...commandLine,
+            connection: undefined,
+            status: "untested",
+          },
+        ],
+        invalid: [],
+        toSetUp: [],
+      });
+    });
+    expect(await screen.findByText("Connect Gmail")).toBeTruthy();
+    expect(screen.queryByText("Command line")).toBeNull();
+  });
+});
+
 describe("adding an account", () => {
   it("draws the new account as a placeholder and starts its sign-in beside the page", async () => {
     const { onToApps, openPage, showTab, wrap } = setUp([gmail, added]);
@@ -262,6 +351,51 @@ describe("adding an account", () => {
       ]);
     });
     expect(onToApps).not.toHaveBeenCalled();
+  });
+
+  it("offers Done on the row while its sign-in waits, and after its sign-in page is closed", async () => {
+    const { onToApps, wrap } = setUp([gmail, added]);
+    const { store } = renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+    const seedTabs = (signIn: { slug: string } | undefined) => {
+      act(() => {
+        store.set(seedWindowTabsAtom, {
+          activeByGroup: { g: "tab-sign-in" },
+          groups: {},
+          tabs: [
+            {
+              group: "g",
+              id: "tab-sign-in",
+              kind: "page",
+              openedAt: 1,
+              ...(signIn && { signIn }),
+            },
+          ],
+        });
+      });
+    };
+    const row = async () =>
+      (await screen.findByText("New account")).parentElement?.parentElement
+        ?.textContent;
+
+    seedTabs({ slug: "gmail-3" });
+    expect(await row()).toBe(
+      "New accountSign in on the Gmail page that openedCancelDone",
+    );
+
+    // The sign-in page closed: its tab's mark goes with it.
+    seedTabs(undefined);
+    expect(await row()).toBe(
+      "New accountSigned in? Press Done.CancelSign inDone",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => {
+      expect(served.mutations).toContainEqual([
+        "apps.markWebSignedIn",
+        { slug: "gmail-3" },
+      ]);
+    });
   });
 });
 
@@ -570,7 +704,13 @@ describe("a service added as a Chrome extension", () => {
     ],
     [
       "used without its desktop app",
-      [{ ...extension, connection: "refused", withoutDesktopApp: true }],
+      [
+        {
+          ...extension,
+          connection: "refused" as const,
+          withoutDesktopApp: true,
+        },
+      ],
     ],
     [
       "added with no desktop app",
@@ -700,7 +840,7 @@ describe("a service added as a Chrome extension", () => {
   });
 
   it("offers Connect again once the card of steps has closed", async () => {
-    const refused = { ...extension, connection: "refused" };
+    const refused = { ...extension, connection: "refused" as const };
     const { onToApps, wrap } = setUpPasswords([refused]);
     const { queryClient } = renderWithProviders(
       wrap(
@@ -710,13 +850,16 @@ describe("a service added as a Chrome extension", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
     act(() => {
       queryClient.setQueryData(
-        ["browserExtensions.live.list"],
+        rpcClient.browserExtensions.live.list.experimental_liveKey(),
         [{ ...refused, stepsCardUp: true }],
       );
     });
     expect(await screen.findByText("Finish in 1Password")).toBeTruthy();
     act(() => {
-      queryClient.setQueryData(["browserExtensions.live.list"], [refused]);
+      queryClient.setQueryData(
+        rpcClient.browserExtensions.live.list.experimental_liveKey(),
+        [refused],
+      );
     });
     expect(await screen.findByRole("button", { name: "Connect" })).toBeTruthy();
     expect(screen.queryByText("Finish in 1Password")).toBeNull();
@@ -724,7 +867,7 @@ describe("a service added as a Chrome extension", () => {
 
   it("closes the card of steps on Cancel", async () => {
     const { onToApps, wrap } = setUpPasswords([
-      { ...extension, connection: "refused", stepsCardUp: true },
+      { ...extension, connection: "refused" as const, stepsCardUp: true },
     ]);
     renderWithProviders(
       wrap(

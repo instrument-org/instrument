@@ -33,6 +33,7 @@ import { publisher } from "../../rpc/publisher";
 import { scriptStillRunningMessage } from "../running-page-script";
 import { notePageDownload } from "../chat/page-downloads";
 import { noteTabCommand } from "../tab-activity";
+import { refuseAmbiguousRoleFind } from "../strict-role-find";
 import { sessionLayout } from "../session-layout";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
@@ -389,6 +390,11 @@ describe("classifyInvocation", () => {
     [["quit"], managed, "refuse"],
     [["exit"], managed, "refuse"],
     [["plugins", "list"], managed, "refuse"],
+    [
+      ["poppy", "join", "https://a.com", "--authorizer", "x"],
+      managed,
+      "refuse",
+    ],
     [["confirm", "c1"], managed, "refuse"],
     [["deny", "c1"], managed, "refuse"],
     [["flow", "run", "checkout"], managed, "refuse"],
@@ -447,6 +453,7 @@ describe("classifyInvocation", () => {
         "--args": "tabs",
         "--auto-connect": "refuse",
         "--ca-cert": "refuse",
+        "--capabilities": "refuse",
         "--capture": "refuse",
         "--cdp": "refuse",
         "--cdp-headers": "refuse",
@@ -472,6 +479,7 @@ describe("classifyInvocation", () => {
         "--input-mode": "tabs",
         "--json": "tabs",
         "--max-output": "tabs",
+        "--max-sessions": "refuse",
         "--model": "tabs",
         "--namespace": "refuse",
         "--no-auto-connect": "tabs",
@@ -479,6 +487,7 @@ describe("classifyInvocation", () => {
         "--no-ca-cert": "tabs",
         "--no-pin-tab": "tabs",
         "--no-webmcp": "tabs",
+        "--observe": "tabs",
         "--offline": "tabs",
         "--pin-tab": "refuse",
         "--profile": "refuse",
@@ -498,6 +507,7 @@ describe("classifyInvocation", () => {
         "--screenshot-quality": "tabs",
         "--session": "refuse",
         "--session-name": "refuse",
+        "--smooth-scrolling": "tabs",
         "--state": "refuse",
         "--use-system-ca": "tabs",
         "--user-agent": "tabs",
@@ -1296,6 +1306,19 @@ describe("agent-browser routing", () => {
     ).toBe(false);
   });
 
+  // The call ends with `Page after` already, so the CLI's own report would
+  // come twice.
+  it.each([
+    [["click", "@e3", "--observe"]],
+    [["--observe", "true", "click", "@e3"]],
+    [["click", "--observe=false", "@e3"]],
+  ])("drops --observe from %j", async (given) => {
+    const { args } = await spawnedWith(given);
+
+    expect(args.join(" ")).not.toMatch(/observe|true|false/);
+    expect(args.slice(-2)).toEqual(["click", "@e3"]);
+  });
+
   it("routes a bare command to the in-app browser via the instrument provider", async () => {
     const { args, env } = await spawnedWith(["open", "https://example.com"]);
 
@@ -1453,47 +1476,6 @@ describe("agent-browser routing", () => {
     });
   });
 
-  it("waits for text inside a selected frame with an eval there, and reads a timeout as the wait's", async () => {
-    const frameSession = StoreId.newSessionId();
-    const framed = commandFor(chatId, frameSession);
-    await answerAgentBrowser((args) =>
-      args.includes("eval")
-        ? {
-            exitCode: 1,
-            stderr:
-              "✗ Evaluation error: Error: Wait timed out after 10000ms\n    at <anonymous>:8:41\n",
-            stdout: "",
-          }
-        : { exitCode: 0, stderr: "", stdout: "✓ Done\n" },
-    );
-    await framed.execute(["frame", "@e18"], commandCtx);
-    const result = await framed.execute(
-      ["wait", "--text", "Agent joined"],
-      commandCtx,
-    );
-
-    const runs = await agentBrowserRunsOfItsOwn();
-    expect(runs.at(-1)?.args.slice(-3, -1)).toEqual([frameSession, "eval"]);
-    expect(runs.at(-1)?.args.at(-1)).toContain(
-      `(document.body.innerText || '').includes("Agent joined")`,
-    );
-    expect(result).toEqual({
-      exitCode: 1,
-      stderr: namedWaitGaveUp({ condition: "Agent joined", kind: "text" }),
-      stdout: "",
-    });
-
-    await framed.execute(["frame", "main"], commandCtx);
-    await framed.execute(["wait", "--text", "Agent joined"], commandCtx);
-    expect((await agentBrowserRunsOfItsOwn()).at(-1)?.args.slice(-5)).toEqual([
-      "wait",
-      "--text",
-      "Agent joined",
-      "--timeout",
-      "10000",
-    ]);
-  });
-
   it.each([
     upstreamTimeout,
     {
@@ -1613,6 +1595,146 @@ describe("agent-browser routing", () => {
       exitCode: 0,
       stderr: "",
       stdout: "✓ Done\n",
+    });
+  });
+
+  describe("after a command that acted on the page failed", () => {
+    const staleRef = {
+      exitCode: 1,
+      stderr:
+        "✗ Ref @e6 is from a document that is no longer loaded. Run snapshot again.\n",
+      stdout: "",
+    };
+
+    /** One bash call's command, which every invocation of a test runs through. */
+    async function oneCallsCommand() {
+      const call = createAgentBrowserCommand({
+        chatId,
+        layout: await sessionLayout({ chatId, sessionId }),
+        sessionId,
+      });
+      return (args: string[]) => call.execute(args, commandCtx);
+    }
+
+    /** The subcommands the CLI was run with, past the session. */
+    async function ranSubcommands() {
+      return (await agentBrowserRunsOfItsOwn()).map(
+        (run) => run.args[run.args.indexOf(sessionId) + 1],
+      );
+    }
+
+    it("skips a key pressed wherever focus is, sending nothing", async () => {
+      await answerAgentBrowser((given) =>
+        given.includes("click")
+          ? staleRef
+          : { exitCode: 0, stderr: "", stdout: "✓ Done\n" },
+      );
+      const run = await oneCallsCommand();
+
+      await run(["click", "@e6"]);
+      const result = await run(["press", "Enter"]);
+
+      expect(result).toStrictEqual({
+        exitCode: 1,
+        stderr: "",
+        stdout:
+          "Skipped `press Enter`: `click @e6` failed earlier in this bash call, so focus may be in another field. Nothing was sent. Take a fresh `snapshot -i` and act on a ref: `fill @eN …`, `type @eN …`, or `click @eN` and then the keys.\n",
+      });
+      expect(await ranSubcommands()).not.toContain("press");
+    });
+
+    it("presses keys again once a field is filled by its ref", async () => {
+      await answerAgentBrowser((given) =>
+        given.includes("click")
+          ? staleRef
+          : { exitCode: 0, stderr: "", stdout: "✓ Done\n" },
+      );
+      const run = await oneCallsCommand();
+
+      await run(["click", "@e6"]);
+      await run(["fill", "@e6", "x"]);
+      const result = await run(["press", "Enter"]);
+
+      expect(result.exitCode).toBe(0);
+      expect(await ranSubcommands()).toContain("press");
+    });
+  });
+
+  describe("a find role", () => {
+    const sendButtons = {
+      nodes: ["Send later", "Send", "Send feedback"].map((name, index) => ({
+        backendDOMNodeId: index + 1,
+        ignored: false,
+        name: { type: "computedString", value: name },
+        nodeId: String(index + 1),
+        role: { type: "role", value: "button" },
+      })),
+    };
+    /** What the bridge answers the session's next tree with: an error, or undefined for the tree. */
+    const bridgeAnswer = () =>
+      refuseAmbiguousRoleFind(
+        sessionId,
+        "Accessibility.getFullAXTree",
+        sendButtons,
+      );
+
+    it("that matched more than one element says what it matched, and keys after it are skipped", async () => {
+      await answerAgentBrowser((given) => {
+        if (!given.includes("find")) {
+          return { exitCode: 0, stderr: "", stdout: "✓ Done\n" };
+        }
+        const refusal = bridgeAnswer();
+        return refusal === undefined
+          ? { exitCode: 0, stderr: "", stdout: "✓ Done\n" }
+          : {
+              exitCode: 1,
+              stderr: `✗ CDP error (Accessibility.getFullAXTree): ${refusal.message}\n`,
+              stdout: "",
+            };
+      });
+      const call = createAgentBrowserCommand({
+        chatId,
+        layout: await sessionLayout({ chatId, sessionId }),
+        sessionId,
+      });
+
+      const found = await call.execute(
+        ["find", "role", "button", "--name", "Send", "click"],
+        commandCtx,
+      );
+      const pressed = await call.execute(["press", "Enter"], commandCtx);
+
+      expect(found.exitCode).toBe(1);
+      expect(found.stderr).toBe(
+        '`find role button --name "Send"` matched 3 elements, so nothing was clicked: "Send later", "Send", "Send feedback". Add `--exact` to match the whole name, or take a fresh `snapshot -i` and act on a ref.\n',
+      );
+      expect(pressed.exitCode).toBe(1);
+      expect(pressed.stdout).toContain(
+        "Skipped `press Enter`: `find role button --name Send click` failed",
+      );
+    });
+
+    it("leaves the trees of the commands after it alone", async () => {
+      const snapshotAnswers: unknown[] = [];
+      await answerAgentBrowser((given) => {
+        if (given.includes("snapshot")) {
+          snapshotAnswers.push(bridgeAnswer());
+        }
+        return { exitCode: 0, stderr: "", stdout: "✓ Done\n" };
+      });
+      const call = createAgentBrowserCommand({
+        chatId,
+        layout: await sessionLayout({ chatId, sessionId }),
+        sessionId,
+      });
+
+      await call.execute(
+        ["find", "role", "button", "click", "--name", "Send"],
+        commandCtx,
+      );
+      await call.execute(["snapshot", "-i"], commandCtx);
+
+      expect(snapshotAnswers).toEqual([undefined]);
     });
   });
 

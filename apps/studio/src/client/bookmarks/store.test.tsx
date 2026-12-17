@@ -105,6 +105,39 @@ describe("bookmarks main has not read yet", () => {
     expect(newest).toBeLessThan(other ?? Number.NaN);
   });
 
+  it("report a bookmark added as the person's once main has it, and none for a batch that is not theirs", async () => {
+    const view = await unreadWindow();
+    const recordAction = vi.fn<(action: unknown) => void>();
+    Object.assign(window.api, { recordAction });
+    const store = view.createStore();
+    const stop = store.sub(view.bookmarksLoadedAtom, () => undefined);
+    view.read({ bookmarks: [], folders: [] });
+    stop();
+
+    await store.set(
+      view.applyBookmarkOpsAtom,
+      [{ bookmark: { ...KEPT, id: "moved-star" }, type: "add" }],
+      { logged: false },
+    );
+    expect(recordAction).not.toHaveBeenCalled();
+
+    await store.set(view.applyBookmarkOpsAtom, [
+      { bookmark: KEPT, type: "add" },
+    ]);
+    await vi.waitFor(() => {
+      expect(recordAction.mock.calls).toEqual([
+        [
+          {
+            did: "added",
+            kind: "change",
+            name: "Trip plans",
+            thing: "bookmark",
+          },
+        ],
+      ]);
+    });
+  });
+
   it("leave a menu's Add to Bookmarks keeping nothing until they are read", async () => {
     const view = await unreadWindow();
     const { result } = view.testing.renderHook(() => view.useAddBookmark());

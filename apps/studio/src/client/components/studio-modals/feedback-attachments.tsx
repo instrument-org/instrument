@@ -113,9 +113,10 @@ export function NoteWithAttachments({
     // spelled out because a column's item can shrink no further than its
     // laid-out height, which here is all of the words.
     <div
-      className="flex flex-col gap-2"
+      // A short window's floor is the field's two lines.
+      className="flex flex-col gap-2 short:[--note-floor:3rem]"
       style={{
-        minHeight: `calc(${NOTE_FLOOR} + ${ROW_HEIGHT}${images.length > 0 ? ` + ${IMAGES_HEIGHT}` : ""})`,
+        minHeight: `calc(var(--note-floor, ${NOTE_FLOOR}) + ${ROW_HEIGHT}${images.length > 0 ? ` + ${IMAGES_HEIGHT}` : ""})`,
       }}
     >
       <div
@@ -153,7 +154,7 @@ export function NoteWithAttachments({
                   )}
                   <button
                     aria-label={`Remove ${image.name}`}
-                    className="absolute -top-1.5 -right-1.5 grid size-4.5 place-items-center rounded-full bg-foreground text-background hover:bg-foreground/80"
+                    className="absolute -top-1.5 -right-1.5 grid size-4.5 place-items-center rounded-full bg-foreground text-background shadow-(--shadow-badge) ring-1 ring-background hover:bg-foreground/80"
                     onClick={() => {
                       onRemove(image.id);
                     }}

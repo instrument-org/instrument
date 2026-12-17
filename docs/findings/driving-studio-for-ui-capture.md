@@ -45,6 +45,8 @@ An occluded window, or one mid-reload, produces a screenshot that is a well-form
 
 A commit or file change anywhere in the checkout triggers an HMR sweep that returns the app to its start route. In a scripted run that reads as "the click stopped working", and the natural response is to debug the click.
 
+A hot reload of a module the sidebar's rows share (`row-half.tsx`) also empties the New Tab page that is up: its composer is gone and nothing is logged, until another tab is shown and this one shown again. It is the reload dropping the page's place in the tab, not a state the built app reaches.
+
 ### Some states are unreachable in dev by construction
 
 - The running-agent quit confirmation short-circuits on `is.dev` (`lib/create-workspace-actor.ts`), and is a native `dialog.showMessageBox` besides, so it is outside the web contents CDP can see at all.

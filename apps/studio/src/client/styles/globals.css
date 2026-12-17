@@ -67,16 +67,25 @@ img:not([draggable="true"]) {
   text-indent: calc(-1 * var(--prompt-hang));
 }
 
-.prompt-editor [data-quote] + [data-quote] {
-  margin-top: 0.5rem;
+/* A token a selection covers wears the selected words' tint over it. */
+.prompt-editor [data-in-selection] {
+  border-radius: 0.25rem;
+  background-color: color-mix(in srgb, var(--brand-500) 22%, transparent);
+}
+.dark .prompt-editor [data-in-selection] {
+  background-color: color-mix(in srgb, var(--brand-400) 35%, transparent);
+}
+.prompt-editor [data-quote][data-in-selection] {
+  border-radius: 0.75rem;
 }
 
-/* Set back by the box's 6px, so the last card ends 12px over the words. */
+/* Set back by the box's 6px, so a card sits 12px from the words around it. */
 .prompt-editor [data-quote] {
   margin-inline: -0.375rem;
 }
 
-.prompt-editor [data-quote] + p {
+.prompt-editor [data-quote] + p,
+.prompt-editor p + [data-quote] {
   margin-top: 0.75rem;
 }
 
@@ -198,6 +207,9 @@ img:not([draggable="true"]) {
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
+
+/* The window is short, by its height in layout px (`ZoomRoot`). */
+@custom-variant short (&:where([data-short-window] *));
 
 /* A ring shows for keyboard navigation and in a text field, never for focus
    code moves after a click (`focus-ring.ts`). Redefined here so every
@@ -491,6 +503,9 @@ body {
   --shadow-xl-soft: var(--elevation-xl-soft);
   --shadow-2xl-soft: var(--elevation-2xl-soft);
   --shadow-3xl-soft: var(--elevation-3xl-soft);
+  /* Under a small badge on the corner of something raised, beside a 1px ring
+   * of the ground around it. A badge on something flat has no shadow. */
+  --shadow-badge: 0 1px 3px 1px rgb(10 13 18 / 0.16);
   /* Same ramp for what floats over arbitrary content: menus, popovers,
    * tooltips. Its hairline is opaque, so nothing passing under it shows
    * through the ring. That ring is the surface's whole edge: a border or
@@ -1648,11 +1663,16 @@ body {
  * item that cannot be hovered or clicked. `-webkit-app-region` inherits, so
  * naming every box inside the portal target as well is for one that is given
  * `drag` itself. The toasters stand outside the portal target, over the
- * sidebar's ground, which drags. */
+ * sidebar's ground, which drags, and so does a hover card shown from the
+ * sidebar or the title bar, which portals to the body. On Linux and Windows a
+ * drag area takes the pointer from the page, so a hover card over one closes
+ * as the pointer rests on it. */
 [data-slot="portal-container"],
 [data-slot="portal-container"] *,
-[data-sonner-toaster],
-[data-sonner-toaster] * {
+[data-toaster],
+[data-toaster] *,
+[data-slot="hover-card-content"],
+[data-slot="hover-card-content"] * {
   -webkit-app-region: no-drag;
 }
 
@@ -2856,23 +2876,11 @@ code[data-stream-frame=""] {
     animation: border-sweep 3s steps(45) infinite;
   }
 
-  /* The shimmer for a one-color icon (`IconGlint`): the icon takes the base
-   * green of a shimmering name, and a second drawing of it in the glint's color
-   * lies over it. Only that drawing's `opacity` animates, so the GPU fades it and
-   * the icon is never repainted for it. */
-  .brand-shiny-icon {
-    --shimmer-base: #17604a;
-    --shimmer-glint: #55e8bb;
-    color: var(--shimmer-base);
-  }
-
-  .dark .brand-shiny-icon {
-    --shimmer-base: #2e9e79;
-  }
-
-  /* The amber sibling, for the icon of a page waiting on the person: off the
-   * warning ramp the page's waiting glow is drawn in, a dark base under a
-   * bright glint as the green has. */
+  /* The glint for the one-color icon of a page waiting on the person
+   * (`IconGlint`), off the warning ramp the page's waiting glow is drawn in:
+   * the icon takes a dark base, and a second drawing of it in a bright glint
+   * lies over it. Only that drawing's `opacity` animates, so the GPU fades it
+   * and the icon is never repainted for it. */
   .waiting-shiny-icon {
     --shimmer-base: var(--warning-700);
     --shimmer-glint: var(--warning-300);
@@ -2954,18 +2962,138 @@ code[data-stream-frame=""] {
   }
 }
 
-/* Sonner's dark theme paints its close button on any toast, styled or not.
-   Ours is a bare glyph in both themes. [data-sonner-toaster] lifts this past
-   Sonner's own rule, which is injected at runtime after this stylesheet. */
-.toaster[data-sonner-toaster][data-sonner-theme="dark"]
-  [data-sonner-toast]
-  [data-close-button] {
-  background: transparent;
-  color: var(--muted-foreground);
+/* A toast is the theme's inverse: smoked dark glass in light mode, frosted
+   light in dark mode, so it stands apart from a page or chat under it of
+   either shade. Its green and red are the other theme's, the ones drawn on a
+   surface like it. */
+.toast-hud {
+  --toast-bg: rgb(28 28 32 / 0.76);
+  --toast-fg: rgb(255 255 255 / 0.94);
+  --toast-muted: rgb(255 255 255 / 0.6);
+  --toast-fill: rgb(255 255 255 / 0.12);
+  --toast-fill-hover: rgb(255 255 255 / 0.2);
+  --toast-edge: rgb(255 255 255 / 0.1);
+  --toast-shine: rgb(255 255 255 / 0.08);
+  --toast-shadow: rgb(0 0 0 / 0.18);
+  --toast-success: var(--success-300);
+  /* Dark mode's `--destructive`. */
+  --toast-error: #ef6b82;
+  --toast-warning: var(--warning-300);
 
-  &:hover {
-    background: var(--accent);
-    color: var(--foreground);
+  /* The app's own tokens, set to the toast's palette, so a component inside
+     a toast (a button, keys, a link) reads as it would on a page of the
+     toast's shade. */
+  --foreground: var(--toast-fg);
+  --muted-foreground: var(--toast-muted);
+  --muted: var(--toast-fill);
+  --accent: var(--toast-fill-hover);
+  --accent-foreground: var(--toast-fg);
+  --border: var(--toast-edge);
+  --input: var(--toast-edge);
+  --ring: var(--toast-muted);
+
+  border-radius: 12px;
+  background: var(--toast-bg);
+  color: var(--toast-fg);
+  box-shadow:
+    inset 0 0 0 1px var(--toast-edge),
+    inset 0 1px 0 var(--toast-shine),
+    0 1px 2px var(--toast-shadow),
+    0 4px 14px var(--toast-shadow);
+  backdrop-filter: blur(30px) saturate(1.6);
+}
+
+.dark .toast-hud {
+  --toast-bg: rgb(250 249 247 / 0.84);
+  --toast-fg: #1c1a19;
+  --toast-muted: rgb(28 26 25 / 0.6);
+  --toast-fill: rgb(0 0 0 / 0.07);
+  --toast-fill-hover: rgb(0 0 0 / 0.12);
+  --toast-edge: rgb(0 0 0 / 0.08);
+  --toast-shine: rgb(255 255 255 / 0.9);
+  --toast-shadow: rgb(0 0 0 / 0.3);
+  --toast-success: var(--success-700);
+  --toast-error: var(--error-500);
+  /* Amber that still reads yellow on the light glass. */
+  --toast-warning: #d19a00;
+}
+
+/* Where a toast stands and how it moves (`components/ui/toaster.tsx`). The
+   toaster stands its toasts from its top right corner, the newest on top and
+   each older one `--offset` below, scaled to `--scale`. A toast springs in
+   from above; the ones under it ease down to make room, and one that goes
+   shrinks a little as it fades where it stands. A swipe moves a toast right
+   by `--swipe-x`, in layout px, and one swiped away carries on off the edge
+   as it fades. Toasts set in the system face rather than the app's. */
+[data-toaster] {
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    "Noto Sans",
+    sans-serif;
+}
+
+[data-toaster] > [data-toast] {
+  --y: translateY(var(--offset, 0px)) scale(var(--scale, 1));
+  position: absolute;
+  top: 0;
+  right: 0;
+  overflow-wrap: anywhere;
+  transform: var(--y) translateX(var(--swipe-x, 0px));
+  transform-origin: right top;
+  transition:
+    transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms;
+  animation: toast-in 460ms
+    linear(
+      0,
+      0.18 9%,
+      0.56 22%,
+      0.86 34%,
+      1.03 46%,
+      1.07 54%,
+      1.04 66%,
+      1 80%,
+      1
+    );
+
+  &[data-swiping] {
+    transition: none;
+  }
+
+  &[data-removed="true"][data-swipe-out="false"] {
+    --y: translateY(var(--offset, 0px)) scale(calc(var(--scale, 1) * 0.94));
+    opacity: 0;
+    transition:
+      transform 220ms cubic-bezier(0.4, 0, 1, 1),
+      opacity 220ms cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  &[data-swipe-out="true"] {
+    animation: toast-swipe-out 200ms ease-out forwards;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(-14px) scale(0.94);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+@keyframes toast-swipe-out {
+  to {
+    transform: var(--y) translateX(calc(var(--swipe-x, 0px) + 100%));
+    opacity: 0;
   }
 }
 
@@ -3015,20 +3143,17 @@ code[data-stream-frame=""] {
 /* Setup's pages (`SetupPageSwitch`), one after the other: the body of the
  * page before fades out and slides a short way left, and only once it is
  * gone does the next one fade in from a short way right, the other way round
- * for Back. The page coming waits out the leaving one's 120ms at opacity 0,
- * so the two never show at once. Only transform and opacity move, so the
- * compositor runs it whatever the main thread is doing, and the body has its
- * own layer only while it moves. With reduced motion the pages only fade,
- * in the same order. The body is a `scroll-fade-y` scroller, whose fade
- * runs on its scroll timeline once it overflows; the slide names the
- * document's timeline, else a page taller than the window would slide only
- * as far as it is scrolled, which is not at all, and the leaving page would
- * stay on screen under the one coming. */
+ * for Back. The leaving body eases out, so it moves from its first frame.
+ * The page coming waits out what is left of the leaving one's 120ms at
+ * opacity 0 (`--page-in-delay`, set as it mounts), so the two never show at
+ * once. Only transform and opacity move, so the compositor runs it whatever
+ * the main thread is doing, and the body has its own layer only while it
+ * moves. With reduced motion the pages only fade, in the same order. The slide goes on a box around the body's
+ * `scroll-fade-y` scroller, never the scroller itself, whose fade is an
+ * animation of its own that the slide's would replace. */
 [data-page-motion] {
   will-change: transform, opacity;
-  animation-timeline: auto;
-  animation-range: normal;
-  animation-delay: 120ms;
+  animation-delay: var(--page-in-delay, 120ms);
   animation-duration: 160ms;
   animation-fill-mode: both;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
@@ -3037,7 +3162,30 @@ code[data-stream-frame=""] {
 [data-page-motion^="out"] {
   animation-delay: 0ms;
   animation-duration: 120ms;
-  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* A page's footer stays put and changes over while the bodies are out of
+ * sight: the leaving page's hides as its body's slide ends, and the arriving
+ * page's shows as its body's starts. */
+[data-footer-motion^="in"] > * {
+  animation: setup-footer-in 0s linear var(--page-in-delay, 120ms) backwards;
+}
+
+[data-footer-motion^="out"] > * {
+  animation: setup-footer-out 0s linear 120ms forwards;
+}
+
+@keyframes setup-footer-in {
+  from {
+    visibility: hidden;
+  }
+}
+
+@keyframes setup-footer-out {
+  to {
+    visibility: hidden;
+  }
 }
 
 [data-page-motion="in-forward"] {

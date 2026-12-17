@@ -11,8 +11,8 @@ const { mocks } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     skillOffers: {
       at: {
         queryOptions: ({ input }: { input: unknown }) => ({
@@ -32,7 +32,7 @@ vi.mock("@/client/rpc/client", () => ({
         },
       },
     },
-  },
+  }),
 }));
 
 vi.mock("./context", async (importOriginal) => {

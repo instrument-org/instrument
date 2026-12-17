@@ -10,6 +10,7 @@ import { grantFolder } from "../lib/chat/grants";
 import { folderReach } from "../lib/chat/folder-reach";
 import { createLocalBashEnv } from "../lib/create-bash-env";
 import { FFMPEG_PATH } from "../lib/ffmpeg";
+import { measureImage } from "../lib/render-image";
 import { updatePermissionSettings } from "../lib/permissions/rules";
 import { sessionToolFs } from "../lib/tool-fs";
 import { chatDir } from "../lib/record-folders";
@@ -84,6 +85,18 @@ beforeAll(async () => {
   await fs.mkdir(path.join(docs, "locked"), { recursive: true });
   await fs.writeFile(path.join(docs, "locked", "secret.txt"), "secret\n");
   await fs.writeFile(path.join(docs, "open.txt"), "open\n");
+  // Past what read_file reads whole.
+  const large = "SECRET\n".repeat(300_000);
+  await fs.writeFile(path.join(machine, "keys", "large.log"), large);
+  await fs.writeFile(path.join(docs, "locked", "large.log"), large);
+  await fs.writeFile(
+    path.join(docs, "large-open.log"),
+    "open\n".repeat(300_000),
+  );
+  await fs.symlink(
+    path.join(machine, "keys", "large.log"),
+    path.join(work, "large-keys-link"),
+  );
 
   // Links a program the agent runs could leave: in the work folder, to the
   // keys and to a file beside it, and in a granted folder, to a closed one.
@@ -217,6 +230,33 @@ describe.skipIf(process.platform === "win32")("a path the rules refuse", () => {
     ).toBe("SECRET\n");
   });
 
+  // read_file opens a file past what it reads whole and reads it itself, so
+  // the rules have to have refused it before then.
+  it.each([
+    ["the keys", () => path.join(machine, "keys", "large.log")],
+    [
+      "a folder closed in Settings",
+      () => path.join(docs, "locked", "large.log"),
+    ],
+    ["a symlink in the work folder to the keys", () => "large-keys-link"],
+  ])(
+    "refuses %s to read_file when the file is too large to read whole",
+    async (_label, target) => {
+      const typed = target();
+      const shown = await shell(`cat '${typed}'`);
+      const read = await readFile(typed);
+
+      expect(shown.exitCode).not.toBe(0);
+      const message = read.isErr() ? read.error.message : "";
+      const note = noteIn(shown.stderr);
+      if (note) {
+        expect(message).toBe(note);
+      } else {
+        expect(message).toContain("Permission denied");
+      }
+    },
+  );
+
   it("leaves the keys alone when edit_file is pointed at a link to them", async () => {
     const edited = await runTool(EditFile, {
       chatId,
@@ -349,6 +389,19 @@ describe("a path the rules allow", () => {
       );
     }
   });
+
+  // Opened by read_file itself, where it really is, once the rules allow it.
+  it("reads a file in a granted folder too large to read whole", async () => {
+    const read = (
+      await readFile(path.join(docs, "large-open.log"))
+    )._unsafeUnwrap();
+
+    expect(read).toMatchObject({
+      content: expect.stringMatching(/^open\nopen\n/),
+      state: "exists",
+      totalLines: 300_001,
+    });
+  });
 });
 
 describe("a name macOS spells another way than the model typed it", () => {
@@ -412,13 +465,18 @@ describe.skipIf(process.platform === "win32")("a browser screenshot", () => {
     });
   }
 
-  it("is shown from the work folder", async () => {
+  it("is shown from the work folder, encoded as JPEG", async () => {
     await drawPng(path.join(work, "shot.png"));
 
-    expect(await screenshotAt(path.join(work, "shot.png"))).toMatchObject({
+    const screenshot = await screenshotAt(path.join(work, "shot.png"));
+    expect(screenshot).toMatchObject({
       height: 30,
+      mimeType: "image/jpeg",
       width: 40,
     });
+    expect(
+      measureImage(Buffer.from(screenshot?.base64Data ?? "", "base64")),
+    ).toMatchObject({ height: 30, mediaType: "image/jpeg", width: 40 });
   });
 
   it("is left out when its name is a link to a closed folder", async () => {

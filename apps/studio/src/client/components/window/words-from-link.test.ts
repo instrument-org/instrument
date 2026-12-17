@@ -6,7 +6,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { writeInWordsFromLink } from "./words-from-link";
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 
 function fakeEditor() {
   return {

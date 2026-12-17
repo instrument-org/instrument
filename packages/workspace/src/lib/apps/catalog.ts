@@ -5,7 +5,7 @@ import {
   searchDirectory,
 } from "@instrument-org/shared/app-directory";
 import { createHash } from "node:crypto";
-import { cluster, isEqual } from "radashi";
+import { cluster, isEqual, omit } from "radashi";
 import { z } from "zod";
 
 import { publisher } from "../../rpc/publisher";
@@ -424,6 +424,21 @@ const AppCatalogEntryFieldsSchema = z.object({
    */
   homePathOnly: z.boolean().optional(),
   /**
+   * What differs off the Mac (`catalogEntryOn`): for a Mac-only entry, the
+   * web app that reaches the same service there (iCloud's page for Apple's
+   * own apps), standing in for the Mac app; and the tagline and description
+   * said there, where the listed ones speak of the Mac. Kept apart from the
+   * listed fields so a build that does not know it reads the entry as the
+   * Mac's.
+   */
+  offMac: z
+    .object({
+      description: z.string().optional(),
+      home: z.string().optional(),
+      tagline: z.string().optional(),
+    })
+    .optional(),
+  /**
    * Where signing in on the web starts, when that is not `home`: signed out,
    * a service's home is often its marketing page, with the sign-in a click
    * away the user should not have to find.
@@ -580,7 +595,8 @@ export function builtInAppCatalogRevision(): string {
  * built-in is refused, since it would undo what this build shipped with,
  * unless its entries are the built-in's: a release build's revision is its
  * own commit's time (`directoryRevision`), so the served copy of the
- * entries it shipped reads as older and changes nothing. An
+ * entries it shipped reads as older and changes nothing, and an account's
+ * copy of those entries is used. An
  * entry this build cannot read keeps the built-in entry of the same slug,
  * when there is one, rather than dropping the service. A Mac app's scripts
  * are never taken from a served entry (`withBuiltInScripts`).
@@ -594,9 +610,16 @@ export function applyServedAppCatalog(
   }
   const own = builtInCatalog();
   if (Date.parse(parsed.data.revision) < Date.parse(own.revision)) {
-    return appCatalogEntriesHash(parsed.data.entries) === own.entriesHash
-      ? "same"
-      : "older";
+    if (appCatalogEntriesHash(parsed.data.entries) === own.entriesHash) {
+      return "same";
+    }
+    // An account's copy (a sign-in client open to the people trying it) is
+    // the directory's entries with that client laid over them, under the
+    // directory's own `entriesHash`, so one made from the entries this build
+    // shipped is used whatever its revision.
+    if (parsed.data.entriesHash !== own.entriesHash) {
+      return "older";
+    }
   }
   const entries = parsed.data.entries.flatMap((raw) => {
     const entry = AppCatalogEntrySchema.safeParse(raw);
@@ -617,7 +640,7 @@ export function applyServedAppCatalog(
   }
   // A copy with the entries already in use (the one kept from the last
   // launch, served again after a sign-in) changes nothing a reader shows.
-  const changed = !isEqual(entries, getAppCatalog());
+  const changed = !isEqual(entries, listedCatalog());
   served = { entries, revision: parsed.data.revision };
   if (changed) {
     publisher.publish("app.catalogChanged", null);
@@ -1118,6 +1141,80 @@ export function isDesktopAppOnly(entry: AppCatalogEntry): boolean {
 }
 
 /**
+ * Whether an entry is reached only on a Mac: one of Apple's own apps, or one
+ * whose every interface needs the Mac: the Mac's own app, a Mac app's
+ * scripts, a program in or driving a Mac app (`bundleId`), or one whose
+ * steps look for its app by the bundle id macOS knows it by.
+ */
+function isMacOnly(entry: AppCatalogEntry): boolean {
+  return (
+    entry.family === "apple" ||
+    (entry.interfaces.length > 0 &&
+      entry.interfaces.every(
+        (surface) =>
+          surface.format === "mac-app" ||
+          surface.format === APP_SCRIPTS_FORMAT ||
+          surface.bundleId !== undefined ||
+          surface.steps?.some(
+            (step) => step.check !== undefined && "app" in step.check,
+          ) === true,
+      ))
+  );
+}
+
+/**
+ * An entry as a platform reaches it. On the Mac it is as listed. Off the
+ * Mac it says what `offMac` says there, and a Mac-only entry with a web app
+ * (`offMac.home`, else `home`) is that web app alone, as an entry with no
+ * interfaces is.
+ */
+function catalogEntryOn(
+  entry: AppCatalogEntry,
+  platform: NodeJS.Platform,
+): AppCatalogEntry {
+  const { offMac } = entry;
+  if (offMac === undefined) {
+    return platform === "darwin" ||
+      entry.home === undefined ||
+      !isMacOnly(entry)
+      ? entry
+      : { ...omit(entry, ["ways"]), interfaces: [] };
+  }
+  const listed = omit(entry, ["offMac"]);
+  if (platform === "darwin") {
+    return listed;
+  }
+  const said = {
+    ...listed,
+    ...(offMac.tagline !== undefined && { tagline: offMac.tagline }),
+    ...(offMac.description !== undefined && {
+      description: offMac.description,
+    }),
+  };
+  const home = offMac.home ?? entry.home;
+  return home === undefined || !isMacOnly(entry)
+    ? said
+    : { ...omit(said, ["ways"]), home, interfaces: [] };
+}
+
+/**
+ * Whether an entry is offered on a platform: what setup, the Apps page and
+ * the agent's directory suggest. Off the Mac, a Mac-only entry is offered
+ * only where it has a web app (`catalogEntryOn`); an app already set up
+ * from one keeps its entry everywhere.
+ */
+export function isOfferedOn(
+  entry: AppCatalogEntry,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  return (
+    platform === "darwin" ||
+    (entry.offMac?.home ?? entry.home) !== undefined ||
+    !isMacOnly(entry)
+  );
+}
+
+/**
  * The directory's entry for an app already set up: the service its manifest
  * names, else the one its slug or address finds. Every app of one service
  * answers the same entry whatever its slug, so two Gmail accounts are both
@@ -1162,18 +1259,47 @@ export function serviceManifestFields(
   return { service: entry.slug, ...(signIn ? { signIn } : {}) };
 }
 
-/** The directory: the one our API served when there is one, else the built-in. */
+/**
+ * The directory: the one our API served when there is one, else the
+ * built-in, each entry as this platform reaches it (`catalogEntryOn`).
+ */
 export function getAppCatalog(): AppCatalogEntry[] {
+  return reachedHere(listedCatalog());
+}
+
+/** The directory's entries as listed, before `catalogEntryOn`. */
+function listedCatalog(): AppCatalogEntry[] {
   return served?.entries ?? builtInCatalog().entries;
+}
+
+/** Each listing's entries as a platform reaches them, worked out once. */
+const reachedOf = new WeakMap<
+  AppCatalogEntry[],
+  { entries: AppCatalogEntry[]; platform: NodeJS.Platform }
+>();
+
+function reachedHere(listed: AppCatalogEntry[]): AppCatalogEntry[] {
+  const { platform } = process;
+  const known = reachedOf.get(listed);
+  if (known?.platform === platform) {
+    return known.entries;
+  }
+  const entries = listed.map((entry) => catalogEntryOn(entry, platform));
+  reachedOf.set(listed, { entries, platform });
+  return entries;
 }
 
 /**
  * Entries matching every word given, the ones the words name before the ones
  * that only mention them, then by use (`searchDirectory`). With no words, the
- * directory a person browses, most used first.
+ * directory a person browses, most used first. Only entries offered on this
+ * platform (`isOfferedOn`).
  */
 export function searchAppCatalog(query: string): AppCatalogEntry[] {
-  return searchDirectory(getAppCatalog(), query);
+  return searchDirectory(
+    getAppCatalog().filter((entry) => isOfferedOn(entry)),
+    query,
+  );
 }
 
 /**
@@ -1215,8 +1341,8 @@ export function catalogEntryIconApp(
 /**
  * The command on this computer an entry is worked through, when a way it
  * writes reaches the service that way (`cli`): an interface of that format
- * is a way only where `ways` names it, since a command such as `gh` keeps
- * its sign-in where the agent's shell cannot reach it.
+ * is a way only where `ways` names it: one such as `gh`, whose sign-in the
+ * sandbox hides, is an app of its own (`commandSignIn`).
  */
 export function catalogEntryCli(
   entry: AppCatalogEntry,
@@ -1280,7 +1406,9 @@ export async function searchAppCatalogByMeaning(
     activity: Parameters<typeof askDecisionModel>[0]["activity"];
   },
 ): Promise<AppCatalogEntry[]> {
-  const browsed = getAppCatalog().filter((entry) => entry.tier !== "hidden");
+  const browsed = getAppCatalog().filter(
+    (entry) => entry.tier !== "hidden" && isOfferedOn(entry),
+  );
   const bySlug = new Map(browsed.map((entry) => [entry.slug, entry]));
   // One request for the whole directory is refused, and a refusal leaves the
   // decision model alone for a minute, so the directory is asked about in

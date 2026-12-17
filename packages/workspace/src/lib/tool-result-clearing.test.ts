@@ -188,9 +188,19 @@ describe("projectedPromptTokens", () => {
     expect(
       projectedPromptTokens({
         messages: [
-          step("a1", [{}], { usage: { inputTokens: 1_000, outputTokens: 10 } }),
+          step("a1", [{}], {
+            usage: {
+              inputTokens: 1_000,
+              outputTokenDetails: {},
+              outputTokens: 10,
+            },
+          }),
           step("a2", [{}, {}], {
-            usage: { inputTokens: 2_000, outputTokens: 20 },
+            usage: {
+              inputTokens: 2_000,
+              outputTokenDetails: {},
+              outputTokens: 20,
+            },
           }),
           user("u3"),
         ],
@@ -206,7 +216,11 @@ describe("projectedPromptTokens", () => {
         messages: [
           step("a1", [{}], {
             modelId: "other",
-            usage: { inputTokens: 1_000, outputTokens: 10 },
+            usage: {
+              inputTokens: 1_000,
+              outputTokenDetails: {},
+              outputTokens: 10,
+            },
           }),
         ],
         modelId: "haiku",

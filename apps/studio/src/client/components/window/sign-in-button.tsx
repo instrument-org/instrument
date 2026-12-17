@@ -23,8 +23,6 @@ import { LinkIcon } from "@phosphor-icons/react/Link";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 
-const TRANSPARENT = new Set(["ghost", "outline"]);
-
 /** The computer's default browser, by name and icon where it can say. */
 function useDefaultBrowser() {
   return useQuery(
@@ -160,10 +158,6 @@ export function SignInButton({
                 className={cn(
                   ink,
                   "w-auto rounded-l-none px-2 has-[>svg]:px-2",
-                  TRANSPARENT.has(variant)
-                    ? "-ml-px"
-                    : "border-l border-black/10 dark:border-white/15",
-                  variant === "brand" && "border-white/25 dark:border-white/25",
                 )}
                 disabled={off}
                 size={size}

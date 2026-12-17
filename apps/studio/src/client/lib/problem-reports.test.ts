@@ -15,11 +15,19 @@ import { toast } from "@/client/lib/toast";
 import { getDefaultStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/client/rpc/client", () => ({ rpcClient: {} }));
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+}));
 vi.mock("@/client/lib/toast", () => ({ toast: vi.fn() }));
 
 const sent = {
-  ...newFeedbackDraft(feedbackReport({ surface: "rail", tag: "bug" })),
+  ...newFeedbackDraft(
+    feedbackReport({
+      answerTo: "k7q2mxa4hn3w",
+      surface: "rail",
+      tag: "bug",
+    }),
+  ),
   note: "Here’s a video: https://www.icloud.com/iclouddrive/abc",
   sendActions: true,
 };
@@ -38,6 +46,7 @@ describe("unsent feedback", () => {
     keepUnsentFeedback(sent);
     restoreUnsentFeedback();
     expect(getDefaultStore().get(feedbackBarAtom)).toMatchObject({
+      answerTo: "k7q2mxa4hn3w",
       note: "Here’s a video: https://www.icloud.com/iclouddrive/abc",
       sendActions: true,
       tag: "bug",

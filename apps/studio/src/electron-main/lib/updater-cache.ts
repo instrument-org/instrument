@@ -1,3 +1,4 @@
+import { removeEntrySync } from "@instrument-org/workspace/launch";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -62,6 +63,6 @@ export function removeInstalledDownload({
   if (!version || !semver.valid(version) || semver.gt(version, running)) {
     return false;
   }
-  fs.rmSync(pending, { force: true, recursive: true });
+  removeEntrySync(pending);
   return true;
 }

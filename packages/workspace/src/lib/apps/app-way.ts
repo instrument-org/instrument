@@ -1,5 +1,6 @@
 import { type AppStep, appProgramLaunch, catalogEntryForApp } from "./catalog";
 import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
+import { commandSignIn } from "./command-sign-ins";
 import { type AppManifest } from "./manifest";
 
 /** The steps of the way an app was set up on, and how many of them come before it connects. */
@@ -26,6 +27,10 @@ export function wayOfApp(
 ): AppWaySteps | undefined {
   const entry = catalogEntryForApp(slug, manifest);
   if (manifest.type === "cli") {
+    // Asked for by its sign-in, with nothing for the person to do first.
+    if (commandSignIn(manifest.command) !== undefined) {
+      return undefined;
+    }
     const written = entry?.ways?.find(
       (way) =>
         way.reach?.format === "cli" && way.reach.name === manifest.command,

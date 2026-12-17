@@ -1,9 +1,6 @@
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { atom, getDefaultStore, useAtomValue } from "jotai";
 
-/** The band's height in layout px, which the toasts' corner stands clear of. */
-export const DEVELOPER_STRIP_HEIGHT = 24;
-
 /** Whether the band was closed, held only until the window reloads. */
 export const developerStripHiddenAtom = atom(false);
 

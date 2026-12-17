@@ -9,7 +9,8 @@
 // mark covers its own line, the next line that is not blank, and the lines
 // after that indented deeper than it, so a prop's multi-line value is covered
 // whole; when that line is JSX text, its wrapped lines at the same indent are
-// too. The mark's removal counts as a change.
+// too. The mark's removal counts as a change. A mark quoted in a code span
+// (`// copy: neil` in prose) is an example and covers nothing.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
@@ -21,7 +22,7 @@ if (messageFile === undefined || base === undefined) {
 if (/^Copy-change: \S/m.test(readFileSync(messageFile, "utf8")))
   process.exit(0);
 
-const MARK = /(?:\/\/|\/\*|\{\/\*|<!--)\s*copy:\s*([\w-]+)/;
+const MARK = /(?<![`{])(?:\/\/|\/\*|\{\/\*|<!--)\s*copy:\s*([\w-]+)/;
 /** A line of JSX text: words, not a tag, a brace, a prop or a statement. */
 const PROSE =
   /^(?![\w$]+\s*[=:(]|(?:const|let|return|export|import)\b)[\p{L}\d“"‘'(]/u;

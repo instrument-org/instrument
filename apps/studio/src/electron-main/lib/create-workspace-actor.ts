@@ -80,6 +80,7 @@ import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedul
 import { is } from "@electron-toolkit/utils";
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import createBashWorker from "@instrument-org/workspace/bash-worker?nodeWorker";
+import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
 import {
   attachChats,
   BACKGROUND_PROCESS_TEARDOWN_MS,
@@ -94,6 +95,7 @@ import {
   lookAgainAtBundledMacApps,
   prepareBundledSkills,
   setBashWorkerFactory,
+  setHtmlToMarkdownWorkerFactory,
   setWorkspaceInFront,
   startRecordArrivals,
   stopRecordArrivals,
@@ -140,9 +142,12 @@ import {
   quitMachine,
 } from "./quit-machine";
 import { quitPrompt, runningJobNames } from "./quit-prompt";
+import { runningDownloadNames } from "@/electron-main/browser-view/download-list";
 import { getRegistryDir } from "./registry-dir";
 import { armQuitWatchdog } from "./quit-watchdog";
 import { startRecordsCopier } from "./records-copier";
+import { startWorkspaceHost } from "./workspace-host";
+import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
 import { getRuntimeDir, removeFormerRuntime } from "./runtime-dir";
@@ -173,7 +178,8 @@ const QUIT_TEARDOWN_MS =
   PAGES_CLOSE_MS +
   BACKGROUND_PROCESS_TEARDOWN_MS +
   QUIT_TEARDOWN_SLACK_MS +
-  QUIT_FLUSH_MS;
+  QUIT_FLUSH_MS +
+  HOST_SHUTDOWN_WAIT_MS;
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
 const UNPACKAGED_SYSTEM_SKILLS_DIR = path.resolve(
@@ -195,6 +201,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // off the thread that paints the window, unless INSTRUMENT_BASH_WORKER=0.
   setBashWorkerFactory(createBashWorker);
   warmBashWorker();
+  // Pages web_fetch reads turn into Markdown there too, under a time limit.
+  setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
   registerInstalledApps(findInstalledMacApps);
 
   // Before anything opens a chat or a synced store: the workspace's records
@@ -204,6 +212,11 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // What setup reads of the chats waits on the copier's first look, before
   // which a first launch's local copy has none of them.
   void recordsCopier.lookedOnce().then(noteRecordsLookedOnce);
+  // The workspace's own process, hosting nothing yet: only behind its
+  // Developer flag, so a run without it pays no memory for one.
+  const workspaceHost = getWorkspaceFeatures().workspace_process
+    ? startWorkspaceHost()
+    : undefined;
 
   // Read before the actor publishes the workspace config, which every use of
   // the chat index needs, so each one after it answers from memory.
@@ -471,6 +484,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
 
     const prompt = quitPrompt({
       chatCount,
+      downloadNames: runningDownloadNames(),
       jobNames: runningJobNames(),
       scheduledCount: isQuitByPerson() ? await scheduledChatsQuitStops() : 0,
     });
@@ -510,6 +524,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         },
         exit: () => {
           actor.stop();
+          // Where teardown ran out before the host shut down. Were this
+          // thread stuck, the quit watchdog ends main and the host's own
+          // watch on main ends it.
+          workspaceHost?.kill();
           // app.exit skips everything after it, so what the windows wrote in
           // the last moments goes to disk here: the tab groups and status
           // too, where the teardown ran out before the copier's last send.
@@ -594,6 +612,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
             [writeTabGroupsFileNow, writeDeviceStatusClosed],
             QUIT_FLUSH_MS,
           );
+          // Asked to shut down, given a moment, then killed.
+          await workspaceHost?.stop(HOST_SHUTDOWN_WAIT_MS);
         }),
       },
       delays: {
@@ -606,6 +626,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       runningWork: async () => ({
         agents: await countRunningAgents(),
         dictating: isDictationInProgress(),
+        downloads: runningDownloadNames().length,
         jobs: runningJobNames().length,
       }),
     },

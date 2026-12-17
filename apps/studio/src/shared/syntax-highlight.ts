@@ -1,5 +1,6 @@
 import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
+import { type Tree, TreeFragment } from "@lezer/common";
 import {
   highlightCode,
   type Tag,
@@ -171,24 +172,16 @@ function escapeHtml(text: string) {
 }
 
 /**
- * The code as static markup in a grammar already loaded (`description.support`
- * set), one string per line, to be joined with `\n`: a
- * `<pre class="code-highlight">` whose `<code>` holds a `<span class="line">`
- * per line of `syntax-*` spans.
+ * The code from `from`, which starts a line, to its end as one
+ * `<span class="line">` of `syntax-*` spans per line, marked from `tree`, a
+ * parse of the whole code.
  */
-export function highlightLoaded(
-  code: string,
-  description: LanguageDescription,
-): string[] {
-  const grammar = description.support?.language;
-  if (!grammar) {
-    throw new Error(`The ${description.name} grammar is not loaded yet`);
-  }
+function markLines(code: string, tree: Tree, from: number): string[] {
   const lines: string[] = [];
   let line = "";
   highlightCode(
     code,
-    grammar.parser.parse(code),
+    tree,
     syntaxClassHighlighter,
     (text, classes) => {
       line += classes
@@ -199,14 +192,152 @@ export function highlightLoaded(
       lines.push(`<span class="line">${line}</span>`);
       line = "";
     },
+    from,
   );
   lines.push(`<span class="line">${line}</span>`);
-  const name = escapeHtml(description.name.toLowerCase());
+  return lines;
+}
+
+/**
+ * Marked lines inside the `<pre class="code-highlight"><code>` that holds
+ * them, which names the grammar in `data-language`.
+ */
+export function encloseLines({
+  language,
+  lines,
+}: {
+  language: string;
+  lines: string[];
+}): string[] {
+  const name = escapeHtml(language);
   const last = lines.length - 1;
   return lines.map(
     (each, index) =>
       `${index === 0 ? `<pre class="code-highlight" data-language="${name}"><code>` : ""}${each}${index === last ? "</code></pre>" : ""}`,
   );
+}
+
+function loadedGrammar(description: LanguageDescription) {
+  const grammar = description.support?.language;
+  if (!grammar) {
+    throw new Error(`The ${description.name} grammar is not loaded yet`);
+  }
+  return grammar;
+}
+
+/**
+ * The code as static markup in a grammar already loaded (`description.support`
+ * set), one string per line, to be joined with `\n`: a
+ * `<pre class="code-highlight">` whose `<code>` holds a `<span class="line">`
+ * per line of `syntax-*` spans.
+ */
+export function highlightLoaded(
+  code: string,
+  description: LanguageDescription,
+): string[] {
+  const grammar = loadedGrammar(description);
+  return encloseLines({
+    language: description.name.toLowerCase(),
+    lines: markLines(code, grammar.parser.parse(code), 0),
+  });
+}
+
+/**
+ * {@link highlightLoaded} for one block of code highlighted again each time it
+ * changes, which while the code is `arriving` costs in proportion to the
+ * change rather than to the block. A reply streams a long fence a few hundred
+ * characters at a time, and highlighting all of it on every update costs the
+ * square of its length over the stream.
+ *
+ * While the code is `arriving`, each call parses from the previous call's
+ * tree, which Lezer reuses wherever the change leaves it whole, and marks
+ * again only the lines from the one the change starts in; the lines above
+ * keep the markup they were shown with. That markup can lag: text further on
+ * can change how earlier text parses (an underline that makes the line above
+ * it a Markdown heading), and a reused tree is not always the one a fresh
+ * parse gives (YAML's indentation can come out wrong). So a call that is not
+ * `arriving` parses the whole code afresh, and a finished block reads exactly
+ * as {@link highlightLoaded} marks it.
+ *
+ * It gives the marked lines and the grammar's name, which
+ * {@link encloseLines} makes into {@link highlightLoaded}'s markup.
+ */
+export function createIncrementalHighlighter() {
+  let language: LanguageDescription | undefined;
+  let code = "";
+  let tree: Tree | undefined;
+  /** Marked lines, without the `<pre>` that encloses them. */
+  let lines: string[] = [];
+  /** Where each line of `code` starts. */
+  const lineStarts = [0];
+  /** Whether `lines` came from one fresh parse of all of `code`. */
+  let fresh = false;
+  let shown = { language: "", lines };
+
+  return {
+    highlight(
+      next: string,
+      description: LanguageDescription,
+      { arriving }: { arriving: boolean },
+    ): { language: string; lines: string[] } {
+      const grammar = loadedGrammar(description);
+      const sameLanguage = description === language;
+      if (sameLanguage && next === code && (arriving || fresh)) {
+        return shown;
+      }
+      language = description;
+
+      let firstLine = 0;
+      if (arriving && sameLanguage && tree) {
+        // Where the two first differ: mostly the old end, as code streams in.
+        let changedFrom = next.startsWith(code) ? code.length : 0;
+        const limit = Math.min(code.length, next.length);
+        while (
+          changedFrom < limit &&
+          code.charCodeAt(changedFrom) === next.charCodeAt(changedFrom)
+        ) {
+          changedFrom++;
+        }
+        tree = grammar.parser.parse(
+          next,
+          TreeFragment.applyChanges(TreeFragment.addTree(tree), [
+            {
+              fromA: changedFrom,
+              fromB: changedFrom,
+              toA: code.length,
+              toB: next.length,
+            },
+          ]),
+        );
+        // The line the change starts in, searched from the end, where a
+        // streaming block changes.
+        firstLine = Math.max(
+          0,
+          lineStarts.findLastIndex((start) => start <= changedFrom),
+        );
+        fresh = false;
+      } else {
+        tree = grammar.parser.parse(next);
+        fresh = true;
+      }
+
+      const lineStart = lineStarts[firstLine] ?? 0;
+      lines = lines
+        .slice(0, firstLine)
+        .concat(markLines(next, tree, lineStart));
+      lineStarts.length = firstLine + 1;
+      for (
+        let at = next.indexOf("\n", lineStart);
+        at !== -1;
+        at = next.indexOf("\n", at + 1)
+      ) {
+        lineStarts.push(at + 1);
+      }
+      code = next;
+      shown = { language: description.name.toLowerCase(), lines };
+      return shown;
+    },
+  };
 }
 
 /**

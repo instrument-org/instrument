@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { CHAT_FOLDER_NAMES, FOLDER_VARIABLES } from "../constants";
 import { absolutePathJoin } from "../lib/absolute-path-join";
+import { htmlToMarkdown } from "../lib/html-to-markdown/convert";
 import { pageTitle } from "../lib/page-title";
 import { truncateWithoutSplitting } from "../lib/sanitize-model-text";
 import { SKILL_NAMES } from "../lib/skill-names";
@@ -78,7 +79,7 @@ export const webFetchCapability = defineCapability({
       .max(CACHE_TTL_SECONDS)
       .optional()
       .meta({
-        description: `How old a already-fetched copy of this URL may be, in seconds. A page fetched in the last ${CACHE_TTL_SECONDS} seconds is served from memory without asking the site again, and the result says how old it was. Pass 0 to require a real request, or a smaller number to accept only a newer copy. Worth setting only for something that actually moves -- a status or build page, a feed, a page you just changed yourself. Reading a page twice in one task does not need it.`,
+        description: `How old an already-fetched copy of this URL may be, in seconds. A page fetched in the last ${CACHE_TTL_SECONDS} seconds is served from memory without asking the site again, and the result says how old it was. Pass 0 to require a real request, or a smaller number to accept only a newer copy. Worth setting only for something that actually moves -- a status or build page, a feed, a page you just changed yourself. Reading a page twice in one task does not need it.`,
       }),
     [INPUT_PARAMS.maxCharacters]: z
       .number()
@@ -338,16 +339,21 @@ async function convert(
   mime: string,
   format: FetchFormat,
   pageUrl: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   if (!isHtmlMime(mime) || format === "html") {
     return content;
   }
-  // Loaded with the first page converted rather than with the app.
-  const { NodeHtmlMarkdown } = await import("node-html-markdown");
   try {
-    return NodeHtmlMarkdown.translate(withAbsoluteLinks(content, pageUrl));
-  } catch {
-    // Fall back to the raw HTML if conversion fails on malformed markup.
+    return await htmlToMarkdown(withAbsoluteLinks(content, pageUrl), {
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
+    // Fall back to the raw HTML if conversion fails on malformed markup or
+    // runs past its time limit.
     return content;
   }
 }
@@ -431,6 +437,7 @@ async function fetchTextual({
       finalUrl: cached.finalUrl,
       format,
       maxCharacters,
+      signal,
     });
   }
 
@@ -487,6 +494,7 @@ async function fetchTextual({
     finalUrl,
     format,
     maxCharacters,
+    signal,
   });
 }
 
@@ -541,6 +549,7 @@ async function renderBody({
   finalUrl,
   format,
   maxCharacters,
+  signal,
 }: {
   cachedAgeMs?: number;
   contentType: string;
@@ -548,9 +557,10 @@ async function renderBody({
   finalUrl: string;
   format: FetchFormat;
   maxCharacters: number;
+  signal: AbortSignal;
 }): Promise<FetchTextualResult> {
   const mime = mimeType(contentType);
-  const converted = await convert(decoded, mime, format, finalUrl);
+  const converted = await convert(decoded, mime, format, finalUrl, signal);
   const truncated = converted.length > maxCharacters;
   const title = isHtmlMime(mime) ? pageTitle(decoded) : undefined;
   return {

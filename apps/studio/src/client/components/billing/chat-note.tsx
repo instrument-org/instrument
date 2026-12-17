@@ -10,7 +10,6 @@ import {
   isNoteDismissed,
   noteDismissalKey,
   noticeName,
-  withNoteDismissed,
   type NextStep,
   nextStepFor,
   type NoticeAction,
@@ -24,7 +23,8 @@ import {
   openPlans,
   openWebsitePage,
 } from "@/client/lib/billing-website";
-import { keptAtom } from "@/client/lib/kept-state";
+import { dismissalKey } from "@/client/lib/dismissal-keys";
+import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
@@ -54,8 +54,6 @@ import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { FcGoogle } from "react-icons/fc";
 import { useInstrumentConnect } from "@/client/hooks/use-connect";
-import { useAtom } from "jotai";
-import { z } from "zod";
 import { useEffect, useRef, useState } from "react";
 
 /** The least time between the billing reads a finished turn makes. */
@@ -63,31 +61,6 @@ const TURN_END_READ_GAP_MS = 15_000;
 
 /** The longest a note waits to redraw itself at a reset it names. */
 const MAX_RESET_WAIT_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Which 80% warning was dismissed, by its period: dismissing one holds until
- * the next period (or the next trial) reaches 80% again.
- */
-const dismissedUsageWarningAtom = keptAtom<null | string>(
-  "layout",
-  "billing-usage-warning-dismissed.v1",
-  null,
-);
-
-/**
- * When each note about something Instrument offers was last dismissed, by
- * `noteDismissalKey`: kept for the workspace, so a dismissal holds a week
- * across chats and launches.
- */
-const dismissedNotesAtom = keptAtom<Record<string, number>>(
-  "layout",
-  "billing-notes-dismissed.v1",
-  {},
-  (value, initial) => {
-    const parsed = z.record(z.string(), z.number()).safeParse(value);
-    return parsed.success ? parsed.data : initial;
-  },
-);
 
 /**
  * What the reply box lends the note it draws: the flash a held send asks for,
@@ -170,18 +143,17 @@ export function useChatNote({
   // that starts there leads back into the chat.
   const [trialStartedAt, setTrialStartedAt] = useState<number>();
   const [dismissed, setDismissed] = useState<null | string>(null);
-  const [dismissedWarning, setDismissedWarning] = useAtom(
-    dismissedUsageWarningAtom,
-  );
-  const [dismissedNotes, setDismissedNotes] = useAtom(dismissedNotesAtom);
+  const { dismiss, dismissals } = useDismissals();
+  // Until the dismissals are read, every note they could hide waits.
   const isOfferDismissed = (key: string) =>
+    dismissals === undefined ||
     isNoteDismissed({
       blocksOwnSend: false,
-      dismissedAt: dismissedNotes[key],
+      dismissedAt: dismissals[dismissalKey.billingNote(key)]?.at,
       now: Date.now(),
     });
   const dismissOffer = (key: string) => {
-    setDismissedNotes((kept) => withNoteDismissed(kept, key, Date.now()));
+    dismiss(dismissalKey.billingNote(key));
   };
 
   // The turn the conversation ended on: its last reply, unless something has
@@ -551,7 +523,11 @@ export function useChatNote({
   const warning = isOurs
     ? usageWarning(isSignedIn ? status : undefined)
     : undefined;
-  if (!warning || warning.key === dismissedWarning) {
+  if (
+    !warning ||
+    dismissals === undefined ||
+    warning.key === dismissals[dismissalKey.usageWarning]?.about
+  ) {
     return undefined;
   }
   const upgradeTo = status?.account.upgradeTo;
@@ -575,7 +551,7 @@ export function useChatNote({
         data-billing-usage-warning={warning.kind}
         icon={GaugeIcon}
         onDismiss={() => {
-          setDismissedWarning(warning.key);
+          dismiss(dismissalKey.usageWarning, warning.key);
         }}
         tone="neutral"
       >

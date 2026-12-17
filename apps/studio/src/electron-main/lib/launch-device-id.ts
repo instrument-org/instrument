@@ -1,9 +1,11 @@
 import { getMachineState } from "@/electron-main/stores/machine/state";
+import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import {
   chooseDeviceId,
   DEVICE_FILE_NAME,
   type DeviceId,
   newDeviceId,
+  readComputerForm,
   readComputerName,
   readMachineId,
   runningDevicesFolder,
@@ -98,6 +100,11 @@ async function describeDevice(deviceId: DeviceId): Promise<void> {
       device: deviceId,
       devicesDir,
       file: {
+        // Read only for the flag's Settings page, since it starts a process.
+        form:
+          getWorkspaceFeatures().other_computers === true
+            ? await readComputerForm()
+            : undefined,
         home: os.homedir(),
         name: await readComputerName(),
         platform: process.platform,

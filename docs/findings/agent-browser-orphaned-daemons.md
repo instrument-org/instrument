@@ -166,4 +166,4 @@ that still have a `.pid`, not the deadlock class above.
   or `tree-kill`).
 - **Upstream:** the real fix is `rt.shutdown_timeout(...)` or `process::exit(0)`
   after `run_daemon` returns (all sidecars are already unlinked by then), plus
-  calling `StreamServer::shutdown()` on daemon exit. Not filed.
+  calling `StreamServer::shutdown()` on daemon exit. Filed as vercel-labs/agent-browser#2994 on 2026-12-16; still unchanged at 0.45.1.

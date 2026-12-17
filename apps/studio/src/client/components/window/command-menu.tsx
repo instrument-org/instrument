@@ -3,7 +3,6 @@ import { pastedAddressInField } from "@/client/lib/pasted-address";
 import { noResultsFor } from "@/client/lib/no-results";
 import { SystemThemeIcon } from "@/client/components/icons/system-theme-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
-import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
@@ -48,10 +47,9 @@ import {
 } from "@/client/components/window/apps-by-slug";
 import { useShowChatGroup } from "@/client/components/window/chat-group";
 import {
-  chatDotOf,
-  type ChatDot,
+  isAtWork,
   ChatMarkIcon,
-  isAsking,
+  chatStateIcon,
 } from "@/client/components/window/chat-mark";
 import {
   activityLabel,
@@ -262,8 +260,10 @@ type Item = {
   groupRow?: OpenGroupRow;
   /** Whether the row is the group on screen. */
   isHere?: boolean;
-  /** The dot a chat wears on its icon in a tab. */
-  dot?: ChatDot | undefined;
+  /** Whether a chat's icon wears the unread dot, as in a tab. */
+  isUnread?: boolean;
+  /** Whether a chat's icon is the spinner, as a working group's row is. */
+  isWorking?: boolean;
   icon: ReactNode;
   id: string;
   /** A file's name, cut in its middle when the row is short of room, with its folder giving way first. */
@@ -1459,15 +1459,12 @@ export function useCommandMenuRows({
         openIn?.name ??
         project?.name ??
         (chat.archived ? "Archived" : undefined),
-      dot: chatDotOf(chat),
+      isUnread: chat.unread,
+      isWorking: isAtWork(chat),
       ending: <ChatEnding appsBySlug={appsBySlug} chat={chat} now={now} />,
-      icon: isAsking(chat) ? (
-        <ChatAskIcon />
-      ) : chat.schedule ? (
-        <ClockIcon />
-      ) : (
-        <ChatCircleIcon />
-      ),
+      icon:
+        chatStateIcon(chat) ??
+        (chat.schedule ? <ClockIcon /> : <ChatCircleIcon />),
       id: `chat:${chat.id}`,
       label: chat.title,
       ...(isOpen ? {} : { navigates: true as const }),
@@ -2231,7 +2228,8 @@ function ResultRows({
                     <>
                       {/* The dot outside the icon's fade, so it reads as it does in a tab. */}
                       <ChatMarkIcon
-                        dot={row.dot}
+                        isUnread={row.isUnread === true}
+                        isWorking={row.isWorking === true}
                         icon={
                           <span className="flex size-4 shrink-0 items-center justify-center opacity-60">
                             {row.icon}

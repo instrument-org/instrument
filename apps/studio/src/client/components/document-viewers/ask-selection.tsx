@@ -26,14 +26,14 @@ import { AskSelectionContext, type AskTarget } from "./ask-selection-context";
 const RESTORE_WINDOW_MS = 400;
 
 /**
- * The floating "Ask" button, drawn as the Markdown editor's
+ * The floating "Comment" button, drawn as the Markdown editor's
  * selection toolbar draws it: the popover's raised card, the Instrument mark
  * in the brand's green beside a plain label. It follows its reference as the
  * document scrolls, hides while that is scrolled out of sight, and goes on
  * Escape.
  */
 export function AskButton({
-  label = "Ask",
+  label = "Comment",
   onAsk,
   onDismiss,
   reference,
@@ -107,7 +107,7 @@ export function AskButton({
 
 /**
  * Lets words picked in a document be handed to Instrument, for formats that
- * cannot be edited here and so cannot carry an editor's own "Ask" button.
+ * cannot be edited here and so cannot carry an editor's own "Comment" button.
  *
  * A text selection the browser can see (a DOCX page, a slide) is found here,
  * with its page or slide read off the viewer's own markup. A viewer that

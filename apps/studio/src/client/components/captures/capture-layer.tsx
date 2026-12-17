@@ -1,6 +1,7 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { RailMegaphoneIcon } from "@/client/components/icons/rail-megaphone-icon";
 import { useTheme } from "@/client/components/theme-provider";
+import { ButtonGroup } from "@/client/components/ui/button-group";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -389,7 +390,7 @@ export function CaptureLayer() {
               </div>
             </div>
             <div className="flex gap-1.5">
-              <div className="flex flex-1 overflow-hidden rounded-md bg-white text-xs font-medium text-black">
+              <ButtonGroup className="w-auto flex-1 overflow-hidden rounded-md bg-white text-xs font-medium text-black">
                 <button
                   className="flex-1 py-1 hover:bg-black/5"
                   onClick={() => {
@@ -403,7 +404,7 @@ export function CaptureLayer() {
                   <DropdownMenuTrigger asChild>
                     <button
                       aria-label="More ways to copy"
-                      className="grid w-6 place-items-center border-l border-black/10 hover:bg-black/5"
+                      className="grid w-6 place-items-center hover:bg-black/5"
                       type="button"
                     >
                       <CaretDownIcon className="size-3" weight="bold" />
@@ -433,7 +434,7 @@ export function CaptureLayer() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </div>
+              </ButtonGroup>
               <button
                 className="flex-1 rounded-md bg-white py-1 text-xs font-medium text-black hover:bg-white/90"
                 onClick={() => {

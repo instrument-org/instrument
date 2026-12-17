@@ -919,6 +919,7 @@ export function showOverSlot(
       bounds,
       ...(clip === undefined ? {} : { clip }),
       layer,
+      takesPointer,
     });
     return;
   }

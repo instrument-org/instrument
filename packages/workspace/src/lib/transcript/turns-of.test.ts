@@ -5,6 +5,7 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
+import { foldedActivityLines } from "./activity-lines";
 import { cardsOf, workCardOf, workCardTurnOf } from "./work-card";
 import {
   type TranscriptMessage,
@@ -215,6 +216,47 @@ describe("turnsOf", () => {
         "activity: Writing x4",
       ]
     `);
+  });
+
+  it("keeps each opened call's own line when a newer name joins the run", () => {
+    const run = (calls: Record<string, string>[]) => {
+      const [turn] = turnsOf(
+        [
+          typed("Make the page"),
+          message("assistant", (id) =>
+            calls.map((input) =>
+              call(id, "bash", { command: "ls", ...input }, { exitCode: 0 }),
+            ),
+          ),
+        ],
+        { isRunning: true },
+      );
+      const row = turn?.rows.find((each) => each.kind === "activity");
+      return (
+        row?.kind === "activity" &&
+        foldedActivityLines(row).lines.map((line) =>
+          line.kind === "call" ? line.label : line.part.text,
+        )
+      );
+    };
+    const building = [
+      { activity: "Building the page", explanation: "Loading instructions" },
+      { activity: "Building the page", explanation: "Finding sources" },
+    ];
+    expect(run(building)).toEqual(["Loading instructions", "Finding sources"]);
+    expect(
+      run([
+        ...building,
+        { activity: "Checking the page", explanation: "Opening the browser" },
+        // Handoff notes and the like carry a name and no words of their own.
+        { activity: "Saving notes" },
+      ]),
+    ).toEqual([
+      "Loading instructions",
+      "Finding sources",
+      "Opening the browser",
+      "Saving notes",
+    ]);
   });
 
   it("takes the words said between calls into the run's row, and keeps the last words as the reply", () => {
@@ -851,6 +893,47 @@ describe("turnsOf", () => {
     expect(waiting?.rows.map((row) => row.kind)).toEqual(["text"]);
     expect(card({ outcome: "sent" })?.ratingCard?.data.outcome).toBe("sent");
     expect(card({ outcome: "dismissed" })?.ratingCard).toBeUndefined();
+  });
+
+  it("puts an offer the person asked for at the end of the reply, whatever became of it", () => {
+    const turns = (output: object) =>
+      turnsOf(
+        [
+          typed("Which link is wrong? Then offer to send your answer."),
+          message("assistant", (id) => [
+            call(id, "bash", { activity: "Looking" }, { exitCode: 0 }),
+            call(id, "offer_feedback", {}, { offered: true, ...output }),
+            said(id, "The first one."),
+          ]),
+          message("user", (id) => [
+            {
+              data: { events: [] },
+              metadata: meta(id),
+              type: "data-taskEvent",
+            } as SessionMessagePart.Type,
+          ]),
+          message("assistant", (id) => [said(id, "The task is done too.")]),
+        ],
+        { isRunning: false },
+      );
+    const endsWith = (output: object) => {
+      const [end] = repliesOf(turns(output)).ends.values();
+      return end?.askedOffer?.output;
+    };
+    const [turn] = turns({ asked: true });
+    expect(turn?.rows.map((row) => row.kind)).toEqual(["activity", "text"]);
+    expect(turn?.foldedRowIds.size).toBe(1);
+    expect(endsWith({ asked: true })).toMatchObject({ asked: true });
+    expect(endsWith({ asked: true, outcome: "sent" })).toMatchObject({
+      outcome: "sent",
+    });
+    const [own] = turns({});
+    expect(own?.rows.map((row) => row.kind)).toEqual([
+      "activity",
+      "ask",
+      "text",
+    ]);
+    expect(endsWith({})).toBeUndefined();
   });
 
   it("keeps a branch's note on its last copied turn, out of the rows", () => {
@@ -1584,6 +1667,27 @@ describe("the work card", () => {
         cache,
       )[0]?.foldedRowIds.size,
     ).toBe(2);
+  });
+
+  it("keeps a feedback offer in view until the person answers it or writes past it, then folds the turn", () => {
+    const folded = (
+      output: unknown,
+      ...after: ReturnType<typeof typed>[]
+    ): number | undefined =>
+      turnsOf(
+        [
+          typed("Is the link wrong?"),
+          message("assistant", (id) => [
+            call(id, "offer_feedback", {}, output),
+            said(id, "Yes, it is."),
+          ]),
+          ...after,
+        ],
+        { isRunning: false },
+      )[0]?.foldedRowIds.size;
+    expect(folded({ offered: true })).toBe(0);
+    expect(folded({ offered: true, outcome: "sent" })).toBe(1);
+    expect(folded({ offered: true }, typed("Thanks"))).toBe(1);
   });
 
   it("keeps a question open through a task's wake until its answer is on the call, then folds the turn", () => {

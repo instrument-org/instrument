@@ -27,12 +27,12 @@ const served = vi.hoisted(() => ({
   plans: undefined as Record<string, boolean> | undefined,
   toSetUp: [] as string[],
 }));
-vi.mock("@/client/rpc/client", () => {
+vi.mock("@/client/rpc/client", async () => {
   const live = (key: string, read: () => unknown) => ({
     experimental_liveOptions: () => ({ queryFn: read, queryKey: [key] }),
   });
   return {
-    rpcClient: {
+    rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       history: { noteAppHomePage: { call: () => Promise.resolve() } },
       apps: {
         catalogByMeaning: {
@@ -78,7 +78,7 @@ vi.mock("@/client/rpc/client", () => {
           })),
         },
       },
-    },
+    }),
   };
 });
 const { pressShortcut } = vi.hoisted(() => ({ pressShortcut: vi.fn() }));
@@ -125,6 +125,8 @@ const figma: RPCOutput["apps"]["catalogByMeaning"][number] = {
   icon: undefined,
   interfaces: [],
   name: "Figma",
+  offeredHere: true,
+  offersAnotherAccount: true,
   otherWays: [],
   signInKind: "sign-in",
   slug: "figma",
@@ -249,6 +251,16 @@ describe("AppsHome search", () => {
     expect(await screen.findByText("Add another account")).toBeTruthy();
     // Its account, and the tile that adds one.
     expect(screen.getAllByText("Figma")).toHaveLength(2);
+  });
+
+  it("adds no row for another account of a service that offers none", async () => {
+    served.catalog = [{ ...figma, offersAnotherAccount: false }];
+    served.apps = [
+      { ...monarch, name: "Figma", service: "figma", slug: "figma" },
+    ];
+    await search("figma");
+    expect(await screen.findByText("Figma")).toBeTruthy();
+    expect(screen.queryByText("Add another account")).toBeNull();
   });
 
   it("holds a link to the app's page from a row that opens one, and nothing from one that connects", async () => {

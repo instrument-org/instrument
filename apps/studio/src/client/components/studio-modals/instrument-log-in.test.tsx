@@ -28,8 +28,8 @@ const live = vi.hoisted(() => (key: string, read: () => unknown) => ({
   }),
 }));
 
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     auth: { live: { hasToken: live("hasToken", () => true) } },
     billing: {
       offer: {
@@ -53,7 +53,7 @@ vi.mock("@/client/rpc/client", () => ({
     claudeAccount: { live: { status: live("claude", () => account.claude) } },
     grokAccount: { live: { status: live("grok", () => ({ accounts: [] })) } },
     providerConfig: { live: { list: live("keys", () => account.keys) } },
-  },
+  }),
 }));
 vi.mock("@/client/components/connect-button", () => ({
   ConnectButton: () => <button type="button">Continue with Google</button>,

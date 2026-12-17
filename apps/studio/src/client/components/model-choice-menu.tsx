@@ -38,6 +38,9 @@ export function ModelChoiceMenu({
   model,
   onChange,
   onClosed,
+  onLevelChosen,
+  onOpenChange,
+  open: openProp,
   side,
   tooltip,
 }: {
@@ -47,10 +50,20 @@ export function ModelChoiceMenu({
   onChange: (choice: ModelChoice | undefined) => void;
   /** Takes the focus once the menu has closed, in place of the button. */
   onClosed?: () => void;
+  /** Given, a level closes the menu and calls this, rather than staying up for Fast. */
+  onLevelChosen?: () => void;
+  onOpenChange?: (open: boolean) => void;
+  /** Open from outside, for a list that opens it from the keyboard. */
+  open?: boolean;
   side: "bottom" | "top";
   tooltip: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
   const { choices } = model;
   if (!choices) {
     return null;
@@ -88,7 +101,8 @@ export function ModelChoiceMenu({
           }}
           onKeyDown={(event) => {
             // A level's tooltip would take the first Escape for itself.
-            if (event.key === "Escape") {
+            // ← backs out, as it does from a submenu.
+            if (event.key === "Escape" || event.key === "ArrowLeft") {
               setOpen(false);
             }
           }}
@@ -106,7 +120,9 @@ export function ModelChoiceMenu({
                 }
                 onPick={() => {
                   set({ effort: undefined });
+                  onLevelChosen?.();
                 }}
+                staysOpen={!onLevelChosen}
               />
               <DropdownMenuSeparator />
               {choices.efforts.map((level) => (
@@ -117,7 +133,9 @@ export function ModelChoiceMenu({
                   label={level.label}
                   onPick={() => {
                     set({ effort: level.id });
+                    onLevelChosen?.();
                   }}
+                  staysOpen={!onLevelChosen}
                 />
               ))}
             </>
@@ -145,17 +163,19 @@ function Level({
   description,
   label,
   onPick,
+  staysOpen,
 }: {
   checked: boolean;
   description: string | undefined;
   label: string;
   onPick: () => void;
+  staysOpen: boolean;
 }) {
   const item = (
     <DropdownMenuCheckboxItem
       checked={checked}
       onCheckedChange={onPick}
-      onSelect={stayOpen}
+      onSelect={staysOpen ? stayOpen : undefined}
     >
       {label}
     </DropdownMenuCheckboxItem>

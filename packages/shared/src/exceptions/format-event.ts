@@ -41,7 +41,10 @@ export function formatExceptionEvent(
   if (event.data) {
     lines.push(`Data: ${JSON.stringify(event.data)}`);
   }
-  const crumbs = event.breadcrumbs.slice(-breadcrumbs);
+  // Counted from the front: slice(-0) is the whole list.
+  const crumbs = event.breadcrumbs.slice(
+    Math.max(0, event.breadcrumbs.length - breadcrumbs),
+  );
   if (crumbs.length > 0) {
     lines.push("Breadcrumbs:");
     lines.push(

@@ -538,11 +538,41 @@ static napi_value trashItem(napi_env env, napi_callback_info info) {
       if (![NSFileManager.defaultManager trashItemAtURL:[NSURL fileURLWithPath:path]
                                        resultingItemURL:&landed
                                                   error:&error]) {
-        done(@{@"error" : error.localizedDescription ?: @"it could not be moved to the Trash"});
+        done(@{
+          @"error" : error.localizedDescription ?: @"it could not be moved to the Trash",
+          @"domain" : error.domain ?: @"",
+          @"code" : @(error.code)
+        });
         return;
       }
       done(landed.path != nil ? @{@"trashed" : landed.path} : @{@"trashed" : NSNull.null});
     });
+  });
+}
+
+/// Moves a thing to the Trash through NSWorkspace, which takes a file
+/// iCloud Drive keeps (Desktop and Documents while iCloud syncs them) where
+/// NSFileManager's trashItemAtURL refuses it for want of permission, and
+/// says where it landed, with no prompt.
+static napi_value recycleItem(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 1);
+  NSString *path = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  return answer(env, ^(Done done) {
+    if (path == nil) {
+      done(@{@"error" : @"a path is required"});
+      return;
+    }
+    NSURL *url = [NSURL fileURLWithPath:path];
+    [NSWorkspace.sharedWorkspace
+           recycleURLs:@[ url ]
+      completionHandler:^(NSDictionary<NSURL *, NSURL *> *newURLs, NSError *error) {
+        if (error != nil) {
+          done(@{@"error" : error.localizedDescription ?: @"it could not be moved to the Trash"});
+          return;
+        }
+        NSString *landed = newURLs[url].path;
+        done(landed != nil ? @{@"trashed" : landed} : @{@"trashed" : NSNull.null});
+      }];
   });
 }
 
@@ -837,6 +867,7 @@ static const struct {
     {"caseSensitivity", caseSensitivity},
     {"isUbiquitousItem", isUbiquitousItem},
     {"trashItem", trashItem},
+    {"recycleItem", recycleItem},
     {"resolveAlias", resolveAlias},
     {"notificationStatus", notificationStatus},
     {"requestNotifications", requestNotifications},

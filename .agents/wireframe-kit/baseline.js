@@ -414,23 +414,23 @@ const states = [
   ...pageStates,
   {
     title: "Settings",
-    note: "Settings opens as a page in a tab: the search and its pages in ruled groups down its left, and each page's sections over white cards of rows.",
+    note: "Settings opens as a page in a tab: the search and its pages in labeled groups down a tinted sidebar, and each page's serif title over sections of white cards whose rows are ruled apart.",
     measure: "settings",
     body: appWindow({ sidebar: sidebar({ groups: [{ title: "Settings", line: "General", tab: { title: "Settings", icon: `<i class="ph ph-gear text-[15px]"></i>` } }, GROUPS[0]], up: 0 }), body: settingsSide() }),
   },
   {
     title: "Settings providers",
-    note: "AI providers leads with Instrument, then the paid AI subscriptions someone brings. Drawn from providers-section.tsx; no snapshot state reaches it.",
+    note: "AI providers opens on the default model, then Subscriptions (Instrument, then the paid AI subscriptions someone brings) and API keys. Drawn from providers-section.tsx; no snapshot state reaches it.",
     body: appWindow({ sidebar: sidebar({ groups: [{ title: "Settings", line: "AI providers", tab: { title: "Settings", icon: `<i class="ph ph-gear text-[15px]"></i>` } }, GROUPS[0]], up: 0 }), body: settingsSide({ on: "AI providers", body: settingsProviders() }) }),
   },
   {
     title: "Settings permissions",
-    note: "Permissions lists each folder with how Instrument answers when a chat asks for it.",
+    note: "Permissions lists each folder with how Instrument answers when a chat asks for it, then apps and location. Drawn from permissions-section.tsx; no snapshot state reaches it.",
     body: appWindow({ sidebar: sidebar({ groups: [{ title: "Settings", line: "Permissions", tab: { title: "Settings", icon: `<i class="ph ph-gear text-[15px]"></i>` } }, GROUPS[0]], up: 0 }), body: settingsSide({ on: "Permissions", body: settingsPermissions() }) }),
   },
   {
     title: "Settings memory",
-    note: "Memory with nothing in it offers to bring in what another AI already knows.",
+    note: "Memory with nothing in it offers to bring in what another AI already knows. Drawn from memory-section.tsx; no snapshot state reaches it.",
     body: appWindow({ sidebar: sidebar({ groups: [{ title: "Settings", line: "Memory", tab: { title: "Settings", icon: `<i class="ph ph-gear text-[15px]"></i>` } }, GROUPS[0]], up: 0 }), body: settingsSide({ on: "Memory", body: settingsMemory() }) }),
   },
   {

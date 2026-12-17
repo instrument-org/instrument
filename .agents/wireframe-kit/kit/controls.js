@@ -1,13 +1,17 @@
 // ---- controls -------------------------------------------------------------------
 // Studio's buttons and form controls (components/ui), for dialogs, Settings and cards,
-// so a frame never hand-rolls a switch or a checkbox again. Field and select corners
-// measured 2026-12-08 from button.tsx, input.tsx, select.tsx, switch.tsx, checkbox.tsx,
-// radio-group.tsx, textarea.tsx, badge.tsx and spinner.tsx.
+// so a frame never hand-rolls a switch or a checkbox again. Measured 2026-12-17 from
+// button.tsx, field-surface.ts (one fill for every field), input.tsx, select.tsx,
+// switch.tsx, checkbox.tsx, radio-group.tsx, textarea.tsx, badge.tsx, theme-toggle.tsx
+// (the segmented look) and spinner.tsx: switches, checks and picked radios in the brand
+// teal, fields white with the shadow's ring as their edge.
 
 /**
- * A button as ui/button.tsx draws it. `tone`: default (white, raised), brand (the green
- * fill), secondary, outline, ghost, destructive or link; `size`: default (36), sm (32),
- * xs (24) or lg (40). `icon` is a Phosphor name that leads the label; `round` makes it a pill.
+ * A button as ui/button.tsx draws it. `tone`: default (white, raised), brand (the teal
+ * fill), secondary, outline, ghost, ghost-muted (ghost in gray words, the lesser of two),
+ * ghost-destructive (red words, as Reset permissions… is), destructive or link; `size`:
+ * default (36), sm (32), xs (24) or lg (40). `icon` is a Phosphor name that leads the
+ * label, at the size's icon size and with the size's tighter padding; `round` makes it a pill.
  */
 const button = (label, { tone = "default", size = "default", icon = "", cls = "", round = false } = {}) => {
   const tones = {
@@ -16,65 +20,74 @@ const button = (label, { tone = "default", size = "default", icon = "", cls = ""
     secondary: "bg-secondary text-secondary-foreground shadow-xs",
     outline: "border border-[light-dark(#0000000d,#ffffff1a)] text-muted-foreground",
     ghost: "text-foreground",
+    "ghost-muted": "text-muted-foreground",
+    "ghost-destructive": "text-destructive",
     destructive: "bg-destructive text-white",
     link: "text-primary underline underline-offset-4",
   };
+  // [height and type, padding, padding beside an icon, icon px]
   const sizes = {
-    default: "h-9 gap-2 px-4 text-sm",
-    sm: "h-8 gap-1.5 px-3 text-sm",
-    xs: "h-6 gap-1.5 px-2.5 text-xs",
-    lg: "h-10 gap-2 px-6 text-sm",
+    default: ["h-9 gap-2 text-sm", "px-4", "px-3", 16],
+    sm: ["h-8 gap-1.5 text-sm", "px-3", "px-2.5", 14],
+    xs: ["h-6 gap-1.5 text-xs", "px-2.5", "px-2", 12],
+    lg: ["h-10 gap-2 text-sm", "px-6", "px-4", 18],
   };
-  return `<span class="inline-flex shrink-0 items-center justify-center ${round ? "rounded-full" : "rounded-lg"} font-medium whitespace-nowrap ${sizes[size]} ${tones[tone]} ${cls}">${icon ? `<i class="ph ph-${icon} text-[15px]"></i>` : ""}${label}</span>`;
+  const [box, pad, iconPad, iconPx] = sizes[size];
+  return `<span class="inline-flex shrink-0 items-center justify-center ${round ? "rounded-full" : "rounded-lg"} font-medium whitespace-nowrap ${box} ${icon ? iconPad : pad} ${tones[tone]} ${cls}">${icon ? `<i class="ph ph-${icon} text-[${iconPx}px]"></i>` : ""}${label}</span>`;
 };
 
 /** A square icon button: `ring` for the ringed toolbar kind Files uses, `on` for pressed. */
 const iconButton = (icon, { size = 8, ring = false, on = false, cls = "" } = {}) =>
   `<span class="grid ${size === 7 ? "size-7" : size === 6 ? "size-6" : "size-8"} shrink-0 place-items-center rounded-lg ${ring ? "bg-card ring-1 ring-border" : ""} ${on ? "bg-foreground/8 text-foreground" : "text-foreground/70"} ${cls}"><i class="ph ph-${icon} text-[16px]"></i></span>`;
 
-/** A switch (ui/switch.tsx), on in the brand's dark ink, off in the input grey. */
+/** A switch (ui/switch.tsx), on in the brand teal, off in the input grey. */
 const toggle = (on = false) =>
-  `<span class="inline-flex h-[18px] w-8 shrink-0 items-center rounded-full p-px shadow-xs ${on ? "bg-primary" : "bg-input"}"><span class="block size-4 rounded-full bg-background shadow-xs ${on ? "translate-x-[14px]" : ""}"></span></span>`;
+  `<span class="inline-flex h-[18px] w-8 shrink-0 items-center rounded-full p-px shadow-xs ${on ? "bg-brand-500" : "bg-input"}"><span class="block size-4 rounded-full bg-background shadow-xs ${on ? "translate-x-[14px]" : ""}"></span></span>`;
 
-/** A checkbox (ui/checkbox.tsx): `on` checked, `"mixed"` for the dash. */
+/** A checkbox (ui/checkbox.tsx): `on` checked in the brand teal, `"mixed"` for the dash. */
 const checkbox = (on = false) =>
   on
-    ? `<span class="grid size-4 shrink-0 place-items-center rounded-[4px] bg-primary text-primary-foreground"><i class="ph ph-${on === "mixed" ? "minus" : "check"} text-[12px]"></i></span>`
-    : `<span class="block size-4 shrink-0 rounded-[4px] border border-input bg-card shadow-xs"></span>`;
+    ? `<span class="grid size-4 shrink-0 place-items-center rounded-[4px] bg-brand-500 text-white"><i class="ph ph-${on === "mixed" ? "minus" : "check"} text-[14px]"></i></span>`
+    : `<span class="block size-4 shrink-0 rounded-[4px] border border-input shadow-xs"></span>`;
 
-/** A radio dot (ui/radio-group.tsx). */
+/** A radio dot (ui/radio-group.tsx): picked, a teal ring around a 10px teal dot. */
 const radio = (on = false) =>
-  `<span class="grid size-4 shrink-0 place-items-center rounded-full border ${on ? "border-primary" : "border-input bg-card"} shadow-xs">${on ? `<span class="size-2 rounded-full bg-primary"></span>` : ""}</span>`;
+  on
+    ? `<span class="grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-brand-500 shadow-xs"><span class="size-2.5 rounded-full bg-brand-500"></span></span>`
+    : `<span class="block size-4 shrink-0 rounded-full border border-input shadow-xs"></span>`;
 
-/** A segmented control: `options` are labels (or [label, icon]), `on` the chosen index. */
+/** A segmented control, as theme-toggle.tsx draws Light, Dark and System: `options` are labels (or [label, icon]), `on` the chosen index, a raised white chip. */
 const segmented = (options, on = 0) =>
-  `<span class="inline-flex h-8 shrink-0 items-center rounded-lg bg-foreground/8 p-0.5 text-[13px]">${options
+  `<span class="inline-flex h-8 shrink-0 items-center rounded-lg bg-foreground/6 p-0.5 text-sm">${options
     .map((o, i) => {
       const [label, icon] = Array.isArray(o) ? o : [o, ""];
-      return `<span class="flex h-7 items-center gap-1.5 rounded-md px-2.5 ${i === on ? "bg-background font-medium text-foreground shadow-xs" : "text-foreground/60"}">${icon ? `<i class="ph ph-${icon} text-[14px]"></i>` : ""}${label}</span>`;
+      return `<span class="flex h-7 items-center gap-1.5 rounded-md px-2.5 ${i === on ? "bg-card font-medium text-foreground shadow-xs" : "text-muted-foreground"}">${icon ? `<i class="ph ph-${icon} text-[14px]"></i>` : ""}${label}</span>`;
     })
     .join("")}</span>`;
 
-/** A select's trigger (select.tsx SelectTrigger): 36px with 12px corners, the value and a caret, `icon` leading it. */
-const selectBox = (value, { icon = "", w = "" } = {}) =>
-  `<span class="inline-flex h-9 shrink-0 items-center gap-2 rounded-xl bg-gradient-to-b from-white to-[#fafaf9] px-3 text-sm text-foreground shadow-sm" ${w ? `style="width:${w}px"` : ""}>${icon ? `<i class="ph ph-${icon} text-[16px]"></i>` : ""}<span class="min-w-0 flex-1 truncate">${value}</span><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span>`;
+/** The fill every field shares (field-surface.ts): white fading to stone, the shadow's ring its only edge. */
+const FIELD_SURFACE = "bg-linear-to-b from-[light-dark(#fff,#ffffff0d)] to-[light-dark(#fafaf9,#ffffff0d)] shadow-sm";
 
-/** A text field (ui/input.tsx): 36px with 12px corners, or `h: 8` for 32px with 8px. `value` in ink, else `ph` as its placeholder; `focus` rings it. */
+/** A select's trigger (select.tsx SelectTrigger): the value and a caret, `icon` leading it; 36px with 12px corners, or `sm` for 32px with 8px, the size Settings' rows take. */
+const selectBox = (value, { icon = "", w = "", sm = false } = {}) =>
+  `<span class="inline-flex ${sm ? "h-8 rounded-lg" : "h-9 rounded-xl"} shrink-0 items-center gap-2 ${FIELD_SURFACE} px-3 text-sm whitespace-nowrap text-foreground" ${w ? `style="width:${w}px"` : ""}>${icon ? `<i class="ph ph-${icon} text-[16px] text-muted-foreground"></i>` : ""}<span class="min-w-0 flex-1 truncate">${value}</span><i class="ph ph-caret-down text-[16px] opacity-50"></i></span>`;
+
+/** A text field (ui/input.tsx): 36px with 12px corners, `h: 8` for 32px with 8px, `h: 7` for 28px with 6px. `value` in ink, else `ph` as its placeholder; `focus` rings it. */
 const textField = ({ value = "", ph = "", icon = "", focus = false, h = 9, cls = "" } = {}) =>
-  `<span class="flex ${h === 8 ? "h-8 rounded-lg" : "h-9 rounded-xl"} min-w-0 items-center gap-2 border bg-card px-3 text-sm shadow-xs ${focus ? "border-ring ring-3 ring-ring/30" : "border-input"} ${cls}">${icon ? `<i class="ph ph-${icon} text-[15px] text-muted-foreground"></i>` : ""}<span class="min-w-0 flex-1 truncate ${value ? "text-foreground" : "text-muted-foreground"}">${value || ph}</span>${focus ? `<span class="-ml-2 h-4 w-px bg-foreground"></span>` : ""}</span>`;
+  `<span class="flex ${{ 7: "h-7 rounded-md", 8: "h-8 rounded-lg" }[h] ?? "h-9 rounded-xl"} min-w-0 items-center gap-2 ${FIELD_SURFACE} px-3 text-sm ${focus ? "outline-3 outline-ring/50 outline-solid" : ""} ${cls}">${icon ? `<i class="ph ph-${icon} text-[16px] text-muted-foreground"></i>` : ""}<span class="min-w-0 flex-1 truncate ${value ? "text-foreground" : "text-muted-foreground"}">${value || ph}</span>${focus ? `<span class="-ml-2 h-4 w-px bg-foreground"></span>` : ""}</span>`;
 
-/** A many-line field (ui/textarea.tsx). */
+/** A many-line field (ui/textarea.tsx): the field's fill with 12px corners. */
 const textArea = ({ value = "", ph = "", rows = 3, focus = false } = {}) =>
-  `<div class="rounded-lg border bg-card px-3 py-2 text-sm leading-5 shadow-xs ${focus ? "border-ring ring-3 ring-ring/30" : "border-input"}" style="min-height:${rows * 20 + 18}px"><span class="${value ? "" : "text-muted-foreground"}">${value || ph}</span></div>`;
+  `<div class="rounded-xl ${FIELD_SURFACE} px-3 py-2 text-sm leading-5 ${focus ? "outline-3 outline-ring/50 outline-solid" : ""}" style="min-height:${rows * 20 + 18}px"><span class="${value ? "" : "text-muted-foreground"}">${value || ph}</span></div>`;
 
-/** A small badge (ui/badge.tsx): `tone` default, brand, warn or muted. */
+/** A small badge, 18px with 6px corners as the plan chip draws ui/badge.tsx: `tone` default, brand (the lit pale teal), warn or muted. */
 const badge = (label, { tone = "muted" } = {}) =>
-  `<span class="inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-[11px] font-medium ${{ default: "bg-foreground text-background", brand: "bg-brand-50 text-brand-700", warn: "bg-yellow-50 text-yellow-800 ring-1 ring-yellow-200", muted: "bg-foreground/6 text-muted-foreground" }[tone]}">${label}</span>`;
+  `<span class="inline-flex h-4.5 shrink-0 items-center rounded-md px-1.5 text-[11px] leading-none font-semibold tracking-[0.01em] ${{ default: "bg-foreground text-background", brand: "bg-linear-to-b from-brand-500/9 to-brand-500/18 text-brand-700 shadow-[inset_0_1px_0_rgb(255_255_255/0.8),inset_0_0_0_0.5px_color-mix(in_srgb,var(--color-brand-500)_28%,transparent)]", warn: "bg-yellow-50 text-yellow-800 ring-1 ring-yellow-200", muted: "bg-foreground/6 text-muted-foreground" }[tone]}">${label}</span>`;
 
 /** A usage meter: `filled` from 0 to 1, `tone` brand or warn. */
 const meter = (filled, { tone = "brand", w = "100%" } = {}) =>
   `<span class="block h-1.5 overflow-hidden rounded-full bg-foreground/8" style="width:${w}"><span class="block h-full rounded-full ${tone === "warn" ? "bg-warning-500" : "bg-brand-500"}" style="width:${Math.round(filled * 100)}%"></span></span>`;
 
-/** A spinner (ui/spinner.tsx). */
+/** A spinner (ui/spinner.tsx): a 16px ring whose arc turns, a faint full ring under it. `cls` sets its color with `text-*` and its size with `size-*` or `text-[Npx]`. */
 const spinner = (cls = "text-[16px] text-muted-foreground") =>
-  `<i class="ph ph-circle-notch animate-spin ${cls}"></i>`;
+  `<span class="relative inline-flex size-[1em] shrink-0 ${cls}"><span class="absolute inset-0 rounded-full border-2 border-current opacity-15"></span><span class="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-current border-r-current border-b-current"></span></span>`;

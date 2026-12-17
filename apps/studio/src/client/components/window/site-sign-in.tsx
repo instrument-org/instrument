@@ -26,7 +26,7 @@ type SiteSignIn = NonNullable<WindowTab["signIn"]> & { tab: string };
 
 /**
  * The sign-ins on an app's own site still waited on, by slug: the tab the
- * site opened in (`WindowTab.signIn`), the chat that asked, and when the
+ * sign-in is in (`WindowTab.signIn`), the chat that asked, and when the
  * app's connection record was last written as the site opened. Read from
  * the tabs, which are kept across launches, so a card or a page that redraws
  * still knows its site is open, a tab that comes back has its bar, and only
@@ -287,7 +287,7 @@ export function useSiteSignInsEnd() {
 /**
  * The bar over a site the window opened for a sign-in: what to do there and
  * Done, then a word that it is signed in. Only over the tab the sign-in
- * opened, and only while it waits, so the same site in any other tab, or
+ * is in, and only while it waits, so the same site in any other tab, or
  * after the sign-in was skipped, has none. Done answers here and opens
  * nothing. It grows in and folds away with the bookmarks bar's motion
  * (`BAR_MOTION`), the page under it moving with it.

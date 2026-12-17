@@ -504,7 +504,11 @@ export function openInGroup(
             up: side?.tabs.find((entry) => entry.id === side.up),
           }),
         };
-  return select ? selectTab(linked, tab.id) : linked;
+  const opened =
+    isFront && from?.reason === "link" && linkedFrom && tab.kind === "page"
+      ? passSignIn(linked, linkedFrom, tab.id)
+      : linked;
+  return select ? selectTab(opened, tab.id) : opened;
 }
 
 /**
@@ -1700,17 +1704,20 @@ export function stepTrail(
  * A tab closed. The tab up on its side gives way to the next one
  * (`nextUpAfter`), or to `up` where a step back named it; a side's last tab closing leaves the other side as the
  * whole group, with the keyboard. A group's last tab closes like any other,
- * leaving the group with none.
+ * leaving the group with none. A sign-in it took from the tab it was opened
+ * from goes back there.
  */
 export function closeTab(
   state: WindowTabs,
   id: string,
   { up }: { up?: string } = {},
 ): WindowTabs {
-  const group = state.tabs.find((tab) => tab.id === id)?.group;
+  const closing = state.tabs.find((tab) => tab.id === id);
   const out = takeOut(state, id);
-  const closed = group === undefined ? out : normalizeSides(out, group);
-  return up === undefined ? closed : selectTab(closed, up);
+  const closed =
+    closing?.group === undefined ? out : normalizeSides(out, closing.group);
+  const handedBack = closing ? signInBack(closed, closing) : closed;
+  return up === undefined ? handedBack : selectTab(handedBack, up);
 }
 
 /**
@@ -1832,6 +1839,44 @@ export function markSignIn(
       return tab.id === id && signIn !== undefined ? { ...rest, signIn } : rest;
     }),
   };
+}
+
+/**
+ * The sign-in a tab waits on, if any, moved to the page it opened in front of
+ * the person: a popup, or the new tab the site goes on in.
+ */
+function passSignIn(
+  state: WindowTabs,
+  { id: opener, signIn }: WindowTab,
+  opened: string,
+): WindowTabs {
+  return signIn === undefined
+    ? state
+    : markSignIn(state, opened, {
+        ...signIn,
+        passedFrom: [...(signIn.passedFrom ?? []), opener],
+      });
+}
+
+/**
+ * A closed tab's sign-in back on the last tab still open of those it came
+ * through (`passSignIn`).
+ */
+function signInBack(state: WindowTabs, { signIn }: WindowTab): WindowTabs {
+  if (signIn?.passedFrom === undefined) {
+    return state;
+  }
+  const { passedFrom, ...rest } = signIn;
+  const at = passedFrom.findLastIndex((id) =>
+    state.tabs.some((tab) => tab.id === id),
+  );
+  const back = passedFrom[at];
+  return back === undefined
+    ? state
+    : markSignIn(state, back, {
+        ...rest,
+        ...(at > 0 && { passedFrom: passedFrom.slice(0, at) }),
+      });
 }
 
 /** A tab marked as the one its chat was last sent a message from (`workingTabOf`). */
@@ -2360,7 +2405,8 @@ export function restoreGroup(
  * A closed tab back in its group, on the side it had, at the place it had
  * among that side's tabs (as near as the tabs left allow), and up in it
  * with the keyboard, unless it is not to be (`select`), where what is up
- * and the keyboard stay. A tab of a side since gone makes that side again.
+ * and the keyboard stay. A tab of a side since gone makes that side again,
+ * and one that closed waiting on a sign-in takes it from the tab it went to.
  */
 export function reopenTab(
   state: WindowTabs,
@@ -2384,7 +2430,9 @@ export function reopenTab(
     index: Math.min(index, sideTabs.length),
     side,
   });
-  const reopened = normalizeSides({ ...state, tabs }, group);
+  const placed = normalizeSides({ ...state, tabs }, group);
+  const reopened =
+    tab.signIn === undefined ? placed : markSignIn(placed, tab.id, tab.signIn);
   return select ? selectTab(reopened, tab.id) : reopened;
 }
 

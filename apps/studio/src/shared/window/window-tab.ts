@@ -119,9 +119,17 @@ interface TabHistory {
    * connection record was last written as the site opened, and `adopted`
    * when it was a tab already on the site that no press opened. Kept with the
    * tab, so the bar with Done is over it again after a launch and goes when
-   * the tab does.
+   * the tab does. A tab a link or popup of the page brings to the front takes
+   * the mark, and `passedFrom` names the tabs it came through, the first
+   * one first, for the close of this one to hand it back.
    */
-  signIn?: { adopted?: true; chatId?: ChatId; from?: number; slug: string };
+  signIn?: {
+    adopted?: true;
+    chatId?: ChatId;
+    from?: number;
+    passedFrom?: string[];
+    slug: string;
+  };
   /** Visits across the screen/browser boundary; each guest keeps its native history. */
   past?: TabVisit[];
 }

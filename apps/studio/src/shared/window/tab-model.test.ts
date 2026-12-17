@@ -67,6 +67,7 @@ import {
 } from "./tab-model";
 import { closedGroupTabOf } from "./closed-entry";
 import { visitOf } from "./tab-history";
+import { type Opening } from "./tab-openers";
 import { stepOf, stepStackOf } from "@/client/components/window/tab-steps";
 
 const CHAT = StoreId.SessionSchema.parse("ses_01JAAAAAAAAAAAAAAAAAAAAAAA");
@@ -1457,6 +1458,71 @@ describe("a tab marked as an app's sign-in page", () => {
   it("changes nothing for a tab that is not open", () => {
     const state = pages("a");
     expect(markSignIn(state, "gone", { slug: "notes" })).toBe(state);
+  });
+
+  const opened = (
+    state: WindowTabs,
+    id: string,
+    from: Opening,
+    { select = true } = {},
+  ) =>
+    openInGroup(
+      state,
+      { group: "g", id, kind: "page", openedAt: 1 },
+      { from, group: "g", select },
+    );
+  const link = (tab: string) => ({ reason: "link" as const, tab });
+  const notes = { from: 1, slug: "notes" };
+  const waiting = () => markSignIn(pages("a", "b"), "a", notes);
+  const signIns = (state: WindowTabs) =>
+    Object.fromEntries(
+      state.tabs.flatMap(({ id, signIn }) => (signIn ? [[id, signIn]] : [])),
+    );
+
+  it("hands the sign-in to a tab its page opens in front, and takes it back as that closes", () => {
+    const popup = opened(waiting(), "popup", link("a"));
+    expect(signIns(popup)).toEqual({ popup: { ...notes, passedFrom: ["a"] } });
+    expect(signIns(closeTab(popup, "popup"))).toEqual({ a: notes });
+  });
+
+  it("goes back through each tab it passed, past one closed since", () => {
+    const second = opened(
+      opened(waiting(), "first", link("a")),
+      "second",
+      link("first"),
+    );
+    expect(signIns(closeTab(second, "second"))).toEqual({
+      first: { ...notes, passedFrom: ["a"] },
+    });
+    expect(signIns(closeTab(closeTab(second, "first"), "second"))).toEqual({
+      a: notes,
+    });
+  });
+
+  it.each([
+    ["opened behind it", link("a"), { select: false }],
+    [
+      "asked of the window while it was up",
+      { reason: "asked" as const, tab: "a" },
+      {},
+    ],
+  ])("keeps the sign-in from a tab %s", (_case, from, options) => {
+    expect(signIns(opened(waiting(), "new", from, options))).toEqual({
+      a: notes,
+    });
+  });
+
+  it("is on one tab once a closed one that had it is reopened", () => {
+    const popup = opened(waiting(), "popup", link("a"));
+    const reopened = popup.tabs
+      .filter(({ id }) => id === "popup")
+      .reduce(
+        (state, tab) => reopenTab(state, { index: 2, tab }),
+        closeTab(popup, "popup"),
+      );
+    expect(signIns(reopened)).toEqual({
+      popup: { ...notes, passedFrom: ["a"] },
+    });
   });
 });
 

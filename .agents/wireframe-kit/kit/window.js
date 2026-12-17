@@ -10,6 +10,12 @@
 // window-shell.tsx, window-frame.tsx, group-sidebar.tsx, sidebar-search.tsx,
 // group-row-lines.tsx, project-well-head.tsx, project-wells.tsx, side-panel.tsx,
 // side-panel-fit.ts, chats-mark.tsx, inbox-toggle.tsx and studio-sidebar-rail.tsx.
+//
+// Off the Mac (`pc`, for Windows and Linux alike) the window keeps a 32px band of ground
+// over its card, with the app's menu bar at its left and the system's minimize, maximize
+// and close at its right, and Search is the sidebar's first row under that band. Read off
+// the code 2026-12-17 (window-frame.tsx, inbox-toggle.tsx, app-menu-bar.tsx, menubar.tsx,
+// group-sidebar.tsx, caption-buttons.ts), not measured against a running app.
 
 // The ground a step lighter than gray-200, and the card (`--pane`) a hair below the
 // background, so a row in the card's own white stands out (globals.css).
@@ -17,6 +23,15 @@ const GROUND = "bg-[light-dark(#f2f1f0,#151312)]";
 const PANE = "[--color-background:light-dark(#f7f7f6,#1b1917)]";
 /** The window's lights as macOS draws them over the sidebar's top left. */
 const trafficLights = `<div class="flex w-20 shrink-0 items-center gap-2 pl-3"><span class="size-3 rounded-full bg-[#ff5f57]"></span><span class="size-3 rounded-full bg-[#febc2e]"></span><span class="size-3 rounded-full bg-[#28c840]"></span></div>`;
+
+/** The app's menus in the order its window menu lists them (menus/app-window.ts). */
+const APP_MENUS = ["File", "Edit", "View", "Chat", "History", "Bookmarks", "Tab", "Window", "Help"];
+/** The app's menu bar off the Mac (AppMenuBar, ui/menubar.tsx), closed: each menu's name on a 24px label, 2px apart, 4px down and 6px in from the window's top left. */
+const appMenuBar = () =>
+  `<div class="absolute top-1 left-[6px] z-30 flex items-center gap-0.5">${APP_MENUS.map((m) => `<span class="flex h-6 items-center rounded-md px-2.5 text-[13px] text-foreground/80">${m}</span>`).join("")}</div>`;
+/** The system's minimize, maximize and close at the window's top right off the Mac: 46px each, the 32px band's height, in the stone the app asks for (caption-buttons.ts). */
+const captionButtons = ({ dark = false } = {}) =>
+  `<div class="absolute top-0 right-0 z-30 flex h-8" style="color:${dark ? "#d6d3d1" : "#44403c"}">${["minus", "square", "x"].map((i) => `<span class="grid w-[46px] place-items-center"><i class="ph ph-${i} text-[13px]"></i></span>`).join("")}</div>`;
 
 /** A title fading out at its end rather than ending in an ellipsis (`title-fade`), the way a group row or a page tab cuts a long name. */
 const fadeEnd = `[mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent_calc(100%-0.75rem))]`;
@@ -161,7 +176,8 @@ const projectWell = ({ project, groups = [], up = -1, hover = -1, folded = false
  * groupRow objects, `up` the index of the group up, `hover` the one under the pointer,
  * `projectsUp` lights the Projects row. `before` and `after` put a proposal's own rows
  * (or an unpinned projectWell) around the groups under New; `foot` replaces the foot's
- * name.
+ * name. `pc` draws it off the Mac: the 32px band the menu bar stands in, then Search,
+ * 28px tall with 4px under it, and Ctrl+ in place of ⌘.
  */
 const sidebar = ({
   groups = GROUPS,
@@ -175,19 +191,26 @@ const sidebar = ({
   user = "Sam Rivera",
   help = {},
   foot = "",
+  pc = false,
 } = {}) => {
   const rows = groups.map((g, i) => groupRow(i < pinned ? { ...g, pinned: true } : g, { up: i === up, hover: i === hover }));
+  const top = pc
+    ? `<div class="h-8 shrink-0"></div>
+    <div class="flex shrink-0 items-center pr-1 pb-1 pl-2">
+      <div class="relative flex h-7 flex-1 items-center gap-2 rounded-lg bg-foreground/4 pr-2 pl-8 text-[13px] text-muted-foreground"><i class="ph ph-magnifying-glass absolute left-3 text-[14px]"></i><span class="flex-1">Search</span>${softKey("Ctrl+K")}</div>
+    </div>`
+    : `<div class="relative flex h-12 shrink-0 items-center gap-1.5 pt-2 pr-1 pl-20">
+      <div class="relative flex h-7 min-w-7 flex-1 items-center gap-2 rounded-lg bg-foreground/4 pr-2 pl-8 text-[13px] text-muted-foreground"><i class="ph ph-magnifying-glass absolute left-3 text-[14px]"></i><span class="min-w-0 flex-1 truncate">Search</span>${softKey("⌘K")}</div>
+    </div>`;
   return `
   <nav class="relative flex h-full w-80 shrink-0 flex-col">
-    <div class="relative flex h-12 shrink-0 items-center gap-1.5 pt-2 pr-1 pl-20">
-      <div class="relative flex h-7 min-w-7 flex-1 items-center gap-2 rounded-lg bg-foreground/4 pr-2 pl-8 text-[13px] text-muted-foreground"><i class="ph ph-magnifying-glass absolute left-3 text-[14px]"></i><span class="min-w-0 flex-1 truncate">Search</span>${softKey("⌘K")}</div>
-    </div>
+    ${top}
     <div class="relative flex min-h-0 flex-1 flex-col gap-0.5 overflow-hidden pr-1 pb-2 pl-2">
       ${projectsHeading({ up: projectsUp })}
       ${wells.map(projectWell).join("")}
       ${pinned ? `<h2 class="flex h-7 shrink-0 items-end pl-2.5 text-xs font-medium text-muted-foreground">Pinned</h2>${rows.slice(0, pinned).join("")}` : ""}
       <div class="shrink-0 py-1.5"><div class="mx-2.5 h-px bg-border"></div></div>
-      <div class="flex h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium text-foreground/70"><i class="ph ph-plus text-[16px]"></i><span class="flex-1">New</span>${softKey("⌘N")}</div>
+      <div class="flex h-9 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[13px] font-medium text-foreground/70"><i class="ph ph-plus text-[16px]"></i><span class="flex-1">New</span>${softKey(pc ? "Ctrl+N" : "⌘N")}</div>
       ${before}
       ${rows.slice(pinned).join("")}
       ${after}
@@ -354,19 +377,26 @@ const panelBookmarks = ({ bar = BAR_BOOKMARKS, rows = PANEL_BOOKMARKS, float = f
  * `panel` (sidePanel(), or "" for none), `over` (a layer over everything: menus,
  * popovers, dialogs, Settings, ⌘K, a floating side panel), `peek` (the sidebar laid
  * over the card with a shadow, as it slides out over a closed sidebar while the group
- * modifier is held), `dark`.
+ * modifier is held), `dark`. `pc` draws the window on Windows and Linux: the menu bar and
+ * the system's buttons in a 32px band over the card and the side panel, and the sidebar
+ * from sidebar({ pc: true }) unless one is passed.
  */
-const appWindow = ({ sidebar: side = sidebar(), body = chatSide(), sides, panel = "", over = "", peek = false, dark = false } = {}) => {
+const appWindow = ({ pc = false, sidebar: side = sidebar({ pc }), body = chatSide(), sides, panel = "", over = "", peek = false, dark = false } = {}) => {
   const cards = sides
     ? sides.map((s) => (Array.isArray(s) ? sideCard(s[0], s[1]) : sideCard(s))).join("")
     : sideCard(body);
+  const main = `<div class="${PANE} flex min-w-0 flex-1 gap-2 p-2">${cards}</div>
+    ${panel}`;
+  // Off the Mac the card's top is the band's 32px (windowCardTop): 24 here, then the card's own 8.
+  const corner = pc
+    ? `${appMenuBar()}${captionButtons({ dark })}`
+    : `<div class="pointer-events-none absolute top-2 left-0 z-20 flex h-10 items-center">${side ? trafficLights : ""}</div>`;
   return `
   <div class="relative flex h-full overflow-hidden ${GROUND} text-foreground ${dark ? "[color-scheme:dark]" : "[color-scheme:light]"}">
     ${peek && side ? "" : side || ""}
-    <div class="${PANE} flex min-w-0 flex-1 gap-2 p-2">${cards}</div>
-    ${panel}
+    ${pc ? `<div class="flex min-w-0 flex-1 pt-6">${main}</div>` : main}
     ${peek && side ? `<div class="absolute inset-y-0 left-0 z-20 flex border-r border-border ${GROUND} shadow-xl">${side}</div>` : ""}
-    <div class="pointer-events-none absolute top-2 left-0 z-20 flex h-10 items-center">${side ? trafficLights : ""}</div>
+    ${corner}
     ${over}
   </div>`;
 };

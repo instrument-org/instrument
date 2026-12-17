@@ -1,11 +1,6 @@
 import { waitOnWebsite } from "@/electron-main/auth/client";
 import { startAuthCallbackServer } from "@/electron-main/auth/server";
-import {
-  recordHostedFeatures,
-  setHostedFeaturesReader,
-} from "@/electron-main/lib/hosted-features";
-import { recordHostedLimits } from "@/electron-main/lib/hosted-limiter";
-import { fetchNotices } from "@/electron-main/lib/notices";
+import { readBillingStatus } from "@/electron-main/lib/billing-status";
 import { openExternal } from "@/electron-main/lib/open-external";
 import {
   lastPlatformRefusal,
@@ -20,6 +15,7 @@ import { platformApiRpcClient } from "@/electron-main/platform-api/client";
 import { websitePageUrl } from "@/electron-main/platform-api/web-link";
 import { getToken } from "@/electron-main/platform-api/utils";
 import { authenticated, base, devOnly } from "@/electron-main/rpc/base";
+import { publisher } from "@/electron-main/rpc/publisher";
 import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import { setSessionToken } from "@/electron-main/stores/workspace/session";
 import { holdsBackModels } from "@/shared/billing-account";
@@ -52,33 +48,15 @@ async function openBillingPage(url: string) {
 
 const offer = base.handler(() => platformApiRpcClient.billing.offer.call());
 
-/** The last status read's account trouble, to notice the read that brings it on. */
-let lastTrouble: string | undefined;
-
-/**
- * What the account's plan, trial and usage stand at. A read that finds a
- * payment failed or a trial over, where the last one didn't, asks for the
- * notices at once: the service sends the account notice for it, and
- * otherwise Help would only hear at its next poll, hours away.
- */
-async function readStatus() {
-  const read = await platformApiRpcClient.billing.status.call();
-  recordHostedFeatures(read.features, read.account);
-  recordHostedLimits(read.limits);
-  const { state } = read.account;
-  const trouble =
-    state === "payment-failed" || state === "trial-ended" ? state : undefined;
-  if (trouble && trouble !== lastTrouble) {
-    void fetchNotices();
-  }
-  lastTrouble = trouble;
-  return read;
-}
-
-setHostedFeaturesReader(readStatus);
+const live = {
+  /** Each status read, wherever in the app, that found the plan or state changed. */
+  statusChanged: base.handler(async function* ({ signal }) {
+    yield* publisher.subscribe("billing.status-changed", { signal });
+  }),
+};
 
 const status = authenticated.handler(async () => {
-  const read = await readStatus();
+  const read = await readBillingStatus();
   // A plan or trial that landed since the sign-in, which stored no default.
   if (!holdsBackModels(read.account) && getDefaultModelURI() === undefined) {
     void setDefaultModel({ replacing: "nothing" });
@@ -216,6 +194,7 @@ const burn = localDev
 export const billing = {
   dev: { burn, environment, heldBackBillingPage, setDevToken },
   lastRefusal,
+  live,
   offer,
   openWebsite,
   status,

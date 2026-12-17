@@ -1,6 +1,7 @@
 import { type GettingStartedGroups } from "@/shared/getting-started";
 import { type MenuActionId } from "@/shared/menu-actions";
 import { type ChatId } from "@instrument-org/workspace/electron";
+import { type BillingStatus } from "@/electron-main/lib/billing-status";
 import { type AppUpdaterStatus } from "@/electron-main/lib/update-status";
 import { type AppWindowAsk } from "@/electron-main/windows/app-window-asks";
 import { type AppCommand } from "@/shared/app-command";
@@ -199,6 +200,8 @@ interface PublisherEvents {
     provider: Exclude<ConnectProvider, "instrument">;
     url: string;
   };
+  // A billing status read that found the account's plan, trial or state changed.
+  "billing.status-changed": BillingStatus;
   "exceptions.updated": null;
   // The network status the window's corner shows changed.
   "network.status.updated": null;

@@ -14,6 +14,7 @@ vi.mock("electron", () => ({ app: { isPackaged: true } }));
 vi.mock("@/electron-main/auth/client", () => ({}));
 vi.mock("@/electron-main/auth/server", () => ({}));
 vi.mock("@/electron-main/lib/hosted-features", () => ({
+  lastHostedRefusalAt: () => 0,
   recordHostedFeatures: vi.fn(),
   setHostedFeaturesReader: vi.fn(),
 }));
@@ -37,7 +38,9 @@ vi.mock("@/electron-main/platform-api/client", () => ({
   },
 }));
 vi.mock("@/electron-main/platform-api/web-link", () => ({}));
-vi.mock("@/electron-main/platform-api/utils", () => ({}));
+vi.mock("@/electron-main/platform-api/utils", () => ({
+  getToken: () => "mine",
+}));
 vi.mock("@/electron-main/rpc/base", () => ({
   authenticated: os,
   base: os,

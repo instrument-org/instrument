@@ -27,6 +27,7 @@ let last:
       token: null | string | undefined;
     }
   | undefined;
+let lastRefusalAt = 0;
 let lastRefusalRead = 0;
 let readStatus: (() => Promise<{ account: Account }>) | undefined;
 
@@ -134,9 +135,15 @@ export function noteHostedRefusal(refusal: PlatformRefusal, now = Date.now()) {
   ) {
     return;
   }
+  lastRefusalAt = now;
   if (!readStatus || now - lastRefusalRead < REFUSAL_READ_GAP_MS) {
     return;
   }
   lastRefusalRead = now;
   readStatus().catch(() => undefined);
+}
+
+/** When the platform last turned a request away for the account's plan. */
+export function lastHostedRefusalAt() {
+  return lastRefusalAt;
 }

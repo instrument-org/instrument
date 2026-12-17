@@ -137,14 +137,15 @@ func parseDate(_ text: String, endOfDay: Bool = false) -> Date {
   if let day = dayOnly.date(from: text) {
     return endOfDay ? calendar.date(byAdding: .day, value: 1, to: day)! : day
   }
-  let iso = ISO8601DateFormatter()
-  iso.formatOptions = [.withInternetDateTime]
-  if let date = iso.date(from: text) { return date }
-  let local = DateFormatter()
-  local.locale = Locale(identifier: "en_US_POSIX")
-  for format in ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm"] {
-    local.dateFormat = format
-    if let date = local.date(from: text) { return date }
+  let formatter = DateFormatter()
+  formatter.locale = Locale(identifier: "en_US_POSIX")
+  // XXXXX reads Z, +02:00 and +0200; the forms without it are local time.
+  for format in [
+    "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX", "yyyy-MM-dd'T'HH:mm:ssXXXXX", "yyyy-MM-dd'T'HH:mmXXXXX",
+    "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm",
+  ] {
+    formatter.dateFormat = format
+    if let date = formatter.date(from: text) { return date }
   }
   fail(
     "\(text) is not a date this reads: today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30.")

@@ -9,7 +9,7 @@ const META = {
   title: "Kit baseline: every surface as built",
   line: "Everything the wireframe kit draws as the app ships today: the sidebar and its tab groups, a chat, the new tab, pages and Files inside a group, the side panel, Settings and the overlays, setup, and the Mac and web around the app.",
   source:
-    "We drew the window frames with the kit in kit/, trued to the snapshot library's tab-group states (2026-12-02). The chats, files, pages, prices, projects and release notes are the kit's invented pricing scenario. The desktop, menu bar, notification, Finder and website frames come from mac.js, drawn from macOS and a generic browser without measuring.",
+    "We drew the window frames with the kit in kit/, trued to the snapshot library's tab-group states (2026-12-02). The chats, files, pages, prices and projects are the kit’s invented pricing scenario; the release notes are 3.1.4’s and those before it. The desktop, menu bar, notification, Finder and website frames come from mac.js, drawn from macOS and a generic browser without measuring.",
   slotH: 300,
 };
 
@@ -396,7 +396,7 @@ const pageStates = [
     note: "Help alone in its group: ask about the app or press a starter question, reach the team, and the latest release notes as cards.",
     measure: "help",
     body: appWindow({
-      sidebar: sidebar({ groups: [{ title: "Help", line: "Version 3.0.4", tab: { icon: `<i class="ph ph-question text-[15px]"></i>` } }], up: 0 }),
+      sidebar: sidebar({ groups: [{ title: "Help", line: "Version 3.1.4", tab: { icon: `<i class="ph ph-question text-[15px]"></i>` } }], up: 0 }),
       body: pageSide({ tabs: [{ title: "Help", icon: `<i class="ph ph-question text-[15px]"></i>` }], toggle: true, end: "none", body: helpPlace(), field: { chip: `<i class="ph ph-question text-[14px]"></i>Help`, star: false } }),
       panel: sidePanel(),
     }),

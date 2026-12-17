@@ -138,24 +138,20 @@ const appsPlace = ({ columns = 2, ai = true, yours = [], ready = APPS_READY, mor
 
 /**
  * Help as a page in a tab (help-page.tsx), 768px wide: the serif title with the version
- * line at its right ("Instrument 3.0.4", then ` · ${status}` when `status` says Up to
+ * line at its right ("Instrument 3.1.4", then ` · ${status}` when `status` says Up to
  * date, Update ready or Downloading update), the ask box (`ask`, focused, no +), the
  * starter questions under it (`questions`, STARTER_QUESTIONS; [] for none), the round links (Send feedback, Support, Keyboard shortcuts with its keys), `cards` (a
  * proposal's own HTML for what needs the person), then What's new: a rule with See all ›
  * at its end over three release cards (`versions`: [label, date, summary, mark], `mark`
- * "This version" or "Update ready").
+ * "This version" or "Update ready"; the newest three of RELEASES by default).
  */
 const helpPlace = ({
-  version = "3.0.4",
+  version = "3.1.4",
   status = "",
   ask = "",
   questions = ["What can Instrument do for me?", "How do I connect my apps?", "How do I bring in what another AI knows about me?"],
   cards = "",
-  versions = [
-    ["version 3.0.4", "Dec 7", "One row of controls on every tab, messages you can send while a chat works, and pages that open where you left them.", "This version"],
-    ["3.0.4 beta 1", "Dec 7", "Web pages show again in tabs."],
-    ["3.0.4 beta 0", "Dec 7", "A simpler top bar on every tab, and messages you can send while a chat works."],
-  ],
+  versions = RELEASES.slice(0, 3).map((r, i) => [r.version.replace(/^Version /, "version "), r.date, r.summary, i === 0 ? "This version" : ""]),
 } = {}) => {
   const link = (inner) => `<span class="inline-flex h-7.5 items-center gap-1.5 rounded-full px-3 text-[13px] text-foreground/80 ring-1 ring-foreground/10 ring-inset">${inner}</span>`;
   const glyph = (name) => `<i class="ph ph-${name} text-[14px] text-muted-foreground"></i>`;

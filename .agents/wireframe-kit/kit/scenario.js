@@ -282,12 +282,12 @@ const FOLDER_ROWS = [
   ["md", "q3-board-update.md", "Oct 6, 2026 at 12:45 PM", "61 KB", "Q3 board update"],
 ];
 
-/** The release notes the kit's What's new shows, newest first: { version, date, summary, points, folded }. */
+/** What’s new as the app shows it running 3.1.4: the published release notes (their opening line and points), newest first, as { version, date, summary, points, folded }. */
 const RELEASES = [
-  { version: "3.0.4", date: "Dec 7", summary: "One row of controls on every tab, messages you can send while a chat works, and more apps to connect.", points: ["One row per tab. Each tab’s controls now sit in a single row with the path to where you are.", "Send while a chat works. A message sent mid-step waits under the work until the chat reads it. Press Command-Enter to send it right away, or Undo send to take it back into the box.", "Tell me when. Ask a chat to tell you when something happens, and it checks in the background and comes back to you."] },
-  { version: "3.0.4 beta 1", date: "Dec 7", summary: "Web pages show again in tabs.", folded: true },
-  { version: "3.0.4 beta 0", date: "Dec 7", summary: "A simpler top bar on every tab, and messages you can send while a chat works.", folded: true },
-  { version: "3.0.3", date: "Dec 6", summary: "Faster tabs, and chats can do more in your Mac’s own apps.", folded: true },
+  { version: "Version 3.1.4", date: "Dec 16", summary: "Experimental features in Settings › Labs, tabs that show when a chat is working, and the Trash for iCloud folders.", points: ["Labs. Settings › Labs lists experimental features anyone can turn on, starting with the context ring and guide pages.", "A working chat’s tab shows a spinner. A tab using the microphone or camera shows a red mark.", "Right-click a tab group to reach its chat’s or page’s own actions, such as Rename and Archive.", "Files in Desktop and Documents folders that sync to iCloud can now be moved to the Trash. That includes memories you ask Instrument to forget."] },
+  { version: "Version 3.1.3", date: "Dec 16", summary: "Chats stop on their own when a model gets stuck thinking, and a new tab across from a chat opens the browser start page.", folded: true },
+  { version: "Version 3.1.2", date: "Dec 16", summary: "Instrument opens again on Windows PCs whose Documents folder is on another drive or a server, with new notifications and better short windows.", folded: true },
+  { version: "3.1.2 beta 4", date: "Dec 16", summary: "Instrument opens on Windows where a leftover lock file stopped it, and a crash at startup is recorded so it can be reported.", folded: true },
 ];
 
 /** The bookmarks bar's own bookmarks, as [mark HTML, name]: the Competitors folder, then two pages. */

@@ -75,6 +75,18 @@ export function WindowFrame({
   // React's style type has no custom properties; the toaster sizes every
   // toast from this one.
   const toastStyle = { "--width": `${toastWidth}px` } as CSSProperties;
+  const frameRef = (frame: HTMLDivElement | null) => {
+    if (!frame) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      setWindowWidth(frame.offsetWidth);
+    });
+    observer.observe(frame);
+    return () => {
+      observer.disconnect();
+    };
+  };
   return (
     // The band across the top is the window's, so every menu, popover and
     // tooltip is held below it: on macOS the traffic lights are drawn over that
@@ -89,18 +101,7 @@ export function WindowFrame({
         className="relative flex h-full flex-col bg-ground"
         data-testid={bar || !hasBar ? "app-page" : undefined}
         inert={isSetupUp}
-        ref={(frame) => {
-          if (!frame) {
-            return;
-          }
-          const observer = new ResizeObserver(() => {
-            setWindowWidth(frame.offsetWidth);
-          });
-          observer.observe(frame);
-          return () => {
-            observer.disconnect();
-          };
-        }}
+        ref={frameRef}
       >
         {/* The bar is the window's own row and reserves the band the traffic
           lights are drawn in, so no column below has to leave a gap for them. */}

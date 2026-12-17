@@ -654,6 +654,10 @@ export function FilesScreen({
       </>
     ) : null;
 
+  const pageSlotRef = (element: HTMLDivElement | null) => {
+    setSlot(element);
+    setPageSlot(element);
+  };
   // The page's file drawn into the slot the viewer gives it.
   const pageInSlot = isMarkUnread
     ? { page: <div className="h-full" /> }
@@ -671,10 +675,7 @@ export function FilesScreen({
               {...(hostedTarget === undefined
                 ? {}
                 : { "data-hosted-page-tab": hostedTarget })}
-              ref={(element) => {
-                setSlot(element);
-                setPageSlot(element);
-              }}
+              ref={pageSlotRef}
             />
           ),
         };

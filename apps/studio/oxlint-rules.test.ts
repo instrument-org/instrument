@@ -913,3 +913,29 @@ new RuleTester({
     },
   ],
 });
+
+const inlineStateRefRule = plugin.rules["no-inline-state-ref"];
+if (!inlineStateRefRule) {
+  throw new Error("The plugin has no studio/no-inline-state-ref rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("no-inline-state-ref", inlineStateRefRule, {
+  invalid: [
+    {
+      code: `const a = <div ref={(element) => { boxRef.current = element; setBox(element); }} />;`,
+      errors: [{ data: { setter: "setBox" }, messageId: "inlineStateRef" }],
+    },
+    {
+      code: `const a = <aside ref={(node) => () => { setSlot(null); }} />;`,
+      errors: [{ data: { setter: "setSlot" }, messageId: "inlineStateRef" }],
+    },
+  ],
+  valid: [
+    `const a = <div ref={boxRef} />;`,
+    `const a = <div ref={(element) => { rowRefs.current.set(key, element); }} />;`,
+    // An imported set* is a plain function, not a state setter.
+    `import { setViewerZoomKeys } from "./keys"; const a = <div ref={(element) => element ? setViewerZoomKeys(element) : undefined} />;`,
+  ],
+});

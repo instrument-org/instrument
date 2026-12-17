@@ -31,6 +31,81 @@ const noRawAnchor = defineRule({
   },
 });
 
+/** Every call in `node`, those in functions defined inside it included. */
+function callsIn(node: ESTree.Node, found: ESTree.CallExpression[] = []) {
+  if (node.type === "CallExpression") {
+    found.push(node);
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "parent") {
+      continue;
+    }
+    for (const child of Array.isArray(value) ? value : [value]) {
+      if (
+        child !== null &&
+        typeof child === "object" &&
+        typeof (child as { type?: unknown }).type === "string"
+      ) {
+        callsIn(child as ESTree.Node, found);
+      }
+    }
+  }
+  return found;
+}
+
+const noInlineStateRef = defineRule({
+  create(context) {
+    const imported = new Set<string>();
+    return {
+      ImportDeclaration(node) {
+        for (const specifier of node.specifiers) {
+          imported.add(specifier.local.name);
+        }
+      },
+      JSXAttribute(node) {
+        if (
+          node.name.type !== "JSXIdentifier" ||
+          node.name.name !== "ref" ||
+          node.value?.type !== "JSXExpressionContainer"
+        ) {
+          return;
+        }
+        const ref = node.value.expression;
+        if (
+          ref.type !== "ArrowFunctionExpression" &&
+          ref.type !== "FunctionExpression"
+        ) {
+          return;
+        }
+        if (!ref.body) {
+          return;
+        }
+        const setter = callsIn(ref.body).find(
+          (call) =>
+            call.callee.type === "Identifier" &&
+            /^set[A-Z]/.test(call.callee.name) &&
+            !imported.has(call.callee.name),
+        );
+        if (setter?.callee.type === "Identifier") {
+          context.report({
+            data: { setter: setter.callee.name },
+            messageId: "inlineStateRef",
+            node: ref,
+          });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      inlineStateRef:
+        "This ref calls {{setter}} and is written inline, so the React Compiler rebuilds it with the JSX around it. Each new ref is called with null and then the element, two state updates in every commit, and enough of them in a row end in React error #185. Make it a const before the return (`const fooRef = (element) => { …; {{setter}}(element); };`), which the compiler memoizes on the setter alone, and pass that.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 const oneTooltipProvider = defineRule({
   create(context) {
     return {
@@ -2629,6 +2704,7 @@ export default definePlugin({
     "no-doubled-edge": noDoubledEdge,
     "no-either-command-key": noEitherCommandKey,
     "no-import-meta-url-pathname": noImportMetaUrlPathname,
+    "no-inline-state-ref": noInlineStateRef,
     "no-junction-following-fs": noJunctionFollowingFs,
     "no-loose-timers": noLooseTimers,
     "no-os-words": noOsWords,

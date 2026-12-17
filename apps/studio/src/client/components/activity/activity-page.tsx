@@ -487,6 +487,10 @@ export function ActivityPage({
   const today = new Date(
     Math.max(until, newerActions.dataUpdatedAt, newerRequests.dataUpdatedAt),
   ).setHours(0, 0, 0, 0);
+  const pageElementRef = (element: HTMLDivElement | null) => {
+    pageRef.current = element;
+    setFrame(element);
+  };
 
   return (
     <div
@@ -496,10 +500,7 @@ export function ActivityPage({
       )}
       data-find-surface
       onKeyDown={boxes.onKeyDown}
-      ref={(element) => {
-        pageRef.current = element;
-        setFrame(element);
-      }}
+      ref={pageElementRef}
     >
       {/* The search and the page's menu are on the tab's bar. */}
       <InRow slot="menu">

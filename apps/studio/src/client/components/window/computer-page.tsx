@@ -776,10 +776,10 @@ export function ComputerPage({
       volumes={places.data.volumes}
     />
   );
-  // Kept out of the folder's JSX so the compiler gives it a memo slot of its
-  // own: a ref that changed with each render would set the box to null and
-  // back in every commit, a render each time, until React gives up on the
-  // loop (error #185) while a drag re-renders the folder.
+  const frameElementRef = (element: HTMLDivElement | null) => {
+    frameRef.current = element;
+    setFrame(element);
+  };
   const browserBoxRef = (node: HTMLDivElement | null) => {
     browserRef.current = node;
     setBrowserBox(node);
@@ -791,10 +791,7 @@ export function ComputerPage({
     <div
       // No line under the tab's bar: Files' bar draws its own.
       className="@container/finder relative flex h-full min-h-0"
-      ref={(element) => {
-        frameRef.current = element;
-        setFrame(element);
-      }}
+      ref={frameElementRef}
     >
       {/* In a tab the folder's controls go at the end of the tab's row,
           after the path, its star and its ⋯. */}

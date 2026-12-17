@@ -391,6 +391,16 @@ export function SidePanelFloat({
       window.removeEventListener("keydown", keyDownOutside, { capture: true });
     };
   }, []);
+  // The slot stays this one's through its slide out, and is given up only if
+  // nothing has taken it since.
+  const asideRef = (node: HTMLElement | null) => {
+    panelRef.current = node;
+    setSlot(node);
+    return () => {
+      panelRef.current = null;
+      setSlot((slot) => (slot === node ? null : slot));
+    };
+  };
   return (
     <motion.aside
       animate="in"
@@ -398,16 +408,7 @@ export function SidePanelFloat({
       className="absolute right-3 bottom-3 z-30 flex min-h-0 flex-col rounded-xl bg-background pr-1 pb-1 pl-1 shadow-xl"
       exit="out"
       initial="out"
-      // The slot stays this one's through its slide out, and is given up
-      // only if nothing has taken it since.
-      ref={(node) => {
-        panelRef.current = node;
-        setSlot(node);
-        return () => {
-          panelRef.current = null;
-          setSlot((slot) => (slot === node ? null : slot));
-        };
-      }}
+      ref={asideRef}
       style={{ top: windowCardTop(isMacOS()) + 4, width }}
       variants={FLOAT_SLIDE}
     />

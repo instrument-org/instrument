@@ -106,6 +106,10 @@ export function MarkdownDocument({
   // is nowhere to jump to.
   const hasOutline = headings.length >= 2;
   const column = hasOutline && isMeasured && showsPanel(fold);
+  const scrollElementRef = (element: HTMLDivElement | null) => {
+    scrollRef.current = element;
+    setScrollElement(element);
+  };
 
   return (
     <div
@@ -115,10 +119,7 @@ export function MarkdownDocument({
       <div className="relative flex min-w-0 flex-1">
         <div
           className="relative min-w-0 flex-1 overflow-auto scroll-fade-none"
-          ref={(element) => {
-            scrollRef.current = element;
-            setScrollElement(element);
-          }}
+          ref={scrollElementRef}
         >
           {hasOutline && !column && (
             <MarkdownOutline

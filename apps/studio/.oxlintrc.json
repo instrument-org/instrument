@@ -683,6 +683,7 @@
     "studio/bold-icons": "error",
     "studio/no-doubled-edge": "error",
     "studio/no-pointer-hold-attribute": "error",
+    "studio/no-inline-state-ref": "error",
     "studio/no-raw-anchor": "error",
     "studio/no-raw-webview": "error",
     "studio/no-router-link": "error",

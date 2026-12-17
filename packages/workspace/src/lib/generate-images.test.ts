@@ -306,6 +306,31 @@ describe("generateImageStream", () => {
     expect(only?.isOk() && only.value.modelId).toBe("gpt-image-2.6-sunburst");
   });
 
+  it("names the model Instrument says made a buffered image", async () => {
+    const selected = mockImageModel(OUR_MODELS.providerType);
+    vi.mocked(generateImage).mockResolvedValue({
+      images: [{ base64: "aGk=", mediaType: "image/png" }],
+      // The SDK's model id is the one it asked for; the header names the
+      // one that answered.
+      responses: [
+        {
+          headers: { "x-instrument-image-model": "openai/gpt-image-2.6-flare" },
+          modelId: selected.model.id,
+        },
+      ],
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+    } as unknown as Awaited<ReturnType<typeof generateImage>>);
+
+    // A source image keeps Instrument's image on the buffered path.
+    const [only] = await collectStream(selected, {
+      sourceImages: [Buffer.from("png")],
+    });
+
+    expect(only?.isOk() && only.value.modelIdServed).toBe(
+      "openai/gpt-image-2.6-flare",
+    );
+  });
+
   it("keeps the quality Instrument says an image was generated at", async () => {
     const selected = mockImageModel(OUR_MODELS.providerType);
     vi.mocked(streamOpenRouterImage).mockImplementation(function* () {

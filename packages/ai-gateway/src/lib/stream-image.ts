@@ -19,6 +19,12 @@ import { planRefusalIn } from "./read-platform-refusal";
  */
 export const IMAGE_QUALITY_HEADER = "x-instrument-image-quality";
 
+/**
+ * The header Instrument's platform names the model that made an image in,
+ * which the buffered SDK call keeps while it drops the body's `model`.
+ */
+export const IMAGE_MODEL_HEADER = "x-instrument-image-model";
+
 export interface ImageStreamUsage {
   inputTokens?: number;
   outputTokens?: number;

@@ -8,6 +8,7 @@ import {
   findImageModel,
   firstImageModelURI,
   getImageModelFor,
+  IMAGE_MODEL_HEADER,
   IMAGE_QUALITY_HEADER,
   type ImageGenerationProviderType,
   type ImageProviderConfig,
@@ -368,7 +369,8 @@ export async function generateBufferedImage({
         modelId: model.modelId,
         modelIdServed: servedModelId(
           model.modelId,
-          imageResult.responses[0]?.modelId,
+          imageResult.responses[0]?.headers?.[IMAGE_MODEL_HEADER] ??
+            imageResult.responses[0]?.modelId,
         ),
         quality: generatedQuality(
           imageResult.responses[0]?.headers?.[IMAGE_QUALITY_HEADER],

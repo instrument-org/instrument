@@ -62,9 +62,9 @@ const chatStates = [
   },
   {
     title: "Tab group menu",
-    note: "Right-clicking a group's row opens its menu: new window, duplicate, pin, name, and the four ways to close.",
+    note: "Right-clicking a group's row opens its menu: first the lead chat's own items under its title, then the group's: new window, duplicate, move to a project, pin, and the four ways to close.",
     measure: "tg-group-row-menu",
-    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], GROUPS[0]], up: 2, hover: 1 }), body: chatSide({ body: pricing(3) }), over: groupMenu() }),
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], GROUPS[0]], up: 2, hover: 1 }), body: chatSide({ body: pricing(3) }), over: groupMenu({ top: 142 }) }),
   },
   {
     title: "Pinned group",

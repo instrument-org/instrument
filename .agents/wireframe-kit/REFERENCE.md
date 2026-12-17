@@ -56,7 +56,7 @@ Measured 2026-12-17 off tg-three-groups, tg-project-sidebar, tg-pinned-group, tg
 | `projectByName(name)` | The `PROJECTS` entry, or a stand-in with the name |
 | `projectMark(project, size, { plain })`, `projectWords(project)` | A project's emoji on its tint (`sm` 14, `md` 16, `lg` 44; `plain` without the tint), and its name in its ink |
 | `projectBadge(inner, project)` | A mark wearing a project's 10px mark cut into its lower right corner |
-| `groupMenu({ left, top, pinned, project, named, up, above, below })` | A tab group's menu from a right click on its row: Open in New Window, Duplicate Tab Group, Pin Tab Group (Pin Project to Sidebar for a group of a project), Name Tab Group, then the Close rows (⇧⌘W on the group `up`) |
+| `groupMenu({ left, top, lead, title, pinned, project, named, tabs, wells, inWell, up, above, below })` | A tab group's menu from a right click on its row: the lead chat's own items under its `title` (`lead` rows for a page, false for none), then Open in New Window, Duplicate Tab Group, Move to Project (`wells`), Remove from Project (`inWell`), Pin Tab Group (Pin Project to Sidebar for a group of a project), Name Tab Group once it has `tabs` > 1 or a name, then the Close rows (⇧⌘W on the group `up`). Measured 2026-12-17 off tg-group-row-menu |
 | `projectMenu({ left, top, pinned, folded, groups })` | A project's menu from its well's head: New Chat, Collapse or Expand, Edit Project…, Edit Instructions, Show in Files, Unpin from Sidebar, Close Tab Group(s), Delete Project… |
 
 ## A chat (`chat.js`)

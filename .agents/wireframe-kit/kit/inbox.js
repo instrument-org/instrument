@@ -1,8 +1,9 @@
 // ---- projects and the tab group's menu ------------------------------------------
 // What the sidebar, a chat's crumb and the side panel draw a project with (project-mark.tsx,
 // project-words), the menu a tab group's row opens on a right click (group-row-menu.tsx),
-// and the menu a project's well opens (project-menu.tsx); measured 2026-12-08 off
-// tg-three-groups and the code. The sidebar, its wells and the side panel themselves are
+// with its lead tab's items (group-lead-items.tsx, chat-tab-menu.tsx), and the menu a
+// project's well opens (project-menu.tsx); measured 2026-12-17 off tg-group-row-menu,
+// tg-project-sidebar and the code. The sidebar, its wells and the side panel themselves are
 // in window.js.
 
 const projectByName = (name) => PROJECTS.find((t) => t.name === name) ?? { name, emoji: "", color: "#007fc3" };
@@ -31,32 +32,77 @@ const projectBadge = (inner, project) => {
 };
 
 /**
- * A tab group's menu, right-clicked on its sidebar row (group-row-menu.tsx): Open in New
- * Window and Duplicate Tab Group, then Pin Tab Group (Unpin when `pinned`; for a group of
- * a project, `project`, Pin Project to Sidebar or, with `pinned`, Unpin Project from
- * Sidebar) and Name Tab Group (Rename when `named`), then Close Tab Group (⇧⌘W on the
- * group up, `up`), Close Other Tab Groups, and Above and Below only where there are groups
- * above or below (`above`, `below`).
+ * A tab group's menu, right-clicked on its sidebar row (group-row-menu.tsx). First the
+ * row's lead tab under its title in small muted words (group-lead-items.tsx): for a
+ * chat (`lead` "chat", the default) its own menu (chat-header.tsx ChatMenuItems): Mark
+ * as Unread and Add to Bookmarks, Rename and Project, Export as Markdown… and Copy,
+ * Send Feedback…, Archive, the red Delete Chat; `lead` an array of menu rows for a
+ * page's or file's actions, or false for a row with none (a new tab, Settings, a
+ * folder, a named group). `title` is the lead's title. Then the group's: Open in New
+ * Window and Duplicate Tab Group; Move to Project while the sidebar shows wells
+ * (`wells`) and Remove from Project for a group in one (`inWell`); Pin Tab Group (Unpin
+ * when `pinned`; for a group of a project, `project`, Pin Project to Sidebar or, with
+ * `pinned`, Unpin Project from Sidebar) and Name Tab Group only once the group has more
+ * than one tab or a name (`named` makes it Rename); then Close Tab Group (⇧⌘W on the
+ * group up, `up`), Close Other Tab Groups, and Above and Below only where there are
+ * groups above or below (`above`, `below`).
  */
-const groupMenu = ({ left = 164, top = 337, pinned = false, project = false, named = false, up = false, above = true, below = true } = {}) =>
-  menu(
+const groupMenu = ({
+  left = 164,
+  top = 142,
+  lead = "chat",
+  title = ROWS[1].title,
+  pinned = false,
+  project = false,
+  named = false,
+  tabs = 1,
+  wells = true,
+  inWell = false,
+  up = false,
+  above = true,
+  below = true,
+} = {}) => {
+  const leadRows =
+    lead === "chat"
+      ? [
+          { icon: "notification", label: "Mark as Unread" },
+          { icon: "star", label: "Add to Bookmarks" },
+          "rule",
+          { icon: "pencil-simple", label: "Rename" },
+          { icon: "cards-three", label: "Project", sub: true },
+          "rule",
+          { icon: "file-arrow-down", label: "Export as Markdown…" },
+          { icon: "copy", label: "Copy", sub: true },
+          "rule",
+          { icon: "chat-teardrop-text", label: "Send Feedback…" },
+          "rule",
+          { icon: "archive", label: "Archive" },
+          "rule",
+          { icon: `<i class="ph ph-trash text-[16px]"></i>`, label: "Delete Chat", danger: true },
+        ]
+      : lead || [];
+  return menu(
     [
+      ...(leadRows.length ? [{ head: `<span class="block truncate">${title}</span>` }, ...leadRows, "rule"] : []),
       { icon: "app-window", label: "Open in New Window" },
       { icon: "copy", label: "Duplicate Tab Group" },
       "rule",
+      ...(wells ? [{ icon: "cards-three", label: "Move to Project", sub: true }] : []),
+      ...(inWell ? [{ icon: "minus-circle", label: "Remove from Project" }] : []),
       {
         icon: pinned ? "push-pin-slash" : "push-pin",
         label: project ? (pinned ? "Unpin Project from Sidebar" : "Pin Project to Sidebar") : pinned ? "Unpin Tab Group" : "Pin Tab Group",
       },
-      { icon: "pencil-simple", label: named ? "Rename Tab Group" : "Name Tab Group" },
+      ...(named || tabs > 1 ? [{ icon: "pencil-simple", label: named ? "Rename Tab Group" : "Name Tab Group" }] : []),
       "rule",
       { icon: "x", label: "Close Tab Group", keys: up ? "⇧⌘W" : "" },
       { icon: "x-square", label: "Close Other Tab Groups" },
       ...(above ? [{ icon: "arrow-line-up", label: "Close Tab Groups Above" }] : []),
       ...(below ? [{ icon: "arrow-line-down", label: "Close Tab Groups Below" }] : []),
     ],
-    { left, top, w: 240 },
+    { left, top, w: leadRows.length ? 288 : 240 },
   );
+};
 
 /**
  * A project's menu, right-clicked on its well's head (project-menu.tsx, the same rows as

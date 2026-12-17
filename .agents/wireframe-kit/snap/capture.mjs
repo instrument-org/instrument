@@ -1749,9 +1749,14 @@ async function captureStates(/** @type {string[]} */ names) {
     else node([WALK, "seed", path.join(import.meta.dirname, "seed", `${SEED}.seed.json`)]);
   }
 
-  /** Stops the room and waits for its port to come free, so a boot straight after finds it free. */
+  /** Stops the room, if it runs, and waits for its port to come free, so a boot straight after finds it free. */
   const stop = async () => {
-    const port = Number(node([DRIVE, "port", "--clean-room", ROOM]).trim());
+    let port;
+    try {
+      port = Number(node([DRIVE, "port", "--clean-room", ROOM]).trim());
+    } catch {
+      return;
+    }
     node([DRIVE, "stop", "--clean-room", ROOM]);
     const { connect } = await import("node:net");
     const listening = () =>

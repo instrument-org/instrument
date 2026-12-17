@@ -470,9 +470,9 @@ export async function openRecoveryWindow({
     );
     fit(await window.webContents.executeJavaScript(HEIGHT));
   } catch (error) {
-    // The caller has another way on, which closing this must not end.
+    // The caller has another way on and ends the process itself. Closing the
+    // window here would have Electron quit first, as it does after the last one.
     isLeaving = true;
-    window.destroy();
     throw error;
   }
   window.center();

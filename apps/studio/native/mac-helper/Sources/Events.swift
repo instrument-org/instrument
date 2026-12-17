@@ -167,7 +167,7 @@ func priorityName(_ priority: Int) -> Any {
 func reminderAnswer(_ reminder: EKReminder) -> [String: Any] {
   [
     "completed": reminder.isCompleted,
-    "due": iso(reminder.dueDateComponents.flatMap { Calendar.current.date(from: $0) }),
+    "due": dueText(reminder.dueDateComponents),
     "id": reminder.calendarItemIdentifier,
     "link": "x-apple-reminderkit://REMCDReminder/\(reminder.calendarItemIdentifier)",
     "list": reminder.calendar.title, "notes": reminder.notes ?? NSNull(),
@@ -182,8 +182,19 @@ func reminderWithId(_ id: String) -> EKReminder {
   return reminder
 }
 
+/// A due given without a time (today, 2026-10-06) is a day with no time, as
+/// Reminders makes one; every form with a time has a colon.
 func dueComponents(_ text: String) -> DateComponents {
-  Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: parseDate(text))
+  let fields: Set<Calendar.Component> =
+    text.contains(":") ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
+  return Calendar.current.dateComponents(fields, from: parseDate(text))
+}
+
+/// A day with no time answers as 2026-10-06, a timed due as its moment.
+func dueText(_ due: DateComponents?) -> Any {
+  guard let due, let date = Calendar.current.date(from: due) else { return NSNull() }
+  guard due.hour == nil else { return iso(date) }
+  return String(format: "%04d-%02d-%02d", due.year ?? 0, due.month ?? 0, due.day ?? 0)
 }
 
 func saveReminder(_ reminder: EKReminder, _ what: String) {

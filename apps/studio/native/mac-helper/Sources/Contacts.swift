@@ -81,10 +81,14 @@ func contactAnswer(_ found: CNContact) -> [String: Any] {
   ]
 }
 
-func contactWithId(_ id: String, keys: [CNKeyDescriptor] = contactKeys) -> CNContact {
-  do { return try contactStore.unifiedContact(withIdentifier: id, keysToFetch: keys) } catch {
-    fail("No contact has the id \(id); search for it again.")
-  }
+/// The contact an id names: one card by its own id (the id add-contact
+/// answers, which a change then reaches alone), or a linked person by the
+/// id a search answers, every card in it at once.
+func contactWithId(_ id: String) -> CNContact {
+  let cards = cardsOf([id], keys: contactKeys)
+  if cards.count == 1 { return cards[0] }
+  do { return try contactStore.unifiedContact(withIdentifier: id, keysToFetch: contactKeys) }
+  catch { fail("No contact has the id \(id); search for it again.") }
 }
 
 /// The cards one person is made of: their own, or each card in another

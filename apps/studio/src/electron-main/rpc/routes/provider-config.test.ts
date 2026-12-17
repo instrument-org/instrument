@@ -16,6 +16,7 @@ import { providerConfig } from "./provider-config";
 const mocks = vi.hoisted(() => ({
   canSaveKeys: true,
   configs: [] as AIGatewayProviderConfig.Type[],
+  forgetImageModelOf: vi.fn(),
   grokPlanSwitchedOnHere: vi.fn(() => Promise.resolve()),
   setProviderConfigEnabled: vi.fn(),
   verifyAPIKey: vi.fn(),
@@ -30,6 +31,12 @@ vi.mock("@/electron-main/lib/openrouter-connect", () => ({
 }));
 vi.mock("@/electron-main/lib/set-default-model", () => ({
   setDefaultModel: vi.fn(),
+}));
+vi.mock("@/electron-main/lib/image-model", () => ({
+  forgetImageModelOf: mocks.forgetImageModelOf,
+}));
+vi.mock("@/electron-main/lib/actions", () => ({
+  recordPersonAction: vi.fn(),
 }));
 vi.mock("@/electron-main/lib/capture-server-exception", () => ({
   captureServerException: vi.fn(),
@@ -103,6 +110,29 @@ describe("providerConfig.setEnabled", () => {
     );
 
     expect(mocks.grokPlanSwitchedOnHere).not.toHaveBeenCalled();
+  });
+});
+
+describe("providerConfig.remove", () => {
+  it("clears an image model on the connection removed", async () => {
+    const set = vi.fn();
+    vi.mocked(getProviderConfigsStore).mockReturnValue({
+      get: () => mocks.configs,
+      set,
+    } as unknown as ReturnType<typeof getProviderConfigsStore>);
+
+    await call(
+      providerConfig.remove,
+      { id: AIProviderConfigIdSchema.parse("k1") },
+      options,
+    );
+
+    expect(set).toHaveBeenCalledWith("providers", [
+      config("g1", "grok-account"),
+    ]);
+    expect(mocks.forgetImageModelOf).toHaveBeenCalledWith(
+      config("k1", "openai"),
+    );
   });
 });
 

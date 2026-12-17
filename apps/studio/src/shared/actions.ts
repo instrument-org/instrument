@@ -29,4 +29,7 @@ export const WINDOW_ACTION_KINDS = [
  */
 export const DEFAULT_MODEL_SETTING = "Default model";
 
+/** The name the action log keeps a change of the image model under. */
+export const IMAGE_MODEL_SETTING = "Image model";
+
 export type WindowActionKind = (typeof WINDOW_ACTION_KINDS)[number];

@@ -74,6 +74,8 @@ import {
   startQuit,
 } from "@/electron-main/lib/quit";
 import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
+import { diskImageModelCache } from "@/electron-main/stores/machine/image-model-cache";
+import { imageModelURIForUse } from "@/electron-main/lib/image-model";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
 import {
@@ -271,6 +273,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         "runProgramsWithoutSandbox",
       ),
       getAIProviderConfigs,
+      imageModelCache: diskImageModelCache,
+      imageModelURI: imageModelURIForUse,
       getUser: getSignedInUser,
       lookUpSentLinkTitles,
       draftSent: ({ carried, draftId, messageId }) => {

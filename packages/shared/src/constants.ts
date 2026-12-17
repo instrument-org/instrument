@@ -367,6 +367,12 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * workspace had before never hands this one that one's data.
    */
   owner: "owner.json",
+  /**
+   * The image model Settings › Image model names, as a model URI on its
+   * connection. A file of its own: a build that predates it rewrites
+   * `preferences.json` whole with only the keys it knows.
+   */
+  imageModel: "image-model.json",
   /** Settings › Permissions, whose folder rules name this computer's paths. */
   permissions: "permissions.json",
   /**

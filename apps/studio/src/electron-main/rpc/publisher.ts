@@ -1,4 +1,5 @@
 import { type GettingStartedGroups } from "@/shared/getting-started";
+import { type ImageModelReset } from "@/shared/image-model";
 import { type MenuActionId } from "@/shared/menu-actions";
 import { type ChatId } from "@instrument-org/workspace/electron";
 import { type BillingStatus } from "@/electron-main/lib/billing-status";
@@ -210,6 +211,10 @@ interface PublisherEvents {
   // This computer settled on a connection for a model another computer chose.
   "model-choices.updated": null;
   "model-routes.updated": null;
+  // The image model Settings names was set or cleared.
+  "image-model.updated": null;
+  // The image model was cleared with the connection it was on.
+  "image-model.reset": ImageModelReset;
   "preferences.updated": null;
   "provider-config.updated": null;
   "session.apiBearerToken.updated": null;

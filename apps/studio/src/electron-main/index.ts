@@ -18,6 +18,7 @@ import {
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { drawCornerDot } from "@/electron-main/lib/dev-dock-icon";
 import { logger } from "@/electron-main/lib/electron-logger";
+import { storeFirstImageModel } from "@/electron-main/lib/image-model";
 import {
   isDefaultModelChosen,
   setClaudeAccountDefaultModel,
@@ -449,6 +450,13 @@ async function bootstrapPrimaryInstance() {
         await setDefaultModel({ atLaunch: true, replacing: "nothing" });
       }
     })().catch(captureServerException);
+    // A workspace with no image model yet takes the first that something
+    // connected makes, so Settings names the one images are made with.
+    try {
+      storeFirstImageModel();
+    } catch (error) {
+      captureServerException(error);
+    }
     void keepClaudeCodeCurrent();
     app.on("browser-window-focus", () => {
       void refreshClaudeAccountStatus();

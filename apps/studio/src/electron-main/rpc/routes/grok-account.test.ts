@@ -7,6 +7,7 @@ import { grokAccount } from "./grok-account";
 
 const mocks = vi.hoisted(() => ({
   appChanged: vi.fn(() => Promise.resolve()),
+  forgetImageModelOf: vi.fn(),
   grokPlanSignedInHere: vi.fn(() => Promise.resolve(undefined)),
   signInWithGrok: vi.fn(),
   waitInChat: vi.fn(() => Promise.resolve()),
@@ -24,6 +25,14 @@ vi.mock("@/electron-main/lib/grok-account", () => ({
 }));
 vi.mock("@/electron-main/stores/workspace/provider-configs", () => ({
   setProviderConfigEnabled: vi.fn(),
+}));
+vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
+  getAllAIProviderConfigs: () => [
+    { displayName: "sam@example.com", id: "g1", type: "grok-account" },
+  ],
+}));
+vi.mock("@/electron-main/lib/image-model", () => ({
+  forgetImageModelOf: mocks.forgetImageModelOf,
 }));
 vi.mock(
   import("@instrument-org/workspace/electron"),
@@ -111,5 +120,16 @@ describe("grokAccount.signIn", () => {
     await call(grokAccount.signIn, { forApp: "x", opensIn: "app" }, options);
 
     expect(mocks.appChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe("grokAccount.signOut", () => {
+  // Signing out forgets the account, so a sign-in again is a new connection.
+  it("clears an image model on the account", async () => {
+    await call(grokAccount.signOut, { accountId: "g1" }, options);
+
+    expect(mocks.forgetImageModelOf).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "g1" }),
+    );
   });
 });

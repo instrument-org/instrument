@@ -229,6 +229,14 @@ export const SETTINGS_INDEX = [
     title: "Default model",
   },
   {
+    detail: "Chats make images with this model.",
+    id: "image-model",
+    // The Default model row until the Image model row has its own mark.
+    mark: "default-model",
+    tab: "Providers",
+    title: "Image model",
+  },
+  {
     detail: "Use a model with your own key.",
     id: "add-provider",
     tab: "Providers",

@@ -62,6 +62,7 @@ export {
 export {
   getAllProviderMetadata,
   getProviderMetadata,
+  makesImages,
 } from "./lib/providers/metadata";
 export type { ImageGenerationProviderType } from "./lib/providers/metadata";
 export {

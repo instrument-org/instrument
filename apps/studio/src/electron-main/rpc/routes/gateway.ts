@@ -5,9 +5,12 @@ import { refreshExpiredGrokTokens } from "@/electron-main/lib/grok-account";
 import { base } from "@/electron-main/rpc/base";
 import { type InitialRPCContext } from "@/electron-main/rpc/context";
 import {
+  AIGatewayImageModel,
   AIGatewayModel,
   AIGatewayProviderConfig,
   fetchModelResultsForProviders,
+  listImageModels,
+  makesImages,
   modelChoicesFor,
   type ModelRoutes,
 } from "@instrument-org/ai-gateway";
@@ -149,6 +152,85 @@ const models = {
   live,
 };
 
+const ImageListSchema = z.object({
+  /** The connections that make images, in the order added. */
+  connections: z.array(
+    AIGatewayProviderConfig.Schema.pick({
+      displayName: true,
+      id: true,
+      type: true,
+    }),
+  ),
+  errors: ListSchema.shape.errors,
+  /**
+   * Every connection's image models, each with the URI that stores it as the
+   * image model, whose `providerConfigId` names its connection.
+   */
+  models: z.array(AIGatewayImageModel.Schema),
+});
+
+/** Every connection's image models, for Settings › Image model. */
+async function listImageModelsOfConnections(
+  context: InitialRPCContext,
+): Promise<z.output<typeof ImageListSchema>> {
+  await Promise.all([refreshExpiredTokens(), refreshExpiredGrokTokens()]);
+  const providers = context.workspaceConfig
+    .getAIProviderConfigs()
+    .filter((config) => makesImages(config.type));
+  const results = await Promise.all(
+    providers.map(async (config) => ({
+      config,
+      result: await listImageModels(config, {
+        captureException: context.workspaceConfig.captureException,
+        imageModelCache: context.workspaceConfig.imageModelCache,
+      }),
+    })),
+  );
+  return {
+    connections: providers.map(({ displayName, id, type }) => ({
+      displayName,
+      id,
+      type,
+    })),
+    errors: results.flatMap(({ config, result }) =>
+      result.ok
+        ? []
+        : [
+            {
+              config: {
+                displayName: config.displayName,
+                id: config.id,
+                type: config.type,
+              },
+              message: result.error.message,
+            },
+          ],
+    ),
+    models: results.flatMap(({ result }) => (result.ok ? result.value : [])),
+  };
+}
+
+const imageModels = {
+  list: base
+    .output(ImageListSchema)
+    .handler(({ context }) => listImageModelsOfConnections(context)),
+  live: {
+    list: base.output(eventIterator(ImageListSchema)).handler(async function* ({
+      context,
+      signal,
+    }) {
+      yield* liveRead({
+        changes: [
+          publisher.subscribe("provider-config.updated", { signal }),
+          publisher.subscribe("session.apiBearerToken.updated", { signal }),
+        ],
+        read: () => listImageModelsOfConnections(context),
+      });
+    }),
+  },
+};
+
 export const gateway = {
+  imageModels,
   models,
 };

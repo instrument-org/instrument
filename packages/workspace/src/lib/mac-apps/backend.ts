@@ -63,6 +63,14 @@ const PASSED_ENV: ReadonlySet<string> = new Set([
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 /**
+ * How long one run of the helper or a script may take before it is stopped.
+ * An hour: the helper gives up on any one photo itself once its download
+ * stops moving, so this only stops a run that is stuck past that, and an
+ * export of many large originals from iCloud still finishes within it.
+ */
+const RUN_TIMEOUT_MS = 60 * 60 * 1000;
+
+/**
  * Starts `file` as a plain child of this process, which is a child of the
  * app: nothing here disclaims responsibility, so macOS holds the app
  * responsible for it, and its prompts and its grants are Instrument's. Only
@@ -72,6 +80,7 @@ function run(
   file: string,
   args: string[],
   signal: AbortSignal | undefined,
+  timeoutMs: number,
 ): Promise<RunResult> {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
@@ -88,8 +97,18 @@ function run(
         env,
         maxBuffer: MAX_OUTPUT_BYTES,
         signal,
+        timeout: timeoutMs,
       },
       (error, stdout, stderr) => {
+        // Killed by this process with no abort asked for: the timeout.
+        if (error?.killed === true && signal?.aborted !== true) {
+          resolve({
+            exitCode: 1,
+            stderr: `Stopped after ${Math.round(timeoutMs / 60_000)} minutes without an answer. Try fewer at a time.`,
+            stdout: "",
+          });
+          return;
+        }
         const code =
           error === null ? 0 : typeof error.code === "number" ? error.code : 1;
         resolve({
@@ -108,11 +127,14 @@ function run(
  * past whose `--` nothing reads as an option, with `-l <language>` first
  * for a script in a named language.
  */
-export function systemBackend(helperPath: string | undefined): MacAppBackend {
+export function systemBackend(
+  helperPath: string | undefined,
+  timeoutMs = RUN_TIMEOUT_MS,
+): MacAppBackend {
   const macosVersion = readMacosVersion();
   return {
     ...(helperPath !== undefined && {
-      helper: (args, signal) => run(helperPath, args, signal),
+      helper: (args, signal) => run(helperPath, args, signal, timeoutMs),
     }),
     ...(macosVersion !== undefined && { macosVersion }),
     messagesDatabase: messagesHistory.MESSAGES_DATABASE,
@@ -128,6 +150,7 @@ export function systemBackend(helperPath: string | undefined): MacAppBackend {
           ...values,
         ],
         signal,
+        timeoutMs,
       ),
   };
 }

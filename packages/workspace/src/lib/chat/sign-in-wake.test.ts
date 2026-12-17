@@ -1,56 +1,191 @@
-import { describe, expect, it } from "vitest";
+import { okAsync } from "neverthrow";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { type WorkspaceActorRef } from "../../machines/workspace";
+import { ChatIdSchema } from "../../schemas/chat-id";
+import { newDeviceId } from "../records/device-id";
 import { type SessionMessage } from "../../schemas/session/message";
-import { isWaitingOnSignIn } from "./sign-in-wake";
+import { StoreId } from "../../schemas/store-id";
+import { ChatReads } from "../chat-reads";
+import { readDismissals } from "../dismissals";
+import { getWorkspaceConfig } from "../workspace-config";
+import {
+  accountSignedIn,
+  type ImageSession,
+  startSignInWake,
+  waitForSignIn,
+} from "./sign-in-wake";
+import { enqueueWake } from "./wake-queue";
+
+vi.mock(import("./wake-queue"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  enqueueWake: vi.fn(),
+}));
+vi.mock(import("../dismissals"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  readDismissals: vi.fn(),
+}));
 
 type Message = SessionMessage.WithParts;
 
-// Only what the reader looks at: each message's role and its parts' types and
-// outputs. The rest of a stored message is beside the point here.
+// Only what the wake looks at: each message's id and role and its parts'
+// types, ids and outputs. The rest of a stored message is beside the point.
 const said = (role: "assistant" | "user", ...parts: object[]) =>
-  ({ parts, role }) as unknown as Message;
+  ({ id: StoreId.newMessageId(), parts, role }) as unknown as Message;
 
 const image = (output: object) => ({
+  metadata: { id: StoreId.newPartId() },
   output,
   state: "output-available",
   type: "tool-generate_image",
 });
-const noImageModel = image({ errorType: "no-image-model", state: "failure" });
+const failed = (errorType: string) =>
+  image({
+    errorType,
+    state: "failure",
+    ...(errorType === "refused" && { refusal: { code: "trial-ended" } }),
+  });
 const typed = { text: "Make it darker", type: "text" };
 const woken = { data: { waitedFor: "image" }, type: "data-signedIn" };
 
-describe("isWaitingOnSignIn", () => {
+const histories = new Map<StoreId.Session, Message[]>();
+let writtenOn = newDeviceId();
+
+function session(...messages: Message[]): ImageSession {
+  const asked = {
+    chatId: ChatIdSchema.parse(`chat-${histories.size}`),
+    sessionId: StoreId.newSessionId(),
+  };
+  histories.set(asked.sessionId, messages);
+  return asked;
+}
+
+/**
+ * The sessions a sign-in woke. Nothing under the wake here leaves the
+ * microtask queue, so it is over by the next macrotask.
+ */
+async function wokenBy(forImage?: ImageSession) {
+  accountSignedIn(forImage);
+  await new Promise((resolve) => setImmediate(resolve));
+  return vi.mocked(enqueueWake).mock.calls.map(([{ sessionId }]) => sessionId);
+}
+
+beforeAll(() => {
+  vi.spyOn(ChatReads, "history").mockImplementation(({ sessionId }) =>
+    okAsync({ messages: histories.get(sessionId) ?? [] } as never),
+  );
+  vi.spyOn(ChatReads, "writers").mockImplementation(() =>
+    okAsync(
+      new Map([...histories.values()].flat().map(({ id }) => [id, writtenOn])),
+    ),
+  );
+  startSignInWake({} as WorkspaceActorRef);
+});
+
+beforeEach(() => {
+  vi.mocked(enqueueWake).mockReset();
+  vi.mocked(readDismissals).mockReset().mockResolvedValue({});
+  writtenOn = getWorkspaceConfig().deviceId;
+});
+
+describe("a sign-in from an image's card", () => {
   it.each<[string, Message[], boolean]>([
     [
-      "the last image found nothing to make it with",
-      [said("user", typed), said("assistant", noImageModel)],
+      "after the person went on to other things",
+      [
+        said("assistant", failed("no-image-model")),
+        said("user", typed),
+        said("assistant", { text: "Done.", type: "text" }),
+      ],
       true,
     ],
     [
-      "the person wrote since",
-      [said("assistant", noImageModel), said("user", typed)],
+      "after another connection failed to make the image since",
+      [
+        said("assistant", failed("no-image-model")),
+        said("assistant", failed("api-call")),
+      ],
+      true,
+    ],
+    [
+      "after the image was made",
+      [
+        said("assistant", failed("no-image-model")),
+        said("user", typed),
+        said("assistant", image({ state: "success" })),
+      ],
+      false,
+    ],
+  ])("%s", async (_label, messages, wakes) => {
+    // Nothing is marked as waiting, as after a relaunch.
+    const asked = session(...messages);
+    expect(await wokenBy(asked)).toEqual(wakes ? [asked.sessionId] : []);
+  });
+
+  it("wakes nothing for a chat whose agent runs on another computer", async () => {
+    const asked = session(said("assistant", failed("no-image-model")));
+    writtenOn = newDeviceId();
+    expect(await wokenBy(asked)).toEqual([]);
+  });
+
+  it("wakes the session once, and leaves another chat the person moved on from", async () => {
+    const asked = session(
+      said("assistant", failed("no-image-model")),
+      said("user", typed),
+    );
+    const movedOn = session(
+      said("assistant", failed("no-image-model")),
+      said("user", typed),
+    );
+    waitForSignIn(asked.chatId, asked.sessionId);
+    waitForSignIn(movedOn.chatId, movedOn.sessionId);
+    expect(await wokenBy(asked)).toEqual([asked.sessionId]);
+  });
+});
+
+describe("a sign-in from anywhere else", () => {
+  it.each<[string, Message[], boolean]>([
+    [
+      "while the chat still waits",
+      [said("user", typed), said("assistant", failed("no-image-model"))],
+      true,
+    ],
+    [
+      "after the person wrote",
+      [said("assistant", failed("no-image-model")), said("user", typed)],
       false,
     ],
     [
-      "a note woke the chat since, which is not the person writing",
-      [said("assistant", noImageModel), said("user", woken)],
+      "after a note woke the chat, which is not the person writing",
+      [said("assistant", failed("no-image-model")), said("user", woken)],
       true,
     ],
     [
-      "a later image was made",
+      "after a later image was made",
       [
-        said("assistant", noImageModel),
+        said("assistant", failed("no-image-model")),
         said("assistant", image({ state: "success" })),
       ],
       false,
     ],
     [
-      "the image was refused for the plan rather than for a sign-in",
-      [said("assistant", image({ errorType: "refused", state: "failure" }))],
+      "after Instrument refused the image for the plan",
+      [said("assistant", failed("refused"))],
       false,
     ],
-    ["no image was asked for", [said("user", typed)], false],
-  ])("%s", (_label, messages, expected) => {
-    expect(isWaitingOnSignIn(messages)).toBe(expected);
+  ])("%s", async (_label, messages, wakes) => {
+    const asked = session(...messages);
+    waitForSignIn(asked.chatId, asked.sessionId);
+    expect(await wokenBy()).toEqual(wakes ? [asked.sessionId] : []);
+  });
+
+  it("leaves an image the person answered Not now", async () => {
+    const part = failed("no-image-model");
+    const asked = session(said("assistant", part));
+    waitForSignIn(asked.chatId, asked.sessionId);
+    vi.mocked(readDismissals).mockResolvedValue({
+      [`image-offer/${part.metadata.id}`]: { at: 1 },
+    });
+    expect(await wokenBy()).toEqual([]);
   });
 });

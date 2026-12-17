@@ -8,6 +8,7 @@ import { MID_TURN_NOTE } from "../chat/mid-turn";
 import { dataPartVisibility } from "../data-part-visibility";
 import { isModelSwitch } from "../model-change";
 import { isSummarizing } from "../summarizing";
+import { isUnmadeImage, type UnmadeImagePart } from "../unmade-image";
 import { type ErrorOutcome, errorOutcomeOf } from "./error-outcome";
 import {
   isStepPart,
@@ -171,6 +172,8 @@ export interface Turn {
   /** The folded row the Worked row draws at: where the work starts, under what was said before it. */
   foldLineAt?: string;
   id: StoreId.Message;
+  /** What came of the last image it asked for, for the session's card (`imageCardOf`). */
+  image?: "made" | UnmadeImagePart;
   /** Taken over from the chat a task forked from, ahead of the task's own work. */
   inherited: boolean;
   live?: TurnLive;
@@ -379,6 +382,39 @@ function replyEndOf(chain: Turn[]): ReplyEnd {
   };
   replyEndCache.set(last, { chain, end });
   return end;
+}
+
+/** The card a session shows for an image its agent could not make. */
+export interface ImageCard {
+  /** A later turn made an image, so nothing is left to offer. */
+  isMadeSince: boolean;
+  part: UnmadeImagePart;
+  /** The turn it is drawn under. */
+  turnId: StoreId.Message;
+}
+
+/**
+ * The session's one card for an image its agent could not make, under the
+ * newest turn that ended without one, so asking again moves the offer down
+ * rather than making a second. A plan's refusal that a later image got past
+ * has none; one that wanted an account keeps its card, which says who signed
+ * in above the image that came of it.
+ */
+export function imageCardOf(turns: readonly Turn[]): ImageCard | undefined {
+  let isMadeSince = false;
+  for (const turn of turns.toReversed()) {
+    if (turn.inherited) {
+      return undefined;
+    }
+    if (turn.image === "made") {
+      isMadeSince = true;
+    } else if (turn.image) {
+      return isMadeSince && turn.image.output.errorType === "refused"
+        ? undefined
+        : { isMadeSince, part: turn.image, turnId: turn.id };
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -595,6 +631,7 @@ function buildTurn(
   const ratingCard = body
     .flatMap((message) => message.parts)
     .find(isShownRatingCard);
+  const image = lastImageOf(body);
   const branchedFrom = body
     .flatMap((message) => message.parts)
     .find(
@@ -609,6 +646,7 @@ function buildTurn(
     foldedRowIds: folded.ids,
     ...(folded.lineAt !== undefined && { foldLineAt: folded.lineAt }),
     id: first.id,
+    ...(image && { image }),
     inherited:
       sessionId !== undefined && first.metadata.sessionId !== sessionId,
     ...(live && { live }),
@@ -624,6 +662,24 @@ function buildTurn(
     ...(summary !== undefined && { summary }),
     workedMs: workedMs(rows, startedAt, endedAt),
   };
+}
+
+function lastImageOf(body: readonly TranscriptMessage[]): Turn["image"] {
+  for (const message of body.toReversed()) {
+    for (const part of message.parts.toReversed()) {
+      if (!isStepPart(part)) {
+        if (isUnmadeImage(part)) {
+          return part;
+        }
+      } else if (
+        part.shows?.kind === "generated" &&
+        part.shows.path !== undefined
+      ) {
+        return "made";
+      }
+    }
+  }
+  return undefined;
 }
 
 function openerOf(message: TranscriptMessage): TurnOpener {

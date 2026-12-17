@@ -16,6 +16,8 @@ import {
   type ChatId,
   type StoreId,
   type TranscriptMessage,
+  type ImageCard,
+  imageCardOf,
   repliesOf,
   type Turn,
   workCardTurnOf,
@@ -80,6 +82,7 @@ export function Transcript({
   chatEnd,
   chatId,
   hasOlder = false,
+  isAccountNoted = false,
   isDeveloperMode = false,
   isLoadingOlder = false,
   isRunning,
@@ -106,6 +109,8 @@ export function Transcript({
   chatId: ChatId;
   /** There are earlier turns than these, asked for as the reader nears them. */
   hasOlder?: boolean;
+  /** The chat's note gives the way past what Instrument's account stopped; see `TranscriptActions`. */
+  isAccountNoted?: boolean;
   /** Mounts the margin notes beside the rows, which never change for it. */
   isDeveloperMode?: boolean;
   isLoadingOlder?: boolean;
@@ -140,6 +145,7 @@ export function Transcript({
   const [kept] = useState<KeptPerTurn>(() => ({
     changes: new Map(),
     editSources: new Map(),
+    imageCards: new Map(),
     separators: new Map(),
     versions: new Map(),
   }));
@@ -161,6 +167,7 @@ export function Transcript({
     [kept, turns],
   );
   const actions = useStableActions({
+    isAccountNoted,
     isRunning,
     onBranch,
     onChooseModel,
@@ -178,6 +185,11 @@ export function Transcript({
     sessionId,
   );
   const replies = repliesOf(turns);
+  const imageCard = imageCardOf(turns);
+  const imageCards = keepEqual(
+    kept.imageCards,
+    new Map(imageCard && [[imageCard.turnId, imageCard]]),
+  );
   const running = useRunningWork();
   // The last reply's footer and card wait for the chat's tasks, so the chat
   // never reads as finished while its work goes on.
@@ -199,6 +211,7 @@ export function Transcript({
             chatId={chatId}
             changes={turn.opener && changes.get(turn.opener.message.id)}
             hasCard={turn.id === cardTurn}
+            imageCard={imageCards.get(turn.id)}
             isCardAway={turn.id === cardTurn && isCardAway}
             isFaded={
               editedAt === -1 || turns.indexOf(turn) < editedAt
@@ -499,12 +512,14 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
   return useMemo(
     () => ({
       ...handlers,
+      isAccountNoted: actions.isAccountNoted,
       isRunning: actions.isRunning,
       ...(canBranch && { onBranch }),
       ...(canChooseModel && { onChooseModel }),
       ...(canUndoSend && { onUndoSend }),
     }),
     [
+      actions.isAccountNoted,
       actions.isRunning,
       canBranch,
       canChooseModel,
@@ -527,6 +542,7 @@ type TurnVersions = ReadonlyMap<string, CardFileVersion>;
 interface KeptPerTurn {
   changes: Map<StoreId.Message, InstructionsChange[]>;
   editSources: Map<StoreId.Message, readonly EditSource[]>;
+  imageCards: Map<StoreId.Message, ImageCard>;
   separators: Map<StoreId.Message, ChatSeparator>;
   versions: Map<StoreId.Message, TurnVersions>;
 }

@@ -32,7 +32,7 @@ it("reads another computer's dismissals beside this one's, leaving out a value i
     rootDir: root,
   });
   await other.apply([
-    { key: "billing-note/search:paused", t: "set", value: { at: 1000 } },
+    { key: "image-offer/a-call", t: "set", value: { at: 1000 } },
     { key: "from-a-newer-build", t: "set", value: { when: "later" } },
   ]);
   await writeDismissals({
@@ -44,7 +44,7 @@ it("reads another computer's dismissals beside this one's, leaving out a value i
   await store.look();
 
   expect(await readDismissals()).toEqual({
-    "billing-note/search:paused": { at: 1000 },
+    "image-offer/a-call": { at: 1000 },
     "project-offer/chat-1": { about: "garden", at: 2000 },
   });
 });

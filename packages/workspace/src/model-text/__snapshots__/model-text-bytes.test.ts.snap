@@ -3322,7 +3322,7 @@ exports[`the notes a stored data part renders > signedIn 1`] = `
     "</user_message>",
     "
 <instrument-system-note>
-The person signed in to Instrument, so images work now. Nobody typed anything; make the image they asked for.
+The person signed in to Instrument, so images work now. Nobody typed anything; make the image you had to leave.
 </instrument-system-note>",
   ],
 ]

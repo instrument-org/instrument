@@ -515,7 +515,7 @@ const RESUMED = {
 /**
  * A spent usage window, said for what it held back and whose usage it was.
  * An image stops on its own while the chat goes on with the person's own AI,
- * so its note names what paused, not the chat. A search's is said on the
+ * so its card names what paused, not the chat. A search's is said on the
  * search that failed, so it names the search limit.
  */
 function limitWords(
@@ -848,38 +848,4 @@ export function autoIncludedLine(status: Status | undefined) {
   return status?.account.tier === "trial"
     ? "Included with your free trial"
     : "Included with your plan";
-}
-
-/** How long a dismissed note about something Instrument offers stays away. */
-export const NOTE_DISMISSED_FOR_MS = 7 * 86_400_000;
-
-/**
- * What a dismissal is kept under: what was held back and why, so dismissing
- * the image note for a spent allowance says nothing of the search note, or of
- * the image note for a sign-in.
- */
-export function noteDismissalKey(blocked: BlockedThing, why: string) {
-  return `${blocked}:${why}`;
-}
-
-/**
- * Whether a note stays hidden now: dismissed less than a week ago, and not
- * a block of the person's own message, which a dismissal never hides. Once
- * the week is out, the next refusal for the same reason shows it again.
- */
-export function isNoteDismissed({
-  blocksOwnSend,
-  dismissedAt,
-  now,
-}: {
-  blocksOwnSend: boolean;
-  dismissedAt: number | undefined;
-  now: number;
-}) {
-  return (
-    !blocksOwnSend &&
-    dismissedAt !== undefined &&
-    now >= dismissedAt &&
-    now - dismissedAt < NOTE_DISMISSED_FOR_MS
-  );
 }

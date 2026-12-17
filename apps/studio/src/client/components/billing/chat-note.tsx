@@ -6,9 +6,6 @@ import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import {
   accountNotice,
   type BillingNotice,
-  type BillingRefusal,
-  isNoteDismissed,
-  noteDismissalKey,
   noticeName,
   type NextStep,
   nextStepFor,
@@ -23,7 +20,6 @@ import {
   openPlans,
   openWebsitePage,
 } from "@/client/lib/billing-website";
-import { showConnectToast } from "@/client/lib/connect-toast";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
@@ -44,17 +40,12 @@ import { OUR_MODELS } from "@instrument-org/shared";
 import {
   type ChatId,
   type SessionMessage,
-  type SessionMessagePart,
   type TranscriptMessage,
-  type TranscriptPart,
 } from "@instrument-org/workspace/client";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { GaugeIcon } from "@phosphor-icons/react/Gauge";
-import { ImageIcon } from "@phosphor-icons/react/Image";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FcGoogle } from "react-icons/fc";
-import { useInstrumentConnect } from "@/client/hooks/use-connect";
 import { useEffect, useRef, useState } from "react";
 
 /** The least time between the billing reads a finished turn makes. */
@@ -83,6 +74,11 @@ type ChatNoteContext = {
  */
 export type ChatNote = {
   holdsSend: boolean;
+  /**
+   * It gives the way past what Instrument's account stopped, so a card for
+   * an image the same account refused leaves that to it.
+   */
+  isAboutInstrument?: true;
   rank: "quiet" | "ready" | "stop";
   render: (context: ChatNoteContext) => React.ReactNode;
 };
@@ -122,7 +118,6 @@ export function useChatNote({
     data: status,
     dataUpdatedAt,
     isSignedIn,
-    isSignedOut,
     refetch,
   } = useBillingStatus();
   // Whether a model on another connection could take a refused turn instead.
@@ -133,7 +128,6 @@ export function useChatNote({
     modelsData?.models.some(
       (model) => model.params.provider !== OUR_MODELS.providerType,
     ) ?? false;
-  const signIn = useInstrumentConnect();
   const { data: defaultModelURI } = useQuery(
     rpcClient.preferences.live.defaultModelURI.experimental_liveOptions(),
   );
@@ -145,17 +139,6 @@ export function useChatNote({
   const [trialStartedAt, setTrialStartedAt] = useState<number>();
   const [dismissed, setDismissed] = useState<null | string>(null);
   const { dismiss, dismissals } = useDismissals();
-  // Until the dismissals are read, every note they could hide waits.
-  const isOfferDismissed = (key: string) =>
-    dismissals === undefined ||
-    isNoteDismissed({
-      blocksOwnSend: false,
-      dismissedAt: dismissals[dismissalKey.billingNote(key)]?.at,
-      now: Date.now(),
-    });
-  const dismissOffer = (key: string) => {
-    dismiss(dismissalKey.billingNote(key));
-  };
 
   // The turn the conversation ended on: its last reply, unless something has
   // been said since. Context the session records after a turn is neither.
@@ -301,12 +284,7 @@ export function useChatNote({
         break;
       }
       case "sign-in": {
-        void signIn.start({ purpose: "images" }).then((result) => {
-          // One that went through is the window's to say.
-          if (result && result.outcome.kind !== "ready") {
-            showConnectToast(result, "instrument");
-          }
-        });
+        // Every note here is about an account already signed in.
         break;
       }
       case "start-trial": {
@@ -353,6 +331,7 @@ export function useChatNote({
       return {
         holdsSend:
           !isReady && isSignedIn && accountNotice(status) !== undefined,
+        isAboutInstrument: true,
         rank: isReady ? "ready" : "stop",
         render: (context) => (
           <BillingNote
@@ -491,80 +470,6 @@ export function useChatNote({
     };
   }
 
-  // An image nothing connected could make, or that Instrument refused, in
-  // any chat whatever its model: the free account, or what the account can
-  // do about its plan. The image never stopped the chat, so the note holds
-  // nothing back and can be set aside.
-  const image = refused ? imageBlock(messages) : undefined;
-  const imageNotice: BillingNotice | undefined =
-    image?.kind === "sign-in"
-      ? isSignedOut
-        ? { kind: "sign-in" }
-        : undefined
-      : image && refused
-        ? refusalNotice({
-            blocked: "images",
-            now,
-            refusal: image.refusal,
-            refusedAt: new Date(refused.metadata.createdAt),
-            status,
-            statusReadAt: dataUpdatedAt,
-          })
-        : undefined;
-  const aboutImage = refused ? `${refused.id}:image` : "image";
-  const imageKey =
-    imageNotice && refused && `${aboutImage}:${noticeName(imageNotice)}`;
-  // Dismissing an offer holds a week for the reason, across chats; a ready
-  // note goes for this turn alone.
-  const imageOffer =
-    imageNotice && imageNotice.kind !== "resumed"
-      ? noteDismissalKey("images", noticeName(imageNotice))
-      : undefined;
-  if (
-    imageNotice &&
-    imageKey &&
-    dismissed !== imageKey &&
-    !(imageOffer && isOfferDismissed(imageOffer))
-  ) {
-    const isReady = imageNotice.kind === "resumed";
-    return {
-      holdsSend: false,
-      rank: isReady ? "ready" : "quiet",
-      render: (context) => (
-        <BillingNote
-          context={context}
-          icon={isReady ? undefined : ImageIcon}
-          isBusy={signIn.waiting}
-          isReady={isReady}
-          quiet
-          name={noticeName(imageNotice)}
-          onAct={(action) => {
-            if (action.kind === "continue") {
-              setDismissed(imageKey);
-            }
-            act(action, aboutImage);
-          }}
-          onDismiss={() => {
-            if (imageOffer) {
-              dismissOffer(imageOffer);
-            } else {
-              setDismissed(imageKey);
-            }
-          }}
-          step={nextStepFor(
-            {
-              blocked: "images",
-              notice: imageNotice,
-              otherModelCan: false,
-              status,
-            },
-            now,
-          )}
-        />
-      ),
-    };
-  }
-
   const warning = isOurs
     ? usageWarning(isSignedIn ? status : undefined)
     : undefined;
@@ -609,20 +514,17 @@ export function useChatNote({
 /**
  * A note about Instrument's account: what `nextStep` says and the way
  * forward it offers, and Change model beside it where another model could do
- * the job, or Add a provider where none could. A ready one, or one that asks nothing of the chat (signing in),
- * is neutral; the rest are a warning.
+ * the job, or Add a provider where none could. A ready one is neutral; the
+ * rest are a warning.
  */
 function BillingNote({
   addsProvider = false,
   context,
-  icon,
-  isBusy = false,
   isReady,
   name,
   onAct,
   onDismiss,
   onModelPicked,
-  quiet = false,
   step,
 }: {
   /**
@@ -631,9 +533,6 @@ function BillingNote({
    */
   addsProvider?: boolean;
   context: ChatNoteContext;
-  icon?: typeof WarningIcon;
-  /** A sign-in under way, which holds its button. */
-  isBusy?: boolean;
   isReady: boolean;
   /** What the note is about (`noticeName`), for tests and the debug pages to find it by. */
   name: string;
@@ -641,11 +540,6 @@ function BillingNote({
   onDismiss?: () => void;
   /** Runs the stopped turn on a model picked from the note's Change model. */
   onModelPicked?: (modelURI: AIGatewayModelURI.Type) => void;
-  /**
-   * Something that stopped on its own while the chat goes on (an image, a
-   * search): neutral, never the warning a stopped chat gets.
-   */
-  quiet?: boolean;
   step: NextStep;
 }) {
   const { action } = step;
@@ -675,11 +569,9 @@ function BillingNote({
           )}
           {action && (
             <ReplyNoteButton
-              disabled={action.kind === "sign-in" && isBusy}
               emphasis={
                 action.kind === "continue" ||
                 action.kind === "choose-plan" ||
-                action.kind === "sign-in" ||
                 action.kind === "start-trial" ||
                 action.kind === "update-card" ||
                 action.kind === "upgrade" ||
@@ -689,20 +581,17 @@ function BillingNote({
                 onAct(action);
               }}
             >
-              {action.kind === "sign-in" && (
-                <FcGoogle className="size-3.5 rounded-full bg-white p-px" />
-              )}
               {action.label}
             </ReplyNoteButton>
           )}
         </>
       }
       data-billing-notice={name}
-      icon={icon ?? (isReady ? CheckCircleIcon : WarningIcon)}
+      icon={isReady ? CheckCircleIcon : WarningIcon}
       line={step.line}
       nudge={context.nudge}
       onDismiss={onDismiss}
-      tone={isReady || quiet ? "neutral" : "warn"}
+      tone={isReady ? "neutral" : "warn"}
     >
       <span className="font-medium">{step.title}</span>
     </ReplyNote>
@@ -861,45 +750,4 @@ function PlanAccountNote({
       <span className="font-medium">{title}</span>
     </ReplyNote>
   );
-}
-
-/**
- * What the last turn's last image call ran into: nothing connected that
- * makes images (`sign-in`, since an account would), or Instrument's refusal
- * for the plan. The turn is every reply since the last thing the person said.
- */
-function imageBlock(
-  messages: readonly (SessionMessage.WithParts | TranscriptMessage)[],
-):
-  | { kind: "refused"; refusal: BillingRefusal }
-  | { kind: "sign-in" }
-  | undefined {
-  const part = lastTurnParts(messages).findLast(
-    (candidate) => candidate.type === "tool-generate_image",
-  );
-  if (
-    part?.type !== "tool-generate_image" ||
-    part.state !== "output-available" ||
-    part.output.state !== "failure"
-  ) {
-    return undefined;
-  }
-  if (part.output.errorType === "no-image-model") {
-    return { kind: "sign-in" };
-  }
-  return part.output.errorType === "refused" && part.output.refusal
-    ? { kind: "refused", refusal: part.output.refusal }
-    : undefined;
-}
-
-/** The parts of the replies since the last thing the person said, in order. */
-function lastTurnParts(
-  messages: readonly (SessionMessage.WithParts | TranscriptMessage)[],
-): (SessionMessagePart.Type | TranscriptPart)[] {
-  const start = messages.findLastIndex((message) => message.role === "user");
-  return messages
-    .slice(start + 1)
-    .flatMap(
-      (message): (SessionMessagePart.Type | TranscriptPart)[] => message.parts,
-    );
 }

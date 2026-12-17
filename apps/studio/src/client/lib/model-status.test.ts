@@ -123,7 +123,7 @@ describe("dismissedOffersIn", () => {
   it("takes the offers out of the model-offer dismissals alone", () => {
     expect([
       ...dismissedOffersIn({
-        "billing-note/search:paused": { at: 1 },
+        "image-offer/a-call": { at: 1 },
         "model-offer/sonnet>opus": { at: 2 },
       }),
     ]).toEqual(["sonnet>opus"]);

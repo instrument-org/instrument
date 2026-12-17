@@ -32,7 +32,10 @@ import {
   type WebsiteWaitPlace,
 } from "@/shared/website-wait";
 import { APP_DOMAIN, LEGACY_APP_DOMAIN } from "@instrument-org/shared";
-import { accountSignedIn } from "@instrument-org/workspace/electron";
+import {
+  accountSignedIn,
+  type ImageSession,
+} from "@instrument-org/workspace/electron";
 import { createAuthClient } from "better-auth/client";
 import { app } from "electron";
 import { createHash, randomBytes } from "node:crypto";
@@ -148,10 +151,13 @@ export function receiveInstrumentCallback(
  * The window `windowId` shows the wait at `place`.
  */
 export async function signInSocial({
+  forImage,
   place,
   purpose,
   windowId,
 }: {
+  /** The session whose card for an image was pressed, which the sign-in wakes to make it. */
+  forImage?: ImageSession;
   place: WebsiteWaitPlace;
   purpose: SignInPurpose;
   windowId: number;
@@ -217,7 +223,7 @@ export async function signInSocial({
     // someone who came in on a plan or a key keeps the model they picked.
     void setDefaultModel({ replacing: "nothing" });
     // A chat that asked for an image nothing else could make goes on with it.
-    accountSignedIn();
+    accountSignedIn(forImage);
     return { email, ...(next && { next }), outcome: "signed-in" };
   });
   let isOnWeb = false;

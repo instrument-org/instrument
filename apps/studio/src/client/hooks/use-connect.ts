@@ -9,7 +9,7 @@ import {
   type SignInPurpose,
   type WebsiteWaitPlace,
 } from "@/shared/website-wait";
-import { type ChatId } from "@instrument-org/workspace/client";
+import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -25,8 +25,8 @@ import {
  * One connect per provider, kept by the window (`connectRun`): each starts
  * its sign-in, then for a plan checks it and chooses the default model in
  * main (`accountCheck.connect`), and answers with a `ConnectOutcome`. Setup,
- * the Add a provider sheet, Settings, the app pages and the notes above the
- * reply box all start and show these through the hooks below, and differ
+ * the Add a provider sheet, Settings, the app pages and the card for an
+ * image all start and show these through the hooks below, and differ
  * only in how they draw the answer (`lib/connect-copy.ts`). A surface that
  * leaves mid-sign-in ends nothing: the answer goes to the window
  * (`lib/connect-answers.ts`).
@@ -98,6 +98,8 @@ async function finishOnWeb(
 }
 
 type InstrumentInput = {
+  /** The session whose card for an image was pressed, which goes on with it once signed in. */
+  forImage?: { chatId: ChatId; sessionId: StoreId.Session };
   /** Setup waits on its own page; everywhere else the app-wide dialog does. */
   place?: WebsiteWaitPlace;
   plans?: boolean;
@@ -138,7 +140,7 @@ const instrumentConnect: ConnectRun<InstrumentInput> = connectRun({
       return finishOnWeb(place, signal);
     }
     const outcome = await rpcClient.auth.signInSocial
-      .call({ place, purpose })
+      .call({ forImage: input?.forImage, place, purpose })
       .catch(failed);
     if (typeof outcome !== "string") {
       return outcome;

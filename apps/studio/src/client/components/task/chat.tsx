@@ -1744,6 +1744,9 @@ export function ChatConversation({
                                   hasOlder={
                                     messagesQuery.data?.hasOlder ?? false
                                   }
+                                  isAccountNoted={
+                                    note?.isAboutInstrument === true
+                                  }
                                   isDeveloperMode={isDeveloperMode}
                                   isLoadingOlder={messagesQuery.isLoadingOlder}
                                   isRunning={isTranscriptRunning}

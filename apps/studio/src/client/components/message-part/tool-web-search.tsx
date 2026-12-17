@@ -9,19 +9,9 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { type PlanRefusal } from "@instrument-org/shared";
 
 import { openLogin } from "@/client/atoms/login-modal";
-import { openReportDialog } from "@/client/atoms/report-dialog";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
-import {
-  type NoticeAction,
-  nextStepFor,
-  refusalNotice,
-} from "@/client/lib/billing";
-import {
-  openAccount,
-  openPlans,
-  openWebsitePage,
-} from "@/client/lib/billing-website";
-import { feedbackReport } from "@/client/lib/problem-reports";
+import { nextStepFor, refusalNotice } from "@/client/lib/billing";
+import { takePlanStep } from "@/client/lib/take-plan-step";
 
 import { formatDuration } from "../../lib/format-time";
 import { UNTRUSTED_FILE_IMAGE_KINDS } from "../../lib/image-policy";
@@ -212,7 +202,11 @@ function SearchLimit({
         <Button
           className="mt-3"
           onClick={() => {
-            actOnSearchLimit(action);
+            if (action.kind === "sign-in") {
+              openLogin({ instrumentOnly: true, reason: "search" });
+            } else {
+              takePlanStep(action);
+            }
           }}
           size="sm"
         >
@@ -221,43 +215,6 @@ function SearchLimit({
       )}
     </div>
   );
-}
-
-function actOnSearchLimit(action: NoticeAction) {
-  switch (action.kind) {
-    case "choose-plan":
-    case "start-trial":
-    case "upgrade": {
-      openPlans(action.plan, { isTrial: action.kind === "start-trial" });
-      break;
-    }
-    case "contact": {
-      openReportDialog(
-        feedbackReport({ surface: "usage-limit", tag: "other" }),
-      );
-      break;
-    }
-    case "continue": {
-      break;
-    }
-    case "sign-in": {
-      openLogin({ instrumentOnly: true, reason: "search" });
-      break;
-    }
-    case "update-card": {
-      openAccount();
-      break;
-    }
-    case "website": {
-      if (action.page) {
-        openWebsitePage(action.page, action.plan);
-      }
-      break;
-    }
-    default: {
-      action.kind satisfies never;
-    }
-  }
 }
 
 function partEndedAt(part: WebSearchPart): number | undefined {

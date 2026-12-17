@@ -157,6 +157,8 @@ export {
 export {
   type ActivityRow,
   FOLD_WAIT_MS,
+  type ImageCard,
+  imageCardOf,
   isTurnFolded,
   type Turn,
   type TurnLive,
@@ -170,6 +172,7 @@ export {
 } from "./lib/transcript/turns-of";
 export { latestStepIn } from "./lib/chat/step-label";
 export { SUMMARIZING_LINE } from "./lib/summarizing";
+export { imageOfferKey, type UnmadeImagePart } from "./lib/unmade-image";
 export { taskSlices } from "./lib/chat/task-slices";
 export type { Memory } from "./lib/memory/store";
 export { FILES_FENCE, parseFilesBlock } from "./lib/parse-files-block";

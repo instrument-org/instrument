@@ -35,8 +35,8 @@ export const RECENTLY_CLOSED = "Recently Closed";
 export const MOVE_TO_NEW_TAB_GROUP = "Move to New Tab Group";
 
 /**
- * Where a card waiting on the user stands, and a note about their plan. No
- * component reads it, since the layout is the place: `PermissionAsksFoot`
- * and `QuestionDock`, over the composer in `task/chat.tsx`.
+ * Where a card waiting on the user stands. No component reads it, since the
+ * layout is the place: `PermissionAsksFoot` and `QuestionDock`, over the
+ * composer in `task/chat.tsx`.
  */
 export const ABOVE_REPLY_BOX = "above the reply box";

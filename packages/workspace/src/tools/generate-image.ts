@@ -27,7 +27,6 @@ import {
   defineCapability,
 } from "../lib/capabilities/define";
 import { modelTool, recordedResult } from "../lib/capabilities/tool";
-import { ABOVE_REPLY_BOX } from "../lib/screen-words";
 
 const INPUT_PARAMS = {
   aspectRatio: "aspectRatio",
@@ -141,7 +140,7 @@ export const generateImageCapability = defineCapability({
     }
     const output = last.value;
     if (output.state === "failure") {
-      throw new CapabilityFailure(failureForModel(output));
+      throw new CapabilityFailure(failureForModel(output, "script"));
     }
     return {
       images: output.images.map(({ filePath, height, sizeBytes, width }) => ({
@@ -182,7 +181,7 @@ export const generateImageCapability = defineCapability({
         if (output.state === "failure") {
           return {
             type: "error-text",
-            value: failureForModel(output),
+            value: failureForModel(output, "tool"),
           };
         }
 
@@ -512,24 +511,37 @@ async function* imageFrames({
 
 /**
  * What the agent is told of a failure. Where the person has something to do
- * (sign in, or deal with their plan), a note above their message box shows
- * them, so the agent says one line and leaves the image for now.
+ * (sign in, or deal with their plan), a card under the reply the tool was
+ * called in shows them (`imageCardOf`), so the agent says one line and
+ * leaves the image for now. It reads true whatever they did on the card
+ * since: Not now leaves its button there. A script's call gets no card.
  */
-function failureForModel(output: {
-  errorMessage: string;
-  errorType: "api-call" | "no-image-model" | "provider-limitation" | "refused";
-  refusal?: { code: string };
-}) {
+function failureForModel(
+  output: {
+    errorMessage: string;
+    errorType:
+      | "api-call"
+      | "no-image-model"
+      | "provider-limitation"
+      | "refused";
+    refusal?: { code: string };
+  },
+  surface: "script" | "tool",
+) {
   switch (output.errorType) {
     case "no-image-model": {
-      return `Nothing connected here makes images. The person sees a note ${ABOVE_REPLY_BOX} offering a free ${APP_NAME} account, which makes images in any chat. Say so in one plain sentence and leave the image for now: when they sign in, you are woken to make it.`;
+      return surface === "tool"
+        ? `Nothing connected here makes images. A card under your reply offers the person a free ${APP_NAME} account, which makes images in any chat, and stays there until they sign in. Say so in one plain sentence and leave the image for now: when they sign in from the card, you are woken to make it.`
+        : `Nothing connected here makes images. A free ${APP_NAME} account does. Call the generate_image tool itself for one of them: that shows the person a card to sign in from.`;
     }
     case "refused": {
       const why =
         output.refusal?.code === "usage-limit-exceeded"
           ? `their ${APP_NAME} usage has run out for now`
           : `their ${APP_NAME} account has no plan that covers it`;
-      return `${APP_NAME} turned the image away: ${why}. The person sees a note ${ABOVE_REPLY_BOX} with what they can do. Say so in one plain sentence and leave the image for now.`;
+      return surface === "tool"
+        ? `${APP_NAME} turned the image away: ${why}. While that lasts, a card under your reply shows them what they can do. Say so in one plain sentence and leave the image for now.`
+        : `${APP_NAME} turned the image away: ${why}. Tell the person in one plain sentence and leave the images for now.`;
     }
     default: {
       return output.errorMessage;

@@ -9,11 +9,9 @@ import {
   describeWhen,
   featurePause,
   freeAllowancePause,
-  isNoteDismissed,
   nextStep,
   type NextStepInput,
   nextStepFor,
-  NOTE_DISMISSED_FOR_MS,
   offersTrial,
   refusalNotice,
   stopLineText,
@@ -810,56 +808,5 @@ describe("autoIncludedLine", () => {
         undefined,
       ]
     `);
-  });
-});
-
-describe("isNoteDismissed", () => {
-  const now = NOW.getTime();
-  const day = 86_400_000;
-  it.each([
-    {
-      blocksOwnSend: false,
-      dismissedAt: undefined,
-      expected: false,
-      name: "never dismissed",
-    },
-    {
-      blocksOwnSend: false,
-      dismissedAt: now - day,
-      expected: true,
-      name: "dismissed yesterday",
-    },
-    {
-      blocksOwnSend: false,
-      dismissedAt: now - 6 * day,
-      expected: true,
-      name: "dismissed six days ago",
-    },
-    {
-      blocksOwnSend: false,
-      dismissedAt: now - NOTE_DISMISSED_FOR_MS,
-      expected: false,
-      name: "the week out",
-    },
-    {
-      blocksOwnSend: false,
-      dismissedAt: now - 30 * day,
-      expected: false,
-      name: "dismissed a month ago",
-    },
-    {
-      blocksOwnSend: true,
-      dismissedAt: now - day,
-      expected: false,
-      name: "a block of the person’s own send",
-    },
-    {
-      blocksOwnSend: false,
-      dismissedAt: now + day,
-      expected: false,
-      name: "a clock that moved back",
-    },
-  ])("$name: $expected", ({ expected, ...input }) => {
-    expect(isNoteDismissed({ ...input, now })).toBe(expected);
   });
 });

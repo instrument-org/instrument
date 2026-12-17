@@ -1,3 +1,5 @@
+import { imageOfferKey } from "@instrument-org/workspace/client";
+
 /**
  * Every kind of dismissal, by the key its feature writes. A new thing that
  * shows until the person deals with it adds its kind here.
@@ -5,8 +7,8 @@
 export const dismissalKey = {
   /** An account stop announced, by `AccountStop.key`: announced once. */
   accountStop: (stop: string) => `account-stop/${stop}`,
-  /** A note about something Instrument offers, by `noteDismissalKey`: hidden for a week. */
-  billingNote: (note: string) => `billing-note/${note}`,
+  /** Not now on the card for an image the agent could not make, by its call: settles that card alone. */
+  imageOffer: imageOfferKey,
   /** A newer-model offer set aside, by `offerKeyOf`. */
   modelOffer: (offer: string) => `model-offer/${offer}`,
   /** A project offer turned down in a chat, with the project as `about`, so another project's is still made. */

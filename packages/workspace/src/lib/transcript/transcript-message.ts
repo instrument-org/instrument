@@ -11,6 +11,7 @@ import { type StoreId } from "../../schemas/store-id";
 import { connectAppResults } from "../../tools/connect-app-output";
 import { dataPartVisibility } from "../data-part-visibility";
 import { isToolPart } from "../is-tool-part";
+import { isUnmadeImage } from "../unmade-image";
 
 /** Where a tool call has got to. */
 export type StepStatus = "done" | "failed" | "queued" | "running" | "writing";
@@ -100,7 +101,7 @@ export interface StepPart {
 /**
  * What a message's row in the transcript is drawn from: its words, its notes,
  * its steps as {@link StepPart}s, and whole only the calls a person answers or
- * that the note over the reply box reads.
+ * that a card offers a way past (`isUnmadeImage`).
  */
 export type TranscriptPart =
   | SessionMessagePart.DataPart
@@ -196,7 +197,7 @@ function transcriptParts(
       return [part];
     }
     const step = toolStep(part, siblings);
-    return readByTheReplyBox(part) ? [step, part] : [step];
+    return isUnmadeImage(part) ? [step, part] : [step];
   }
   switch (part.type) {
     case "reasoning": {
@@ -295,19 +296,6 @@ function couldntOf(part: SessionMessagePart.ToolPart): string | undefined {
 /** A path's last name, however its slashes run. */
 function nameOf(path: string): string {
   return path.split(/[/\\]/).findLast((name) => name !== "") ?? path;
-}
-
-/** A call that ran into the account's plan, which the reply box offers a way past. */
-function readByTheReplyBox(part: SessionMessagePart.ToolPart): boolean {
-  if (part.state !== "output-available") {
-    return false;
-  }
-  return (
-    part.type === "tool-generate_image" &&
-    part.output.state === "failure" &&
-    (part.output.errorType === "no-image-model" ||
-      part.output.errorType === "refused")
-  );
 }
 
 /**

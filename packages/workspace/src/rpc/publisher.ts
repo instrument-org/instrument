@@ -26,9 +26,12 @@ export const publisher = new EventPublisherWithDropAlarm<{
   /**
    * The person signed in to Instrument. Published by `accountSignedIn`,
    * which the host app calls when a sign-in lands; the sessions waiting on
-   * one are woken with it.
+   * one are woken with it, `forImage` first of them: the session whose card
+   * for an image was pressed to sign in.
    */
-  "account.signedIn": null;
+  "account.signedIn": {
+    forImage: undefined | { chatId: ChatId; sessionId: StoreId.Session };
+  };
   /**
    * The user acted on an app outside the conversation: finished a sign-in,
    * saved a key, declined, disconnected. Published only by `appChanged`,

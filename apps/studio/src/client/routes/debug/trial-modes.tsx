@@ -1,4 +1,5 @@
 import { useChatNote } from "@/client/components/billing/chat-note";
+import { UnmadeImageCard } from "@/client/components/message-part/unmade-image-card";
 import { PlanNeeded } from "@/client/components/model-picker";
 import { AccountSection } from "@/client/components/settings/account-section";
 import { SetupFooter } from "@/client/components/setup/kit/setup-page";
@@ -8,6 +9,12 @@ import { AddProviderSheet } from "@/client/components/studio-modals/add-provider
 import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import { modelsHeldBack } from "@/client/lib/billing";
 import { rpcClient } from "@/client/rpc/client";
+import {
+  ChatIdSchema,
+  imageCardOf,
+  transcriptMessage,
+  turnsOf,
+} from "@instrument-org/workspace/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
@@ -17,11 +24,7 @@ import { getDebugPage } from "./-debug-routes";
 import { DebugPageScroller } from "./-page-scroller";
 import { DebugHeaderEnd, DebugState } from "./-shell";
 import { trialStates } from "./-states/trial-offers";
-import {
-  CLAUDE_ACCOUNT_MODEL,
-  OUR_MODEL,
-  platformFailure,
-} from "./-transcript/parts";
+import { OUR_MODEL, platformFailure } from "./-transcript/parts";
 import { buildFrames } from "./-transcript/frames";
 import { fail, prose, user } from "./-transcript/script";
 import { imageRefused, imageUnavailable } from "./-transcript/tools";
@@ -35,6 +38,8 @@ import {
 } from "./-trial-modes";
 
 const noop = () => {};
+
+const SAMPLE_CHAT = ChatIdSchema.parse("debug-trial-modes");
 
 /**
  * Every surface whose words or buttons follow how the trial starts, each
@@ -98,13 +103,13 @@ const surfaces = [
     signedIn: true,
   },
   {
-    id: "chat-note-image",
-    render: (mode: TrialModeId) => <ImageNoteSample mode={mode} />,
+    id: "image-card",
+    render: (mode: TrialModeId) => <ImageCardSample mode={mode} />,
     signedIn: true,
   },
   {
-    id: "chat-note-image-signed-out",
-    render: (mode: TrialModeId) => <ImageNoteSample mode={mode} signedOut />,
+    id: "image-card-signed-out",
+    render: (mode: TrialModeId) => <ImageCardSample mode={mode} signedOut />,
     signedIn: false,
   },
   {
@@ -347,11 +352,11 @@ function ChatNoteSample({
 }
 
 /**
- * The note over a Claude chat's reply box after its image ran into the free
- * account: spent for now, which offers the mode's trial, or nothing to make
- * images with while signed out.
+ * The card under a reply whose image ran into the free account: spent for
+ * now, which offers the mode's trial, or nothing to make images with while
+ * signed out.
  */
-function ImageNoteSample({
+function ImageCardSample({
   mode,
   signedOut = false,
 }: {
@@ -383,15 +388,21 @@ function ImageNoteSample({
         Date.now() - 60_000,
       ).at(-1)?.messages ?? [],
   );
-  const note = useChatNote({
-    isAgentRunning: false,
-    messages,
-    modelURI: CLAUDE_ACCOUNT_MODEL.uri,
-  });
+  const card = imageCardOf(
+    turnsOf(
+      messages.flatMap((message) => transcriptMessage(message) ?? []),
+      { isRunning: false },
+    ),
+  );
   return (
     <div className="w-160 p-3">
-      {note?.render({ nudge: 0, openModelPicker: noop }) ?? (
-        <p className="text-sm text-muted-foreground">No note.</p>
+      {card && (
+        <UnmadeImageCard
+          chatId={SAMPLE_CHAT}
+          isLast
+          isMadeSince={card.isMadeSince}
+          part={card.part}
+        />
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { renderWithProviders } from "@/tests/render";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import { type SessionMessage } from "@instrument-org/workspace/client";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AccountSection } from "../settings/account-section";
@@ -821,36 +821,6 @@ describe("the chat's billing notice", () => {
     },
   );
 
-  /** A turn in a Claude chat whose image call ran into `output`. */
-  const imageTurn = (output: object) =>
-    [
-      {
-        id: "msg_user",
-        metadata: { createdAt: new Date(Date.now() - 5000), sessionId: "s" },
-        parts: [],
-        role: "user",
-      },
-      {
-        id: "msg_image",
-        metadata: { createdAt: new Date(Date.now() - 4000), sessionId: "s" },
-        parts: [
-          {
-            input: { filePath: "header", prompt: "A help desk team" },
-            output: { errorMessage: "", state: "failure", ...output },
-            state: "output-available",
-            type: "tool-generate_image",
-          },
-        ],
-        role: "assistant",
-      },
-      {
-        id: "msg_reply",
-        metadata: { createdAt: new Date(Date.now() - 3000), sessionId: "s" },
-        parts: [{ text: "I couldn’t make it.", type: "text" }],
-        role: "assistant",
-      },
-    ] as unknown as SessionMessage.WithParts[];
-
   const chatgptStop = () =>
     [
       {
@@ -1016,100 +986,6 @@ describe("the chat's billing notice", () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(screen.queryByText(/usage limit/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
-  });
-
-  it("offers the free account in a Claude chat that couldn't make an image", async () => {
-    platform.signedIn = false;
-    platform.models = [{ params: { provider: "claude-account" } }];
-    renderWithProviders(
-      <ChatNoteHarness
-        isAgentRunning={false}
-        messages={imageTurn({ errorType: "no-image-model" })}
-        modelURI={CLAUDE}
-      />,
-    );
-
-    expect(
-      await screen.findByText("Make images with a free Instrument account."),
-    ).toBeDefined();
-    expect(
-      screen.getByRole("button", { name: "Continue with Google" }),
-    ).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
-    expect(
-      document
-        .querySelector("[data-holds-send]")
-        ?.getAttribute("data-holds-send"),
-    ).toBe("false");
-  });
-
-  it("keeps a dismissed image offer away in other chats until the week is out", async () => {
-    platform.signedIn = false;
-    const turn = imageTurn({ errorType: "no-image-model" });
-    const first = renderWithProviders(
-      <ChatNoteHarness
-        isAgentRunning={false}
-        messages={turn}
-        modelURI={CLAUDE}
-      />,
-    );
-    await screen.findByText("Make images with a free Instrument account.");
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    // The dismissal is written before the next chat opens.
-    await waitFor(() => {
-      expect(Object.keys(dismissed)).toHaveLength(1);
-    });
-    first.unmount();
-
-    renderWithProviders(
-      <ChatNoteHarness
-        isAgentRunning={false}
-        messages={turn}
-        modelURI={CLAUDE}
-      />,
-    );
-    // Long enough for the sign-in answer that drew it the first time.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
-    expect(
-      screen.queryByText("Make images with a free Instrument account."),
-    ).toBeNull();
-  });
-
-  it("shows a spent free account's limit in a Claude chat, with its trial and no Change model", async () => {
-    platform.offer = OFFER_WITH_TRIAL;
-    platform.status = onFree({ resetsAt: SOON });
-    platform.models = [{ params: { provider: "claude-account" } }];
-    renderWithProviders(
-      <ChatNoteHarness
-        isAgentRunning={false}
-        messages={imageTurn({
-          errorType: "refused",
-          refusal: {
-            code: "usage-limit-exceeded",
-            next: START_TRIAL,
-            outcome: "limit-reached",
-            resetsAt: SOON,
-          },
-        })}
-        modelURI={CLAUDE}
-      />,
-    );
-
-    expect(await screen.findByText(/^Images are paused until /)).toBeDefined();
-    await vi.waitFor(
-      () => {
-        expect(
-          document.querySelector("[data-slot=reply-note]")?.textContent,
-        ).toContain("Your free Instrument usage ran out.");
-      },
-      { interval: 1 },
-    );
-    // The chat goes on with the person's own AI, so nothing reads as stopped.
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(
-      await screen.findByRole("button", { name: "Start free trial" }),
-    ).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
   });
 
   it("offers Start free trial for a model refused with trial-available, then Continue", async () => {

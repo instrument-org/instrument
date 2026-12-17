@@ -327,7 +327,7 @@ describe("GenerateImage with nothing that makes images", () => {
       .toMatchInlineSnapshot(`
         {
           "type": "error-text",
-          "value": "Nothing connected here makes images. The person sees a note above the reply box offering a free Instrument account, which makes images in any chat. Say so in one plain sentence and leave the image for now: when they sign in, you are woken to make it.",
+          "value": "Nothing connected here makes images. A card under your reply offers the person a free Instrument account, which makes images in any chat, and stays there until they sign in. Say so in one plain sentence and leave the image for now: when they sign in from the card, you are woken to make it.",
         }
       `);
   });

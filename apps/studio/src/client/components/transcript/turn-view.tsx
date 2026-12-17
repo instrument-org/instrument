@@ -4,6 +4,7 @@ import { workedLine } from "@/client/lib/worked-line";
 import {
   type ChatId,
   FOLD_WAIT_MS,
+  type ImageCard,
   isTurnFolded,
   type ReplyEnd,
   workCardOf,
@@ -40,6 +41,7 @@ import { WorkingMark } from "../icons/working-mark";
 import { MessageError } from "../message-error";
 import { RatingCard } from "../message-part/rating-card";
 import { ToolOfferFeedback } from "../message-part/tool-offer-feedback";
+import { UnmadeImageCard } from "../message-part/unmade-image-card";
 import { ToolCallBody } from "../message-part/tool-call";
 import { SentFolderChips } from "../sent-folder-chips";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
@@ -169,6 +171,7 @@ export const TurnView = memo(function TurnView({
   chatId,
   changes,
   hasCard,
+  imageCard,
   isCardAway,
   isFaded,
   isLast,
@@ -188,6 +191,8 @@ export const TurnView = memo(function TurnView({
   isCardAway: boolean;
   /** It would go if the message being edited were sent: all of it, or only its work under that message. */
   isFaded: "all" | "work" | undefined;
+  /** The session's card for an image it could not make, when that is under this turn (`imageCardOf`). */
+  imageCard: ImageCard | undefined;
   isLast: boolean;
   /** Its footer and card, when it is the last turn of its reply (`repliesOf`). */
   replyEnd: ReplyEnd | undefined;
@@ -259,6 +264,7 @@ export const TurnView = memo(function TurnView({
         <TurnBody
           chatId={chatId}
           hasCard={hasCard}
+          imageCard={imageCard}
           isCardAway={isCardAway}
           isLast={isLast}
           replyEnd={replyEnd}
@@ -418,6 +424,7 @@ function ReplyFoot({
 function TurnBody({
   chatId,
   hasCard,
+  imageCard,
   isCardAway,
   isLast,
   replyEnd,
@@ -426,6 +433,7 @@ function TurnBody({
 }: {
   chatId: ChatId;
   hasCard: boolean;
+  imageCard: ImageCard | undefined;
   isCardAway: boolean;
   isLast: boolean;
   replyEnd: ReplyEnd | undefined;
@@ -539,6 +547,16 @@ function TurnBody({
         />
       )}
       {isLast && turn.phase !== "working" && !isHolding && <StoppedLine />}
+      {/* Over the footer, so it stays where it is when the image it was for
+        goes on in a turn below. */}
+      {imageCard && turn.phase !== "working" && !isHolding && (
+        <UnmadeImageCard
+          chatId={chatId}
+          isLast={isLast}
+          isMadeSince={imageCard.isMadeSince}
+          part={imageCard.part}
+        />
+      )}
       {replyEnd?.hasFooter && !isHolding && (
         <ReplyFoot
           chatId={chatId}

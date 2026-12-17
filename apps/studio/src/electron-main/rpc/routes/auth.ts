@@ -1,4 +1,9 @@
-import { distinct, liveRead } from "@instrument-org/workspace/electron";
+import {
+  ChatIdSchema,
+  distinct,
+  liveRead,
+  StoreId,
+} from "@instrument-org/workspace/electron";
 import {
   cancelSignInSocial,
   signInSocial as signInSocialFn,
@@ -55,6 +60,9 @@ const live = {
 const signInSocial = base
   .input(
     z.object({
+      forImage: z
+        .object({ chatId: ChatIdSchema, sessionId: StoreId.SessionSchema })
+        .optional(),
       place: z.enum(["dialog", "setup"]),
       purpose: z.enum(SIGN_IN_PURPOSES),
     }),

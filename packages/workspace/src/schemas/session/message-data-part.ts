@@ -269,7 +269,7 @@ export namespace SessionMessageDataPart {
     // What changed in skills and apps since the session last heard, for the
     // agent: the person was told by the chat that made each change.
     setupNews: { author: "any", cadence: "diff", shown: "dev" },
-    // The note over the reply box that asked for it is gone once it lands.
+    // The card that asked for it says who signed in.
     signedIn: { author: "app", cadence: "event", shown: "hidden" },
     skillMentions: { author: "person", cadence: "event", shown: "dev" },
     projectMentions: { author: "person", cadence: "event", shown: "dev" },

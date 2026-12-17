@@ -57,7 +57,6 @@ export function startRecovery({
       // Read again, since the launch that has the lock may have begun after
       // this one read it. With no window up, the lock can't be had for some
       // other reason, such as a folder or a disk that can't be written.
-      app.setPath("userData", userData);
       const { context: now, launches: latest } = pastLaunches(app);
       if (!isRecoveryElsewhere(latest, now)) {
         throw new Error("the window's lock can't be taken");

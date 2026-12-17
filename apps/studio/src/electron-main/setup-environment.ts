@@ -1,16 +1,10 @@
 import { is, platform } from "@electron-toolkit/utils";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
-import {
-  installAISDKWarningLogger,
-  runtimeLayout,
-  startLoginShellPath,
-} from "@instrument-org/workspace/launch";
+import { installAISDKWarningLogger } from "@instrument-org/workspace/launch";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 import { app, systemPreferences } from "electron";
-import path from "node:path";
 
 import { initializeElectronLogging, logger } from "./lib/electron-logger";
-import { getRuntimeDir } from "./lib/runtime-dir";
 import { noteStage } from "./lib/startup-stages";
 import { configureUserDataDirectory } from "./lib/user-data-dir";
 import { getUserDataDir } from "./lib/get-workspace-folder";
@@ -41,20 +35,6 @@ Error.stackTraceLimit = STACK_FRAME_LIMIT;
 // data folder; this call does nothing then.
 configureUserDataDirectory();
 noteStage("set-up-environment");
-
-// An app started from the Dock or a desktop entry has the session's bare PATH,
-// and the agent's commands need the person's programs. The PATH saved from
-// the last read goes on now; the login shell's is read in the background,
-// started first so it has the whole boot to finish, and the agent's shell and
-// local app servers wait for it before their first spawn. Does nothing on
-// Windows, whose GUI apps get the user's PATH.
-startLoginShellPath({
-  appBinDir: runtimeLayout(getRuntimeDir()).bin,
-  cacheFile: path.join(app.getPath("userData"), "login-shell-path.json"),
-  log: (message) => {
-    logger.info(message);
-  },
-});
 
 // A page can hand an agent its own callable tools, described and typed,
 // through `document.modelContext`, instead of making it read the page and

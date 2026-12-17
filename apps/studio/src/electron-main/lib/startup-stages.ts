@@ -55,6 +55,8 @@ const MAX_STARTUP_STAGES_BYTES = 64 * 1024;
 const launchId = `${process.pid.toString()}@${new Date(performance.timeOrigin).toISOString()}`;
 
 let file: number | undefined;
+/** The folder the log is in, which the recovery window moves its own userData away from. */
+let logDir: string | undefined;
 let reporterStarted = false;
 
 /**
@@ -146,13 +148,13 @@ export function startCrashCapture(
  * there.
  */
 export function pastLaunches(
-  app: Pick<Electron.App, "getPath" | "getVersion" | "isPackaged">,
+  app: Pick<Electron.App, "getVersion" | "isPackaged">,
 ): { context: LaunchContext; launches: PastLaunch[] } {
   const watched =
     app.isPackaged || process.env.INSTRUMENT_RECOVERY_WINDOW === "1";
   return {
     context: { launchId, version: app.getVersion() },
-    launches: watched ? readPastLaunches(diagnosticsDirOf(app)) : [],
+    launches: watched && logDir ? readPastLaunches(logDir) : [],
   };
 }
 
@@ -229,6 +231,7 @@ export function closeStartupStages() {
 }
 
 function openStartupStages(dir: string) {
+  logDir = dir;
   const current = path.join(dir, STARTUP_STAGES_FILE);
   try {
     fs.mkdirSync(dir, { recursive: true });

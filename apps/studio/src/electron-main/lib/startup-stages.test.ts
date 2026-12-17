@@ -241,4 +241,14 @@ describe("pastLaunches", () => {
       { id: context.launchId, version: "3.2.0" },
     ]);
   });
+
+  it("reads the log this launch writes once userData has moved, as the recovery window's has", async () => {
+    const { pastLaunches, startCrashCapture } =
+      await import("./startup-stages");
+    const { app } = fakeApp();
+    startCrashCapture(app);
+    Object.assign(app, { getPath: () => path.join(dir, "Recovery") });
+
+    expect(pastLaunches(app).launches).toHaveLength(1);
+  });
 });

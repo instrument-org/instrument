@@ -1,3 +1,4 @@
+import ms from "ms";
 import { sleep } from "radashi";
 import { z } from "zod";
 
@@ -14,6 +15,7 @@ import {
   chatById,
   chatIsWorking,
   chatRecordTitle,
+  chatTurnElsewhere,
   listChats,
   markChatRead,
   markChatUnread,
@@ -22,6 +24,7 @@ import {
   unarchiveChat,
 } from "../chat/chats";
 import { type ChatLiveness, chatLiveness } from "../chat/chat-liveness";
+import { listComputers, otherComputersOn } from "../computers";
 import { ChatStateSchema, chatStateOf, day } from "../chat/chat-state";
 import { type ArchivedChat, archiveChatAndTabs } from "../chat/organize";
 import {
@@ -58,6 +61,12 @@ const ListedChat = ChatStateSchema.extend({
   /** The day it began, YYYY-MM-DD. */
   began: z.string(),
   id: z.string(),
+  /**
+   * Its own turn as another of the user's computers runs it: that
+   * computer's name, and when it last started a part of the turn. Listed
+   * for a turn heard from within the hour.
+   */
+  elsewhere: z.object({ computer: z.string(), heard_at: z.date() }).optional(),
   /** Whether it has a name yet; one without shows its opening words. */
   named: z.boolean(),
   /** Its tab is up in a tab group a window on this computer shows. */
@@ -77,6 +86,60 @@ const ListedChat = ChatStateSchema.extend({
 const CHATS_LIST_WINDOW = 25;
 
 /**
+ * How recently another computer last started a part of a chat's turn for
+ * the list to call it working there: past the longest a step runs without
+ * a new part. Later, the list says when it was last heard from.
+ */
+const ELSEWHERE_WORKING_MS = ms("10 minutes");
+
+/** How long after another computer was last heard from a chat's turn there is listed at all. */
+const ELSEWHERE_LISTED_MS = ms("1 hour");
+
+/** A chat's turn on another computer, read while the person has their other computers on: by its computer's name, while heard from within the hour. */
+async function elsewhereOf(
+  chatIds: readonly ChatId[],
+): Promise<Map<ChatId, { computer: string; heardAt: number }>> {
+  const found = new Map<ChatId, { computer: string; heardAt: number }>();
+  if (!otherComputersOn()) {
+    return found;
+  }
+  const now = Date.now();
+  const turns = await Promise.all(
+    chatIds.map(async (chatId) => ({
+      chatId,
+      turn: await chatTurnElsewhere(chatId),
+    })),
+  );
+  const heard = turns.filter(
+    ({ turn }) =>
+      turn !== undefined && now - turn.heardAt < ELSEWHERE_LISTED_MS,
+  );
+  if (heard.length === 0) {
+    return found;
+  }
+  const computers = await listComputers();
+  for (const { chatId, turn } of heard) {
+    if (turn !== undefined) {
+      found.set(chatId, {
+        computer:
+          computers.find((each) => each.device === turn.device)?.name ??
+          "another computer",
+        heardAt: turn.heardAt,
+      });
+    }
+  }
+  return found;
+}
+
+/** Whether another computer was heard from recently enough to call the chat working there. */
+function workingElsewhere(elsewhere: { heardAt: number } | undefined): boolean {
+  return (
+    elsewhere !== undefined &&
+    Date.now() - elsewhere.heardAt < ELSEWHERE_WORKING_MS
+  );
+}
+
+/**
  * Where a chat comes in a list, liveliest first: at work, then up on
  * screen, then open in a tab group, then the rest; within each, the one the
  * user last looked at or that last moved first.
@@ -84,8 +147,16 @@ const CHATS_LIST_WINDOW = 25;
 function livelinessOf(
   chat: Pick<Chat, "updatedAt" | "working">,
   liveness: ChatLiveness,
+  elsewhere: { heardAt: number } | undefined,
 ): [number, number] {
-  const tier = chat.working ? 0 : liveness.onScreen ? 1 : liveness.open ? 2 : 3;
+  const tier =
+    chat.working || workingElsewhere(elsewhere)
+      ? 0
+      : liveness.onScreen
+        ? 1
+        : liveness.open
+          ? 2
+          : 3;
   return [tier, Math.max(chat.updatedAt, liveness.seenAt ?? 0)];
 }
 
@@ -198,8 +269,26 @@ async function eachChat(
   return outcomes;
 }
 
-/** On screen, open in a tab group, or when the user last looked at it, in the words a list says it with. */
+/** On screen, open in a tab group, or when the user last looked at it, and its turn on another computer, in the words a list says it with. */
 function livenessWords(
+  chat: Pick<
+    z.output<typeof ListedChat>,
+    "elsewhere" | "on_screen" | "open" | "seen_at"
+  >,
+): string[] {
+  const elsewhere =
+    chat.elsewhere === undefined
+      ? []
+      : workingElsewhere({ heardAt: chat.elsewhere.heard_at.getTime() })
+        ? [`working on ${chat.elsewhere.computer}`]
+        : [
+            `was working on ${chat.elsewhere.computer}, last heard from ${formatAge(Date.now() - chat.elsewhere.heard_at.getTime())} ago`,
+          ];
+  return [...elsewhere, ...placeWords(chat)];
+}
+
+/** On screen, open in a tab group, or when the user last looked at it. */
+function placeWords(
   chat: Pick<z.output<typeof ListedChat>, "on_screen" | "open" | "seen_at">,
 ): string[] {
   if (chat.on_screen) {
@@ -283,26 +372,41 @@ export const chatsList = defineCapability({
       listChats(),
       chatLiveness(ctx.chatId),
     ]);
-    const matched = listed
-      .filter(
-        (chat) =>
-          chat.archived === archived &&
-          (!unnamed || !chat.titled) &&
-          asked(chat) &&
-          (under === undefined || (chat.project ?? null) === under),
-      )
+    const filtered = listed.filter(
+      (chat) =>
+        chat.archived === archived &&
+        (!unnamed || !chat.titled) &&
+        asked(chat) &&
+        (under === undefined || (chat.project ?? null) === under),
+    );
+    const elsewhereByChat = await elsewhereOf(
+      filtered.filter((chat) => !chat.working).map((chat) => chat.id),
+    );
+    const matched = filtered
       .map((chat) => {
         const liveness = livenessOf(chat.id);
-        return { chat, liveness, rank: livelinessOf(chat, liveness) };
+        const elsewhere = elsewhereByChat.get(chat.id);
+        return {
+          chat,
+          elsewhere,
+          liveness,
+          rank: livelinessOf(chat, liveness, elsewhere),
+        };
       })
       .toSorted((a, b) => a.rank[0] - b.rank[0] || b.rank[1] - a.rank[1]);
     const shown = all ? matched : matched.slice(0, CHATS_LIST_WINDOW);
     return {
-      chats: shown.map(({ chat, liveness }) => {
+      chats: shown.map(({ chat, elsewhere, liveness }) => {
         const name = chat.project && names.get(chat.project);
         return {
           ...chatStateOf(chat),
           began: day(chat.createdAt),
+          ...(elsewhere && {
+            elsewhere: {
+              computer: elsewhere.computer,
+              heard_at: new Date(elsewhere.heardAt),
+            },
+          }),
           id: chat.id,
           named: chat.titled,
           on_screen: liveness.onScreen,
@@ -319,7 +423,7 @@ export const chatsList = defineCapability({
     };
   },
   summary:
-    "The user's chats, liveliest first: each one's id, the day it began and the day it was last active, its project, its title, whether it is working, waiting on the user or unread, whether it is on screen or open in a tab group on this computer and when the user last looked at it there, and its latest line.",
+    "The user's chats, liveliest first: each one's id, the day it began and the day it was last active, its project, its title, whether it is working, waiting on the user or unread, whether it is on screen or open in a tab group on this computer and when the user last looked at it there, whether another of the user's computers is running it, and its latest line.",
   surfaces: {
     cli: {
       help: `A chat's id is also its folder's name under $INSTRUMENT_CHATS, where what
@@ -327,8 +431,10 @@ was said in it can be read. A chat that began and was last active on the same
 day was never come back to. The latest line is the one its row shows: the step it
 is on while it works, its question while it waits, else its last reply. What
 needs the user is list --unread --waiting. The liveliest ${CHATS_LIST_WINDOW} come first:
-working, then on screen, then open in a tab group, then the rest by when the
-user last looked at or moved them; --all lists every match.`,
+working here or on another of the user's computers, then on screen, then open
+in a tab group, then the rest by when the user last looked at or moved them;
+--all lists every match. A turn another computer last wrote to over 10 minutes
+ago reads as when it was last heard from: that computer may have quit or slept.`,
       words: ["chats", "list"],
     },
     script: {},

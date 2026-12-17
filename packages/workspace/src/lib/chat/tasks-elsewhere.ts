@@ -79,7 +79,7 @@ export async function askedFromElsewhere(
  * is the agent's, finished on anything but a tool call, or a stop came after
  * the turn's message. None while the turn runs or before one started.
  */
-function turnEndedAt(
+export function turnEndedAt(
   messages: readonly SessionMessage.WithParts[],
   stopped: { at: Date } | undefined,
 ): Date | undefined {

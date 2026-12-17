@@ -25,7 +25,20 @@ import { createLocalBashEnv } from "../create-bash-env";
 import { newMessage } from "../new-message";
 import { chatReach } from "../permissions/chat-rules";
 import { TypedError } from "../errors";
-import { sessionOfChat } from "../record-folders";
+import { chatDir, sessionOfChat } from "../record-folders";
+import { recordChanged } from "../record-changes";
+import { chatRecords } from "../records/chat-records";
+import { logFileName } from "../records/file-names";
+import { RECORD_FORMAT } from "../records/record";
+import {
+  assistantMessage,
+  DEVICE_B,
+  messageRecord,
+  partRecord,
+  textPart,
+  toolPart,
+  userMessage,
+} from "../records/test-records";
 import {
   beginSetupChangeTracking,
   consumeSetupChanges,
@@ -88,12 +101,14 @@ vi.mock(import("../chat/tab-cap"), async (importOriginal) => ({
 // clock: the app's keeps the folder and clock it first started with.
 vi.mock(import("../actions/log"), async (importOriginal) => {
   const actual = await importOriginal();
-  const { getWorkspaceConfig } = await import("../workspace-config");
+  const config = await import("../workspace-config");
   const logs = new Map<string, InstanceType<typeof actual.ActionLog>>();
   return {
     ...actual,
     actionLog: () => {
-      const dir = actual.actionsDir(getWorkspaceConfig().workspaceMachineDir);
+      const dir = actual.actionsDir(
+        config.getWorkspaceConfig().workspaceMachineDir,
+      );
       const log =
         logs.get(dir) ?? new actual.ActionLog(dir, { now: () => Date.now() });
       logs.set(dir, log);
@@ -391,12 +406,12 @@ describe("instrument chats list", () => {
   it("puts the chats in front of the user first, and says when they last looked at the rest", async () => {
     // Each one in front of the user moved before every chat below it.
     await chat("attic", "Clear out the attic", 0);
-    const tab = (chat: string, isUp: boolean) => ({
-      address: chatAddressOf(chat),
-      id: `tab_${chat}`,
+    const tab = (name: string, isUp: boolean) => ({
+      address: chatAddressOf(name),
+      id: `tab_${name}`,
       isUp,
       kind: "chat" as const,
-      title: chat,
+      title: name,
     });
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
@@ -456,6 +471,119 @@ describe("instrument chats list", () => {
     expect(lines).toHaveLength(27);
     expect((await one("instrument chats list --all")).stdout).toContain(
       "29 chats, liveliest first",
+    );
+  });
+
+  it("says when another computer runs a chat's turn, and when it was last heard from", async () => {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      isFeatureOn: (feature) => feature === "other_computers",
+    });
+    // The person writes in Lisbon on their other computer, which starts a
+    // turn there and writes the first part of its answer.
+    const lisbon = ChatIdSchema.parse("lisbon");
+    const sessionId = sessionOfChat(lisbon);
+    if (sessionId === undefined) {
+      throw new Error("no session of lisbon");
+    }
+    const dir = chatDir(lisbon);
+    // This computer's log of the session, which the other one had read.
+    const ownName = fs
+      .readdirSync(dir)
+      .find((name) => name.startsWith(`${sessionId}.`));
+    const ownDevice = ownName?.split(".")[1];
+    if (ownName === undefined || ownDevice === undefined) {
+      throw new Error("no log of lisbon's session");
+    }
+    const ownLog = fs
+      .readFileSync(path.join(dir, ownName), "utf8")
+      .trimEnd()
+      .split("\n");
+    const lastSeq = z
+      .object({ seq: z.number() })
+      .parse(JSON.parse(ownLog.at(-1) ?? "")).seq;
+    const asked = StoreId.newMessageId();
+    const answer = StoreId.newMessageId();
+    const records = [
+      {
+        app: "0.0.0-test",
+        at: at(30),
+        chat: lisbon,
+        continues: { [ownDevice]: lastSeq },
+        createdAt: at(1),
+        device: DEVICE_B,
+        format: RECORD_FORMAT,
+        id: sessionId,
+        seq: 0,
+        t: "session",
+      },
+      messageRecord(1, userMessage(sessionId, asked, at(30))),
+      partRecord(
+        2,
+        textPart(sessionId, asked, StoreId.newPartId(), "And Sintra?", at(30)),
+      ),
+      messageRecord(
+        3,
+        assistantMessage(sessionId, answer, at(31), {
+          finishReason: "tool-calls",
+        }),
+      ),
+      partRecord(
+        4,
+        toolPart({
+          createdAt: at(32),
+          id: StoreId.newPartId(),
+          message: answer,
+          session: sessionId,
+          state: "input-available",
+        }),
+      ),
+    ];
+    fs.writeFileSync(
+      path.join(dir, logFileName(sessionId, DEVICE_B)),
+      records.map((record) => `${JSON.stringify(record)}\n`).join(""),
+    );
+    // What the copier does when another computer's lines land.
+    const landed = async () => {
+      await chatRecords().catchUp(lisbon);
+      recordChanged(lisbon, "session");
+    };
+    await landed();
+    const lisbonLine = async () =>
+      (await one("instrument chats list")).stdout
+        ?.split("\n")
+        .slice(0, 2)
+        .join("\n");
+
+    vi.setSystemTime(at(35));
+    expect(await lisbonLine()).toMatchInlineSnapshot(`
+      "4 chats, liveliest first (id, began, last active, title, where it stands, latest line):
+        lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (working on another computer)"
+    `);
+    vi.setSystemTime(at(52));
+    expect(await lisbonLine()).toMatchInlineSnapshot(`
+      "4 chats, liveliest first (id, began, last active, title, where it stands, latest line):
+        lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (was working on another computer, last heard from 20m ago)"
+    `);
+    vi.setSystemTime(at(95));
+    expect((await one("instrument chats list")).stdout).not.toContain(
+      "another computer",
+    );
+
+    // The answer finishes there, which ends the turn whenever it is read.
+    fs.appendFileSync(
+      path.join(dir, logFileName(sessionId, DEVICE_B)),
+      `${JSON.stringify(
+        messageRecord(
+          5,
+          assistantMessage(sessionId, answer, at(31), { finishedAt: at(33) }),
+        ),
+      )}\n`,
+    );
+    await landed();
+    vi.setSystemTime(at(35));
+    expect((await one("instrument chats list")).stdout).not.toContain(
+      "another computer",
     );
   });
 

@@ -776,6 +776,14 @@ export function ComputerPage({
       volumes={places.data.volumes}
     />
   );
+  // Kept out of the folder's JSX so the compiler gives it a memo slot of its
+  // own: a ref that changed with each render would set the box to null and
+  // back in every commit, a render each time, until React gives up on the
+  // loop (error #185) while a drag re-renders the folder.
+  const browserBoxRef = (node: HTMLDivElement | null) => {
+    browserRef.current = node;
+    setBrowserBox(node);
+  };
   return (
     // A container, so the places give the folder their room when the tab is
     // narrow: below it they stand over the folder, behind a toggle at the
@@ -898,10 +906,7 @@ export function ComputerPage({
                         event.preventDefault();
                       }
                     }}
-                    ref={(node) => {
-                      browserRef.current = node;
-                      setBrowserBox(node);
-                    }}
+                    ref={browserBoxRef}
                   >
                     {dropInto?.folder === current && !areColumnsDrawn ? (
                       <div

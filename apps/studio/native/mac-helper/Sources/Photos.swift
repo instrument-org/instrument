@@ -254,27 +254,102 @@ func freeName(_ name: String, in folder: URL) -> URL {
 /// The longest side a `large` copy is drawn at.
 let largeSide: CGFloat = 2048
 
+/// How long a copy may go without word from PhotoKit before it is given up
+/// on: a stalled iCloud download never calls back at all.
+let stallSeconds: TimeInterval = 300
+
+/// One PhotoKit request's answer, which the first of its own answer and a
+/// stall settles; a stall cancels the request.
+final class Pending<T>: @unchecked Sendable {
+  private let lock = NSLock()
+  private var continuation: CheckedContinuation<T, Error>?
+  private var lastHeard = Date()
+
+  init(_ continuation: CheckedContinuation<T, Error>) {
+    self.continuation = continuation
+  }
+
+  /// PhotoKit reported progress.
+  func heard() {
+    lock.withLock { lastHeard = Date() }
+  }
+
+  /// Settles the answer; anything after the first is dropped.
+  func finish(_ result: Result<T, Error>) {
+    let waiting = lock.withLock { () -> CheckedContinuation<T, Error>? in
+      defer { continuation = nil }
+      return continuation
+    }
+    waiting?.resume(with: result)
+  }
+
+  /// Fails with `stalled` and runs `cancel` once `stallSeconds` pass with no
+  /// progress, unless the answer came first.
+  func watch(after wait: TimeInterval = stallSeconds, cancel: @escaping () -> Void, stalled: Failure) {
+    DispatchQueue.global().asyncAfter(deadline: .now() + wait) { [self] in
+      let (open, quiet) = lock.withLock { (continuation != nil, Date().timeIntervalSince(lastHeard)) }
+      guard open else { return }
+      if quiet < stallSeconds {
+        watch(after: stallSeconds - quiet, cancel: cancel, stalled: stalled)
+        return
+      }
+      cancel()
+      finish(.failure(stalled))
+    }
+  }
+}
+
+/// Runs the request `start` makes, given what to call on progress and on its
+/// answer, and answering how to cancel it; given up on as `stalled`.
+func photoKitRequest<T>(
+  stalled: Failure,
+  _ start: (_ heard: @escaping () -> Void, _ finish: @escaping (Result<T, Error>) -> Void) -> () -> Void
+) async throws -> T {
+  try await withCheckedThrowingContinuation { continuation in
+    let pending = Pending(continuation)
+    let cancel = start(pending.heard, pending.finish)
+    pending.watch(cancel: cancel, stalled: stalled)
+  }
+}
+
+/// The failure for a photo whose download stopped moving.
+func stalledFailure(_ named: String) -> Failure {
+  Failure(
+    message:
+      "Photos stopped sending \(named): nothing arrived for \(Int(stallSeconds / 60)) minutes. It may still be downloading from iCloud; try again later.",
+    code: 1)
+}
+
 /// A JPEG at most `largeSide` on its longest side, for a photo to look at.
 func writeLarge(_ asset: PHAsset, named: String, in folder: URL) async throws -> URL {
   let options = PHImageRequestOptions()
   options.deliveryMode = .highQualityFormat
   options.isNetworkAccessAllowed = true
   options.isSynchronous = false
-  let image: NSImage? = await withCheckedContinuation { continuation in
-    PHImageManager.default().requestImage(
+  let manager = PHImageManager.default()
+  let (image, error): (NSImage?, Error?) = try await photoKitRequest(
+    stalled: stalledFailure(named)
+  ) { heard, finish in
+    options.progressHandler = { _, _, _, _ in heard() }
+    let id = manager.requestImage(
       for: asset, targetSize: CGSize(width: largeSide, height: largeSide),
       contentMode: .aspectFit, options: options
     ) { image, info in
       // A degraded preview comes first when one is cached; wait for the real one.
-      if (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
-      continuation.resume(returning: image)
+      if (info?[PHImageResultIsDegradedKey] as? Bool) == true {
+        heard()
+        return
+      }
+      finish(.success((image, info?[PHImageErrorKey] as? Error)))
     }
+    return { manager.cancelImageRequest(id) }
   }
   guard let image, let tiff = image.tiffRepresentation,
     let bitmap = NSBitmapImageRep(data: tiff),
     let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85])
   else {
-    throw Failure(message: "Photos could not draw \(named).", code: 1)
+    let why = error.map { ": \($0.localizedDescription)" } ?? ""
+    throw Failure(message: "Photos could not draw \(named)\(why).", code: 1)
   }
   let url = freeName((named as NSString).deletingPathExtension + ".jpg", in: folder)
   try jpeg.write(to: url)
@@ -286,10 +361,33 @@ func writeOriginal(_ asset: PHAsset, in folder: URL) async throws -> URL {
   guard let resource = mainResource(asset) else {
     throw Failure(message: "\(asset.localIdentifier) has no file to copy.", code: 1)
   }
-  let url = freeName(fileName(resource) ?? "Photo", in: folder)
+  let name = fileName(resource) ?? "Photo"
+  let url = freeName(name, in: folder)
+  guard FileManager.default.createFile(atPath: url.path, contents: nil),
+    let file = try? FileHandle(forWritingTo: url)
+  else {
+    throw Failure(message: "Could not write \(url.path).", code: 1)
+  }
+  defer { try? file.close() }
   let options = PHAssetResourceRequestOptions()
   options.isNetworkAccessAllowed = true
-  try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
+  let manager = PHAssetResourceManager.default()
+  do {
+    let _: Void = try await photoKitRequest(stalled: stalledFailure(name)) { heard, finish in
+      options.progressHandler = { _ in heard() }
+      let id = manager.requestData(
+        for: resource, options: options,
+        dataReceivedHandler: { data in
+          heard()
+          do { try file.write(contentsOf: data) } catch { finish(.failure(error)) }
+        },
+        completionHandler: { error in finish(error.map { .failure($0) } ?? .success(())) })
+      return { manager.cancelDataRequest(id) }
+    }
+  } catch {
+    try? FileManager.default.removeItem(at: url)
+    throw error
+  }
   return url
 }
 

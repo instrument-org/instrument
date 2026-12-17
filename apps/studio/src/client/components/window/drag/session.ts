@@ -89,7 +89,8 @@ export interface DropTarget {
   /**
    * The one place a kind held lands, every other target being passed over
    * for it: rows of the Bookmarks page held together, on its outline; a
-   * well's head, on the sidebar's list.
+   * well's head, on the sidebar's list. Anything else held passes over this
+   * target, so it neither lands here nor scrolls its list.
    */
   takes?: "rows" | "well";
 }
@@ -275,7 +276,7 @@ function targetsAt(point: Point, drag: Pick<Drag, "held">) {
   const only = kind === "rows" || kind === "well" ? kind : undefined;
   return [...targets]
     .flatMap((target) => {
-      if (only !== undefined && target.takes !== only) {
+      if (target.takes !== only) {
         return [];
       }
       const rect = target.rect(drag);

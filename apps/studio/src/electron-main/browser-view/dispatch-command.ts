@@ -1,11 +1,6 @@
 import type { Protocol } from "devtools-protocol";
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
-import {
-  type InputEvent,
-  type NativeImage,
-  nativeImage,
-  type WebContents,
-} from "electron";
+import { type NativeImage, nativeImage, type WebContents } from "electron";
 
 import {
   type BrowserTargetId,
@@ -15,7 +10,7 @@ import {
   runningScriptAskedFor,
   scriptStillRunningMessage,
 } from "@instrument-org/workspace/electron";
-import { noop, sleep } from "radashi";
+import { noop } from "radashi";
 
 import type { BrowserEntry } from "./entry";
 
@@ -41,7 +36,11 @@ import {
 import { log } from "./log";
 import { withMacEditingCommands } from "./mac-editing-commands";
 import { withoutMacNativeKeyCode } from "./mac-native-key-code";
-import { typeWithoutFocus } from "./keyboard-without-focus";
+import {
+  type NotTyped,
+  typeWithoutFocus,
+  withTypedCharacter,
+} from "./keyboard-without-focus";
 import { handlePrintToPDF } from "./print-to-pdf";
 import {
   forgetRunningScript,
@@ -55,10 +54,12 @@ import { startScreencast, stopScreencast } from "./screencast";
 // CDP commands that put text or key events into the page. Chromium routes
 // keyboard input to the widget that holds keyboard focus, not to the
 // WebContents whose debugger carried the command, and the guest is an inner
-// WebContents of the Studio renderer. So when the host holds focus these are
-// delivered to Studio's own UI instead of the page -- into whatever the user
-// last clicked, with every newline arriving as an Enter the prompt input
-// submits on. Mouse, scroll, and touch commands are routed by hit-testing
+// WebContents of the Studio renderer. On the page's own session these would be
+// delivered to whatever the person last clicked, in Studio's own window or in
+// another page, with every newline arriving as an Enter that sends their
+// message. So they never go out on it (`typeWithoutFocus`), only on the session
+// of a frame in a process of its own, which is a widget of its own that keeps
+// what it is sent. Mouse, scroll, and touch commands are routed by hit-testing
 // against the target's own surface and stay in the guest either way.
 const KEYBOARD_COMMANDS = new Set([
   "Input.dispatchKeyEvent",
@@ -66,15 +67,21 @@ const KEYBOARD_COMMANDS = new Set([
   "Input.insertText",
 ]);
 
-// A page busy enough not to answer this promptly is one we should not be
-// typing into blind, so a timeout reads as "no focus" like any other failure.
-const FOCUS_PROBE_TIMEOUT_MS = 1000;
-
-// The focus request crosses to the renderer and back through a stream, so the
-// guest does not hold focus the instant we ask. Poll briefly rather than
-// sleeping a fixed amount, so the common case costs one extra probe.
-const FOCUS_REPAIR_TIMEOUT_MS = 1000;
-const FOCUS_REPAIR_POLL_MS = 50;
+// What an agent is told of typing that did not happen.
+const NOT_TYPED: Record<NotTyped, string> = {
+  "focus in a cross-origin frame":
+    "Nothing was typed: focus is in an embedded frame that could not be reached. Click the field you want to type into (e.g. `agent-browser click @e5`), then type again.",
+  "focus in a frame with no debugger session":
+    "Nothing was typed: focus is in an embedded frame that is not ready to be typed into. Take a snapshot, click the field in it (e.g. `agent-browser click @e5`), then type again.",
+  "no key translation":
+    "The key was not pressed: this browser cannot send that key or key combination to a page. To type text, use `agent-browser fill @e5 '<text>'` or `agent-browser keyboard inserttext '<text>'`.",
+  "no text field has focus":
+    "Text was not typed: no text field in the page has focus. Click the field first (e.g. `agent-browser click @e5`), or fill it by its ref (`agent-browser fill @e5 '<text>'`), then type again.",
+  "page did not answer":
+    "Nothing was typed: the page did not answer, so it may be busy or still loading. Take a snapshot to see its current state, then type again.",
+  "page fired no input event":
+    "The page did not report taking the text. Take a snapshot to see whether it landed; if it did not, click the field (e.g. `agent-browser click @e5`) before typing it again.",
+};
 
 // What a screenshot that never got a frame most likely means. whileEmbedderComposites
 // makes a covered window draw, so reaching this is rare, but when it happens the
@@ -143,7 +150,6 @@ export async function sendCommand({
   frameSession,
   method,
   params,
-  requestGuestFocus,
   targetId,
 }: {
   /** Whether an agent sent the command, which the agent's pointer shows; main's own page loads come through here too. */
@@ -157,7 +163,6 @@ export async function sendCommand({
   frameSession?: string;
   method: string;
   params: unknown;
-  requestGuestFocus: (targetId: BrowserTargetId) => void;
   targetId: BrowserTargetId;
 }): Promise<unknown> {
   const entry = entries.get(targetId);
@@ -191,7 +196,6 @@ export async function sendCommand({
       frameSession,
       method: sentMethod,
       params: sentParams,
-      requestGuestFocus,
       targetId,
     });
   const forward = () => send(method, params);
@@ -439,8 +443,8 @@ function noteUnknownMethod(method: string) {
 
 /**
  * The command sent to the guest's own debugger, behind the checks every
- * command gets there: input only to a page that renders, keys only to one
- * that holds focus, and a budget on the answer.
+ * command gets there: input only to a page that renders, keys never by the
+ * window's focus, and a budget on the answer.
  */
 async function forwardToDebugger({
   byAgent,
@@ -449,7 +453,6 @@ async function forwardToDebugger({
   frameSession,
   method,
   params,
-  requestGuestFocus,
   targetId,
 }: {
   byAgent: boolean;
@@ -458,7 +461,6 @@ async function forwardToDebugger({
   frameSession: string | undefined;
   method: string;
   params: unknown;
-  requestGuestFocus: (targetId: BrowserTargetId) => void;
   targetId: BrowserTargetId;
 }): Promise<unknown> {
   // agent-browser sends the pointer to the point it is about to press, so the
@@ -517,58 +519,32 @@ async function forwardToDebugger({
   // The session the command goes out on: a frame's own when typing is aimed
   // at a field in a frame of its own process.
   let session = frameSession;
-  // A frame in a process of its own is a widget of its own, and keyboard input
-  // on its session goes to it whether or not the window's focus is there, so
-  // only the page's own commands are checked.
-  if (
-    KEYBOARD_COMMANDS.has(method) &&
-    frameSession === undefined &&
-    !(await guestHoldsKeyboardFocus(entry))
-  ) {
-    // Sent to the guest itself, typing leaves the window's focus where it is,
-    // so the person keeps typing where they were. What that cannot carry (IME,
-    // a key beyond US layout, a field in a frame with no session of its own)
-    // takes focus as below.
-    if (byAgent) {
-      await showAgentCommand(entry, method, params, frameSession);
-      pointerShown = true;
-    }
-    const typed =
-      method === "Input.imeSetComposition"
-        ? "no key translation"
-        : await typeWithoutFocus(entry, method, params);
-    if (typed === true) {
-      return {};
-    }
-    if (typeof typed === "object") {
-      session = typed.frameSession;
-    } else {
-      // Cast: params crosses the string-keyed bridge from agent-browser.
-      const { key, modifiers } = (params ??
-        {}) as Protocol.Input.DispatchKeyEventRequest;
-      log.info(
-        `typing ${method} takes focus targetId=${targetId}: ${typed}${key === undefined ? "" : ` key=${JSON.stringify(key)} modifiers=${modifiers ?? 0}`}`,
-      );
-      // The agent's commands arrive as separate tool calls seconds apart, and
-      // host focus is handed back once a target goes quiet, so a guest the agent
-      // clicked will normally have lost focus again by the time the keystrokes
-      // for it arrive. Take focus back rather than refuse: the guest's own
-      // activeElement survives, so this lands the keys on whatever was clicked.
-      // Logged either way: together these say how often agent typing arrives at
-      // a guest that has already handed focus back, which is the normal case
-      // whenever Studio itself is the focused window.
-      if (await repairGuestKeyboardFocus(entry, requestGuestFocus)) {
-        log.info(`reclaimed keyboard focus for ${method} targetId=${targetId}`);
-      } else {
-        log.warn(
-          `refused ${method} targetId=${targetId}: guest does not hold keyboard focus and could not reclaim it`,
-        );
-        throw new Error(
-          typed === "no text field has focus" && method === "Input.insertText"
-            ? "Text was not typed: no text field in the page has focus. Click the field first (e.g. `agent-browser click @e5`), or fill it by its ref (`agent-browser fill @e5 '<text>'`), then type again."
-            : "Keyboard input was not delivered: this browser tab does not hold keyboard focus, so the keystrokes would go to the desktop app's own window instead of the page. Click the element you want to type into first (e.g. `agent-browser click @e5`), then send the keys again.",
-        );
+  if (KEYBOARD_COMMANDS.has(method)) {
+    if (session === undefined) {
+      if (byAgent) {
+        await showAgentCommand(entry, method, params, frameSession);
+        pointerShown = true;
       }
+      const typed = await typeWithoutFocus(entry, method, params);
+      if (typed === true) {
+        return {};
+      }
+      if (typeof typed === "string") {
+        // Cast: params crosses the string-keyed bridge from agent-browser.
+        const { key, modifiers } = (params ??
+          {}) as Protocol.Input.DispatchKeyEventRequest;
+        log.warn(
+          `refused ${method} targetId=${targetId}: ${typed}${key === undefined ? "" : ` key=${JSON.stringify(key)} modifiers=${modifiers ?? 0}`}`,
+        );
+        throw new Error(NOT_TYPED[typed]);
+      }
+      session = typed.frameSession;
+    }
+    // Only a frame's session keeps keys in the frame: any other would send
+    // them by the window's focus, as the page's own does.
+    if (![...entry.frameSessions.values()].includes(session)) {
+      log.warn(`refused ${method} targetId=${targetId}: session is no frame's`);
+      throw new Error(NOT_TYPED["focus in a frame with no debugger session"]);
     }
   }
 
@@ -623,7 +599,10 @@ async function forwardToDebugger({
       sendToDebugger(
         wc,
         method,
-        withMacEditingCommands(method, withoutMacNativeKeyCode(method, params)),
+        withMacEditingCommands(
+          method,
+          withTypedCharacter(method, withoutMacNativeKeyCode(method, params)),
+        ),
         session,
       );
     let answered = false;
@@ -1209,97 +1188,6 @@ const RENDERING_PROBE_SCRIPT =
 const RENDERING_REUSE_MS = 1000;
 const renderingSeenAt = new WeakMap<BrowserEntry, number>();
 
-// Whether the guest currently holds Chromium's keyboard focus, which is the
-// precondition for CDP keyboard input reaching it at all. A wrong yes sends
-// the agent's keys to whatever holds the window's focus, the person's message
-// box in another page included, so it takes two answers. The window's own
-// renderer says whether its focused element is this guest's `<webview>`,
-// which is needed and not enough: that element can be named while another
-// page still has the keyboard
-// (docs/findings/focusing-a-page-while-another-has-the-keyboard.md). Then a
-// key sent the way the command would go says where it lands
-// (`keysReachGuest`). The guest cannot answer for itself, since an
-// agent-driven guest runs under focus emulation (`document.hasFocus()` is
-// always true there) and a page can redefine `document.hasFocus`, and
-// `webContents` focus state is unreliable for `<webview>` guests. Fails closed
-// on every error path.
-async function guestHoldsKeyboardFocus(entry: BrowserEntry): Promise<boolean> {
-  const wc = entry.webContents;
-  const host = wc?.hostWebContents;
-  if (!wc || wc.isDestroyed() || !host || host.isDestroyed()) {
-    return false;
-  }
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    const hasFocus: unknown = await Promise.race([
-      host.executeJavaScript(holdsKeyboardScript(wc.id)),
-      new Promise<false>((resolve) => {
-        timeout = setTimeout(() => {
-          resolve(false);
-        }, FOCUS_PROBE_TIMEOUT_MS);
-      }),
-    ]);
-    return hasFocus === true && (await keysReachGuest(wc));
-  } catch {
-    return false;
-  } finally {
-    if (timeout) {
-      clearTimeout(timeout);
-    }
-  }
-}
-
-/**
- * The key let go of to see where keys land: one no keyboard has, and only its
- * release, so whatever page or field hears it does nothing with it.
- */
-export const KEYBOARD_PROBE = {
-  code: "F24",
-  key: "F24",
-  type: "keyUp",
-  windowsVirtualKeyCode: 135,
-} satisfies Protocol.Input.DispatchKeyEventRequest;
-
-/**
- * Whether a key sent on the guest's debugger lands in the guest, found by
- * sending one: main hears `input-event` on the web contents the key went to.
- * A frame in a process of its own raises none, so a guest whose focus is in
- * one answers no, and its keys go out on the frame's own session
- * (`typeWithoutFocus`).
- */
-async function keysReachGuest(wc: WebContents): Promise<boolean> {
-  let reached = false;
-  const hear = (_event: unknown, input: InputEvent) => {
-    reached ||=
-      input.type === KEYBOARD_PROBE.type &&
-      "key" in input &&
-      input.key === KEYBOARD_PROBE.key;
-  };
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  wc.on("input-event", hear);
-  try {
-    await Promise.race([
-      wc.debugger.sendCommand("Input.dispatchKeyEvent", KEYBOARD_PROBE),
-      new Promise<void>((resolve) => {
-        timeout = setTimeout(resolve, FOCUS_PROBE_TIMEOUT_MS);
-      }),
-    ]);
-    return reached;
-  } finally {
-    clearTimeout(timeout);
-    wc.off("input-event", hear);
-  }
-}
-
-const holdsKeyboardScript = (guestId: number) => `(() => {
-  const focused = document.activeElement;
-  try {
-    return focused?.tagName === "WEBVIEW" && focused.getWebContentsId() === ${guestId};
-  } catch {
-    return false;
-  }
-})()`;
-
 // A guest that does not answer the probe at all has a blocked main thread
 // rather than a hidden window, and fails the command as unresponsive.
 async function guestIsRendering(
@@ -1350,24 +1238,6 @@ async function guestRendersOnceEmbedderDraws(
     return false;
   }
   return await whileEmbedderComposites(wc, guestIsRendering(entry, method));
-}
-
-// Ask the renderer to focus the guest, then wait for the guest to agree that
-// it holds focus. Returns false when the guest never took focus, which keeps
-// the caller failing closed.
-async function repairGuestKeyboardFocus(
-  entry: BrowserEntry,
-  requestGuestFocus: (targetId: BrowserTargetId) => void,
-): Promise<boolean> {
-  requestGuestFocus(entry.targetId);
-  const deadline = Date.now() + FOCUS_REPAIR_TIMEOUT_MS;
-  do {
-    await sleep(FOCUS_REPAIR_POLL_MS);
-    if (await guestHoldsKeyboardFocus(entry)) {
-      return true;
-    }
-  } while (Date.now() < deadline);
-  return false;
 }
 
 // Settles with the guest's answer, or with what `onTimeout` gives once the

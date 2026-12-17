@@ -54,7 +54,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [In-app browser: the guest's rasterized surface is capped at 1.3x the viewport](browser-guest-raster-cap.md): open — mechanism traced to Blink source, bound confirmed on macOS, Linux and Windows.
 - [The browser guest stacks under the renderer's own layers](browser-guest-stacks-under-the-renderer.md): verified on macOS.
 - [A page the user asked to see does not appear, because driving the browser never opens the pane](browsing-never-opens-the-pane.md): resolved in the 1.x window, likely moot in 2.0.
-- [CDP keyboard input goes to the focused widget, not the target you sent it on](cdp-keyboard-input-follows-window-focus.md): fixed for typing: text and keys go to the guest itself, or to a cross-origin frame on its own session, without taking the window's focus (`keyboard-without-f...
+- [CDP keyboard input goes to the focused widget, not the target you sent it on](cdp-keyboard-input-follows-window-focus.md): fixed: no text or key of an agent's is sent by the window's focus.
 - [Every tool-output budget counts characters, and moving them to tokens buys less than it looks like](character-budgets-are-a-token-proxy.md): open question, nothing planned.
 - [A chat's pane tabs drift from the window's tabs](chat-pane-tabs-drift-from-window-tabs.md): resolved in 6271b8163 and e77442cdb, checked 2026-11-07: the pane draws the window's strip in its squeezing mode.
 - [A ChatGPT account cannot generate images, so a plan-only user has no image tool](chatgpt-account-cannot-generate-images.md): known, by design upstream.
@@ -75,7 +75,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [EPERM on a symlink reads as a macOS denial](eperm-on-a-symlink-reads-as-a-macos-denial.md): resolved 2026-09-10;
 - [Extensions' request rules never run in the in-app browser](extension-request-rules-never-run.md): open, checked 2026-11-27 against Electron 45.2.3's source and a probe on it (below).
 - [The file-open cache is sized for a cost that no longer exists](file-open-cache-is-sized-for-a-vanished-cost.md): open.
-- [Focusing a page while another page has the keyboard leaves the keyboard where it was](focusing-a-page-while-another-has-the-keyboard.md): fixed: the window takes the keyboard from one page before giving it to another (`focusPage`), and main checks where a key lands before it sends an agent's ke...
+- [Focusing a page while another page has the keyboard leaves the keyboard where it was](focusing-a-page-while-another-has-the-keyboard.md): fixed: no key of an agent's goes by the window's focus (CDP keyboard input goes to the focused widget), and the window takes the keyboard from one page befor...
 - [The folder trail's test cuts nothing on CI](folding-trail-test-cuts-nothing-on-ci.md): closed by deleting the browser test, checked 2026-11-29.
 - [GNU text commands on bundled uutils](gnu-text-commands-on-bundled-uutils.md): resolved, measured 2026-10-15: the GNU text commands answer from bundled uutils by a fixed table (native-and-builtin-commands.md has the table as it runs), n...
 - [Haiku narrates between tool calls while a turn note asks for its first line](haiku-narrates-between-calls.md)

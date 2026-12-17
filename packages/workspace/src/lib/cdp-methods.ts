@@ -166,7 +166,7 @@ export const CDP_METHODS = {
   "Fetch.fulfillRequest": {},
   "Input.dispatchKeyEvent": {
     main: "wrapped",
-    why: "refused unless the page renders and holds keyboard focus, which main reclaims first; the window is made to draw meanwhile",
+    why: "handed to the page itself, never by the window's keyboard focus; refused when the page does not render or the key has no way to it",
   },
   "Input.dispatchMouseEvent": {
     main: "wrapped",
@@ -178,7 +178,7 @@ export const CDP_METHODS = {
   },
   "Input.insertText": {
     main: "wrapped",
-    why: "refused unless the page renders and holds keyboard focus, which main reclaims first",
+    why: "handed to the page itself, never by the window's keyboard focus; refused when the page does not render or no field in it has focus",
   },
   "IO.close": {},
   "IO.read": {},

@@ -83,11 +83,6 @@ interface PublisherEvents {
   };
   // A window answered the ask, so every other window's dialog closes.
   "browser.extension-install-answered": { askId: string };
-  // Ask the renderer to put keyboard focus on a guest before agent keyboard
-  // input is dispatched to it. Only renderer-side DOM focus on the `<webview>`
-  // element moves Chromium's keyboard focus across the process boundary;
-  // `webContents.focus()` on the guest does not.
-  "browser.focus-guest": { targetId: BrowserTargetId };
   // The person pressed the pointer in a guest, which the host document
   // never sees, so the renderer can give the side showing it the keyboard.
   "browser.page-pressed": { targetId: BrowserTargetId };

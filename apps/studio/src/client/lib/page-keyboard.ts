@@ -65,31 +65,6 @@ export function forgetPageKeyboard(targetId: BrowserTargetId) {
   keyboardHeirs.delete(targetId);
 }
 
-// Put keyboard focus on a guest so agent keyboard input dispatched to it is
-// actually delivered there. Chromium routes keyboard input to the widget
-// holding focus, and only this renderer-side DOM focus moves it across the
-// process boundary -- the main process cannot do it for us. The guest's own
-// `document.activeElement` survives losing and regaining focus, so this alone
-// puts typing back into whatever the agent last clicked. A page on the side
-// of a tab group without the keyboard never gets it this way, since the
-// person's keys would follow it there: main then refuses the agent's keys
-// that need focus, and plain typing reaches the page without it.
-export function focusGuest(targetId: BrowserTargetId) {
-  if (isPageOnSideWithoutKeyboard(targetId)) {
-    return;
-  }
-  const guest = pool.guestOf(targetId);
-  if (!guest) {
-    return;
-  }
-  // Main asks only once the page is found without the keyboard, which the
-  // window may name it as having all the same.
-  if (document.activeElement === guest) {
-    guest.blur();
-  }
-  focusPage(guest);
-}
-
 /** How long a page opened in place of what the person was in waits to come on screen and take the keyboard. */
 const HEIR_WAIT_MS = 5000;
 

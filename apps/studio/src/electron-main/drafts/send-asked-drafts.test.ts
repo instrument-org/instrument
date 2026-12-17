@@ -280,7 +280,9 @@ describe("startSendingAskedDrafts", () => {
     const OTHER = "2026-10-26-claimed-elsewhere" as ChatId;
     let held = [reply({ chatId: undefined })];
     let listener: ((snapshot: DraftsSnapshot) => void) | undefined;
+    const applied: DraftOp[] = [];
     const apply = (ops: DraftOp[]) => {
+      applied.push(...ops);
       held = applyDraftOps(held, ops);
       listener?.({ acks: {}, drafts: held });
     };
@@ -311,10 +313,13 @@ describe("startSendingAskedDrafts", () => {
         return () => undefined;
       },
     });
+    // This computer's own claim is the last step before the send, which
+    // would follow it in the same turn.
     await vi.waitFor(() => {
-      expect(startChat).toHaveBeenCalledOnce();
+      expect(applied).toContainEqual(
+        expect.objectContaining({ chatId: CHAT, type: "claim" }),
+      );
     });
-    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(send).not.toHaveBeenCalled();
     expect(held[0]?.send).toEqual({
       chatId: OTHER,

@@ -189,9 +189,9 @@ const pageStates = [
   },
   {
     title: "Page alone",
-    note: "One page alone has no strip: its toolbar is the card's top, the sidebar toggle before it, then plain 28px controls, the field with the app's chip, the tab's sound and the star, ad blocking, extensions, ⋮, Chat and New Tab.",
+    note: "One page alone has no strip: its toolbar is the card's top, the sidebar toggle before it, then plain 28px controls, the field with the app's chip, the tab's sound and the star, ad blocking, extensions, ⋮, Chat, New Tab and the side panel toggle. Its group's row wears the speaker too.",
     measure: "tg-page-alone",
-    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" } }, GROUPS[0]] }), body: pageSide({ tabs: [{ site: "intercom", sound: true }], toggle: true, end: "none", field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } }), panel: sidePanel() }),
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" }, sound: true }, GROUPS[0]], wells: [{ project: "Pricing" }, { project: "Security reviews" }] }), body: pageSide({ tabs: [{ site: "intercom", sound: true }], toggle: true, field: { star: true, app: SITES.intercom.mark("size-3.5 text-[7px]") } }) }),
   },
   {
     title: "Pages beside the chat",
@@ -249,34 +249,37 @@ const pageStates = [
   },
   {
     title: "Typing an address",
-    note: "Typing into the field lists a web search first, then chats, bookmarks and history that match, then search suggestions.",
+    note: "Typing into the field lists a web search first, then the bookmarks and history that match, a visit's time at its row's end, then search suggestions, in a list as wide as the field.",
     measure: "tg-omni-typed",
     body: appWindow({
+      sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" } }, GROUPS[0]], wells: [{ project: "Pricing" }, { project: "Security reviews" }] }),
       body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { typed: "pricing", star: true } }),
       over: omniMenu(
         [
           [searchMark, "Search the web for “pricing”"],
-          [`<i class="ph ph-chat-circle text-[15px] text-muted-foreground"></i>`, "Help desk pricing for a 10-agent team", "Pricing"],
           [SITES.zendesk.mark(), "Zendesk <b>pricing</b>", "zendesk.com/<b>pricing</b>"],
-          [SITES.intercom.mark(), "Intercom <b>pricing</b>", "intercom.com/<b>pricing</b>"],
+          [SITES.intercom.mark(), "Intercom <b>pricing</b>", "intercom.com/<b>pricing</b>", "< 1 minute ago"],
           [SITES.notion.mark(), "Notion <b>pricing</b>", "notion.so/<b>pricing</b>"],
-          [searchMark, "pricing strategies"],
+          [SITES.freshdesk.mark(), "Freshdesk <b>pricing</b>", "freshworks.com/freshdesk/<b>pricing</b>"],
+          [searchMark, "pricing analyst"],
+          [searchMark, "pricing strategy"],
+          [searchMark, "pricing chart"],
         ],
-        { left: 474, top: 48, w: 622, on: 3 },
+        { left: 463, top: 48, w: 560, on: 4 },
       ),
     }),
   },
   {
     title: "Web start",
-    note: "A tab with no page: no reload, the empty field taking the caret, the bookmarks bar on the page's ground, and Recent pages.",
+    note: "A tab with no page: no reload, the empty field taking the caret, Chat at the row's end, the bookmarks bar on the page's ground, and Recent pages; your apps lead it once you have some, and frequently visited sites come before Recent pages.",
     measure: "tg-web-start",
-    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { browser: true, title: "Browser" }], active: 1, toggle: true, end: "none", bookmarks: { more: true }, field: { focus: true }, body: webStart() }), panel: sidePanel() }),
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Browser", tab: { browser: true } }, GROUPS[0]], up: 0, wells: [{ project: "Pricing" }, { project: "Security reviews" }] }), body: pageSide({ tabs: [{ browser: true, title: "Browser" }], toggle: true, end: "none", bookmarks: { items: BAR_BOOKMARKS.slice(0, 2), more: true }, field: { focus: true }, body: webStart({ recent: ["intercom", "zendesk"] }) }), panel: sidePanel() }),
   },
   {
     title: "Bookmarks page",
-    note: "The bookmark manager in a tab: Search bookmarks, then every bookmark as an outline in one card.",
+    note: "The bookmark manager in a tab: its name, ⋯ and Search bookmarks on the tab's row, then every bookmark as an outline in one card.",
     measure: "tg-bookmarks-page",
-    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Bookmarks", icon: `<i class="ph ph-bookmarks-simple text-[15px]"></i>` }], active: 1, toggle: true, body: bookmarksPage(), field: { chip: `<i class="ph ph-bookmarks-simple text-[14px]"></i>Bookmarks` } }) }),
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Bookmarks", line: "7 saved", tab: { title: "Bookmarks", icon: `<i class="ph ph-bookmarks-simple text-[15px]"></i>` } }, GROUPS[0]], up: 0, wells: [{ project: "Pricing" }, { project: "Security reviews" }] }), body: pageSide({ tabs: [{ title: "Bookmarks", icon: `<i class="ph ph-bookmarks-simple text-[15px]"></i>` }], toggle: true, end: "none", body: bookmarksPage(), field: BOOKMARKS_FIELD, controls: barSearchField("Search bookmarks") }), panel: sidePanel() }),
   },
   {
     title: "Files in a tab",

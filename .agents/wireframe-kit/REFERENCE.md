@@ -83,15 +83,15 @@ Measured 2026-12-17 off tg-chat-alone, tg-chat-new-split, tg-new-tab, chat-plus-
 
 ## The toolbar row (`omnibar.js`)
 
-Measured 2026-12-08 off tg-page-alone, tg-page-beside-chat, tg-two-pages, tg-web-start, apps, file-in-tab and tg-files-wide. Every control is a plain 28px glyph; the address field is the one filled box, and Files, a file and an app page say where they are in words with no box.
+Measured 2026-12-17 off tg-page-alone, tg-page-alone-panel, tg-page-bar, tg-two-pages, tg-web-start, tg-omni-typed, tg-bookmarks-page, file-in-tab, tg-files-wide and tg-files-opened. Every control is a plain 28px glyph; the address field is the one filled box, and Files, a file and an app page say where they are in words with no box.
 
 | Function | Draws |
 | --- | --- |
-| `toolbarRow(t, { lead, trail, field, controls, extensions, shield, chat, arrows, forward, reload, border })` | The 40px ruled row: `lead`, back and forward (`forward` false as a narrow row folds it), reload (a page's, or `reload` for a web file's viewer), the field or the words (`field`), `controls` (a screen's own, Files' view, sort and search), a page's extensions (null folds them) and ⋮, Chat (default on for a page, file or folder; false beside a chat), then `trail` |
-| `addressField(t, { url, chip, app, crumbs, fold, inFiles, focus, typed, ph, sound, star, menu, note, end })` | A page's field: its site information (the sliders, or `app`, the chip of the app whose site it is), host quiet and path loud, the tab's `sound` and the star; empty with `focus` for the web's start; `typed` for typing. A folder, a file or an app's `chip` goes to `placeWords` |
-| `placeWords(t, { chip, crumbs, fold, inFiles, star, menu, note })` | Where a tab is in words: Files / ··· / the folder, Files / ··· / a file's folder / the file with its mark (`inFiles` false for a file on its own address), or an app page (Help / What’s new as `chip` and `crumbs`), then the star, the place's ⋯ or ⋮ and `note` ("4 versions"). Long names cut in their middles and the parts fold into ··· as the row narrows, as the app does (`fitTrails` runs in the page); `fold` folds them by hand |
-| `omniMenu(rows, { left, top, w, on })`, `searchMark` | The field's suggestions, as `[mark, words, hint]` |
-| `bareGlyph(icon, { cls, dim })`, `extensionButtons(marks, { shield })`, `shieldMark(on, cls)`, `chatButton`, `starButton(on, { onBar })`, `fieldChip(inner)`, `siteInfoGlyph`, `soundGlyph` | The row's controls and the field's own pieces |
+| `toolbarRow(t, { lead, trail, field, controls, extensions, shield, chat, arrows, forward, reload, border })` | The 40px ruled row: `lead`, back and forward (`forward` false as a narrow row folds it), reload (a page's, or `reload` for a web file's viewer), the field or the words (`field`), `controls` (a screen's own, Files' view, sort and search), a page's extensions (null folds them) and ⋮, Chat (default on for a page, the web's start, a file or folder; false beside a chat), then `trail` |
+| `addressField(t, { url, chip, boxed, app, crumbs, fold, inFiles, focus, typed, ph, sound, star, menu, note, end })` | A page's field: its site information (the sliders, or `app`, the chip of the app whose site it is), host quiet and path loud, the tab's `sound` and the star; empty with `focus` for the web's start; `typed` for typing. A folder, a file or an app's `chip` goes to `placeWords`, except `boxed` (the Extensions page), the chip leading the field with the star at its end |
+| `placeWords(t, { chip, crumbs, fold, inFiles, star, menu, note })` | Where a tab is in words: Files' blue folder, then the path from its place (the Instrument folder by default) to the folder, or to a file with its mark, or an app page (Help / What’s new as `chip` and `crumbs`), then the star (`null` for none), the place's ⋯ or ⋮ and `note` ("4 versions"). Long names cut in their middles and the folders fold into ··· as the row narrows, as the app does (`fitTrails` runs in the page); `fold` folds them by hand |
+| `omniMenu(rows, { left, top, w, on })`, `searchMark` | The field's suggestions, as `[mark, words, hint, when]`, as wide as the field |
+| `bareGlyph(icon, { cls, dim })`, `extensionButtons(marks, { shield })`, `shieldMark(on, cls)`, `chatButton`, `barSearchField(ph, { w })`, `starButton(on, { onBar })`, `fieldChip(inner)`, `siteInfoGlyph`, `soundGlyph` | The row's controls and the field's own pieces |
 
 ## Files (`files.js`)
 
@@ -110,15 +110,16 @@ Measured 2026-12-17 off tg-files-in-place, tg-files-wide, tg-files-wide-search(-
 
 ## Pages and the other places (`browser.js`, `places.js`)
 
-`browser.js` measured 2026-12-08 off tg-page-alone, tg-page-beside-chat, tg-page-bar, tg-page-more-menu, tg-page-star-card, tg-two-pages and tg-web-start.
+`browser.js` measured 2026-12-17 off tg-page-alone, tg-pages-strip-no-sidebar, tg-page-bar, tg-page-more-menu, tg-page-star-card, tg-two-pages, tg-web-start and tg-bookmarks-page.
 
 | Function | Draws |
 | --- | --- |
 | `pageSide({ tabs, active, url, body, over, bookmarks, toggle, name, end, plus, field, controls, chat, extensions, shield, forward })` | Pages as a side: one page alone has only the toolbar row; two or more add the tab strip. A tab with `sound: true` wears its speaker. `bookmarks` turns the bar on (an object passes its options), `name` leads the strip with the group's name, `body` replaces the page and `over` lies over it, `end` is "panel", "close", "none" or HTML |
 | `tabStrip({ tabs, active, toggle, name, end })`, `pageTab(t, { on, rule })`, `groupNameChip(name)`, `sideEnd(end)` | The strip, its tabs, and what closes a side's top |
 | `bookmarksBar({ items, more, bleeds })` | The bar under the toolbar: Apps, Chats, Files, then bookmarks, » when `more` don't fit, and All Bookmarks |
-| `webStart({ recent })`, `bookmarksPage({ rows })` | A tab with no page (Recent pages), and the Bookmarks page, each a `body` for pageSide |
-| `starCard({ site, title, name, folder, left, top })`, `adBlockCard({ site, on, blocked, left, top })`, `pageMenu({ left, top, bookmarks, chatPage })` | The star's card, ad blocking's card, and the toolbar's ⋮ menu (`bookmarks` opens its submenu) |
+| `webStart({ recent, frequent, apps, noBookmarks })`, `bookmarksPage({ rows })`, `BOOKMARKS_FIELD` | A tab with no page (your apps, the no-bookmarks panel, Frequently visited, Recent pages, or No websites yet), and the Bookmarks page's outline, each a `body` for pageSide; the Bookmarks page puts `BOOKMARKS_FIELD` and `barSearchField("Search bookmarks")` on its row |
+| `pageSection(title, inner, { opens })`, `noBookmarksPanel()` | A start page's shelf on its hairline, and the panel the web's start shows with no bookmarks |
+| `starCard({ site, title, name, folder, left, top })`, `adBlockCard({ site, on, blocked, left, top })`, `pageMenu({ left, top, bookmarks, chatPage })` | The star's card, ad blocking's card, and the toolbar's ⋮ menu with Zoom and Open in Safari (`bookmarks` opens its submenu) |
 | `pageQuestion({ site, message, leave, keys })`, `pageHang()`, `pageGlow({ waiting, chip })` | What lies over a page, as pageSide's `over`: its own question (`leave` asks before it goes), the card when it stops answering, and the agent's glow and pill |
 | `appsPlace({ columns, ai, yours, ready, more, shelves, connected, focus })`, `helpPlace({ version, status, ask, questions, cards, versions })`, `releaseNotes({ versions, yours, ready, fresh })`, `extensionsPlace({ rows, blocking })` | Apps, Help, What's new (inside Help's tab: `field: { chip, crumbs: ["What’s new"] }`) and Extensions as page bodies. Measured 2026-12-17 off apps and help |
 | `appRow(mark, name, line, { end, last })`, `appPlate(mark)`, `appColumns(rows, columns, { across })`, `shelfHead(label, all)`, `rowPill(label)`, `iconPile(marks)` | Apps' pieces: a row, an icon on its plate, rows down columns (or a line at a time, `across`), a list's heading, Open or Set up, the pile for "n more" |

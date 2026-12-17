@@ -317,8 +317,8 @@ const PROVIDER_IMAGE_OPTION_NAMESPACE: Record<
 export function describeImageParameters(
   model: Pick<AIGatewayImageModel.Type, "params">,
 ): string {
-  const lines = Object.entries(model.params).flatMap(([knob, spec]) =>
-    spec ? [`- ${knob}: one of ${spec.values.join(", ")}`] : [],
+  const lines = Object.entries(model.params).map(
+    ([knob, spec]) => `- ${knob}: one of ${spec.values.join(", ")}`,
   );
   const parts =
     lines.length > 0

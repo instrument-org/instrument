@@ -106,9 +106,10 @@ export function ToolGenerateImage({
   // Instrument's image models go by the names and marks people know them by:
   // a pinned one by its own, Auto by the one it has always shown.
   const isOurs = successOutput?.provider.type === OUR_MODELS.providerType;
+  const madeWith = successOutput?.modelId;
   const ourPinnedModel = isOurs
     ? [OUR_IMAGE_MODELS.chatgpt, OUR_IMAGE_MODELS.nanoBanana].find(
-        (model) => model.id === successOutput?.modelId,
+        (model) => model.id === madeWith,
       )
     : undefined;
   const modelName = isOurs

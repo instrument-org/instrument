@@ -115,6 +115,8 @@ end run
 `,
   control: `${MUSIC_HELPERS}
 on run argv
+	-- Outside any tell, so asking doesn't open Music.
+	if not (application id "com.apple.Music" is running) then return "not running"
 	tell application id "com.apple.Music"
 		if (item 1 of argv) is "pause" then
 			pause

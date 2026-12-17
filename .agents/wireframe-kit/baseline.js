@@ -409,7 +409,7 @@ const pageStates = [
   {
     title: "Extensions",
     note: "Extensions as a tab: ad blocking built in, then each extension with its pin and switch.",
-    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Extensions", icon: `<i class="ph ph-puzzle-piece text-[15px]"></i>` }], active: 1, toggle: true, body: extensionsPlace(), field: { chip: `<i class="ph ph-puzzle-piece text-[14px]"></i>Extensions` } }) }),
+    body: appWindow({ body: pageSide({ tabs: [{ newtab: true, title: "New Tab" }, { title: "Extensions", icon: `<i class="ph ph-puzzle-piece text-[15px]"></i>` }], active: 1, toggle: true, body: extensionsPlace(), field: { chip: `<i class="ph ph-puzzle-piece text-[14px]"></i>Extensions`, boxed: true } }) }),
   },
 ];
 

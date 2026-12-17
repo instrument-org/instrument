@@ -7,7 +7,7 @@ import { lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import path from "node:path";
 
 /** The ffmpeg-build release tag. */
-export const FFMPEG_RELEASE = "2026.11.10";
+export const FFMPEG_RELEASE = "2026.12.17";
 
 /** The FFmpeg version that release builds, which the packaged binary reports. */
 export const FFMPEG_VERSION = "9.0.2";
@@ -31,28 +31,28 @@ export const FFMPEG_SHA256: Record<
   { archive: string; tree: string }
 > = {
   "darwin-arm64": {
-    archive: "e9811063327e5cbe7fe9993297c79641d5856639cdd7f2040dbd29342e6060c4",
-    tree: "47c96064e2ea87ad55dd3e6b52c4573e4366278891a7b2a403b750da766bb083",
+    archive: "9b30fdd6a974ddb81dea5be713100f75283120fe7587be31b1ba8e32250e27cd",
+    tree: "dca99b2c7af5f4242c5394a7e7581e075a148efcc39e44ddfc3d7ed173dff6bd",
   },
   "darwin-x64": {
-    archive: "31751f89b549fa6a2e779525eaf6064659d1133c2d005f3193636875de200cca",
-    tree: "b628b28d8b752a17f59a813884c793274585cf92dd5388899f4fe0c0586d09b8",
+    archive: "b059be1e7346a32a26193803965b21584bdd8af748458ac1619557adc4b532a1",
+    tree: "86f1fef6de799853f1ae786237c4c1c19e16937a396756139e5a8cc816521993",
   },
   "linux-arm64": {
-    archive: "f944f8146cb46b02cf950dcc9e320297324fa67f7af198d381c3f00ba6e4bcc5",
-    tree: "1203f3be404235ba5bf561bf0138c3f349585da3a1a8964931ea328eb624de1a",
+    archive: "e052a144736c0c1cea036c2308562dde13656419afd4c7a32d0ec0cd068d47f9",
+    tree: "cfca5c1d2d0d41f61e897a83fc4f91a4bb4de3f652f8161bae083511162a3abc",
   },
   "linux-x64": {
-    archive: "a31fcc6d5e697ea0b49878ca558098a65f212c9fb8ed24c4e5a9d909417edc01",
-    tree: "571c943fb4023ce1b8afdc0b8e88375b525601b722653438feee5b2b8657db88",
+    archive: "bd12501147a979f8f694ac1cf7446bc44c4ca85927d458a1b843458b9f4b1a5d",
+    tree: "4fb03843fd7c67a3b42561997a9da9d1d724aa6125f02684ff8d08cd567cd7e2",
   },
   "win32-arm64": {
-    archive: "0f9c90f8d01da955ee20e58a6d09ade5578fe31812d02ddcb10fa0c370b623a2",
-    tree: "d1e7a4bc35674b73d76384e7038eed7c219fb1e8947e7bcac9788cda78e2d620",
+    archive: "0def49e65d364dea2f7c938415d70077a8369652049c3f75694afdd85459bc18",
+    tree: "c42a178b34f81ec5f3089274599ad6409cf70d8cc9ccf88e47bdb589f973073d",
   },
   "win32-x64": {
-    archive: "c5e45809f563fd4a7a7b52a2c3951a4883da1b4048e652b28e0a7e74ac8a40e3",
-    tree: "572ced0c26bd5366d5fe15a4f5be6721b64a30d8bba5e5cb0f667b02d6a5e01d",
+    archive: "93ae29282f12885b681557457243dcec44dc108c958a9d669221a244751ff63f",
+    tree: "9fe8c95f24370142c5084cb2e6edb61e71fb6f96ad64f77a6f6c7c935f7a644e",
   },
 };
 

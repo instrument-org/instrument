@@ -58,8 +58,9 @@ const NowPlayingSchema = {
  * may be missing, what is playing, as `nowPlaying` writes it (the player's
  * state, then the track's persistent ID, name, artist, album and length in
  * seconds, and the seconds played so far), and the playlist a call names,
- * by its persistent ID or else its name. Two playlists of one name are
- * refused with their ids, error 9034.
+ * by its persistent ID or else its name, never a folder (a folder playlist
+ * is a user playlist too). Two playlists of one name are refused with
+ * their ids, error 9034.
  */
 const MUSIC_HELPERS = `property US : character id 31
 
@@ -83,8 +84,8 @@ end nowPlaying
 
 on playlistNamed(wanted)
 	tell application id "com.apple.Music"
-		set found to (every user playlist whose persistent ID is wanted)
-		if (count of found) is 0 then set found to (every user playlist whose name is wanted)
+		set found to (every user playlist whose persistent ID is wanted and special kind is not folder)
+		if (count of found) is 0 then set found to (every user playlist whose name is wanted and special kind is not folder)
 		if (count of found) is 0 then error number 9032
 		if (count of found) is greater than 1 then
 			set ids to {}
@@ -115,6 +116,7 @@ on run argv
 	tell application id "com.apple.Music"
 		set thePlaylist to my playlistNamed(wanted)
 		if smart of thePlaylist then error number 9033
+		if genius of thePlaylist then error number 9035
 		repeat with i from 2 to count of argv
 			set theId to item i of argv
 			set matches to (every track of library playlist 1 whose persistent ID is theId)
@@ -216,6 +218,7 @@ const PLAYLIST_ERRORS = (name: string): ScriptErrors => ({
   9033: `"${name}" is a smart playlist, which Music fills in itself.`,
   9034: (ids) =>
     `More than one playlist is named ${name}; name one by its id: ${ids}.`,
+  9035: `"${name}" is a Genius playlist, which Music fills in itself.`,
 });
 
 export const MUSIC_APP: MacAppDefinition = {
@@ -389,7 +392,10 @@ export const MUSIC_APP: MacAppDefinition = {
           context,
           MUSIC_SCRIPTS.addToPlaylist,
           [playlist, ...songs],
-          PLAYLIST_ERRORS(playlist),
+          {
+            ...PLAYLIST_ERRORS(playlist),
+            [-54]: `Music won't let songs be added to "${playlist}"; only the person's own playlists take them.`,
+          },
         );
         const [name = playlist, added = "0", missing = ""] =
           parseRecords(output)[0] ?? [];

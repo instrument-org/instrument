@@ -21,6 +21,8 @@ export const STARTUP_NOTES = {
   handedOver: "lock held elsewhere, so this launch exits",
   /** The recovery window is opening. */
   recovery: "stage open-recovery-window",
+  /** The recovery window couldn't come up, so the app opens in its place; why follows. */
+  recoveryFailed: "recovery window didn't open: ",
   /** The launch waits for the person to answer a dialog or a system prompt. */
   asking: "waiting for an answer",
   version: "version ",
@@ -52,7 +54,7 @@ export type PastLaunch = {
 };
 
 /** What a launch that should open the recovery window says has happened. */
-export type RecoveryReason = "stopped-again" | "stopped-twice";
+export type RecoveryReason = "stopped-again" | "stopped-once" | "stopped-twice";
 
 /** The launches in a stage log's text, oldest first. */
 export function parseLaunches(text: string): PastLaunch[] {
@@ -126,9 +128,16 @@ export function readPastLaunches(diagnosticsDir: string): PastLaunch[] {
 const has = (launch: PastLaunch, note: string) =>
   launch.lines.some(({ text }) => text === note);
 
-/** Whether a launch put up the recovery window, in place of the app or over its own failure. */
+/** Whether a launch set out to put up the recovery window. */
 function showedRecovery(launch: PastLaunch) {
   return has(launch, STARTUP_NOTES.recovery);
+}
+
+/** Whether a launch was to show the recovery window and couldn't. */
+function recoveryFailed(launch: PastLaunch) {
+  return launch.lines.some(({ text }) =>
+    text.startsWith(STARTUP_NOTES.recoveryFailed),
+  );
 }
 
 /** Whether a launch threw, and said so. */
@@ -209,6 +218,7 @@ function failuresSinceLastStart(
     }
     if (
       showedRecovery(launch) ||
+      failed(launch) ||
       (!endedOnPurpose(launch) &&
         Date.parse(launch.startedAt) >= bootedAt &&
         !isAlive(launch.pid))
@@ -249,9 +259,9 @@ function isRecoveryUp(
 }
 
 /**
- * Whether this launch opens the recovery window, and what it says: after two
- * launches in a row that never opened the app, or one more after the window
- * was last up. The launch right after the window always tries the app, so
+ * Whether this launch opens the recovery window, and what it says: after a
+ * launch that threw, after two in a row that died, or after one more that
+ * died since the window was last up. The launch right after the window always tries the app, so
  * Try again does, and so does opening the app again once the window was
  * closed. While the window is up, another launch goes to it.
  */
@@ -272,21 +282,43 @@ export function recoveryReason(
     return isRecoveryUp(last, context) ? "stopped-twice" : undefined;
   }
   if (!before) {
-    return undefined;
+    return failed(last) ? "stopped-once" : undefined;
   }
   return showedRecovery(before) ? "stopped-again" : "stopped-twice";
 }
 
-/** What the recovery window says over a launch that has just failed itself. */
-export function reasonAfterFailing(
+/**
+ * Whether a launch that has just thrown can start the app again and have the
+ * recovery window come up. Not when the log doesn't have this launch's
+ * failure, so the next would not know of it, and not when the launch before
+ * it, or this one, was to be the window and wasn't: starting again would go
+ * around for good.
+ */
+export function nextLaunchOpensRecovery(
   launches: readonly PastLaunch[],
   context: LaunchContext,
-): RecoveryReason | "stopped-once" {
+): boolean {
+  const own = launches.find(({ id }) => id === context.launchId);
   const [before] = failuresSinceLastStart(launches, context);
-  if (!before) {
-    return "stopped-once";
-  }
-  return showedRecovery(before) ? "stopped-again" : "stopped-twice";
+  return (
+    own !== undefined &&
+    failed(own) &&
+    !showedRecovery(own) &&
+    !(before && (failed(before) || recoveryFailed(before)))
+  );
+}
+
+/** Whether the app has opened since a launch began, in a process other than its own. */
+export function hasOpenedSince(
+  launches: readonly PastLaunch[],
+  launchId: string,
+): boolean {
+  const startedAt = Date.parse(launchId.slice(launchId.indexOf("@") + 1));
+  return launches.some(
+    (launch) =>
+      has(launch, STARTUP_NOTES.started) &&
+      Date.parse(launch.startedAt) > startedAt,
+  );
 }
 
 /**

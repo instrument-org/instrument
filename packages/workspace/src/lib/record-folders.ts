@@ -1,4 +1,7 @@
-import { SETTINGS_FILE_NAME } from "@instrument-org/shared";
+import {
+  SETTINGS_FILE_NAME,
+  WORKSPACE_MACHINE_ENTRIES,
+} from "@instrument-org/shared";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -51,6 +54,27 @@ interface Index {
 let index: Index | undefined;
 
 /**
+ * The private chats, in the machine folder's `private/chats/` rather than
+ * the chats folder, so the copier never sees them and no sync carries them
+ * anywhere. Never read from disk: a launch deletes what a private session
+ * left (`sweepPrivateSession`), so every private chat is one this process
+ * made (`placeChat` with `private`), and the index forgets it when the
+ * private session ends. Whether a chat is private is whether it is here,
+ * never its id's shape: a 1.x task kept its own name as its id.
+ */
+const privateChats = {
+  chats: new Map<ChatId, StoreId.Session>(),
+  sessions: new Map<StoreId.Session, ChatId>(),
+};
+
+/**
+ * Every private chat this process made, kept after its chat is gone: what
+ * an error report strips, and what nothing that outlives the chat keeps
+ * (an activity row or an action landing after the chat was deleted).
+ */
+const privateThisRun = new Set<ChatId>();
+
+/**
  * The record folders, by name, of chats whose conversation is still in the
  * database an earlier build kept, which a launch could not convert. Such a
  * folder reads as a chat with nothing in it, and anything written there is a
@@ -75,7 +99,7 @@ export function withholdChats(folders: readonly string[]): void {
  * handed the one its command runs in). Set, it is the whole answer: an id
  * not in it is not found, and the index is never read from disk.
  */
-let handed: Map<ChatId, ChatDir> | undefined;
+let handed: Map<ChatId, { dir: ChatDir; private: boolean }> | undefined;
 
 /**
  * The folder a chat's records live in: its logs, settings files,
@@ -87,7 +111,7 @@ let handed: Map<ChatId, ChatDir> | undefined;
 export function chatDir(id: ChatId): ChatDir {
   const given = handed?.get(id);
   if (given) {
-    return given;
+    return given.dir;
   }
   if (resolveChat(id) === undefined) {
     throw new TypedError.NotFound(`No chat has the id ${id}.`);
@@ -110,7 +134,9 @@ export function chatIdTaken(id: string): boolean {
   return (
     parsed.data === WINDOW_ID ||
     known.chats.has(parsed.data) ||
+    privateChats.chats.has(parsed.data) ||
     fs.existsSync(folderOf(parsed.data)) ||
+    fs.existsSync(path.join(privateChatsDir(), parsed.data)) ||
     legacyTaskTaken(parsed.data)
   );
 }
@@ -123,19 +149,83 @@ function legacyTaskTaken(id: ChatId): boolean {
   );
 }
 
-/** Every chat's id. */
+/**
+ * Every chat's id but the private chats', which nothing a normal chat or
+ * the chat list reads may see: what lists, searches and syncs reads.
+ */
 export function chatIds(): ChatId[] {
   return [...read().chats.keys()];
 }
 
+/**
+ * Every chat's id, the private chats' too: for what has to reach every
+ * live chat (its asks, its apps' sign-ins, its turns), never for what lists
+ * or keeps them.
+ */
+export function chatIdsWithPrivate(): ChatId[] {
+  return [...read().chats.keys(), ...privateChats.chats.keys()];
+}
+
+/**
+ * Whether a chat is private: its records are in the private session's
+ * folder (`private/chats/`), and it goes when the private session ends.
+ */
+export function isPrivateChat(id: ChatId): boolean {
+  return handed ? handed.get(id)?.private === true : privateChats.chats.has(id);
+}
+
+/** The private chats there are now. */
+export function privateChatIds(): ChatId[] {
+  return [...privateChats.chats.keys()];
+}
+
+/**
+ * Whether this process made a private chat under this id, whether or not it
+ * is still there: for what would outlive the chat (a row written once a
+ * request settles, an error report).
+ */
+export function wasPrivateChat(id: string): boolean {
+  return privateThisRun.has(id as ChatId);
+}
+
+/** Every private chat this process made, the deleted ones too. */
+export function privateChatIdsThisRun(): ChatId[] {
+  return [...privateThisRun];
+}
+
 /** The chat a session is, or none for a session that is not a chat's. */
 export function chatOfSession(sessionId: StoreId.Session): ChatId | undefined {
-  return read().sessions.get(sessionId);
+  return read().sessions.get(sessionId) ?? privateChats.sessions.get(sessionId);
 }
 
 /** The folder every chat is in. */
 export function chatsDir(): AbsolutePath {
   return getWorkspaceConfig().chatsDir;
+}
+
+/**
+ * The private session's own folder in the machine folder, holding its
+ * chats' records and its drafts, which the launch removes whole.
+ */
+export function privateSessionDir(machineDir: string): string {
+  return path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.privateSession);
+}
+
+/** The folder every private chat's records are in, for a machine folder named outright. */
+export function privateChatsDirIn(machineDir: string): string {
+  return path.join(privateSessionDir(machineDir), "chats");
+}
+
+/** The drafts folder of the private windows, for a machine folder named outright. */
+export function privateDraftsDirIn(machineDir: string): string {
+  return path.join(privateSessionDir(machineDir), "drafts");
+}
+
+/** The folder every private chat's records are in. */
+export function privateChatsDir(): AbsolutePath {
+  return AbsolutePathSchema.parse(
+    privateChatsDirIn(getWorkspaceConfig().workspaceMachineDir),
+  );
 }
 
 /**
@@ -183,11 +273,12 @@ export function inWorkspaceFolderChats(file: AbsolutePath): AbsolutePath {
 
 /** Drops a chat from the index once its folder is gone. */
 export function forgetChat(id: ChatId): void {
-  const known = read();
-  const sessionId = known.chats.get(id);
-  if (sessionId) {
-    known.chats.delete(id);
-    known.sessions.delete(sessionId);
+  for (const known of [read(), privateChats]) {
+    const sessionId = known.chats.get(id);
+    if (sessionId) {
+      known.chats.delete(id);
+      known.sessions.delete(sessionId);
+    }
   }
 }
 
@@ -242,18 +333,36 @@ export async function loadChatIndex(root: string = chatsDir()): Promise<void> {
  * Takes a chat resolved by another process, and from then on answers only
  * for the chats handed in, without reading the disk.
  */
-export function handChat(chat: { dir: ChatDir; id: ChatId }): void {
-  (handed ??= new Map()).set(chat.id, chat.dir);
+export function handChat(chat: {
+  dir: ChatDir;
+  id: ChatId;
+  private?: boolean;
+}): void {
+  (handed ??= new Map()).set(chat.id, {
+    dir: chat.dir,
+    private: chat.private === true,
+  });
 }
 
-/** Records a chat as it is made, and returns the folder it goes in. */
-export function placeChat(id: ChatId, sessionId: StoreId.Session): ChatDir {
+/**
+ * Records a chat as it is made, and returns the folder it goes in: the
+ * private session's folder for a private chat.
+ */
+export function placeChat(
+  id: ChatId,
+  sessionId: StoreId.Session,
+  { private: isPrivate = false }: { private?: boolean } = {},
+): ChatDir {
   const known = read();
-  if (known.chats.has(id)) {
+  if (known.chats.has(id) || privateChats.chats.has(id)) {
     throw new Error(`A chat already has the id ${id}.`);
   }
-  known.chats.set(id, sessionId);
-  known.sessions.set(sessionId, id);
+  const into = isPrivate ? privateChats : known;
+  into.chats.set(id, sessionId);
+  into.sessions.set(sessionId, id);
+  if (isPrivate) {
+    privateThisRun.add(id);
+  }
   return folderOf(id);
 }
 
@@ -269,14 +378,14 @@ export function resolveChat(id: string): ChatId | undefined {
     return handed.has(parsed.data) ? parsed.data : undefined;
   }
   const known = read();
-  return known.chats.has(parsed.data)
+  return known.chats.has(parsed.data) || privateChats.chats.has(parsed.data)
     ? parsed.data
     : discover(known, parsed.data);
 }
 
 /** The session a chat's record holds. */
 export function sessionOfChat(id: ChatId): StoreId.Session | undefined {
-  return read().chats.get(id);
+  return read().chats.get(id) ?? privateChats.chats.get(id);
 }
 
 /**
@@ -549,7 +658,9 @@ function discover(known: Index, id: ChatId): ChatId | undefined {
 }
 
 function folderOf(id: ChatId): ChatDir {
-  return ChatDirSchema.parse(path.join(chatsDir(), id));
+  return ChatDirSchema.parse(
+    path.join(privateChats.chats.has(id) ? privateChatsDir() : chatsDir(), id),
+  );
 }
 
 function isDir(folder: string): boolean {

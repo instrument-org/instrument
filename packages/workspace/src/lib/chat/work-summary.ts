@@ -1,5 +1,4 @@
 import {
-  CLIENT_SESSION_ID_HEADER,
   fetchAISDKModel,
   providerOptionsForModel,
 } from "@instrument-org/ai-gateway";
@@ -7,6 +6,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { generateText } from "ai";
 import { group, unique } from "radashi";
 
+import { sessionIdHeader } from "../session-id-header";
 import { getWorkspaceServerURL } from "../../logic/server/url";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
@@ -264,7 +264,7 @@ async function summarize({
   }
   const result = await generateText({
     abortSignal: AbortSignal.timeout(30_000),
-    headers: { [CLIENT_SESSION_ID_HEADER]: sessionId },
+    headers: sessionIdHeader(chatId, sessionId),
     instructions: WORK_SUMMARY_INSTRUCTION,
     maxOutputTokens: SUMMARY_MAX_OUTPUT_TOKENS,
     model: aiSDKModel.value,

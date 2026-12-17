@@ -22,6 +22,7 @@ import {
 import { noop } from "radashi";
 
 import { downloadFromPage, saveAsFromPage } from "./downloads";
+import { addToDictionary } from "./private-browsing";
 import { savePageWithDialog } from "./save-page";
 import { isFileUrl, isHttpUrl, pageAddressOfLink } from "./window-open-policy";
 
@@ -466,7 +467,7 @@ function spellingItems(
     { type: "separator" },
     {
       click: () => {
-        guest.session.addWordToSpellCheckerDictionary(misspelledWord);
+        addToDictionary(guest, misspelledWord);
       },
       label: "Add to Dictionary",
     },

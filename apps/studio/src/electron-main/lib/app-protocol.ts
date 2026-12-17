@@ -186,10 +186,17 @@ async function handleHoverPictureRequest({
     : new Response(null, { status: 404 });
 }
 
-/** Where site icons are kept, and the network they are fetched over. */
-export function siteIconDeps(): SiteIconDeps {
+/**
+ * Where site icons are kept, and the network they are fetched over. A
+ * private window's asks (`private` on the address) read the kept copies and
+ * keep none.
+ */
+export function siteIconDeps({
+  readOnly,
+}: { readOnly?: boolean } = {}): SiteIconDeps {
   return {
     dir: path.join(app.getPath("userData"), "site-icons"),
+    readOnly,
     fetch: (target, init) => net.fetch(target, init),
     now: Date.now,
     resolveHost: async (host) => {
@@ -327,14 +334,15 @@ async function handleSiteIconRequest({
   }
   const host = decodeURIComponent(url.pathname.slice(1)).toLowerCase();
   const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
+  const deps = siteIconDeps({ readOnly: url.searchParams.has("private") });
   try {
     const variant = url.searchParams.get("variant");
     const icon =
       variant === "mark"
-        ? await siteMarkFor(host, theme, siteIconDeps())
+        ? await siteMarkFor(host, theme, deps)
         : variant === "served"
-          ? await siteServedIconFor(host, theme, siteIconDeps())
-          : await siteIconFor(host, theme, siteIconDeps());
+          ? await siteServedIconFor(host, theme, deps)
+          : await siteIconFor(host, theme, deps);
     if (!icon) {
       return new Response(null, { status: 404 });
     }

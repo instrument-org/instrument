@@ -44,3 +44,32 @@ export function noteSpareAppWindow(windowId: string, isSpare: boolean) {
     spareIds.delete(windowId);
   }
 }
+
+/**
+ * The ids of the private windows this run made: windows of the private
+ * session, whose tabs, groups and bounds are never written to disk
+ * (`lib/private-session.ts`). Kept once the window has gone, so what still
+ * names it then (a write on its way, a late read) never reaches the disk
+ * either; a window id is never made twice.
+ */
+const privateIds = new Set<string>();
+
+/** Whether an app window, open or gone, is a private window. */
+export function isPrivateAppWindow(windowId: string): boolean {
+  return privateIds.has(windowId);
+}
+
+/** Whether the app window of a web contents is a private window. */
+export function isPrivateContents(webContentsId: number): boolean {
+  const windowId = idsByContents.get(webContentsId);
+  return windowId !== undefined && privateIds.has(windowId);
+}
+
+/** Whether any private window is open. */
+export function anyPrivateAppWindow(): boolean {
+  return [...idsByContents.values()].some((id) => privateIds.has(id));
+}
+
+export function notePrivateAppWindow(windowId: string) {
+  privateIds.add(windowId);
+}

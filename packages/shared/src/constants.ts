@@ -276,6 +276,13 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   /** The local servers of connected apps, as installed. */
   appServers: "app-servers",
   /**
+   * The private chats' records and drafts (`private/chats/<id>/`,
+   * `private/drafts/`), kept only while a private window is open: deleted
+   * when the private session ends, and whole at the next launch after a
+   * crash. Never synced.
+   */
+  privateSession: "private",
+  /**
    * The apps this computer set up that have not connected yet, and the
    * services the person means to set up here: a store shaped like the
    * workspace's `apps` (`local-apps/<device>/apps.jsonl`), never synced. An app

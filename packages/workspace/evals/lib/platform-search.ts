@@ -46,7 +46,9 @@ export function platformSearchClient(): WebSearchClient {
           authorization: `Bearer ${account.token}`,
           "content-type": "application/json",
           "x-client-name": APP_CLIENT_NAME_STUDIO,
-          [CLIENT_SESSION_ID_HEADER]: sessionId,
+          ...(sessionId !== undefined && {
+            [CLIENT_SESSION_ID_HEADER]: sessionId,
+          }),
           "x-client-version": "0.0.0-eval",
         },
         method: "POST",

@@ -500,6 +500,10 @@ if (windowType) {
   api.windowType = windowType;
 }
 
+if (process.argv.includes("--private")) {
+  api.isPrivate = true;
+}
+
 const systemRegion = process.argv
   .find((arg) => arg.startsWith("--systemRegion="))
   ?.split("=")[1];

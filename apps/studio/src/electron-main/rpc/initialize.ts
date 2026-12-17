@@ -1,4 +1,5 @@
 import { logger } from "@/electron-main/lib/electron-logger";
+import { isPrivateContents } from "@/electron-main/windows/app-window-ids";
 import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
 import {
   type WorkspaceActorRef,
@@ -27,14 +28,19 @@ EventEmitter.defaultMaxListeners = 100;
 
 /**
  * An oRPC interceptor that records, once a call has succeeded, what the
- * person did by it, for the calls `actionsOfCall` names.
+ * person did by it, for the calls `actionsOfCall` names. A private window's
+ * calls are kept out of the action log.
  */
 async function recordPersonActions<T>(options: {
+  context: InitialRPCContext;
   input: unknown;
   next: () => Promise<T>;
   path: readonly string[];
 }): Promise<T> {
   const output = await options.next();
+  if (isPrivateContents(options.context.webContentsId)) {
+    return output;
+  }
   for (const action of actionsOfCall(options.path, options.input, output)) {
     recordPersonAction(action);
   }

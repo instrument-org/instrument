@@ -1,14 +1,20 @@
 import { type WindowTab } from "@/client/atoms/window";
 import { renderWithProviders } from "@/tests/render";
 import { act } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { installWindowStubs } from "@/tests/window-stubs";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { sidePanelRoomAtomOf, useSidePanel } from "./side-panel-state";
+import {
+  sidePanelRoomAtomOf,
+  sidePanelViewAtom,
+  useSidePanel,
+} from "./side-panel-state";
 import { type GroupOwn, groupLayoutOf } from "./tab-model";
 
 const TABS: WindowTab[] = [
   { group: "one", href: "/apps", id: "a", kind: "screen" },
   { group: "two", href: "/apps", id: "b", kind: "screen" },
+  { group: "three", href: "/apps", id: "c", kind: "screen" },
 ];
 // Group two starts with its panel open, as a new chat group does.
 const groupOwn: Record<string, GroupOwn> = { two: { sidePanel: true } };
@@ -53,5 +59,33 @@ describe("useSidePanel", () => {
     rerender(<Panel group="two" />);
 
     expect(panels.two?.isFloating).toBe(false);
+  });
+});
+
+// Every way to the chat list (Search Chats, a link, the Chats mark) opens the
+// panel through `openChats`, which a private window refuses, as an Incognito
+// window shows no history.
+describe("the chat list in a private window", () => {
+  afterEach(() => {
+    installWindowStubs();
+  });
+
+  it("is never opened in the side panel", () => {
+    Object.defineProperty(window, "api", {
+      configurable: true,
+      value: { ...window.api, isPrivate: true },
+    });
+    let panel: ReturnType<typeof useSidePanel> | undefined;
+    function Panel() {
+      panel = useSidePanel("three");
+      return null;
+    }
+    const { store } = renderWithProviders(<Panel />);
+    act(() => {
+      panel?.openChats({ search: "weather" });
+    });
+
+    expect(groupOwn.three?.sidePanel).toBeUndefined();
+    expect(store.get(sidePanelViewAtom("three"))).toBe("home");
   });
 });

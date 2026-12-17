@@ -23,7 +23,7 @@ import {
   readChatPermissions,
   updateChatPermissions,
 } from "../permissions/rules";
-import { chatDir, sessionOfChat } from "../record-folders";
+import { chatDir, isPrivateChat, sessionOfChat } from "../record-folders";
 import { BLOBS_FOLDER_NAME, blobPath, isBlobName } from "../records/blobs";
 import { writingChatRecords } from "../records/chat-records";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -90,7 +90,10 @@ export async function branchChat({
   );
 
   const branchSession = StoreId.newSessionId();
-  const branch = await ensureChat(branchSession, title);
+  // A private chat's branch is private too.
+  const branch = await ensureChat(branchSession, title, {
+    private: isPrivateChat(chatId),
+  });
 
   try {
     for (const message of copied) {

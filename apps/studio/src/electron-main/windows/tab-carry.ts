@@ -24,6 +24,7 @@ import {
   type SpareWindow,
   takeSpareWindow,
 } from "@/electron-main/windows/app-window";
+import { isPrivateAppWindow } from "@/electron-main/windows/app-window-ids";
 import { keepsOffScreen } from "@/electron-main/windows/on-screen";
 import { stripBand } from "@/shared/constants";
 import {
@@ -302,7 +303,10 @@ function spareFor(current: Carry): null | SpareWindow {
   if (current.spare || current.isOnlyTab) {
     return current.spare;
   }
-  const spare = takeSpareWindow();
+  // A private window's tab goes only to a private window.
+  const spare = takeSpareWindow({
+    isPrivate: isPrivateAppWindow(current.fromId),
+  });
   if (spare) {
     current.spare = spare;
     tell(spare.window, { kind: "beneath" });
@@ -665,15 +669,29 @@ function stripBandHeight() {
 }
 
 /**
- * The windows a carried tab could land in, front to back. A full-screen window on
- * macOS is in a Space of its own, out of sight of a tab carried on this one, and
- * its bounds would make the top of the screen its strip.
+ * Whether a tab carried from a window can land in another: only one of its
+ * own kind, a private window's in a private window and any other's in any
+ * other, in either direction.
  */
-function windowsToLandOn(from: BrowserWindow, spare: null | SpareWindow) {
+function isSameKind(fromId: string, window: BrowserWindow) {
+  const id = appWindowIdOfWindow(window);
+  return (
+    id !== undefined && isPrivateAppWindow(id) === isPrivateAppWindow(fromId)
+  );
+}
+
+/**
+ * The windows a carried tab could land in, front to back: of its own kind
+ * (`isSameKind`). A full-screen window on macOS is in a Space of its own, out
+ * of sight of a tab carried on this one, and its bounds would make the top of
+ * the screen its strip.
+ */
+function windowsToLandOn({ from, fromId, spare }: Carry) {
   return getAppWindows().filter(
     (window) =>
       window !== from &&
       window !== spare?.window &&
+      isSameKind(fromId, window) &&
       (window.isVisible() || keepsOffScreen()) &&
       !window.isMinimized() &&
       !(process.platform === "darwin" && window.isFullScreen()),
@@ -682,10 +700,10 @@ function windowsToLandOn(from: BrowserWindow, spare: null | SpareWindow) {
 
 /** Where the tab stands at a point, off its row. */
 function hitTest(current: Carry, point: Point): CarryPhase<BrowserWindow> {
-  const { from, hidden, isOnlyTab, origin, phase, spare } = current;
+  const { from, hidden, isOnlyTab, origin, phase } = current;
   // Without a real place for each window, as on Wayland, no other strip can be told apart.
   const others = canPlaceWindows()
-    ? windowsToLandOn(from, spare).map((window) => ({
+    ? windowsToLandOn(current).map((window) => ({
         // Anywhere over another window, where a tab group's tab lands is that window's to say.
         ...(current.isGroupTab ? { band: Number.POSITIVE_INFINITY } : {}),
         bounds: window.getBounds(),
@@ -979,7 +997,7 @@ export async function moveTabNow({
     return releasing(() => standAlone(current, place));
   }
   const target = appWindowById(to.id);
-  if (!target || target.isDestroyed()) {
+  if (!target || target.isDestroyed() || !isSameKind(current.fromId, target)) {
     stopCarry();
     return NONE;
   }

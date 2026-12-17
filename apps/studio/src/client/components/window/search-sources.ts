@@ -70,14 +70,23 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
  * what a tab of this window shows. Use is how lately and how often each was
  * opened (`usageOf`). A chat is also found by what its row in the chat list
  * shows besides its title (`shownBesideTitle`). Read off the disk and
- * history only while `enabled`.
+ * history only while `enabled`. Without `withHistory` no chat is listed and
+ * no page or file is read from history, so only the bookmarks are pages.
  */
-export function useSearchSources({ enabled }: { enabled: boolean }) {
+export function useSearchSources({
+  enabled,
+  withHistory,
+}: {
+  enabled: boolean;
+  withHistory: boolean;
+}) {
   const shell = useShell();
   const now = useMinuteClock().getTime();
-  const { bookmarkPages, recentPages, visited } = useKnownPages({ enabled });
+  const { bookmarkPages, recentPages, visited } = useKnownPages({
+    enabled: enabled && withHistory,
+  });
   // Described only while asked for: each file is looked at on the disk.
-  const recentFiles = useRecentFiles({ enabled }).files;
+  const recentFiles = useRecentFiles({ enabled: enabled && withHistory }).files;
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const preferences = useQuery(
     rpcClient.preferences.live.get.experimental_liveOptions(),
@@ -231,7 +240,7 @@ export function useSearchSources({ enabled }: { enabled: boolean }) {
 
   // An archived chat is found in the chat list's search, unless it is kept
   // as a bookmark.
-  const chatsNamed: NamedOf<"chat">[] = chats
+  const chatsNamed: NamedOf<"chat">[] = (withHistory ? chats : [])
     .filter(
       (chat) =>
         !chatsLeading.has(chat.id) &&

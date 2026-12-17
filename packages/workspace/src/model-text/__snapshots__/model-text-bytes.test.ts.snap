@@ -2398,6 +2398,14 @@ exports[`the exported text constants > buildFoldersText 1`] = `{}`;
 
 exports[`the exported text constants > contextBudgetNotice 1`] = `{}`;
 
+exports[`the exported text constants > contextMessage 1`] = `
+{
+  "FOLDERS_INTRO": "These are the user's folders this conversation reaches: their home folder, their Instrument folder, and any folder they sent, allowed, or filed the conversation's project with:",
+  "NO_FOLDERS_TEXT": "You reach none of the user's folders yet. Ask for one with ask_permission; folders allowed later are announced on the message they arrive with.",
+  "PRIVATE_CHAT_TEXT": "This chat is private: it and its work folder are deleted when the user closes their private windows, and no other chat can see it. You can read memories and skills here but not save or change them. Save anything the user wants to keep in their own folders.",
+}
+`;
+
 exports[`the exported text constants > dateChange 1`] = `{}`;
 
 exports[`the exported text constants > diskSpace 1`] = `{}`;

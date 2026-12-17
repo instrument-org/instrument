@@ -96,8 +96,8 @@ export async function* streamOpenRouterImage({
   modelId: string;
   parameters?: Record<string, boolean | number | string>;
   prompt: string;
-  /** The conversation this image belongs to, which groups it into that trace. */
-  sessionId: string;
+  /** The conversation this image belongs to, which groups it into that trace; none to name none. */
+  sessionId: string | undefined;
   signal: AbortSignal;
   workspaceServerURL: WorkspaceServerURL;
 }): AsyncGenerator<OpenRouterImageStreamEvent> {
@@ -115,7 +115,9 @@ export async function* streamOpenRouterImage({
       }),
       headers: {
         Authorization: `Bearer ${internalAPIKey()}`,
-        [CLIENT_SESSION_ID_HEADER]: sessionId,
+        ...(sessionId !== undefined && {
+          [CLIENT_SESSION_ID_HEADER]: sessionId,
+        }),
         "Content-Type": "application/json",
       },
       method: "POST",

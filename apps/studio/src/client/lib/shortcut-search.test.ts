@@ -48,6 +48,7 @@ describe("SHORTCUT_GUIDE_ENTRIES", () => {
         "General: Find Next  ⌘G",
         "General: Find Previous  ⇧⌘G",
         "General: Keyboard Shortcuts  ⌘/",
+        "General: New Private Window  ⇧⌘P",
         "General: New Tab Group  ⌘N",
         "General: New Window  ⇧⌘N",
         "General: Next Message  ↓",

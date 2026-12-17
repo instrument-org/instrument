@@ -19,6 +19,7 @@ import {
 import { freshTabId } from "@/client/lib/tab-actions";
 import {
   appWindowIdOf,
+  isPrivateAppWindow,
   isSpareAppWindow,
   openAppWindowIds,
 } from "@/electron-main/windows/app-window-ids";
@@ -90,15 +91,18 @@ const WRITE_DELAY_MS = 250;
  * the folder `dirOf` names for it. Read whole on first use; a write lands in memory
  * at once and on disk a beat later, off the main thread, each file replaced by
  * rename so a crash mid-write leaves the old file rather than half of the new
- * one. `flush` writes at once, for a quit.
+ * one. `flush` writes at once, for a quit. With `inMemory`, nothing is read
+ * or written: what a private window keeps lasts only as long as the run.
  */
 export function createKeptStateStore(
   dirOf: (file: KeptFile) => string,
   {
+    inMemory = false,
     keptFiles = SHARED_KEPT_FILES,
     nameOf = keptFileName,
     onSet,
   }: {
+    inMemory?: boolean;
     keptFiles?: readonly KeptFile[];
     nameOf?: (file: KeptFile) => string;
     /** Hears each key set, as it lands in memory. */
@@ -128,7 +132,7 @@ export function createKeptStateStore(
     }
     files = new Map();
     for (const file of keptFiles) {
-      const read = readObject(pathOf(file));
+      const read = inMemory ? {} : readObject(pathOf(file));
       if (read === undefined) {
         unreadable.add(file);
       }
@@ -219,8 +223,10 @@ export function createKeptStateStore(
       } else {
         loaded().set(file, { ...current, [key]: value });
       }
-      dirty.add(file);
-      timer ??= setTimeout(flushLater, WRITE_DELAY_MS);
+      if (!inMemory) {
+        dirty.add(file);
+        timer ??= setTimeout(flushLater, WRITE_DELAY_MS);
+      }
       onSet?.(file, key);
     },
     /** Every file's keys, for a window loading. */
@@ -441,9 +447,40 @@ function getStore() {
   return STORE;
 }
 
+let PRIVATE_GROUPS: null | ReturnType<typeof createKeptStateStore> = null;
+
+/**
+ * The private windows' tab groups, in memory only and never in `groups.json`:
+ * the private windows share them as the others share theirs, so a tab moves
+ * between private windows as it does between the others, and never between
+ * a private window and another. Gone once the last private window is.
+ */
+function privateGroupsStore() {
+  PRIVATE_GROUPS ??= createKeptStateStore(() => "", {
+    inMemory: true,
+    keptFiles: ["groups"],
+    onSet: tellTabGroupsKept,
+  });
+  return PRIVATE_GROUPS;
+}
+
+/**
+ * The groups a window's tabs are in: the private windows' for a private
+ * window, or for main's own ask on a private chat's behalf (`isPrivate`).
+ */
+function groupsStoreOf(
+  windowId: string | undefined,
+  isPrivate = windowId !== undefined && isPrivateAppWindow(windowId),
+) {
+  return isPrivate ? privateGroupsStore() : getStore();
+}
+
 const windowStores = new Map<string, ReturnType<typeof createKeptStateStore>>();
 
-/** What one window keeps for itself, in a file named for it. */
+/**
+ * What one window keeps for itself, in a file named for it; a private
+ * window's in memory only.
+ */
 function windowStoreOf(windowId: string) {
   const known = windowStores.get(windowId);
   if (known) {
@@ -452,6 +489,7 @@ function windowStoreOf(windowId: string) {
   const store = createKeptStateStore(
     () => path.join(workspaceWindowDir(), WINDOWS_FOLDER),
     {
+      inMemory: isPrivateAppWindow(windowId),
       keptFiles: [WINDOW_KEPT_FILE],
       nameOf: () => `${windowId}.json`,
       onSet: tellTabGroupsKept,
@@ -579,10 +617,15 @@ export function changeAppTabs(
   command: AppTabCommand,
 ): TabsChanged["changes"] {
   const stored = getWindowKeptState(windowId, APP_TABS_KEY);
-  const after = applyAppTabCommand(
+  const applied = applyAppTabCommand(
     appTabsOf(stored, freshAppTabs(freshTabId())),
     command,
   );
+  // A private window brings nothing back, as an Incognito window has no
+  // tab restore: nothing it closes is kept to reopen.
+  const after = isPrivateAppWindow(windowId)
+    ? { ...applied, recentlyClosed: [] }
+    : applied;
   const value =
     typeof stored === "object" && stored !== null && !Array.isArray(stored)
       ? { ...stored, ...after }
@@ -728,10 +771,13 @@ export function changeWindowKept(
  * A window's tabs as it loads: a tab at the inbox where it has none, and the
  * closes no window listed taken onto its closed list, but for a spare's,
  * whose tabs are written over as it is adopted, so the closes wait for a
- * window of the person's.
+ * window of the person's, and a private window's, which keeps none.
  */
 function settleAppTabsOnLoad(windowId: string) {
-  const waiting = isSpareAppWindow(windowId) ? [] : closesWaiting();
+  const waiting =
+    isSpareAppWindow(windowId) || isPrivateAppWindow(windowId)
+      ? []
+      : closesWaiting();
   changeAppTabs(
     windowId,
     appTabCommand("closedChanged", { added: waiting, forgotten: [] }),
@@ -860,10 +906,15 @@ function keptTabMoves(store: ReturnType<typeof createKeptStateStore>) {
   }));
 }
 
-/** Every other window's kept value of a key, for windows on disk and in memory alike. */
+/**
+ * Every other window of the same kind's kept value of a key, for windows on
+ * disk and in memory alike: a private window's for a private window, and
+ * every other's for the rest.
+ */
 function otherWindowsValues(key: string, exceptId: string | undefined) {
+  const isPrivate = exceptId !== undefined && isPrivateAppWindow(exceptId);
   return everyWindowId().flatMap((id) => {
-    if (id === exceptId) {
+    if (id === exceptId || isPrivateAppWindow(id) !== isPrivate) {
       return [];
     }
     const value = getWindowKeptState(id, key);
@@ -939,6 +990,37 @@ function sweepTabGroups() {
 }
 
 /**
+ * Removes the private tab groups no private window lists any more, or with
+ * no tabs, and tells the private windows they went; every one of them once
+ * no private window is left.
+ */
+function sweepPrivateGroups() {
+  const store = PRIVATE_GROUPS;
+  if (!store) {
+    return;
+  }
+  const privateIds = [...windowStores.keys()].filter(isPrivateAppWindow);
+  if (privateIds.length === 0) {
+    PRIVATE_GROUPS = null;
+    publisher.publish("window.tab-groups-changed", null);
+    return;
+  }
+  const listed = new Set(
+    privateIds.flatMap(
+      (id) => keptTabGroupsOf(getWindowKeptState(id, TAB_GROUPS_KEY)) ?? [],
+    ),
+  );
+  const gone = unlistedTabGroups(store.snapshot().groups ?? {}, listed);
+  for (const key of gone) {
+    store.set("groups", key, undefined);
+    tellWindowsKept("groups", key, undefined, { isPrivate: true });
+  }
+  if (gone.length > 0) {
+    publisher.publish("window.tab-groups-changed", null);
+  }
+}
+
+/**
  * Removes the pages agents opened with no tab (`noGroupMemberAtLaunch`),
  * whose guests went with the last run, as a launch first reads the tabs.
  */
@@ -958,11 +1040,16 @@ function sweepTablessPages() {
 
 /**
  * Forgets what a window kept, once it can no longer come back, and the tab
- * groups only it listed.
+ * groups only it listed. A private window has nothing on disk, and with the
+ * last of them goes every private tab group.
  */
 export function forgetWindowKeptState(windowId: string) {
   windowStores.get(windowId)?.discard();
   windowStores.delete(windowId);
+  if (isPrivateAppWindow(windowId)) {
+    sweepPrivateGroups();
+    return;
+  }
   const file = path.join(
     workspaceWindowDir(),
     WINDOWS_FOLDER,
@@ -990,18 +1077,39 @@ export function setKeptState(file: KeptFile, key: string, value: unknown) {
   getStore().set(file, key, value);
 }
 
-/** Tells every open window a value was kept, but for the one that kept it. */
+/**
+ * Tells every open window a value was kept, but for the one that kept it. A
+ * key of `groups` goes only to the windows that share that store
+ * (`isSharedWith`): the private windows' groups to the private windows, and
+ * the rest to the rest.
+ */
 function tellWindowsKept(
   file: KeptFile,
   key: string,
   value: unknown,
-  except?: Electron.WebContents,
+  {
+    except,
+    isPrivate = false,
+  }: { except?: Electron.WebContents; isPrivate?: boolean } = {},
 ) {
   for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed() && window.webContents !== except) {
+    if (
+      !window.isDestroyed() &&
+      window.webContents !== except &&
+      (file !== "groups" || isSharedWith(window.webContents.id, isPrivate))
+    ) {
       window.webContents.send(KEPT_STATE_CHANNEL.changed, file, key, value);
     }
   }
+}
+
+/**
+ * Whether a web contents shares the tab groups of a private window
+ * (`isPrivate`) or of the others: a private window's page, or any other's.
+ */
+export function isSharedWith(webContentsId: number, isPrivate: boolean) {
+  const windowId = appWindowIdOf(webContentsId);
+  return (windowId !== undefined && isPrivateAppWindow(windowId)) === isPrivate;
 }
 
 /** Keeps a value from the main process and has every open window take it. */
@@ -1068,10 +1176,14 @@ export function keptLinkGroupNames() {
   });
 }
 
-/** Every tab kept in a tab group, with its group's key. */
+/** Every tab kept in a tab group, with its group's key; none of a private window's. */
 export function keptGroupedTabs() {
+  return groupedTabsIn(getStore().snapshot().groups ?? {});
+}
+
+/** Every tab in some kept tab groups, with its group's key. */
+function groupedTabsIn(groups: Record<string, unknown>) {
   const prefix = `${WINDOW_TABS_KEY}/`;
-  const groups = getStore().snapshot().groups ?? {};
   return Object.entries(groups).flatMap(([key, value]) => {
     const sides = key.startsWith(prefix)
       ? KeptTabGroupSchema.safeParse(value).data?.sides
@@ -1120,9 +1232,12 @@ export function hostedPagesOfTab(tabId: string): VisitId[] {
   );
 }
 
-/** The tab group a tab is the only tab of, by the tab's id; undefined for a tab with others beside it. */
-function keptLoneGroupOfTab(key: string): string | undefined {
-  const tabs = keptGroupedTabs();
+/**
+ * The tab group a tab is the only tab of, by the tab's id, among the groups
+ * a window shows; undefined for a tab with others beside it.
+ */
+function keptLoneGroupOfTab(windowId: string, key: string): string | undefined {
+  const tabs = groupedTabsIn(groupsStoreOf(windowId).snapshot().groups ?? {});
   const group = tabs.find((tab) => tab.id === key)?.group;
   return tabs.filter((tab) => tab.group === group).length === 1
     ? group
@@ -1143,7 +1258,7 @@ export function listCarriedGroup(
   key: string,
   wholeGroup?: string,
 ) {
-  const whole = wholeGroup ?? keptLoneGroupOfTab(key);
+  const whole = wholeGroup ?? keptLoneGroupOfTab(windowId, key);
   if (whole === undefined) {
     return;
   }
@@ -1240,12 +1355,15 @@ export function flushKeptState() {
 }
 
 /**
- * The tabs a window's ask applies to, as they are kept now: the groups every
- * window shares and the window's own.
+ * The tabs a window's ask applies to, as they are kept now: the groups it
+ * shares with the windows of its kind (`groupsStoreOf`) and the window's own.
  */
-export function keptTabsOf(windowId: string | undefined) {
+export function keptTabsOf(
+  windowId: string | undefined,
+  { isPrivate }: { isPrivate?: boolean } = {},
+) {
   return {
-    groups: getStore().snapshot().groups ?? {},
+    groups: groupsStoreOf(windowId, isPrivate).snapshot().groups ?? {},
     own:
       windowId === undefined
         ? {}
@@ -1254,16 +1372,19 @@ export function keptTabsOf(windowId: string | undefined) {
 }
 
 /**
- * Every place tabs are kept, each read alone: the groups every window shares,
- * then each window's own, for every window this run has loaded. A window's
- * own groups are named as another window's are, by the tab they are drawn
- * for, so they are never joined with another's.
+ * Every place tabs are kept, each read alone: the groups the windows share,
+ * the private windows' apart, then each window's own, for every window this
+ * run has loaded. A window's own groups are named as another window's are,
+ * by the tab they are drawn for, so they are never joined with another's.
  */
 export function everyKeptTabs() {
   const groups: KeptFile = "groups";
   const own: KeptFile = WINDOW_KEPT_FILE;
   return [
     { file: groups, keys: getStore().snapshot().groups ?? {} },
+    ...(PRIVATE_GROUPS === null
+      ? []
+      : [{ file: groups, keys: PRIVATE_GROUPS.snapshot().groups ?? {} }]),
     ...[...windowStores.values()].map((store) => ({
       file: own,
       keys: store.snapshot()[WINDOW_KEPT_FILE] ?? {},
@@ -1271,13 +1392,19 @@ export function everyKeptTabs() {
   ];
 }
 
-/** Keeps what an ask changed, the window's own tabs in the window's file. */
+/**
+ * Keeps what an ask changed: the window's own tabs in the window's file, and
+ * the groups in the store it shares with the windows of its kind.
+ */
 export function keepTabChanges(
   windowId: string | undefined,
   changes: TabsChanged["changes"],
+  { isPrivate }: { isPrivate?: boolean } = {},
 ) {
   for (const [file, key, value] of changes) {
-    if (file !== WINDOW_KEPT_FILE) {
+    if (file === "groups") {
+      groupsStoreOf(windowId, isPrivate).set(file, key, value);
+    } else if (file !== WINDOW_KEPT_FILE) {
       getStore().set(file, key, value);
     } else if (windowId !== undefined) {
       windowStoreOf(windowId).set(file, key, value);
@@ -1300,6 +1427,9 @@ export function serveKeptState() {
     }
     event.returnValue = {
       ...getStore().snapshot(),
+      ...(windowId !== undefined && isPrivateAppWindow(windowId)
+        ? { groups: privateGroupsStore().snapshot().groups ?? {} }
+        : {}),
       ...(windowId === undefined ? {} : windowStoreOf(windowId).snapshot()),
     } satisfies KeptSnapshot;
   });
@@ -1356,8 +1486,14 @@ export function serveKeptState() {
           }),
         );
       }
-      getStore().set(file, key, value);
-      tellWindowsKept(file, key, value, event.sender);
+      const windowId = appWindowIdOf(event.sender.id);
+      const isPrivate = windowId !== undefined && isPrivateAppWindow(windowId);
+      (file === "groups" ? groupsStoreOf(windowId) : getStore()).set(
+        file,
+        key,
+        value,
+      );
+      tellWindowsKept(file, key, value, { except: event.sender, isPrivate });
     },
   );
 }

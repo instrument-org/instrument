@@ -59,6 +59,46 @@ beforeEach(() => {
 });
 
 describe("download list", () => {
+  describe("a private window's downloads", () => {
+    const privately = async () => {
+      const list = await launch();
+      const normal = makeItem("normal.pdf");
+      list.trackDownload(normal.item, "/nowhere/normal.pdf");
+      const secret = makeItem("secret.pdf");
+      list.notePrivateDownload(secret.item);
+      list.trackDownload(secret.item, "/nowhere/secret.pdf");
+      return { list, normal, secret };
+    };
+
+    it("are listed in a private window alone", async () => {
+      const { list } = await privately();
+      expect(list.listDownloads().map((d) => d.filename)).toEqual([
+        "normal.pdf",
+      ]);
+      expect(
+        list.listDownloads({ isPrivate: true }).map((d) => d.filename),
+      ).toEqual(["secret.pdf"]);
+      expect(list.runningPrivateDownloadNames()).toEqual(["secret.pdf"]);
+    });
+
+    it("are never saved for the next launch", async () => {
+      const { secret } = await privately();
+      secret.finish();
+      expect(
+        (saved.downloads as { filename: string }[]).map((d) => d.filename),
+      ).toEqual(["normal.pdf"]);
+    });
+
+    it("stop and leave the list as the private session ends", async () => {
+      const { list, normal, secret } = await privately();
+      list.forgetPrivateDownloads();
+      expect(secret.cancel).toHaveBeenCalledOnce();
+      expect(normal.cancel).not.toHaveBeenCalled();
+      expect(list.listDownloads({ isPrivate: true })).toEqual([]);
+      expect(list.runningPrivateDownloadNames()).toEqual([]);
+    });
+  });
+
   it("follows a download's progress to the end", async () => {
     const list = await launch();
     const download = makeItem();

@@ -51,6 +51,7 @@ const {
   stopCapture,
   stopScreenShare,
 } = await import("./page-capture");
+const { notePrivateSession } = await import("./private-browsing");
 const {
   PAGE_CAPTURE_CHANNEL,
   PAGE_CAPTURE_DEVICES_CHANNEL,
@@ -102,6 +103,7 @@ function guest() {
     once: listen,
     reload: vi.fn(),
     send,
+    session: {},
   };
   mocks.contents.set(id, fake);
   mocks.records.set(id, {
@@ -415,6 +417,47 @@ describe("a frame from another site sharing a screen", () => {
       PAGE_CAPTURE_STOP_CHANNEL,
       "screen",
     );
+  });
+});
+
+describe("a private window's microphone and camera", () => {
+  beforeEach(() => {
+    listenForPageCapture();
+  });
+  /** A guest of a private window, at `PAGE`. */
+  const privateGuest = () => {
+    const made = guest();
+    notePrivateSession(made.fake.session as never);
+    return made;
+  };
+  const asked = {
+    isMainFrame: true,
+    mediaTypes: ["audio" as const],
+    securityOrigin: `${PAGE}/`,
+  };
+
+  it("asks again on a site normal browsing always lets", () => {
+    mocks.sites = { [PAGE]: { audio: "allow" } };
+    const { contents, targetId } = privateGuest();
+    void request(contents, asked);
+    expect(captureOf(targetId)?.ask).toEqual({ audio: true, video: false });
+  });
+
+  it("refuses a site normal browsing blocked", async () => {
+    mocks.sites = { [PAGE]: { audio: "block" } };
+    const { contents, targetId } = privateGuest();
+    expect(await request(contents, asked)).toBe(false);
+    expect(captureOf(targetId)?.ask).toBeNull();
+  });
+
+  it("keeps an always said in private out of normal browsing", async () => {
+    mocks.sites = {};
+    const { contents, emit, targetId } = privateGuest();
+    const answered = request(contents, asked);
+    answerAsk(targetId, { answer: "always", devices: {} });
+    expect(await answered).toBe(true);
+    expect(mocks.sites).toEqual({});
+    emit("did-navigate", {}, `${PAGE}/left`);
   });
 });
 

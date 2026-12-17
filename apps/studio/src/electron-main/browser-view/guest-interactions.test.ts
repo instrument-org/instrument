@@ -100,6 +100,7 @@ function buildMenu(
     on: (event: string, handler: (event: unknown, params: unknown) => void) => {
       handlers.set(event, handler);
     },
+    isDestroyed: () => false,
     print,
     reload: vi.fn(),
     replaceMisspelling,

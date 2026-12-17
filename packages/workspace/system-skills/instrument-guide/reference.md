@@ -134,7 +134,7 @@ Link one as `[Label](instrument://screen/<name>)`. A row listed under one is lin
 On a Mac these are the menu bar’s menus, the first named for Instrument; on Windows and Linux the same menus are across the top of the window, opened by a click, F10 or Alt (Alt+F for File), with Settings and Quit at the end of File and updates and About at the end of Help.
 
 - **Instrument**: Check for Updates…, Settings…
-- **File**: New Tab Group, New Tab, New Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…
+- **File**: New Tab Group, New Tab, New Window, New Private Window, Open Location…, Close Tab, Close Tab Group, Close Window, Reopen Closed Tab, Reopen Closed Window, Save Page As…, Share…, Info, Print…
 - **Edit**: Find, Speech
 - **View**: Show Sidebar, Show Side Panel, Hide Bookmarks Bar, Command Menu, Next Tab Group, Previous Tab Group, Reload Page, View Page Source, Actual Size, Zoom In, Zoom Out
 - **Chat**: Choose Model, Dictate, Stop Chat, Stop All Chats, Rename Chat…, Add to Project…, Copy, Delete Chat
@@ -159,6 +159,7 @@ Each is written as on a Mac, then as on Windows and Linux.
 - Find Next: ⌘G / Ctrl+G
 - Find Previous: ⇧⌘G / Ctrl+Shift+G
 - Keyboard Shortcuts: ⌘/ / Ctrl+/
+- New Private Window: ⇧⌘P / Ctrl+Shift+P
 - New Tab Group: ⌘N / Ctrl+N
 - New Window: ⇧⌘N / Ctrl+Shift+N
 - Next Message: ↓ / ↓

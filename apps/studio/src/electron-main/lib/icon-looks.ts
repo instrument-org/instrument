@@ -206,10 +206,11 @@ async function iconBytes(
     case SITE_ICON_HOST: {
       const host = decodeURIComponent(url.pathname.slice(1)).toLowerCase();
       const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
+      const deps = siteIconDeps({ readOnly: url.searchParams.has("private") });
       const icon = await (
         url.searchParams.get("variant") === "mark"
-          ? siteMarkFor(host, theme, siteIconDeps())
-          : siteIconFor(host, theme, siteIconDeps())
+          ? siteMarkFor(host, theme, deps)
+          : siteIconFor(host, theme, deps)
       ).catch(() => undefined);
       return icon && { bytes: icon.bytes, type: icon.type };
     }

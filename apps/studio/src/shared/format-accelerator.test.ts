@@ -151,6 +151,7 @@ describe("formatAcceleratorFor", () => {
         "groupByPlace: ⌃ 1…9  /  Alt 1…9  /  Alt 1…9",
         "lastTab: ⌘ 9  /  Ctrl 9  /  Ctrl 9",
         "newWindow: ⇧ ⌘ N  /  Ctrl Shift N  /  Ctrl Shift N",
+        "newPrivateWindow: ⇧ ⌘ P  /  Ctrl Shift P  /  Ctrl Shift P",
         "quit: ⌘ Q  /  Ctrl Q  /  Ctrl Q",
         "tabByPlace: ⌘ 1…8  /  Ctrl 1…8  /  Ctrl 1…8",
         "toggleFullScreen: ⌃ ⌘ F  /  F11  /  F11",

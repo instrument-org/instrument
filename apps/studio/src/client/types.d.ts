@@ -128,6 +128,9 @@ declare global {
       // are formatted by. Absent outside Electron or when the OS names none.
       systemRegion?: string;
       windowType?: "app" | "pages";
+      // Whether this window is a private window (`--private`), whose chats
+      // and browsing last only while a private window is open.
+      isPrivate?: boolean;
     };
     electron: ElectronAPI;
   }

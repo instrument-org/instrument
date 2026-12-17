@@ -10,6 +10,7 @@ import {
 } from "@/electron-main/browser-view/guest-history";
 import { createKeptHistories } from "@/electron-main/browser-view/kept-histories";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
+import { onPrivateSessionEnd } from "@/electron-main/lib/private-session";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
@@ -107,7 +108,8 @@ import {
   guardGuestSecurity,
 } from "./guest-security";
 import { guestCost } from "./guest-cost";
-import { configureGuestSession } from "./guest-session";
+import { configureGuestSession, guestSessionFor } from "./guest-session";
+import { isPrivateContents, isPrivateWindowContents } from "./private-browsing";
 import { mayGuestSleep, sleepGuest, wakeGuest } from "./guest-sleep";
 import {
   noteRestored,
@@ -541,9 +543,10 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     return counts;
   });
-  // The window a guest nothing asked for in particular goes to: the one last
-  // in front.
-  let frontHost: null | WebContents = null;
+  // The windows in the order they last came to the front, the latest last. A
+  // guest nothing asked for in particular goes to the normal window last in
+  // front (`frontHost`), never a private one.
+  const frontOrder: WebContents[] = [];
   const liveHosts = new Set<WebContents>();
   // A spare window draws the tabs a drag gives it while nothing has changed
   // hands, and the drag says which pages come over. It is no window to go to, and
@@ -563,10 +566,29 @@ function createBrowserViewManager(): BrowserViewManager {
   let hiddenPageChanged:
     | Parameters<BrowserViewManager["whenHiddenPageChanges"]>[0]
     | undefined;
+  // The normal window last in front, one out of sight only while no other is
+  // open; null with none open.
+  const frontHost = () => {
+    const normal = frontOrder.filter(
+      (host) => !isSpareHost(host.id) && !isPrivateWindowContents(host.id),
+    );
+    return (
+      normal.filter((host) => !hiddenHosts.has(host.id)).at(-1) ??
+      normal.at(-1) ??
+      null
+    );
+  };
+  const bringToFront = (host: WebContents) => {
+    const at = frontOrder.indexOf(host);
+    if (at !== -1) {
+      frontOrder.splice(at, 1);
+    }
+    frontOrder.push(host);
+  };
   // The window whose renderer mounts a target, settled on it for good as soon
   // as there is a window to ask.
   const hostIdOf = (entry: BrowserEntry) => {
-    entry.hostId ??= frontHost?.id ?? null;
+    entry.hostId ??= frontHost()?.id ?? null;
     return entry.hostId;
   };
   const hostOf = (targetId: BrowserTargetId) => {
@@ -577,6 +599,22 @@ function createBrowserViewManager(): BrowserViewManager {
     }
     return [...liveHosts].find((host) => host.id === id) ?? null;
   };
+  // Whether each tab that has had a guest is a private window's, whose pages
+  // run in the private session and whose history is never saved. Kept until
+  // the tab closes, so a page discarded in it stays private when it comes
+  // back, or until the private session ends.
+  const privateOfTarget = new Map<BrowserTargetId, boolean>();
+  const isPrivateTarget = (targetId: BrowserTargetId) =>
+    privateOfTarget.get(targetId) === true;
+  onPrivateSessionEnd(() => {
+    for (const [targetId, isPrivate] of privateOfTarget) {
+      if (isPrivate) {
+        privateOfTarget.delete(targetId);
+        keptHistories.forget(targetId);
+        keptSessionStorage.forget(targetId);
+      }
+    }
+  });
   const liveGuestOf = (targetId: BrowserTargetId) => {
     const guest = entries.get(targetId)?.webContents;
     return guest && !guest.isDestroyed() ? guest : null;
@@ -622,11 +660,14 @@ function createBrowserViewManager(): BrowserViewManager {
         saved.set(targetId, kept);
       }
     };
+    // A private window's tabs are kept for this run alone.
     for (const [targetId, history] of keptHistories.all()) {
-      save(targetId, history);
+      if (!isPrivateTarget(targetId)) {
+        save(targetId, history);
+      }
     }
     for (const entry of entries.values()) {
-      if (!entry.spare) {
+      if (!entry.spare && !isPrivateTarget(entry.targetId)) {
         save(entry.targetId, historyOfGuest(entry.targetId) ?? entry.returnTo);
       }
     }
@@ -1626,6 +1667,8 @@ function createBrowserViewManager(): BrowserViewManager {
     });
     entry.popupView = view;
     entry.shown = !byAgent;
+    // In its opener's session, whichever kind that is.
+    privateOfTarget.set(targetId, isPrivateTarget(opener.targetId));
     entry.disposers.add(() => {
       window?.contentView.removeChildView(view);
       if (!popup.isDestroyed()) {
@@ -1688,14 +1731,16 @@ function createBrowserViewManager(): BrowserViewManager {
     if (isHidden) {
       hiddenHosts.add(host.id);
     }
-    if (!isSpareHost(host.id) && (!isHidden || frontHost === null)) {
-      frontHost = host;
+    if (isHidden) {
+      frontOrder.unshift(host);
+    } else {
+      bringToFront(host);
     }
     const hostWindow = BrowserWindow.fromWebContents(host);
     if (hostWindow) {
       resyncPagesAfterFullScreen(hostWindow);
       hostWindow.on("focus", () => {
-        frontHost = host;
+        bringToFront(host);
       });
     }
     // A click in the window's own page (a link in a chat) is what lets the
@@ -1711,12 +1756,9 @@ function createBrowserViewManager(): BrowserViewManager {
       hiddenHosts.delete(host.id);
       forgetRasterBudget(host.id);
       spares.hostGone(host.id);
-      if (frontHost === host) {
-        const hosts = [...liveHosts].filter((each) => !isSpareHost(each.id));
-        frontHost =
-          hosts.filter((each) => !hiddenHosts.has(each.id)).at(-1) ??
-          hosts.at(-1) ??
-          null;
+      const at = frontOrder.indexOf(host);
+      if (at !== -1) {
+        frontOrder.splice(at, 1);
       }
       // A guest not yet mounted goes to a window that can mount it; one that
       // was is gone with its window, and comes back when its tab is shown.
@@ -1741,7 +1783,12 @@ function createBrowserViewManager(): BrowserViewManager {
       const panelOf = targetIdFromSidePanelPartition(params.partition);
       if (panelOf) {
         const tab = entries.get(panelOf);
-        if (!tab || !isExtensionSidePanelAt(panelOf, params.src)) {
+        // A private tab has no extensions, so no side panel either.
+        if (
+          !tab ||
+          isPrivateTarget(panelOf) ||
+          !isExtensionSidePanelAt(panelOf, params.src)
+        ) {
           log.warn(`rejected extension side panel attach targetId=${panelOf}`);
           event.preventDefault();
           return;
@@ -1790,6 +1837,18 @@ function createBrowserViewManager(): BrowserViewManager {
         event.preventDefault();
         return;
       }
+      // A page runs in its window's kind of session, the private session's in
+      // a private window, and a tab that was one kind's never comes up in a
+      // window of the other, which would carry its pages across.
+      const isPrivate = isPrivateWindowContents(host.id);
+      const wasPrivate = privateOfTarget.get(targetId);
+      if (wasPrivate !== undefined && wasPrivate !== isPrivate) {
+        log.warn(
+          `rejected browser webview attach (other kind of window) targetId=${targetId} private=${String(isPrivate)}`,
+        );
+        event.preventDefault();
+        return;
+      }
       if (!advanceEntry(entry, "willAttach")) {
         // Already bound to a guest: a second attach for the same id would
         // rebind and orphan the first guest's debugger. Reject it.
@@ -1799,10 +1858,14 @@ function createBrowserViewManager(): BrowserViewManager {
         event.preventDefault();
         return;
       }
+      privateOfTarget.set(targetId, isPrivate);
 
       // The partition carries the target id for this attach. The workspace
       // profile keeps cookies and storage shared across its tasks.
-      webPreferences.session = configureGuestSession(entry.partitionDir);
+      webPreferences.session = guestSessionFor({
+        isPrivate,
+        profileDir: entry.partitionDir,
+      });
       webPreferences.contextIsolation = true;
       webPreferences.nodeIntegration = false;
       webPreferences.sandbox = true;
@@ -2370,6 +2433,7 @@ function createBrowserViewManager(): BrowserViewManager {
     hasNoWindow: false,
     closeTarget: (targetId) => {
       keptSessionStorage.forget(targetId);
+      privateOfTarget.delete(targetId);
       return endTarget(targetId, { unload: true });
     },
     createTarget,
@@ -3054,6 +3118,8 @@ export function getBrowserViewManager(): BrowserViewManager {
  */
 function recordHistory(entry: BrowserEntry, guest: WebContents): TabRecorder {
   const { targetId } = entry;
+  // A private page's visits, titles and icons are never recorded.
+  const isPrivate = isPrivateContents(guest);
   let recorder: TabRecorder | undefined;
   let failed = false;
   const run = (call: (tab: TabRecorder) => void) => {
@@ -3067,7 +3133,7 @@ function recordHistory(entry: BrowserEntry, guest: WebContents): TabRecorder {
           startedAt - AGENT_NAVIGATION_TAIL_MS
             ? "agent"
             : "user",
-        keeping: keepsHistory,
+        keeping: () => !isPrivate && keepsHistory(),
         now: Date.now,
         signInAt,
         signInPending,

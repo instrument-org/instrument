@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { wasPrivateChat } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   type ActionInput,
@@ -537,12 +538,15 @@ export function actionLog(): ActionLog {
  * Records what the person did, for a capture point in the app. Answers
  * whether a workspace was running to take it: before one runs nothing is
  * recorded, and while the person keeps no history nothing is written either,
- * by their choice.
+ * by their choice. What names a private chat is never written.
  */
 export function recordAction(input: ActionInput): boolean {
   let log: ActionLog;
   try {
-    if (getWorkspaceConfig().mayKeepHistory?.() === false) {
+    if (
+      getWorkspaceConfig().mayKeepHistory?.() === false ||
+      ("id" in input && input.id !== undefined && wasPrivateChat(input.id))
+    ) {
       return true;
     }
     log = actionLog();

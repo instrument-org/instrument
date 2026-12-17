@@ -21,6 +21,11 @@ const PROGRESS_INTERVAL_MS = 250;
 let downloads: BrowserDownload[] | null = null;
 // The transfers still running, for a cancel to reach.
 const running = new Map<string, DownloadItem>();
+// The private session's transfers, as its session hands them over, and their
+// ids on the list: listed in private windows alone, never saved, and gone
+// from the list when the session ends. The files stay where they landed.
+const privateItems = new WeakSet<DownloadItem>();
+const privateIds = new Set<string>();
 
 /**
  * The page a download started from and, when a press there started it, where
@@ -57,7 +62,10 @@ function changed() {
     clearTimeout(progressTimer);
     progressTimer = null;
   }
-  getDownloadsStore().set("downloads", list());
+  getDownloadsStore().set(
+    "downloads",
+    list().filter((download) => !privateIds.has(download.id)),
+  );
   publisher.publish("browser.downloads-changed", null);
   for (const watcher of watchers) {
     watcher();
@@ -105,6 +113,9 @@ export function trackDownload(
   } = {},
 ): string {
   const id = crypto.randomUUID();
+  if (privateItems.has(item)) {
+    privateIds.add(id);
+  }
   if (origin) {
     origins.set(id, origin);
   }
@@ -163,11 +174,27 @@ export function watchDownloads(watcher: () => void): () => void {
   };
 }
 
-/** The whole list, newest first, each with its transfer while it runs. */
+/**
+ * Notes a transfer as the private session's, before it goes on the list
+ * (`trackDownload`).
+ */
+export function notePrivateDownload(item: DownloadItem): void {
+  privateItems.add(item);
+}
+
+/** Whether a download on the list is the private session's. */
+export function isPrivateDownload(id: string): boolean {
+  return privateIds.has(id);
+}
+
+/**
+ * The whole list but the private session's downloads, newest first, each
+ * with its transfer while it runs.
+ */
 export function allDownloads(): (BrowserDownload & {
   running?: DownloadItem;
 })[] {
-  return list().map((download) => {
+  return normalDownloads().map((download) => {
     const item = running.get(download.id);
     return item ? { ...download, running: item } : download;
   });
@@ -175,13 +202,17 @@ export function allDownloads(): (BrowserDownload & {
 
 /**
  * The newest of the list, as the popover shows them, each finished download
- * saying whether its file is still where it was saved.
+ * saying whether its file is still where it was saved: the private session's
+ * in a private window, and the rest in any other.
  */
-export function listDownloads(): (BrowserDownload & {
+export function listDownloads({
+  isPrivate = false,
+}: { isPrivate?: boolean } = {}): (BrowserDownload & {
   exists: boolean;
   origin?: DownloadOrigin;
 })[] {
   return list()
+    .filter((download) => privateIds.has(download.id) === isPrivate)
     .slice(0, SHOWN)
     .map((download) => ({
       ...download,
@@ -198,6 +229,37 @@ export function runningDownloadNames(): string[] {
   return list()
     .filter((download) => running.has(download.id))
     .map((download) => download.filename);
+}
+
+/**
+ * The file names of the private session's downloads still running, newest
+ * first, which closing the last private window cancels.
+ */
+export function runningPrivateDownloadNames(): string[] {
+  return list()
+    .filter(
+      (download) => running.has(download.id) && privateIds.has(download.id),
+    )
+    .map((download) => download.filename);
+}
+
+/**
+ * Ends the private session's downloads, as its end does: one still running
+ * is canceled, and every one goes from the list. The files stay where they
+ * landed.
+ */
+export function forgetPrivateDownloads(): void {
+  if (privateIds.size === 0) {
+    return;
+  }
+  for (const id of privateIds) {
+    running.get(id)?.cancel();
+    running.delete(id);
+    origins.delete(id);
+  }
+  downloads = list().filter((download) => !privateIds.has(download.id));
+  privateIds.clear();
+  changed();
 }
 
 /** Stops a running download; its `done` takes it off the running list. */
@@ -295,6 +357,11 @@ export function removeDownloadsAt(
   changed();
 }
 
+/** The list but the private session's downloads. */
+function normalDownloads(): BrowserDownload[] {
+  return list().filter((download) => !privateIds.has(download.id));
+}
+
 /** When a finished download ended, or started for one that kept no end. */
 function endedAt(download: BrowserDownload): number {
   return download.endedAt ?? download.startedAt;
@@ -315,7 +382,7 @@ export function downloadsBetween({
   since: number;
   until: number;
 }): HistoryAction[] {
-  const done = list().flatMap((download): HistoryAction[] => {
+  const done = normalDownloads().flatMap((download): HistoryAction[] => {
     const at = endedAt(download);
     if (
       download.agent === true ||

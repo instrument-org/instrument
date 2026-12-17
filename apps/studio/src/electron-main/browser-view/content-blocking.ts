@@ -96,34 +96,39 @@ let listsUpdatedAt: null | number = null;
 const pages = new Map<number, { blocked: Set<string>; site: string }>();
 let changeTimer: NodeJS.Timeout | null = null;
 let isExempt: (webContentsId: number) => boolean = () => false;
-/** The guest session, whose pages alone ask the engine for anything. */
-let blockingSession: null | Session = null;
+/** The browser sessions, whose pages alone ask the engine for anything. */
+const blockingSessions = new WeakSet<Session>();
+let isListening = false;
 
 /**
  * Block in `guestSession` from now on, except in the pages `exempt` names by
- * their web contents id. Called once, by the session's setup: the preload is
- * registered on the session and the IPC handlers in the process.
+ * their web contents id. Called once per session, by its setup: the preload
+ * is registered on the session, and the IPC handlers in the process with the
+ * first.
  */
 export function enableContentBlocking(
   guestSession: Session,
   exempt: (webContentsId: number) => boolean,
 ) {
   isExempt = exempt;
-  blockingSession = guestSession;
+  blockingSessions.add(guestSession);
   app.on("web-contents-created", (_event, contents) => {
     if (contents.session === guestSession) {
       followPages(contents);
     }
   });
   loading ??= loadEngine();
-  ipcMain.handle(INJECT_CHANNEL, injectCosmeticFilters);
-  ipcMain.handle(
-    MUTATION_OBSERVER_CHANNEL,
-    (event) =>
-      event.sender.session === blockingSession &&
-      isBlockingIn(event.sender.id) &&
-      engine?.config.enableMutationObserver === true,
-  );
+  if (!isListening) {
+    isListening = true;
+    ipcMain.handle(INJECT_CHANNEL, injectCosmeticFilters);
+    ipcMain.handle(
+      MUTATION_OBSERVER_CHANNEL,
+      (event) =>
+        blockingSessions.has(event.sender.session) &&
+        isBlockingIn(event.sender.id) &&
+        engine?.config.enableMutationObserver === true,
+    );
+  }
   guestSession.registerPreloadScript({
     filePath: createRequire(import.meta.url).resolve(
       "@ghostery/adblocker-electron-preload",
@@ -243,7 +248,7 @@ function injectCosmeticFilters(
   if (
     !engine ||
     typeof url !== "string" ||
-    event.sender.session !== blockingSession ||
+    !blockingSessions.has(event.sender.session) ||
     !isBlockingIn(event.sender.id)
   ) {
     return;
@@ -374,6 +379,14 @@ function followPages(contents: WebContents) {
     pages.delete(id);
     changed();
   });
+}
+
+/**
+ * The site of the page in the contents `webContentsId`, as it last committed
+ * in its main frame; undefined before it has.
+ */
+export function pageSiteOf(webContentsId: number): string | undefined {
+  return pages.get(webContentsId)?.site;
 }
 
 function noteBlocked(webContentsId: number, hostname: string) {

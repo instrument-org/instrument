@@ -174,6 +174,9 @@ function windowAnswer(action: WindowTabAction): undefined | WindowTabAnswerish {
 
 type WindowTabAnswerish = { tabId?: string };
 
+/** The web contents of the window the chat is in, whose renderer mounts its pages. */
+const CHAT_WINDOW = 4242;
+
 /** What each page's guest going tells, by its page's id, so a test's pages go with it. */
 const destroyedListeners = new Map<BrowserTargetId, (() => void)[]>();
 
@@ -223,10 +226,10 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
         ]);
         return () => undefined;
       },
-      createTarget: (targetId: BrowserTargetId) => {
+      createTarget: vi.fn((targetId: BrowserTargetId) => {
         live.add(targetId);
         return Promise.resolve();
-      },
+      }),
       getTargetMeta: (targetId: BrowserTargetId) =>
         live.has(targetId) ? { partitionDir: "/tmp/profile" } : null,
       getTargetAddress: (targetId: BrowserTargetId) =>
@@ -280,6 +283,8 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
     answerTabAsk: ({ action }: { action: WindowTabAction }) =>
       Promise.resolve(windowAnswer(action) ?? { error: "no answer" }),
     captureException: vi.fn(),
+    windowForChat: (chatId: string | undefined) =>
+      chatId === TASK_ID ? CHAT_WINDOW : undefined,
   } as unknown as WorkspaceConfig;
   bridgeConfig.config = config;
   handleTaskCdpClient(
@@ -330,6 +335,7 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
       await flush();
     },
     closedPages,
+    config,
     /** The agent's connection closing, as its daemon exits. */
     disconnects: async () => {
       listeners.close?.(undefined);
@@ -717,6 +723,19 @@ describe("a session's browser", () => {
     expect(tablessPagesOf(TASK_ID)).toEqual([]);
     expect(asked).toEqual([]);
     expect(record.openedTabs).toEqual([]);
+  });
+
+  it("makes a page asked for with no address in the chat's window", async () => {
+    tab();
+    const { command, config } = connect();
+
+    await command("Target.createTarget", { url: "about:blank" });
+
+    expect(config.browser.createTarget).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      { webContentsId: CHAT_WINDOW },
+    );
   });
 
   it("makes a page asked for with no address the chat's, still with no tab, once it goes somewhere", async () => {

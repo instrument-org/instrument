@@ -3,9 +3,12 @@ import { pageRequestAtom } from "@/client/atoms/page-requests";
 import { renderWithProviders } from "@/tests/render";
 import { getDefaultStore } from "jotai";
 import { installWindowStubs } from "@/tests/window-stubs";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { chatListOptions } from "./chat-list-query";
+import { type Chat } from "./chats";
 import { useCommandMenuRows } from "./command-menu";
 
 // Nothing is at any path the menu looks for.
@@ -22,7 +25,8 @@ vi.mock("@/client/hooks/use-developer-mode", async (importOriginal) => ({
   useDeveloperMode: () => true,
 }));
 
-// What a query answers, by its path; every other query stays pending.
+// What a query answers, by its path; every other query stays pending, and
+// one asked with `skipToken` is never read.
 const answers = new Map<string, unknown>();
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
@@ -331,5 +335,78 @@ describe("built-in pages in the command menu", () => {
     expect(getDefaultStore().get(pageRequestAtom)).toEqual({ href });
     expect(openScreen).not.toHaveBeenCalled();
     getDefaultStore().set(pageRequestAtom, null);
+  });
+});
+
+// A private window lists none of the person's chats or history, as an
+// Incognito window shows none; bookmarks and the app's other pages stay.
+describe("the command menu in a private window", () => {
+  const chat: Chat = {
+    archived: false,
+    firstAsk: "",
+    holds: { apps: [], files: [], sites: [] },
+    id: ChatIdSchema.parse("2026-01-05-weather-plans"),
+    lastUserMessageAt: Date.UTC(2026, 0, 5, 9),
+    sessionId: StoreId.newSessionId(),
+    starred: false,
+    status: "idle",
+    title: "Weather plans",
+    titleByApp: true,
+    unread: false,
+    unreadByUser: false,
+    working: false,
+  };
+
+  function renderPrivate(words: string) {
+    Object.defineProperty(window, "api", {
+      configurable: true,
+      value: { ...window.api, isPrivate: true },
+    });
+    answers.set("history.live.recent", [
+      {
+        favicon: undefined,
+        title: "Weather Today",
+        url: "https://today.example.com/",
+      },
+    ]);
+    const { queryClient } = renderWithProviders(<MenuRows words={words} />);
+    act(() => {
+      queryClient.setQueryData(chatListOptions().queryKey, [chat]);
+    });
+  }
+
+  it("lists no chats and no All chats before anything is typed", async () => {
+    renderPrivate("");
+
+    await screen.findByRole("button", { name: "Settings" });
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent))
+      .toMatchInlineSnapshot(`
+        [
+          "New Tab Group",
+          "New Tab",
+          "Settings",
+        ]
+      `);
+  });
+
+  it("finds a bookmark, and no chat or page visited", async () => {
+    renderPrivate("weather");
+
+    await screen.findByRole("button", { name: "Weather Radar" });
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent))
+      .toMatchInlineSnapshot(`
+        [
+          "Top result",
+          "Weather Radar",
+          "Search the web for “weather”",
+        ]
+      `);
+  });
+
+  it("finds no History page by its name", async () => {
+    renderPrivate("history");
+
+    await screen.findByRole("button", { name: "History Settings" });
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
   });
 });

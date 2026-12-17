@@ -8,6 +8,7 @@ import {
   getAppWindow,
   getAppWindows,
   isAppWindow,
+  isPrivateWindow,
   mergeAllWindows,
   openAppScreen,
   openNewAppWindow,
@@ -22,6 +23,7 @@ import {
 } from "electron";
 
 import { SCREENS } from "@/shared/instrument-screens";
+import { type WindowShortcutId } from "@/shared/window-shortcuts";
 import { createAppWindowMenu } from "./app-window";
 import { createOtherWindowMenu } from "./other-window";
 import {
@@ -73,7 +75,8 @@ export function createApplicationMenu(): void {
     }
   });
 
-  // The Dock lists the windows itself; what it adds is one more.
+  // The Dock lists the windows itself; what it adds is one more, of
+  // either kind.
   app.dock?.setMenu(
     Menu.buildFromTemplate([
       {
@@ -81,6 +84,12 @@ export function createApplicationMenu(): void {
           openNewAppWindow();
         },
         label: "New Window",
+      },
+      {
+        click: () => {
+          openNewAppWindow([], { isPrivate: true });
+        },
+        label: "New Private Window",
       },
     ]),
   );
@@ -94,21 +103,35 @@ export function createApplicationMenu(): void {
 }
 
 /**
+ * What a private window offers none of, as an Incognito window shows no
+ * history: History's page and the search over every chat.
+ */
+const NOT_IN_PRIVATE: ReadonlySet<WindowShortcutId | undefined> = new Set([
+  "searchChats",
+  "showActivity",
+]);
+
+/**
  * The app window's menu while it or nothing is focused: with no window
  * focused on macOS, the menu bar still belongs to the app. While setup is up
  * the app behind it is out of reach, so the menu is the minimal one.
  */
 function updateApplicationMenu(): void {
   const focusedWindow = BrowserWindow.getFocusedWindow();
+  // A private window brings nothing back, as an Incognito window has no tab
+  // restore.
+  const isPrivateFocused =
+    focusedWindow !== null && isPrivateWindow(focusedWindow);
   const template: MenuItemConstructorOptions[] = [
     ...((focusedWindow && !isAppWindow(focusedWindow)) || isSetupUp()
       ? createOtherWindowMenu()
       : createAppWindowMenu({
           canMerge: canMergeWindows(),
-          canReopenClosed: canReopenClosedAppWindow(),
+          canReopenClosed: !isPrivateFocused && canReopenClosedAppWindow(),
           // The window in front when none is focused, as one held off
           // screen is: its items show what it would act on.
           isAnswered: (id) =>
+            !(isPrivateFocused && NOT_IN_PRIVATE.has(id)) &&
             isMenuItemAnswered(focusedWindow ?? getAppWindow(), id),
           mergeAll: mergeAllWindows,
           offered: menuActionsOf(focusedWindow ?? getAppWindow()),
@@ -132,7 +155,12 @@ function updateApplicationMenu(): void {
               askWindow(window, { entry, type: "reopenClosed" });
             }
           },
-          openNew: openNewAppWindow,
+          openNew: () => {
+            openNewAppWindow();
+          },
+          openNewPrivate: () => {
+            openNewAppWindow([], { isPrivate: true });
+          },
           openNewWithChat: () => {
             const window = openNewAppWindow();
             if (window) {

@@ -50,6 +50,33 @@ export function newChatName({
 }
 
 /**
+ * Characters of a private chat's random id: 60 bits, since nothing else in
+ * the id tells two private chats apart.
+ */
+const PRIVATE_ID_LENGTH = 12;
+
+/**
+ * A new private chat's id: random characters only, never the day or the
+ * first words, since the id shows up in paths, logs and error reports that
+ * outlive the chat. Its `p-` reads well in a path and means nothing: whether
+ * a chat is private is where its records are (`isPrivateChat`), since a 1.x
+ * task kept its own name as its id.
+ */
+export function newPrivateChatName({
+  isTaken,
+  randomBytes = cryptoRandomBytes,
+}: {
+  isTaken: (candidate: string) => boolean;
+  randomBytes?: (length: number) => Uint8Array;
+}): SubdomainPart {
+  let name: string;
+  do {
+    name = `p-${randomCharacters(randomBytes, PRIVATE_ID_LENGTH)}`;
+  } while (isTaken(name));
+  return SubdomainPartSchema.parse(name);
+}
+
+/**
  * A chat's folder name with no randomness in it: the day it began and a few
  * words of what it is about, and a numeric suffix when the name is taken.
  * For the 1.x migration, which names chats from tasks it finds rather than
@@ -77,13 +104,20 @@ function chatNameBase(date: Date, title: string | undefined): string {
   return `${formatDatePrefix(date)}-${slug}`;
 }
 
-/** 32 divides 256, so masking a byte to five bits picks evenly. */
 function randomSuffix(randomBytes: (length: number) => Uint8Array): string {
-  let suffix = "";
-  for (const byte of randomBytes(SUFFIX_LENGTH)) {
-    suffix += SUFFIX_ALPHABET.charAt(byte & 31);
+  return randomCharacters(randomBytes, SUFFIX_LENGTH);
+}
+
+/** 32 divides 256, so masking a byte to five bits picks evenly. */
+function randomCharacters(
+  randomBytes: (length: number) => Uint8Array,
+  length: number,
+): string {
+  let characters = "";
+  for (const byte of randomBytes(length)) {
+    characters += SUFFIX_ALPHABET.charAt(byte & 31);
   }
-  return suffix;
+  return characters;
 }
 
 function cryptoRandomBytes(length: number): Uint8Array {

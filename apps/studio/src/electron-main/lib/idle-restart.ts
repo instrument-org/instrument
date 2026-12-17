@@ -17,6 +17,7 @@ import {
   relaunchViewOfWindows,
   stepIdleRestart,
 } from "./idle-restart-policy";
+import { hasPrivateSession } from "./private-session";
 import {
   approveQuitQuietly,
   readRunningWork,
@@ -96,7 +97,8 @@ export function startIdleRestart({
     }
     // A page in the app's own browser using the microphone or camera is a
     // call a restart would cut off. Another app's call goes on through it.
-    if (work === "busy" || anyPageCapturing()) {
+    // A private session is lost whole on a restart, its windows included.
+    if (work === "busy" || anyPageCapturing() || hasPrivateSession()) {
       return "busy";
     }
     return work;

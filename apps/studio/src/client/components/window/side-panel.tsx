@@ -3,6 +3,7 @@ import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { targetOfAddress } from "@/client/bookmarks/address";
 import { isLayerUp } from "@/client/lib/keyboard-place";
+import { isPrivateWindow } from "@/client/lib/window-api";
 import {
   bookmarksToOpen,
   hrefOfTarget,
@@ -866,7 +867,9 @@ const PANEL_SCROLL_FOOT = 16;
  * the room left is dealt out a row at a time to Chats, Files, Web and
  * Bookmarks in turn (`dealRows`), so a short window takes evenly from each
  * and none is ever pushed out of sight. A section cut short says on its
- * heading how many it has in all, and the heading opens the whole list.
+ * heading how many it has in all, and the heading opens the whole list. A
+ * private window has no Chats and no files opened lately, as an Incognito
+ * window shows no history.
  */
 function PanelHome({
   group,
@@ -885,14 +888,16 @@ function PanelHome({
   const appsRef = useRef<HTMLDivElement>(null);
   const { height, isResizing } = useLayoutHeight(scrollRef);
   const { height: appsHeight } = useLayoutHeight(appsRef);
-  const chats = useListedChats();
-  const files = useFilesRows();
+  const isPrivate = isPrivateWindow();
+  const listed = useListedChats();
+  const chats = isPrivate ? [] : listed;
+  const files = useFilesRows({ withOpened: !isPrivate });
   const frequent = useFrequentSites();
   const bookmarks = useAtomValue(bookmarksStateAtom);
   const bookmarkRows =
     (barItems(bookmarks).length > 0 ? 1 : 0) +
     rootItems(bookmarks, OTHER_ROOT).length;
-  const sections = 4;
+  const sections = isPrivate ? 3 : 4;
   const room =
     height -
     PANEL_SCROLL_FOOT -
@@ -919,15 +924,17 @@ function PanelHome({
             openScreen={openScreen}
           />
         </div>
-        <ChatsSection
-          chats={chats}
-          group={group}
-          onAll={() => {
-            onAll("chats");
-          }}
-          open={openScreen}
-          shown={1 + chatsMore}
-        />
+        {!isPrivate && (
+          <ChatsSection
+            chats={chats}
+            group={group}
+            onAll={() => {
+              onAll("chats");
+            }}
+            open={openScreen}
+            shown={1 + chatsMore}
+          />
+        )}
         <FilesSection open={openScreen} rows={files.slice(0, filesMore)} />
         <WebSection
           open={open}
@@ -1787,10 +1794,14 @@ type FilesRow =
  * for, which fill the rows the files leave. The folders are where the
  * system keeps them and only those that exist, as Files lists them, and
  * wait for the files, so they don't show and then give way. Only the
- * folders' names are listed, which macOS asks nothing for.
+ * folders' names are listed, which macOS asks nothing for. Without
+ * `withOpened`, the folders alone.
  */
-function useFilesRows(): FilesRow[] {
-  const { files, isPending } = useRecentFiles();
+function useFilesRows({ withOpened }: { withOpened: boolean }): FilesRow[] {
+  const opened = useRecentFiles({ enabled: withOpened });
+  const { files } = opened;
+  // Left unread, the files are never ready, and the folders need not wait.
+  const isPending = withOpened && opened.isPending;
   const computer = useQuery(rpcClient.workspace.computer.places.queryOptions());
   const known = computer.data?.favorites ?? [];
   const folders = isPending

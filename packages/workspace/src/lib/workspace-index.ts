@@ -5,7 +5,7 @@ import superjson from "superjson";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { cacheByChatGeneration } from "./chat-generation";
-import { chatDir } from "./record-folders";
+import { chatDir, isPrivateChat } from "./record-folders";
 import { writingChatRecords } from "./records/chat-records";
 import { parseRecordFileName } from "./records/file-names";
 import { getWorkspaceConfig } from "./workspace-config";
@@ -69,7 +69,8 @@ export function unkept<Value>(value: Value): Derived<Value> {
  * since a read then answers from those writes.
  *
  * The index only ever speeds a read up: a row it cannot read or write is
- * derived as though it were absent.
+ * derived as though it were absent. A private chat's values are kept in
+ * memory alone, since nothing of it may outlive the private session.
  */
 export function indexedByRecords<Value>(table: IndexTable) {
   const memory = cacheByChatGeneration<Derived<Value>>(
@@ -82,6 +83,9 @@ export function indexedByRecords<Value>(table: IndexTable) {
       compute: () => Promise<Derived<Value>>,
     ) =>
     async (): Promise<Derived<Value>> => {
+      if (isPrivateChat(chatId)) {
+        return compute();
+      }
       const before = await stampOf(chatId);
       if (before === WRITING) {
         return compute();

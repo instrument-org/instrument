@@ -5,6 +5,7 @@ import {
   recordAction,
 } from "@instrument-org/workspace/electron";
 import { RECORD_ACTION_CHANNEL, WINDOW_ACTION_KINDS } from "@/shared/actions";
+import { isPrivateContents } from "@/electron-main/windows/app-window-ids";
 import { ipcMain } from "electron";
 
 import { writeDevLogEntry } from "./dev-file-logger";
@@ -86,13 +87,14 @@ export function windowActionOf(payload: unknown): ActionInput | undefined {
  * Records what the app window's own page reports over
  * `RECORD_ACTION_CHANNEL`. A page in the in-app browser, or a frame inside
  * the window's page, is never the app speaking for the person, so only the
- * window's main frame is heard.
+ * window's main frame is heard, and a private window's never is.
  */
 export function serveWindowActions() {
   ipcMain.on(RECORD_ACTION_CHANNEL, (event, payload: unknown) => {
     if (
       event.sender.getType() !== "window" ||
-      event.senderFrame !== event.sender.mainFrame
+      event.senderFrame !== event.sender.mainFrame ||
+      isPrivateContents(event.sender.id)
     ) {
       return;
     }

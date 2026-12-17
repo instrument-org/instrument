@@ -1,6 +1,8 @@
 import { getSiteZoomsStore } from "@/electron-main/stores/workspace/site-zooms";
 import { type WebContents } from "electron";
 
+import { isPrivateContents } from "./private-browsing";
+
 /** Two zoom factors this close are the same zoom. */
 const SAME_ZOOM = 0.001;
 
@@ -64,7 +66,7 @@ export function rememberSiteZoom(url: string, factor: number): void {
 
 /**
  * Zooms a page for the person, which zooms every page on its site and is
- * remembered for the site. A page an agent's side zoomed on its own
+ * remembered for the site, outside a private window. A page an agent's side zoomed on its own
  * (`isolated`) rejoins its site first. A page that zooms itself (`manual`:
  * Chromium's PDF viewer, which scales the document to its own fit) is told
  * the zoom and keeps it to itself, as Chrome keeps a PDF's zoom out of its
@@ -76,7 +78,9 @@ export function zoomPageForPerson(page: WebContents, factor: number): void {
     page.setZoomMode("default");
   }
   page.setZoomFactor(factor);
-  if (mode === "default" || mode === "isolated") {
+  // A private window's page zooms its site for the private session alone,
+  // as Chromium keeps a session in memory's zoom.
+  if ((mode === "default" || mode === "isolated") && !isPrivateContents(page)) {
     rememberSiteZoom(page.getURL(), factor);
   }
 }

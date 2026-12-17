@@ -65,6 +65,11 @@ const StoredSchema = z.object({
 
 export interface Deps {
   dir: string;
+  /**
+   * Reads the copies on disk and writes none: an icon a private window asks
+   * for, which leaves no host it visited behind.
+   */
+  readOnly?: boolean;
   fetch: (url: string, init: RequestInit) => Promise<Response>;
   now: () => number;
   /** The addresses a host name stands for. */
@@ -348,7 +353,9 @@ async function fetchServed(
     const ttl = ttlOf(response);
     if (isNone) {
       await response.body?.cancel();
-      await writeStored(host, slot, { at: deps.now(), ttl }, deps.dir);
+      if (deps.readOnly !== true) {
+        await writeStored(host, slot, { at: deps.now(), ttl }, deps.dir);
+      }
       return "none";
     }
     const icon = await iconOf(response);
@@ -501,6 +508,9 @@ async function keep(
   ttl: number,
   deps: Deps,
 ) {
+  if (deps.readOnly === true) {
+    return;
+  }
   await fs.mkdir(deps.dir, { recursive: true });
   await writeWhole(bytesPath(host, slot, deps.dir), bytes);
   await writeStored(host, slot, { at: deps.now(), ttl, type }, deps.dir);

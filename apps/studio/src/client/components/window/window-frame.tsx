@@ -8,6 +8,7 @@ import { TOOLBAR_HEIGHT, windowCardTop } from "@/shared/constants";
 import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
 
 import { cn, isMacOS } from "@/client/lib/utils";
+import { isPrivateWindow } from "@/client/lib/window-api";
 import { ChatsDownloadingToast } from "./chats-downloading-toast";
 import { FeedbackBar } from "./feedback-bar";
 import { LinkSurface } from "./link-surface";
@@ -84,7 +85,11 @@ export function WindowFrame({
       {/* Marked once the window is up, which is when it has its bar: the
         packaged-app smoke test waits for this rather than a loading frame. */}
       <div
-        className="relative flex h-full flex-col bg-ground"
+        className={cn(
+          "relative flex h-full flex-col bg-ground",
+          // A private window stands on a ground of its own, around every card.
+          isPrivateWindow() && "[--ground:var(--private-ground)]",
+        )}
         data-testid={bar || !hasBar ? "app-page" : undefined}
         inert={isSetupUp}
         ref={(frame) => {

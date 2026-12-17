@@ -40,6 +40,7 @@ import {
 } from "@/client/drafts/store";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
 import { omit } from "radashi";
+import { isPrivateWindow } from "@/client/lib/window-api";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import {
   locateTypedPath,
@@ -1221,9 +1222,13 @@ function NewChatHead({
   );
 }
 
-/** The Instrument mark over a line, as a new chat in 1.0 opened under them; the mark draws itself in outline under the pointer. */
+/**
+ * The Instrument mark over a line, as a new chat in 1.0 opened under them;
+ * the mark draws itself in outline under the pointer. A private window
+ * says under them how long what is done in it lasts.
+ */
 function NewChatIntro() {
-  return (
+  const head = (
     <NewChatHead
       heading={<span className="text-foreground">How can I help?</span>}
       mark={
@@ -1232,6 +1237,18 @@ function NewChatIntro() {
         </div>
       }
     />
+  );
+  if (!isPrivateWindow()) {
+    return head;
+  }
+  return (
+    <div className="flex flex-col items-center gap-y-4">
+      {head}
+      <p className="text-center text-sm text-muted-foreground">
+        Chats and site data in private windows are deleted when the last private
+        window closes.
+      </p>
+    </div>
   );
 }
 

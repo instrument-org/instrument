@@ -1,3 +1,4 @@
+import { isPrivateWindow } from "@/client/lib/window-api";
 import { visitIdOf } from "./tab-history";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import {
@@ -222,6 +223,11 @@ export function useSidePanel(group: string | undefined) {
     }
   };
   const openChats = ({ focus = false, place, search }: ChatsAsk) => {
+    // A private window lists no chats, as an Incognito window shows no
+    // history: every way to the chat list ends here.
+    if (isPrivateWindow()) {
+      return;
+    }
     setView("chats");
     setChatFilters({
       ...NO_FILTERS,
@@ -256,7 +262,7 @@ export function useSidePanel(group: string | undefined) {
         windowTabs.setGroupOwn(group, { sidePanel: true });
       }
     },
-    /** Opens the panel on the group's chats, every chat or the ones `ask` narrows to. */
+    /** Opens the panel on the group's chats, every chat or the ones `ask` narrows to; nothing in a private window. */
     openChats,
     /**
      * Shows every chat in the group's panel, or puts the panel away when it

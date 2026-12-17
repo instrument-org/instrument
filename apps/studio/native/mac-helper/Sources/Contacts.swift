@@ -197,8 +197,12 @@ func addContactAnswer() -> [String: Any] {
     fail("add-contact needs a name or an organization.")
   }
   let request = CNSaveRequest()
-  request.add(contact, toContainerWithIdentifier: nil)
-  execute(request, "add the contact")
+  let account = contactStore.defaultContainerIdentifier()
+  request.add(contact, toContainerWithIdentifier: account)
+  let accountName =
+    accountMatching(CNContainer.predicateForContainers(withIdentifiers: [account]))?.name
+    ?? "the default account"
+  execute(request, "add the contact to \(accountName), the default account in Contacts")
   return contactAnswer(contactWithId(contact.identifier))
 }
 

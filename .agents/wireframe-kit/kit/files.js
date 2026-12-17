@@ -298,7 +298,8 @@ const sideTop = ({ tabs, active, toggle, end }) => {
 
 /**
  * Files as a side of a tab group, inside its card, `w` px wide (680, Files alone beside
- * the side panel in a 1280px window): the toolbar row on `crumbs` (the folder last) with
+ * the side panel in a 1280px window): the toolbar row on `crumbs` (from the place, the
+ * Instrument folder by default, to the folder last) with
  * Files' controls at its end and a rule under it, then the places (`places` false hides
  * them, as ⋯'s Hide Sidebar does; a side under 576px keeps them put away,
  * use-places-sidebar.ts) beside the folder in `view` (columns | table | list |
@@ -313,7 +314,7 @@ const sideTop = ({ tabs, active, toggle, end }) => {
  * (thisMacView for This Mac), `foot` the status bar.
  */
 const filesSide = ({
-  crumbs = ["mac-user", "Instrument"],
+  crumbs = ["Instrument"],
   rows = FOLDER_ROWS,
   view = "table",
   pick = -1,
@@ -483,7 +484,7 @@ const imageZoomMenu = ({ fit = true, left = 816, top = 520 } = {}) =>
 const fileSide = ({ file = "board", crumbs, body, tabs, active = 0, toggle = false, end = "panel", chat = true, field = {}, row = {} } = {}) => {
   const t = { file, title: FILES[file].title };
   const top = sideTop({ tabs: tabs ?? [t], active, toggle, end });
-  const path = crumbs ?? ["mac-user", "Instrument", FILES[file].title];
+  const path = crumbs ?? ["Instrument", FILES[file].title];
   return `
   <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
     ${top.strip}

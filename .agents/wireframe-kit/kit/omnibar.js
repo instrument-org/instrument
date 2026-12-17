@@ -86,7 +86,7 @@ const placeWords = (t, { chip, crumbs, fold = 0, inFiles = true, star = false, m
     `<span ${at === undefined ? "" : `data-part="${at}"`} class="flex min-w-0 items-center gap-1.5 px-1 ${w.length > 7 && !w.startsWith("<") ? (last ? "min-w-14 [flex-shrink:0.001]" : "min-w-14 shrink") : "shrink-0"} ${last ? "font-medium text-foreground" : "text-muted-foreground"}">${mark}<span class="flex min-w-0">${name(w)}</span></span>`;
   const path = crumbs ?? (t?.file ? ["Instrument", FILES[t.file].title] : [t?.folder ?? "Instrument"]);
   const names = chip ? [] : path;
-  const shown = fold >= names.length - 1 ? ["···", ...names.slice(-1)] : fold > 0 ? [names[0], "···", ...names.slice(fold + 1)] : names;
+  const shown = fold > 0 && fold >= names.length - 1 ? ["···", ...names.slice(-1)] : fold > 0 ? [names[0], "···", ...names.slice(fold + 1)] : names;
   const dots = `<span data-dots style="display:none" class="shrink-0 px-1 text-muted-foreground">···</span>`;
   const words = chip
     ? [`<span class="flex shrink-0 items-center gap-1.5 px-1 ${crumbs?.length ? "text-muted-foreground" : "font-medium text-foreground"}">${chip}</span>`, ...(crumbs ?? []).map((c, i) => word(c, i === crumbs.length - 1))].join(sep(-1))

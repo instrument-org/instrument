@@ -67,15 +67,62 @@ on accountNamed(theName)
 	error number 9001
 end accountNamed
 
-on mailboxNamed(theAccount, theName)
+-- A mailbox's path in its account, as Clients/Acme, from the mailboxes
+-- that hold it.
+on mailboxPath(theBox)
 	tell application id "com.apple.mail"
-		set theNames to name of every mailbox of theAccount
-		repeat with i from 1 to count of theNames
-			if item i of theNames is theName then return mailbox i of theAccount
+		set thePath to name of theBox
+		set theChild to theBox
+		repeat 20 times
+			try
+				set theParent to container of theChild
+				if class of theParent is not mailbox then exit repeat
+				set parentName to name of theParent
+			on error
+				exit repeat
+			end try
+			if thePath does not start with (parentName & "/") then set thePath to parentName & "/" & thePath
+			set theChild to theParent
 		end repeat
 	end tell
+	return thePath
+end mailboxPath
+
+-- A mailbox by its path, or by its own name where only one has it; a name
+-- several share is refused with their paths.
+on mailboxNamed(theAccount, theName)
+	tell application id "com.apple.mail" to set theBoxes to every mailbox of theAccount
+	set sameName to {}
+	set samePaths to {}
+	repeat with i from 1 to count of theBoxes
+		set theBox to item i of theBoxes
+		set thePath to my mailboxPath(theBox)
+		if thePath is theName then return theBox
+		tell application id "com.apple.mail" to set leafName to name of theBox
+		if leafName is theName then
+			set end of sameName to theBox
+			set end of samePaths to thePath
+		end if
+	end repeat
+	if (count of sameName) is 1 then return item 1 of sameName
+	if (count of sameName) > 1 then error (my joined(samePaths, US)) number 9007
 	error number 9002
 end mailboxNamed
+
+-- The account's own inbox, which Mail names in the person's language: the
+-- one under Mail's inbox that is the account's, or else IMAP's INBOX.
+on inboxOf(theAccount)
+	tell application id "com.apple.mail"
+		set accountId to id of theAccount
+		try
+			set theBoxes to every mailbox of inbox
+			repeat with i from 1 to count of theBoxes
+				if id of (account of (item i of theBoxes)) is accountId then return item i of theBoxes
+			end repeat
+		end try
+	end tell
+	return my mailboxNamed(theAccount, "INBOX")
+end inboxOf
 
 on searchedBoxes(accountName, boxName)
 	tell application id "com.apple.mail"
@@ -117,7 +164,7 @@ on messageLine(theMessage)
 		on error
 			set accountName to ""
 		end try
-		return ((id of theMessage) as text) & US & accountName & US & my str(name of theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text) & US & my str(message id of theMessage)
+		return ((id of theMessage) as text) & US & accountName & US & my mailboxPath(theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text) & US & my str(message id of theMessage)
 	end tell
 end messageLine
 
@@ -243,7 +290,7 @@ on run argv
 		if boxName is not "" then
 			set theBox to my mailboxNamed(my accountNamed(accountName), boxName)
 		else if accountName is not "" then
-			set theBox to my mailboxNamed(my accountNamed(accountName), "INBOX")
+			set theBox to my inboxOf(my accountNamed(accountName))
 		else
 			set theBox to inbox
 		end if
@@ -277,10 +324,10 @@ on run argv
 		repeat with i from 1 to count of theAccounts
 			set theAccount to item i of theAccounts
 			set theName to name of theAccount
-			set theNames to name of every mailbox of theAccount
+			set theBoxes to every mailbox of theAccount
 			set theCounts to unread count of every mailbox of theAccount
-			repeat with k from 1 to count of theNames
-				set end of out to theName & US & (item k of theNames) & US & ((item k of theCounts) as text)
+			repeat with k from 1 to count of theBoxes
+				set end of out to theName & US & my mailboxPath(item k of theBoxes) & US & ((item k of theCounts) as text)
 			end repeat
 		end repeat
 	end tell
@@ -303,11 +350,12 @@ on run argv
 		set theAccount to account of mailbox of theMessage
 		try
 			set theBox to my mailboxNamed(theAccount, item 5 of argv)
-		on error number 9002
-			error number 9005
+		on error errorText number errorNumber
+			if errorNumber is 9002 then error number 9005
+			error errorText number errorNumber
 		end try
 		move theMessage to theBox
-		return (name of theAccount) & US & (name of theBox)
+		return (name of theAccount) & US & my mailboxPath(theBox)
 	end tell
 end run
 `,

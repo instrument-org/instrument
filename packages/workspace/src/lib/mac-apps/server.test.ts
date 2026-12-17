@@ -1026,6 +1026,25 @@ describe("the scripted apps' values", () => {
     expect(JSON.stringify(result.content)).toContain(words);
   });
 
+  it("names each mailbox a shared name could mean", async () => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr: `execution error: Clients/Acme${US}Archive/Acme (9007)`,
+      stdout: "",
+    });
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { account: "Work", mailbox: "Acme" },
+      name: "list_messages",
+    });
+    expect(result.content).toEqual([
+      {
+        text: "more than one mailbox has that name: Clients/Acme, Archive/Acme. Pass the one you mean by its path.",
+        type: "text",
+      },
+    ]);
+  });
+
   it("says why Notes won't add to a note with a list", async () => {
     const { backend } = recording({
       exitCode: 1,

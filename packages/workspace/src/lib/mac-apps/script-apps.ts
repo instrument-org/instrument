@@ -144,10 +144,14 @@ function mailPlaceErrors({
 }: {
   account: string;
   mailbox: string;
-}): Record<number, string> {
+}): Record<number, string | ((said: string) => string)> {
   return {
     9001: `Mail has no account named "${account}". list_accounts lists them.`,
-    9002: `"${account}" has no mailbox named "${mailbox || "INBOX"}". list_mailboxes with that account lists them.`,
+    9002: mailbox
+      ? `"${account}" has no mailbox named "${mailbox}". list_mailboxes with that account lists them.`
+      : `Mail can't find "${account}"'s inbox. list_mailboxes with that account lists its mailboxes; pass the inbox as mailbox.`,
+    9007: (said) =>
+      `more than one mailbox has that name: ${said.split("\u001f").join(", ")}. Pass the one you mean by its path.`,
   };
 }
 

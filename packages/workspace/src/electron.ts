@@ -229,6 +229,7 @@ export { appBundleId } from "./lib/permissions/apps";
 export {
   allowThroughProtection,
   confirmedBlock,
+  isOurProgram,
 } from "./lib/permissions/windows-protection";
 export { settleWorkspaceDb } from "./lib/settle-workspace-db";
 export {

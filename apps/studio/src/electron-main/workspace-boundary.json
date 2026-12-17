@@ -269,6 +269,7 @@
       "browser-view/extension-open-tabs.ts",
       "browser-view/page-dialogs.ts"
     ],
+    "isOurProgram": ["rpc/routes/files.ts"],
     "isPendingAppUpdate": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "killAllBackgroundProcesses": ["lib/create-workspace-actor.ts"],
     "lastBrowserAgentActivity": [

@@ -1,17 +1,11 @@
 import { APP_NAME } from "@instrument-org/shared";
-import { app, BrowserWindow, dialog } from "electron";
+import { app, dialog } from "electron";
 
 import { captureServerException } from "./capture-server-exception";
 import { describeError } from "./describe-error";
-import { diagnosticsDirOf } from "./diagnostics-dir";
-import {
-  isRunning,
-  launchesToReport,
-  readPastLaunches,
-  reasonAfterFailing,
-  STARTUP_NOTES,
-} from "./startup-history";
-import { noteStage, noteStartupLine, pastLaunches } from "./startup-stages";
+import { startAgainOnceExited } from "./start-again";
+import { nextLaunchOpensRecovery, STARTUP_NOTES } from "./startup-history";
+import { noteStartupLine, pastLaunches } from "./startup-stages";
 
 /**
  * A boot that cannot finish must end the process, visibly. The bootstrap
@@ -19,9 +13,12 @@ import { noteStage, noteStartupLine, pastLaunches } from "./startup-stages";
  * by the crash diagnostics' unhandledRejection handler and the app keeps
  * running with no window -- unreachable outside macOS, and holding the
  * single-instance lock so every relaunch is a no-op. So record the failure
- * and show the recovery window over it, whose every way out ends the process.
- * When that can't open, an error box says what failed and the app exits:
- * `showErrorBox` blocks until dismissed, so the person has seen it by then.
+ * and start again as the recovery window, which reads it from the startup
+ * log. Where that can't be, an error box says what failed: `showErrorBox`
+ * blocks until dismissed, so the person has seen it when the app exits.
+ *
+ * The exit code is the one that keeps an update already downloaded from
+ * being installed on the way out, under the launch that follows.
  */
 export function handleBootFailure(error: unknown): void {
   const { message } = describeError(error);
@@ -37,39 +34,25 @@ export function handleBootFailure(error: unknown): void {
   try {
     captureServerException(error);
   } catch {
-    // What keeps its record may be what failed; the window still opens.
+    // What keeps its record may be what failed.
   }
-
-  void showRecoveryWindow().catch((windowError: unknown) => {
-    console.error("The recovery window didn't open", windowError);
+  if (!startAgainAsRecovery()) {
     dialog.showErrorBox(`${APP_NAME} could not start`, detail);
-    app.exit(1);
-  });
+  }
+  app.exit(1);
 }
 
-async function showRecoveryWindow() {
-  const { context, launches } = pastLaunches(app);
-  const reason = reasonAfterFailing(launches, context);
-  // This launch is the newest of the ones that failed.
-  const failed = launchesToReport(readPastLaunches(diagnosticsDirOf(app)), {
-    ...context,
-    isAlive: (pid) => pid !== process.pid && isRunning(pid),
-    launchId: undefined,
-  });
-  noteStage("open-recovery-window");
-  await app.whenReady();
-  const unfinished = BrowserWindow.getAllWindows();
-  const { openRecoveryWindow } = await import("../windows/recovery-window");
-  const { comeForward } = await openRecoveryWindow({
-    launches: failed,
-    reason,
-  });
-  // The app's own first window may be up with nothing behind it.
-  for (const window of unfinished) {
-    if (!window.isDestroyed()) {
-      window.hide();
+/** Answers whether the launch after this one is on its way to open the recovery window. */
+function startAgainAsRecovery(): boolean {
+  try {
+    const { context, launches } = pastLaunches(app);
+    // A development run can't start itself again.
+    if (!app.isPackaged || !nextLaunchOpensRecovery(launches, context)) {
+      return false;
     }
+    startAgainOnceExited();
+    return true;
+  } catch {
+    return false;
   }
-  app.on("activate", comeForward);
-  app.on("second-instance", comeForward);
 }

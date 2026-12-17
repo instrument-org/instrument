@@ -12,7 +12,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { type AppUpdaterHandle } from "../lib/create-app-updater";
-import { startAgainWithShell } from "../lib/restart-shell";
+import { startAgainOnceExited } from "../lib/start-again";
 import { type PastLaunch, type RecoveryReason } from "../lib/startup-history";
 import {
   isEmailOrNothing,
@@ -21,6 +21,7 @@ import {
   startupLogText,
 } from "../lib/startup-log-report";
 import { type AppUpdaterStatus } from "../lib/update-status";
+import { CAPTION_HEIGHT } from "../../shared/constants";
 import { keepsOffScreen, putOnScreen } from "./on-screen";
 import {
   contentsOf,
@@ -38,13 +39,12 @@ import {
  * presses Check for updates, since anything the app loads may be what keeps
  * it from opening.
  *
- * It runs in a process of its own (`start-recovery.ts`) or over a launch that
- * has just failed (`handle-boot-failure.ts`). Closing it quits.
+ * It runs in a process of its own (`start-recovery.ts`). Closing it quits.
  */
 
 const WIDTH = 500;
-/** The Mac's title bar, where its buttons are drawn over the page. */
-const MAC_TITLE_BAR_HEIGHT = 36;
+/** The room over the page for the window's own buttons, which the system draws there. */
+const TITLE_BAR_HEIGHT = process.platform === "darwin" ? 36 : CAPTION_HEIGHT;
 
 /** The exit code `scripts/dev-supervisor.ts` starts a development run again on. */
 const DEV_RELAUNCH_EXIT_CODE = 75;
@@ -54,7 +54,7 @@ const LINES = {
     "It stopped again while starting. Downloading a fresh copy may help.",
   "stopped-once": "It stopped while starting. Update it or try again.",
   "stopped-twice": "It stopped twice while starting. Update it or try again.",
-} satisfies Record<RecoveryReason | "stopped-once", string>;
+} satisfies Record<RecoveryReason, string>;
 
 const DOWNLOAD = { action: "download", label: `Download ${APP_NAME}` } as const;
 const TRY_AGAIN = { action: "try-again", label: "Try again" } as const;
@@ -86,8 +86,8 @@ export async function openRecoveryWindow({
   handedOver?: () => readonly string[];
   /** The launches that failed, whose steps are the log. */
   launches: readonly PastLaunch[];
-  reason: RecoveryReason | "stopped-once";
-}): Promise<{ comeForward: () => void }> {
+  reason: RecoveryReason;
+}): Promise<{ close: () => void; comeForward: () => void }> {
   const log = startupLogText(launches);
   const icon = await readIcon();
   const isMac = process.platform === "darwin";
@@ -102,15 +102,29 @@ export async function openRecoveryWindow({
       ]),
     );
   }
+  const isDark = nativeTheme.shouldUseDarkColors;
   const window = new BrowserWindow({
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#1c1917" : "#fafaf9",
+    // As the app's windows are made (`app-window-options.ts`), which can't be
+    // asked here since they read the workspace's settings.
+    accentColor: false,
+    backgroundColor: isDark ? "#1c1917" : "#fafaf9",
+    frame: isMac,
     fullscreenable: false,
     height: 300,
     maximizable: false,
     resizable: false,
     show: false,
     title: APP_NAME,
-    titleBarStyle: isMac ? "hiddenInset" : "default",
+    titleBarStyle: isMac ? "hiddenInset" : "hidden",
+    ...(isMac
+      ? {}
+      : {
+          titleBarOverlay: {
+            color: "#00000000",
+            height: TITLE_BAR_HEIGHT,
+            symbolColor: isDark ? "#d6d3d1" : "#44403c",
+          },
+        }),
     useContentSize: true,
     webPreferences: {
       partition: RECOVERY_PARTITION,
@@ -319,6 +333,14 @@ export async function openRecoveryWindow({
     return isLeaving;
   };
 
+  /** Leaves an update already downloaded for a later quit to install. */
+  const keepUpdateForLater = async () => {
+    if (updater) {
+      const { deferInstallOnQuit } = await import("../lib/update");
+      deferInstallOnQuit();
+    }
+  };
+
   const tryAgain = async () => {
     // A quit hands a staged update to its installer, which would replace the
     // app while it opens again beside it, so it is installed on the way, as
@@ -336,14 +358,9 @@ export async function openRecoveryWindow({
       return;
     }
     if (process.platform === "linux") {
-      if (updater) {
-        const { deferInstallOnQuit } = await import("../lib/update");
-        deferInstallOnQuit();
-      }
-      startAgainWithShell(handedOver());
-    } else {
-      app.relaunch({ args: [...process.argv.slice(1), ...handedOver()] });
+      await keepUpdateForLater();
     }
+    startAgainOnceExited(handedOver());
     isLeaving = true;
     app.exit(0);
   };
@@ -466,7 +483,7 @@ export async function openRecoveryWindow({
 
   try {
     await window.loadURL(
-      `data:text/html;charset=utf-8,${encodeURIComponent(page(startView(), { icon, titleBarHeight: isMac ? MAC_TITLE_BAR_HEIGHT : 0 }))}`,
+      `data:text/html;charset=utf-8,${encodeURIComponent(page(startView(), { icon, titleBarHeight: TITLE_BAR_HEIGHT }))}`,
     );
     fit(await window.webContents.executeJavaScript(HEIGHT));
   } catch (error) {
@@ -478,6 +495,14 @@ export async function openRecoveryWindow({
   window.center();
   putOnScreen(window);
   return {
+    close: () => {
+      if (!isLeaving) {
+        isLeaving = true;
+        void keepUpdateForLater().finally(() => {
+          app.exit(0);
+        });
+      }
+    },
     comeForward: () => {
       if (!window.isDestroyed() && !keepsOffScreen()) {
         window.show();

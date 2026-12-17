@@ -99,6 +99,25 @@ it("puts the app's folder back when it can't start, for the launch to go on", ()
   expect(paths).toMatchObject({ sessionData: userData, userData });
 });
 
+it("closes the window once the app has opened beside it", async () => {
+  vi.useFakeTimers();
+  try {
+    const close = vi.fn();
+    openRecoveryWindow.mockResolvedValue({ close, comeForward: vi.fn() });
+
+    startRecovery(OPTIONS);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(close).not.toHaveBeenCalled();
+
+    const at = new Date(Date.now() + 1000).toISOString();
+    log.push(`${at} 2@${at} +1ms started`);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(close).toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("leaves a window already up to come forward", () => {
   app.requestSingleInstanceLock.mockReturnValue(false);
   const other = `2@${new Date().toISOString()}`;

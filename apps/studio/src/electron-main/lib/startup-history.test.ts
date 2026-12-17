@@ -4,11 +4,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  hasOpenedSince,
   launchesToReport,
   neverOpened,
+  nextLaunchOpensRecovery,
   parseLaunches,
   readPastLaunches,
-  reasonAfterFailing,
   recoveryReason,
   stageOf,
   unreportedFailure,
@@ -45,12 +46,19 @@ const recoveryClosed = () =>
 /** One force-quit while it asked the person something. */
 const leftAtQuestion = () =>
   launch(["stage wait-for-ready", "waiting for an answer"]);
-/** A launch that threw and showed the window over its own failure. */
-const failedWithWindow = () =>
+const threw = (options?: Parameters<typeof launch>[1]) =>
+  launch(
+    ["stage load-rest-of-main", "failed: no database", "exited with code 1"],
+    options,
+  );
+/** One whose recovery window couldn't start, so it went on as the app and threw. */
+const threwInPlaceOfWindow = () =>
+  launch(["stage open-recovery-window", "failed: no database"]);
+/** A recovery window that couldn't come up, which starts the app again. */
+const windowFailed = () =>
   launch([
-    "stage load-rest-of-main",
-    "failed: no database",
     "stage open-recovery-window",
+    "recovery window didn't open: no renderer",
     "exited with code 0",
   ]);
 
@@ -83,15 +91,22 @@ describe("recoveryReason", () => {
       [died(), died(), recoveryClosed(), died()],
       "stopped-again",
     ],
+    ["one that threw", [opened(), threw()], "stopped-once"],
     [
-      "a launch that showed the window over its own failure",
-      [died(), failedWithWindow()],
-      undefined,
+      "one that threw and is still on its way out",
+      [opened(), threw({ pid: ALIVE })],
+      "stopped-once",
+    ],
+    ["one that threw after another died", [died(), threw()], "stopped-twice"],
+    [
+      "one that threw after the window",
+      [threw(), recoveryClosed(), threw()],
+      "stopped-again",
     ],
     [
-      "one that threw with no window to show",
-      [died(), launch(["failed: no database", "exited with code 0"])],
-      "stopped-twice",
+      "one that threw where the window couldn't start",
+      [threw(), threwInPlaceOfWindow()],
+      undefined,
     ],
     [
       "one that ended in an error of its own",
@@ -168,16 +183,51 @@ describe("recoveryReason", () => {
   });
 });
 
+describe("nextLaunchOpensRecovery", () => {
+  /** Asked by the last of these launches, which has just thrown. */
+  const asks = (launches: string[]) => {
+    const all = read(launches);
+    return nextLaunchOpensRecovery(all, {
+      ...CONTEXT,
+      launchId: all.at(-1)?.id,
+    });
+  };
+
+  it.each([
+    ["the first to throw", [opened(), threw()]],
+    ["one after another died", [died(), threw()]],
+    ["one after the window was closed", [threw(), recoveryClosed(), threw()]],
+  ])("starts again for the window after %s", (_case, launches) => {
+    expect(asks(launches)).toBe(true);
+    expect(decide(launches)).toBeDefined();
+  });
+
+  it.each([
+    ["the launch before it threw too", [threw(), threw()]],
+    [
+      "the window before it couldn't come up",
+      [threw(), windowFailed(), threw()],
+    ],
+    ["it was to be the window itself", [died(), threwInPlaceOfWindow()]],
+    ["its failure isn't in the log", [opened(), died()]],
+  ])("never starts again when %s", (_case, launches) => {
+    expect(asks(launches)).toBe(false);
+  });
+
+  it("never starts again when the log doesn't have this launch", () => {
+    expect(nextLaunchOpensRecovery(read([threw()]), CONTEXT)).toBe(false);
+  });
+});
+
 it.each([
-  [[opened()], "stopped-once"],
-  [[opened(), died()], "stopped-twice"],
-  [[opened(), failedWithWindow()], "stopped-again"],
-])(
-  "says over a launch that fails itself what came before it",
-  (before, reason) => {
-    expect(reasonAfterFailing(read(before), CONTEXT)).toBe(reason);
-  },
-);
+  ["an app that opened after it", "2026-12-16T09:20:00.000Z", true],
+  ["one that opened before it", "2026-12-16T09:10:00.000Z", false],
+])("tells the window of %s, whatever its version", (_case, at, isOpen) => {
+  const other = launch(["started"], { at, version: "3.3.0" });
+  expect(hasOpenedSince(read([other]), "7@2026-12-16T09:14:00.000Z")).toBe(
+    isOpen,
+  );
+});
 
 it("offers the launch before this one, unless the window already did", () => {
   const launches = read([opened(), died()]);
@@ -194,7 +244,7 @@ it("tells a process that never opened the app from one that did", () => {
 });
 
 it("reports the last two launches that failed, oldest first, and never the window's own", () => {
-  const launches = read([died(), died(), recoveryClosed(), failedWithWindow()]);
+  const launches = read([died(), died(), recoveryClosed(), threw()]);
   const reported = launchesToReport(launches, CONTEXT);
   expect(reported).toEqual([launches[1], launches[3]]);
   expect(reported.map(stageOf)).toEqual([
@@ -219,9 +269,6 @@ describe("readPastLaunches", () => {
     );
     fs.writeFileSync(path.join(dir, "startup-stages.log"), `${died()}\n`);
 
-    expect(reasonAfterFailing(readPastLaunches(dir), CONTEXT)).toBe(
-      "stopped-twice",
-    );
     expect(readPastLaunches(dir)).toHaveLength(3);
   });
 

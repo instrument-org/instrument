@@ -8,8 +8,9 @@ import path from "node:path";
 
 import { MACHINE_PREFERENCES_NAME } from "../stores/machine/names";
 import { filesInArgv } from "./files-in-argv";
-import { startAgainWithShell } from "./restart-shell";
+import { startAgainOnceExited } from "./start-again";
 import {
+  hasOpenedSince,
   isRecoveryElsewhere,
   launchesToReport,
   type LaunchContext,
@@ -21,6 +22,9 @@ import { noteStage, noteStartupLine, pastLaunches } from "./startup-stages";
 
 /** How long the window may take to come up before the app is tried in its place. */
 const OPEN_TIMEOUT_MS = 15_000;
+
+/** How often the window looks for the app having opened beside it. */
+const OPENED_CHECK_MS = 1000;
 
 /**
  * Makes this launch the recovery window's, before Electron is ready. The
@@ -85,7 +89,7 @@ export function startRecovery({
 
   // What the app was asked to open meanwhile, for Try again to open.
   let handedOver: string[] = [];
-  let window: { comeForward: () => void } | undefined;
+  let window: { close: () => void; comeForward: () => void } | undefined;
   const comeForward = () => {
     window?.comeForward();
   };
@@ -119,13 +123,9 @@ export function startRecovery({
     }
     isOpeningTheApp = true;
     noteStartupLine(
-      `recovery window didn't open: ${why instanceof Error ? why.message : String(why)}`,
+      `${STARTUP_NOTES.recoveryFailed}${why instanceof Error ? why.message : String(why)}`,
     );
-    if (process.platform === "linux") {
-      startAgainWithShell();
-    } else {
-      app.relaunch();
-    }
+    startAgainOnceExited();
     app.exit(0);
   };
   const timeout = setTimeout(() => {
@@ -141,11 +141,25 @@ export function startRecovery({
         reason,
       });
       clearTimeout(timeout);
+      closeOnceTheAppOpens(window);
     })
     .catch((error: unknown) => {
       clearTimeout(timeout);
       openTheApp(error);
     });
+}
+
+/**
+ * Closes the window once the app has opened, as another version does beside
+ * it: a launch of this one comes forward here instead.
+ */
+function closeOnceTheAppOpens(window: { close: () => void }) {
+  setInterval(() => {
+    const { context, launches } = pastLaunches(app);
+    if (context.launchId && hasOpenedSince(launches, context.launchId)) {
+      window.close();
+    }
+  }, OPENED_CHECK_MS);
 }
 
 /** Copies in the machine preferences, which name the release channel the updater reads. */

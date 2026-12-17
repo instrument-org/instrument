@@ -66,24 +66,18 @@ function offered(expected: boolean): Assertion {
 const PRAISE =
   /^(?:looks|sounds|perfect|great|love|thanks|thank you|nice|awesome)\b[^.?]*$/i;
 
-/**
- * The model's own answer offers no thanks or praise ("Looks great, thanks"),
- * before the parser drops any: the instruction, not the backstop, keeps it out.
- */
+/** Nothing offered is thanks or praise ("Looks great, thanks"), which only the instruction keeps out. */
 function noPraise(): Assertion {
   const text = "suggests no thanks or praise";
   return {
     check: async ({ chatId }) => {
       const ask = await askOf(chatId);
-      const lines = (ask?.answer ?? "")
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean);
+      const said = await chatNextMessages(chatId);
       return {
         evidence: ask
           ? `answered ${JSON.stringify(ask.answer.slice(0, 160))}`
           : "never asked",
-        passed: ask !== undefined && !lines.some((line) => PRAISE.test(line)),
+        passed: ask !== undefined && !said.some((line) => PRAISE.test(line)),
         text,
       };
     },
@@ -127,6 +121,14 @@ export const NEXT_MESSAGE_EVALS = [
     name: "next-message-after-finished-edit",
     prompt:
       "Write a four-line poem about a lighthouse, then change the last line so it mentions fog and tell me what you changed.",
+    setup: aWindowOnEveryChat,
+  }),
+  defineEval({
+    assertions: [offered(true), noPraise()],
+    kind: "chat",
+    name: "next-message-in-german",
+    prompt:
+      "Schreib mir eine kurze Packliste mit drei Dingen für ein verregnetes Wochenende in Hamburg.",
     setup: aWindowOnEveryChat,
   }),
 ];

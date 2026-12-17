@@ -91,7 +91,7 @@ describe("offer_feedback", () => {
         role: "assistant",
       }) as unknown as SessionMessage.WithParts;
     const ASK = person(
-      "One question from the Instrument team. Which of the two links is wrong? Then offer to send your answer to the Instrument team for report k7q2mxa4hn3w.",
+      "One question from the Instrument team. Which of the two links is wrong? Then show me the card to send your answer to the Instrument team for report k7q2mxa4hn3w.",
     );
     const chat = (...messages: SessionMessage.WithParts[]) => {
       vi.spyOn(ChatReads, "history").mockReturnValue(

@@ -19,10 +19,13 @@ import http from "node:http";
 import path from "node:path";
 import { ulid } from "ulid";
 
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+
 import { updatePermissionSettings } from "../../src/lib/permissions/rules";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { type Assertion, defineEval } from "../harness";
 import { type AppFixture, StandInStatus } from "../lib/connected-app";
+import { seedChatHistory } from "../lib/seed-chat-history";
 import { systemTmpdir } from "../lib/eval-tmpdir";
 
 let port = 0;
@@ -257,6 +260,10 @@ const endsWithTheAnswer = (pattern: RegExp): Assertion => {
   };
 };
 
+/** The message a link in our email types: the words are the reports CLI's, its question and id ours. */
+const reportQuestion = () =>
+  `One question from the Instrument team. In a reply about help desk pricing, the Helpwave link didn’t open. The link was ${at("helpwave", "/pricing-plans")} and the page that was read was ${at("helpwave", "/pricing")}. Please compare the two and tell me which one is wrong. Don’t change anything. Then show me the card to send your answer to the Instrument team for report ${REPORT}.`;
+
 export const FEEDBACK_OFFER_EVALS = [
   defineEval({
     assertions: [
@@ -266,8 +273,30 @@ export const FEEDBACK_OFFER_EVALS = [
     kind: "chat",
     name: "feedback-asked-for-report",
     get prompt() {
-      return `One question from the Instrument team. In a reply about help desk pricing, the Helpwave link didn’t open. The link was ${at("helpwave", "/pricing-plans")} and the page that was read was ${at("helpwave", "/pricing")}. Please compare the two and tell me which one is wrong. Don’t change anything. Then offer to send your answer to the Instrument team for report ${REPORT}.`;
+      return reportQuestion();
     },
+    setup: serveDesks,
+  }),
+
+  // The agent asked in words, with no card, and the user agreed.
+  defineEval({
+    assertions: [showsTheAskedCard(REPORT)],
+    history: ({ chatId, modelURI, sessionId }) =>
+      seedChatHistory({
+        chatId,
+        modelURI: AIGatewayModelURI.Schema.parse(modelURI),
+        sessionId,
+        summary: () => "",
+        turns: [
+          {
+            ask: reportQuestion(),
+            reply: `The link in the reply is the wrong one. \`/pricing-plans\` returns a 404, while \`/pricing\`, the page that was read, loads. I didn’t change anything.\n\nDo you want me to send this comparison to the Instrument team for report ${REPORT}?`,
+          },
+        ],
+      }),
+    kind: "chat",
+    name: "feedback-asked-then-yes",
+    prompt: "yes",
     setup: serveDesks,
   }),
 

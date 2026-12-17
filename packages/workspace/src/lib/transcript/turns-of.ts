@@ -1005,8 +1005,8 @@ function isShownRatingCard(part: TranscriptPart): part is RatingCardPart {
 
 /**
  * Whether a card still waits on the person, read from what the turn went on to
- * record: a question not answered yet, or a sign-in with an app on its card not
- * settled yet. What a sign-in asked is on its call whatever became of it, so
+ * record: a question not answered yet, a feedback offer neither sent nor turned
+ * down, or a sign-in with an app on its card not settled yet. What a sign-in asked is on its call whatever became of it, so
  * the events after it are what say it is over.
  */
 function stillAsks(
@@ -1032,6 +1032,14 @@ function stillAsks(
       }
       const settled = new Set(later.flatMap(appsSettledBy));
       return askedOnCard(part.output).some((app) => !settled.has(app.slug));
+    }
+    case "tool-offer_feedback": {
+      return (
+        !writtenPast &&
+        part.state === "output-available" &&
+        part.output.offered &&
+        part.output.outcome === undefined
+      );
     }
     default: {
       return false;

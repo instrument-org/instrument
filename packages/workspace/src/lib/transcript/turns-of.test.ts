@@ -1590,6 +1590,27 @@ describe("the work card", () => {
     ).toBe(2);
   });
 
+  it("keeps a feedback offer in view until the person answers it or writes past it, then folds the turn", () => {
+    const folded = (
+      output: unknown,
+      ...after: ReturnType<typeof typed>[]
+    ): number | undefined =>
+      turnsOf(
+        [
+          typed("Is the link wrong?"),
+          message("assistant", (id) => [
+            call(id, "offer_feedback", {}, output),
+            said(id, "Yes, it is."),
+          ]),
+          ...after,
+        ],
+        { isRunning: false },
+      )[0]?.foldedRowIds.size;
+    expect(folded({ offered: true })).toBe(0);
+    expect(folded({ offered: true, outcome: "sent" })).toBe(1);
+    expect(folded({ offered: true }, typed("Thanks"))).toBe(1);
+  });
+
   it("keeps a question open through a task's wake until its answer is on the call, then folds the turn", () => {
     const turn = (output: unknown) =>
       turnsOf(

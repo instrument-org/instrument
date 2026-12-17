@@ -57,7 +57,8 @@ const Limit = z
 // Mail
 
 const MailAccount = z.string().min(1).optional().meta({
-  description: "One account by its name, as list_accounts prints it.",
+  description:
+    "One account by its name, as list_accounts prints it, or On My Mac for the mailboxes on this Mac alone.",
 });
 
 const Mailbox = z.string().min(1).optional().meta({

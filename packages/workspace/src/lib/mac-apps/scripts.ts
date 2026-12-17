@@ -57,6 +57,10 @@ end takeList
 
 /** Finding an account, a mailbox and a message, which most of Mail's scripts do. */
 const MAIL_HELPERS = `${SCRIPT_HELPERS}
+-- What the tools call the mailboxes on this Mac alone, which are Mail's
+-- own rather than any account's.
+property ON_MY_MAC : "On My Mac"
+
 on accountNamed(theName)
 	tell application id "com.apple.mail"
 		set theAccounts to every account
@@ -88,10 +92,30 @@ on mailboxPath(theBox)
 	return thePath
 end mailboxPath
 
--- A mailbox by its path, or by its own name where only one has it; a name
--- several share is refused with their paths.
-on mailboxNamed(theAccount, theName)
-	tell application id "com.apple.mail" to set theBoxes to every mailbox of theAccount
+-- The mailboxes of the account named, or of On My Mac.
+on boxesOf(accountName)
+	tell application id "com.apple.mail"
+		if accountName is ON_MY_MAC then return every mailbox
+		return every mailbox of (my accountNamed(accountName))
+	end tell
+end boxesOf
+
+-- The name of the account a mailbox is in, or On My Mac for one in none.
+on accountNameOf(theBox)
+	tell application id "com.apple.mail"
+		try
+			set theName to name of account of theBox
+		on error
+			return ON_MY_MAC
+		end try
+	end tell
+	if theName is missing value or theName is "" then return ON_MY_MAC
+	return theName
+end accountNameOf
+
+-- A mailbox of theBoxes by its path, or by its own name where only one has
+-- it; a name several share is refused with their paths.
+on mailboxNamed(theBoxes, theName)
 	set sameName to {}
 	set samePaths to {}
 	repeat with i from 1 to count of theBoxes
@@ -121,34 +145,26 @@ on inboxOf(theAccount)
 			end repeat
 		end try
 	end tell
-	return my mailboxNamed(theAccount, "INBOX")
+	tell application id "com.apple.mail" to set theBoxes to every mailbox of theAccount
+	return my mailboxNamed(theBoxes, "INBOX")
 end inboxOf
 
 on searchedBoxes(accountName, boxName)
+	if boxName is not "" then return {my mailboxNamed(my boxesOf(accountName), boxName)}
+	if accountName is not "" then return my boxesOf(accountName)
 	tell application id "com.apple.mail"
-		if boxName is not "" then return {my mailboxNamed(my accountNamed(accountName), boxName)}
-		if accountName is not "" then
-			set theAccounts to {my accountNamed(accountName)}
-		else
-			set theAccounts to every account whose enabled is true
-		end if
+		set theAccounts to every account whose enabled is true
 		set theBoxes to {}
 		repeat with i from 1 to count of theAccounts
 			set theBoxes to theBoxes & (every mailbox of (item i of theAccounts))
 		end repeat
-		return theBoxes
+		return theBoxes & (every mailbox)
 	end tell
 end searchedBoxes
 
--- A mailbox as the agent names it: its account, then its name.
+-- A mailbox as the agent names it: its account, then its path.
 on boxPath(theBox)
-	tell application id "com.apple.mail"
-		try
-			return (name of account of theBox) & " › " & (name of theBox)
-		on error
-			return my str(name of theBox)
-		end try
-	end tell
+	return my accountNameOf(theBox) & " › " & my mailboxPath(theBox)
 end boxPath
 
 on person(theName, theAddress)
@@ -159,12 +175,7 @@ end person
 on messageLine(theMessage)
 	tell application id "com.apple.mail"
 		set theBox to mailbox of theMessage
-		try
-			set accountName to name of account of theBox
-		on error
-			set accountName to ""
-		end try
-		return ((id of theMessage) as text) & US & accountName & US & my mailboxPath(theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text) & US & my str(message id of theMessage)
+		return ((id of theMessage) as text) & US & my accountNameOf(theBox) & US & my mailboxPath(theBox) & US & my iso(date received of theMessage) & US & my str(sender of theMessage) & US & my str(subject of theMessage) & US & ((read status of theMessage) as text) & US & ((flagged status of theMessage) as text) & US & my str(message id of theMessage)
 	end tell
 end messageLine
 
@@ -288,7 +299,9 @@ on run argv
 	set theLimit to (item 4 of argv) as integer
 	tell application id "com.apple.mail"
 		if boxName is not "" then
-			set theBox to my mailboxNamed(my accountNamed(accountName), boxName)
+			set theBox to my mailboxNamed(my boxesOf(accountName), boxName)
+		else if accountName is ON_MY_MAC then
+			error number 9002
 		else if accountName is not "" then
 			set theBox to my inboxOf(my accountNamed(accountName))
 		else
@@ -316,7 +329,9 @@ on run argv
 	set accountName to item 1 of argv
 	set out to {}
 	tell application id "com.apple.mail"
-		if accountName is not "" then
+		if accountName is ON_MY_MAC then
+			set theAccounts to {}
+		else if accountName is not "" then
 			set theAccounts to {my accountNamed(accountName)}
 		else
 			set theAccounts to every account whose enabled is true
@@ -330,6 +345,13 @@ on run argv
 				set end of out to theName & US & my mailboxPath(item k of theBoxes) & US & ((item k of theCounts) as text)
 			end repeat
 		end repeat
+		if accountName is "" or accountName is ON_MY_MAC then
+			set theBoxes to every mailbox
+			set theCounts to unread count of every mailbox
+			repeat with k from 1 to count of theBoxes
+				set end of out to ON_MY_MAC & US & my mailboxPath(item k of theBoxes) & US & ((item k of theCounts) as text)
+			end repeat
+		end if
 	end tell
 	return my joined(out, RS)
 end run
@@ -347,15 +369,15 @@ end run
 on run argv
 	set theMessage to my findMessage(item 1 of argv, item 2 of argv, item 3 of argv, item 4 of argv)
 	tell application id "com.apple.mail"
-		set theAccount to account of mailbox of theMessage
+		set accountName to my accountNameOf(mailbox of theMessage)
 		try
-			set theBox to my mailboxNamed(theAccount, item 5 of argv)
+			set theBox to my mailboxNamed(my boxesOf(accountName), item 5 of argv)
 		on error errorText number errorNumber
 			if errorNumber is 9002 then error number 9005
 			error errorText number errorNumber
 		end try
 		move theMessage to theBox
-		return (name of theAccount) & US & my mailboxPath(theBox)
+		return accountName & US & my mailboxPath(theBox)
 	end tell
 end run
 `,

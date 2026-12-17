@@ -15,6 +15,8 @@ export const dismissalKey = {
   projectOffer: (chat: string) => `project-offer/${chat}`,
   /** The starter note closed in a project's well, so a computer that lists Getting started later never shows it. */
   starterNote: (project: string) => `starter-note/${project}`,
+  /** The note for the trial's last day, with the trial's end as `about`, so it holds for that trial alone. */
+  trialEnding: "trial-ending",
   /** The 80% usage warning, with its period as `about`: hidden until the next period reaches 80% again. */
   usageWarning: "usage-warning",
 } as const;

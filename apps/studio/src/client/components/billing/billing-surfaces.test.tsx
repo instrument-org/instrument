@@ -783,6 +783,75 @@ describe("the chat's billing notice", () => {
     ).toBeDefined();
   });
 
+  /** The trial with a moment of it left, which is today wherever the test runs. */
+  const onTrialsLastDay = (percentUsed = 0): Status => ({
+    ...onTrial(percentUsed),
+    trial: {
+      endsAt: new Date(Date.now() + 60_000).toISOString(),
+      percentUsed,
+      state: "active",
+    },
+  });
+  const trialEndingNote = () =>
+    document.querySelector('[data-billing-notice="trial-ending"]');
+
+  it("says the trial is ending ahead of its usage, until it is dismissed for that trial", async () => {
+    platform.status = onTrialsLastDay(86);
+    const { unmount } = renderWithProviders(
+      <ChatNoteHarness isAgentRunning={false} messages={[]} />,
+    );
+
+    expect(
+      await screen.findByText(
+        "Choose a plan to keep using Instrument’s AI models.",
+      ),
+    ).toBeDefined();
+    expect(screen.queryByText(/86% of your free trial/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "See plans" }));
+    expect(openWebsite).toHaveBeenCalledWith({ page: "plans" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(await screen.findByText(/86% of your free trial/)).toBeDefined();
+    unmount();
+    const again = renderWithProviders(
+      <ChatNoteHarness isAgentRunning={false} messages={[]} />,
+    );
+    expect(await screen.findByText(/86% of your free trial/)).toBeDefined();
+    expect(trialEndingNote()).toBeNull();
+    again.unmount();
+
+    platform.status = onTrialsLastDay();
+    renderWithProviders(
+      <ChatNoteHarness isAgentRunning={false} messages={[]} />,
+    );
+    await vi.waitFor(() => {
+      expect(trialEndingNote()).not.toBeNull();
+    });
+  });
+
+  it("leaves the trial's end out of a chat on the person's own AI", async () => {
+    platform.status = onTrialsLastDay();
+    renderWithProviders(
+      <>
+        <ChatNoteHarness isAgentRunning={false} messages={[]} />
+        <div data-testid="own-ai">
+          <ChatNoteHarness
+            isAgentRunning={false}
+            messages={[]}
+            modelURI={CLAUDE}
+          />
+        </div>
+      </>,
+    );
+
+    // Both chats read the same answers, so once one has its note the other
+    // would too.
+    await vi.waitFor(() => {
+      expect(trialEndingNote()).not.toBeNull();
+    });
+    expect(screen.getByTestId("own-ai").innerHTML).toBe("");
+  });
+
   it("offers Change model beside the fix while the chat can't run", async () => {
     platform.status = onBasic({}, 100);
     platform.models = [{ params: { provider: "claude-account" } }];

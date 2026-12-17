@@ -15,6 +15,8 @@ import {
   offersTrial,
   refusalNotice,
   stopLineText,
+  trialEnding,
+  trialEndingText,
   usageWarning,
   usageWarningText,
 } from "./billing";
@@ -732,6 +734,73 @@ describe("usageWarning", () => {
     const first = usageWarning(onPlan([85, 50, 10]));
     const second = usageWarning(onPlan([90, 50, 10]));
     expect(first?.key).toBe(second?.key);
+  });
+});
+
+describe("trialEnding", () => {
+  const endingAt = (endsAt: Date, more: Partial<Status> = {}): Status => ({
+    ...trialActive,
+    trial: { ...trialActive.trial, endsAt: endsAt.toISOString() },
+    ...more,
+  });
+
+  // Each row either side of a midnight, where hours and days disagree.
+  it.each([
+    {
+      endsAt: new Date(2026, 9, 6, 23, 0),
+      now: new Date(2026, 9, 5, 0, 30),
+      title: "Your free trial ends tomorrow",
+      turnsAt: new Date(2026, 9, 6),
+    },
+    {
+      endsAt: new Date(2026, 9, 6, 0, 30),
+      now: new Date(2026, 9, 5, 23, 0),
+      title: "Your free trial ends tomorrow",
+      turnsAt: new Date(2026, 9, 6),
+    },
+    {
+      endsAt: new Date(2026, 9, 5, 23, 0),
+      now: new Date(2026, 9, 5, 0, 30),
+      title: "Your free trial ends today",
+      turnsAt: new Date(2026, 9, 5, 23, 0),
+    },
+    {
+      endsAt: new Date(2026, 9, 7, 0, 30),
+      now: new Date(2026, 9, 5, 23, 0),
+      title: undefined,
+      turnsAt: undefined,
+    },
+    {
+      endsAt: new Date(2026, 9, 5, 11, 0),
+      now: NOW,
+      title: undefined,
+      turnsAt: undefined,
+    },
+  ])("says $title at $now for $endsAt", ({ endsAt, now, title, turnsAt }) => {
+    const ending = trialEnding(endingAt(endsAt), now);
+    expect(ending && trialEndingText(ending).title).toBe(title);
+    expect(ending?.changesAt).toEqual(turnsAt);
+  });
+
+  it("says nothing to someone who chose a plan or whose models are stopped", () => {
+    const endsAt = new Date(2026, 9, 6, 9, 0);
+    expect(trialEnding(endingAt(endsAt), NOW)).toBeDefined();
+    expect(
+      trialEnding(
+        endingAt(endsAt, {
+          subscription: { cancelAtPeriodEnd: false, status: "incomplete" },
+        }),
+        NOW,
+      ),
+    ).toBeUndefined();
+    expect(
+      trialEnding(
+        endingAt(endsAt, {
+          account: { state: "limit-reached", tier: "trial" },
+        }),
+        NOW,
+      ),
+    ).toBeUndefined();
   });
 });
 

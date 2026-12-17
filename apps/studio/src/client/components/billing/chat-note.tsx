@@ -12,6 +12,8 @@ import {
   type NoticeAction,
   refusalNotice,
   stopLineText,
+  trialEnding,
+  trialEndingText,
   usageWarning,
   usageWarningText,
 } from "@/client/lib/billing";
@@ -43,6 +45,7 @@ import {
   type TranscriptMessage,
 } from "@instrument-org/workspace/client";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
+import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { GaugeIcon } from "@phosphor-icons/react/Gauge";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -51,7 +54,7 @@ import { useEffect, useRef, useState } from "react";
 /** The least time between the billing reads a finished turn makes. */
 const TURN_END_READ_GAP_MS = 15_000;
 
-/** The longest a note waits to redraw itself at a reset it names. */
+/** The longest a note waits to redraw itself at a moment it names. */
 const MAX_RESET_WAIT_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -81,6 +84,8 @@ export type ChatNote = {
   isAboutInstrument?: true;
   rank: "quiet" | "ready" | "stop";
   render: (context: ChatNoteContext) => React.ReactNode;
+  /** A quiet one that a new chat's box shows too, as it does every stop. */
+  showsInNewChat?: true;
 };
 
 /** The provider a model's address names, without needing the rest of it to parse. */
@@ -212,13 +217,17 @@ export function useChatNote({
 
   // A note that names a reset redraws itself once it passes, so "until 3:40
   // PM" turns into Continue without waiting on anything else to change, and
-  // one with no reset redraws as it ages (`untimedStopAge`).
+  // one with no reset redraws as it ages (`untimedStopAge`). The trial's last
+  // day turns from tomorrow into today at midnight, and is over at its end.
+  const ending = isOurs
+    ? trialEnding(isSignedIn ? status : undefined, now)
+    : undefined;
   const resetsAt =
     billing?.kind === "blocked"
       ? billing.resetsAt
       : plan?.stop.kind === "usage-limit"
         ? (plan.stop.resetsAt ?? untimedStopAgesAt(plan.stop, now))
-        : undefined;
+        : ending?.changesAt;
   const [, redraw] = useState(0);
   useEffect(() => {
     const wait = resetsAt ? resetsAt.getTime() - Date.now() : 0;
@@ -467,6 +476,43 @@ export function useChatNote({
           </span>
         </ReplyNote>
       ),
+    };
+  }
+
+  // Ahead of the usage warning: a plan is all that keeps the models running
+  // past the trial's end.
+  if (
+    ending &&
+    dismissals !== undefined &&
+    ending.key !== dismissals[dismissalKey.trialEnding]?.about
+  ) {
+    const { line, title } = trialEndingText(ending);
+    return {
+      holdsSend: false,
+      rank: "quiet",
+      render: () => (
+        <ReplyNote
+          action={
+            <ReplyNoteButton
+              onClick={() => {
+                openPlans();
+              }}
+            >
+              See plans
+            </ReplyNoteButton>
+          }
+          data-billing-notice="trial-ending"
+          icon={ClockIcon}
+          line={line}
+          onDismiss={() => {
+            dismiss(dismissalKey.trialEnding, ending.key);
+          }}
+          tone="neutral"
+        >
+          <span className="font-medium">{title}</span>
+        </ReplyNote>
+      ),
+      showsInNewChat: true,
     };
   }
 

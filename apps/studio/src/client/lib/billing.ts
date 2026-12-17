@@ -737,6 +737,44 @@ export function usageWarningText(warning: UsageWarning, now: Date) {
   return `You’ve used ${warning.percent}% of ${of} for ${warning.period}.${resets}`;
 }
 
+/**
+ * The note for the trial's last day, by the person's own calendar: `isToday`,
+ * or it ends tomorrow. `key` names the trial, so dismissing the note holds for
+ * it, and `changesAt` is when the note stops being true. None for someone with
+ * a subscription, who already chose a plan.
+ */
+export function trialEnding(status: Status | undefined, now: Date) {
+  if (
+    !status?.trial.endsAt ||
+    !isActive(status) ||
+    status.account.tier !== "trial" ||
+    status.trial.state !== "active" ||
+    status.subscription
+  ) {
+    return undefined;
+  }
+  const endsAt = new Date(status.trial.endsAt);
+  const days = calendarDaysBetween(now, endsAt);
+  if (endsAt <= now || days > 1) {
+    return undefined;
+  }
+  const isToday = days === 0;
+  return {
+    changesAt: isToday
+      ? endsAt
+      : new Date(endsAt.getFullYear(), endsAt.getMonth(), endsAt.getDate()),
+    isToday,
+    key: status.trial.endsAt,
+  };
+}
+
+export function trialEndingText({ isToday }: { isToday: boolean }) {
+  return {
+    line: `Choose a plan to keep using ${APP_NAME}’s AI models.`,
+    title: `Your free trial ends ${isToday ? "today" : "tomorrow"}`,
+  };
+}
+
 /** A hosted feature `billing.status` reports on. */
 export type HostedFeature = keyof Status["features"];
 

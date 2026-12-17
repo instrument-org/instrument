@@ -145,6 +145,35 @@ export function freeAccountStatus(mode: TrialModeId): Status {
   };
 }
 
+/** A trial under way that ends tomorrow evening. */
+export function trialEndingStatus(): Status {
+  const now = new Date();
+  const runs = { available: true };
+  return {
+    account: { state: "active", tier: "trial" },
+    canSubscribe: true,
+    features: {
+      decisions: runs,
+      dictation: runs,
+      images: runs,
+      models: runs,
+      search: runs,
+    },
+    plan: "trial",
+    trial: {
+      endsAt: new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        18,
+      ).toISOString(),
+      percentUsed: 20,
+      state: "active",
+    },
+    windows: [],
+  };
+}
+
 export function getTrialMode(id: TrialModeId) {
   const mode = trialModes.find((item) => item.id === id);
   if (!mode) {

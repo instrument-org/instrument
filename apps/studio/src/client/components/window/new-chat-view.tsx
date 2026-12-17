@@ -171,8 +171,8 @@ export function NewChatView({
   const inputRef = useRef<PromptInputRef>(null);
   const draft = draftInNewChatBox(drafts, boxes, tabId);
   // What stops a chat on the account its model runs on, said before the
-  // first message rather than after it. Only a stop: the quieter notes
-  // belong to a chat under way.
+  // first message rather than after it, and the trial's last day. The other
+  // quiet notes belong to a chat under way.
   const chatNote = useChatNote({
     isAgentRunning: false,
     messages: [],
@@ -1060,7 +1060,11 @@ export function NewChatView({
           besidePlus={projectButton}
           modelChoice={shell.defaultModelChoice}
           modelURI={shell.defaultModelURI}
-          note={chatNote?.rank === "stop" ? chatNote : undefined}
+          note={
+            chatNote?.rank === "stop" || chatNote?.showsInNewChat
+              ? chatNote
+              : undefined
+          }
           // Send does what the lit row does, and with no list what Return
           // does from the box.
           goSearches={litRow?.kind === "search"}

@@ -31,6 +31,7 @@ import { imageRefused, imageUnavailable } from "./-transcript/tools";
 import {
   freeAccountStatus,
   getTrialMode,
+  trialEndingStatus,
   type TrialModeId,
   trialModeOffer,
   trialModes,
@@ -98,6 +99,14 @@ const surfaces = [
       <ChatNoteSample mode={mode} refused={false} />
     ),
     signedIn: true,
+  },
+  {
+    id: "chat-note-trial-ending",
+    render: (mode: TrialModeId) => (
+      <ChatNoteSample mode={mode} refused={false} />
+    ),
+    signedIn: true,
+    status: trialEndingStatus,
   },
   {
     id: "chat-note-refused",

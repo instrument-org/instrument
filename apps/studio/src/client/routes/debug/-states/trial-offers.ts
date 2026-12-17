@@ -9,6 +9,7 @@ export const trialStates = [
   { id: "settings-plan", label: "Plan in Settings" },
   { id: "model-picker", label: "Model picker" },
   { id: "chat-note", label: "Chat note" },
+  { id: "chat-note-trial-ending", label: "Note before a trial ends" },
   { id: "chat-note-refused", label: "Note after a refused turn" },
   { id: "image-card", label: "Card for a refused image" },
   { id: "image-card-signed-out", label: "Image card, signed out" },

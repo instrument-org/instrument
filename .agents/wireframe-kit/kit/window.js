@@ -150,7 +150,7 @@ const projectWell = ({ project, groups = [], up = -1, hover = -1, folded = false
  * a line, New ⌘N, then the rest of the window's groups. At its foot the person's name
  * (Settings with a gear when `user` is "", signed out), then History and Help, with
  * Help's dot when `help` is `{ dot }` (`"problem"` red for something to act on, else the
- * brand's for something new); the window's notices toast over Help. `groups` are
+ * brand's for something new). `groups` are
  * groupRow objects, `up` the index of the group up, `hover` the one under the pointer,
  * `projectsUp` lights the Projects row. `before` and `after` put a proposal's own rows
  * (or an unpinned projectWell) around the groups under New; `foot` replaces the foot's

@@ -125,6 +125,7 @@ import { takeHandOvers } from "./lib/launch-hand-overs";
 import { asksForNewWindow } from "./lib/new-window-task";
 import { logGpuStatus } from "./lib/gpu-status";
 import { asksToMoveToApplications } from "./lib/move-to-applications";
+import { waitForAnswer } from "./lib/startup-stages";
 import { startAppCatalog } from "./lib/app-catalog";
 import { startModelSettings } from "./lib/model-settings";
 import { startNotices } from "./lib/notices";
@@ -311,31 +312,35 @@ async function bootstrapPrimaryInstance() {
   }
 
   if (asksToMoveToApplications()) {
-    const choice = dialog.showMessageBoxSync({
-      buttons: ["Move to Applications Folder", "Not Now"],
-      cancelId: 1,
-      defaultId: 0,
-      message: `${APP_NAME} works best when run from the Applications folder. Would you like to move it now?`,
-      title: "Move to Applications Folder?",
-      type: "question",
-    });
+    const choice = await waitForAnswer(() =>
+      dialog.showMessageBoxSync({
+        buttons: ["Move to Applications Folder", "Not Now"],
+        cancelId: 1,
+        defaultId: 0,
+        message: `${APP_NAME} works best when run from the Applications folder. Would you like to move it now?`,
+        title: "Move to Applications Folder?",
+        type: "question",
+      }),
+    );
 
     if (choice === 0) {
-      const moved = app.moveToApplicationsFolder({
-        conflictHandler: () => {
-          return (
-            dialog.showMessageBoxSync({
-              buttons: ["Replace", "Cancel"],
-              cancelId: 1,
-              defaultId: 0,
-              message:
-                "An app with the same name already exists in the Applications folder. Do you want to replace it?",
-              title: "Replace Existing App?",
-              type: "question",
-            }) === 0
-          );
-        },
-      });
+      const moved = await waitForAnswer(() =>
+        app.moveToApplicationsFolder({
+          conflictHandler: () => {
+            return (
+              dialog.showMessageBoxSync({
+                buttons: ["Replace", "Cancel"],
+                cancelId: 1,
+                defaultId: 0,
+                message:
+                  "An app with the same name already exists in the Applications folder. Do you want to replace it?",
+                title: "Replace Existing App?",
+                type: "question",
+              }) === 0
+            );
+          },
+        }),
+      );
 
       if (moved) {
         app.quit();

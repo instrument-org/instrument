@@ -193,6 +193,19 @@ export function noteStartupLine(text: string) {
   }
 }
 
+/**
+ * Asks the person something the launch waits on. A launch that ends before the
+ * answer, force-quit included, is not one that failed to open.
+ */
+export async function waitForAnswer<T>(ask: () => Promise<T> | T): Promise<T> {
+  noteStartupLine(STARTUP_NOTES.asking);
+  try {
+    return await ask();
+  } finally {
+    noteStartupLine("answered");
+  }
+}
+
 /** Closes the stage log once the launch is through, and takes the stage off later dumps; later notes do nothing. */
 export function closeStartupStages() {
   noteStartupLine(STARTUP_NOTES.started);

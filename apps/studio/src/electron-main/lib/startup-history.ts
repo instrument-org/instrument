@@ -21,6 +21,8 @@ export const STARTUP_NOTES = {
   handedOver: "lock held elsewhere, so this launch exits",
   /** The recovery window is opening. */
   recovery: "stage open-recovery-window",
+  /** The launch waits for the person to answer a dialog or a system prompt. */
+  asking: "waiting for an answer",
   version: "version ",
 } as const;
 
@@ -134,12 +136,19 @@ function failed(launch: PastLaunch) {
   return launch.lines.some(({ text }) => text.startsWith(STARTUP_NOTES.failed));
 }
 
-/** Whether a launch was asked to end, rather than dying or failing. */
+/**
+ * Whether a launch was ended, rather than dying or failing: asked to quit, or
+ * stopped while it waited for an answer, which says nothing of whether the app
+ * can open.
+ */
 function endedOnPurpose(launch: PastLaunch) {
   if (failed(launch)) {
     return false;
   }
   const last = launch.lines.at(-1)?.text ?? "";
+  if (last === STARTUP_NOTES.asking) {
+    return true;
+  }
   return (
     last.startsWith(STARTUP_NOTES.exited) &&
     ORDERLY_EXIT_CODES.has(last.slice(STARTUP_NOTES.exited.length))
@@ -175,8 +184,8 @@ export type LaunchContext = {
  * This version's launches since the app last opened that say something about
  * whether it can, newest first: the ones that died or failed, and the ones
  * that put up the recovery window. Left out are a launch still running, one
- * that handed over to another, one that ended on purpose, and one cut off by
- * the computer restarting.
+ * that handed over to another, one that ended on purpose or at a question, and
+ * one cut off by the computer restarting.
  */
 function failuresSinceLastStart(
   launches: readonly PastLaunch[],

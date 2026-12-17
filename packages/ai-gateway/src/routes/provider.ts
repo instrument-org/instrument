@@ -3,6 +3,8 @@ import {
   OUR_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
 import { Hono } from "hono";
+import { promisify } from "node:util";
+import zlib from "node:zlib";
 import { proxy } from "hono/proxy";
 
 import { CLIENT_SESSION_ID_HEADER, PROVIDERS_PATH } from "../constants";
@@ -40,6 +42,8 @@ import { SlashPrefixedPathSchema } from "../schemas/slash-prefixed-path";
 import { type AIGatewayEnv } from "../types";
 
 export const providerApp = new Hono<AIGatewayEnv>();
+
+const zstdCompress = promisify(zlib.zstdCompress);
 
 providerApp.all("/:providerConfigId/*", async (context) => {
   const { providerConfigId } = context.req.param();
@@ -111,10 +115,13 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     context.req.raw.method === "POST" &&
     pathResult.data === "/responses"
   ) {
-    const { body, streamed } = await chatGPTAccountBody(
+    const { body, compressed, streamed } = await chatGPTAccountBody(
       context.req.raw,
       sessionId,
     );
+    if (compressed) {
+      headers.set("content-encoding", "zstd");
+    }
     // The plan keeps a session's steps on one cache only by this header; it
     // ignores `prompt_cache_key`.
     if (sessionId) {
@@ -202,20 +209,33 @@ providerApp.all("/:providerConfigId/*", async (context) => {
 });
 
 /**
- * The request a ChatGPT account is sent, encoded once. Read and rewritten in
- * a function of its own so the parsed request is let go before it is sent,
- * rather than kept by the route until the reply ends.
+ * The request a ChatGPT account is sent, encoded once and compressed with
+ * zstd: the plan's route refuses an uncompressed body past about 1 MiB with a
+ * 503, as Codex and OpenCode found, and decodes zstd. Plain JSON goes when
+ * compressing fails. Read and rewritten in a function of its own so the
+ * parsed request is let go before it is sent, rather than kept by the route
+ * until the reply ends.
  */
 async function chatGPTAccountBody(
   request: Request,
   sessionId: null | string,
-): Promise<{ body: HeldBody; streamed: boolean }> {
+): Promise<{ body: HeldBody; compressed: boolean; streamed: boolean }> {
   // A Responses request is a JSON object; the rewrite reads only its fields.
   const parsed = (await request.json()) as Record<string, unknown>;
   const { body, streamed } = rewriteChatGPTAccountResponsesBody(parsed, {
     sessionId,
   });
-  return { body: bodyOfText(JSON.stringify(body)), streamed };
+  const text = JSON.stringify(body);
+  try {
+    const bytes = await zstdCompress(text);
+    return {
+      body: { chunks: [bytes], length: bytes.byteLength },
+      compressed: true,
+      streamed,
+    };
+  } catch {
+    return { body: bodyOfText(text), compressed: false, streamed };
+  }
 }
 
 /**

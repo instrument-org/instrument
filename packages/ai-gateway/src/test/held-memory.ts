@@ -2,6 +2,7 @@ import http from "node:http";
 import { type AddressInfo } from "node:net";
 import v8 from "node:v8";
 import vm from "node:vm";
+import zlib from "node:zlib";
 
 v8.setFlagsFromString("--expose-gc");
 // `gc` exists only once the flag is set, and only in a context made after.
@@ -56,10 +57,10 @@ export function largeResponsesBody(size: number): {
  * A provider on loopback that reads a request's body, answers with the start
  * of an event stream, and holds the reply open until `finish` is called, so a
  * test can look at what the process keeps while a reply streams. It counts
- * the bytes it was sent and keeps none of them.
+ * the bytes it was sent, and what they decode to, and keeps none of them.
  */
 export async function heldReplyServer(firstEvents: string, lastEvents: string) {
-  const received = { bytes: 0, contentLength: "" };
+  const received = { bytes: 0, contentLength: "", sentBytes: 0 };
   let replying = () => {};
   const replyStarted = new Promise<void>((resolve) => {
     replying = resolve;
@@ -67,11 +68,20 @@ export async function heldReplyServer(firstEvents: string, lastEvents: string) {
   let finish = () => {};
   const server = http.createServer((request, response) => {
     received.bytes = 0;
+    received.sentBytes = 0;
     received.contentLength = request.headers["content-length"] ?? "";
     request.on("data", (chunk: Buffer) => {
+      received.sentBytes += chunk.byteLength;
+    });
+    // A compressed body is counted as the bytes it decodes to.
+    const decoded =
+      request.headers["content-encoding"] === "zstd"
+        ? request.pipe(zlib.createZstdDecompress())
+        : request;
+    decoded.on("data", (chunk: Buffer) => {
       received.bytes += chunk.byteLength;
     });
-    request.on("end", () => {
+    decoded.on("end", () => {
       response.writeHead(200, { "content-type": "text/event-stream" });
       response.write(firstEvents);
       finish = () => response.end(lastEvents);

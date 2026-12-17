@@ -630,6 +630,12 @@ export interface WorkspaceConfig {
    * expires.
    */
   refreshExpiredCredentials?: AIGatewayEnv["Variables"]["refreshExpiredCredentials"];
+  /**
+   * Replace a provider config's credential the provider refused with a 401;
+   * the model proxy sends the request once more when it answers true. Absent
+   * where no credential can be replaced.
+   */
+  replaceRefusedCredential?: AIGatewayEnv["Variables"]["replaceRefusedCredential"];
   modelCache: ModelCache;
   /**
    * The connection this computer settled on for each model a chat names

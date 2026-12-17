@@ -42,8 +42,14 @@ import {
   keepsHistory,
 } from "@/electron-main/stores/workspace/preferences";
 import { tablessPages } from "@/electron-main/stores/workspace/tabless-pages";
-import { refreshExpiredTokens } from "@/electron-main/lib/chatgpt-account";
-import { refreshExpiredGrokTokens } from "@/electron-main/lib/grok-account";
+import {
+  refreshExpiredTokens,
+  replaceRefusedToken,
+} from "@/electron-main/lib/chatgpt-account";
+import {
+  refreshExpiredGrokTokens,
+  replaceRefusedGrokToken,
+} from "@/electron-main/lib/grok-account";
 import {
   getAIProviderConfigs,
   unavailableProviderConfigIds,
@@ -335,6 +341,13 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           refreshExpiredTokens(providerConfigId),
           refreshExpiredGrokTokens(providerConfigId),
         ]);
+      },
+      replaceRefusedCredential: async (providerConfigId, refusedKey) => {
+        const replaced = await Promise.all([
+          replaceRefusedToken(providerConfigId, refusedKey),
+          replaceRefusedGrokToken(providerConfigId, refusedKey),
+        ]);
+        return replaced.some(Boolean);
       },
       registryDir: getRegistryDir(),
       rootDir,

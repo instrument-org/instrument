@@ -184,6 +184,86 @@ describe("ChatGPT account responses", () => {
   });
 });
 
+describe("a subscription account's refused token", () => {
+  /** A gateway whose one account holds `plan-token` until the host replaces it. */
+  function gatewayReplacing(
+    type: "chatgpt-account" | "grok-account",
+    replaces: boolean,
+  ) {
+    let config: AIGatewayProviderConfig.Type = {
+      apiKey: "plan-token",
+      cacheIdentifier: type,
+      id: AIProviderConfigId(type),
+      type,
+    };
+    const replaceRefusedCredential = vi.fn(() => {
+      if (replaces) {
+        config = { ...config, apiKey: "new-token" };
+      }
+      return Promise.resolve(replaces);
+    });
+    const gateway = new Hono<AIGatewayEnv>()
+      .basePath(AI_GATEWAY_API_PATH)
+      .use("*", async (context, next) => {
+        context.set("getAIProviderConfigs", () => [config]);
+        context.set("captureException", vi.fn());
+        context.set("replaceRefusedCredential", replaceRefusedCredential);
+        await next();
+      })
+      .route(PROVIDERS_PATH, providerApp);
+    return { gateway, replaceRefusedCredential };
+  }
+
+  function sendTo(gateway: Hono<AIGatewayEnv>, type: string) {
+    return gateway.request(
+      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${type}/responses`,
+      {
+        body: JSON.stringify({ input: [], model: "m", stream: true }),
+        headers: { authorization: "Bearer internal-gateway-key" },
+        method: "POST",
+      },
+    );
+  }
+
+  it.each(["chatgpt-account", "grok-account"] as const)(
+    "sends a %s request once more with the token that replaced it",
+    async (type) => {
+      const upstream = vi.fn<typeof fetch>((input, init) =>
+        Promise.resolve(
+          new Request(input, init).headers.get("authorization") ===
+            "Bearer new-token"
+            ? new Response("data: {}\n\n")
+            : new Response("{}", { status: 401 }),
+        ),
+      );
+      vi.stubGlobal("fetch", upstream);
+      const { gateway, replaceRefusedCredential } = gatewayReplacing(
+        type,
+        true,
+      );
+
+      const response = await sendTo(gateway, type);
+
+      expect(response.status).toBe(200);
+      expect(replaceRefusedCredential).toHaveBeenCalledWith(type, "plan-token");
+      expect(upstream).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("passes the 401 on when no token replaces the refused one", async () => {
+    const upstream = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response("{}", { status: 401 })),
+    );
+    vi.stubGlobal("fetch", upstream);
+    const { gateway } = gatewayReplacing("grok-account", false);
+
+    const response = await sendTo(gateway, "grok-account");
+
+    expect(response.status).toBe(401);
+    expect(upstream).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Workers AI session affinity", () => {
   it.each([
     {

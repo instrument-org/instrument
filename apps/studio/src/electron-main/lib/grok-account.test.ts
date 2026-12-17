@@ -407,6 +407,34 @@ describe("Grok account refresh", () => {
     await grok.refreshExpiredGrokTokens("some-other-config");
     expect(requests).toEqual([]);
   });
+
+  it("replaces a token xAI refused before it expired", async () => {
+    seed({ expiresAt: Date.now() + 60 * 60 * 1000 });
+    tokenAnswers = [
+      json({
+        access_token: "new",
+        expires_in: 3600,
+        refresh_token: "refresh-2",
+      }),
+    ];
+    expect(await grok.replaceRefusedGrokToken("account-1", "old")).toBe(true);
+    expect(account()).toMatchObject({
+      accessToken: "new",
+      refreshToken: "refresh-2",
+    });
+  });
+
+  it("refreshes nothing when another request already replaced the refused token", async () => {
+    seed({ expiresAt: Date.now() + 60 * 60 * 1000 });
+    expect(await grok.replaceRefusedGrokToken("account-1", "older")).toBe(true);
+    expect(requests).toEqual([]);
+  });
+
+  it("answers false when xAI refuses the refresh token too", async () => {
+    seed({ expiresAt: Date.now() + 60 * 60 * 1000 });
+    tokenAnswers = [json({ error: "invalid_grant" }, 400)];
+    expect(await grok.replaceRefusedGrokToken("account-1", "old")).toBe(false);
+  });
 });
 
 describe("spellTier", () => {

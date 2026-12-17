@@ -2,7 +2,7 @@ import {
   AI_GATEWAY_API_PATH,
   OUR_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { promisify } from "node:util";
 import zlib from "node:zlib";
 import { proxy } from "hono/proxy";
@@ -38,6 +38,7 @@ import {
 import { setProviderAuthHeaders } from "../lib/providers/set-auth-headers";
 import { setAttributionHeaders } from "../lib/set-attribution-headers";
 import { setClientHeaders } from "../lib/set-client-headers";
+import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { SlashPrefixedPathSchema } from "../schemas/slash-prefixed-path";
 import { type AIGatewayEnv } from "../types";
 
@@ -129,11 +130,14 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     }
     const upstream = await guardResponsesStream({
       onEndedEarly: reportEndedEarly,
-      send: sendHeldBody(targetUrl, {
-        body,
-        headers,
-        signal: context.req.raw.signal,
-      }),
+      send: sendingAgainOnRefusedKey(
+        sendHeldBody(targetUrl, {
+          body,
+          headers,
+          signal: context.req.raw.signal,
+        }),
+        { config, context, headers },
+      ),
       signal: context.req.raw.signal,
     });
     const answered = await withoutRetryOnSpentLimit(upstream);
@@ -165,11 +169,14 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     response = isResponsesRequest
       ? await guardResponsesStream({
           onEndedEarly: reportEndedEarly,
-          send: sendHeldBody(targetUrl, {
-            body: await holdBody(context.req.raw.body),
-            headers,
-            signal: context.req.raw.signal,
-          }),
+          send: sendingAgainOnRefusedKey(
+            sendHeldBody(targetUrl, {
+              body: await holdBody(context.req.raw.body),
+              headers,
+              signal: context.req.raw.signal,
+            }),
+            { config, context, headers },
+          ),
           signal: context.req.raw.signal,
         })
       : config.type === "anthropic" &&
@@ -263,6 +270,50 @@ function sendHeldBody(
       redirect: "error",
       signal,
     });
+}
+
+/**
+ * A send that, once the provider refuses the config's key with a 401, has the
+ * host replace it (`replaceRefusedCredential`) and sends once more with the
+ * replacement. An account's token can be refused before it expires: xAI
+ * stops honoring the old one the moment it rotates, and a sign-in on another
+ * computer can end a ChatGPT session. Without this the turn fails on a token
+ * the app could have replaced. Codex recovers the same way
+ * (`unauthorized_recovery`).
+ */
+function sendingAgainOnRefusedKey(
+  send: () => Promise<Response>,
+  {
+    config,
+    context,
+    headers,
+  }: {
+    config: AIGatewayProviderConfig.Type;
+    context: Context<AIGatewayEnv>;
+    headers: Headers;
+  },
+): () => Promise<Response> {
+  let replaced = false;
+  return async () => {
+    const response = await send();
+    const replace = context.var.replaceRefusedCredential;
+    if (response.status !== 401 || replaced || !replace) {
+      return response;
+    }
+    replaced = true;
+    if (!(await replace(config.id, config.apiKey))) {
+      return response;
+    }
+    const next = context.var
+      .getAIProviderConfigs()
+      .find((candidate) => candidate.id === config.id);
+    if (!next || next.apiKey === config.apiKey) {
+      return response;
+    }
+    await response.body?.cancel();
+    setProviderAuthHeaders(headers, next);
+    return send();
+  };
 }
 
 /**

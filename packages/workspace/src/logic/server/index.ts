@@ -40,6 +40,12 @@ export const workspaceServerLogic = fromCallback<
         input.workspaceConfig.refreshExpiredCredentials,
       );
     }
+    if (input.workspaceConfig.replaceRefusedCredential) {
+      c.set(
+        "replaceRefusedCredential",
+        input.workspaceConfig.replaceRefusedCredential,
+      );
+    }
     c.set("getAIProviderConfigs", input.workspaceConfig.getAIProviderConfigs);
     // What the gateway captures is the gateway's, wherever it is mounted.
     c.set("captureException", (error, context) => {

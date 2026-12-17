@@ -942,6 +942,39 @@ export async function refreshExpiredGrokTokens(
   );
 }
 
+/**
+ * Replace an access token the API refused with a 401, answering whether the
+ * account now holds a different one to send again with. Another request may
+ * have replaced it already; otherwise its grant refreshes it now, early or
+ * not, one refresh at a time as ever. xAI rotates tokens, and a rotation
+ * can leave a token refused before it expires.
+ */
+export async function replaceRefusedGrokToken(
+  accountId: string,
+  refusedAccessToken: string,
+): Promise<boolean> {
+  const holdsAnother = () => {
+    const accessToken = registrationById(accountId)?.accessToken;
+    return accessToken !== undefined && accessToken !== refusedAccessToken;
+  };
+  if (holdsAnother()) {
+    return true;
+  }
+  if (!registrationById(accountId)?.refreshToken) {
+    return false;
+  }
+  const grant = grantOf(accountId);
+  grant.send({ type: "refreshDue" });
+  await waitFor(
+    grant,
+    (snapshot) => !snapshot.matches({ active: "refreshing" }),
+    { timeout: EXPIRED_REFRESH_WAIT_MS },
+  ).catch(() => {
+    // A refresh still running past its wait is left to finish on its own.
+  });
+  return holdsAnother();
+}
+
 /** Keep every account's token fresh; call once at startup. */
 export function scheduleGrokRefresh(): void {
   for (const registration of registrations()) {

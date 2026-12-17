@@ -49,7 +49,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 ### E. Nothing brakes a bad release
 
-- Status: open (a list of blocked versions was planned and dropped, for the reasons in [blocking a bad release](/docs/plans/blocking-a-bad-release.md); pointing the feed back stops copies that have not downloaded)
+- Status: open (a list of blocked versions was planned and dropped, for the reasons in [blocking a bad release](/docs/plans/blocking-a-bad-release.md); [withdrawing a release](/docs/architecture/releasing.md#withdrawing-a-release) stops copies that have not downloaded)
 - Impact: critical together with D
 - Where: [update-status.ts](/apps/studio/src/electron-main/lib/update-status.ts), [create-app-updater.ts](/apps/studio/src/electron-main/lib/create-app-updater.ts), [update-velopack.ts](/apps/studio/src/electron-main/lib/update-velopack.ts), [idle-restart-policy.ts](/apps/studio/src/electron-main/lib/idle-restart-policy.ts)
 - What: a release installs unattended on macOS and Windows once the person steps away. Reverting the feed does not withdraw a build already staged, which still installs on the next quit. No version can be blocked or required remotely, no rollout is staged, and downgrades are off, so the only lever is a higher version, which a build that dies at launch cannot fetch.
@@ -194,10 +194,10 @@ A sixth reader took the move alone, end to end, after F and G. Probes ran on mac
 
 ### Y. A workspace moved out of the app's own data leaves its finished work and projects in the home folder's Instrument folder
 
-- Status: open
+- Status: declined (the folder plan's rule stands: finished work the old output folder holds stays where it is, and nothing is lost)
 - Impact: low. Setup's folder step comes up for every workspace still in the app's data and offers the folder in Documents, so this takes an install whose finished work is in the home folder's Instrument folder (first used after `57d155235`, not opened since `9246172a7`), or a person who picks another folder; the Files folder then looks empty after the move
 - Where: [create-workspace-actor.ts](/apps/studio/src/electron-main/lib/create-workspace-actor.ts) (`outputDir`), [workspace-move.ts](/apps/studio/src/electron-main/lib/workspace-move.ts) `moveTheRest`
-- What: for a workspace in the app's data, `Files/` and new `Projects/` are in the home folder's Instrument folder, which the move does not take; afterwards both are read from the workspace folder. Decide with G.
+- What: for a workspace in the app's data, `Files/` and new `Projects/` are in the home folder's Instrument folder, which the move does not take; afterwards both are read from the workspace folder.
 
 ### Z. Nothing in the app says a move stopped or was given up, and a second Move replaces one still pending
 

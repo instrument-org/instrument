@@ -1,6 +1,6 @@
 # Block a bad release
 
-Status: dropped. Not built. A downloaded update installs within minutes of the person stepping away (a minute after the screen locks, fifteen without input) and on any quit, so by the time a release is known to be bad, few copies have it downloaded and not installed, and those are all a list could still stop; on macOS the system installs a downloaded build on quit whatever the app decides. Pointing a channel's update files back at the previous version already stops every copy that has not downloaded, on every version in use, with no code. Kept so the idea is not proposed again on the same premise.
+Status: dropped. Not built. A downloaded update installs within minutes of the person stepping away (a minute after the screen locks, fifteen without input) and on any quit, so by the time a release is known to be bad, few copies have it downloaded and not installed, and those are all a list could still stop; on macOS the system installs a downloaded build on quit whatever the app decides. Pointing a channel's update files back at the previous version ([withdrawing a release](../architecture/releasing.md#withdrawing-a-release)) already stops every copy that has not downloaded, on every version in use, with nothing new in the app. Kept so the idea is not proposed again on the same premise.
 
 ## Why
 

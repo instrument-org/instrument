@@ -2517,9 +2517,14 @@ describe("startChatListFile", () => {
       CHAT_LIST_FILE_NAME,
     );
     const controller = new AbortController();
+    let phoneFound: (found: boolean) => void = () => undefined;
+    const phone = new Promise<boolean>((resolve) => {
+      phoneFound = resolve;
+    });
     startChatListFile({
       signal: controller.signal,
       turnEndWriteMs: 10,
+      whenPhone: () => phone,
       writeAfterMs: 10,
     });
     try {
@@ -2527,19 +2532,14 @@ describe("startChatListFile", () => {
       await new Promise((resolve) => setTimeout(resolve, 200));
       expect(fs.existsSync(file)).toBe(false);
 
-      phoneArrives();
-      // The phone is heard through a folder watch, whose events come late
-      // when the whole suite runs at once.
-      await vi.waitFor(
-        () => {
-          expect(fs.existsSync(file)).toBe(true);
-        },
-        { timeout: 15_000 },
-      );
+      phoneFound(true);
+      await vi.waitFor(() => {
+        expect(fs.existsSync(file)).toBe(true);
+      });
     } finally {
       controller.abort();
     }
-  }, 20_000);
+  });
 
   it("writes this device's chat list once it is read, and again once a row changes", async () => {
     const chatId = await freshChat();

@@ -108,10 +108,13 @@ function chatListFile(
 export function startChatListFile({
   signal,
   turnEndWriteMs = TURN_END_WRITE_MS,
+  whenPhone = whenWorkspaceHasPhone,
   writeAfterMs = WRITE_AFTER_MS,
 }: {
   signal?: AbortSignal;
   turnEndWriteMs?: number;
+  /** Passed by a test, so it can say a phone arrived without a folder watch. */
+  whenPhone?: typeof whenWorkspaceHasPhone;
   writeAfterMs?: number;
 } = {}): void {
   const config = getWorkspaceConfig();
@@ -173,7 +176,7 @@ export function startChatListFile({
     }
   };
 
-  void whenWorkspaceHasPhone({ devicesDir, signal }).then((found) => {
+  void whenPhone({ devicesDir, signal }).then((found) => {
     if (found) {
       void follow();
     }

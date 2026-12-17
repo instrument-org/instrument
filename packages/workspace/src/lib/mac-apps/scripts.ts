@@ -72,7 +72,9 @@ on accountNamed(theName)
 end accountNamed
 
 -- A mailbox's path in its account, as Clients/Acme, from the mailboxes
--- that hold it.
+-- that hold it. A mailbox on this Mac alone is held by one of class
+-- container, and the top one by Mail's own account for them, which has no
+-- name.
 on mailboxPath(theBox)
 	tell application id "com.apple.mail"
 		set thePath to name of theBox
@@ -80,7 +82,8 @@ on mailboxPath(theBox)
 		repeat 20 times
 			try
 				set theParent to container of theChild
-				if class of theParent is not mailbox then exit repeat
+				set parentClass to (class of theParent) as text
+				if parentClass is not "mailbox" and parentClass is not "container" then exit repeat
 				set parentName to name of theParent
 			on error
 				exit repeat

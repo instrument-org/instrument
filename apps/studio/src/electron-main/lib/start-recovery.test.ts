@@ -159,7 +159,14 @@ it("opens the app when the window can't come up", async () => {
 it("opens the app when the window takes too long", async () => {
   vi.useFakeTimers();
   try {
-    openRecoveryWindow.mockReturnValue(new Promise(() => undefined));
+    // Closing the window on the way out fails the page it was loading.
+    openRecoveryWindow.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        app.exit.mockImplementationOnce(() => {
+          reject(new Error("ERR_FAILED"));
+        });
+      }),
+    );
 
     startRecovery(OPTIONS);
     await vi.advanceTimersByTimeAsync(60_000);

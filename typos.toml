@@ -15,6 +15,8 @@ locale = "en-us"
 extend-ignore-identifiers-re = ["\\b[0-9a-f]{7,40}\\b"]
 
 [default.extend-identifiers]
+# Helium's bundle id and data folder name, from its maker imput.
+imput = "imput"
 # The misspelled button name studio-drive's tests look for, to check a miss offers "Send".
 Sned = "Sned"
 # SQLite declared-type prefix, matched by the numeric-column regex.

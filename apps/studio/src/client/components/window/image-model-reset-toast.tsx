@@ -7,7 +7,7 @@ import { useEffect } from "react";
 
 /**
  * A toast when removing a connection cleared the image model, naming the
- * model the next image takes, with Change, which opens Settings at the Image
+ * model and connection the next image takes, with Change, which opens Settings at the Image
  * model row.
  */
 export function ImageModelResetToast() {
@@ -23,7 +23,7 @@ export function ImageModelResetToast() {
             },
           },
           ...(reset.fallback && {
-            description: `Images use ${reset.fallback.model} now.`,
+            description: `Images use ${reset.fallback.model} on ${reset.fallback.connection} now.`,
           }),
         });
       },

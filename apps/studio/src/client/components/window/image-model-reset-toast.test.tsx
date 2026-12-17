@@ -50,7 +50,7 @@ it("says the image model was reset, naming the next one, with Change opening its
   await vi.waitFor(() => {
     expect(mocks.toast).toHaveBeenCalledWith("Image model reset", {
       action: { label: "Change", onClick: expect.any(Function) },
-      description: "Images use GPT Image 2.6 Flare now.",
+      description: "Images use GPT Image 2.6 Flare on OpenRouter now.",
     });
   });
   const [, { action }] = mocks.toast.mock.lastCall as [

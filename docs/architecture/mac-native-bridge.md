@@ -39,6 +39,8 @@ The agent reaches all eight through one MCP server the app ships, [`lib/mac-apps
 2. **A typed wrapper in `mac-native.ts`** that parses the JSON with a Zod schema before trusting it.
 3. **A route in [`rpc/routes/mac.ts`](../../apps/studio/src/electron-main/rpc/routes/mac.ts)** when a page needs it. For the agent, a tool on the Mac app whose data it reads, in `lib/mac-apps` (`defineTool` and `runHelper`), which the app-call path gates as it does the rest of that app's.
 
+Before adding or changing a tool that writes to one of these apps, search the issues of the open-source tools that drive the same app, the `mac-app-connectors` set in `agent-reference.json` (`agent-reference status mac-app-connectors`). Apple documents little of what its frameworks refuse: Reminders refusing a move across a shared list (ReminderKit error -3002), Contacts refusing to save a card with a note, Notes losing checklists when a body is written back, and Messages recording a failed send like a sent one are each written up there.
+
 Two Objective-C traps are worth knowing before the first change:
 
 - **Booleans.** `@(a == b)` boxes a number, which JSON carries as `0` or `1`. Write `cond ? @YES : @NO`.

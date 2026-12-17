@@ -1,7 +1,7 @@
-import { visitIdOf } from "./tab-history";
-import { type WindowTab } from "@/client/atoms/window";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { useAddBookmark, useBookmarkActions } from "@/client/bookmarks/actions";
-import { addressOfTab } from "@/client/bookmarks/address";
+import { addressOfTab } from "@/shared/bookmark-address";
 import {
   RevealInFolderIcon,
   ShowInFolderIcon,
@@ -39,9 +39,9 @@ import { askChatHead } from "./chat-head-requests";
 import { type Chat } from "./chats";
 import { liveProject } from "./project-wells";
 import { type RowAction } from "./row-shell";
-import { chatOfTab } from "./tab-model";
+import { chatOfTab } from "@/shared/window/tab-model";
 import { useBookmarkEdits } from "./bookmark-edits";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 
 /** One thing a tab offers, in its own menu and in the command menu alike. */
 export type TabAction = RowAction;

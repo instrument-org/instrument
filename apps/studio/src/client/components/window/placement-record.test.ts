@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { fileHref } from "@/shared/computer-href";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
@@ -7,9 +7,9 @@ import {
   type BesideAsk,
   handOverBesideChat,
   openBesideChat,
-} from "./beside-chat";
-import { groupLayoutOf, type WindowTabs } from "./tab-model";
-import { chatHref, newChatHref } from "./window-href";
+} from "@/shared/window/beside-chat";
+import { groupLayoutOf, type WindowTabs } from "@/shared/window/tab-model";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 /**
  * Where everything opened beside a chat lands today, the person's opens and

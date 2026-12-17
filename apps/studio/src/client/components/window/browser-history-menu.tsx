@@ -9,11 +9,11 @@ import {
   DropdownMenuSubTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { useWindow } from "@/client/components/window/context";
-import { SCREEN_ROUTES } from "@/client/components/window/window-href";
+import { SCREEN_ROUTES } from "@/shared/window/window-href";
 import { useRecentPages } from "@/client/hooks/use-browser-history";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 
-import { shownAddress } from "./omnibar-match";
+import { shownAddress } from "@/shared/window/omnibar-match";
 import { usePageClicks } from "./page-menu";
 
 /** The middle button's half of a row's clicks, for a menu row whose plain click is its `onSelect`. */

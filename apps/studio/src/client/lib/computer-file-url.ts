@@ -1,4 +1,4 @@
-import { segmentsOf } from "@/client/components/window/host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { safe } from "@orpc/client";
 
 import { rpcClient } from "../rpc/client";

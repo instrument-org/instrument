@@ -1,9 +1,13 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { type TabId, type TabsModel } from "@/shared/tabs";
 
-import { closedSidesOf, isFreshTab, isHomeTab } from "./tab-model";
-import { closedSideOf, closedTabGroupOf } from "./closed-entry";
-import { matchScreen, type Screen } from "./window-href";
+import {
+  closedSidesOf,
+  isFreshTab,
+  isHomeTab,
+} from "@/shared/window/tab-model";
+import { closedSideOf, closedTabGroupOf } from "@/shared/window/closed-entry";
+import { matchScreen, type Screen } from "@/shared/window/window-href";
 
 /** The screens a group of nothing else is not listed for, as each is one press away. */
 const NOT_LISTED: ReadonlySet<Screen["kind"]> = new Set(["activity"]);

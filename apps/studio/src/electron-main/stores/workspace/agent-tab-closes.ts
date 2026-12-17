@@ -1,9 +1,9 @@
-import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
+import { NEW_TAB_HREF, type WindowTab } from "@/shared/window/window-tab";
 import {
   keptOf,
   withGroupClosed,
   withTabClosed,
-} from "@/client/components/window/closed-tabs";
+} from "@/shared/window/closed-tabs";
 import {
   agentCloseKeeps,
   groupLayoutOf,
@@ -13,10 +13,10 @@ import {
   tabNamed,
   tabsIn,
   type WindowTabs,
-} from "@/client/components/window/tab-model";
-import { groupHref } from "@/client/components/window/window-href";
+} from "@/shared/window/tab-model";
+import { groupHref } from "@/shared/window/window-href";
 import { type TabId, type TabsModel } from "@/shared/tabs";
-import { type TabCommand } from "@/client/components/window/tab-ops";
+import { type TabCommand } from "@/shared/window/tab-ops";
 import { type AgentClosed } from "@/shared/kept-state";
 import {
   type VisitId,

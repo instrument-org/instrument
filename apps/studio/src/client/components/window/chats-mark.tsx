@@ -26,7 +26,7 @@ import { ScreenMark } from "./screen-mark";
 import { useShell } from "./shell-context";
 import { useMinuteClock } from "./use-minute-clock";
 import { useSetChatProject } from "./use-set-chat-project";
-import { CHATS_INDEX_HREF, chatHref } from "./window-href";
+import { CHATS_INDEX_HREF, chatHref } from "@/shared/window/window-href";
 
 /** How many chats the menu lists, newest first. */
 const RECENT_CHATS_SHOWN = 12;

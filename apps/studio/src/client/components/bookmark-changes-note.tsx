@@ -1,5 +1,5 @@
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
-import { undoBookmarkChanges } from "@/client/bookmarks/agent-changes";
+import { undoBookmarkChanges } from "@/shared/bookmark-agent-changes";
 import {
   applyBookmarkOpsAtom,
   bookmarksStateAtom,

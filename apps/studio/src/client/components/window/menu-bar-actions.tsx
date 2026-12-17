@@ -17,7 +17,7 @@ import { setMenuActionRuns } from "./menu-action-runs";
 import { chatListOptions } from "./chat-list-query";
 import { useMenuCommands } from "./command-menu-commands";
 import { useFrontTabActions } from "./tab-actions";
-import { chatOfTab } from "./tab-model";
+import { chatOfTab } from "@/shared/window/tab-model";
 import { useTabTitle } from "./tab-title";
 import { useRecentlyClosed } from "./window-space-menu";
 import { useWindowTabs } from "./window-tabs";

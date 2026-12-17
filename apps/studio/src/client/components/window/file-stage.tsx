@@ -1,5 +1,5 @@
 import { type FileSystemFileItem } from "@/client/components/extend/file-system-types";
-import { getFileType } from "@/client/lib/get-file-type";
+import { getFileType } from "@/shared/get-file-type";
 import { cn } from "@/client/lib/utils";
 import { useEffect, useState } from "react";
 

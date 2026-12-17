@@ -22,7 +22,7 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useSetAtom } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 
 import { pageIdOfTab } from "./hosted-page";
 import { OverPage } from "./over-page";

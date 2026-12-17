@@ -1,7 +1,7 @@
 import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
 import { keyboardSide } from "@/client/lib/keyboard-place";
 import { isWebAddress, OUTSIDE_FILES_MAX } from "@instrument-org/shared";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { SCREENS } from "@/shared/instrument-screens";
 import { isUpdateOnItsWay } from "@/client/hooks/use-sidebar-alert";
@@ -19,7 +19,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useStore } from "jotai";
 import { useRef, useState } from "react";
 import { type useAppTabs, appTabsAtom, groupOfHref } from "./app-tabs";
-import { newTabHrefOn } from "./beside-chat";
+import { newTabHrefOn } from "@/shared/window/beside-chat";
 import { editField } from "./omnibar-field";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import {
@@ -29,7 +29,7 @@ import {
   selectedTabIn,
   tabShowing,
   tabsIn,
-} from "./tab-model";
+} from "@/shared/window/tab-model";
 import { PINNED_GROUP_CLOSE_MS, pinnedGroupCloses } from "./pinned-group-close";
 import { sidebarRowOrderAtom, tabAtChord } from "./held-chord-hints";
 import { type useDrafts } from "./use-drafts";
@@ -50,7 +50,7 @@ import {
   groupAlong,
 } from "./tab-groups";
 import { windowTabGroupsAtom } from "./open-groups";
-import { chatOfHref } from "./window-href";
+import { chatOfHref } from "@/shared/window/window-href";
 import {
   type useWindowTabs,
   groupOnScreenAtom,

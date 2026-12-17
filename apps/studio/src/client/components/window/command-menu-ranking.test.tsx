@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { renderWithProviders } from "@/tests/render";
 import { installWindowStubs } from "@/tests/window-stubs";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Chat } from "./chats";
 import { useCommandMenuRows } from "./command-menu";
-import { chatHref, newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 /** What the window says of its tabs and groups, and what the menu asked of it. */
 const shell = vi.hoisted(() => ({

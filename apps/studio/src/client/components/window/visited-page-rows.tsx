@@ -9,7 +9,7 @@ import { type ReactNode } from "react";
 import { contentOfAddress, useContentDrag } from "./drag/content-drag";
 import { PageContextMenu, usePageClicks } from "./page-menu";
 import { PageTooltip } from "./page-tooltip";
-import { shownAddress } from "./omnibar-match";
+import { shownAddress } from "@/shared/window/omnibar-match";
 import { withoutWww } from "@instrument-org/shared";
 
 /**

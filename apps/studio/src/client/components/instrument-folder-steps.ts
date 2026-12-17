@@ -1,4 +1,4 @@
-import { folderOf } from "@/client/components/window/host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { folderLabel } from "@/client/lib/path-utils";
 import { type RPCOutput } from "@/client/rpc/client";
 import { folderRefusalSentence } from "@/shared/workspace-folder-refusal";

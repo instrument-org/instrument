@@ -1,7 +1,7 @@
 import { displayLocale } from "@/client/lib/display-locale";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { isLayerUp } from "@/client/lib/keyboard-place";
 import {
   bookmarksToOpen,
@@ -38,12 +38,8 @@ import {
 } from "@/client/components/ui/tooltip";
 import { useWindow } from "@/client/components/window/context";
 import { askedOfBookmark } from "@/client/components/window/open-ask";
-import {
-  APPS_HREF,
-  BROWSER_HREF,
-  rowWidthAtom,
-  sidePanelLayoutWidthAtom,
-} from "@/client/atoms/window";
+import { rowWidthAtom, sidePanelLayoutWidthAtom } from "@/client/atoms/window";
+import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import {
   SIDE_PANEL_WIDTH_DEFAULT,
@@ -164,7 +160,7 @@ import { DROP_TONE } from "./drag/tone";
 import { DraftRow } from "./draft-row";
 import { TAGS, ViewButton } from "./filter-head";
 import { GROUP_WIDTH_MIN } from "./group-sidebar";
-import { SIDE_WIDTH_MIN } from "./side-widths";
+import { SIDE_WIDTH_MIN } from "@/shared/window/side-widths";
 import {
   useAllBookmarksTarget,
   useOutlineDrop,
@@ -195,12 +191,12 @@ import {
   useSidePanel,
 } from "./side-panel-state";
 import { useWindowTabs } from "./window-tabs";
-import { panelPickBeside } from "./beside-chat";
+import { panelPickBeside } from "@/shared/window/beside-chat";
 import { useProjectShift } from "./use-project-shift";
 import { NoSearchResults, SearchField } from "./search-field";
 import { useShell } from "./shell-context";
 import { useMinuteClock } from "./use-minute-clock";
-import { chatHref, newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 /** Where the group up draws its side panel: the window's column at its right edge (`SidePanelSlot`). */
 const sidePanelSlotAtom = atom<HTMLElement | null>(null);

@@ -8,7 +8,7 @@ import {
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
 import { useBookmarkActions } from "@/client/bookmarks/actions";
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { fileAddressOf } from "@/shared/bookmark-address";
 import { fileRowWords, revealInFileManager } from "@/client/lib/show-in-files";
 import { toast } from "@/client/lib/toast";
 import { isMacOS } from "@/client/lib/utils";
@@ -21,7 +21,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useWindow } from "./context";
 import { type OpenAsk } from "./open-ask";
-import { segmentsOf } from "./host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { LinkRowItems } from "./place-items";
 
 /**

@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { renderWithProviders } from "@/tests/render";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { queryOptions } from "@tanstack/react-query";
@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type Chat } from "./chats";
 import { GroupLeadItems } from "./group-lead-items";
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 /** What the menu asked of the window and of main, by name. */
 const calls = vi.hoisted(() => ({ change: vi.fn(), rpc: vi.fn() }));

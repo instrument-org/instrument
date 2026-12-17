@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { fileHref } from "@/shared/computer-href";
 
 import { type Chat } from "./chats";
@@ -14,7 +14,7 @@ import {
   tabsBesideLead,
   taskLines,
 } from "./row-lines";
-import { newChatHref } from "./window-href";
+import { newChatHref } from "@/shared/window/window-href";
 
 /** The fields a row reads off a chat, as the chat list's tests stand in for one. */
 function chatWith(fields: Partial<Chat> & Pick<Chat, "title">): Chat {

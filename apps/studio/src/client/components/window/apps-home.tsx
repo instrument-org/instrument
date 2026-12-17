@@ -14,7 +14,7 @@ import {
   appCategoryGroups,
   appsPartLabel,
   type AppsPart,
-} from "@/client/components/window/apps-parts";
+} from "@/shared/window/apps-parts";
 import {
   AllLink,
   AppRow,

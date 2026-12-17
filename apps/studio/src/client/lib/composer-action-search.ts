@@ -1,4 +1,4 @@
-import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
+import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 
 export interface ComposerActionMatch<T> {
   action: T;

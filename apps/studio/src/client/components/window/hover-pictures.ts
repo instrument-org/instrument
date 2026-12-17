@@ -1,9 +1,9 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { atom, useAtomValue } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { useMemo } from "react";
 
-import { type GroupLayout } from "./tab-model";
+import { type GroupLayout } from "@/shared/window/tab-model";
 
 /** A picture on hand: when it was taken and what it is shown of. */
 export interface HoverPicture {

@@ -39,7 +39,7 @@ The scheduler lives in the main process and owns nothing but timing; a run is an
 
 Many scheduled jobs need a web page, and today a run can't get one:
 
-- An agent's page opens only in its chat's tab group, and a chat with none is refused with `NO_CHAT_TAB` (`apps/studio/src/client/components/window/agent-opens.ts`). A scheduled chat nobody has open has no tab group.
+- An agent's page opens only in its chat's tab group, and a chat with none is refused with `NO_CHAT_TAB` (`apps/studio/src/shared/window/agent-opens.ts`). A scheduled chat nobody has open has no tab group.
 - The page is a `<webview>` guest in an app window's renderer. With no app window, nothing answers the request for a tab (`askWindow`, `WINDOW_TAB_TIMEOUT_MS` in `packages/workspace/src/lib/chat/window-tab.ts`), and a guest dies with its window.
 
 The fix has two parts:

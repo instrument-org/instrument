@@ -1,6 +1,6 @@
 import type { FileSystemView } from "@/client/components/extend/file-system-types";
 
-import { isInside } from "./host-path";
+import { isInside } from "@/shared/window/host-path";
 
 /**
  * One step of a Files tab's history, as its `/files` address holds it: where

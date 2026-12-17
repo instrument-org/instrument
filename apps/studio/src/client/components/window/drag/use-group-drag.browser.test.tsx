@@ -1,5 +1,5 @@
 import { renderInBrowser } from "@/tests/render-browser";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { getDefaultStore, useAtomValue } from "jotai";
 import { afterEach, expect, it, vi } from "vitest";
 

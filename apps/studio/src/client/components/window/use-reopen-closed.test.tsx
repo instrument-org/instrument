@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { type TabRouter } from "@/client/lib/tab-router";
 import { setTabRouter } from "@/client/lib/tab-router-registry";
 import { TabIdSchema } from "@/shared/tabs";
@@ -12,9 +12,9 @@ import { describe, expect, it, vi } from "vitest";
 import { seedAppTabsAtom } from "./app-tabs";
 import { seedWindowTabGroupsAtom, windowTabGroupsAtom } from "./open-groups";
 import { type TabGroup, useTabGroupActions } from "./tab-groups";
-import { groupLayoutOf } from "./tab-model";
+import { groupLayoutOf } from "@/shared/window/tab-model";
 import { useReopenClosed } from "./use-reopen-closed";
-import { groupHref } from "./window-href";
+import { groupHref } from "@/shared/window/window-href";
 import {
   seedWindowTabsAtom,
   useWindowTabs,

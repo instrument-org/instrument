@@ -1,6 +1,6 @@
 import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { hasReplyWaitingAtom } from "@/client/drafts/store";
-import { chatHref } from "@/client/components/window/window-href";
+import { chatHref } from "@/shared/window/window-href";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import { PageOpenContext } from "@/client/components/page-open-context";

@@ -70,7 +70,7 @@ import {
 import {
   resolveUrlOrSearch,
   webSearchUrl,
-} from "@/client/lib/resolve-url-or-search";
+} from "@/shared/resolve-url-or-search";
 import { leaveField } from "@/client/lib/keyboard-home";
 import {
   showInFolder,
@@ -85,13 +85,13 @@ import {
   isResponseDocument,
   READ_RESPONSE_DOCUMENT,
 } from "@/client/lib/failed-load-copy";
-import { segmentsOf } from "@/client/components/window/host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { useTabsAtom } from "@/client/components/window/window-tabs";
 import {
   type PageCover,
   pageCoverOf,
 } from "@/client/components/window/page-cover";
-import { type TypedPath } from "@/client/lib/typed-path";
+import { type TypedPath } from "@/shared/typed-path";
 import { fileHref } from "@/shared/computer-href";
 import { APP_NAME, displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";

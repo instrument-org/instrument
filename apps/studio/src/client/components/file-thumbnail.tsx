@@ -1,6 +1,6 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
-import { type FileType, getFileType } from "@/client/lib/get-file-type";
+import { type FileType, getFileType } from "@/shared/get-file-type";
 import { useSeenSrc } from "@/client/lib/use-seen-src";
 import { cn } from "@/client/lib/utils";
 import { type ReactNode, useState } from "react";

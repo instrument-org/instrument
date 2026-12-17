@@ -32,7 +32,7 @@ App checks after steps 1, 3, 7 and 8, on a fixture workspace (`studio-drive boot
 
 ## Out of scope
 
-- `appTabsAtom` and its model (`lib/tabs-model.ts`): already one router per tab, and the pattern the rest follows.
+- `appTabsAtom` and its model (`shared/tabs-model.ts`): already one router per tab, and the pattern the rest follows.
 - The rename of `file-system.tsx`'s views; splitting it is a separate, optional step if time allows.
 - The workspace's records and RPC beyond the one browser-state write in step 8, which another change is reworking.
 - Any visible change to what a tab, an arrow or a chord does. Where a step would need one, it stops and asks.

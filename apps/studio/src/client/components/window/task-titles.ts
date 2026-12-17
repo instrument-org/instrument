@@ -6,7 +6,7 @@ import { isEqual } from "radashi";
 import { appTabsAtom } from "./app-tabs";
 import { useTaskTitlesOf } from "./child-tasks-query";
 import { tasksOfHref } from "./tab-location";
-import { type WindowTabs } from "./tab-model";
+import { type WindowTabs } from "@/shared/window/tab-model";
 import { useTabsAtom } from "./window-tabs";
 
 type TaskOnTab = { chat: ChatId; id: StoreId.Session };

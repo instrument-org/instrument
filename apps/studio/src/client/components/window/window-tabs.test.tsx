@@ -1,4 +1,4 @@
-import { BROWSER_HREF } from "@/client/atoms/window";
+import { BROWSER_HREF } from "@/shared/window/window-tab";
 import {
   deleteGroupTabRouter,
   getGroupTabRouter,
@@ -24,7 +24,7 @@ import {
   useWindowTabs,
   windowTabsAtom,
 } from "./window-tabs";
-import { newChatHref } from "./window-href";
+import { newChatHref } from "@/shared/window/window-href";
 
 const CHAT = ChatIdSchema.parse("2026-10-01-roofer");
 const GROUP = "group:1";

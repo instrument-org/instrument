@@ -1,4 +1,4 @@
-import { type TabVisit, type WindowTab } from "@/client/atoms/window";
+import { type TabVisit, type WindowTab } from "@/shared/window/window-tab";
 import { describe, expect, it } from "vitest";
 
 import { type StepDirection, stepOf, stepStackOf } from "./tab-steps";

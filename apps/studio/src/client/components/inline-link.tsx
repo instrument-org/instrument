@@ -1,8 +1,8 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { GenericAppIcon } from "@/client/components/icons/generic-app-icon";
 import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import {
   keepMiddleButtonFromScrolling,
   useGesturesFor,
@@ -65,8 +65,8 @@ import { ProjectMark } from "./window/project-mark";
 import { useProjectsById } from "./window/projects-by-id";
 import { useAppsBySlug } from "./window/apps-by-slug";
 import { contentOfAddress, useContentDrag } from "./window/drag/content-drag";
-import { closedTabsOf } from "./window/closed-entry";
-import { tabNamed } from "./window/tab-model";
+import { closedTabsOf } from "@/shared/window/closed-entry";
+import { tabNamed } from "@/shared/window/tab-model";
 import { windowTabsAtom } from "./window/window-tabs";
 import { InstrumentGlyph } from "./wordmark";
 import { UNBROKEN_LABEL_MAX } from "./reply-blocks/rehype-unbroken-inline";

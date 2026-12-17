@@ -16,7 +16,7 @@ import { debounce } from "radashi";
 import { memo, useEffect, useRef, useState } from "react";
 
 import { CopyButton } from "./copy-button";
-import { splitQuotes } from "@/client/lib/message-quotes";
+import { splitQuotes } from "@/shared/message-quotes";
 
 import { SkillMentionText } from "./skill-mention-text";
 import { useKeptOpen } from "./transcript/kept-open";

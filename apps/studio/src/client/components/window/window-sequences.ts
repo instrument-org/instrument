@@ -1,5 +1,5 @@
-import { type WindowTab } from "@/client/atoms/window";
-import { emptyTabsModel, forgetClosed } from "@/client/lib/tabs-model";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { emptyTabsModel, forgetClosed } from "@/shared/tabs-model";
 import { unlistedTabGroups, WINDOW_TABS_KEY } from "@/shared/kept-state";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
 import fc from "fast-check";
@@ -10,17 +10,21 @@ import {
   sidebarPlaceOf,
   withGroupClosed,
   withTabClosed,
-} from "./closed-tabs";
+} from "@/shared/window/closed-tabs";
 import {
   everyTabId,
   groupLayoutOf,
   reopenedTab,
   tabsIn,
   type WindowTabs,
-} from "./tab-model";
-import { joinTabGroups, splitTabGroups } from "./tab-members";
-import { listedWith, listedWithout } from "./tab-group-list-ops";
-import { applyTabCommand, type TabOp, type TabOpArgs } from "./tab-ops";
+} from "@/shared/window/tab-model";
+import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
+import { listedWith, listedWithout } from "@/shared/window/tab-group-list-ops";
+import {
+  applyTabCommand,
+  type TabOp,
+  type TabOpArgs,
+} from "@/shared/window/tab-ops";
 
 /**
  * Random sequences of what a person does across several windows on one

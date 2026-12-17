@@ -19,7 +19,7 @@ import {
   useInstallAsksForPassword,
   useInstallUpdate,
 } from "@/client/components/use-install-update";
-import { SCREEN_ROUTES } from "@/client/components/window/window-href";
+import { SCREEN_ROUTES } from "@/shared/window/window-href";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { useOpenGestures } from "@/client/hooks/use-open-target";
 import { downloadLine } from "@/client/lib/update-progress";

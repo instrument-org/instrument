@@ -1,19 +1,16 @@
-import { visitIdOf } from "@/client/components/window/tab-history";
-import { type WindowTab } from "@/client/atoms/window";
-import { bookmarkListing } from "@/client/bookmarks/listing";
-import { notAPageToRead } from "@/client/components/window/agent-opens";
-import { pageTabTitle } from "@/client/components/window/file-tabs";
-import {
-  describedTab,
-  groupReadOf,
-} from "@/client/components/window/group-awareness";
-import { historyVisits } from "@/client/components/window/history-visits";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { bookmarkListing } from "@/shared/bookmark-listing";
+import { notAPageToRead } from "@/shared/window/agent-opens";
+import { pageTabTitle } from "@/shared/window/file-tabs";
+import { describedTab, groupReadOf } from "@/shared/window/group-awareness";
+import { historyVisits } from "@/shared/window/history-visits";
 import {
   groupLayoutOf,
   tabNamed,
   type WindowTabs,
-} from "@/client/components/window/tab-model";
-import { matchScreen } from "@/client/components/window/window-href";
+} from "@/shared/window/tab-model";
+import { matchScreen } from "@/shared/window/window-href";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { readBookmarks } from "@/electron-main/bookmarks/serve-bookmarks";
 import { guestArrived } from "@/electron-main/stores/workspace/tab-guests";

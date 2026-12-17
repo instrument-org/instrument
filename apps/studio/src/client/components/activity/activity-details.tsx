@@ -15,7 +15,7 @@ import {
   type TimelineEntry,
   turnParts,
   turnPlaceOf,
-} from "@/client/components/activity/activity-timeline";
+} from "@/shared/activity-timeline";
 import { CopyButton } from "@/client/components/copy-button";
 import { FolderTrail } from "@/client/components/folder-trail";
 import { Button } from "@/client/components/ui/button";
@@ -29,10 +29,10 @@ import {
   InfoRow,
   PathInfo,
 } from "@/client/components/window/file-info";
-import { folderOf, nameOf } from "@/client/components/window/host-path";
+import { folderOf, nameOf } from "@/shared/window/host-path";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { displayLocale } from "@/client/lib/display-locale";
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { commandKeyHeld, osConventions } from "@/client/lib/utils";
 import { APP_NAME } from "@instrument-org/shared";

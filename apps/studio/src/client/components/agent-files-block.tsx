@@ -11,7 +11,7 @@ import {
 } from "@/client/hooks/use-open-target";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
-import { getFileKindLabel, isMediaFile } from "@/client/lib/get-file-type";
+import { getFileKindLabel, isMediaFile } from "@/shared/get-file-type";
 import { cn } from "@/client/lib/utils";
 import {
   type ChatId,

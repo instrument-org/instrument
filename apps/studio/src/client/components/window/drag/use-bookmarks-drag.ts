@@ -1,9 +1,9 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import {
   addressOfTab,
   fileAddressOf,
   sameAddress,
-} from "@/client/bookmarks/address";
+} from "@/shared/bookmark-address";
 import { type DropTarget, moveOps } from "@/client/bookmarks/outline";
 import {
   applyBookmarkOpsAtom,
@@ -20,8 +20,8 @@ import {
 } from "@/shared/bookmarks";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 
-import { segmentsOf } from "../host-path";
-import { bareAddress } from "../omnibar-match";
+import { segmentsOf } from "@/shared/window/host-path";
+import { bareAddress } from "@/shared/window/omnibar-match";
 import { useWindowTabs } from "../window-tabs";
 import { holds, type Point } from "./landing";
 import { dragAtom, useDropTarget } from "./session";

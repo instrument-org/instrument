@@ -2,7 +2,7 @@ import {
   getFaviconUrl,
   markIconlessThisSession,
 } from "@/client/lib/favicon-url";
-import { isWebPage } from "@/client/lib/open-target";
+import { isWebPage } from "@/shared/open-target";
 import { markdownLinkText, splitLinks } from "@/shared/link-text";
 import { type Node as ProseMirrorNode } from "prosemirror-model";
 import {

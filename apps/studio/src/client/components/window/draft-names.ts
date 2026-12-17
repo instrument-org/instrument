@@ -1,7 +1,7 @@
 import { useLayoutEffect } from "react";
 
-import { type GroupOwn, chatOfTab } from "./tab-model";
-import { type WindowTab } from "@/client/atoms/window";
+import { type GroupOwn, chatOfTab } from "@/shared/window/tab-model";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { useWindowTabs } from "./window-tabs";
 
 /**

@@ -1,5 +1,5 @@
-import { visitIdOf } from "./tab-history";
-import { type WindowTab } from "@/client/atoms/window";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import {
   type GroupTabLanding,
@@ -17,10 +17,14 @@ import { endFromElsewhere } from "./drag/session";
 import { settleTabMove } from "./move-tab";
 import { fillRoom } from "./sidebar-drop";
 import { showTabCarryView, tabCarryViewAtom } from "./tab-carry-view";
-import { groupLayoutOf, tabsIn, type WindowTabs } from "./tab-model";
+import {
+  groupLayoutOf,
+  tabsIn,
+  type WindowTabs,
+} from "@/shared/window/tab-model";
 import { type TabGroup, useOpenGroups, useTabGroupActions } from "./tab-groups";
 import { windowTabGroupsAtom } from "./open-groups";
-import { groupHref } from "./window-href";
+import { groupHref } from "@/shared/window/window-href";
 import {
   groupOnScreenAtom,
   useWindowTabs,

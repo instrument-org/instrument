@@ -12,7 +12,7 @@ import {
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { WINDOW_LAYERS } from "@/client/lib/window-layers";
 import { getGuestElement, onPageEdge } from "@/client/lib/browser-pool";
-import { fileUrlOf } from "@/client/lib/file-url";
+import { fileUrlOf } from "@/shared/file-url";
 import { pageOfPress } from "@/client/lib/page-keyboard";
 import { currentOs } from "@/client/lib/utils";
 import { isTypingTarget } from "@/client/lib/is-typing-target";

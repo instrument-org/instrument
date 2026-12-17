@@ -6,7 +6,11 @@ import { useContext, useEffect, useEffectEvent } from "react";
 
 import { chatsAskOf, showChatsInPanel } from "./chats-ask";
 import { WindowContext } from "./context";
-import { asksPartOf, matchScreen, showsSame } from "./window-href";
+import {
+  asksPartOf,
+  matchScreen,
+  showsSame,
+} from "@/shared/window/window-href";
 import { useWindowTabs } from "./window-tabs";
 
 type WindowTabsHandle = ReturnType<typeof useWindowTabs>;

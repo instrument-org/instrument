@@ -2,7 +2,7 @@ import { openSettings } from "@/client/atoms/settings-modal";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { useWindow } from "@/client/components/window/context";
 import { useTabGroupActions } from "@/client/components/window/tab-groups";
-import { chatOfHref } from "@/client/components/window/window-href";
+import { chatOfHref } from "@/shared/window/window-href";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";

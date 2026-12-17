@@ -1,13 +1,10 @@
-import { type WindowTab } from "@/client/atoms/window";
-import { agentChatTabOf } from "@/client/components/window/agent-opens";
-import { agentOpenOf } from "@/client/components/window/beside-chat";
-import {
-  groupLayoutOf,
-  type WindowTabs,
-} from "@/client/components/window/tab-model";
-import { firstVisitOf } from "@/client/components/window/tab-history";
-import { type TabCommand } from "@/client/components/window/tab-ops";
-import { chatHref } from "@/client/components/window/window-href";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { agentChatTabOf } from "@/shared/window/agent-opens";
+import { agentOpenOf } from "@/shared/window/beside-chat";
+import { groupLayoutOf, type WindowTabs } from "@/shared/window/tab-model";
+import { firstVisitOf } from "@/shared/window/tab-history";
+import { type TabCommand } from "@/shared/window/tab-ops";
+import { chatHref } from "@/shared/window/window-href";
 import { chatOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {

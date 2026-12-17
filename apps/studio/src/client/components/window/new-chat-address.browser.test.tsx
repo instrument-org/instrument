@@ -7,7 +7,11 @@ import { getDefaultStore } from "jotai";
 import { expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { draftOfTab, isHomeTab, selectedTabIn } from "./tab-model";
+import {
+  draftOfTab,
+  isHomeTab,
+  selectedTabIn,
+} from "@/shared/window/tab-model";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
 function tabUp() {

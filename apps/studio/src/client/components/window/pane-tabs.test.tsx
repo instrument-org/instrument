@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { type Chat } from "./chats";
 import { PaneTabs } from "./pane-tabs";
 import { taskHref } from "./tab-location";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 const CHAT = ChatIdSchema.parse("2026-11-17-compare-plans");
 // The chat list as a test sets it, read by the list's mock at each render.

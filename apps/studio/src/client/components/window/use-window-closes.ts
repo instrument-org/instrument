@@ -9,10 +9,10 @@ import {
   newChatBoxesAtom,
   settleMadeDraft,
 } from "@/client/drafts/new-chat-box";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { wasPagePressed } from "@/client/lib/page-keyboard";
-import { emptyTabsModel, type TabsModel } from "@/client/lib/tabs-model";
-import { freshTabId } from "@/client/lib/tab-actions";
+import { emptyTabsModel, type TabsModel } from "@/shared/tabs-model";
+import { freshTabId } from "@/shared/tab-actions";
 import { type TabId } from "@/shared/tabs";
 import { keepListening } from "@/client/lib/keep-listening";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
@@ -23,11 +23,11 @@ import {
   withGroupClosed,
   withSideClosed,
   withTabClosed,
-} from "./closed-tabs";
+} from "@/shared/window/closed-tabs";
 import { useStopBeforeClosing } from "./stop-before-closing";
 import { useSetAtom, useStore } from "jotai";
 import { useEffect, useEffectEvent } from "react";
-import { appTabCommand } from "./app-tab-ops";
+import { appTabCommand } from "@/shared/window/app-tab-ops";
 import { appTabsAtom } from "./app-tabs";
 import {
   agentCloseKeeps,
@@ -36,10 +36,10 @@ import {
   pagesOfTab,
   sideIndexOf,
   tabsIn,
-} from "./tab-model";
+} from "@/shared/window/tab-model";
 import { type useOpenGroups, type useTabGroupActions } from "./tab-groups";
 import { windowTabGroupsAtom } from "./open-groups";
-import { groupHref } from "./window-href";
+import { groupHref } from "@/shared/window/window-href";
 import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 export function useWindowCloses({

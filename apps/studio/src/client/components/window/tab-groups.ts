@@ -1,7 +1,7 @@
-import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
+import { NEW_TAB_HREF, type WindowTab } from "@/shared/window/window-tab";
 import { draftsAtom, draftsLoadedAtom } from "@/client/drafts/store";
 import { keptInOtherWindows } from "@/client/lib/kept-state";
-import { freshTabId } from "@/client/lib/tab-actions";
+import { freshTabId } from "@/shared/tab-actions";
 import { rpcClient } from "@/client/rpc/client";
 import { walkedToPlace } from "@/shared/computer-href";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
@@ -16,10 +16,10 @@ import { unique } from "radashi";
 import { atom, useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useRef } from "react";
 
-import { appTabCommand, INBOX_HREF } from "./app-tab-ops";
-import { newTabHrefOn } from "./beside-chat";
+import { appTabCommand, INBOX_HREF } from "@/shared/window/app-tab-ops";
+import { newTabHrefOn } from "@/shared/window/beside-chat";
 import { starterNoteAtom } from "./starter-note";
-import { tabGroupListCommand } from "./tab-group-list-ops";
+import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
 import {
   appTabsAtom,
   groupOfHref,
@@ -54,7 +54,7 @@ import {
   tabShowing,
   tabsIn,
   type WindowTabs,
-} from "./tab-model";
+} from "@/shared/window/tab-model";
 import { openLinkAddress } from "./open-link-address";
 import {
   chatHref,
@@ -63,7 +63,7 @@ import {
   matchScreen,
   newChatHref,
   newGroupKey,
-} from "./window-href";
+} from "@/shared/window/window-href";
 import {
   glintingNewChatTabsAtom,
   groupOnScreenAtom,

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { holds, type Point, type Rect } from "./drag/landing";
 import { dragAtom, useDropTarget } from "./drag/session";
 import { type DroppedFile, type Held, type Landing } from "./drag/types";
-import { folderOf, isInside } from "./host-path";
+import { folderOf, isInside } from "@/shared/window/host-path";
 import { SPRING_FLASH_MS, springTimer } from "./spring-loading";
 
 /** A row of Files' Favorites as a drop reads it: its folder, its name and where it is drawn, in the window's px. */

@@ -1,10 +1,10 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { renderWithProviders } from "@/tests/render";
 import { describe, expect, it } from "vitest";
 
 import { sidePanelRoomOf, splitOpensBesidePanel } from "./side-panel";
 import { sidePanelRoomAtomOf } from "./side-panel-state";
-import { groupLayoutOf } from "./tab-model";
+import { groupLayoutOf } from "@/shared/window/tab-model";
 import { useSidePanelRoom } from "./use-side-panel-room";
 import { type useWindowTabs } from "./window-tabs";
 

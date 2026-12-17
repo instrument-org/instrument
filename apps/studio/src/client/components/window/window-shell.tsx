@@ -44,14 +44,14 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { appTabsAtom, groupOfHref, placeOfHref, useAppTabs } from "./app-tabs";
-import { addressOfTab } from "@/client/bookmarks/address";
+import { addressOfTab } from "@/shared/bookmark-address";
 import { useMoveChatStarsToBookmarks } from "@/client/bookmarks/chat-stars";
 import { BookmarkAllTabs } from "./bookmark-all-tabs";
 import { tabTitle, useTabNames } from "./tab-title";
 import { BrowserTabs, type BrowserTabsHandle } from "./browser-tabs";
 import { type WindowContextValue as Screens } from "./context";
-import { tabNamed } from "./tab-model";
-import { closedTabsOf } from "./closed-entry";
+import { tabNamed } from "@/shared/window/tab-model";
+import { closedTabsOf } from "@/shared/window/closed-entry";
 import { MenuBarActions } from "./menu-bar-actions";
 import { pickAskOf } from "./open-ask";
 import { sidebarPeekAtom, useHeldChordHints } from "./held-chord-hints";
@@ -91,7 +91,11 @@ import {
 } from "./tab-groups";
 import { useOpenRecentChats } from "./recent-chat-groups";
 import { sidebarOpenAtom, sidebarWidthAtom } from "@/client/atoms/tab-groups";
-import { chatOfHref, matchScreen, newChatHref } from "./window-href";
+import {
+  chatOfHref,
+  matchScreen,
+  newChatHref,
+} from "@/shared/window/window-href";
 import { useWindowTabs } from "./window-tabs";
 import { SidePanelFloat, SidePanelRail } from "./side-panel";
 import {

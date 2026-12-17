@@ -1,4 +1,4 @@
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { hrefOfTarget } from "@/client/bookmarks/open-address";
 import { PageFavicon } from "@/client/components/favicon";
 import { iconHostOf } from "@/client/lib/favicon-url";

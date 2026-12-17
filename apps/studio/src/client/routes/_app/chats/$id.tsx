@@ -1,6 +1,6 @@
 import { GroupChatScreen } from "@/client/components/window/chat-tab-screens";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import { chatOfHref } from "@/client/components/window/window-href";
+import { chatOfHref } from "@/shared/window/window-href";
 import { createFileRoute, useRouterState } from "@tanstack/react-router";
 
 /**

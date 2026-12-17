@@ -4,7 +4,7 @@ import {
   DOCUMENT_EXTENSIONS,
   type FileType,
   MEDIA_EXTENSIONS,
-} from "../client/lib/get-file-type";
+} from "./get-file-type";
 
 /**
  * Every extension a viewer opens, by the viewer that opens it: what the

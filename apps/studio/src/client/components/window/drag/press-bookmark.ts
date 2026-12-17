@@ -1,4 +1,4 @@
-import { addressOfTab, fileAddressOf } from "@/client/bookmarks/address";
+import { addressOfTab, fileAddressOf } from "@/shared/bookmark-address";
 import { StoreId } from "@instrument-org/workspace/client";
 
 import { pressToHold } from "./session";

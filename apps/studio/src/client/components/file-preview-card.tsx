@@ -10,7 +10,7 @@ import {
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { downloadFile } from "@/client/lib/file-actions";
-import { getFileKindLabel, getFileType } from "@/client/lib/get-file-type";
+import { getFileKindLabel, getFileType } from "@/shared/get-file-type";
 import { readUnknownDuration } from "@/client/lib/media-duration";
 import { displayPath } from "@/client/lib/path-utils";
 import { cn } from "@/client/lib/utils";

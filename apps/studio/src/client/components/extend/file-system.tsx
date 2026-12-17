@@ -10,7 +10,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@/client/components/ui/dropdown-menu";
-import { getFileType } from "@/client/lib/get-file-type";
+import { getFileType } from "@/shared/get-file-type";
 import { preloadPicture } from "@/client/lib/picture-preload";
 import {
   Select,

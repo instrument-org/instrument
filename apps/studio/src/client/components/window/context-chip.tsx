@@ -1,7 +1,7 @@
 import { displayLocale } from "@/client/lib/display-locale";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { type ChosenItem } from "@/shared/drafts";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import {
   FileSystemFolderGlyph,
   FileTypeIcon,
@@ -13,12 +13,12 @@ import {
 } from "@/client/components/ui/tooltip";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
-import { addressOfTab, fileAddressOf } from "@/client/bookmarks/address";
+import { addressOfTab, fileAddressOf } from "@/shared/bookmark-address";
 import {
   openClickGestures,
   useGesturesFor,
 } from "@/client/hooks/use-open-target";
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { asFolderPath, displayPath } from "@/client/lib/path-utils";
 import {
   COMPOSER_CHIP_CLASSNAME,
@@ -42,11 +42,11 @@ import { TabIcon } from "./browser-tabs";
 import { WindowContext } from "./context";
 import { type OpenAsk } from "./open-ask";
 import { contentOfAddress, useContentDrag } from "./drag/content-drag";
-import { pageTabTitle } from "./file-tabs";
+import { pageTabTitle } from "@/shared/window/file-tabs";
 import { useVersionNamed } from "./file-versions";
-import { segmentsOf } from "./host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { screenIdentity, type ScreenNames } from "./screen-presentation";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 type SentChip = SessionMessageDataPart.SentChip;
 

@@ -10,7 +10,7 @@ import {
   QuoteSelection,
   type QuoteSelectionRef,
 } from "@/client/components/transcript/quote-selection";
-import { quotesOf } from "@/client/lib/message-quotes";
+import { quotesOf } from "@/shared/message-quotes";
 import {
   type PromptDraftKey,
   promptDraftRefAtom,
@@ -20,7 +20,7 @@ import {
   draftLinksOf,
   withChatAttached,
   withDraftLinks,
-} from "@/client/components/window/draft-links";
+} from "@/shared/window/draft-links";
 import { ProjectOffer } from "@/client/components/window/project-offer";
 import { ShellContext } from "@/client/components/window/shell-context";
 import { useStagedAskActions } from "@/client/components/window/staged-asks";
@@ -49,7 +49,7 @@ import {
 } from "@/client/drafts/store";
 import { captureException } from "@/client/lib/capture-exception";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
-import { APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
+import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
 import { useTabDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
@@ -155,7 +155,7 @@ import { chatListed, chatListOptions } from "../window/chat-list-query";
 import { askChatHead } from "../window/chat-head-requests";
 import { WindowContext } from "../window/context";
 import { useGroupTab } from "../window/group-tab";
-import { chatHref, newChatHref } from "../window/window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 import {
   type PendingPrompt,
   pendingPrompt,

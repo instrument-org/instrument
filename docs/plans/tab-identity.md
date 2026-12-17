@@ -4,11 +4,11 @@ Status: done.
 
 ## Why
 
-A tab has no id of its own. `WindowTab` is `TabHistory & TabVisit` ([`atoms/window.ts`](../../apps/studio/src/client/atoms/window.ts)), so the tab is its current visit and `id` is the visit's: a page's is its guest's session id, which the CDP bridge hands agent-browser as a target id. Every visit (`visitInTab`, `stepTabVisit` in [`tab-history.ts`](../../apps/studio/src/client/components/window/tab-history.ts)) builds a new tab out of the visit and copies by hand what should last, and identity was patched on in three side fields:
+A tab has no id of its own. `WindowTab` is `TabHistory & TabVisit` ([`atoms/window.ts`](../../apps/studio/src/client/atoms/window.ts)), so the tab is its current visit and `id` is the visit's: a page's is its guest's session id, which the CDP bridge hands agent-browser as a target id. Every visit (`visitInTab`, `stepTabVisit` in [`tab-history.ts`](../../apps/studio/src/shared/window/tab-history.ts)) builds a new tab out of the visit and copies by hand what should last, and identity was patched on in three side fields:
 
 - `agentId`, the id agents name the tab by (`agentIdOf`, 54 call sites);
 - `stripKey`, the strip's and React's key (55);
-- `reopenedFrom`, the ids it had before each reopen (`reopenedTab` in [`tab-model.ts`](../../apps/studio/src/client/components/window/tab-model.ts)).
+- `reopenedFrom`, the ids it had before each reopen (`reopenedTab` in [`tab-model.ts`](../../apps/studio/src/shared/window/tab-model.ts)).
 
 Lookups OR them three different ways (`isTabNamed`, `agentNamedTab` in [`hosted-page.ts`](../../apps/studio/src/client/components/window/hosted-page.ts), a plain `tabs.find((t) => t.id === id)`), and each transition decides by hand which tab-life fields survive. The live bug: the agent replacing its own scratch page with a file or an app screen (`replace` in `use-openers.ts`) drops `openedBy`, so the tab then counts as the person's ([review finding P](../reviews/2026-12-12-outgrown-structures.md)). The fixes so far, each for one transition: `002cb9bcd`, `93c777f5c`, `9141afa80`, `574b09259`, `aec8cd543`, `167c2aae2`, `54fbf1c9d`, `5510811ec`, `31a3314b4`.
 

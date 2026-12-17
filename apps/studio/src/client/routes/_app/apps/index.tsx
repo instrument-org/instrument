@@ -1,5 +1,5 @@
 import { AppsHome } from "@/client/components/window/apps-home";
-import { appsPartOf } from "@/client/components/window/apps-parts";
+import { appsPartOf } from "@/shared/window/apps-parts";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { useTabSurface } from "@/client/components/window/tab-surface";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";

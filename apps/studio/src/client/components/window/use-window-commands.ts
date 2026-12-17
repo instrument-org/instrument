@@ -30,7 +30,7 @@ import {
   holdGroupChord,
   interruptHeldHints,
 } from "@/client/components/window/held-chord-hints";
-import { SCREEN_ROUTES } from "@/client/components/window/window-href";
+import { SCREEN_ROUTES } from "@/shared/window/window-href";
 import {
   findAgainForKeyboard,
   openFindForKeyboard,

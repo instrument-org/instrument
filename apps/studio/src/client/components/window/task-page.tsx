@@ -32,7 +32,7 @@ import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
 import { useShell } from "./shell-context";
 import { useSidePanel } from "./side-panel-state";
 import { useMinuteClock } from "./use-minute-clock";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 import { useWindowTabs } from "./window-tabs";
 
 /**

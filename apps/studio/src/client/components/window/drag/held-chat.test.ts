@@ -1,11 +1,11 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { type Draft } from "@/shared/drafts";
 import { chatAddressOf } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { describe, expect, it } from "vitest";
 
-import { withChatAttached } from "../draft-links";
-import { chatHref } from "../window-href";
+import { withChatAttached } from "@/shared/window/draft-links";
+import { chatHref } from "@/shared/window/window-href";
 import { chatOfHeld } from "./held-chat";
 import { outcomeOf } from "./letting-go";
 import { type Held } from "./types";

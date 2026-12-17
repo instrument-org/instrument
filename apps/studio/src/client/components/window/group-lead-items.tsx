@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import {
   ContextMenuItem,
   ContextMenuLabel,
@@ -10,7 +10,7 @@ import { type ChatId } from "@instrument-org/workspace/client";
 import { ChatTabItems, useListedChat } from "./chat-tab-menu";
 import { useDeleteChat } from "./delete-chat";
 import { useFrontTabActions } from "./tab-actions";
-import { chatOfTab } from "./tab-model";
+import { chatOfTab } from "@/shared/window/tab-model";
 import { useWindowTabsChange } from "./window-tabs";
 
 /**

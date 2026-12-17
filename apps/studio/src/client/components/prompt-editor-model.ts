@@ -11,8 +11,8 @@ import {
   joinQuotes,
   type MessagePart,
   splitQuotes,
-} from "@/client/lib/message-quotes";
-import { isWebPage } from "@/client/lib/open-target";
+} from "@/shared/message-quotes";
+import { isWebPage } from "@/shared/open-target";
 import { markdownLinkText, splitMarkdownLinks } from "@/shared/link-text";
 import {
   skillMentionLabel,

@@ -5,7 +5,7 @@ import {
   type KnownPage,
   type OfferedPage,
   siteOf,
-} from "./omnibar-match";
+} from "@/shared/window/omnibar-match";
 
 /** How many pages a list shows. */
 const MOST_PAGES_LISTED = 4;

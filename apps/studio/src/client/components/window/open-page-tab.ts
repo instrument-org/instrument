@@ -1,8 +1,8 @@
-import { sameAddress } from "@/client/bookmarks/address";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { sameAddress } from "@/shared/bookmark-address";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { type ChatId } from "@instrument-org/workspace/client";
 
-import { computerTabOf } from "./file-tabs";
+import { computerTabOf } from "@/shared/window/file-tabs";
 import { useOpenGroupRows } from "./open-group-rows";
 import { useWindowTabs } from "./window-tabs";
 

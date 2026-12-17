@@ -35,10 +35,7 @@ import { Textarea } from "@/client/components/ui/textarea";
 import { isDictating } from "@/client/hooks/use-dictation";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { ActionIcon } from "@/client/components/activity/activity-icons";
-import {
-  actionText,
-  type ShownAction,
-} from "@/client/components/activity/activity-timeline";
+import { actionText, type ShownAction } from "@/shared/activity-timeline";
 import {
   aboutFields,
   chatGroups,
@@ -77,7 +74,7 @@ import {
 
 import { appTabsAtom } from "@/client/components/window/app-tabs";
 import { onScreenOf, screenKindOf } from "@/client/components/window/on-screen";
-import { matchScreen } from "@/client/components/window/window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import {
   groupOnScreenAtom,
   windowTabsAtom,

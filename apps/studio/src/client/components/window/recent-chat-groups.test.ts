@@ -8,7 +8,7 @@ import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 
 import { type Chat } from "./chats";
 import { chatGroupTabs, recentChatsToOpen } from "./recent-chat-groups";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 100 * DAY;

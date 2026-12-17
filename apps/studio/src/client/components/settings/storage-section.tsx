@@ -31,7 +31,7 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { useICloudFolderName } from "@/client/components/window/computer-volumes";
-import { folderOf } from "@/client/components/window/host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { folderLabel } from "@/client/lib/path-utils";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { osConventions } from "@/client/lib/utils";

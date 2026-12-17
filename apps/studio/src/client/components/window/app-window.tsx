@@ -20,7 +20,7 @@ import { useAtomValue, useStore } from "jotai";
 import { type ComponentProps, useState } from "react";
 import { appTabsAtom } from "./app-tabs";
 import { startTabGroupsFromZero } from "./tab-groups";
-import { SCREEN_ROUTES } from "./window-href";
+import { SCREEN_ROUTES } from "@/shared/window/window-href";
 import { useBootMarks } from "./boot-marks";
 import { WindowShell } from "./window-shell";
 

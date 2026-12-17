@@ -1,15 +1,15 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import {
   closeGroupSide,
   closeGroupTab,
   closeTabGroup,
   emptyTabsModel,
-} from "@/client/lib/tabs-model";
+} from "@/shared/tabs-model";
 import { TabIdSchema, type TabsModel } from "@/shared/tabs";
 import { describe, expect, it } from "vitest";
 
 import { closedGroupsOf, closedText } from "./closed-groups";
-import { newTabHrefOf } from "@/client/atoms/window";
+import { newTabHrefOf } from "@/shared/window/window-tab";
 
 const tab = (id: string, group: string, side?: 1): WindowTab => ({
   group,

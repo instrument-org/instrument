@@ -21,9 +21,9 @@ import {
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
 import { OutsideMenuItem } from "@/client/components/outside-hint";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { rpcClient } from "@/client/rpc/client";
-import { copyableOfAddress } from "@/client/bookmarks/address";
+import { copyableOfAddress } from "@/shared/bookmark-address";
 import { useBookmarkFolders } from "@/client/bookmarks/folders";
 import {
   bookmarksToOpen,

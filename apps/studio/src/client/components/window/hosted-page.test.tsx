@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { fileHref } from "@/shared/computer-href";
 import { StoreId } from "@instrument-org/workspace/client";
 import { render, renderHook } from "@testing-library/react";

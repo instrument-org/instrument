@@ -397,7 +397,7 @@
         "text": "show: \"ai\""
       },
       {
-        "file": "apps/studio/src/client/components/activity/activity-timeline.ts",
+        "file": "apps/studio/src/shared/activity-timeline.ts",
         "text": "ai: \"AI usage\""
       }
     ]
@@ -430,7 +430,7 @@
     "answer": "No, a tab group has at most two sides. Use another window for a third.",
     "readOff": [
       {
-        "file": "apps/studio/src/client/components/window/tab-model.ts",
+        "file": "apps/studio/src/shared/window/tab-model.ts",
         "text": "group's one or two sides"
       }
     ]
@@ -584,7 +584,7 @@
     "answer": "Yes, when both computers use the same Instrument folder: the History button at the sidebar's foot (or a right-click on New) lists the other computer's open tab groups above Recently Closed, and the History page (⌘Y) has an Other computers filter. Picking a group opens a copy of it here; the other computer's group stays as it is.",
     "readOff": [
       {
-        "file": "apps/studio/src/client/components/activity/activity-timeline.ts",
+        "file": "apps/studio/src/shared/activity-timeline.ts",
         "text": "computers: \"Other computers\""
       },
       {
@@ -690,7 +690,7 @@
         "text": "connectOnPage(entry, asked);"
       },
       {
-        "file": "apps/studio/src/client/components/window/apps-parts.ts",
+        "file": "apps/studio/src/shared/window/apps-parts.ts",
         "text": "ready: \"Ready to set up\""
       }
     ]

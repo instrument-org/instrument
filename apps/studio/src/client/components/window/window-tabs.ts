@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { atom, type Atom, useAtomValue, useSetAtom } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
@@ -25,7 +25,7 @@ import { workingTabOf } from "@/shared/working-tab";
 import { type ChatId, StoreId } from "@instrument-org/workspace/client";
 
 import { appTabsAtom, groupOfHref } from "./app-tabs";
-import { type BesideAsk } from "./beside-chat";
+import { type BesideAsk } from "@/shared/window/beside-chat";
 import {
   backToOpenerOf,
   besideOf,
@@ -42,25 +42,25 @@ import {
   tabsIn,
   selectedTabIn,
   type WindowTabs,
-} from "./tab-model";
+} from "@/shared/window/tab-model";
 import {
   NO_OPENERS,
   type Opening,
   prunedOpeners,
   type TabOpeners,
-} from "./tab-openers";
+} from "@/shared/window/tab-openers";
 import {
   applyTabCommand,
   type TabCommand,
   type TabOp,
   type TabOpArgs,
   type TabOpValue,
-} from "./tab-ops";
-import { joinTabGroups, splitTabGroups } from "./tab-members";
+} from "@/shared/window/tab-ops";
+import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
 import { useIsGroupOpen } from "./open-groups";
 import { openLinkAddress } from "./open-link-address";
 import { standInTabsAtom } from "./stand-in-tabs";
-import { asksPartOf, sameHref } from "./window-href";
+import { asksPartOf, sameHref } from "@/shared/window/window-href";
 
 /**
  * Every group's tabs on this computer, one list across them, kept across

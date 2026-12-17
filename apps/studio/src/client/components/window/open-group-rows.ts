@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { draftsAtom } from "@/client/drafts/store";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useAtomValue } from "jotai";
@@ -11,7 +11,7 @@ import { leadTabOf, type RowSides, rowSidesOf } from "./group-leads";
 import { sidebarRowOrderAtom } from "./held-chord-hints";
 import { useProjectsById } from "./projects-by-id";
 import { inSidebarOrder, type TabGroup, useOpenGroups } from "./tab-groups";
-import { chatOfTab, draftOfTab, isHomeTab } from "./tab-model";
+import { chatOfTab, draftOfTab, isHomeTab } from "@/shared/window/tab-model";
 import { tabTitle } from "./tab-title";
 import { useTaskTitles } from "./task-titles";
 import { useWindowTabs } from "./window-tabs";

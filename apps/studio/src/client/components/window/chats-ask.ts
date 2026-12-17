@@ -2,7 +2,7 @@ import { resetStudioModals } from "@/client/atoms/studio-modal";
 import { atom, getDefaultStore } from "jotai";
 
 import { type ChatPlace } from "./chats";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 
 /** Which chats a side panel opens on: a place's, or words to search for. */
 export interface ChatsAsk {

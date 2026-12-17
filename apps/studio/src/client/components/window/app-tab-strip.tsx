@@ -5,10 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 
 import { chatListOptions } from "./chat-list-query";
 import { Peek } from "./chat-row";
-import { filesLocationOf } from "./file-tabs";
-import { folderOf, parentFolderOf } from "./host-path";
+import { filesLocationOf } from "@/shared/window/file-tabs";
+import { folderOf, parentFolderOf } from "@/shared/window/host-path";
 import { type StripTab } from "./tab-strip";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 
 /**
  * What hovering a window tab says: its name over where it is, a line each.

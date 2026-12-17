@@ -5,13 +5,13 @@ import {
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { useStore } from "jotai";
 import { type useAppTabs } from "./app-tabs";
-import { sideAcrossFromChatUp } from "./beside-chat";
+import { sideAcrossFromChatUp } from "@/shared/window/beside-chat";
 import { type WindowContextValue as Screens } from "./context";
 import { composerBeside, useStagedAskActions } from "./staged-asks";
 import { type useDrafts } from "./use-drafts";
 import { type useOpeners } from "./use-openers";
 import { type useTabGroupActions } from "./tab-groups";
-import { newChatHref } from "./window-href";
+import { newChatHref } from "@/shared/window/window-href";
 import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 type Openers = ReturnType<typeof useOpeners>;

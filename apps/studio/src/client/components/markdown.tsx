@@ -14,7 +14,7 @@ import {
   openClickGestures,
 } from "@/client/hooks/use-open-target";
 import { useBookmarkActions } from "@/client/bookmarks/actions";
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { fileAddressOf } from "@/shared/bookmark-address";
 import { LinkRowItems } from "@/client/components/window/place-items";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";

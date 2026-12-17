@@ -19,7 +19,7 @@ import { chatListOptions } from "./window/chat-list-query";
 import { WindowContext } from "./window/context";
 import { projectColor } from "./window/project-colors";
 import { projectTint } from "./window/project-tint";
-import { chatHref } from "./window/window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 type ChatChange = SessionMessageDataPart.ChatChange;
 

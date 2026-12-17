@@ -1,7 +1,7 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
-import { NEW_TAB_HREF } from "@/client/atoms/window";
+import { NEW_TAB_HREF } from "@/shared/window/window-tab";
 import { focusHomeIn } from "@/client/lib/keyboard-home";
 import { setPagePool } from "@/client/lib/page-keyboard";
 import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";

@@ -9,8 +9,8 @@ import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { format } from "date-fns/format";
 import { isSameYear } from "date-fns/isSameYear";
 
-import { nameOf } from "./host-path";
-import { matchScreen } from "./window-href";
+import { nameOf } from "@/shared/window/host-path";
+import { matchScreen } from "@/shared/window/window-href";
 
 /** A chat as the chat lists it: the first message, the title, and where it stands. */
 export type Chat = NonNullable<RPCOutput["workspace"]["chats"]["byId"]>;

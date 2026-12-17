@@ -1,13 +1,13 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
 import { dragPoint } from "@/client/components/window/drag/session";
 import { PageFavicon } from "@/client/components/favicon";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { ScreenMark } from "@/client/components/window/screen-mark";
 import { useShell } from "@/client/components/window/shell-context";
-import { chatHref } from "@/client/components/window/window-href";
+import { chatHref } from "@/shared/window/window-href";
 import { TabStrip } from "@/client/components/window/tab-strip";
-import { type WindowTabs } from "@/client/components/window/tab-model";
+import { type WindowTabs } from "@/shared/window/tab-model";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";

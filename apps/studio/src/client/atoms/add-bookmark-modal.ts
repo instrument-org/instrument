@@ -1,5 +1,5 @@
 import { studioModalAtom } from "@/client/atoms/studio-modal";
-import { sameAddress } from "@/client/bookmarks/address";
+import { sameAddress } from "@/shared/bookmark-address";
 import {
   BOOKMARKS_LOADING,
   bookmarksLoadedAtom,

@@ -8,9 +8,9 @@ import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { useSetAtom } from "jotai";
 import { useContext } from "react";
 
-import { draftLinksOf } from "./draft-links";
+import { draftLinksOf } from "@/shared/window/draft-links";
 import { ShellContext } from "./shell-context";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 /** The pages, apps and chats a draft names, as chips in its composer, each taken off the draft by its x. */
 export function DraftLinkChips({ draft }: { draft: Draft }) {

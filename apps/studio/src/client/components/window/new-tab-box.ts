@@ -1,5 +1,5 @@
 import { type TypedAddress, typedAddress } from "@/client/lib/typed-address";
-import { type TypedPath } from "@/client/lib/typed-path";
+import { type TypedPath } from "@/shared/typed-path";
 
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import { pastedLength } from "@instrument-org/shared/pasted-text";
@@ -12,7 +12,7 @@ import {
   type KnownPage,
   type OfferedPage,
   siteOf,
-} from "./omnibar-match";
+} from "@/shared/window/omnibar-match";
 import { type OpenPageTab } from "./open-page-tab";
 import { type PageRow, pageRows } from "./page-rows";
 

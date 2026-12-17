@@ -78,8 +78,8 @@ import {
 } from "./project-wells";
 import { projectWellCommand } from "@/shared/project-wells";
 import { type SidebarPlace } from "@/shared/tabs";
-import { tabGroupListCommand } from "./tab-group-list-ops";
-import { chatOfTab, projectsGroupIn } from "./tab-model";
+import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
+import { chatOfTab, projectsGroupIn } from "@/shared/window/tab-model";
 import { starterNoteAtom } from "./starter-note";
 import { StarterNoteCard } from "./starter-note-card";
 import { useDeleteProject } from "./use-delete-project";

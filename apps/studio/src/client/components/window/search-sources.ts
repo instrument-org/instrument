@@ -1,5 +1,5 @@
-import { type WindowTab } from "@/client/atoms/window";
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { rpcClient } from "@/client/rpc/client";
@@ -13,16 +13,20 @@ import { chatListOptions } from "./chat-list-query";
 import { type Chat, type Project, shownBesideTitle } from "./chats";
 import { useKnownPages } from "./known-pages";
 import { type Named, usageOf } from "./name-search";
-import { searchedWordsOf } from "@/client/lib/resolve-url-or-search";
+import { searchedWordsOf } from "@/shared/resolve-url-or-search";
 
-import { bareAddress, folderNameOf, type OfferedPage } from "./omnibar-match";
+import {
+  bareAddress,
+  folderNameOf,
+  type OfferedPage,
+} from "@/shared/window/omnibar-match";
 import { whereOfAddress } from "./row-text";
 import { useShell } from "./shell-context";
 import { type OpenGroupRow, useOpenGroupRows } from "./open-group-rows";
-import { chatOfTab, isHomeTab } from "./tab-model";
+import { chatOfTab, isHomeTab } from "@/shared/window/tab-model";
 import { useTabTitle } from "./tab-title";
 import { useMinuteClock } from "./use-minute-clock";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import { useWindowTabs } from "./window-tabs";
 
 /** A file the person opened, as `useRecentFiles` lists it. */

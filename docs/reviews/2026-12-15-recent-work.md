@@ -39,7 +39,7 @@ A bug review of everything since the 2026-12-11 deep bug audit's snapshot, calib
 ### F. An agent's reopen raises the wrong tab when the reopened tab gets a fresh id
 
 - Status: open
-- Where: [use-reopen-closed.ts:114](/apps/studio/src/client/components/window/use-reopen-closed.ts#L114), [tab-model.ts:2321](/apps/studio/src/client/components/window/tab-model.ts#L2321)
+- Where: [use-reopen-closed.ts:114](/apps/studio/src/client/components/window/use-reopen-closed.ts#L114), [tab-model.ts:2321](/apps/studio/src/shared/window/tab-model.ts#L2321)
 - What: `reopenTab` runs `withFreeIds`, which gives a tab whose id is already open its visit's id, but the agent path then calls `comesUpOverWorkedIn` and `windowTabs.raise` with the closed entry's `tab.id`, the tab that was already open. No sequence that puts one tab on the closed list twice was found, so this is a Nit until one is. The fix is to have the reopen return the id it placed the tab under.
 
 ## Not covered

@@ -5,7 +5,7 @@ import {
   noteTypedPage,
 } from "@/client/hooks/use-browser-history";
 import { AnimatedOutlineBrandIconGlyph } from "@/client/components/brand-icon";
-import { APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
+import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import {
   itemsOf,
@@ -46,11 +46,11 @@ import {
   missedPathNotice,
   typedPathHere,
 } from "@/client/lib/locate-typed-path";
-import { type TypedPath } from "@/client/lib/typed-path";
+import { type TypedPath } from "@/shared/typed-path";
 import { projectCommand } from "@/client/lib/app-commands";
-import { webSearchUrl } from "@/client/lib/resolve-url-or-search";
+import { webSearchUrl } from "@/shared/resolve-url-or-search";
 import { toast } from "@/client/lib/toast";
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { hrefOfTarget } from "@/client/bookmarks/open-address";
 import { APP_NAME } from "@instrument-org/shared";
 import { useRouter } from "@tanstack/react-router";
@@ -73,11 +73,11 @@ import { NewChatProjectButton } from "./new-chat-project-button";
 import { projectColor } from "./project-colors";
 import { ProjectPageHead, ProjectPageParts } from "./project-page";
 import { liveProject } from "./project-wells";
-import { newChatHref } from "./window-href";
+import { newChatHref } from "@/shared/window/window-href";
 import { projectTint } from "./project-tint";
 import { includedItemsOf } from "./draft-context";
 import { DraftLinkChips } from "./draft-link-chips";
-import { draftLinksOf, withChatAttached } from "./draft-links";
+import { draftLinksOf, withChatAttached } from "@/shared/window/draft-links";
 import { useShell } from "./shell-context";
 import { useGroupTab } from "./group-tab";
 import { useFieldPages } from "./known-pages";

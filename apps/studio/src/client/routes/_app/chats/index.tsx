@@ -1,6 +1,6 @@
 import { GroupNewChatScreen } from "@/client/components/window/chat-tab-screens";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import { matchScreen } from "@/client/components/window/window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import { createFileRoute, useRouterState } from "@tanstack/react-router";
 
 /**

@@ -137,12 +137,12 @@ A safety and security audit of everything landed since the 2026-11-14 review, as
 ### X. A home-rooted Files tab is a different tab in main than in the window
 
 - Status: fixed `250175bd2`
-- Where: [window-href.ts:438](/apps/studio/src/client/components/window/window-href.ts#L438), [tab-service.ts:79](/apps/studio/src/electron-main/stores/workspace/tab-service.ts#L79)
+- Where: [window-href.ts:438](/apps/studio/src/shared/window/window-href.ts#L438), [tab-service.ts:79](/apps/studio/src/electron-main/stores/workspace/tab-service.ts#L79)
 
 ### Y. Files hands `.hta`, `.url`, `.fileloc` and others to the system
 
 - Status: fixed `9952cc2a5`
-- Where: [get-file-type.ts:524](/apps/studio/src/client/lib/get-file-type.ts#L524)
+- Where: [get-file-type.ts:524](/apps/studio/src/shared/get-file-type.ts#L524)
 - Note: the threat model does not protect this; the list costs nothing.
 
 ### Z. `workspace.json` drops fields a newer build wrote
@@ -191,7 +191,7 @@ A safety and security audit of everything landed since the 2026-11-14 review, as
 ### AH. Smaller ones
 
 - Status: open
-- What: IPC handlers for drafts, bookmarks and kept state do not check the sender's frame; the steps window passed its action undecoded (fixed: [steps-window.ts](/apps/studio/src/electron-main/windows/steps-window.ts) decodes it, and a test reads an action back through the page); an extension download started after 30 s or with no `webContents` is not held ([extension-download-calls.ts:203](/apps/studio/src/electron-main/browser-view/extension-download-calls.ts#L203)); `stepVisit` mints a tab id inside a shared tab op ([tab-history.ts:138](/apps/studio/src/client/components/window/tab-history.ts#L138)); `@agent-browser/cli-*` is waived from the release-age gate for every version ([pnpm-workspace.yaml:57](/pnpm-workspace.yaml#L57)).
+- What: IPC handlers for drafts, bookmarks and kept state do not check the sender's frame; the steps window passed its action undecoded (fixed: [steps-window.ts](/apps/studio/src/electron-main/windows/steps-window.ts) decodes it, and a test reads an action back through the page); an extension download started after 30 s or with no `webContents` is not held ([extension-download-calls.ts:203](/apps/studio/src/electron-main/browser-view/extension-download-calls.ts#L203)); `stepVisit` mints a tab id inside a shared tab op ([tab-history.ts:138](/apps/studio/src/shared/window/tab-history.ts#L138)); `@agent-browser/cli-*` is waived from the release-age gate for every version ([pnpm-workspace.yaml:57](/pnpm-workspace.yaml#L57)).
 
 ## Not covered
 

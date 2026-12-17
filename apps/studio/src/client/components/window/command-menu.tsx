@@ -15,9 +15,10 @@ import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { SCREENS } from "@/shared/instrument-screens";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { openShortcutGuide } from "@/client/atoms/shortcut-guide-modal";
-import { APPS_HREF, CHATS_HREF } from "@/client/atoms/window";
+import { CHATS_HREF } from "@/client/atoms/window";
+import { APPS_HREF } from "@/shared/window/window-tab";
 import { openAddressBy } from "@/client/bookmarks/open-address";
 import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
 import { PageFavicon } from "@/client/components/favicon";
@@ -66,8 +67,8 @@ import {
   useMoveTabToGroup,
   useMoveTabToNewGroup,
 } from "@/client/components/window/move-to-group";
-import { chatOfTab } from "@/client/components/window/tab-model";
-import { showsSame } from "@/client/components/window/window-href";
+import { chatOfTab } from "@/shared/window/tab-model";
+import { showsSame } from "@/shared/window/window-href";
 import { settingsHrefOf } from "@/client/components/settings/settings-href";
 import { useMinuteClock } from "@/client/components/window/use-minute-clock";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
@@ -105,11 +106,8 @@ import {
   shownTypedPath,
   typedPathHere,
 } from "@/client/lib/locate-typed-path";
-import { typedFileName } from "@/client/lib/typed-path";
-import {
-  webSearchLabel,
-  webSearchUrl,
-} from "@/client/lib/resolve-url-or-search";
+import { typedFileName } from "@/shared/typed-path";
+import { webSearchLabel, webSearchUrl } from "@/shared/resolve-url-or-search";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { typedAddress } from "@/client/lib/typed-address";
 import { cn } from "@/client/lib/utils";
@@ -118,7 +116,7 @@ import {
   folderNameOf,
   isSearchWords,
   pastSearches,
-} from "@/client/components/window/omnibar-match";
+} from "@/shared/window/omnibar-match";
 import {
   foldWords,
   MATCH_STEPS,
@@ -177,7 +175,7 @@ import {
 import { displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import { showChatsInPanel } from "@/client/components/window/chats-ask";
-import { fileUrlOf } from "@/client/lib/file-url";
+import { fileUrlOf } from "@/shared/file-url";
 import { type PickPlace } from "@/client/components/window/open-ask";
 import { useOpenPageTab } from "@/client/components/window/open-page-tab";
 import {
@@ -188,7 +186,7 @@ import {
   PickPlaceLabel,
   SwitchToTabButton,
 } from "@/client/components/window/switch-to-tab";
-import { chatPickMakesGroup } from "@/client/components/window/beside-chat";
+import { chatPickMakesGroup } from "@/shared/window/beside-chat";
 
 /**
  * Rows per kind past which a search stops listing, the same three the

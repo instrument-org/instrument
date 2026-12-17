@@ -1,9 +1,9 @@
 import { newChatBoxesAtom } from "@/client/drafts/new-chat-box";
 import { type Draft, holdsSomething, isOnItsWay } from "@/shared/drafts";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useAtomValue } from "jotai";
-import { draftOfTab } from "./tab-model";
+import { draftOfTab } from "@/shared/window/tab-model";
 
 /**
  * The drafts worth coming back to, for the inbox. Only a draft holding

@@ -1,6 +1,6 @@
-import { visitIdOf } from "./tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import {
   AlertDialog,
   AlertDialogAction,

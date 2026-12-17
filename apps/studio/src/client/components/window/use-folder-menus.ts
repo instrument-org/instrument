@@ -7,7 +7,7 @@ import {
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
 import { useBookmarkActions } from "@/client/bookmarks/actions";
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { fileAddressOf } from "@/shared/bookmark-address";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
@@ -24,7 +24,7 @@ import {
   type useKeptInPlace,
 } from "./finder-actions";
 import { type FolderMenuActions } from "./folder-menu";
-import { segmentsOf } from "./host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { type LookTarget } from "./look-at";
 import { type useFinderFileActions } from "./use-finder-file-actions";
 import { type useFolderDrop } from "./use-folder-drop";

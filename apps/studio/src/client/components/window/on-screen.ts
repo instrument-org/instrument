@@ -1,7 +1,7 @@
 import { type OnScreen } from "@/shared/problem-reports";
 
-import { groupLayoutOf, type WindowTabs } from "./tab-model";
-import { type Screen, matchScreen } from "./window-href";
+import { groupLayoutOf, type WindowTabs } from "@/shared/window/tab-model";
+import { type Screen, matchScreen } from "@/shared/window/window-href";
 
 /**
  * A screen by its kind as feedback names it: the app's own word for it, and

@@ -1,6 +1,6 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 
-import { historyOf } from "./tab-history";
+import { historyOf } from "@/shared/window/tab-history";
 
 /** Which way a step goes. */
 export type StepDirection = "back" | "forward";

@@ -1,4 +1,4 @@
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { useOpenAddress } from "@/client/bookmarks/open-address";
 import { FolderEditor } from "./bookmark-editor";

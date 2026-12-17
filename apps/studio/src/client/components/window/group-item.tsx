@@ -1,11 +1,11 @@
-import { visitIdOf } from "./tab-history";
-import { type WindowTab } from "@/client/atoms/window";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { addressOfTab } from "@/client/bookmarks/actions";
 import { getGuest, onPageThumb } from "@/client/lib/browser-pool";
 import { registerHistorySurface } from "@/client/lib/history-surfaces";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { useGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { offerScreenField } from "@/client/lib/screen-fields";
 import { answerCommands } from "@/client/lib/keyboard-place";
@@ -51,7 +51,7 @@ import { SkillOffer } from "./skill-offer";
 import { BrowserExtensionButtons } from "./browser-extension-buttons";
 import { PageAgentOverlay } from "./page-agent-overlay";
 import { PageWaitBanner } from "./page-wait-banner";
-import { computerTabOf } from "./file-tabs";
+import { computerTabOf } from "@/shared/window/file-tabs";
 import {
   FileVersionsButton,
   FileVersionRows,
@@ -67,7 +67,7 @@ import {
 import { KeptScrolls } from "./kept-scrolls";
 import { LinkSurface } from "./link-surface";
 import { isKeptScreen, keptScreensAtom, withScreenUp } from "./kept-screens";
-import { segmentsOf } from "./host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { editField } from "./omnibar-field";
 import { leaveField } from "@/client/lib/keyboard-home";
 import { screenIdentity } from "./screen-presentation";
@@ -80,10 +80,10 @@ import {
 import { SidePanelHere } from "./side-panel";
 import { surfaceLocation, useTabSurfaceOf } from "./tab-surface";
 import { useTaskTitles } from "./task-titles";
-import { chatOfTab, newTabHrefIn } from "./tab-model";
+import { chatOfTab, newTabHrefIn } from "@/shared/window/tab-model";
 import { useShowsNoBookmarksPanel } from "./no-bookmarks-panel";
 import { useTabSteps } from "./use-tab-steps";
-import { matchScreen, type Screen } from "./window-href";
+import { matchScreen, type Screen } from "@/shared/window/window-href";
 import { useShell } from "./shell-context";
 import { fileHref } from "@/shared/computer-href";
 import { useWindowTabs } from "./window-tabs";

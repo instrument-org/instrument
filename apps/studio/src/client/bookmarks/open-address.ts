@@ -10,7 +10,7 @@ import {
   askedOfBookmark,
   type OpenAsk,
 } from "@/client/components/window/open-ask";
-import { matchScreen } from "@/client/components/window/window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import {
   type Bookmark,
   type Bookmarks,
@@ -22,7 +22,11 @@ import {
 import { isScreenName, SCREENS } from "@/shared/instrument-screens";
 import { useContext } from "react";
 
-import { type AddressTarget, hrefOfPath, targetOfAddress } from "./address";
+import {
+  type AddressTarget,
+  hrefOfPath,
+  targetOfAddress,
+} from "@/shared/bookmark-address";
 
 /**
  * The screen href an address of the app's own opens at: a file's or a

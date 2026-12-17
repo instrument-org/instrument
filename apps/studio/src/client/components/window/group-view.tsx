@@ -1,11 +1,11 @@
-import { visitIdOf } from "./tab-history";
-import { newTabHrefOn } from "./beside-chat";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { newTabHrefOn } from "@/shared/window/beside-chat";
 import {
   sidebarOpenAtom,
   sidebarWidthAtom,
   sidePanelWidthAtom,
 } from "@/client/atoms/tab-groups";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { SCREEN_UP, sideShowingPage } from "@/client/lib/keyboard-place";
 import { usePointerHold } from "@/client/lib/page-pointer";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -100,7 +100,11 @@ import { useSideMotion } from "./side-motion";
 import { windowTabGroupsAtom } from "./open-groups";
 import { useTabGroupActions } from "./tab-groups";
 import { useGroupTabMoves } from "./tab-drag";
-import { type GroupLayout, type GroupSide, selectedTabIn } from "./tab-model";
+import {
+  type GroupLayout,
+  type GroupSide,
+  selectedTabIn,
+} from "@/shared/window/tab-model";
 import { ShowSidePanelControl } from "./side-panel";
 import { sidesResizingAtom, useSidePanel } from "./side-panel-state";
 import {
@@ -116,7 +120,7 @@ import {
   SIDE_WIDTH_MIN,
   sideShare,
   sideWidthCss,
-} from "./side-widths";
+} from "@/shared/window/side-widths";
 import { WINDOW_CARD, WINDOW_CARD_GAP } from "./window-frame";
 import {
   groupOnScreenAtom,

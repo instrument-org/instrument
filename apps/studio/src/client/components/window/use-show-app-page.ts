@@ -2,7 +2,7 @@ import { useContext } from "react";
 
 import { WindowContext } from "./context";
 import { GroupTabContext } from "./group-tab";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import { useWindowTabs } from "./window-tabs";
 
 /**

@@ -26,7 +26,7 @@ import {
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
 import { type ImageSourceKind } from "@/client/lib/image-policy";
 import { registerFileFlush } from "@/client/lib/file-flush";
-import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
+import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
 import { type SaveStatus, usePullOnDiskChange } from "@/client/lib/live-file";
 import { isMermaidLanguage } from "@/client/lib/mermaid";
 import { rpcClient } from "@/client/rpc/client";

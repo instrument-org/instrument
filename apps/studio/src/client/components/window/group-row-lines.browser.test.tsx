@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { renderInBrowser } from "@/tests/render-browser";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
 import { expect, it } from "vitest";
@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { type Chat } from "./chats";
 import { GroupRowLines } from "./group-row-lines";
 import { RowSourcesContext } from "./row-half";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 const CHAT_ID = ChatIdSchema.parse("2026-09-16-plan-the-garden");
 const TITLE = "Plan the garden layout";

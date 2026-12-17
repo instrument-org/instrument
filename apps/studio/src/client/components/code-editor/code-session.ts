@@ -69,7 +69,7 @@ import {
   textForm,
 } from "./text-sync";
 import { codeHighlighting, propertyColors, studioEditorTheme } from "./theme";
-import { windowApi } from "@/client/lib/window-api";
+import { windowApi } from "@/shared/window-api";
 
 export interface CodeExternalChange {
   /** Where the first changed line starts, in the document as it now stands. */

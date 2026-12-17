@@ -4,7 +4,7 @@ import {
   type FileSystemItem,
 } from "@/client/components/extend/file-system-types";
 import { isZipName, zipOpensInPlace } from "@/client/lib/extract-zip";
-import { opensInSystemApp } from "@/client/lib/get-file-type";
+import { opensInSystemApp } from "@/shared/get-file-type";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { useMutation } from "@tanstack/react-query";

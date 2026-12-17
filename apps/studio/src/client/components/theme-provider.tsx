@@ -1,5 +1,5 @@
 import { applyThemeClass } from "@/client/lib/initial-theme";
-import { setSearchEngine } from "@/client/lib/resolve-url-or-search";
+import { setSearchEngine } from "@/shared/resolve-url-or-search";
 import { rpcClient } from "@/client/rpc/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useState } from "react";

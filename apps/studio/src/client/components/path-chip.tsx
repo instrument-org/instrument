@@ -1,4 +1,4 @@
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { fileAddressOf } from "@/shared/bookmark-address";
 import {
   FileSystemFolderGlyph,
   FileTypeIcon,
@@ -33,12 +33,12 @@ import {
 } from "@/client/hooks/use-file-presence";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
 import { expandHomePath } from "@instrument-org/shared";
-import { type TypedPath, typedFileName } from "@/client/lib/typed-path";
+import { type TypedPath, typedFileName } from "@/shared/typed-path";
 import { fileHref, folderHref, missingPathHref } from "@/shared/computer-href";
 import { type ReactElement, type ReactNode, useContext } from "react";
 
 import { OutsideHintTooltip } from "./outside-hint";
-import { segmentsOf } from "./window/host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 
 /**
  * The icon a path written in someone's words is drawn with, read from its

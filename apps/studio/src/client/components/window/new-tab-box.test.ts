@@ -1,4 +1,4 @@
-import { typedPathOf } from "@/client/lib/typed-path";
+import { typedPathOf } from "@/shared/typed-path";
 import { describe, expect, it } from "vitest";
 
 import {

@@ -1,14 +1,7 @@
-import {
-  joinTabGroups,
-  splitTabGroups,
-} from "@/client/components/window/tab-members";
-import {
-  applyTabCommand,
-  TAB_OPS,
-  type TabOp,
-} from "@/client/components/window/tab-ops";
-import { type TabOpeners } from "@/client/components/window/tab-openers";
-import { readTabsAgainstHomeDir } from "@/client/components/window/window-href";
+import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
+import { applyTabCommand, TAB_OPS, type TabOp } from "@/shared/window/tab-ops";
+import { type TabOpeners } from "@/shared/window/tab-openers";
+import { readTabsAgainstHomeDir } from "@/shared/window/window-href";
 import {
   fileOfTabGroup,
   type KeptFile,

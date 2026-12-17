@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { renderWithProviders } from "@/tests/render";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,8 +9,8 @@ import {
   type RowSides,
   useGroupLeadUpkeep,
 } from "./group-leads";
-import { type GroupOwn, groupLayoutOf } from "./tab-model";
-import { chatHref, newChatHref } from "./window-href";
+import { type GroupOwn, groupLayoutOf } from "@/shared/window/tab-model";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 
 const tab = (id: string, group: string): WindowTab => ({

@@ -13,7 +13,7 @@ import {
   type AddressTarget,
   sameAddress,
   targetOfAddress,
-} from "@/client/bookmarks/address";
+} from "@/shared/bookmark-address";
 import { hrefOfTarget, openAddressBy } from "@/client/bookmarks/open-address";
 import { bookmarksAtom } from "@/client/bookmarks/store";
 import {
@@ -32,21 +32,18 @@ import {
   pathQuery,
   shownAddress,
   siteOf,
-} from "@/client/components/window/omnibar-match";
+} from "@/shared/window/omnibar-match";
 import {
   initialOmnibarField,
   omnibarField,
   registerFieldEditor,
 } from "@/client/components/window/omnibar-field";
-import {
-  relativeHostPath,
-  segmentsOf,
-} from "@/client/components/window/host-path";
+import { relativeHostPath, segmentsOf } from "@/shared/window/host-path";
 import { Popover, PopoverAnchor } from "@/client/components/ui/popover";
 import { debugHrefOf } from "@/client/components/window/debug-address";
 import { isGroupScreenHref } from "@/client/components/window/group-screen";
 import { ShellContext } from "@/client/components/window/shell-context";
-import { matchScreen } from "@/client/components/window/window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import { type TabLocation } from "@/client/components/window/tab-location";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { iconHostOf } from "@/client/lib/favicon-url";
@@ -59,12 +56,12 @@ import {
   shownTypedPath,
   typedPathHere,
 } from "@/client/lib/locate-typed-path";
-import { type TypedPath, typedFileName } from "@/client/lib/typed-path";
+import { type TypedPath, typedFileName } from "@/shared/typed-path";
 import {
   searchedWordsOf,
   webSearchLabel,
   webSearchUrl,
-} from "@/client/lib/resolve-url-or-search";
+} from "@/shared/resolve-url-or-search";
 import { pastedAddressInField } from "@/client/lib/pasted-address";
 import { typedAddress } from "@/client/lib/typed-address";
 import { cn } from "@/client/lib/utils";

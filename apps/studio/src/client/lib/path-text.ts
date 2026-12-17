@@ -1,4 +1,8 @@
-import { type TypedPath, typedFileName, typedPathOf } from "./typed-path";
+import {
+  type TypedPath,
+  typedFileName,
+  typedPathOf,
+} from "@/shared/typed-path";
 
 /** One path found in a line of text somebody wrote, by where it is in the line. */
 export interface FoundPath {

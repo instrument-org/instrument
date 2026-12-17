@@ -1,9 +1,9 @@
-import { visitIdOf } from "./tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { CountedMark } from "@/client/components/counted-mark";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import { ShimmerSweep } from "@/client/components/shimmer-sweep";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { cn } from "@/client/lib/utils";
 import { extensionOf } from "@/shared/rendered-kinds";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
@@ -41,7 +41,7 @@ import {
   useRowSources,
 } from "./row-half";
 import { NewTabGlyph, screenIdentity } from "./screen-presentation";
-import { chatOfTab, draftOfTab } from "./tab-model";
+import { chatOfTab, draftOfTab } from "@/shared/window/tab-model";
 import { useTaskTitles } from "./task-titles";
 
 /** How many marks a row draws after its title. */

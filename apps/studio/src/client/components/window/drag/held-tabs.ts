@@ -1,9 +1,9 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { hrefOfTarget } from "@/client/bookmarks/open-address";
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { fileHref, folderHref } from "@/shared/computer-href";
 
-import { groupLayoutOf, type WindowTabs } from "../tab-model";
+import { groupLayoutOf, type WindowTabs } from "@/shared/window/tab-model";
 import { type DroppedFile, type Held } from "./types";
 
 /** The files a drop carries, by path, folders told from files. */

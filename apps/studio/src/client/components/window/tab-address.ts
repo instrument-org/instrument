@@ -1,4 +1,4 @@
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 
 /**
  * Two addresses are the same tab when they differ only by a trailing slash or

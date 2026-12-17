@@ -1,4 +1,4 @@
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { osConventions } from "@/client/lib/utils";
 import { COMPUTER_ROOT, folderHref } from "@/shared/computer-href";
 import { type ScreenName } from "@/shared/instrument-screens";
@@ -16,14 +16,14 @@ import {
   parentFolderOf,
   segmentsOf,
   separatorOf,
-} from "./host-path";
+} from "@/shared/window/host-path";
 import {
   chatHref,
   LINK_ADDRESSES,
   matchScreen,
   pathOf,
   SCREEN_ROUTES,
-} from "./window-href";
+} from "@/shared/window/window-href";
 
 /** One part of the place the field shows. */
 export interface LocationCrumb {

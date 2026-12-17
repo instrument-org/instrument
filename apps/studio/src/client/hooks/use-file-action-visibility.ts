@@ -1,6 +1,6 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { isFileDownloadable } from "@/client/lib/file-actions";
-import { type FileType, getFileType } from "@/client/lib/get-file-type";
+import { type FileType, getFileType } from "@/shared/get-file-type";
 
 // Whether the file's bytes are text a user could paste somewhere, which is what
 // makes Copy worth offering for a type the clipboard cannot take natively.

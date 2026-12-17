@@ -14,7 +14,7 @@ import { cn } from "@/client/lib/utils";
 import { RouterProvider } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { appTabCommand } from "./app-tab-ops";
+import { appTabCommand } from "@/shared/window/app-tab-ops";
 import { appTabsAtom } from "./app-tabs";
 
 /**

@@ -1,4 +1,4 @@
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 
 /**
  * Whether a tab in a chat's or a draft's group can stand at an address: the

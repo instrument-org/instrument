@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { makeNewChatDraftAtom } from "@/client/drafts/new-chat-box";
 import { updateDraftAtom } from "@/client/drafts/store";
 import { renderWithProviders } from "@/tests/render";
@@ -8,7 +8,7 @@ import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { useDrafts } from "./use-drafts";
-import { chatHref, newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 const calls = vi.hoisted(() => ({
   chat: "2026-11-13-sent-at-once",

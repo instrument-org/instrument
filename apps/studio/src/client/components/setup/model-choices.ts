@@ -6,7 +6,7 @@ import {
   OUR_MODELS,
   OUR_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
-import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
+import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 import { type ConnectProvider } from "@/shared/connect-outcome";
 
 import { type LastConnection } from "./last-connection";

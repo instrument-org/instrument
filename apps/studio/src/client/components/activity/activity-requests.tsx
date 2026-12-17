@@ -1,12 +1,13 @@
-import { APPS_HREF, CHATS_HREF } from "@/client/atoms/window";
+import { CHATS_HREF } from "@/client/atoms/window";
+import { APPS_HREF } from "@/shared/window/window-tab";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { CopyButton } from "@/client/components/copy-button";
 import {
   type ActivityRequest,
   modelOf,
   type Turn,
-} from "@/client/components/activity/activity-timeline";
-import { pathOf, SCREEN_ROUTES } from "@/client/components/window/window-href";
+} from "@/shared/activity-timeline";
+import { pathOf, SCREEN_ROUTES } from "@/shared/window/window-href";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { displayLocale } from "@/client/lib/display-locale";
 import { cn } from "@/client/lib/utils";

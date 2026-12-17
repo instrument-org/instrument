@@ -1,6 +1,6 @@
 import { publisher } from "@/electron-main/rpc/publisher";
 import { appWindowIdOf } from "@/electron-main/windows/app-window-ids";
-import { type TabCommand } from "@/client/components/window/tab-ops";
+import { type TabCommand } from "@/shared/window/tab-ops";
 import {
   KEPT_STATE_CHANNEL,
   type TabsAsk,

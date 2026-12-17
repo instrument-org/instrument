@@ -30,7 +30,7 @@ import {
   strongestMark,
   wordRanges,
 } from "./chats";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 function chat({
   holds,

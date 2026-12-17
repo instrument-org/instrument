@@ -1,6 +1,6 @@
 import { joinFuzzyFields } from "@/client/lib/join-fuzzy-fields";
 import { type ShortcutGuideEntry } from "@/shared/shortcut-guide";
-import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
+import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 
 export interface ShortcutMatch {
   entry: ShortcutGuideEntry;

@@ -1,6 +1,6 @@
 import { APP_NAME_SLUG, isInstrumentAddress } from "@instrument-org/shared";
 
-import { SCREEN_ROUTES } from "./window-href";
+import { SCREEN_ROUTES } from "@/shared/window/window-href";
 
 /**
  * The debug pages' addresses, a developer mode's own: the landing page at

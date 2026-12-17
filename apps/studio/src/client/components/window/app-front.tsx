@@ -69,11 +69,7 @@ import {
 } from "@/client/components/window/extension-app";
 import { useWindow } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
-import {
-  isChatTab,
-  isNewChatTab,
-  sideOf,
-} from "@/client/components/window/tab-model";
+import { isChatTab, isNewChatTab, sideOf } from "@/shared/window/tab-model";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
 import { type PromptInputRef } from "@/client/components/prompt-input";
 import {

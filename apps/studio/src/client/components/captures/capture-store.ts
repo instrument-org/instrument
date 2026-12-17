@@ -1,6 +1,6 @@
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { appTabsAtom } from "@/client/components/window/app-tabs";
-import { matchScreen } from "@/client/components/window/window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import { zoomAtom } from "@/client/atoms/zoom";
 import { type Capture, type CaptureContext } from "@/shared/captures";
 import { toast } from "@/client/lib/toast";

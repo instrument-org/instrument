@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import { getFileType } from "@/client/lib/get-file-type";
+import { getFileType } from "@/shared/get-file-type";
 import { createScopedLogger } from "./electron-logger";
 import { fileIcon } from "./mac-native";
 import { isInMacosAppContainer } from "@/shared/macos-guarded-folders";

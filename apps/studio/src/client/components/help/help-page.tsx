@@ -20,7 +20,7 @@ import { pressShortcut } from "@/client/components/window/drag/press-bookmark";
 import { groupReturnAtom } from "@/client/components/window/group-return";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import { useShell } from "@/client/components/window/shell-context";
-import { chatOfTab, selectedTabIn } from "@/client/components/window/tab-model";
+import { chatOfTab, selectedTabIn } from "@/shared/window/tab-model";
 import { windowTabsAtom } from "@/client/components/window/window-tabs";
 import { createDraftAtom } from "@/client/drafts/store";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";

@@ -1,10 +1,10 @@
-import { visitIdOf } from "./tab-history";
-import { type WindowTab } from "@/client/atoms/window";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { PageFavicon } from "@/client/components/favicon";
 import { ShimmerSweep } from "@/client/components/shimmer-sweep";
 import { draftsAtom } from "@/client/drafts/store";
 import { useGuest } from "@/client/hooks/use-browser-targets";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { withoutPathQuotes } from "@/client/lib/path-text";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -49,7 +49,11 @@ import {
 } from "./row-lines";
 import { useICloudApp, useKnownICloudApps } from "./computer-volumes";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
-import { chatOfTab, draftOfTab, projectPageOf } from "./tab-model";
+import {
+  chatOfTab,
+  draftOfTab,
+  projectPageOf,
+} from "@/shared/window/tab-model";
 import { tabTitle } from "./tab-title";
 import { useTaskTitles } from "./task-titles";
 import { locationCrumbs, type TabLocation, tasksOfHref } from "./tab-location";

@@ -19,7 +19,7 @@ import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import { useTheme } from "@/client/components/theme-provider";
 import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
-import { getFileType } from "@/client/lib/get-file-type";
+import { getFileType } from "@/shared/get-file-type";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { cn, currentOs } from "@/client/lib/utils";
@@ -34,7 +34,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
-import { parentFolderOf } from "./host-path";
+import { parentFolderOf } from "@/shared/window/host-path";
 import { fileInfoAtAtom } from "./look-at";
 
 /** One file or folder the card can say something about, as its row has it. */

@@ -1,9 +1,13 @@
-import { NEW_TAB_HREF, type WindowTab } from "@/client/atoms/window";
+import { NEW_TAB_HREF, type WindowTab } from "@/shared/window/window-tab";
 import { describe, expect, it } from "vitest";
 
-import { joinTabGroups, splitTabGroups } from "./tab-members";
-import { chatSideOf, groupLayoutOf, type WindowTabs } from "./tab-model";
-import { applyTabCommand, type TabCommand } from "./tab-ops";
+import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
+import {
+  chatSideOf,
+  groupLayoutOf,
+  type WindowTabs,
+} from "@/shared/window/tab-model";
+import { applyTabCommand, type TabCommand } from "@/shared/window/tab-ops";
 
 const G = "group_a";
 const here = { onScreen: G };

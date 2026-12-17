@@ -1,8 +1,5 @@
-import {
-  groupLayoutOf,
-  type WindowTabs,
-} from "@/client/components/window/tab-model";
-import { type TabCommand } from "@/client/components/window/tab-ops";
+import { groupLayoutOf, type WindowTabs } from "@/shared/window/tab-model";
+import { type TabCommand } from "@/shared/window/tab-ops";
 import {
   projectWellCommand,
   type ProjectWellCommand,

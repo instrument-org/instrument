@@ -1,8 +1,8 @@
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
-import { segmentsOf } from "@/client/components/window/host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import {
   markIconlessThisSession,
   pageIconUrl,

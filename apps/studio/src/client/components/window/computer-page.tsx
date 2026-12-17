@@ -72,7 +72,7 @@ import {
   previewBounds,
   previewWidthAtomOf,
 } from "./files-preview";
-import { isInside, joinHostPath, segmentsOf } from "./host-path";
+import { isInside, joinHostPath, segmentsOf } from "@/shared/window/host-path";
 import { ICloudAccessBanner } from "./icloud-access-banner";
 import { FinderPlaces, placeMenuOf } from "./finder-places";
 import { FolderMenu, FolderOverflowMenu, SORT_BY } from "./folder-menu";

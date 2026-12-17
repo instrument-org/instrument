@@ -1,4 +1,4 @@
-import { targetOfAddress } from "@/client/bookmarks/address";
+import { targetOfAddress } from "@/shared/bookmark-address";
 import { withoutWww, isInstrumentAddress } from "@instrument-org/shared";
 
 import {
@@ -6,7 +6,7 @@ import {
   isIntranetAddress,
   looksLikeHost,
   resolveUrlOrSearch,
-} from "./resolve-url-or-search";
+} from "@/shared/resolve-url-or-search";
 
 /**
  * An address typed words are: a page, with how a row names it, or one of the

@@ -13,7 +13,7 @@ import {
   undoInTurn,
   useKeptInPlace,
 } from "./finder-actions";
-import { nameOf } from "./host-path";
+import { nameOf } from "@/shared/window/host-path";
 import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
 
 /** A file or folder to put somewhere, by where it is on the computer. */

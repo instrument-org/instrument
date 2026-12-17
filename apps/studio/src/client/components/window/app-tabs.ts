@@ -1,7 +1,8 @@
-import { type AppPlace, APPS_HREF, BROWSER_HREF } from "@/client/atoms/window";
+import { type AppPlace } from "@/client/atoms/window";
+import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
 import { mainKeptAtom } from "@/client/lib/kept-state";
-import { freshTabId } from "@/client/lib/tab-actions";
+import { freshTabId } from "@/shared/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { APP_TABS_KEY } from "@/shared/kept-state";
 import { asksMoreThan } from "@/shared/tab-identity";
@@ -19,9 +20,9 @@ import {
   freshAppTabs,
   INBOX_HREF,
   keptTabsOf,
-} from "./app-tab-ops";
+} from "@/shared/window/app-tab-ops";
 import { openLinkAddress } from "./open-link-address";
-import { matchScreen, showsSame } from "./window-href";
+import { matchScreen, showsSame } from "@/shared/window/window-href";
 
 /** Addresses in a window of their own beside this one, each a tab, the first up. */
 export function openInNewWindow(...hrefs: string[]): Promise<boolean> {

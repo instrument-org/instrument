@@ -89,7 +89,7 @@ import { useListedChat } from "./window/chat-tab-menu";
 import { projectColor } from "./window/project-colors";
 import { projectTint } from "./window/project-tint";
 import { useProjectsById } from "./window/projects-by-id";
-import { chatHref } from "./window/window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 const ADDRESS = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 

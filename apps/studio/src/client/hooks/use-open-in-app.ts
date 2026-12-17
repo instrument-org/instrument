@@ -1,6 +1,6 @@
 // Opening a file or a web page in the app outside Instrument that it belongs
 // to, and naming that app.
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { revealInFileManager } from "@/client/lib/show-in-files";
 import { rpcClient } from "@/client/rpc/client";
 import { useMutation, useQuery } from "@tanstack/react-query";

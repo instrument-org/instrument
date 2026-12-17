@@ -29,7 +29,7 @@ import {
   getFileType,
   looksLikeText,
   TEXT_SNIFF_BYTES,
-} from "@/client/lib/get-file-type";
+} from "@/shared/get-file-type";
 import { useFileImageKinds } from "@/client/hooks/use-file-image-kinds";
 import {
   fileRowWords,

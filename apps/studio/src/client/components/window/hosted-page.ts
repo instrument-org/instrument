@@ -4,10 +4,10 @@ import {
   isDrawnInTab,
   ownerOfDrawnPage,
 } from "@/shared/kept-state";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { getGuest, goGuest, onPageThumb } from "@/client/lib/browser-pool";
-import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
+import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
 import { rpcClient } from "@/client/rpc/client";
 import { expandHomePath } from "@instrument-org/shared";
 import {
@@ -17,15 +17,15 @@ import {
   StoreId,
   type VisitId,
 } from "@instrument-org/workspace/client";
-import { getFileType } from "@/client/lib/get-file-type";
+import { getFileType } from "@/shared/get-file-type";
 import { useStore } from "jotai";
 import { noop } from "radashi";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useWindow } from "./context";
 import { type PageHost, usePageHost } from "./page-hosts";
-import { matchScreen } from "./window-href";
-import { visitIdOf } from "./tab-history";
+import { matchScreen } from "@/shared/window/window-href";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 /**

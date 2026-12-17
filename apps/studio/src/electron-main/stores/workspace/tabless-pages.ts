@@ -1,6 +1,6 @@
-import { joinTabGroups } from "@/client/components/window/tab-members";
-import { type PageGivenGroup } from "@/client/components/window/tab-model";
-import { visitIdOf } from "@/client/components/window/tab-history";
+import { joinTabGroups } from "@/shared/window/tab-members";
+import { type PageGivenGroup } from "@/shared/window/tab-model";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import {
   browserTargetOf,

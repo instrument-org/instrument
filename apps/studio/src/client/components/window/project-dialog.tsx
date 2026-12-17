@@ -12,7 +12,7 @@ import {
 } from "@/client/components/ui/dialog";
 import { Input } from "@/client/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/client/components/ui/radio-group";
-import { joinHostPath } from "@/client/components/window/host-path";
+import { joinHostPath } from "@/shared/window/host-path";
 import {
   projectColor,
   starterColor,

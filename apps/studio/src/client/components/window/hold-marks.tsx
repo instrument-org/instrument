@@ -14,7 +14,7 @@ import {
 } from "@/client/components/ui/tooltip";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { iconHostOf, useIconlessHosts } from "@/client/lib/favicon-url";
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { cn } from "@/client/lib/utils";
 import { extensionOf } from "@/shared/rendered-kinds";
@@ -22,7 +22,7 @@ import { type ReactNode, type SyntheticEvent } from "react";
 
 import { AppIcon } from "./app-icon";
 import { type AppsBySlug, isSiteOf } from "./apps-by-slug";
-import { nameOf } from "./host-path";
+import { nameOf } from "@/shared/window/host-path";
 import { useOwnApps } from "./use-own-apps";
 import { withoutWww } from "@instrument-org/shared";
 

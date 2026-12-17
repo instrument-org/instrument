@@ -7,7 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Chat, type Project } from "./chats";
 import { PaneTabs } from "./pane-tabs";
-import { chatHref, newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 /** What the menu asked of the window and of main, by name. */
 const calls = vi.hoisted(() => ({

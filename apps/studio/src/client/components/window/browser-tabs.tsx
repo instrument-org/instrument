@@ -1,9 +1,9 @@
+import { rowWidthAtom } from "@/client/atoms/window";
 import {
   type BrowserTab,
   originOf,
   type WindowTab,
-  rowWidthAtom,
-} from "@/client/atoms/window";
+} from "@/shared/window/window-tab";
 import { UpdatedNote, useUpdatedNote } from "@/client/components/updated-note";
 import { PageFavicon } from "@/client/components/favicon";
 import { BrowserPanel } from "@/client/components/window/browser-panel";
@@ -23,8 +23,8 @@ import {
 } from "@/client/lib/browser-pool";
 import { siteIconChanged } from "@/client/lib/favicon-url";
 import { flushFileWrites } from "@/client/lib/file-flush";
-import { fileUrlOf, hostPathOfFileUrl } from "@/client/lib/file-url";
-import { getFileType } from "@/client/lib/get-file-type";
+import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
+import { getFileType } from "@/shared/get-file-type";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
 import { type DrawnIn, drawnPageMember } from "@/shared/kept-state";
@@ -60,7 +60,7 @@ import { z } from "zod";
 import { AskTray } from "./ask-tray";
 import { WindowContext } from "./context";
 import { askedFromTab } from "./open-ask";
-import { type BesideAsk, isShownByAgent } from "./beside-chat";
+import { type BesideAsk, isShownByAgent } from "@/shared/window/beside-chat";
 import { pageHostsAtom, type PageHost } from "./page-hosts";
 import { pagePlacementAtom } from "./page-placement";
 import {
@@ -69,15 +69,20 @@ import {
   undrawnHostedStep,
 } from "./hosted-page";
 import { sameAddress } from "./tab-address";
-import { firstVisitOf, newVisitId, visitIdOf, visitInTab } from "./tab-history";
-import { type Opening } from "./tab-openers";
+import {
+  firstVisitOf,
+  newVisitId,
+  visitIdOf,
+  visitInTab,
+} from "@/shared/window/tab-history";
+import { type Opening } from "@/shared/window/tab-openers";
 import {
   blankUpIn,
   type PageTab,
   type Placing,
   titleAtNavigation,
   sideOf,
-} from "./tab-model";
+} from "@/shared/window/tab-model";
 import {
   newScreenId,
   type TabsOpen,

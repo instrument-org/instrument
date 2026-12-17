@@ -24,7 +24,7 @@ import {
 } from "@/client/hooks/use-open-target";
 import { isProvidedSource } from "@/client/lib/skill-source";
 import { fileHref } from "@/shared/computer-href";
-import { copyableOfAddress, fileAddressOf } from "@/client/bookmarks/address";
+import { copyableOfAddress, fileAddressOf } from "@/shared/bookmark-address";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
 import {
@@ -33,7 +33,7 @@ import {
   showInFolderLabel,
 } from "@/client/lib/show-in-files";
 import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
-import { joinHostPath } from "@/client/components/window/host-path";
+import { joinHostPath } from "@/shared/window/host-path";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { SKILLS_FOLDER_NAME } from "@instrument-org/workspace/client";
 import { folderHref } from "@/shared/computer-href";

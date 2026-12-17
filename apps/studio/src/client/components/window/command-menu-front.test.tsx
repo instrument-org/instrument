@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { renderWithProviders } from "@/tests/render";
 import { installWindowStubs } from "@/tests/window-stubs";
 import { fileHref } from "@/shared/computer-href";
@@ -10,8 +10,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { listChatHead } from "./chat-head-requests";
 import { type Chat } from "./chats";
 import { useCommandMenuRows } from "./command-menu";
-import { groupLayoutOf } from "./tab-model";
-import { chatHref, newChatHref } from "./window-href";
+import { groupLayoutOf } from "@/shared/window/tab-model";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 
 /** The tab up on the side with the keyboard, and every tab kept on this computer. */
 const front = vi.hoisted(

@@ -45,7 +45,7 @@ import { projectTint } from "./project-tint";
 import { projectReadAs, projectWellsAtom } from "./project-wells";
 import { useShell } from "./shell-context";
 import { useDeleteProject } from "./use-delete-project";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 import { useWindowTabs } from "./window-tabs";
 
 /** How many of its chats the page lists before Show all, newest first. */

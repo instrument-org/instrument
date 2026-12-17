@@ -4,7 +4,11 @@ import { SCREENS } from "@/shared/instrument-screens";
 import { describe, expect, it } from "vitest";
 
 import { routeTree } from "../../routeTree.gen";
-import { matchScreen, type Screen, SCREEN_ROUTES } from "./window-href";
+import {
+  matchScreen,
+  type Screen,
+  SCREEN_ROUTES,
+} from "@/shared/window/window-href";
 
 const router = createRouter({
   context: { queryClient: new QueryClient() },

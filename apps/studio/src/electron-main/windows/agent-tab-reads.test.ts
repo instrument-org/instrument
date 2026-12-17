@@ -1,4 +1,4 @@
-import { type WindowTabs } from "@/client/components/window/tab-model";
+import { type WindowTabs } from "@/shared/window/tab-model";
 import {
   browserTargetOf,
   ChatIdSchema,

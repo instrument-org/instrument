@@ -1,11 +1,12 @@
-import { type ScreenView, type WindowTab } from "@/client/atoms/window";
+import { type ScreenView } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { recordWindowAction, type WindowAction } from "@/client/lib/actions";
 import { SETTINGS_SECTIONS, screenOfHref } from "@/shared/instrument-screens";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useEffect, useState } from "react";
 
 import { seeInView } from "./agent-in-view";
-import { matchScreen } from "./window-href";
+import { matchScreen } from "@/shared/window/window-href";
 
 /**
  * How long a screen stays in front before the action log hears of it. The

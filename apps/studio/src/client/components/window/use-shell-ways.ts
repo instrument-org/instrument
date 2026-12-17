@@ -17,12 +17,12 @@ import {
   draftOfTab,
   blankProjectPageGroup,
   isNewChatTab,
-} from "./tab-model";
+} from "@/shared/window/tab-model";
 import { type WindowShell as Shell } from "./shell-context";
 import { GroupSidebar } from "./group-sidebar";
 import { type useOpenGroups, type useTabGroupActions } from "./tab-groups";
 import { windowTabGroupsAtom } from "./open-groups";
-import { newChatHref } from "./window-href";
+import { newChatHref } from "@/shared/window/window-href";
 import { type useWindowTabs, newScreenId, windowTabsAtom } from "./window-tabs";
 import { windowTabsOfFileGroup } from "./other-computers";
 import { type useWindowCloses } from "./use-window-closes";

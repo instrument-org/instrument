@@ -54,7 +54,7 @@ import {
   SelectValue,
 } from "@/client/components/ui/select";
 import { useComputerVolumes } from "@/client/components/window/computer-volumes";
-import { isInside, nameOf } from "@/client/components/window/host-path";
+import { isInside, nameOf } from "@/shared/window/host-path";
 import { displayPath } from "@/client/lib/path-utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { isLinux, isWindows } from "@/client/lib/utils";

@@ -14,7 +14,7 @@ import {
   flushOnLeave,
   type SaveStatus,
 } from "@/client/lib/live-file";
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { rpcClient } from "@/client/rpc/client";
 import { splitFrontMatter } from "@instrument-org/shared";
 import { Crepe } from "@milkdown/crepe";

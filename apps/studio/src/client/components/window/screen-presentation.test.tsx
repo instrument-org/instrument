@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import routeTreeSource from "../../routeTree.gen.ts?raw";
 import { screenIdentity } from "./screen-presentation";
-import { newChatHref } from "./window-href";
+import { newChatHref } from "@/shared/window/window-href";
 
 const CONTEXT = { appsBySlug: new Map() };
 

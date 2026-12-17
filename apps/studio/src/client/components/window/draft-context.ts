@@ -1,12 +1,12 @@
 import { type ChosenItem } from "@/shared/drafts";
-import { type WindowTab } from "@/client/atoms/window";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { type TabId } from "@/shared/tabs";
 
 import { groupOfHref } from "./app-tabs";
-import { computerTabOf, filesLocationOf } from "./file-tabs";
-import { isFreshTab } from "./tab-model";
-import { matchScreen } from "./window-href";
+import { computerTabOf, filesLocationOf } from "@/shared/window/file-tabs";
+import { isFreshTab } from "@/shared/window/tab-model";
+import { matchScreen } from "@/shared/window/window-href";
 
 /**
  * What a tab a draft was opened over points at on this computer, less what

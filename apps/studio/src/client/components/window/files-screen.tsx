@@ -10,9 +10,9 @@ import {
   useWatchedFileUrl,
 } from "@/client/hooks/use-watched-file-url";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
-import { fileUrlOf } from "@/client/lib/file-url";
+import { fileUrlOf } from "@/shared/file-url";
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
-import { getFileType } from "@/client/lib/get-file-type";
+import { getFileType } from "@/shared/get-file-type";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { printFile } from "@/client/lib/print-file";
 import { isPrintableFile } from "@/shared/print-file";
@@ -40,13 +40,17 @@ import { nearestFolderThere, NotFound } from "./not-found";
 import { type FolderOnScreen } from "./use-tell-folder";
 import { NotPermitted } from "./not-permitted";
 import { useWindow } from "./context";
-import { reachablePath } from "./file-tabs";
+import { reachablePath } from "@/shared/window/file-tabs";
 import { ShownVersion } from "./file-versions";
 import { useGroupTab } from "./group-tab";
 import { type SettledStep } from "./files-step";
 import { useFilesStep } from "./use-files-step";
 import { useUnmarkedPage } from "./use-unmarked-page";
-import { folderOf, relativeHostPath, segmentsOf } from "./host-path";
+import {
+  folderOf,
+  relativeHostPath,
+  segmentsOf,
+} from "@/shared/window/host-path";
 import {
   useHostedPage,
   useHostedPageNavigation,

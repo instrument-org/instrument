@@ -3,7 +3,7 @@ import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
-import { copyableOfAddress, targetOfAddress } from "@/client/bookmarks/address";
+import { copyableOfAddress, targetOfAddress } from "@/shared/bookmark-address";
 import {
   bookmarksToOpen,
   useOpenAddress,
@@ -67,7 +67,7 @@ import {
   useOutlineDrop,
   useOutlineTarget,
 } from "@/client/components/window/drag/use-bookmarks-drag";
-import { bareAddress } from "@/client/components/window/omnibar-match";
+import { bareAddress } from "@/shared/window/omnibar-match";
 import { NoSearchResults } from "@/client/components/window/search-field";
 import { BarSearchField } from "@/client/components/window/bar-search-field";
 import { InRow } from "@/client/components/window/row-slots";
@@ -76,7 +76,7 @@ import {
   bookmarkName,
   deletedTitle,
 } from "@/client/components/window/bookmark-edits";
-import { matchScreen } from "@/client/components/window/window-href";
+import { matchScreen } from "@/shared/window/window-href";
 import { useWindowPlaces } from "@/client/hooks/use-open-target";
 import { toast } from "@/client/lib/toast";
 import { cn, commandKeyHeld } from "@/client/lib/utils";

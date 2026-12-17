@@ -4,7 +4,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { useMutation } from "@tanstack/react-query";
 
-import { segmentsOf } from "./host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 
 /**
  * The folder the system would not let this app read, and what can be done

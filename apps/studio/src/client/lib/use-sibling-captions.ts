@@ -1,4 +1,4 @@
-import { nameOf } from "@/client/components/window/host-path";
+import { nameOf } from "@/shared/window/host-path";
 import { useQuery } from "@tanstack/react-query";
 
 import { getComputerFileUrl } from "./computer-file-url";

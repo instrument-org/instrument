@@ -3,7 +3,7 @@ import { useFileOpenTarget } from "@/client/hooks/use-file-open-target";
 
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { IconWithFallback } from "./icon-with-fallback";
-import { nameOf } from "./window/host-path";
+import { nameOf } from "@/shared/window/host-path";
 
 // Icon of the default app for the file, with a file-type fallback when the
 // platform can't resolve an app icon or the cached icon fails to load.

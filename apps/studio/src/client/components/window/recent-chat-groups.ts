@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { readKept } from "@/client/lib/kept-state";
 import { rpcClient } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
@@ -11,10 +11,14 @@ import { appTabsAtom } from "./app-tabs";
 import { chatListOptions } from "./chat-list-query";
 import { byLastUserMessage, type Chat, type Project } from "./chats";
 import { windowTabGroupsAtom } from "./open-groups";
-import { tabGroupListCommand } from "./tab-group-list-ops";
-import { chatOfTab } from "./tab-model";
-import { closedTabsOf } from "./closed-entry";
-import { chatHref, matchScreen, newGroupKey } from "./window-href";
+import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
+import { chatOfTab } from "@/shared/window/tab-model";
+import { closedTabsOf } from "@/shared/window/closed-entry";
+import {
+  chatHref,
+  matchScreen,
+  newGroupKey,
+} from "@/shared/window/window-href";
 import { newScreenId, useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 /** How long since the person last wrote in a chat for it to open. */

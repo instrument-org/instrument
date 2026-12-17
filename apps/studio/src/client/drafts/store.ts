@@ -19,7 +19,7 @@ import {
 import { type ChatId } from "@instrument-org/workspace/client";
 import { atom } from "jotai";
 import { atomFamily, selectAtom } from "jotai/utils";
-import { windowApi } from "@/client/lib/window-api";
+import { windowApi } from "@/shared/window-api";
 
 /**
  * The drafts as this window shows them: main's (`shared/drafts.ts`), with the

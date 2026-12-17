@@ -1,11 +1,11 @@
-import { visitIdOf } from "@/client/components/window/tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { openLogin } from "@/client/atoms/login-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { resetStudioModals } from "@/client/atoms/studio-modal";
 import { sidebarOpenAtom } from "@/client/atoms/tab-groups";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { zoomAtom } from "@/client/atoms/zoom";
-import { appTabCommand } from "@/client/components/window/app-tab-ops";
+import { appTabCommand } from "@/shared/window/app-tab-ops";
 import { appTabsAtom } from "@/client/components/window/app-tabs";
 import { currentDrag } from "@/client/components/window/drag/session";
 import { sidebarRowOrderAtom } from "@/client/components/window/held-chord-hints";
@@ -14,7 +14,7 @@ import {
   groupLayoutOf,
   tabNamed,
   type WindowTabs,
-} from "@/client/components/window/tab-model";
+} from "@/shared/window/tab-model";
 import {
   groupOnScreenAtom,
   newScreenId,
@@ -26,7 +26,7 @@ import { getGuest } from "@/client/lib/browser-pool";
 import { isDrawnInTab } from "@/shared/kept-state";
 import { callsInFlight } from "@/client/lib/calls-in-flight";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
-import { freshTabId } from "@/client/lib/tab-actions";
+import { freshTabId } from "@/shared/tab-actions";
 import { getTabRouter } from "@/client/lib/tab-router-registry";
 import { APP_FLAVOR } from "@instrument-org/shared";
 import { openAccountStop } from "@/client/atoms/account-stop-modal";

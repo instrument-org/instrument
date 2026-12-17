@@ -3,7 +3,7 @@ import { type SettingsTab } from "@/client/atoms/settings-modal";
 import { joinFuzzyFields } from "@/client/lib/join-fuzzy-fields";
 import { APP_NAME } from "@instrument-org/shared";
 import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
-import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
+import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 import {
   isSettingsSection,
   SETTINGS_SECTIONS,

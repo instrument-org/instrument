@@ -1,17 +1,11 @@
-import { type WindowTab } from "@/client/atoms/window";
-import { NO_CHAT_TAB } from "@/client/components/window/agent-opens";
-import {
-  joinTabGroups,
-  splitTabGroups,
-} from "@/client/components/window/tab-members";
+import { type WindowTab } from "@/shared/window/window-tab";
+import { NO_CHAT_TAB } from "@/shared/window/agent-opens";
+import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
 import {
   keepPageWithNoGroup,
   type WindowTabs,
-} from "@/client/components/window/tab-model";
-import {
-  applyTabCommand,
-  type TabOpValue,
-} from "@/client/components/window/tab-ops";
+} from "@/shared/window/tab-model";
+import { applyTabCommand, type TabOpValue } from "@/shared/window/tab-ops";
 import { type ChatId, StoreId } from "@instrument-org/workspace/electron";
 import { describe, expect, it } from "vitest";
 

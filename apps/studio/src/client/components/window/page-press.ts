@@ -1,11 +1,11 @@
-import { visitIdOf } from "./tab-history";
-import { type WindowTab } from "@/client/atoms/window";
+import { visitIdOf } from "@/shared/window/tab-history";
+import { type WindowTab } from "@/shared/window/window-tab";
 import {
   canShowInPlaceOf,
   hasFailedLoad,
   showInPlaceOf,
 } from "@/client/lib/browser-pool";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type BrowserTargetId,

@@ -4,12 +4,12 @@ import {
   type FileType,
   getFileType,
   isMediaFile,
-} from "@/client/lib/get-file-type";
+} from "@/shared/get-file-type";
 import {
   isFileInChatFolder,
   isRootChatFile,
 } from "@/client/lib/chat-file-visibility";
-import { type OpenTarget } from "@/client/lib/open-target";
+import { type OpenTarget } from "@/shared/open-target";
 import { cn } from "@/client/lib/utils";
 import { CHAT_FOLDER_NAMES } from "@instrument-org/workspace/client";
 import { fork } from "radashi";

@@ -1,4 +1,4 @@
-import { APPS_HREF } from "@/client/atoms/window";
+import { APPS_HREF } from "@/shared/window/window-tab";
 import { useOpenAddress } from "@/client/bookmarks/open-address";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
 import { bookmarksStateAtom } from "@/client/bookmarks/store";

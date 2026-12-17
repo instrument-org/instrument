@@ -11,7 +11,7 @@ import { TermsFooter } from "@/client/components/terms-footer";
 import { Button } from "@/client/components/ui/button";
 import { RadioGroup } from "@/client/components/ui/radio-group";
 import { Spinner } from "@/client/components/ui/spinner";
-import { folderOf } from "@/client/components/window/host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { toast } from "@/client/lib/toast";
 import { isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";

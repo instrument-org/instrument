@@ -65,7 +65,7 @@ import {
   TabMenuItems,
 } from "@/client/components/window/tab-menu-items";
 import { type TabGroup } from "@/client/components/window/tab-groups";
-import { type WindowTabs } from "@/client/components/window/tab-model";
+import { type WindowTabs } from "@/shared/window/tab-model";
 import { WindowSpaceMenu } from "@/client/components/window/window-space-menu";
 import { HeldTabsContext } from "@/client/components/window/window-tabs";
 import type { FileSystemItem } from "@/client/components/extend/file-system-types";

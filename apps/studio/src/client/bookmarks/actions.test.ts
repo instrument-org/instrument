@@ -1,7 +1,7 @@
 import { OTHER_ROOT } from "@/shared/bookmarks";
 import { describe, expect, it } from "vitest";
 
-import { bookmarkListing } from "./listing";
+import { bookmarkListing } from "@/shared/bookmark-listing";
 
 describe("bookmarkListing", () => {
   it("lists the bar, then All Bookmarks, each folder before what is filed in it", () => {

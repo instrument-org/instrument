@@ -2,7 +2,7 @@ import { PlaceIcon } from "@/client/components/window/place-icons";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { FileMark } from "./file-mark";
 import { FolderMark } from "@/client/components/window/folder-mark";
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { fileAddressOf } from "@/shared/bookmark-address";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import {
@@ -30,7 +30,7 @@ import { editField } from "@/client/components/window/omnibar-field";
 import { holdOffSelection } from "@/client/lib/hold-off-selection";
 import { SiteInfo } from "./site-info";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
-import { fileUrlOf } from "@/client/lib/file-url";
+import { fileUrlOf } from "@/shared/file-url";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type WindowShortcutId } from "@/shared/window-shortcuts";

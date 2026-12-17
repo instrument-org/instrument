@@ -21,9 +21,9 @@ import { use, useState } from "react";
 
 import { FileTypeIcon } from "../extend/file-system-icons";
 import { PageFavicon } from "../favicon";
-import { describedTab } from "../window/group-awareness";
+import { describedTab } from "@/shared/window/group-awareness";
 import { useGroupTab } from "../window/group-tab";
-import { nameOf } from "../window/host-path";
+import { nameOf } from "@/shared/window/host-path";
 import { type OpenAsk } from "../window/open-ask";
 import { useWindowTabs } from "../window/window-tabs";
 import { WindowContext } from "../window/context";

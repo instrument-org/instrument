@@ -27,7 +27,7 @@ import { useGroupTab } from "./group-tab";
 import { chatListOptions } from "./chat-list-query";
 import { useWindow, WindowContext } from "./context";
 import { askedFromChat, type OpenAsk } from "./open-ask";
-import { asksPart } from "./asks-part";
+import { asksPart } from "@/shared/window/asks-part";
 import { useComposerAsks, useStagedAskActions } from "./staged-asks";
 import { useChatOnScreen } from "./use-chat-on-screen";
 import { useReadOnView } from "./use-read-on-view";

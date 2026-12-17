@@ -1,4 +1,4 @@
-import { visitIdOf } from "./tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { browserTargetOf } from "@instrument-org/workspace/client";
 import {
   atom,
@@ -16,7 +16,7 @@ import {
   closeExtensionSidePanel,
   useExtensionSidePanelOf,
 } from "./extension-side-panel";
-import { type GroupOwn, isNewChatTab } from "./tab-model";
+import { type GroupOwn, isNewChatTab } from "@/shared/window/tab-model";
 import { useWindowTabs } from "./window-tabs";
 
 /**

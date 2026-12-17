@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { addressOfTab } from "@/client/bookmarks/actions";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { BookmarksBar } from "@/client/components/window/bookmarks-bar";
@@ -27,17 +27,14 @@ import {
   scrollToShow,
   SIDE_SHARE_DEFAULT,
   SIDE_WIDTH_MIN,
-} from "@/client/components/window/side-widths";
+} from "@/shared/window/side-widths";
 import { standInTabsAtom } from "@/client/components/window/stand-in-tabs";
 import { type TabGroup } from "@/client/components/window/tab-groups";
 import {
   TabLocationRow,
   TabRowControl,
 } from "@/client/components/window/tab-location-row";
-import {
-  type GroupLayout,
-  type WindowTabs,
-} from "@/client/components/window/tab-model";
+import { type GroupLayout, type WindowTabs } from "@/shared/window/tab-model";
 import {
   surfaceLocation,
   tabSurfaceAtom,
@@ -47,10 +44,10 @@ import {
   WINDOW_CARD,
   WINDOW_CARD_GAP,
 } from "@/client/components/window/window-frame";
-import { chatHref, matchScreen } from "@/client/components/window/window-href";
+import { chatHref, matchScreen } from "@/shared/window/window-href";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
 import { cn, isMacOS } from "@/client/lib/utils";
-import { hostPathOfFileUrl } from "@/client/lib/file-url";
+import { hostPathOfFileUrl } from "@/shared/file-url";
 import { type Draft } from "@/shared/drafts";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/ArrowClockwise";

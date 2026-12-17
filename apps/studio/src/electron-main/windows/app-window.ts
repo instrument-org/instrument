@@ -1,4 +1,4 @@
-import { visitIdOf } from "@/client/components/window/tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 import { noteAppWindowClosed } from "@/electron-main/windows/tab-groups-file";
 import { forgetCommandsAnswered } from "@/electron-main/menus/surface-answers";
 import {
@@ -43,7 +43,7 @@ import {
   tellWindowKeptState,
   windowKeptKeys,
 } from "@/electron-main/stores/workspace/kept-state";
-import { tabGroupListCommand } from "@/client/components/window/tab-group-list-ops";
+import { tabGroupListCommand } from "@/shared/window/tab-group-list-ops";
 import {
   APP_TABS_KEY,
   isHostedPageKey,
@@ -51,7 +51,7 @@ import {
   TAB_GROUPS_KEY,
   WINDOW_TABS_KEY,
 } from "@/shared/kept-state";
-import { closedTabsOf } from "@/client/components/window/closed-entry";
+import { closedTabsOf } from "@/shared/window/closed-entry";
 import { chatOfAddress, tabGroupOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {

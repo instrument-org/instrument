@@ -11,7 +11,7 @@ People bring years of Chrome and Safari habits to a window of tabs, and a rule b
 **Not:** a reason to copy browser chrome for features the app lacks, or to guess a signal from keys pressed when the page can report it.
 
 **Sources:**
-- [Windows](../architecture/windows.md) and [`tab-openers.ts`](../../apps/studio/src/client/components/window/tab-openers.ts): opener order, Back closing a link-opened tab, group return, 2026-11-24.
+- [Windows](../architecture/windows.md) and [`tab-openers.ts`](../../apps/studio/src/shared/window/tab-openers.ts): opener order, Back closing a link-opened tab, group return, 2026-11-24.
 - [Tab service](../plans/tab-service.md): Chromium's reasons to keep a page, 2026-11-23.
 - Reopen Closed Tab, and a new tab that went nowhere is not recorded, after Chrome, 2026-11-09.
 - The area beside the sidebar is always a tab group, stated 2026-11-18.

@@ -35,14 +35,14 @@ import { ulid } from "ulid";
 import { type Project } from "./chats";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { pageToChat, pagesForChat } from "./draft-band";
-import { draftLinksOf, withDraftLinks } from "./draft-links";
-import { asksPart } from "./asks-part";
+import { draftLinksOf, withDraftLinks } from "@/shared/window/draft-links";
+import { asksPart } from "@/shared/window/asks-part";
 import { paintChatRow } from "./chat-list-query";
 import { stagedAsksAtom, useStagedAskActions } from "./staged-asks";
-import { projectPageOf } from "./tab-model";
+import { projectPageOf } from "@/shared/window/tab-model";
 import { type useWindowTabs } from "./window-tabs";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
-import { chatHref, newChatHref } from "./window-href";
+import { chatHref, newChatHref } from "@/shared/window/window-href";
 import { writeInWordsFromLink } from "./words-from-link";
 
 /** How long a chat just started from a draft is marked as arriving in the inbox; the row's own motion is shorter. */

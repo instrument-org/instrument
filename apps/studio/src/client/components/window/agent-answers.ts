@@ -9,8 +9,8 @@ import {
 } from "@instrument-org/workspace/client";
 
 import { type LineTone, type RowLines } from "./row-lines";
-import { type GroupOwn } from "./tab-model";
-import { type TabOp } from "./tab-ops";
+import { type GroupOwn } from "@/shared/window/tab-model";
+import { type TabOp } from "@/shared/window/tab-ops";
 
 /**
  * How the agent answers one thing the person can do or see: by what covers

@@ -1,4 +1,4 @@
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ import {
   type PressFacts,
   selectPressedTab,
 } from "./page-press";
-import { visitIdOf } from "./tab-history";
+import { visitIdOf } from "@/shared/window/tab-history";
 
 const pool = vi.hoisted(() => ({
   canShow: true,

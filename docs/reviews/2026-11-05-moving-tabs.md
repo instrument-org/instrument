@@ -59,7 +59,7 @@ Asked for ahead of merging the multiple windows work: the difficult bugs, and th
 ### I. A tab opened during a drag was lost on Escape
 
 - Status: fixed `c441fe359`
-- Where: `reorderTabs` in [tabs-model.ts](/apps/studio/src/client/lib/tabs-model.ts)
+- Where: `reorderTabs` in [tabs-model.ts](/apps/studio/src/shared/tabs-model.ts)
 - What: Escape put back the order from the press, which dropped any tab not listed in it.
 - Note: `isOnlyTab` is still read at the press, so an only tab with another opened beside it during the drag loses that one if the window takes a strip or closes. Left as rare.
 

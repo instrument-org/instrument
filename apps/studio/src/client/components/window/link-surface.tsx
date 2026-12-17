@@ -9,17 +9,17 @@ import {
   useShowOpenMenu,
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
-import { fileAddressOf } from "@/client/bookmarks/address";
+import { fileAddressOf } from "@/shared/bookmark-address";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { FILE_SURFACES, linkMenuRows } from "@/shared/link-menu";
 import { fileRowWords } from "@/client/lib/show-in-files";
 import { type ReactNode, useContext } from "react";
 
-import { clickOpensOfTarget, clickPlaceOf } from "./beside-chat";
+import { clickOpensOfTarget, clickPlaceOf } from "@/shared/window/beside-chat";
 import { WindowContext } from "./context";
 import { useGroupTab } from "./group-tab";
 import { askedFromTab, type OpenAsk } from "./open-ask";
-import { segmentsOf } from "./host-path";
+import { segmentsOf } from "@/shared/window/host-path";
 import { type LinkTarget, linkTargetOf } from "./link-address";
 import { setMenuLink } from "./menu-link";
 

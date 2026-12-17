@@ -7,7 +7,7 @@ import { useContext } from "react";
 
 import { ScreenLinkButton } from "../screen-link-button";
 import { WindowContext } from "../window/context";
-import { chatHref } from "../window/window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 /**
  * The quiet line a branch's copied conversation ends on, naming the chat it

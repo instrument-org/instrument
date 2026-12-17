@@ -1,5 +1,5 @@
-import { originOf } from "@/client/atoms/window";
-import { titleAtNavigation } from "@/client/components/window/tab-model";
+import { originOf } from "@/shared/window/window-tab";
+import { titleAtNavigation } from "@/shared/window/tab-model";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { loadWindowURL } from "@/electron-main/lib/load-window-url";
 import { quitsWithLastWindow } from "@/electron-main/lib/quit";

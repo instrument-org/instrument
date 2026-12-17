@@ -5,7 +5,7 @@ import { safe } from "@orpc/client";
 import { PROJECT_FILE_NAME } from "@instrument-org/workspace/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { joinHostPath } from "./host-path";
+import { joinHostPath } from "@/shared/window/host-path";
 
 export type ProjectDetails = NonNullable<ReturnType<typeof useProjectDetails>>;
 

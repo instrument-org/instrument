@@ -1,10 +1,10 @@
 import { instrumentLinkOf } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 
-import { chatOfTab } from "../tab-model";
-import { chatOfHref } from "../window-href";
+import { chatOfTab } from "@/shared/window/tab-model";
+import { chatOfHref } from "@/shared/window/window-href";
 import { type Held } from "./types";
 
 /**

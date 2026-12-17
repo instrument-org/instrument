@@ -3,11 +3,11 @@ import { type ChildTask } from "@instrument-org/workspace/client";
 
 import { type ScreenName } from "@/shared/instrument-screens";
 
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 
 import { type Chat, draftTitle } from "./chats";
-import { isNewChatTab } from "./tab-model";
-import { matchScreen } from "./window-href";
+import { isNewChatTab } from "@/shared/window/tab-model";
+import { matchScreen } from "@/shared/window/window-href";
 import { withoutWww } from "@instrument-org/shared";
 
 /**

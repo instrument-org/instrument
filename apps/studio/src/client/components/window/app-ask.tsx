@@ -30,7 +30,7 @@ import { useDeleteChat } from "./delete-chat";
 import { pressShortcut } from "./drag/press-bookmark";
 import { PageSection } from "./page-section";
 import { useShell } from "./shell-context";
-import { chatHref } from "./window-href";
+import { chatHref } from "@/shared/window/window-href";
 
 /** How many of the chats that named the app its page lists, newest first. */
 const RECENT_CHATS_SHOWN = 5;

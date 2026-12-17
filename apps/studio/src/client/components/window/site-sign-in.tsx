@@ -12,7 +12,7 @@ import { BAR_MOTION } from "@/client/lib/motion";
 import { usePageHeldThroughFold } from "@/client/lib/page-height-hold";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { type WindowTab } from "@/client/atoms/window";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { useContext, useEffect, useEffectEvent } from "react";
 
 import { WindowContext } from "./context";

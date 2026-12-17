@@ -25,10 +25,14 @@ import { page, userEvent } from "vitest/browser";
 import { chatListOptions } from "./chat-list-query";
 import { type Chat, type Project } from "./chats";
 import { projectWellsAtom, seedProjectWellsAtom } from "./project-wells";
-import { chatOfTab, projectPageOf, selectedTabIn } from "./tab-model";
+import {
+  chatOfTab,
+  projectPageOf,
+  selectedTabIn,
+} from "@/shared/window/tab-model";
 import { runWindowCommand } from "./use-window-commands";
 import { appTabsAtom } from "./app-tabs";
-import { closedGroupTabOf } from "./closed-entry";
+import { closedGroupTabOf } from "@/shared/window/closed-entry";
 import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 
 // Deleting a project and its Undo answer at once, as main would, the list

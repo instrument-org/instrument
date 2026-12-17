@@ -2,7 +2,7 @@ import {
   makerOfTurn,
   type ShownAction,
   type TimelineEntry,
-} from "@/client/components/activity/activity-timeline";
+} from "@/shared/activity-timeline";
 import {
   FileSystemFolderGlyph,
   FileTypeIcon,
@@ -10,7 +10,7 @@ import {
 import { PageFavicon } from "@/client/components/favicon";
 import { ModelMakerIcon } from "@/client/components/model-maker-icon";
 import { ScreenMark } from "@/client/components/window/app-chip";
-import { nameOf } from "@/client/components/window/host-path";
+import { nameOf } from "@/shared/window/host-path";
 import { PlaceIcon } from "@/client/components/window/place-icons";
 import { cn } from "@/client/lib/utils";
 import {

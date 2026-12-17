@@ -41,7 +41,7 @@ import {
 } from "@/electron-main/lib/idle-restart-policy";
 import {
   canRelaunch,
-  installStagedUpdateNow,
+  installStagedUpdateAtFolderStep,
   setRestartUpdater,
   startAgainAfterQuit,
 } from "@/electron-main/lib/relaunch";
@@ -485,7 +485,8 @@ async function bootstrapPrimaryInstance() {
   // is up installs at once: there is nothing to lose, and a long-stale
   // download would otherwise wait for the person to step away. Read on a
   // timer, since a staged update's status is held back from the window for a
-  // day where it installs by itself. One try.
+  // day where it installs by itself. One try a launch, and as many across
+  // launches as an automatic restart gets.
   const installAtFolderStep = setInterval(() => {
     if (isSetupSettled()) {
       clearInterval(installAtFolderStep);
@@ -494,7 +495,7 @@ async function bootstrapPrimaryInstance() {
       readSetupState().step === "folder"
     ) {
       clearInterval(installAtFolderStep);
-      void installStagedUpdateNow();
+      void installStagedUpdateAtFolderStep();
     }
   }, 30_000);
   installAtFolderStep.unref();

@@ -88,7 +88,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 ### J. The update install at setup's folder step has no cap across launches
 
-- Status: open
+- Status: fixed (counted with the automatic restart's two attempts per version)
 - Impact: medium (the app keeps quitting under the person while they pick a folder)
 - Where: [index.ts](/apps/studio/src/electron-main/index.ts) `installAtFolderStep`, [idle-restart-policy.ts](/apps/studio/src/electron-main/lib/idle-restart-policy.ts)
 - What: "one try" is per launch. The idle restart records attempts and stops at two; this path records none, so an install that fails and brings the old version back is tried again within 30 seconds of every launch.

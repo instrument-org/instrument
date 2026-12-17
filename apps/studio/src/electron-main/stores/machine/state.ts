@@ -170,6 +170,23 @@ export function recordAutomaticInstall({
   });
 }
 
+/**
+ * Counts an install of `to` the app starts with no window to bring back, as
+ * setup's folder step does, among the automatic restart's attempts.
+ */
+export function recordInstallAttempt(to: string): void {
+  const store = getMachineState();
+  const record = store.get("automaticRestart");
+  store.set("automaticRestart", {
+    ...record,
+    attempts: nextAttempts({
+      attempts: record?.attempts,
+      current: app.getVersion(),
+      to,
+    }),
+  });
+}
+
 /** Forgets the window an automatic restart left, when the restart did not go. */
 export function forgetRelaunchMarker(): void {
   const record = getMachineState().get("automaticRestart");

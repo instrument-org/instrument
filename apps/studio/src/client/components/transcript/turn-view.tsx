@@ -39,6 +39,7 @@ import { InstructionsChangesNote } from "../instructions-changes-note";
 import { WorkingMark } from "../icons/working-mark";
 import { MessageError } from "../message-error";
 import { RatingCard } from "../message-part/rating-card";
+import { ToolOfferFeedback } from "../message-part/tool-offer-feedback";
 import { ToolCallBody } from "../message-part/tool-call";
 import { SentFolderChips } from "../sent-folder-chips";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
@@ -549,6 +550,9 @@ function TurnBody({
               : undefined
           }
         />
+      )}
+      {replyEnd?.askedOffer && !isHolding && (
+        <ToolOfferFeedback chatId={chatId} part={replyEnd.askedOffer} />
       )}
       {replyEnd?.ratingCard && !isHolding && (
         <RatingCard chatId={chatId} part={replyEnd.ratingCard} />

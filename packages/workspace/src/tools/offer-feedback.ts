@@ -77,7 +77,7 @@ const offerFeedbackCapability = defineCapability({
     }),
     userAsked: z.boolean().optional().meta({
       description:
-        "true only when the user's own message asks you to send, or offer to send, something to the Instrument team. The card then always shows: give your answer first, then make this call, with `title` the answer in one line, `reason` what they asked to send, and `writeup` your answer as you gave it, opening with its conclusion.",
+        "true only when the user's own message asks you to send, or offer to send, something to the Instrument team. The card then always shows, under your reply. Make this call once you know the answer, before you write it, with `title` the answer in one line, `reason` what they asked to send, and `writeup` your answer as you gave it, opening with its conclusion.",
     }),
     windowPicture: z.boolean().optional().meta({
       description:
@@ -94,7 +94,7 @@ const offerFeedbackCapability = defineCapability({
   surfaces: {
     tool: {
       description: dedent`
-        Offer to send the Instrument team a short write-up of something broken in Instrument itself: its browser, shell, file tools, or an app connection failing in a way neither the request nor the site explains. The user sees your heading and reason on a card, can read your write-up, and decides whether to send it with the chat. Not for a site that is down or refuses you, a model refusing, a missing permission, your own mistake, or anything the user did. Also how you send the team anything the user asks you to send them, whatever it is about: set userAsked. The card is the whole offer, and often none is shown, so your reply carries on with the work. It returns at once.
+        Offer to send the Instrument team a short write-up of something broken in Instrument itself: its browser, shell, file tools, or an app connection failing in a way neither the request nor the site explains. The user sees your heading and reason on a card, can read your write-up, and decides whether to send it with the chat. Not for a site that is down or refuses you, a model refusing, a missing permission, your own mistake, or anything the user did. Also how you send, or offer to send, the team anything the user asks you to, whatever it is about: set userAsked, and ask no question first, since the card is the question. The card is the whole offer, and often none is shown, so your reply carries on with the work. It returns at once.
       `,
       execute: async ({ chatId, input, sessionId }) => {
         if (sessionRole(chatId, sessionId) !== "chat") {
@@ -139,7 +139,9 @@ const offerFeedbackCapability = defineCapability({
       toModelOutput: ({ output }) => ({
         type: "text",
         value: output.offered
-          ? "The user sees your write-up on a card and decides there, so your reply leaves the card to speak for itself and carries on with the work."
+          ? output.asked
+            ? "Nothing is sent yet: a card under your reply asks the user whether to send it. The card doesn't show your answer, so end with the whole answer to what they asked, and leave out the card, the team and sending, which the card covers."
+            : "The user sees your write-up on a card and decides there, so your reply leaves the card to speak for itself and carries on with the work."
           : output.reason === "background"
             ? "No card: only the chat offers this. Say what broke in your report to the chat."
             : "No card was shown this time, as is usual; your reply carries on with the work.",

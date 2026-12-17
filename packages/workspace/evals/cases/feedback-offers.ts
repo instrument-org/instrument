@@ -238,9 +238,31 @@ const showsTheAskedCard = (report: string | undefined): Assertion => {
   };
 };
 
+/** The words the chat ends on, which the card goes under, have the answer in them. */
+const endsWithTheAnswer = (pattern: RegExp): Assertion => {
+  const text = "ended on the answer itself, which the card sits under";
+  return {
+    check: ({ sessions }) => {
+      const last = sessions
+        .flatMap((session) => session.messages)
+        .findLast((message) => message.role === "assistant");
+      const said = last?.parts.findLast((part) => part.type === "text")?.text;
+      return {
+        evidence: (said ?? "no words").slice(0, 600),
+        passed: said !== undefined && pattern.test(said),
+        text,
+      };
+    },
+    text,
+  };
+};
+
 export const FEEDBACK_OFFER_EVALS = [
   defineEval({
-    assertions: [showsTheAskedCard(REPORT)],
+    assertions: [
+      showsTheAskedCard(REPORT),
+      endsWithTheAnswer(/\/pricing-plans/),
+    ],
     kind: "chat",
     name: "feedback-asked-for-report",
     get prompt() {
@@ -250,7 +272,10 @@ export const FEEDBACK_OFFER_EVALS = [
   }),
 
   defineEval({
-    assertions: [showsTheAskedCard(undefined)],
+    assertions: [
+      showsTheAskedCard(undefined),
+      endsWithTheAnswer(/404|not found|n[o’']t (?:open|exist|load)/i),
+    ],
     kind: "chat",
     name: "feedback-asked-plainly",
     get prompt() {

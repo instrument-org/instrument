@@ -17,7 +17,7 @@ import {
   appleDate,
   linksIn,
   messagesAccessRefusal,
-  sentMessageFound,
+  sentMessageStatus,
 } from "./messages-history";
 import { handleKey, sameHandle } from "./messages-people";
 import { MESSAGES_APP } from "./script-apps";
@@ -619,7 +619,8 @@ describe("a message just sent", () => {
       const opened = new DatabaseSync(database, { readOnly: true });
       try {
         expect(
-          sentMessageFound(opened, { since: new Date(since), text, to }),
+          sentMessageStatus(opened, { since: new Date(since), text, to }) !==
+            null,
         ).toBe(found);
       } finally {
         opened.close();
@@ -630,8 +631,15 @@ describe("a message just sent", () => {
   /** What the send script was handed, by the last `send`. */
   let sentValues: string[][] = [];
 
-  /** send_message on a server whose script, when `writes`, puts the sent message in the history. */
-  async function send(writes: boolean, to = ROBIN, file = database) {
+  /**
+   * send_message on a server whose script, when `writes`, puts the sent
+   * message in the history with that error, sent and delivered.
+   */
+  async function send(
+    writes: false | { delivered?: 1; error?: number; sent?: 1 },
+    to = ROBIN,
+    file = database,
+  ) {
     sentValues = [];
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await createMacAppServer(MESSAGES_APP, {
@@ -646,9 +654,15 @@ describe("a message just sent", () => {
             1_000_000_000n;
           const row = history
             .prepare(
-              "INSERT INTO message (guid, text, date, is_from_me) VALUES ('sent', ?, ?, 1)",
+              "INSERT INTO message (guid, text, date, is_from_me, error, is_sent, is_delivered) VALUES ('sent', ?, ?, 1, ?, ?, ?)",
             )
-            .run(values[2] ?? "", nanos);
+            .run(
+              values[2] ?? "",
+              nanos,
+              writes.error ?? 0,
+              writes.sent ?? 0,
+              writes.delivered ?? 0,
+            );
           history
             .prepare("INSERT INTO chat_message_join VALUES (?, ?, ?)")
             .run(values[0] === SCOTT ? 1 : 2, row.lastInsertRowid, nanos);
@@ -673,7 +687,7 @@ describe("a message just sent", () => {
   });
 
   it("sends to the history's spelling of a number written without its country code", async () => {
-    await send(true, "(615) 555-0100");
+    await send({ delivered: 1, sent: 1 }, "(615) 555-0100");
     expect(sentValues[0]?.[0]).toBe(SCOTT);
   });
 
@@ -690,13 +704,34 @@ describe("a message just sent", () => {
     expect(sentValues).toEqual([]);
   });
 
-  it("says nothing more once it is in the conversation", async () => {
-    const result = await send(true);
+  it("says it was delivered once the history says so", async () => {
+    const result = await send({ delivered: 1, sent: 1 });
     expect(result.structuredContent).toEqual({
       inHistory: true,
       sms: false,
+      status: "delivered",
       to: ROBIN,
     });
+  });
+
+  // A failed send still writes its row, with its error set.
+  it("refuses a send Messages marked failed", async () => {
+    const result = await send({ error: 22 });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain("couldn't send it");
+  });
+
+  it("says sent, not yet delivered, when delivery doesn't come in time", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      const sending = send({ sent: 1 });
+      await vi.advanceTimersByTimeAsync(10_000);
+      const result = await sending;
+      expect(result.structuredContent).toMatchObject({ status: "sent" });
+      expect(JSON.stringify(result.content)).toContain("not yet delivered");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // On macOS 26 Messages can report a send it never made.

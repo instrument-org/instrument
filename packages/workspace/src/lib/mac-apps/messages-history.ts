@@ -760,16 +760,26 @@ export function historySpellings(database: DatabaseSync, to: string): string[] {
   ];
 }
 
+/** Where a message just sent stands, as Messages' history records it. */
+export interface SentStatus {
+  delivered: boolean;
+  /** Messages' error for it, 0 where it has none; any other is a send that failed. */
+  error: number;
+  sent: boolean;
+}
+
 /**
- * Whether a message the person sent since `since` with this text is in a
- * conversation with `to`: what shows that a send Messages' scripting said
- * it made went into the conversation, since on macOS 26 a send can report
- * success while Messages writes only an empty row in no conversation.
+ * The newest message the person sent since `since` with this text in a
+ * conversation with `to`, and where it stands, or null where there is none:
+ * what shows that a send Messages' scripting said it made went into the
+ * conversation, since on macOS 26 a send can report success while Messages
+ * writes only an empty row in no conversation, and that it went out, since
+ * a failed send still writes the row, with its `error` set.
  */
-export function sentMessageFound(
+export function sentMessageStatus(
   database: DatabaseSync,
   sent: { since: Date; text: string; to: string },
-): boolean {
+): null | SentStatus {
   const key = handleKey(sent.to);
   const handles = database
     .prepare("SELECT ROWID AS id, id AS handle FROM handle")
@@ -777,7 +787,7 @@ export function sentMessageFound(
     .filter((row) => sameHandle(key, handleKey(String(row.handle))))
     .map((row) => Number(row.id));
   if (handles.length === 0) {
-    return false;
+    return null;
   }
   const since = dateIs(
     "m.date",
@@ -786,13 +796,22 @@ export function sentMessageFound(
       1_000_000_000n,
   );
   const wanted = sent.text.normalize("NFC").trim();
-  return database
+  const found = database
     .prepare(
-      `SELECT m.text, m.attributedBody AS body FROM message m
+      `SELECT m.text, m.attributedBody AS body, m.error, m.is_sent AS sent, m.is_delivered AS delivered
+      FROM message m
       JOIN chat_message_join cmj ON cmj.message_id = m.ROWID
       JOIN chat_handle_join chj ON chj.chat_id = cmj.chat_id
-      WHERE m.is_from_me = 1 AND chj.handle_id IN (${marks(handles)}) AND ${since.sql}`,
+      WHERE m.is_from_me = 1 AND chj.handle_id IN (${marks(handles)}) AND ${since.sql}
+      ORDER BY m.date DESC`,
     )
     .all(...handles, ...since.values)
-    .some((row) => textOf(row).normalize("NFC") === wanted);
+    .find((row) => textOf(row).normalize("NFC") === wanted);
+  return found === undefined
+    ? null
+    : {
+        delivered: found.delivered === 1,
+        error: Number(found.error ?? 0),
+        sent: found.sent === 1,
+      };
 }

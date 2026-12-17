@@ -9,7 +9,7 @@ import {
   withFailed,
 } from "./records";
 import { type MacAppBackend } from "./backend";
-import { type History } from "./messages-history";
+import { type History, type SentStatus } from "./messages-history";
 import { isHandleSpelling, readPeople } from "./messages-people";
 import { MAIL_SCRIPTS, MESSAGES_SCRIPTS, NOTES_SCRIPTS } from "./scripts";
 import {
@@ -1081,16 +1081,19 @@ async function readHistory<T extends Record<string, unknown>>(
 /** How long, and how often, Messages' history is looked in for a message just sent. */
 const SENT_CHECK_MS = 500;
 const SENT_CHECKS = 16;
+/** How many more looks, once it is there, for whether it went out or failed. */
+const SETTLE_CHECKS = 6;
 
 /**
- * Whether a message just sent turned up in its conversation in Messages'
- * history, looked for until it does or a few seconds pass; null where the
- * history can't be read, so there is nothing to tell.
+ * Where a message just sent stands in Messages' history: looked for until
+ * it turns up or a few seconds pass (`missing` if it never does), then a few
+ * seconds more until it is delivered or failed; null where the history
+ * can't be read, so there is nothing to tell.
  */
 async function sentInHistory(
   context: ToolContext,
   sent: { since: Date; text: string; to: string },
-): Promise<boolean | null> {
+): Promise<"missing" | null | SentStatus> {
   const { backend, signal } = context;
   const reads = backend.messagesHistory;
   let database;
@@ -1102,20 +1105,76 @@ async function sentInHistory(
   } catch {
     return null;
   }
+  const wait = () =>
+    new Promise((resolve) => setTimeout(resolve, SENT_CHECK_MS));
   try {
+    let status: null | SentStatus = null;
     for (let check = 0; check < SENT_CHECKS; check++) {
-      if (reads.sentMessageFound(database, sent)) {
-        return true;
+      status = reads.sentMessageStatus(database, sent);
+      if (status !== null) {
+        break;
       }
       if (signal?.aborted) {
         return null;
       }
-      await new Promise((resolve) => setTimeout(resolve, SENT_CHECK_MS));
+      await wait();
     }
-    return false;
+    if (status === null) {
+      return "missing";
+    }
+    for (
+      let check = 0;
+      check < SETTLE_CHECKS &&
+      status.error === 0 &&
+      !status.delivered &&
+      !signal?.aborted;
+      check++
+    ) {
+      await wait();
+      status = reads.sentMessageStatus(database, sent) ?? status;
+    }
+    return status;
   } finally {
     database.close();
   }
+}
+
+/**
+ * What send_message says of where the message stands, and its one word for
+ * it; a send Messages marked failed is a refusal, so it never reads as sent.
+ */
+function sendOutcome(
+  status: "missing" | null | SentStatus,
+  to: string,
+  sms: boolean,
+): {
+  said: string;
+  status: "delivered" | "missing" | "sending" | "sent" | null;
+} {
+  const how = sms ? "as a text" : "by iMessage";
+  if (status === null) {
+    return { said: `Messages is sending it to ${to} ${how}.`, status: null };
+  }
+  if (status === "missing") {
+    return {
+      said: `Messages said it sent it, but it isn't in the conversation with ${to} in Messages' history, so it may not have gone. Tell the person, and have them look in Messages before sending it again.`,
+      status: "missing",
+    };
+  }
+  if (status.error !== 0) {
+    throw new ToolRefusal(
+      `Messages couldn't send it to ${to} (error ${status.error}); it shows as Not Delivered in the conversation. Tell the person; they can retry it from Messages.`,
+    );
+  }
+  if (status.delivered) {
+    return { said: `Delivered to ${to} ${how}.`, status: "delivered" };
+  }
+  return status.sent
+    ? { said: `Sent to ${to} ${how}, not yet delivered.`, status: "sent" }
+    : {
+        said: `Messages is still sending it to ${to} ${how}; it isn't sent yet.`,
+        status: "sending",
+      };
 }
 
 /**
@@ -1316,6 +1375,7 @@ export const MESSAGES_APP: MacAppDefinition = {
       output: {
         inHistory: z.boolean().nullable(),
         sms: z.boolean(),
+        status: z.enum(["delivered", "missing", "sending", "sent"]).nullable(),
         to: z.string(),
       },
       readOnly: false,
@@ -1334,17 +1394,20 @@ export const MESSAGES_APP: MacAppDefinition = {
               : "Messages has no iMessage account on this Mac. The person signs in to iMessage in Messages' settings.",
           },
         );
-        const inHistory = await sentInHistory(context, {
+        const found = await sentInHistory(context, {
           since,
           text: input.text,
           to,
         });
+        const outcome = sendOutcome(found, to, sms);
         return {
-          structured: { inHistory, sms, to },
-          text:
-            inHistory === false
-              ? `Messages said it sent it, but it isn't in the conversation with ${to} in Messages' history, so it may not have gone. Tell the person, and have them look in Messages before sending it again.`
-              : `Messages is sending it to ${to} ${sms ? "as a text" : "by iMessage"}.`,
+          structured: {
+            inHistory: found === null ? null : found !== "missing",
+            sms,
+            status: outcome.status,
+            to,
+          },
+          text: outcome.said,
         };
       },
     }),

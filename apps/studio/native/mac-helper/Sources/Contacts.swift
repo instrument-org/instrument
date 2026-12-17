@@ -66,6 +66,27 @@ func contactWithId(_ id: String, keys: [CNKeyDescriptor] = contactKeys) -> CNCon
   }
 }
 
+/// The cards one person is made of: their own, or each card in another
+/// account that Contacts linked into it, which is where a save has to go.
+func cardsOf(_ ids: [String]) -> [CNContact] {
+  let request = CNContactFetchRequest(keysToFetch: [CNContactIdentifierKey as CNKeyDescriptor])
+  request.unifyResults = false
+  request.predicate = CNContact.predicateForContacts(withIdentifiers: ids)
+  var found: [CNContact] = []
+  do { try contactStore.enumerateContacts(with: request) { contact, _ in found.append(contact) } }
+  catch { fail("Could not read the contact: \(error.localizedDescription)") }
+  return found
+}
+
+/// The account a card or a group is in, by the predicate that finds it.
+func accountMatching(_ predicate: NSPredicate) -> CNContainer? {
+  (try? contactStore.containers(matching: predicate))?.first
+}
+
+func accountOf(card: CNContact) -> CNContainer? {
+  accountMatching(CNContainer.predicateForContainerOfContact(withIdentifier: card.identifier))
+}
+
 /// A list of ids, from `--<name> a,b`.
 func idsGiven(_ name: String = "ids") -> [String] {
   let ids = (given[name] ?? "").split(separator: ",").map(String.init).filter { !$0.isEmpty }
@@ -175,12 +196,25 @@ func updateContactAnswer() -> [String: Any] {
 func deleteContactAnswer() -> [String: Any] {
   guard let id = given["id"] else { fail("delete-contact needs --id.") }
   let found = contactWithId(id)
-  guard let contact = found.mutableCopy() as? CNMutableContact else {
-    fail("Could not delete the contact.")
-  }
+  // Deleting the linked card the framework answers deletes nothing and
+  // throws nothing, so each card in it is deleted.
+  let cards = cardsOf([id])
   let request = CNSaveRequest()
-  request.delete(contact)
+  for card in cards {
+    guard let card = card.mutableCopy() as? CNMutableContact else {
+      fail("Could not delete the contact.")
+    }
+    request.delete(card)
+  }
   execute(request, "delete the contact")
+  let left = cardsOf(cards.map(\.identifier))
+  if !left.isEmpty {
+    let accounts = Set(left.compactMap { accountOf(card: $0)?.name }).sorted()
+      .joined(separator: ", ")
+    fail(
+      "Could not delete \(contactName(found)): \(left.count) of its \(cards.count) linked cards are still in Contacts\(accounts.isEmpty ? "" : ", in \(accounts)")."
+    )
+  }
   return ["deleted": contactName(found), "id": id]
 }
 

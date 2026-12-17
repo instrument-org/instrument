@@ -72,7 +72,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 ### H. The agent's `python`, `uv`, `pip` and `git` put `bin/node` on PATH without `ELECTRON_RUN_AS_NODE`
 
-- Status: open
+- Status: fixed (`nodeExecEnv` merged at the three spawn sites; `pip` and `uvx` run through `uv`'s)
 - Impact: medium (a script or git hook that calls `node` starts the app: the window comes forward, the call returns nothing and exits 0)
 - Where: [python.ts](/packages/workspace/src/lib/shell-commands/python.ts), [git.ts](/packages/workspace/src/lib/shell-commands/git.ts), [uv.ts](/packages/workspace/src/lib/shell-commands/uv.ts), [pip.ts](/packages/workspace/src/lib/shell-commands/pip.ts)
 - What: `nodeExecEnv` is merged for `node`, PATH programs, ffmpeg, 7-Zip and office, and not for these four.

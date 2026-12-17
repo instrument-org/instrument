@@ -18,6 +18,7 @@ import {
 } from "../skill-environments";
 import { getUvBinPath, nearestVenv, withPythonVersionNote } from "../uv";
 import { venvToInstallInto } from "../venv";
+import { getWorkspaceConfig } from "../workspace-config";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { runNative } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
@@ -309,7 +310,8 @@ export async function runUv({
     {
       cancelSignal: ctx.signal,
       cwd: hostCwd,
-      env,
+      // `node` on the PATH is the app, which runs as Node only with these.
+      env: { ...getWorkspaceConfig().nodeExecEnv, ...env },
       ...(stdin ? { input: stdin } : { stdin: "ignore" as const }),
     },
     (result) => ({

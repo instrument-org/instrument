@@ -240,6 +240,7 @@ describe("folderToAskFor", () => {
     [inHome(".ssh/config"), inHome(".ssh")],
     [inHome(".ssh/keys/work/id_ed25519"), inHome(".ssh")],
     [inHome(".config/gh/hosts.yml"), inHome(".config/gh")],
+    [inHome(".config/sentry/cli.db"), inHome(".config/sentry")],
     [inHome(".netrc"), inHome(".netrc")],
     [inHome(".docker/config.json"), inHome(".docker/config.json")],
   ])("asks for a sign-in place whole: %s asks for %s", (hostPath, expected) => {

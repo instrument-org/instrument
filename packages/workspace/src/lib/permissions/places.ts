@@ -95,6 +95,7 @@ const SIGN_IN_PLACES = [
   ".config/neonctl",
   ".railway",
   ".render",
+  ".config/sentry",
   ".cache/huggingface/token",
   ".cache/huggingface/stored_tokens",
 ];

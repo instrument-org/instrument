@@ -30,6 +30,8 @@ Some tools renew a sign-in by spending the one on disk. Where a command may read
 
 Railway documents that it replaces the sign-in on each renewal. Neon's and Render's real services were not asked.
 
+Sentry's `sentry` (cli.sentry.dev) and `vercel` renew the same way: Sentry's server replaces both the access and the refresh token on each renewal (`ApiToken.refresh`), and Vercel's CLI changelog has a renewal by another process leave its own refresh token unusable. `sentry` keeps its sign-in in a WAL-mode SQLite file, `~/.config/sentry/cli.db`, which it cannot open where it may read it and not write it ("unable to open database file"), while any other program could read the token in it; so `~/.config/sentry` is a sign-in place too. Vercel's `~/Library/Application Support/com.vercel.cli` is already asked for on its own card, as other apps' files are. A yes to either folder opens it to changes, so a renewal is saved.
+
 ## How other agents' sandboxes compare
 
 - The macOS profiles of Codex, Grok Build (a copy of Codex's), Anthropic's sandbox-runtime and MXC all deny by default and allow `signal (target same-sandbox)`, so the same pid check fails in each. None lets signal 0 through.

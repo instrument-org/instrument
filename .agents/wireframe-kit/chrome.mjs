@@ -110,12 +110,27 @@ export async function launch() {
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
+  // The browser goes with the script that started it, however that script ends: a
+  // throw or `process.exit` before its `close`, or a signal (a shell's timeout,
+  // Ctrl-C), would otherwise leave it running with no parent.
+  const signals = /** @type {const} */ (["SIGINT", "SIGTERM", "SIGHUP"]);
+  const onSignal = (/** @type {NodeJS.Signals} */ signal) => {
+    stop();
+    process.kill(process.pid, signal);
+  };
+  let stopped = false;
   const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    process.off("exit", stop);
+    for (const signal of signals) process.off(signal, onSignal);
     try {
       proc.kill("SIGKILL");
     } catch {}
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   };
+  process.once("exit", stop);
+  for (const signal of signals) process.once(signal, onSignal);
   let stderr = "";
   let wsUrl;
   try {

@@ -347,10 +347,14 @@ const setDefaultModelURI = base
       /** What was chosen for it, for the next new chat to open with. */
       choice: ModelChoiceSchema.optional(),
       modelURI: AIGatewayModelURI.Schema,
+      /** The Instrument model this one stands in for until a plan starts. */
+      standsInFor: AIGatewayModelURI.Schema.optional(),
     }),
   )
   .handler(async ({ input }) => {
-    const changed = await saveDefaultModelAsPerson(input.modelURI);
+    const changed = await saveDefaultModelAsPerson(input.modelURI, {
+      standsInFor: input.standsInFor,
+    });
     const preferencesStore = getWorkspacePreferences();
     if (input.choice) {
       preferencesStore.set("defaultModelChoice", input.choice);

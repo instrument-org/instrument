@@ -2,6 +2,7 @@ import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
 import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
 import { getDisabledProviderConfigIds } from "@/electron-main/stores/workspace/provider-configs";
 import {
+  getDefaultModelStandsInFor,
   getDefaultModelURI,
   setDefaultModelURI,
 } from "@/electron-main/stores/workspace/preferences";
@@ -20,24 +21,54 @@ import { modelWords, newestActionIn } from "@instrument-org/workspace/electron";
 import { recordPersonAction } from "./actions";
 import { captureFor } from "./capture-server-exception";
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
-import { lastReadHeldBackModels, readAccountState } from "./hosted-features";
+import {
+  lastReadAccountState,
+  lastReadHeldBackModels,
+  readAccountState,
+} from "./hosted-features";
 
 /**
  * Makes a model the default, as the app chooses one on its own (a sign-in,
  * a sign-out, a key added): the action log keeps it as the app's change, and
- * only a choice that changed the default.
+ * only a choice that changed the default. A model that takes the place of one
+ * of Instrument's once the trial has ended stands in for it until a plan
+ * starts (`endDefaultModelStandIn`).
  */
 function setDefaultModelAsApp(modelURI: AIGatewayModelURI.Type) {
-  if (getDefaultModelURI() === modelURI) {
+  const existingDefault = getDefaultModelURI();
+  if (existingDefault === modelURI) {
     return;
   }
-  setDefaultModelURI(modelURI);
+  const standsIn =
+    existingDefault !== undefined &&
+    isInstrumentModel(existingDefault) &&
+    !isInstrumentModel(modelURI) &&
+    lastReadAccountState() === "trial-ended";
+  setDefaultModelURI(
+    modelURI,
+    standsIn ? { standsInFor: existingDefault } : {},
+  );
   recordPersonAction({
     by: "app",
     kind: "setting",
     name: DEFAULT_MODEL_SETTING,
     value: modelWords(modelURI),
   });
+}
+
+/**
+ * Puts back the model new chats started on before the trial ended, once the
+ * account has a plan that runs it. Only where the default stands in for it:
+ * one the person chose in the meantime stays.
+ */
+export function endDefaultModelStandIn(account: {
+  state: string;
+  tier: string;
+}) {
+  const original = getDefaultModelStandsInFor();
+  if (original && account.tier === "paid" && !holdsBackModels(account)) {
+    setDefaultModelAsApp(original);
+  }
 }
 
 /**
@@ -258,10 +289,12 @@ export async function setDefaultModel({
  * Saves the model the person picked, or sent a new chat with, as the default,
  * and answers whether that changed it. Auto standing in for a default not
  * stored is no pick of theirs, so it stays unstored: stored, it would keep
- * the next AI they connect from becoming the default.
+ * the next AI they connect from becoming the default. `standsInFor` is the
+ * Instrument model it takes the place of only until a plan starts.
  */
 export async function saveDefaultModelAsPerson(
   modelURI: AIGatewayModelURI.Type,
+  { standsInFor }: { standsInFor?: AIGatewayModelURI.Type } = {},
 ): Promise<boolean> {
   const stored = getDefaultModelURI();
   if (
@@ -272,7 +305,7 @@ export async function saveDefaultModelAsPerson(
   ) {
     return false;
   }
-  setDefaultModelURI(modelURI);
+  setDefaultModelURI(modelURI, { standsInFor });
   return true;
 }
 

@@ -1,4 +1,7 @@
-import { setDefaultModel } from "@/electron-main/lib/set-default-model";
+import {
+  endDefaultModelStandIn,
+  setDefaultModel,
+} from "@/electron-main/lib/set-default-model";
 import { call, os } from "@orpc/server";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -25,6 +28,7 @@ vi.mock("@/electron-main/lib/hosted-limiter", () => ({
 vi.mock("@/electron-main/lib/notices", () => ({ fetchNotices: vi.fn() }));
 vi.mock("@/electron-main/lib/platform-refusals", () => ({}));
 vi.mock("@/electron-main/lib/set-default-model", () => ({
+  endDefaultModelStandIn: vi.fn(),
   setDefaultModel: vi.fn(),
 }));
 vi.mock("@/electron-main/platform-api/base-url", () => ({}));
@@ -67,5 +71,6 @@ it.each([
     const context = {} as InitialRPCContext;
     await call(billing.status, undefined, { context });
     expect(setDefaultModel).toHaveBeenCalledTimes(picks);
+    expect(endDefaultModelStandIn).toHaveBeenLastCalledWith({ state: account });
   },
 );

@@ -1,6 +1,44 @@
-import { describe, expect, it } from "vitest";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
+import { describe, expect, it, vi } from "vitest";
 
-import { WorkspacePreferencesSchema } from "./preferences";
+import {
+  getDefaultModelStandsInFor,
+  setDefaultModelURI,
+  WorkspacePreferencesSchema,
+} from "./preferences";
+
+// The store's file, held in memory.
+vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
+  workspaceMachineDir: () => "/machine",
+}));
+vi.mock("@/electron-main/stores/store", () => ({
+  default: class {
+    private readonly stored = new Map<string, unknown>();
+    delete = (key: string) => this.stored.delete(key);
+    get = (key: string) => this.stored.get(key);
+    onDidAnyChange = () => undefined;
+    set = (key: string, value: unknown) => this.stored.set(key, value);
+  },
+}));
+
+describe("setDefaultModelURI", () => {
+  it("forgets the model the last default stood in for", () => {
+    const auto = AIGatewayModelURI.Schema.parse(
+      "instrument/auto?provider=instrument&providerConfigId=instrument",
+    );
+    const claude = AIGatewayModelURI.Schema.parse(
+      "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=claude-account",
+    );
+    const gpt = AIGatewayModelURI.Schema.parse(
+      "openai/gpt-6.2?provider=chatgpt-account&providerConfigId=chatgpt-account",
+    );
+    setDefaultModelURI(claude, { standsInFor: auto });
+    expect(getDefaultModelStandsInFor()).toBe(auto);
+
+    setDefaultModelURI(gpt);
+    expect(getDefaultModelStandsInFor()).toBeUndefined();
+  });
+});
 
 describe("the feature flags in a workspace's preferences", () => {
   it.each([

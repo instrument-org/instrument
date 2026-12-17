@@ -16,6 +16,7 @@ import {
 } from "./hosted-features";
 import {
   effectiveDefaultModelURI,
+  endDefaultModelStandIn,
   saveDefaultModelAsPerson,
   setDefaultModel,
   storedDefaultModelURI,
@@ -27,6 +28,7 @@ const state = vi.hoisted(() => ({
   disabled: [] as string[],
   failing: [] as string[],
   log: [] as object[],
+  standsInFor: undefined as string | undefined,
   token: undefined as string | undefined,
 }));
 
@@ -37,9 +39,14 @@ vi.mock("@/electron-main/stores/machine/model-cache", () => ({
   diskModelCache: {},
 }));
 vi.mock("@/electron-main/stores/workspace/preferences", () => ({
+  getDefaultModelStandsInFor: () => state.standsInFor,
   getDefaultModelURI: () => state.defaultURI,
-  setDefaultModelURI: (uri: string) => {
+  setDefaultModelURI: (
+    uri: string,
+    { standsInFor }: { standsInFor?: string } = {},
+  ) => {
     state.defaultURI = uri;
+    state.standsInFor = standsInFor;
   },
 }));
 vi.mock("@/electron-main/stores/workspace/provider-configs", () => ({
@@ -153,6 +160,7 @@ beforeEach(() => {
   state.disabled = [];
   state.failing = [];
   state.log = [];
+  state.standsInFor = undefined;
   state.token = undefined;
 });
 
@@ -333,5 +341,61 @@ describe("with no default stored", () => {
     state.connected = ["openrouter"];
     expect(await saveDefaultModelAsPerson(auto.uri)).toBe(true);
     expect(state.defaultURI).toBe(auto.uri);
+  });
+});
+
+describe("a default that took Auto's place, when a plan starts", () => {
+  const PAID = { state: "active", tier: "paid" };
+  /** ChatGPT connected to an account in `accountState`, whose default was an app-set Auto. */
+  const connectedIn = async (accountState: string) => {
+    signIn(accountState);
+    recordHostedFeatures({}, { state: accountState });
+    defaultSetBy("app");
+    await connectChatGPT();
+    expect(state.defaultURI).toBe(gpt.uri);
+  };
+
+  it("goes back to Auto, as the app's change, where the trial had ended", async () => {
+    await connectedIn("trial-ended");
+
+    endDefaultModelStandIn(PAID);
+    expect(state.defaultURI).toBe(auto.uri);
+    expect(state.log.at(-1)).toMatchObject({ by: "app", value: auto.uri });
+
+    // Put back once: ChatGPT picked on the plan is the person's.
+    await saveDefaultModelAsPerson(gpt.uri);
+    endDefaultModelStandIn(PAID);
+    expect(state.defaultURI).toBe(gpt.uri);
+  });
+
+  it.each([
+    { state: "trial-ended", tier: "free" },
+    { state: "active", tier: "trial" },
+    { state: "payment-failed", tier: "paid" },
+  ])("stays while the account is $tier and $state", async (account) => {
+    await connectedIn("trial-ended");
+    endDefaultModelStandIn(account);
+    expect(state.defaultURI).toBe(gpt.uri);
+  });
+
+  it("stays where the account never had a trial", async () => {
+    await connectedIn("plan-required");
+    endDefaultModelStandIn(PAID);
+    expect(state.defaultURI).toBe(gpt.uri);
+  });
+
+  it("goes back to Auto from a model picked to get past the ended trial, sent with since", async () => {
+    defaultSetBy("person");
+    await saveDefaultModelAsPerson(gpt.uri, { standsInFor: auto.uri });
+    await saveDefaultModelAsPerson(gpt.uri);
+    endDefaultModelStandIn(PAID);
+    expect(state.defaultURI).toBe(auto.uri);
+  });
+
+  it("stays on a model the person chose since", async () => {
+    await connectedIn("trial-ended");
+    await saveDefaultModelAsPerson(keyModel.uri);
+    endDefaultModelStandIn(PAID);
+    expect(state.defaultURI).toBe(keyModel.uri);
   });
 });

@@ -72,16 +72,21 @@ export async function readAccountState(): Promise<string | undefined> {
 }
 
 /**
+ * The account's `state` as the last status read for this sign-in gave it,
+ * undefined before one.
+ */
+export function lastReadAccountState(): string | undefined {
+  return last?.token === getToken() ? last?.account?.state : undefined;
+}
+
+/**
  * Whether the last status read for this sign-in found an account that can't
  * run Instrument's models; false before one. For a read too frequent to ask
  * the platform each time.
  */
 export function lastReadHeldBackModels(): boolean {
-  return (
-    last?.account !== undefined &&
-    last.token === getToken() &&
-    holdsBackModels(last.account)
-  );
+  const state = lastReadAccountState();
+  return state !== undefined && holdsBackModels({ state });
 }
 
 /**

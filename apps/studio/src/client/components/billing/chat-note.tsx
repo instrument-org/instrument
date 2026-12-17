@@ -360,14 +360,20 @@ export function useChatNote({
                       setDismissed(key);
                       onContinue?.(picked);
                       // A new chat on our models would stop the same way
-                      // until the account changes, so it opens on the pick.
+                      // until the account changes, so it opens on the pick,
+                      // after a trial only until a plan starts.
                       if (
                         billing.kind === "blocked" &&
                         (billing.outcome === "trial-ended" ||
                           billing.outcome === "access-revoked") &&
                         providerOf(defaultModelURI) === OUR_MODELS.providerType
                       ) {
-                        saveDefaultModel({ modelURI: picked });
+                        saveDefaultModel({
+                          modelURI: picked,
+                          ...(billing.outcome === "trial-ended" && {
+                            standsInFor: defaultModelURI,
+                          }),
+                        });
                       }
                     }
                   }

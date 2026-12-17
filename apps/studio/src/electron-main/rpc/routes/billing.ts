@@ -1,6 +1,9 @@
 import { startAuthCallbackServer } from "@/electron-main/auth/server";
 import { waitOnPlans } from "@/electron-main/auth/website-wait";
-import { readBillingStatus } from "@/electron-main/lib/billing-status";
+import {
+  onBillingStatus,
+  readBillingStatus,
+} from "@/electron-main/lib/billing-status";
 import {
   heldBackBillingPageUrl,
   openBillingWebsite,
@@ -9,7 +12,10 @@ import {
   lastPlatformRefusal,
   recordPlatformRefusal,
 } from "@/electron-main/lib/platform-refusals";
-import { setDefaultModel } from "@/electron-main/lib/set-default-model";
+import {
+  endDefaultModelStandIn,
+  setDefaultModel,
+} from "@/electron-main/lib/set-default-model";
 import {
   platformApiBaseUrl,
   platformApiOrigin,
@@ -33,6 +39,10 @@ const live = {
     yield* publisher.subscribe("billing.status-changed", { signal });
   }),
 };
+
+onBillingStatus(({ account }) => {
+  endDefaultModelStandIn(account);
+});
 
 const status = authenticated.handler(async () => {
   const read = await readBillingStatus();

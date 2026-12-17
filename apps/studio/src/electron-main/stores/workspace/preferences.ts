@@ -70,6 +70,9 @@ export const WorkspacePreferencesSchema = z.object({
   blockAds: z.boolean().catch(true),
   // What was chosen for the model below when it was last started with.
   defaultModelChoice: ModelChoiceSchema.optional().catch(undefined),
+  // The Instrument model the one below took the place of because the free
+  // trial ended, which is the default again once a plan starts.
+  defaultModelStandsInFor: AIGatewayModelURI.Schema.optional().catch(undefined),
   defaultModelURI: AIGatewayModelURI.Schema.optional().catch(undefined),
   // On from the start in a development run and in a preview, which are both
   // built to be looked into.
@@ -192,8 +195,28 @@ export function isDeveloperMode() {
   return getWorkspacePreferences().get("developerMode");
 }
 
-export function setDefaultModelURI(modelURI: AIGatewayModelURI.Type): void {
-  getWorkspacePreferences().set("defaultModelURI", modelURI);
+/** The model the default stands in for until a plan starts, if it does. */
+export function getDefaultModelStandsInFor():
+  | AIGatewayModelURI.Type
+  | undefined {
+  return getWorkspacePreferences().get("defaultModelStandsInFor");
+}
+
+/**
+ * Every change of the default, whoever makes it. One made without
+ * `standsInFor` stays when a plan starts.
+ */
+export function setDefaultModelURI(
+  modelURI: AIGatewayModelURI.Type,
+  { standsInFor }: { standsInFor?: AIGatewayModelURI.Type } = {},
+): void {
+  const preferencesStore = getWorkspacePreferences();
+  preferencesStore.set("defaultModelURI", modelURI);
+  if (standsInFor) {
+    preferencesStore.set("defaultModelStandsInFor", standsInFor);
+  } else {
+    preferencesStore.delete("defaultModelStandsInFor");
+  }
 }
 
 /** Every experimental feature and whether it is on, each by name. */

@@ -1480,7 +1480,7 @@ describe("the chat's billing notice", () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
       expect(saveDefaultModel.mock.calls.map(([input]) => input)).toEqual(
-        saves ? [{ modelURI: CLAUDE }] : [],
+        saves ? [{ modelURI: CLAUDE, standsInFor: OURS }] : [],
       );
     },
   );

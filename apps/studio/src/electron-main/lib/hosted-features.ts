@@ -14,7 +14,7 @@ type Features = Partial<Record<HostedFeature, FeatureAvailability>> & {
 /** The account as the billing status gives it, as far as this reads it. */
 type Account = { state: string };
 
-/** How long `canRunInstrumentModels` waits on the platform's answer. */
+/** How long `readAccountState` waits on the platform's answer. */
 const STATUS_DEADLINE_MS = 5000;
 
 /** The least time between the status reads a refusal asks for. */
@@ -43,8 +43,8 @@ export function recordHostedFeatures(
 
 /**
  * How to read the billing status again, for a refusal to refresh what is
- * known and for `canRunInstrumentModels` to ask; the status route records
- * what it reads.
+ * known and for `readAccountState` to ask; the status route records what it
+ * reads.
  */
 export function setHostedFeaturesReader(
   read: () => Promise<{ account: Account }>,
@@ -53,23 +53,21 @@ export function setHostedFeaturesReader(
 }
 
 /**
- * Whether the account can run Instrument's models (`holdsBackModels`), asked
- * of the platform now rather than taken from the last read, which a plan
- * chosen since would make wrong. False while signed out, and undefined when
- * the platform gives no answer in time.
+ * The account's `state` (`holdsBackModels` reads one), asked of the platform
+ * now rather than taken from the last read, which a plan chosen since would
+ * make wrong. `signed-out` with no account, and undefined when the platform
+ * gives no answer in time.
  */
-export async function canRunInstrumentModels(): Promise<boolean | undefined> {
+export async function readAccountState(): Promise<string | undefined> {
   const token = getToken();
   if (!token) {
-    return false;
+    return "signed-out";
   }
   const status = await Promise.race([
     readStatus?.().catch(() => undefined),
     sleep(STATUS_DEADLINE_MS),
   ]);
-  return status && getToken() === token
-    ? !holdsBackModels(status.account)
-    : undefined;
+  return status && getToken() === token ? status.account.state : undefined;
 }
 
 /**

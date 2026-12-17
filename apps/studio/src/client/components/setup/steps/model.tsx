@@ -123,7 +123,7 @@ export function useMainModelChoice(connection?: LastConnection) {
     rpcClient.gateway.models.live.list.experimental_liveOptions(),
   );
   const { data: defaultURI, isPending: isDefaultPending } = useQuery(
-    rpcClient.preferences.live.defaultModelURI.experimental_liveOptions(),
+    rpcClient.preferences.live.storedDefaultModelURI.experimental_liveOptions(),
   );
   const { isPending, mutate: saveDefault } = useMutation(
     rpcClient.preferences.setDefaultModelURI.mutationOptions(),

@@ -129,7 +129,7 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     preferences: {
       live: {
-        defaultModelURI: {
+        storedDefaultModelURI: {
           experimental_liveOptions: () => ({
             queryFn: () => state.defaultURI ?? null,
             queryKey: ["default"],

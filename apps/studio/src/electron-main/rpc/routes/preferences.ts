@@ -7,7 +7,11 @@ import {
   notificationSettingsTarget,
   openNotificationSettings as openSystemNotificationSettings,
 } from "@/electron-main/lib/notification-settings";
-import { effectiveDefaultModelURI } from "@/electron-main/lib/set-default-model";
+import {
+  effectiveDefaultModelURI,
+  saveDefaultModelAsPerson,
+  storedDefaultModelURI,
+} from "@/electron-main/lib/set-default-model";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps";
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
@@ -345,10 +349,9 @@ const setDefaultModelURI = base
       modelURI: AIGatewayModelURI.Schema,
     }),
   )
-  .handler(({ input }) => {
+  .handler(async ({ input }) => {
+    const changed = await saveDefaultModelAsPerson(input.modelURI);
     const preferencesStore = getWorkspacePreferences();
-    const changed = preferencesStore.get("defaultModelURI") !== input.modelURI;
-    preferencesStore.set("defaultModelURI", input.modelURI);
     if (input.choice) {
       preferencesStore.set("defaultModelChoice", input.choice);
     } else {
@@ -362,6 +365,15 @@ const setDefaultModelURI = base
 const get = base.output(PreferencesSchema).handler(() => {
   return getPreferencesData();
 });
+
+/** What moves the default model: the choice itself, and the connections and the sign-in it runs on. */
+function defaultModelChanges(signal: AbortSignal | undefined) {
+  return [
+    publisher.subscribe("preferences.updated", { signal }),
+    publisher.subscribe("provider-config.updated", { signal }),
+    publisher.subscribe("session.apiBearerToken.updated", { signal }),
+  ];
+}
 
 const live = {
   defaultModelChoice: base
@@ -377,11 +389,17 @@ const live = {
     .output(eventIterator(AIGatewayModelURI.Schema.optional()))
     .handler(async function* ({ signal }) {
       yield* liveRead({
-        changes: [
-          publisher.subscribe("preferences.updated", { signal }),
-          publisher.subscribe("provider-config.updated", { signal }),
-        ],
+        changes: defaultModelChanges(signal),
         read: effectiveDefaultModelURI,
+      });
+    }),
+  /** The same with nothing standing in for a default not stored. */
+  storedDefaultModelURI: base
+    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
+    .handler(async function* ({ signal }) {
+      yield* liveRead({
+        changes: defaultModelChanges(signal),
+        read: storedDefaultModelURI,
       });
     }),
   get: base.handler(async function* ({ context, signal }) {

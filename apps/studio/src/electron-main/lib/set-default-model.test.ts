@@ -14,12 +14,18 @@ import {
   recordHostedFeatures,
   setHostedFeaturesReader,
 } from "./hosted-features";
-import { effectiveDefaultModelURI, setDefaultModel } from "./set-default-model";
+import {
+  effectiveDefaultModelURI,
+  saveDefaultModelAsPerson,
+  setDefaultModel,
+  storedDefaultModelURI,
+} from "./set-default-model";
 
 const state = vi.hoisted(() => ({
   connected: [] as string[],
   defaultURI: undefined as string | undefined,
   disabled: [] as string[],
+  failing: [] as string[],
   log: [] as object[],
   token: undefined as string | undefined,
 }));
@@ -68,7 +74,7 @@ vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
   fetchModelResultsForProviders: (configs: { type: string }[]) =>
     Promise.resolve(
       configs.map(({ type }) => ({
-        ok: true,
+        ok: !state.failing.includes(type),
         value: [auto, gpt, keyModel].filter(
           ({ params }) => params.provider === type,
         ),
@@ -145,6 +151,7 @@ beforeEach(() => {
   state.connected = [];
   state.defaultURI = undefined;
   state.disabled = [];
+  state.failing = [];
   state.log = [];
   state.token = undefined;
 });
@@ -259,4 +266,72 @@ describe("effectiveDefaultModelURI with the chosen model's connection turned off
       expect(await effectiveDefaultModelURI()).toBe(to.uri);
     },
   );
+});
+
+describe("an app-set Auto beside ChatGPT, by what the account's state is", () => {
+  const gives = { uri: gpt.uri };
+  const stays = { uri: auto.uri };
+  it.each([
+    { connecting: gives, launch: gives, state: "plan-required" },
+    { connecting: gives, launch: gives, state: "trials-unavailable" },
+    { connecting: gives, launch: stays, state: "trial-ended" },
+    { connecting: gives, launch: stays, state: "signed-out" },
+    { connecting: stays, launch: stays, state: "payment-failed" },
+    { connecting: stays, launch: stays, state: "access-revoked" },
+    { connecting: stays, launch: stays, state: "limit-reached" },
+    { connecting: stays, launch: stays, state: "active" },
+    { connecting: stays, launch: stays, state: "a-state-from-a-newer-api" },
+  ])("$state", async ({ connecting, launch, state: accountState }) => {
+    if (accountState !== "signed-out") {
+      signIn(accountState);
+    }
+    defaultSetBy("app");
+    state.connected.push("chatgpt-account");
+    await setDefaultModel({ atLaunch: true, replacing: "nothing" });
+    expect(state.defaultURI).toBe(launch.uri);
+
+    state.defaultURI = undefined;
+    state.connected = [];
+    defaultSetBy("app");
+    await connectChatGPT();
+    expect(state.defaultURI).toBe(connecting.uri);
+  });
+});
+
+describe("with no default stored", () => {
+  beforeEach(() => {
+    signIn("plan-required");
+  });
+
+  it("starts new chats on Auto while Instrument's models are all there is, and on ChatGPT's once it connects", async () => {
+    expect(await effectiveDefaultModelURI()).toBe(auto.uri);
+    expect(await storedDefaultModelURI()).toBeUndefined();
+
+    await connectChatGPT();
+    expect(await effectiveDefaultModelURI()).toBe(gpt.uri);
+    expect(await storedDefaultModelURI()).toBe(gpt.uri);
+  });
+
+  it("keeps none stored when a message goes out on that Auto, so ChatGPT's still takes over", async () => {
+    expect(await saveDefaultModelAsPerson(auto.uri)).toBe(false);
+    expect(state.defaultURI).toBeUndefined();
+
+    await connectChatGPT();
+    expect(state.defaultURI).toBe(gpt.uri);
+  });
+
+  it.each([[[]], [["openrouter"]]])(
+    "has no model for new chats beside a key, its list failing: %s",
+    async (failing) => {
+      state.connected = ["openrouter"];
+      state.failing = failing;
+      expect(await effectiveDefaultModelURI()).toBeUndefined();
+    },
+  );
+
+  it("stores Auto picked over another connection's models", async () => {
+    state.connected = ["openrouter"];
+    expect(await saveDefaultModelAsPerson(auto.uri)).toBe(true);
+    expect(state.defaultURI).toBe(auto.uri);
+  });
 });

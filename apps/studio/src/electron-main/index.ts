@@ -439,11 +439,14 @@ async function bootstrapPrimaryInstance() {
     // either way.
     void (async () => {
       const found = await refreshClaudeAccountStatus();
-      if (found.kind === "signed-in" && !(await isDefaultModelChosen())) {
+      if (
+        found.kind === "signed-in" &&
+        !(await isDefaultModelChosen("launch"))
+      ) {
         await setClaudeAccountDefaultModel();
       }
       if (!setupStillAsks() || getDefaultModelURI() !== undefined) {
-        await setDefaultModel({ replacing: "nothing" });
+        await setDefaultModel({ atLaunch: true, replacing: "nothing" });
       }
     })().catch(captureServerException);
     void keepClaudeCodeCurrent();

@@ -79,7 +79,7 @@ setHostedFeaturesReader(readStatus);
 
 const status = authenticated.handler(async () => {
   const read = await readStatus();
-  // A plan or trial that landed since the sign-in, which set no default.
+  // A plan or trial that landed since the sign-in, which stored no default.
   if (!holdsBackModels(read.account) && getDefaultModelURI() === undefined) {
     void setDefaultModel({ replacing: "nothing" });
   }

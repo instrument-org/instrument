@@ -111,7 +111,7 @@ export async function connectAccount(input: {
       outcome.kind === "out-of-usage" ||
       outcome.kind === "timed-out" ||
       outcome.kind === "failed") &&
-    !(await isDefaultModelChosen());
+    !(await isDefaultModelChosen("connecting"));
   if (!worthDefault) {
     return { outcome };
   }

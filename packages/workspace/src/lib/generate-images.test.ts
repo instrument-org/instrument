@@ -6,6 +6,7 @@ import {
 } from "@instrument-org/ai-gateway";
 import { OUR_MODELS } from "@instrument-org/shared";
 import { APICallError, generateImage } from "ai";
+import { MockImageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -366,22 +367,39 @@ describe("generateImageStream", () => {
     );
   });
 
-  it("reads a refusal off Instrument's buffered path too", async () => {
+  it("reads a refusal off Instrument's buffered path and asks only once", async () => {
     mockImageProviders({ type: OUR_MODELS.providerType });
-    vi.mocked(generateImage).mockRejectedValueOnce(
-      new APICallError({
-        message: "Too Many Requests",
-        requestBodyValues: {},
-        responseBody: JSON.stringify({ error: spent }),
-        statusCode: 429,
-        url: "http://localhost/images",
-      }),
+    const doGenerate = vi.fn(() =>
+      Promise.reject(
+        new APICallError({
+          message: "Too Many Requests",
+          requestBodyValues: {},
+          responseBody: JSON.stringify({ error: spent }),
+          statusCode: 429,
+          url: "http://localhost/images",
+        }),
+      ),
     );
+    vi.mocked(getImageModelFor).mockImplementation(({ config }) =>
+      Promise.resolve({
+        ok: true,
+        value: {
+          config,
+          model: new MockImageModelV4({ doGenerate }),
+          type: "image",
+        },
+      } as never),
+    );
+    // The SDK's own call, since its retries are what a 429 meets.
+    const { generateImage: sdkGenerateImage } =
+      await vi.importActual<typeof import("ai")>("ai");
+    vi.mocked(generateImage).mockImplementationOnce(sdkGenerateImage);
 
     // A source image keeps Instrument's image on the buffered path.
     const [only] = await collectStream(undefined, [Buffer.from("png")]);
 
     expect(only?.isErr() && only.error).toBeInstanceOf(ImageRefused);
+    expect(doGenerate).toHaveBeenCalledOnce();
     expect(workspaceConfig.captureException).not.toHaveBeenCalled();
   });
 

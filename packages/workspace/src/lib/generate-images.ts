@@ -20,7 +20,13 @@ import {
   type PlanRefusal,
   type WorkspaceServerURL,
 } from "@instrument-org/shared";
-import { APICallError, generateImage, NoImageGeneratedError } from "ai";
+import {
+  APICallError,
+  generateImage,
+  type ImageModelMiddleware,
+  NoImageGeneratedError,
+  wrapImageModel,
+} from "ai";
 import { err, ok, ResultAsync } from "neverthrow";
 
 import { type StoreId } from "../schemas/store-id";
@@ -129,6 +135,25 @@ const SOURCE_IMAGE_LIMITS: Partial<
   "x-ai": 5,
 };
 
+/**
+ * Reads our platform's refusal off the request that met it. The SDK retries a
+ * 429 by its status, which a spent plan answers with too, and then wraps what
+ * it last got in an error that no longer carries the response.
+ */
+const readRefusal: ImageModelMiddleware = {
+  specificationVersion: "v4",
+  wrapGenerate: async ({ doGenerate }) => {
+    try {
+      return await doGenerate();
+    } catch (error) {
+      const refusal = APICallError.isInstance(error)
+        ? planRefusalIn(error.responseBody)
+        : undefined;
+      throw refusal ? new ImageRefused(refusal) : error;
+    }
+  },
+};
+
 // Buffered (non-streaming) generation from an already-resolved image model.
 export async function generateBufferedImage({
   count,
@@ -191,7 +216,10 @@ export async function generateBufferedImage({
         abortSignal: signal,
         aspectRatio,
         headers,
-        model,
+        model:
+          config.type === OUR_MODELS.providerType
+            ? wrapImageModel({ middleware: readRefusal, model })
+            : model,
         n: count,
         prompt:
           sourceImages && sourceImages.length > 0
@@ -222,17 +250,13 @@ export async function generateBufferedImage({
       };
     })(),
     (generationError): ImageRefused | TypedError.APICall => {
+      if (generationError instanceof ImageRefused) {
+        return generationError;
+      }
       const message = `Failed to generate image: ${generationError instanceof Error ? generationError.message : "Unknown error"}`;
       const responseBody = APICallError.isInstance(generationError)
         ? generationError.responseBody
         : undefined;
-      const refusal =
-        config.type === OUR_MODELS.providerType
-          ? planRefusalIn(responseBody)
-          : undefined;
-      if (refusal) {
-        return new ImageRefused(refusal);
-      }
       const error = new TypedError.APICall(message, {
         cause: generationError,
         responseBody,

@@ -96,8 +96,13 @@ func addEventAnswer() -> [String: Any] {
   }
   let event = EKEvent(eventStore: store)
   event.title = title
+  // A start with no time is a day: an all-day event, which EventKit ends on
+  // the day its end falls on, included.
+  event.isAllDay = !start.contains(":")
   event.startDate = parseDate(start)
-  event.endDate = given["end"].map { parseDate($0) } ?? event.startDate.addingTimeInterval(3600)
+  event.endDate =
+    given["end"].map { parseDate($0) }
+    ?? (event.isAllDay ? event.startDate : event.startDate.addingTimeInterval(3600))
   guard
     let calendar = calendarNamed(
       given["calendar"], account: given["account"], for: .event, writing: true)
@@ -119,18 +124,20 @@ func updateEventAnswer() -> [String: Any] {
     fail("\(event.title ?? "The event") is on \(calendar.title), which is read-only.")
   }
   if let title = given["title"] { event.title = title }
-  if let start = given["start"] {
-    let length = event.endDate.timeIntervalSince(event.startDate)
-    event.startDate = parseDate(start)
-    event.endDate = event.startDate.addingTimeInterval(length)
-  }
-  if let end = given["end"] { event.endDate = parseDate(end) }
+  // Set ahead of the dates: EventKit reads an all-day event's end as its
+  // last day, included, only once the event is all-day.
   switch given["all-day"] {
   case nil: break
   case "true": event.isAllDay = true
   case "false": event.isAllDay = false
   case let other?: fail("--all-day takes true or false, not \(other).")
   }
+  if let start = given["start"] {
+    let length = event.endDate.timeIntervalSince(event.startDate)
+    event.startDate = parseDate(start)
+    event.endDate = event.startDate.addingTimeInterval(length)
+  }
+  if let end = given["end"] { event.endDate = parseDate(end) }
   if event.endDate < event.startDate { fail("The event would end before it starts.") }
   if let location = given["location"] { event.location = location.isEmpty ? nil : location }
   if let notes = given["notes"] { event.notes = notes.isEmpty ? nil : notes }

@@ -234,7 +234,7 @@ export const CALENDAR_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Add an event. It lasts an hour unless end says otherwise, and goes in the default calendar unless calendar names another. It can't invite people. A date is ${DATE_WORDS}.`,
+      description: `Add an event. It lasts an hour unless end says otherwise, and goes in the default calendar unless calendar names another. A start with no time makes an all-day event, whose end is its last day, included. It can't invite people. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         calendar: z.string().min(1).optional(),
@@ -258,7 +258,7 @@ export const CALENDAR_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Change an event: each field given is set, and the rest stay as they are. Moving start keeps its length unless end is given too. It can't invite people. A date is ${DATE_WORDS}.`,
+      description: `Change an event: each field given is set, and the rest stay as they are. Moving start keeps its length unless end is given too. An all-day event's end is its last day, included. It can't invite people. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         all_day: z.boolean().optional(),

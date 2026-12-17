@@ -51,7 +51,7 @@ declare namespace NodeJS {
       IDLE_RESTART_FAST: string | undefined;
       /** Dev only: stage a made-up update and install it by restarting the same build. */
       IDLE_RESTART_SIMULATE: string | undefined;
-      /** Set on the login shell that reads the person's PATH; a launch with it exits. See packages/workspace/src/lib/shell-path-probe.ts. */
+      /** Set on the login shell that reads the person's PATH, to when the read began; a launch carrying it during the read exits. See packages/workspace/src/lib/shell-path-probe.ts. */
       INSTRUMENT_SHELL_PATH_PROBE: string | undefined;
       /** A copy started for testing: an absolute path for its own folder, or `1` to keep this computer's data. See packages/workspace/src/lib/test-copy.ts. */
       INSTRUMENT_TEST_COPY: string | undefined;

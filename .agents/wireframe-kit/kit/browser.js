@@ -16,14 +16,15 @@
 
 /**
  * One page tab in the strip: its mark and its title fading at its end, raised white with
- * its × when `on`; a tab with `sound` wears its speaker before the ×. `rule` draws
- * the hairline after it that parts two tabs at rest. `t` is a tab (see tabMark), or
- * finished HTML.
+ * its × when `on`; a tab with `sound` wears its speaker before the ×. A chat's tab at
+ * work (`working`) has the spinner in its mark's place, and its title, like that of a
+ * page a task drives (`agent`), shimmers gray. `rule` draws the hairline after it that
+ * parts two tabs at rest. `t` is a tab (see tabMark), or finished HTML.
  */
 const pageTab = (t, { on = false, rule = false } = {}) =>
   typeof t === "string"
     ? t
-    : `<div class="relative flex h-8 max-w-60 min-w-20 flex-1 items-center gap-2 rounded-lg px-2.5 ${rule ? "after:absolute after:top-1/4 after:-right-0.5 after:h-1/2 after:w-px after:bg-gray-300 after:content-['']" : ""} text-sm font-medium ${on ? "bg-card text-foreground shadow-xs" : "text-foreground/55"}"><span class="flex size-4 shrink-0 items-center justify-center">${tabMark(t, "size-3.5 text-[7px]")}</span><span class="min-w-0 flex-1 overflow-hidden whitespace-nowrap ${fadeEnd}">${t.title ?? tabTitle(t)}</span>${t.sound ? `<i class="ph ph-speaker-high shrink-0 text-[14px] text-foreground/60 ${on ? "mr-5" : ""}"></i>` : ""}${on ? `<span class="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-md"><i class="ph ph-x text-[12px]"></i></span>` : ""}</div>`;
+    : `<div class="relative flex h-8 max-w-60 min-w-20 flex-1 items-center gap-2 rounded-lg px-2.5 ${rule ? "after:absolute after:top-1/4 after:-right-0.5 after:h-1/2 after:w-px after:bg-gray-300 after:content-['']" : ""} text-sm font-medium ${on ? "bg-card text-foreground shadow-xs" : "text-foreground/55"}"><span class="flex size-4 shrink-0 items-center justify-center">${t.chats && t.working ? groupSpinner : tabMark(t, "size-3.5 text-[7px]")}</span><span class="min-w-0 flex-1 overflow-hidden whitespace-nowrap ${fadeEnd}">${(t.chats && t.working) || t.agent ? groupWorkLine(t.title ?? tabTitle(t)) : (t.title ?? tabTitle(t))}</span>${t.sound ? `<i class="ph ph-speaker-high shrink-0 text-[14px] text-foreground/60 ${on ? "mr-5" : ""}"></i>` : ""}${on ? `<span class="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-md"><i class="ph ph-x text-[12px]"></i></span>` : ""}</div>`;
 
 /** The group's name as a small gray chip leading the strip (group-name-chip.tsx; a group named from its row's Name Tab Group). */
 const groupNameChip = (name) =>

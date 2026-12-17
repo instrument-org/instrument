@@ -35,7 +35,7 @@ const avatar = (name = "Sam Rivera", { size = "size-6", tint = "#5b8a72" } = {})
 
 /** A still of the shimmer on a lead chat's latest step. */
 const groupWorkLine = (line) =>
-  `<span class="bg-[linear-gradient(105deg,var(--muted-foreground)_20%,var(--foreground)_45%,var(--muted-foreground)_70%)] bg-clip-text text-transparent">${line || "Working"}</span>`;
+  `<span class="bg-[linear-gradient(105deg,var(--color-muted-foreground)_20%,var(--color-foreground)_45%,var(--color-muted-foreground)_70%)] bg-clip-text text-transparent">${line || "Working"}</span>`;
 
 /** The app's spinner (ui/spinner.tsx) as a working group's lead mark draws it: thin, at the bubble's size, in the mark's ink. */
 const groupSpinner = `<span class="grid size-4 shrink-0 place-items-center" data-chat-working><span class="relative flex size-3.5"><span class="absolute inset-0 rounded-full border-[1.5px] border-current opacity-15"></span><span class="absolute inset-0 animate-spin rounded-full border-[1.5px] border-transparent border-t-current border-r-current"></span></span></span>`;

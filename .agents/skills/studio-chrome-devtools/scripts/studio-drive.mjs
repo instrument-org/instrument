@@ -221,6 +221,9 @@ const CHECKOUT_MARKER = "checkout";
 // only part deleting does not invalidate. So they go sooner than the workspace does.
 const WORK_ARTIFACT_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 const WORK_ARTIFACT_NAMES = new Set([".venv", "node_modules"]);
+// Another checkout's cache, once that checkout has gone this long without a
+// boot. Its own reaping would have kept at most a day of it.
+const IDLE_CHECKOUT_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 // What a fixture, clean room or scenario boot needs free on the cache's volume
 // before it builds application data there: a full disk fails every process on
 // the machine, other sessions' shells included.
@@ -1249,9 +1252,11 @@ function reapStaleWorkspaces() {
 }
 
 /**
- * Drops the caches of checkouts that no longer exist. A worktree removed once
- * it lands never boots again, so its own reaping never runs and its fixtures
- * and clean rooms would stay for good. A root without the marker is left alone.
+ * Drops the caches of checkouts that no longer exist, and of checkouts nobody
+ * has booted in `IDLE_CHECKOUT_MAX_AGE_MS`. A checkout's own reaping runs only
+ * when it boots, so a worktree removed once it lands, or one left in place and
+ * never booted again, would keep its fixtures and clean rooms for good. A root
+ * without the marker, or with a running instance, is left alone.
  */
 function reapGoneCheckouts() {
   mkdirSync(WORKSPACE_CACHE_ROOT, { recursive: true });
@@ -1264,7 +1269,11 @@ function reapGoneCheckouts() {
     const root = path.join(parent, entry.name);
     try {
       const checkout = readFileSync(path.join(root, CHECKOUT_MARKER), "utf8");
-      if (!existsSync(checkout)) {
+      if (
+        !existsSync(checkout) ||
+        (Date.now() - newestChange(root) > IDLE_CHECKOUT_MAX_AGE_MS &&
+          !hasLiveInstance(entry.name))
+      ) {
         rmSync(root, { force: true, recursive: true });
       }
     } catch {
@@ -1279,6 +1288,58 @@ function reapGoneCheckouts() {
  * moves only when it is booted, so one left running past the age limit would
  * otherwise be reaped under its open app.
  */
+/**
+ * The latest change to a cache root, its workspaces, or its clean rooms. A
+ * boot touches at least one of them.
+ */
+function newestChange(root) {
+  let newest = statSync(root).mtimeMs;
+  for (const dir of [root, path.join(root, path.basename(CLEAN_ROOMS_ROOT))]) {
+    let names;
+    try {
+      names = readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      const modified = statSync(path.join(dir, name), {
+        throwIfNoEntry: false,
+      })?.mtimeMs;
+      if (modified && modified > newest) {
+        newest = modified;
+      }
+    }
+  }
+  return newest;
+}
+
+/** Whether any instance of the checkout with this cache key is running. */
+function hasLiveInstance(checkoutKey) {
+  const recordsDir = path.dirname(sessionFile());
+  let names;
+  try {
+    names = readdirSync(recordsDir);
+  } catch {
+    return false;
+  }
+  return names.some((name) => {
+    if (
+      name !== `${checkoutKey}.json` &&
+      !(name.startsWith(`${checkoutKey}-`) && name.endsWith(".json"))
+    ) {
+      return false;
+    }
+    try {
+      const session = JSON.parse(
+        readFileSync(path.join(recordsDir, name), "utf8"),
+      );
+      return Boolean(session.pid) && isAlive(session.pid);
+    } catch {
+      return false;
+    }
+  });
+}
+
 function liveInstanceDirs() {
   const live = new Set();
   const recordsDir = path.dirname(sessionFile());

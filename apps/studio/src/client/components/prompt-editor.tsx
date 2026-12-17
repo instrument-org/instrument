@@ -7,7 +7,7 @@ import {
   ProjectMenuRow,
 } from "@/client/components/app-mention";
 import { afterNextPaint } from "@/client/lib/tab-view-state";
-import { setComposeFocus } from "@/client/lib/type-to-compose";
+import { setComposer } from "@/client/lib/type-to-compose";
 import { setOwnUndo } from "@/client/lib/undo-toast";
 import {
   joinedWrappedAddress,
@@ -87,6 +87,11 @@ import {
   writeOver,
 } from "./prompt-editor-ahead";
 import { dictationKey, dictationPlugin } from "./prompt-editor-dictation";
+import {
+  restingCaretKey,
+  restingCaretPlugin,
+  typedSelection,
+} from "./prompt-editor-resting-caret";
 import {
   WRITE_IN_MS,
   writeInKey,
@@ -220,6 +225,7 @@ const editorPlugins = () => [
   aheadPlugin(),
   slashMenuPlugin(),
   dictationPlugin(),
+  restingCaretPlugin(),
   writeInPlugin(),
   pathsPlugin(window.electron.process.platform),
   pastedPathsPlugin(),
@@ -1096,15 +1102,20 @@ export function PromptEditor({
     });
     viewRef.current = view;
     setOwnUndo(view.dom, () => undoDepth(view.state) > 0);
-    setComposeFocus(view.dom, () => {
-      // Words left selected are not the letter's to replace.
-      const { selection } = view.state;
-      if (!selection.empty) {
-        view.dispatch(
-          view.state.tr.setSelection(TextSelection.near(selection.$to, -1)),
-        );
+    const showRestingCaret = (shown: boolean) => {
+      if (restingCaretKey.getState(view.state) !== shown) {
+        view.dispatch(view.state.tr.setMeta(restingCaretKey, shown));
       }
-      view.focus();
+    };
+    const unsetComposer = setComposer(view.dom, {
+      showRestingCaret,
+      takeKeyboard: () => {
+        showRestingCaret(false);
+        if (!view.state.selection.empty) {
+          view.dispatch(view.state.tr.setSelection(typedSelection(view.state)));
+        }
+        view.focus();
+      },
     });
     setHasLinks(hasLinksIn(view.state));
     if (initialProps.autoFocus) {
@@ -1112,6 +1123,7 @@ export function PromptEditor({
     }
     return () => {
       viewRef.current = null;
+      unsetComposer();
       view.destroy();
     };
   }, []);

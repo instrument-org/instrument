@@ -1,5 +1,10 @@
-import { isWindowHeld } from "@/client/atoms/tab-navigation-block";
+import {
+  isWindowHeld,
+  windowHoldsAtom,
+} from "@/client/atoms/tab-navigation-block";
 import { composerWithKeyboard } from "@/client/lib/keyboard-home";
+import { onAnswersChange } from "@/client/lib/keyboard-place";
+import { getDefaultStore } from "jotai";
 
 import { isTypingInto } from "./is-typing-into";
 
@@ -19,16 +24,27 @@ const READS_LETTERS = [
   .map((role) => `[role="${role}"]`)
   .join(",");
 
-/** How each composer's editor takes the keyboard, by its editable element. */
-const takers = new WeakMap<Element, () => void>();
+/** What a composer's editor does for letters typed elsewhere. */
+interface Composer {
+  /** Shows or hides a still caret where the next letter goes in. */
+  showRestingCaret: (shown: boolean) => void;
+  /**
+   * Takes the keyboard for the letter. A DOM focus alone does not do: the
+   * editor puts its caret back a moment later, after the letter has gone in
+   * wherever Chromium had the caret.
+   */
+  takeKeyboard: () => void;
+}
 
-/**
- * How a composer's editor takes the keyboard for a letter typed elsewhere.
- * A DOM focus alone does not do: the editor puts its caret back a moment
- * later, after the letter has gone in wherever Chromium had the caret.
- */
-export function setComposeFocus(editable: Element, take: () => void) {
-  takers.set(editable, take);
+/** Each composer's editor, by its editable element. */
+const composers = new WeakMap<Element, Composer>();
+
+/** Makes an editor a composer until the returned function is called. */
+export function setComposer(editable: Element, composer: Composer) {
+  composers.set(editable, composer);
+  return () => {
+    composers.delete(editable);
+  };
 }
 
 /**
@@ -61,6 +77,9 @@ function composerFor(target: EventTarget | null) {
  * composer, which reads files, pictures and long text as it always does.
  *
  * Space stays a button's press and the transcript's scroll.
+ *
+ * Meanwhile the composer the next letter goes to shows a resting caret, so
+ * a person sees where typing lands before they type.
  */
 export function installTypeToCompose() {
   const onKeyDown = (event: KeyboardEvent) => {
@@ -79,7 +98,7 @@ export function installTypeToCompose() {
     }
     const composer = composerFor(event.target);
     if (composer) {
-      takers.get(composer)?.();
+      composers.get(composer)?.takeKeyboard();
     }
   };
   const onPaste = (event: ClipboardEvent) => {
@@ -87,7 +106,7 @@ export function installTypeToCompose() {
       return;
     }
     const composer = composerFor(event.target);
-    const take = composer && takers.get(composer);
+    const take = composer && composers.get(composer)?.takeKeyboard;
     if (!take) {
       return;
     }
@@ -100,11 +119,33 @@ export function installTypeToCompose() {
       }),
     );
   };
+  let resting: Element | null = null;
+  const moveRestingCaret = () => {
+    // A window behind another shows no caret, as no field in it does.
+    const next = document.hasFocus()
+      ? composerFor(document.activeElement)
+      : null;
+    if (resting && resting !== next) {
+      composers.get(resting)?.showRestingCaret(false);
+    }
+    resting = next;
+    if (next) {
+      composers.get(next)?.showRestingCaret(true);
+    }
+  };
+  const stopAnswers = onAnswersChange(moveRestingCaret);
+  const stopHolds = getDefaultStore().sub(windowHoldsAtom, moveRestingCaret);
+  window.addEventListener("focus", moveRestingCaret);
+  window.addEventListener("blur", moveRestingCaret);
   // Bubbling, after whatever on the way up takes the letter or the paste for
   // itself, as a list of files does to find a name.
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("paste", onPaste);
   return () => {
+    stopAnswers();
+    stopHolds();
+    window.removeEventListener("focus", moveRestingCaret);
+    window.removeEventListener("blur", moveRestingCaret);
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("paste", onPaste);
   };

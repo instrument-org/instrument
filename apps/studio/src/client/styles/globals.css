@@ -129,6 +129,23 @@ img:not([draggable="true"]) {
   }
 }
 
+/* The caret of a box the next letter goes to while the keyboard is elsewhere
+   (prompt-editor-resting-caret.ts). Out of the flow, so a word it rests in
+   never wraps at it. */
+.prompt-editor .resting-caret {
+  position: absolute;
+  width: 1px;
+  height: 1.2em;
+  margin-top: calc((1lh - 1.2em) / 2);
+  background: currentColor;
+  pointer-events: none;
+}
+
+.prompt-editor:is(.ProseMirror-focused, [contenteditable="false"])
+  .resting-caret {
+  display: none;
+}
+
 /* A long paste landing as its token: the token opens from the caret and the
    words after it move over to make room, once. The clip keeps the half-open
    token from drawing over them; a width the label fits in ends the growth. */
@@ -179,7 +196,8 @@ img:not([draggable="true"]) {
 .prompt-editor:has(p:only-child:empty)::before,
 .prompt-editor:has(
     p:only-child > br.ProseMirror-trailingBreak:only-child
-  )::before {
+  )::before,
+.prompt-editor:has(.resting-caret[data-empty])::before {
   /* Overlay the first line. As a static box the pseudo-element would lay out as
      a block sibling above the paragraph, pushing the caret onto a second line. */
   position: absolute;

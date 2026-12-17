@@ -28,7 +28,7 @@ import { ArrivingWords } from "../arriving-words";
 import { WorkingMark } from "../icons/working-mark";
 import { StepSentence } from "../message-part/step-sentence";
 import { ToolCallBody } from "../message-part/tool-call";
-import { makerOfModel } from "../activity/activity-timeline";
+import { makerOfModel } from "@/shared/activity-timeline";
 import { Favicon } from "../favicon";
 import { ModelMakerIcon } from "../model-maker-icon";
 import { AppChipIcon } from "../inline-link";

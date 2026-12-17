@@ -13,7 +13,7 @@ import {
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
-import { boundedFuzzy } from "@/client/lib/bounded-fuzzy";
+import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 import { modelsHeldBack } from "@/client/lib/billing";
 import { noResultsFor } from "@/client/lib/no-results";
 import { type RailGroup, railGroups } from "@/client/lib/model-picker-rows";

@@ -84,7 +84,7 @@ Each entry is the plan's title and the opening of its status.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
 - [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only;
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
-- [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.2 (bumped in place from 3.0.4), with the contributor agreement...
+- [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.5 (bumped in place from 3.0.4 by way of 3.1.2), with the contr...
 - [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed.
 - [Run the workspace in its host process](workspace-in-its-host-process.md): Planned.
 - [The workspace is a folder you pick; this machine keeps the rest](workspace-layout.md): Built and landed on main (through 17a6cf898).

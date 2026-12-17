@@ -230,12 +230,25 @@ func updateReminderAnswer() -> [String: Any] {
   case "low": reminder.priority = 9
   case let other?: fail("--priority takes none, low, medium or high, not \(other).")
   }
+  let from = reminder.calendar!
   if let list = calendarNamed(
     given["list"], account: given["account"], for: .reminder, writing: true)
   {
     reminder.calendar = list
   }
-  saveReminder(reminder, "change the reminder")
+  let to = reminder.calendar!
+  do { try store.save(reminder, commit: true) } catch {
+    let failure = error as NSError
+    // Reminders refuses some moves through EventKit with this code alone;
+    // reported cases are a shared list on either end and a reminder with
+    // subtasks. Nothing in the save is kept.
+    if to != from && failure.domain == "com.apple.reminderkit" && failure.code == -3002 {
+      fail(
+        "Could not move the reminder to \(to.title) (com.apple.reminderkit error -3002). Reminders refuses some moves made outside the app, such as into or out of a shared list or of a reminder with subtasks. It is still in \(from.title), unchanged; move it in the Reminders app."
+      )
+    }
+    fail("Could not change the reminder: \(error.localizedDescription)")
+  }
   return reminderAnswer(reminder)
 }
 

@@ -141,3 +141,34 @@ it.each([
   ).toHaveBeenCalledOnce();
   expect(app.exit).toHaveBeenCalledExactlyOnceWith(0);
 });
+
+it("opens the app when the window can't come up", async () => {
+  openRecoveryWindow.mockRejectedValue(new Error("no renderer"));
+
+  startRecovery(OPTIONS);
+
+  await vi.waitFor(() => {
+    expect(app.exit).toHaveBeenCalledWith(0);
+  });
+  expect(notes).toContain("recovery window didn't open: no renderer");
+  expect(
+    app.relaunch.mock.calls.length + startAgainWithShell.mock.calls.length,
+  ).toBe(1);
+});
+
+it("opens the app when the window takes too long", async () => {
+  vi.useFakeTimers();
+  try {
+    openRecoveryWindow.mockReturnValue(new Promise(() => undefined));
+
+    startRecovery(OPTIONS);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(notes).toContain("recovery window didn't open: it took too long");
+    expect(
+      app.relaunch.mock.calls.length + startAgainWithShell.mock.calls.length,
+    ).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

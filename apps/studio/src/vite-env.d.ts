@@ -45,6 +45,7 @@ declare namespace NodeJS {
       FAKE_MICROPHONE: string | undefined;
       FORCE_DEV_AUTO_UPDATE: string | undefined;
       GITHUB_ACTIONS: string | undefined;
+      GITHUB_STEP_SUMMARY: string | undefined;
       HOME: string | undefined; // Only used in workspace
       /** Dev and preview builds only: each minute of the automatic restart's waits becomes a second. */
       IDLE_RESTART_FAST: string | undefined;

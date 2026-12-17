@@ -34,6 +34,7 @@ export {
   placeEntrySync,
   removeEntrySync,
   removeIfEmptySync,
+  removePartialCopiesSync,
   setAsideSync,
 } from "./lib/move-entry";
 export { placePaths, startupPaths } from "./lib/permissions/places";

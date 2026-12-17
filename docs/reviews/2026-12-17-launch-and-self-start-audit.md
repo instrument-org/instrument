@@ -56,7 +56,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 ### F. A workspace move past its records copy has no attempt cap and copies again from nothing before any window
 
-- Status: open
+- Status: fixed (a failed step is counted, and the fourth launch to find three gives up what is left; it is said only in the log)
 - Impact: high (the app does not open for the length of the copy on every launch, or ever on a hang)
 - Where: [workspace-move.ts](/apps/studio/src/electron-main/lib/workspace-move.ts) (`copyAttempts` around step 1 only, `moveTheRest` at step 4, the outer catch), [move-entry.ts](/packages/workspace/src/lib/move-entry.ts)
 - What: only step 1 counts attempts. A throw or a forced quit in steps 4 to 6 (one locked file, a full target, a name the target can't hold) leaves the move pending, and the next launch deletes the partial copy and starts over, synchronously, before the lock or a window. A failure step 1 survives resets its own count, so a full target recopies the records on every launch. No screen shows or cancels a pending move.

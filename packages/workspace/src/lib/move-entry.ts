@@ -194,6 +194,16 @@ function statOrUndefined(entry: string): fs.Stats | undefined {
   }
 }
 
+/**
+ * Deletes the partial copies {@link placeEntrySync} left beside `to`, for a
+ * caller that will not place `to` again. Throws as `removeEntrySync` does.
+ */
+export function removePartialCopiesSync(to: string): void {
+  for (const partial of partialCopiesOf(to)) {
+    removeEntrySync(partial);
+  }
+}
+
 /** The partial copies {@link placeEntrySync} left beside `to`, by any process. */
 function partialCopiesOf(to: string): string[] {
   const prefix = `${path.basename(to)}${PARTIAL_INFIX}`;

@@ -177,6 +177,12 @@ const RegistryEntrySchema = z.object({
        * the whole process is not taken up again forever.
        */
       copyAttempts: z.number().int().positive().optional().catch(undefined),
+      /**
+       * How many launches the move has stopped in on an error the launch
+       * lived through (a locked file, a full disk), so one that fails the
+       * same way every time is not taken up again forever.
+       */
+      failures: z.number().int().positive().optional().catch(undefined),
       from: z.string().min(1),
       /**
        * Set once the move is made but for deleting the original records it

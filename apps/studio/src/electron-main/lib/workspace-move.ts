@@ -13,6 +13,7 @@ import {
   rewriteStoredPaths,
   removeEntrySync,
   removeIfEmptySync,
+  removePartialCopiesSync,
   setAsideSync,
   WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/launch";
@@ -463,6 +464,9 @@ const COPY_MARK_FILE = "move-copy-mark";
 /** How many launches may stop partway through placing the records before the move is given up. */
 const COPY_ATTEMPTS = 2;
 
+/** How many launches the move may stop in on an error before it is given up. */
+const MOVE_FAILURES = 3;
+
 /**
  * Make the move the registry entry records, before any store opens, and
  * answer the workspace where it now is.
@@ -510,6 +514,12 @@ const COPY_ATTEMPTS = 2;
  * launch that ends partway through step 1 throws nothing to catch, so each
  * launch counts itself in the entry before step 1 (`copyAttempts`), and the
  * third finds two and gives the move up, leaving everything where it was.
+ * A step that fails is counted too (`failures`), since each try runs before
+ * any window and step 1 may copy everything again: the fourth launch to find
+ * three gives up what is left. Before step 1 has finished that leaves
+ * everything where it was; after it, the records stay at the target, the
+ * stored paths are written there, and whatever of the old folder had not
+ * moved stays in it.
  *
  * Two launches at once take turns: the one making the move holds a lock in
  * the machine folder (`move.lock`) until it has marked the workspace open,
@@ -587,6 +597,7 @@ function makeMove({
   // became a link to the original is not a move already made.
   const pointed = path.resolve(entry.path) === path.resolve(to);
   let at = pointed ? moved : workspace;
+  const failures = pending.failures ?? 0;
   try {
     if (!pending.leftAside) {
       if (!pointed) {
@@ -664,6 +675,20 @@ function makeMove({
             );
             return { done, workspace };
           }
+          if (failures >= MOVE_FAILURES) {
+            clearPendingMove(userDataDir, workspace.id);
+            done.push(
+              `gave up the move to ${to}: putting ${fromData} there failed in ${failures.toString()} launches; left everything where it was`,
+            );
+            try {
+              removePartialCopiesSync(toData);
+            } catch (error) {
+              done.push(
+                `could not delete the partial copy beside ${toData} (${String(error)})`,
+              );
+            }
+            return { done, workspace };
+          }
           updatePendingMove(userDataDir, workspace.id, {
             copyAttempts: attempts + 1,
           });
@@ -703,6 +728,27 @@ function makeMove({
           ),
         }));
         fs.rmSync(path.join(toData, COPY_MARK_FILE), { force: true });
+      }
+      if (failures >= MOVE_FAILURES) {
+        // Cleared first, so no launch comes back here whatever fails next.
+        clearPendingMove(userDataDir, workspace.id);
+        done.push(
+          `gave up moving the rest of ${from} to ${to}, which failed in ${failures.toString()} launches; what is still in ${from} stays there`,
+        );
+        try {
+          done.push(
+            ...rewriteStoredPaths({
+              machineDir,
+              moves: [{ from, to }],
+              rootDir: to,
+            }),
+          );
+        } catch (error) {
+          done.push(
+            `could not write the stored paths at ${to} (${String(error)})`,
+          );
+        }
+        return { done, workspace: at };
       }
       // 3. The original aside.
       if (entryExists(fromData)) {
@@ -753,6 +799,11 @@ function makeMove({
     done.push(
       `the move to ${to} stopped (${String(error)}); the next launch takes it up again`,
     );
+    try {
+      updatePendingMove(userDataDir, workspace.id, { failures: failures + 1 });
+    } catch (countError) {
+      done.push(`could not count that stop (${String(countError)})`);
+    }
   }
   return { done, workspace: at };
 }
@@ -863,6 +914,7 @@ function updatePendingMove(
   change: {
     copyAttempts?: number | undefined;
     copyMark?: string;
+    failures?: number;
     leftAside?: true;
   },
 ) {

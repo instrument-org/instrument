@@ -1167,7 +1167,7 @@ describe("finishPendingMove", () => {
 
     it("takes the move up again after a copy error the launch lived through", () => {
       requestWorkspaceMove({ target: picked, userDataDir, workspace });
-      for (const n of [1, 2, 3]) {
+      for (const n of [1, 2]) {
         crossVolumes();
         failWhen("copy", (from) => from === original());
         launch(n);
@@ -1175,7 +1175,52 @@ describe("finishPendingMove", () => {
       }
       crossVolumes();
 
-      expect(launch(4).opened).toBe(picked);
+      expect(launch(3).opened).toBe(picked);
+    });
+
+    it("gives the move up after three launches whose copy failed, and leaves no partial copy", () => {
+      requestWorkspaceMove({ target: picked, userDataDir, workspace });
+      for (const n of [1, 2, 3]) {
+        crossVolumes();
+        failWhen("copy", (from) => from === original(), "part-way");
+        launch(n);
+        vi.restoreAllMocks();
+      }
+      crossVolumes();
+
+      const { done, opened } = launch(4);
+
+      expect(opened).toBe(workspace.path);
+      expect(done.join("\n")).toContain("gave up the move");
+      expect(
+        readRegistry(userDataDir).workspaces[0]?.pendingMove,
+      ).toBeUndefined();
+      expect(
+        fs.readdirSync(picked).filter((name) => name.startsWith(".instrument")),
+      ).toEqual([]);
+      expect(fs.readdirSync(workspace.path)).toEqual(
+        expect.arrayContaining([".instrument", "downloads"]),
+      );
+    });
+
+    it("gives up moving the person's files after three launches that could not, with the records at the target", () => {
+      requestWorkspaceMove({ target: picked, userDataDir, workspace });
+      const downloads = path.join(workspace.path, "downloads");
+      for (const n of [1, 2, 3]) {
+        failWhen("renameSync", (from) => from === downloads);
+        launch(n);
+      }
+
+      const { done, opened } = launch(4);
+
+      expect(opened).toBe(picked);
+      expect(done.join("\n")).toContain("gave up moving the rest");
+      const [entry] = readRegistry(userDataDir).workspaces;
+      expect(entry?.path).toBe(picked);
+      expect(entry?.pendingMove).toBeUndefined();
+      expect(fs.existsSync(downloads)).toBe(true);
+      expect(fs.existsSync(workspaceLayout(picked).dataDir)).toBe(true);
+      vi.restoreAllMocks();
     });
 
     it("keeps the move pending while the original's aside cannot be deleted, and never reads it", () => {

@@ -92,6 +92,7 @@ import { adBlockingChanged, isBlocking } from "./content-blocking";
 import { attachGuestInteractions } from "./guest-interactions";
 import { forgetRasterBudget } from "./guest-surface";
 import {
+  agentUsedPageLast,
   isPersonUse,
   forgetWindowInput,
   noteUserInput,
@@ -908,12 +909,10 @@ function createBrowserViewManager(): BrowserViewManager {
       }
     });
 
-    // Allow only genuine sign-in popups, and only when the user -- not agent CDP
-    // activity -- is driving this guest. A popup the agent triggers would be a
-    // separate window it can neither see nor control (no CDP debugger, not in
-    // the entry map) and that the user never asked for, so while the guest is
-    // agent-guarded it opens as a tab of the chat behind whatever is up, which
-    // the agent's result names. When the user drives it, the child window
+    // Allow only genuine sign-in popups, and in front only when the user -- not
+    // an agent -- is driving this guest. A popup the agent triggers is one the
+    // user never asked for, so it opens as a tab of the chat behind whatever is
+    // up, which the agent's result names. When the user drives it, the child window
     // inherits the guest's locked-down, same-partition session (see
     // guestWindowOpenHandler), so the opener/postMessage channel that
     // "Continue with Google" and similar flows complete through stays intact
@@ -922,13 +921,18 @@ function createBrowserViewManager(): BrowserViewManager {
       // A link to a file in the app's own scheme opens as the page's link to
       // that file would, rather than going to the system.
       const details = { ...asked, url: pageAddressOfLink(asked.url) };
+      const byAgent =
+        focusGuard.isGuarded(targetId) ||
+        agentUsedPageLast({
+          lastAgentCommandAt: entry.lastAgentCommandAt,
+          userInputAt: guests.get(guest.id)?.userInputAt ?? 0,
+        });
       // A popup is a tab of the page's group, its page drawn in a view of the
       // window rather than a window of its own (`adoptPopup`).
       if (
         guestWindowOpenHandler(details).action === "allow" &&
         (isBlankPopup(details) || mayOpenFromPage(details.url))
       ) {
-        const byAgent = focusGuard.isGuarded(targetId);
         return {
           action: "allow",
           createWindow: (options) =>
@@ -949,9 +953,7 @@ function createBrowserViewManager(): BrowserViewManager {
       };
       // A tab-open gets a tab of its own, as a browser does, while a person
       // rather than an agent is driving the page.
-      const newTab = focusGuard.isGuarded(targetId)
-        ? null
-        : newTabOpenOf(details, pageDocument());
+      const newTab = byAgent ? null : newTabOpenOf(details, pageDocument());
       if (newTab && mayOpenFromPage(newTab.url)) {
         publisher.publish("browser.open-in-new-tab", {
           ...newTab,
@@ -960,7 +962,7 @@ function createBrowserViewManager(): BrowserViewManager {
         });
         return response;
       }
-      const newWindow = focusGuard.isGuarded(targetId)
+      const newWindow = byAgent
         ? null
         : newWindowOpenOf(details, pageDocument());
       if (newWindow && mayOpenFromPage(newWindow.url)) {
@@ -975,8 +977,8 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       // A denied open leaves the click with nowhere to go, so send the ones
       // that mean "show me this page" to the page it came from. This runs
-      // even while the guest is agent-guarded, where it is the only way a
-      // `target=_blank` link is reachable at all: the guard withholds a
+      // even while an agent drives the guest, where it is the only way a
+      // `target=_blank` link is reachable at all: what is withheld is a
       // window, not a navigation, and the agent's CDP connection is pinned to
       // this one page. Deferred because the handler runs inside Chromium's
       // decision for this navigation, and starting another from underneath it

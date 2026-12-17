@@ -13,6 +13,7 @@ import { registerExtensionTab } from "./extensions";
 import { getBrowserViewManager, SESSION_STORAGE_READ_MS } from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
 import { SPARE_DELAY_MS } from "./spare-guests";
+import { publisher } from "@/electron-main/rpc/publisher";
 
 vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => null },
@@ -222,6 +223,7 @@ describe("getBrowserViewManager", () => {
           ...(live ? { close, isCrashed: () => false } : {}),
           debugger: debuggerOfGuest,
           mainFrame,
+          setWindowOpenHandler: vi.fn(),
           navigationHistory: {
             canGoBack: () => index > 0,
             canGoForward: () => index < entries.length - 1,
@@ -626,6 +628,36 @@ describe("getBrowserViewManager", () => {
         .catch(() => undefined);
       expect(idsIn(1202)).not.toContain(another);
       hidden.emit("destroyed");
+    });
+
+    it("opens a page's tab in front until an agent has used the page, however late the tab comes", async () => {
+      const host = hostWith(1251);
+      const { browser } = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void browser
+        .createTarget(targetId, partition, { webContentsId: 1251 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 12510);
+      const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+      const opensInFront = () => {
+        vi.mocked(publisher.publish).mockClear();
+        openFromPage({
+          disposition: "foreground-tab",
+          features: "",
+          frameName: "",
+          url: "https://example.com/report",
+        });
+        return vi
+          .mocked(publisher.publish)
+          .mock.calls.some(([event]) => event === "browser.open-in-new-tab");
+      };
+
+      expect(opensInFront()).toBe(true);
+      await browser
+        .sendCommand(targetId, "Input.dispatchMouseEvent", {})
+        .catch(() => undefined);
+      vi.advanceTimersByTime(3000);
+      expect(opensInFront()).toBe(false);
     });
 
     it("asks to leave only in a page a window shows, not one out of sight", async () => {

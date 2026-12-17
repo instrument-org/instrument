@@ -129,3 +129,23 @@ export function personJustUsedTab(
     now - record.userInputAt <= USER_INPUT_WINDOW_MS
   );
 }
+
+/**
+ * Whether what a page does on its own right now is an agent's doing: an
+ * agent's command was the last thing to use the page, and no person used it
+ * within the last {@link USER_INPUT_WINDOW_MS}. A page can act on a click
+ * seconds later, once a request it made answers, so a command having ended
+ * does not make what follows the person's.
+ */
+export function agentUsedPageLast(
+  {
+    lastAgentCommandAt,
+    userInputAt,
+  }: Pick<BrowserEntry, "lastAgentCommandAt"> &
+    Pick<GuestRecord, "userInputAt">,
+  now = Date.now(),
+): boolean {
+  return (
+    lastAgentCommandAt > userInputAt && now - userInputAt > USER_INPUT_WINDOW_MS
+  );
+}

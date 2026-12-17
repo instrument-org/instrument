@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  agentUsedPageLast,
   forgetWindowInput,
   isPersonUse,
   lastWindowInputAt,
@@ -148,5 +149,19 @@ describe("telling the person's use of a tab", () => {
     ["keyDown", true, false],
   ] as const)("%s, agent driving %s, counts %s", (type, byAgent, counts) => {
     expect(isPersonUse(type, byAgent)).toBe(counts);
+  });
+});
+
+describe("agentUsedPageLast", () => {
+  it.each([
+    ["an agent's click a second ago, no person ever", 9000, 0, true],
+    ["an agent reading a page the person just clicked in", 9900, 9000, false],
+    ["an agent at work since a person left the page", 9000, 1000, true],
+    ["a person in a page an agent once used", 1000, 2000, false],
+    ["a page no agent used", 0, 0, false],
+  ])("%s", (_case, lastAgentCommandAt, userInputAt, byAgent) => {
+    expect(agentUsedPageLast({ lastAgentCommandAt, userInputAt }, 10_000)).toBe(
+      byAgent,
+    );
   });
 });

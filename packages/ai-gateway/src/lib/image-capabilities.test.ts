@@ -5,6 +5,7 @@ import {
   describeImageParameters,
   imageCapabilitiesForProvider,
   resolveImageParameters,
+  sizeForAspectRatio,
 } from "./image-capabilities";
 
 const INSTRUMENT = OUR_MODELS.providerType;
@@ -49,13 +50,13 @@ describe("resolveImageParameters", () => {
       providerType: "openrouter",
     },
     {
-      note: "ratio outside the narrower Google set",
-      parameters: { aspectRatio: "21:9" },
+      note: "ratio outside the Google set",
+      parameters: { aspectRatio: "2:1" },
       providerType: "google",
     },
     {
-      note: "xai quality is graded, not auto",
-      parameters: { quality: "auto" },
+      note: "a quality Grok Imagine 2.0 does not take",
+      parameters: { quality: "high" },
       providerType: "x-ai",
     },
     {
@@ -123,4 +124,24 @@ describe("describeImageParameters", () => {
       describeImageParameters(imageCapabilitiesForProvider("fireworks")),
     ).toMatchInlineSnapshot(`"The selected image model takes no settings."`);
   });
+});
+
+describe("sizeForAspectRatio", () => {
+  // OpenAI refuses a size whose edges are not multiples of 16, whose ratio is
+  // past 1:3 or 3:1, or whose pixels are under 655,360.
+  // Square, wide, and the tallest ratio offered.
+  it.each(["1:1", "16:9", "1:3"])(
+    "gives %s a size GPT Image takes",
+    (ratio) => {
+      const [width = 0, height = 0] = sizeForAspectRatio(ratio)
+        .split("x")
+        .map(Number);
+      expect(width % 16).toBe(0);
+      expect(height % 16).toBe(0);
+      expect(
+        Math.max(width, height) / Math.min(width, height),
+      ).toBeLessThanOrEqual(3);
+      expect(width * height).toBeGreaterThanOrEqual(655_360);
+    },
+  );
 });

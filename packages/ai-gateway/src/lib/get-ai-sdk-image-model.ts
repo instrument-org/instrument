@@ -13,7 +13,6 @@ import {
   createGoogleSDK,
   createOpenAISDK,
   createOpenRouterSDK,
-  createTogetherAISDK,
   createVercelSDK,
   createXAISDK,
 } from "./ai-sdk-for-provider-config";
@@ -40,7 +39,6 @@ const OWN_PROVIDER_TYPE_PRIORITY: ImageGenerationProviderType[] = [
   "grok-account",
   "vercel",
   "fireworks",
-  "together",
   "deepinfra",
 ];
 
@@ -186,11 +184,6 @@ async function getAISDKImageModel({
       const model = sdk.imageModel(OUR_MODELS.image.id);
       return Result.ok({ model, type: "image" as const });
     }
-    case "together": {
-      const sdk = await createTogetherAISDK(config, workspaceServerURL);
-      const model = sdk.image("black-forest-labs/FLUX.1-schnell");
-      return Result.ok({ model, type: "image" as const });
-    }
     case "vercel": {
       const sdk = createVercelSDK(config, workspaceServerURL);
       const model = sdk.imageModel(QUALIFIED_FLARE_IMAGE_MODEL_ID);
@@ -199,7 +192,7 @@ async function getAISDKImageModel({
     case "grok-account":
     case "x-ai": {
       const sdk = await createXAISDK(config, workspaceServerURL);
-      const model = sdk.imageModel("grok-imagine-image");
+      const model = sdk.imageModel("grok-imagine-image-2.0");
       return Result.ok({ model, type: "image" as const });
     }
     default: {

@@ -154,9 +154,10 @@ describe("currentEnvironment", () => {
     expect((await currentEnvironment(chatId, model.uri)).imageOptions)
       .toMatchInlineSnapshot(`
         "The selected image model takes:
-        - quality: one of auto, low, medium, high
-        Other values are ignored.
-        This model has no aspect ratio; describe the desired dimensions, orientation, or framing in the prompt."
+        - aspectRatio: one of 1:1, 2:3, 3:2, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9, 1:2, 2:1, 1:3, 3:1
+        - background: one of auto, opaque, transparent
+        - quality: one of auto, low, medium, high, xhigh, max
+        Other values are ignored."
       `);
     expect((await currentEnvironment(chatId)).imageOptions).toBe(none);
   });

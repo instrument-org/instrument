@@ -31,6 +31,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A copier started from Terminal or SSH cannot ask iCloud to download](a-terminal-launched-copier-cannot-ask-icloud-to-download.md): open, affects testing only.
 - [A thumbnail request nobody wants is still drawn](a-thumbnail-request-nobody-wants-is-still-drawn.md): contained, checked 2026-10-27.
 - [A window stuck above other apps that macOS reports as normal](a-window-stuck-above-other-apps.md): open, seen twice, on 2.1.0-beta.22 (macOS 27.0) and 3.0.10-beta.0 (macOS 27.0.1, 2026-12-10), and not reproduced.
+- [Acting on another device through file sync: claims, at most once, and what it means for sends to other computers](acting-on-another-device-through-file-sync.md): research.
 - [Admin asks added values that older builds drop](admin-asks-added-values-older-builds-drop.md): open, checked 2026-11-28.
 - [Agent-browser `download` never restores the browser's download behavior](agent-browser-download-behavior-not-reset.md): moot here.
 - [Agent-browser's network-idle wait reported success when it timed out](agent-browser-network-idle-reports-done-on-timeout.md): fixed upstream.

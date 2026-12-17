@@ -111,6 +111,17 @@ it("renames the chat on a click of its title, which drags nothing while renaming
   expect(document.querySelector("[draggable=true]")).toBeNull();
 });
 
+it("opens the chat's menu on a right-click of its title", async () => {
+  const { title } = await renderHeader();
+
+  await userEvent.click(title, { button: "right" });
+
+  await expect
+    .element(page.getByRole("menuitem", { name: "Rename" }))
+    .toBeVisible();
+  expect(document.querySelector("input")).toBeNull();
+});
+
 it("bookmarks the chat on ⌘D, and opens its bookmark's editor on a second ⌘D", async () => {
   const { store } = await renderHeader();
   const kept = () =>

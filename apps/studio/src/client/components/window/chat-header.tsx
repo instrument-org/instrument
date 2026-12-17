@@ -197,6 +197,9 @@ function ChatHeading({
     null,
   );
   const [fieldWidth, setFieldWidth] = useState<number>();
+  // Opened by the caret or by a right-click on the title, which people reach
+  // for more readily than the small caret.
+  const [isMenuOpen, setMenuOpen] = useState(false);
   const rename = {
     ...chatRename,
     start: () => {
@@ -293,6 +296,10 @@ function ChatHeading({
               arrival={titleArrival}
               className={titleClassName}
               onClick={rename.start}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                setMenuOpen(true);
+              }}
               ref={setTitleButton}
               title={chat.title}
             />
@@ -300,6 +307,8 @@ function ChatHeading({
               {...menu}
               chat={chat}
               onDelete={onDelete}
+              onOpenChange={setMenuOpen}
+              open={isMenuOpen}
               rename={rename}
               projectMenu={{
                 onNew: onNewProject,
@@ -316,13 +325,15 @@ function ChatHeading({
 }
 
 /**
- * The chat's own menu, opened from the caret after its title (see
- * `ChatMenuItems`).
+ * The chat's own menu, opened from the caret after its title or a right-click
+ * on the title (see `ChatMenuItems`).
  */
 function ChatMenu({
   chat,
   onArchived,
   onDelete,
+  onOpenChange,
+  open,
   rename,
   projectMenu,
   trigger,
@@ -331,6 +342,8 @@ function ChatMenu({
   /** After the chat is archived from this menu, for a head that should go with it. */
   onArchived?: () => void;
   onDelete: () => void;
+  onOpenChange: (open: boolean) => void;
+  open: boolean;
   rename: ChatRename;
   /** The projects to file the chat under, as a submenu, when the head that owns the menu files it. */
   projectMenu?: ChatProjectMenu;
@@ -341,7 +354,7 @@ function ChatMenu({
   // after the field took it and blur the rename shut.
   const renaming = useRef(false);
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={onOpenChange} open={open}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"

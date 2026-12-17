@@ -599,7 +599,62 @@
       }
     },
     {
+      // Main and the preloads import no renderer code: src/client is React,
+      // jotai and the DOM. A file's contents (`?raw`, `?asset`) are data.
       "files": ["src/electron-main/**", "src/electron-preload/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "message": "@instrument-org/workspace/client is only intended for the client",
+                "name": "@instrument-org/workspace/client"
+              },
+              {
+                "message": "@instrument-org/ai-gateway/client is only intended for the client",
+                "name": "@instrument-org/ai-gateway/client"
+              },
+              {
+                "importNames": ["publisher", "workspacePublisher"],
+                "message": "The workspace's event bus is its own: hear it through appListChanges or sessionEnds, and tell it through appChanged, so the workspace can leave the main process.",
+                "name": "@instrument-org/workspace/electron"
+              },
+              {
+                "message": "electron-store reads, decrypts and parses its whole file on every get. Make a store from stores/store.ts, which answers from memory while the file is unchanged.",
+                "name": "electron-store"
+              },
+              {
+                "message": "Conf reads, decrypts and parses its whole file on every get. Make a store from stores/store.ts, which answers from memory while the file is unchanged.",
+                "name": "conf"
+              }
+            ],
+            "patterns": [
+              {
+                "message": "Main can't import renderer code; move the pure logic into src/shared/ and import it from there.",
+                "regex": "^(@/client|(\\.\\./)+client)/[^?]*$"
+              },
+              {
+                "allowTypeImports": true,
+                "message": "Import the icon from its own module -- `@phosphor-icons/react/Check`, not the package root. The root pulls in every icon there is.",
+                "regex": "^@phosphor-icons/react$"
+              },
+              {
+                "message": "Import the function from its own module -- `date-fns/format`, not the package root. The root evaluates every function there is.",
+                "regex": "^date-fns$"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Tests run in Node, so they may check main against the renderer's own
+      // code. The rest repeats the override above, whose options this replaces.
+      "files": [
+        "src/electron-main/**/*.test.*",
+        "src/electron-preload/**/*.test.*"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",

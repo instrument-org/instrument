@@ -1096,7 +1096,7 @@ function distinctSpans(found: Iterable<Span>): Span[] {
 const editFileCapability = defineCapability({
   input: z.object({
     [INPUT_PARAMS.filePath]: z.string().meta({
-      description: `Relative path to the file to modify. Generate this after ${TOOL_EXPLANATION_PARAM_NAME}.`,
+      description: `Path to the file to modify, relative to your work folder or the full path of a file in one of the user's folders. Generate this after ${TOOL_EXPLANATION_PARAM_NAME}.`,
     }),
     [INPUT_PARAMS.newString]: z.string().meta({
       description:

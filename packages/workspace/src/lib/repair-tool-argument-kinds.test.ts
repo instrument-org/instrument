@@ -1,7 +1,7 @@
 import { type JSONSchema7 } from "ai";
 import { describe, expect, it } from "vitest";
 
-import { parseStringifiedArguments } from "./repair-stringified-tool-input";
+import { repairArgumentKinds } from "./repair-tool-argument-kinds";
 
 const schema = {
   properties: {
@@ -14,14 +14,14 @@ const schema = {
 } satisfies JSONSchema7;
 
 function repair(input: Record<string, unknown>) {
-  const out = parseStringifiedArguments({
+  const out = repairArgumentKinds({
     input: JSON.stringify(input),
     schema,
   });
   return out === undefined ? undefined : (JSON.parse(out) as unknown);
 }
 
-describe("parseStringifiedArguments", () => {
+describe("repairArgumentKinds", () => {
   it("parses an array and an object sent as JSON text", () => {
     expect(
       repair({
@@ -40,6 +40,14 @@ describe("parseStringifiedArguments", () => {
 
   it("leaves a string field holding JSON text alone", () => {
     expect(repair({ prompt: '["not", "an", "array"]' })).toBeUndefined();
+  });
+
+  it("unwraps a one-item array of text where a string is taken", () => {
+    expect(repair({ prompt: ["a fox"] })).toEqual({ prompt: "a fox" });
+  });
+
+  it("leaves an array of several strings where a string is taken", () => {
+    expect(repair({ prompt: ["a fox", "a hen"] })).toBeUndefined();
   });
 
   it("leaves text that is not the kind the schema names", () => {

@@ -216,6 +216,24 @@ func mainResource(_ asset: PHAsset) -> PHAssetResource? {
   return resources.first
 }
 
+/// The photo or video as it was taken, whose file name is the one the
+/// person knows: an edit's render is always named FullSizeRender.
+func originalResource(_ asset: PHAsset) -> PHAssetResource? {
+  let resources = PHAssetResource.assetResources(for: asset)
+  let type: PHAssetResourceType = asset.mediaType == .video ? .video : .photo
+  return resources.first(where: { $0.type == type }) ?? resources.first
+}
+
+/// The name a copy of `asset` goes by: the original's, with `copied`'s
+/// extension where the file copied is another kind.
+func copyName(_ asset: PHAsset, of copied: PHAssetResource) -> String? {
+  guard let name = originalResource(asset).flatMap(fileName) else { return fileName(copied) }
+  let ext = (fileName(copied).map { $0 as NSString })?.pathExtension ?? ""
+  guard !ext.isEmpty, ext.caseInsensitiveCompare((name as NSString).pathExtension) != .orderedSame
+  else { return name }
+  return ((name as NSString).deletingPathExtension as NSString).appendingPathExtension(ext) ?? name
+}
+
 func assetAnswer(_ asset: PHAsset) -> [String: Any] {
   let text = searchableText(asset)
   return [
@@ -223,7 +241,7 @@ func assetAnswer(_ asset: PHAsset) -> [String: Any] {
     "date": iso(asset.creationDate),
     "duration": asset.mediaType == .video ? asset.duration : NSNull(),
     "favorite": asset.isFavorite,
-    "file": PHAssetResource.assetResources(for: asset).first.flatMap(fileName) ?? NSNull(),
+    "file": originalResource(asset).flatMap(fileName) ?? NSNull(),
     "height": asset.pixelHeight,
     "id": asset.localIdentifier,
     "keywords": text?.keywords ?? [],
@@ -361,7 +379,7 @@ func writeOriginal(_ asset: PHAsset, in folder: URL) async throws -> URL {
   guard let resource = mainResource(asset) else {
     throw Failure(message: "\(asset.localIdentifier) has no file to copy.", code: 1)
   }
-  let name = fileName(resource) ?? "Photo"
+  let name = copyName(asset, of: resource) ?? "Photo"
   let url = freeName(name, in: folder)
   guard FileManager.default.createFile(atPath: url.path, contents: nil),
     let file = try? FileHandle(forWritingTo: url)
@@ -412,8 +430,7 @@ func exportAnswer() async -> [[String: Any]] {
   var written: [[String: Any]] = []
   for asset in assets {
     do {
-      let name =
-        PHAssetResource.assetResources(for: asset).first.flatMap(fileName) ?? "Photo.jpg"
+      let name = originalResource(asset).flatMap(fileName) ?? "Photo.jpg"
       // A video is always its own file; a JPEG of one would be one frame.
       let url =
         size == "large" && asset.mediaType == .image

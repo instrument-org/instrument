@@ -261,7 +261,8 @@ case "events":
   // The predicate takes both ends, so an event starting on the end itself,
   // at midnight, belongs to the next range and is left to it.
   let found = store.events(matching: predicate).filter {
-    $0.startDate < to && matches(given["search"], [$0.title, $0.location, $0.notes])
+    $0.calendar != nil && $0.startDate < to
+      && matches(given["search"], [$0.title, $0.location, $0.notes])
   }
   emit(limited(found.sorted { $0.startDate < $1.startDate }).map(eventAnswer))
 
@@ -278,7 +279,7 @@ case "reminders":
       ending: given["due-before"].map { parseDate($0, endOfDay: true) },
       calendars: lists)
   let found = await fetchReminders(predicate).filter {
-    matches(given["search"], [$0.title, $0.notes])
+    $0.calendar != nil && matches(given["search"], [$0.title, $0.notes])
   }
   emit(limited(found).map(reminderAnswer))
 

@@ -43,7 +43,7 @@ func eventAnswer(_ event: EKEvent) -> [String: Any] {
         "name": attendee.name ?? NSNull(),
       ]
     },
-    "calendar": event.calendar.title, "end": iso(event.endDate), "id": eventId(event),
+    "calendar": event.calendar?.title ?? "", "end": iso(event.endDate), "id": eventId(event),
     "link": eventLink(event), "location": event.location ?? NSNull(),
     "notes": event.notes ?? NSNull(), "repeats": repeats(event), "start": iso(event.startDate),
     "title": event.title ?? "", "url": event.url?.absoluteString ?? NSNull(),
@@ -67,7 +67,7 @@ func eventWithId(_ id: String) -> EKEvent {
   let at = Date(timeIntervalSince1970: TimeInterval(occurrence))
   let month: TimeInterval = 31 * 24 * 3600
   let predicate = store.predicateForEvents(
-    withStart: at - month, end: at + month, calendars: [first.calendar])
+    withStart: at - month, end: at + month, calendars: first.calendar.map { [$0] })
   let match = store.events(matching: predicate).first {
     guard let identifier = $0.eventIdentifier, let scheduled = $0.occurrenceDate else {
       return false
@@ -115,8 +115,8 @@ func addEventAnswer() -> [String: Any] {
 func updateEventAnswer() -> [String: Any] {
   guard let id = given["id"] else { fail("update-event needs --id.") }
   let event = eventWithId(id)
-  if !event.calendar.allowsContentModifications {
-    fail("\(event.title ?? "The event") is on \(event.calendar.title), which is read-only.")
+  if let calendar = event.calendar, !calendar.allowsContentModifications {
+    fail("\(event.title ?? "The event") is on \(calendar.title), which is read-only.")
   }
   if let title = given["title"] { event.title = title }
   if let start = given["start"] {
@@ -170,7 +170,7 @@ func reminderAnswer(_ reminder: EKReminder) -> [String: Any] {
     "due": dueText(reminder.dueDateComponents),
     "id": reminder.calendarItemIdentifier,
     "link": "x-apple-reminderkit://REMCDReminder/\(reminder.calendarItemIdentifier)",
-    "list": reminder.calendar.title, "notes": reminder.notes ?? NSNull(),
+    "list": reminder.calendar?.title ?? "", "notes": reminder.notes ?? NSNull(),
     "priority": priorityName(reminder.priority), "title": reminder.title ?? "",
   ]
 }
@@ -249,21 +249,21 @@ func updateReminderAnswer() -> [String: Any] {
   case "low": reminder.priority = 9
   case let other?: fail("--priority takes none, low, medium or high, not \(other).")
   }
-  let from = reminder.calendar!
+  let from = reminder.calendar
   if let list = calendarNamed(
     given["list"], account: given["account"], for: .reminder, writing: true)
   {
     reminder.calendar = list
   }
-  let to = reminder.calendar!
+  let to = reminder.calendar
   do { try store.save(reminder, commit: true) } catch {
     let failure = error as NSError
     // Reminders refuses some moves through EventKit with this code alone;
     // reported cases are a shared list on either end and a reminder with
     // subtasks. Nothing in the save is kept.
-    if to != from && failure.domain == "com.apple.reminderkit" && failure.code == -3002 {
+    if let to, to != from && failure.domain == "com.apple.reminderkit" && failure.code == -3002 {
       fail(
-        "Could not move the reminder to \(to.title) (com.apple.reminderkit error -3002). Reminders refuses some moves made outside the app, such as into or out of a shared list or of a reminder with subtasks. It is still in \(from.title), unchanged; move it in the Reminders app."
+        "Could not move the reminder to \(to.title) (com.apple.reminderkit error -3002). Reminders refuses some moves made outside the app, such as into or out of a shared list or of a reminder with subtasks. It is still in \(from?.title ?? "its list"), unchanged; move it in the Reminders app."
       )
     }
     fail("Could not change the reminder: \(error.localizedDescription)")

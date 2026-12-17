@@ -411,6 +411,14 @@ const cases: {
     name: "a streamed overflow whose status is not decisive",
   },
   {
+    error: {
+      code: "subscription_sharing_route_not_supported",
+      message: "Route not supported",
+    },
+    expected: { evidence: "structured", kind: "unsendable-content" },
+    name: "a route the ChatGPT account does not serve",
+  },
+  {
     // Our own code throwing mid-stream is not a provider verdict, and must not
     // be matched against provider prose.
     error: new Error("prompt is too long"),

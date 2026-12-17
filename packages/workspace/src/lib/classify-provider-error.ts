@@ -61,6 +61,8 @@ const KIND_BY_CODE = new Map<string, ProviderErrorKind>([
   // only evidence of what it was. Switching the app off in ChatGPT's usage
   // settings answers with the same code as spending the allowance.
   ["subscription_sharing_invalid_user", "auth"],
+  // A route or method the plan does not serve, which no retry changes.
+  ["subscription_sharing_route_not_supported", "unsendable-content"],
   ["subscription_sharing_unsupported_capability", "unsendable-content"],
   ["subscription_sharing_usage_limit_exceeded", "usage-limit"],
   ["subscription_sharing_usage_unavailable", "transient"],

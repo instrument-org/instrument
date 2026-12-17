@@ -6,7 +6,6 @@ import { buildAppsContextText } from "../lib/apps/context";
 import { buildAvailableSkillsContext } from "../model-text/context/available-skills-context";
 import { buildFoldersText } from "../model-text/context/build-folders-text";
 import { ChatReads } from "../lib/chat-reads";
-import { chatModelURI } from "../lib/chat-settings";
 import { ChatWrites } from "../lib/chat-writes";
 import { folderReach } from "../lib/chat/folder-reach";
 import { endOfTurnNote } from "../lib/end-of-turn-checks";
@@ -116,10 +115,7 @@ export const instrumentAgent = setupAgent({
           })
         : NO_FOLDERS_TEXT;
 
-    const environment = await currentEnvironment(
-      chatId,
-      await chatModelURI(chatId),
-    );
+    const environment = await currentEnvironment(chatId);
     const userMessage = createContextMessage({
       agentName: name,
       environment,

@@ -37,11 +37,7 @@ import { projectMentionIds } from "./project-mentions";
 import { tabHolders } from "./chat/chat-tabs";
 import { openAdminCommands } from "./chat/asks";
 import { chatDir, resolveChat } from "./record-folders";
-import {
-  chatModelURI,
-  setChatModel,
-  setChatModelChoice,
-} from "./chat-settings";
+import { setChatModel, setChatModelChoice } from "./chat-settings";
 import { grantFile, grantFolder } from "./chat/grants";
 import { sessionRole } from "./chat/children";
 import { getWorkspaceConfig } from "./workspace-config";
@@ -378,13 +374,10 @@ export async function newMessage({
   // The session context names the computer it started on and is never
   // rewritten, so a chat that moved to another computer, or whose computer
   // changed under it, is told here instead.
-  // The chat's model as of this message: the one the composer sent with,
-  // which picks it, or for a task the chat's.
   const environmentChange = await detectEnvironmentChange({
     chatId,
     history,
     messageId,
-    runsOn: isChat ? modelURI : await chatModelURI(chatId),
     sessionId,
   });
   if (environmentChange) {

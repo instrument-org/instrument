@@ -493,6 +493,27 @@ export const OUR_MODELS = {
   },
 } as const;
 
+/**
+ * Instrument's image models, as Settings › Image model lists them: Auto,
+ * which the API routes and which is Instrument's default, then the models it
+ * pins. Named without versions: the API moves a pinned model to its newer
+ * version under the same id. `maker` is the author slug whose mark the
+ * picker shows.
+ */
+export const OUR_IMAGE_MODELS = {
+  auto: { id: OUR_MODELS.image.id, maker: OUR_MODELS.author, name: "Auto" },
+  chatgpt: {
+    id: `${OUR_MODELS_GROUP_ID}/chatgpt-image`,
+    maker: "openai",
+    name: "ChatGPT images",
+  },
+  nanoBanana: {
+    id: `${OUR_MODELS_GROUP_ID}/nano-banana`,
+    maker: "google",
+    name: "Nano Banana",
+  },
+} as const;
+
 export const OUR_PROVIDER_CONFIG = {
   cacheIdentifier: OUR_MODELS.cacheIdentifier,
   id: OUR_MODELS_GROUP_ID,

@@ -29,6 +29,39 @@ export function timeZoneRegion(timeZone: string): string {
   }
 }
 
+/**
+ * The link to Settings › Image model, where the person picks the model every
+ * image is made with. The agent links it when that model can't make an image
+ * or the person wants another.
+ */
+export const IMAGE_MODEL_SETTING_LINK =
+  "[Image model](instrument://settings/image-model)";
+
+/**
+ * The image options the system information gives `generate_image`: which
+ * model makes the images, on which connection, and the settings it takes
+ * (`describeImageParameters`).
+ */
+export function imageOptionsText({
+  connection,
+  name,
+  parameters,
+}: {
+  connection: string;
+  name: string;
+  parameters: string;
+}): string {
+  return `The image model is ${name} on ${connection}, which the user picks at ${IMAGE_MODEL_SETTING_LINK}.\n${parameters}`;
+}
+
+/** The image options while the model Settings names can't make images, and why. */
+export function unreachableImageModelText(why: string): string {
+  return `${why} The user picks the image model at ${IMAGE_MODEL_SETTING_LINK}.`;
+}
+
+/** The image options while nothing connected makes images. */
+export const NO_IMAGE_MODEL_TEXT = `Nothing connected makes images, so no image model is set. The user adds one at ${IMAGE_MODEL_SETTING_LINK}.`;
+
 /** The folders the system prompt names by variable, and what each is called. */
 const VARIABLE_FOLDERS = [
   ["outputFolder", "Their Files folder", FOLDER_VARIABLES.files],

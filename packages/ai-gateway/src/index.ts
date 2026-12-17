@@ -76,6 +76,7 @@ export {
   CHAT_CONTEXT_LENGTH_FLOOR,
   fetchLocalContextLength,
 } from "./lib/fetch-models/local-context-length";
+export * from "./schemas/image-model";
 export * from "./schemas/model";
 export * from "./schemas/model-choice";
 export * from "./schemas/model-uri";

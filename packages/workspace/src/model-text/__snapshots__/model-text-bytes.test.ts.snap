@@ -2402,7 +2402,12 @@ exports[`the exported text constants > dateChange 1`] = `{}`;
 
 exports[`the exported text constants > diskSpace 1`] = `{}`;
 
-exports[`the exported text constants > environmentModelText 1`] = `{}`;
+exports[`the exported text constants > environmentModelText 1`] = `
+{
+  "IMAGE_MODEL_SETTING_LINK": "[Image model](instrument://settings/image-model)",
+  "NO_IMAGE_MODEL_TEXT": "Nothing connected makes images, so no image model is set. The user adds one at [Image model](instrument://settings/image-model).",
+}
+`;
 
 exports[`the exported text constants > folderChanges 1`] = `{}`;
 

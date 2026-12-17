@@ -372,6 +372,13 @@ export type WebSearchProviderType = {
     : never;
 }[keyof typeof PROVIDER_METADATA];
 
+/** Whether a kind of connection makes images. */
+export function makesImages(
+  providerType: AIProviderType,
+): providerType is ImageGenerationProviderType {
+  return getProviderMetadata(providerType).tags.includes("imageGeneration");
+}
+
 export function filterImageGenerationConfigs(
   configs: AIGatewayProviderConfig.Type[],
 ): (AIGatewayProviderConfig.Type & { type: ImageGenerationProviderType })[] {
@@ -380,7 +387,7 @@ export function filterImageGenerationConfigs(
       c,
     ): c is AIGatewayProviderConfig.Type & {
       type: ImageGenerationProviderType;
-    } => getProviderMetadata(c.type).tags.includes("imageGeneration"),
+    } => makesImages(c.type),
   );
 }
 

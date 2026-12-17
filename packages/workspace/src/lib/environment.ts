@@ -1,7 +1,4 @@
-import {
-  AIGatewayModelURI,
-  imageParametersDescription,
-} from "@instrument-org/ai-gateway";
+import { describeImageParameters } from "@instrument-org/ai-gateway";
 import { type SessionHistory } from "./records/fold";
 import os from "node:os";
 
@@ -13,8 +10,18 @@ import {
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
+import {
+  imageOptionsText,
+  NO_IMAGE_MODEL_TEXT,
+  unreachableImageModelText,
+} from "../model-text/context/environment-model-text";
 import { ChatReads } from "./chat-reads";
 import { filesFolderPath } from "./chat/output-folder";
+import {
+  NoImageProvider,
+  selectedImageModelWords,
+  selectImageModel,
+} from "./generate-images";
 import { getCurrentDate } from "./get-current-date";
 import { getSystemInfo } from "./get-system-info";
 import { baselineRecorded, partsAfter } from "./last-told";
@@ -29,14 +36,12 @@ import { getWorkspaceSkillsDir } from "./workspace-skills-dir";
  * `$INSTRUMENT_FILES` is (`filesFolderPath`), so what the model reads and
  * what its shell holds are the same folder.
  *
- * The image options are for the image model `runsOn` would pick among the
- * providers connected now: the chat's model, which every session of it runs
- * on. Switching models already starts a new cache, and connecting a
- * provider is told as a change.
+ * The image options are for the image model Settings names, the one every
+ * chat makes images with, so a change of it reaches a running chat as a
+ * change of this.
  */
 export async function currentEnvironment(
   _chatId?: ChatId,
-  runsOn?: AIGatewayModelURI.Type,
 ): Promise<Environment> {
   // Imported when asked: the shell's module reaches this one through the
   // commands that send a task a message.
@@ -45,7 +50,7 @@ export async function currentEnvironment(
     commands: computerCommandsText(),
     computer: await getSystemInfo(),
     homeFolder: shellPath(os.homedir()),
-    imageOptions: imageOptionsFor(runsOn),
+    imageOptions: await imageOptions(),
     outputFolder: shellPath(filesFolderPath()),
     platform: process.platform,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -53,20 +58,18 @@ export async function currentEnvironment(
   };
 }
 
-/** What `generate_image` takes for the image model `runsOn` would pick. */
-function imageOptionsFor(runsOn: AIGatewayModelURI.Type | undefined) {
-  const parsed =
-    runsOn === undefined ? undefined : AIGatewayModelURI.parse(runsOn);
-  return imageParametersDescription({
-    callingModel: {
-      params: {
-        providerConfigId: parsed?.ok
-          ? parsed.value.params.providerConfigId
-          : undefined,
-      },
-    },
-    configs: getWorkspaceConfig().getAIProviderConfigs(),
-  });
+/** What `generate_image` takes from the image model Settings names. */
+async function imageOptions(): Promise<string> {
+  const selected = await selectImageModel(getWorkspaceConfig());
+  if (selected.isOk()) {
+    return imageOptionsText({
+      ...selectedImageModelWords(selected.value),
+      parameters: describeImageParameters(selected.value.model),
+    });
+  }
+  return selected.error instanceof NoImageProvider
+    ? NO_IMAGE_MODEL_TEXT
+    : unreachableImageModelText(selected.error.message);
 }
 
 /**
@@ -179,22 +182,19 @@ export async function detectEnvironmentChange({
   chatId,
   history,
   messageId,
-  runsOn,
   sessionId,
 }: {
   chatId: ChatId;
   /** The session's history the note is worked out from; see `newMessage`. */
   history: SessionHistory;
   messageId: StoreId.Message;
-  /** The model the chat runs on as of this message. */
-  runsOn: AIGatewayModelURI.Type | undefined;
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
   const told = lastToldEnvironment(history);
   const change =
     told === undefined
       ? undefined
-      : environmentChange(told, await currentEnvironment(chatId, runsOn));
+      : environmentChange(told, await currentEnvironment(chatId));
   if (change === undefined) {
     return undefined;
   }

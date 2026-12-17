@@ -1,21 +1,25 @@
 import {
-  type AIGatewayModel,
+  type AIGatewayImageModel,
+  AIGatewayModelURI,
   type AIGatewayProviderConfig,
   type AISDKImageModelResult,
   CLIENT_SESSION_ID_HEADER,
+  connectionName,
+  findImageModel,
+  firstImageModelURI,
   getImageModelFor,
   IMAGE_QUALITY_HEADER,
   type ImageGenerationProviderType,
-  imageModelSupportsStreaming,
+  type ImageProviderConfig,
   namesSameModel,
   planRefusalIn,
   resolveImageParameters,
-  selectImageProviderConfigs,
   streamOpenRouterImage,
   TEST_IMAGE_MODEL_OVERRIDE_KEY,
 } from "@instrument-org/ai-gateway";
 import {
   APP_NAME,
+  OUR_IMAGE_MODELS,
   OUR_MODELS,
   type PlanRefusal,
   type WorkspaceServerURL,
@@ -27,7 +31,7 @@ import {
   NoImageGeneratedError,
   wrapImageModel,
 } from "ai";
-import { err, ok, ResultAsync } from "neverthrow";
+import { err, ok, type Result, ResultAsync } from "neverthrow";
 
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
@@ -56,6 +60,104 @@ export class ImageRefused extends Error {
  */
 export class NoImageProvider extends Error {
   readonly type = "workspace-no-image-provider-error";
+}
+
+/**
+ * The image model Settings names can't make images now: its connection is
+ * not on (`connection`), or no longer lists it (`not-listed`). `signedOut`
+ * says this computer knows the connection as signed out or turned off,
+ * rather than gone.
+ */
+export class ImageModelUnreachable extends Error {
+  readonly imageModel: { connection: string; name: string };
+  readonly provider: string | undefined;
+  readonly reason: "connection" | "not-listed";
+  readonly signedOut: boolean;
+  readonly type = "workspace-image-model-unreachable-error";
+
+  constructor({
+    connection,
+    model,
+    provider,
+    reason,
+    signedOut,
+  }: {
+    connection: string;
+    model: string;
+    provider: string | undefined;
+    reason: "connection" | "not-listed";
+    signedOut: boolean;
+  }) {
+    super(
+      reason === "not-listed"
+        ? `${connection} no longer offers ${model}.`
+        : signedOut
+          ? `${model} can’t make images while ${connection} is signed out or turned off.`
+          : `${model} can’t make images: ${connection} isn’t connected.`,
+    );
+    this.imageModel = { connection, name: model };
+    this.provider = provider;
+    this.reason = reason;
+    this.signedOut = signedOut;
+  }
+}
+
+/** The image model Settings names, on its own connection. */
+export type SelectedImageModel = {
+  config: ImageProviderConfig;
+  model: AIGatewayImageModel.Type;
+};
+
+/** The model and connection as the person knows them, for what a failure says. */
+export function selectedImageModelWords({ config, model }: SelectedImageModel) {
+  return { connection: connectionName(config), name: model.name };
+}
+
+/**
+ * The image model every image is made with: exactly the one Settings names,
+ * on the connection it names, with no other to fall back on. Fails when
+ * nothing is set and nothing connected makes images, or when the one set
+ * can't be reached.
+ */
+export async function selectImageModel(
+  workspaceConfig: WorkspaceConfig,
+): Promise<
+  Result<SelectedImageModel, ImageModelUnreachable | NoImageProvider>
+> {
+  const configs = workspaceConfig.getAIProviderConfigs();
+  const uri = workspaceConfig.imageModelURI
+    ? await workspaceConfig.imageModelURI()
+    : firstImageModelURI(configs);
+  if (uri === undefined) {
+    return err(
+      new NoImageProvider("No AI provider with image generation is connected."),
+    );
+  }
+  const found = await findImageModel({
+    captureException: workspaceConfig.captureException,
+    configs,
+    imageModelCache: workspaceConfig.imageModelCache,
+    uri,
+  });
+  if (!found.ok) {
+    const { connection, model, provider, reason } = found.error;
+    const parsed = AIGatewayModelURI.parse(uri);
+    return err(
+      new ImageModelUnreachable({
+        connection,
+        model,
+        provider,
+        reason,
+        signedOut:
+          parsed.ok &&
+          (workspaceConfig.modelRoutes
+            ?.unavailable()
+            .has(parsed.value.params.providerConfigId) ??
+            false),
+      }),
+    );
+  }
+  return ok(found.value);
 }
 
 // Loose agent-supplied image parameters. Validated and routed per selected
@@ -96,8 +198,19 @@ function generatedQuality(
 }
 
 type ResolvedImageModel = AISDKImageModelResult & {
-  config: AIGatewayProviderConfig.Type & { type: ImageGenerationProviderType };
+  config: ImageProviderConfig;
+  entry: AIGatewayImageModel.Type;
 };
+
+/**
+ * Instrument's image models whose request streams its frames as it draws:
+ * Auto and ChatGPT images. Nano Banana goes through the API's own request,
+ * which reshapes it and sets the resolution, and answers once.
+ */
+const STREAMED_IMAGE_MODEL_IDS: ReadonlySet<string> = new Set([
+  OUR_IMAGE_MODELS.auto.id,
+  OUR_IMAGE_MODELS.chatgpt.id,
+]);
 
 function appliedParametersFrom({
   aspectRatio,
@@ -174,7 +287,7 @@ export async function generateBufferedImage({
   sourceImages?: Buffer[];
   workspaceConfig: WorkspaceConfig;
 }) {
-  const { config, model } = resolved;
+  const { config, entry, model } = resolved;
 
   if (sourceImages && sourceImages.length > 0) {
     const maxSourceImages = SOURCE_IMAGE_LIMITS[config.type];
@@ -204,6 +317,7 @@ export async function generateBufferedImage({
       // provider's own options key. Unsupported knobs are dropped.
       const { aspectRatio, namespace, providerParams, size } =
         resolveImageParameters({
+          model: entry,
           parameters,
           providerType: config.type,
         });
@@ -253,7 +367,7 @@ export async function generateBufferedImage({
       if (generationError instanceof ImageRefused) {
         return generationError;
       }
-      const message = `Failed to generate image: ${generationError instanceof Error ? generationError.message : "Unknown error"}`;
+      const message = `Failed to generate image with ${entry.name} on ${connectionName(config)}: ${generationError instanceof Error ? generationError.message : "Unknown error"}`;
       const responseBody = APICallError.isInstance(generationError)
         ? generationError.responseBody
         : undefined;
@@ -275,11 +389,11 @@ export async function generateBufferedImage({
 }
 
 type ImageStreamArgs = {
-  callingModel: AIGatewayModel.Type;
-  configs: AIGatewayProviderConfig.Type[];
   count: number;
   parameters?: ImageGenerationParameters;
   prompt: string;
+  /** The image model Settings names (`selectImageModel`). */
+  selected: SelectedImageModel;
   sessionId: StoreId.Session;
   signal: AbortSignal;
   sourceImages?: Buffer[];
@@ -333,60 +447,37 @@ export async function* generateImageStream(args: ImageStreamArgs) {
   }
 }
 
-/**
- * Tries the chat's image providers in order (`selectImageProviderConfigs`),
- * moving on from one our platform refused to the next, so a refusal of
- * Instrument's never hides a provider of the person's own. Ends on the
- * refusal when nothing after it makes the image.
- */
+/** The image from the model Settings names, and only from it. */
 async function* streamImages(args: ImageStreamArgs) {
-  const configs = selectImageProviderConfigs({
-    callingModel: args.callingModel,
-    configs: args.configs,
+  const resolved = await getImageModelFor({
+    config: args.selected.config,
+    model: args.selected.model,
+    workspaceServerURL: args.workspaceServerURL,
   });
-  let refused: ImageRefused | undefined;
-  for (const config of configs) {
-    const resolved = await getImageModelFor({
-      config,
-      workspaceServerURL: args.workspaceServerURL,
-    });
-    if (!resolved.ok) {
-      continue;
-    }
-    refused = undefined;
-    for await (const chunk of imagesFrom(args, resolved.value)) {
-      if (chunk.isErr() && chunk.error instanceof ImageRefused) {
-        refused = chunk.error;
-        break;
-      }
-      yield chunk;
-    }
-    if (!refused) {
-      return;
-    }
-  }
-  yield err(
-    refused ??
-      new NoImageProvider("No AI provider with image generation is connected."),
-  );
+  yield* imagesFrom(args, resolved);
 }
 
-// Streams partial frames for our default model (text-to-image only), or
-// yields a single buffered chunk for every other path.
+// Streams partial frames for Instrument's streamed models (text-to-image
+// only), or yields a single buffered chunk for every other path.
 async function* imagesFrom(
   args: ImageStreamArgs,
   resolved: ResolvedImageModel,
 ) {
-  // Stream only our default model for text-to-image. A test-injected model has
-  // no HTTP endpoint to stream from, so it takes the buffered path too.
+  // Stream only Instrument's streamed models for text-to-image. A
+  // test-injected model has no HTTP endpoint to stream from, so it takes the
+  // buffered path too.
   const canStream =
-    imageModelSupportsStreaming(resolved.config.type) &&
-    !(args.sourceImages && args.sourceImages.length > 0) &&
     resolved.config.type === OUR_MODELS.providerType &&
+    STREAMED_IMAGE_MODEL_IDS.has(resolved.entry.id) &&
+    !(args.sourceImages && args.sourceImages.length > 0) &&
     !(TEST_IMAGE_MODEL_OVERRIDE_KEY in resolved.config);
 
   if (canStream) {
-    yield* streamViaOpenRouter({ ...args, config: resolved.config });
+    yield* streamViaOpenRouter({
+      ...args,
+      config: resolved.config,
+      model: resolved.entry,
+    });
     return;
   }
 
@@ -425,8 +516,9 @@ async function* imagesFrom(
 }
 
 async function* streamViaOpenRouter(args: {
-  config: AIGatewayProviderConfig.Type & { type: ImageGenerationProviderType };
+  config: ImageProviderConfig;
   count: number;
+  model: AIGatewayImageModel.Type;
   parameters?: ImageGenerationParameters;
   prompt: string;
   sessionId: StoreId.Session;
@@ -434,10 +526,11 @@ async function* streamViaOpenRouter(args: {
   workspaceConfig: WorkspaceConfig;
   workspaceServerURL: WorkspaceServerURL;
 }) {
-  const modelId = OUR_MODELS.image.id;
+  const modelId = args.model.id;
   // The streaming body sends provider-option knobs (quality/background) as
   // top-level fields, which is what OpenRouter's images API expects.
   const { aspectRatio, providerParams } = resolveImageParameters({
+    model: args.model,
     parameters: args.parameters,
     providerType: args.config.type,
   });

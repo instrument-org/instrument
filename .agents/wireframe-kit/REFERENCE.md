@@ -151,8 +151,8 @@ Pass these as `appWindow`'s `over`, placed in the window's pixels.
 | `plusMenu({ left, top, w, computer })` | The composer's 288px + menu. Measured 2026-12-17 off chat-plus-menu |
 | `modelPicker({ open, held, list, q, mark })`, `pickerPop`, `pickerCrop`, `pickerRow`, `pickerHead`, `pickerAutoRow`, `pickerAutoOnly`, `PICKER_W`, `PICKER_H` | The model picker at its built 680x520, from the component |
 | `pickerNoProvider()`, `PICKER_EMPTY_W` | The picker's 380-wide panel while no AI provider is connected |
-| `setupWelcomeBack()`, `setupWelcome()`, `setupFolder({ path, line, note })`, `setupChooseAI({ waiting, signedIn, trialDays })`, `setupSubscriptions()`, `setupFreeAccount({ plan })`, `setupModel({ plan, mark, sub, models, pick })`, `setupNotifications({ state })`, `setupTheme({ pick })`, `setupAllSet({ name })` | Setup's steps in order, each a whole 1240x840 window (spread `...SETUP` into the frame); no snapshot state reaches Setup |
-| `setupWin({ body, foot, over })`, `setupPage({ hero, title, sub, body, align, cls })`, `setupFoot({ back, next, skip, tone })`, `setupTerms`, `setupButton`, `setupRow`, `setupRows`, `setupRowButton`, `brandTile`, `brandMark` | Setup's pieces for a page of a proposal's own, and the app mark |
+| `setupWelcomeBack()`, `setupWelcome()`, `setupFolder({ path, line, note, iCloud })`, `setupChooseAI({ waiting, signedIn, passedOnPlan, trialDays })`, `setupSubscriptions()`, `setupFreeAccount({ plan, waiting })`, `setupModel({ plan, mark, sub, models, pick })`, `setupNotifications({ state })`, `setupTheme({ pick })`, `setupAllSet({ name })` | Setup's steps in order, each a whole 1240x840 window (spread `...SETUP` into the frame); no snapshot state reaches Setup |
+| `setupWin({ body, foot, over })`, `setupPage({ hero, title, sub, body, align, cls })`, `setupFoot({ back, next, skip, tone })`, `setupTerms`, `setupButton`, `setupRow`, `setupRows`, `setupRowButton`, `setupPlaceRow`, `setupWebsiteWait(waiting)`, `brandTile`, `brandMark` | Setup's pieces for a page of a proposal's own (a place with its radio, a page's wait on the browser), and the app mark |
 
 ## Outside the window (`mac.js`)
 

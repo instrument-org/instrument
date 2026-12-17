@@ -535,6 +535,12 @@ const states = [
     body: setupFolder(),
   },
   {
+    title: "Setup folder in iCloud Drive",
+    note: "On a Mac whose Documents iCloud doesn't sync, the folder step offers iCloud Drive beside This Mac, iCloud Drive picked first, with Choose another folder… under them.",
+    ...SETUP,
+    body: setupFolder({ iCloud: "on" }),
+  },
+  {
     title: "Setup sign-in",
     note: "Which AI: Google for an Instrument plan with the server's trial, bring your own paid AI subscription, or a key.",
     ...SETUP,

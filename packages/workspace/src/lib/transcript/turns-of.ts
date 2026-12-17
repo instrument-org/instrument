@@ -10,6 +10,7 @@ import { isModelSwitch } from "../model-change";
 import { isSummarizing } from "../summarizing";
 import { isUnmadeImage, type UnmadeImagePart } from "../unmade-image";
 import { type ErrorOutcome, errorOutcomeOf } from "./error-outcome";
+import { addImageModels } from "./image-models";
 import {
   isStepPart,
   type StepPart,
@@ -36,6 +37,8 @@ export interface ActivityRow {
   /** The turn ended in words straight after a blocked step: a dead end, which opens by itself. */
   endsBlocked?: true;
   id: StoreId.Part;
+  /** The images its calls made, by the model that made them. */
+  imageModels: SessionMessageDataPart.ImageModelCount[];
   kind: "activity";
   sites: string[];
   startedAt: Date;
@@ -174,6 +177,8 @@ export interface Turn {
   id: StoreId.Message;
   /** What came of the last image it asked for, for the session's card (`imageCardOf`). */
   image?: "made" | UnmadeImagePart;
+  /** The images its work made, by the model that made them. */
+  imageModels: SessionMessageDataPart.ImageModelCount[];
   /** Taken over from the chat a task forked from, ahead of the task's own work. */
   inherited: boolean;
   live?: TurnLive;
@@ -647,6 +652,10 @@ function buildTurn(
     ...(folded.lineAt !== undefined && { foldLineAt: folded.lineAt }),
     id: first.id,
     ...(image && { image }),
+    imageModels: activities.reduce<SessionMessageDataPart.ImageModelCount[]>(
+      (counts, row) => addImageModels(counts, row.imageModels),
+      [],
+    ),
     inherited:
       sessionId !== undefined && first.metadata.sessionId !== sessionId,
     ...(live && { live }),
@@ -1009,6 +1018,7 @@ function newActivity(step: StepPart): ActivityRow {
     apps: [],
     counts: [],
     id: step.metadata.id,
+    imageModels: [],
     kind: "activity",
     said: [],
     sites: [],
@@ -1031,8 +1041,14 @@ function addStep(
   if (step.sites) {
     row.sites = unique([...row.sites, ...step.sites]);
   }
+  if (step.imageModels) {
+    row.imageModels = addImageModels(row.imageModels, step.imageModels);
+  }
   if (!facts) {
     return;
+  }
+  if (facts.imageModels) {
+    row.imageModels = addImageModels(row.imageModels, facts.imageModels);
   }
   row.apps = unique([...row.apps, ...facts.apps.map((call) => call.app)]);
   row.sites = unique([...row.sites, ...facts.hosts]);

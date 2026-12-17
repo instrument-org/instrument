@@ -11,7 +11,9 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { runTool } from "../test/helpers/run-tool";
 import { withTempDir } from "../test/helpers/temp-dir";
-import { GenerateImage } from "./generate-image";
+import { capabilityContexts } from "../lib/capabilities/context";
+import { StoreId } from "../schemas/store-id";
+import { GenerateImage, generateImageCapability } from "./generate-image";
 
 // 1x1 transparent PNG
 const PNG_BASE64 =
@@ -359,5 +361,34 @@ describe("GenerateImage when the image model fails", () => {
       The image model is Auto on Instrument. The user picks the image model at [Image model](instrument://settings/image-model). When another model might make it, say so and link that setting.",
       }
     `);
+  });
+});
+
+describe("instrument.images.generate", () => {
+  it("names the model that drew the image, where an alias named another", async () => {
+    doGenerate.mockResolvedValueOnce({
+      images: [PNG_BASE64],
+      rawResponse: { headers: {} },
+      response: {
+        modelId: "openai/gpt-image-2",
+        timestamp: new Date("2026-08-30T00:00:00.000Z"),
+      },
+      usage: { inputTokens: 10, outputTokens: 0, totalTokens: 10 },
+      warnings: [],
+    });
+    const script = {
+      ...capabilityContexts(
+        { chatId, role: "chat", sessionId: StoreId.newSessionId() },
+        "script",
+      )(),
+      callingModel: () => Promise.resolve(model),
+    };
+
+    const output = await generateImageCapability.run(
+      { filePath: "output/drawn", prompt: "A cat" },
+      script,
+    );
+
+    expect(output.model).toBe("openai/gpt-image-2");
   });
 });

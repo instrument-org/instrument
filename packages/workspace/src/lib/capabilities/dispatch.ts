@@ -3,7 +3,12 @@ import { z } from "zod";
 
 import { recordAppGuideHandOff } from "../apps/guide-hand-off";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
-import { appCallOf, recordAppCall } from "../transcript/step-facts";
+import {
+  appCallOf,
+  imagesMadeOf,
+  recordAppCall,
+  recordImagesMade,
+} from "../transcript/step-facts";
 import { refusedForRole, unavailableReason } from "./admit";
 import { noteRoleRefusal } from "./role-refusals";
 import {
@@ -202,7 +207,12 @@ export async function dispatch(
     const { partId } = ctx.asker;
     const appCall = partId === undefined ? undefined : appCallOf(name, input);
     if (partId === undefined || appCall === undefined) {
-      return { capability, input, output: await capability.run(input, ctx) };
+      const output = await capability.run(input, ctx);
+      const made = imagesMadeOf(name, output);
+      if (partId !== undefined && made !== undefined) {
+        recordImagesMade(partId, made);
+      }
+      return { capability, input, output };
     }
     const startedAt = performance.now();
     const settled = (failed: boolean) => {

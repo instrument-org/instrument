@@ -170,6 +170,7 @@ export {
   type TurnStep,
   turnsOf,
 } from "./lib/transcript/turns-of";
+export { imageModelName } from "./lib/transcript/image-models";
 export { latestStepIn } from "./lib/chat/step-label";
 export { SUMMARIZING_LINE } from "./lib/summarizing";
 export { imageOfferKey, type UnmadeImagePart } from "./lib/unmade-image";

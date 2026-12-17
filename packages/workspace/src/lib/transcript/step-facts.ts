@@ -5,7 +5,9 @@ import { type ChatId } from "../../schemas/chat-id";
 import { ChatWrites } from "../chat-writes";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type FileTouch } from "./file-changes";
+import { addImageModels } from "./image-models";
 import { withoutWww } from "@instrument-org/shared";
+import { z } from "zod";
 
 type StepFacts = SessionMessageDataPart.StepFactsDataPart;
 type AppRow = StepFacts["apps"][number];
@@ -31,6 +33,7 @@ interface Ledger {
   createdAt: Date;
   files: FileTouch[];
   hosts: Set<string>;
+  imageModels: SessionMessageDataPart.ImageModelCount[];
   label: string | undefined;
   messageId: StoreId.Message;
   moreFiles: number | undefined;
@@ -68,6 +71,7 @@ export function openStepFacts({
     createdAt: new Date(),
     files: [],
     hosts: new Set(),
+    imageModels: [],
     label: label?.trim() || undefined,
     messageId,
     moreFiles: undefined,
@@ -100,6 +104,19 @@ export function recordAppCall(
   } else if (ledger.apps.size < MAX_APP_ROWS) {
     ledger.apps.set(key, { app, calls: 1, failed: failed ? 1 : 0, ms, tool });
   }
+  soon(ledger);
+}
+
+/** Images a script's call made, by the model that made them. */
+export function recordImagesMade(
+  step: StoreId.Part,
+  made: SessionMessageDataPart.ImageModelCount,
+): void {
+  const ledger = ledgers.get(step);
+  if (!ledger) {
+    return;
+  }
+  ledger.imageModels = addImageModels(ledger.imageModels, [made]);
   soon(ledger);
 }
 
@@ -178,12 +195,14 @@ function write(ledger: Ledger, settled: boolean) {
   const apps = [...ledger.apps.values()].map((row) => ({ ...row }));
   const hosts = [...ledger.hosts];
   const counts = countedAs(ledger.label, apps, ledger.files);
+  const imageModels = ledger.imageModels.map((each) => ({ ...each }));
   // Most shell calls did nothing to report, and write no record to say so.
   if (
     apps.length === 0 &&
     hosts.length === 0 &&
     counts.length === 0 &&
-    ledger.files.length === 0
+    ledger.files.length === 0 &&
+    imageModels.length === 0
   ) {
     return;
   }
@@ -193,6 +212,7 @@ function write(ledger: Ledger, settled: boolean) {
       counts,
       files: ledger.files,
       hosts,
+      ...(imageModels.length > 0 && { imageModels }),
       ...(ledger.moreFiles !== undefined && { moreFiles: ledger.moreFiles }),
       settled,
       step: ledger.step,
@@ -257,6 +277,29 @@ export function countedAs(
     count = changed;
   }
   return count > 0 ? [{ count, label }] : [];
+}
+
+/** What of `images.generate`'s output says what it made. */
+const ImagesGenerated = z.object({
+  images: z.array(z.unknown()),
+  model: z.string(),
+});
+
+/**
+ * The images an `images.generate` call's output says it made, by the model
+ * that made them; none for any other capability.
+ */
+export function imagesMadeOf(
+  capability: string,
+  output: unknown,
+): SessionMessageDataPart.ImageModelCount | undefined {
+  if (capability !== "images.generate") {
+    return undefined;
+  }
+  const parsed = ImagesGenerated.safeParse(output);
+  return parsed.success && parsed.data.images.length > 0
+    ? { count: parsed.data.images.length, model: parsed.data.model }
+    : undefined;
 }
 
 /** Which app call a capability's input is, for the two that reach an app. */

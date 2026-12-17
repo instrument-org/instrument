@@ -1085,10 +1085,19 @@ export namespace SessionMessageDataPart {
 
   export type OutputLimitDataPart = z.output<typeof OutputLimitDataPartSchema>;
 
+  /** How many images one image model made. */
+  export const ImageModelCountSchema = z.object({
+    count: z.number(),
+    /** The model's id, as the image tool's output names it. */
+    model: z.string(),
+  });
+
+  export type ImageModelCount = z.output<typeof ImageModelCountSchema>;
+
   /**
    * What a shell call did, measured rather than asked of the agent: the apps
    * it called, the sites its tabs reached, what its `counts` label comes to,
-   * and the files it touched. Recorded for the person's view and never sent to
+   * the files it touched and the images it made. Recorded for the person's view and never sent to
    * the model. While the call runs it stays unsettled, held by the turn in
    * memory so its counts rise on screen, and it is written once, when the call
    * ends. `step` is the call's part.
@@ -1126,6 +1135,12 @@ export namespace SessionMessageDataPart {
     /** How many more files it touched than `files` lists. */
     moreFiles: z.number().optional(),
     hosts: z.array(z.string()),
+    /**
+     * The images its script made (`instrument.images.generate`), by the model
+     * that made them: the one served where an alias named another. Absent
+     * where it made none, and on facts an earlier build wrote.
+     */
+    imageModels: z.array(ImageModelCountSchema).optional(),
     settled: z.boolean(),
     step: StoreId.PartSchema,
   });

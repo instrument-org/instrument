@@ -156,7 +156,8 @@ export const generateImageCapability = defineCapability({
         size_bytes: sizeBytes,
         ...(width === undefined ? {} : { width }),
       })),
-      model: output.modelId,
+      // The model that made it, where an alias named another.
+      model: output.modelIdServed ?? output.modelId,
     };
   },
   summary: "Makes an image with an AI image model and saves it.",

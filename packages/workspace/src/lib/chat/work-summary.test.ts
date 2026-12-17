@@ -176,6 +176,71 @@ describe("summaryInput", () => {
       `);
   });
 
+  it("names each image model and how many images it made", () => {
+    const drawn = (id: StoreId.Message, name: string) =>
+      call(
+        id,
+        "generate_image",
+        {
+          activity: "Drawing the posters",
+          explanation: `Drawing the ${name} poster`,
+          filePath: `posters/${name}`,
+          prompt: `A ${name} poster`,
+        },
+        {
+          images: [{ filePath: `posters/${name}.png`, modifiedAt: 1 }],
+          modelId: "instrument/auto-image",
+          modelIdServed: "openai/gpt-image-2.6-flare",
+          state: "success",
+        },
+      );
+    const scripted = (id: StoreId.Message) =>
+      call(id, "bash", {
+        activity: "Drawing the posters",
+        command: "node posters/draw.ts",
+        explanation: "Drawing the night poster in a script",
+      });
+    const posters = message("user", (id) => [
+      said(id, "Make posters for the bake sale"),
+    ]);
+    const drew = message("assistant", (id) => {
+      const script = scripted(id);
+      return [
+        drawn(id, "morning"),
+        drawn(id, "noon"),
+        script,
+        {
+          data: {
+            apps: [],
+            counts: [],
+            files: [],
+            hosts: [],
+            imageModels: [{ count: 1, model: "grok-imagine-image-2.0" }],
+            settled: true,
+            step: script.metadata.id,
+          },
+          metadata: meta(id),
+          type: "data-stepFacts",
+        },
+        said(id, "The three posters are in the posters folder."),
+      ];
+    });
+    expect(summaryInput(turnOf(posters, drew))).toMatchInlineSnapshot(`
+      "The person's message: Make posters for the bake sale
+
+      Steps, in order:
+      - Drawing the posters
+        - Drawing the morning poster
+        - Drawing the noon poster
+        - Drawing the night poster in a script
+
+      Tools: generate_image 2, bash 1
+      Images made: GPT Image 2.6 Flare ×2, Grok Imagine Image 2.0 ×1
+
+      Start of the final reply: The three posters are in the posters folder."
+    `);
+  });
+
   it("reads a handoff notes write as summarizing the chat, not as a file", () => {
     const notes = path.join(
       os.tmpdir(),

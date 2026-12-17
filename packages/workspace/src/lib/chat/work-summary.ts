@@ -19,6 +19,7 @@ import {
   isStepPart,
   transcriptMessage,
 } from "../transcript/transcript-message";
+import { imageModelName } from "../transcript/image-models";
 import { type ActivityRow, type Turn, turnsOf } from "../transcript/turns-of";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -172,6 +173,12 @@ function factLines(turn: Turn, taskTitles: readonly string[]): string[] {
     ...named("Apps called", apps, "; "),
     ...named("Sites worked in", turn.sites),
     ...named("Files written or edited", files),
+    ...named(
+      "Images made",
+      turn.imageModels.map(
+        ({ count, model }) => `${imageModelName(model)} ×${count.toString()}`,
+      ),
+    ),
     ...named("Tasks started", taskTitles),
     ...(failed > 0 ? [`Calls that failed: ${failed.toString()}`] : []),
   ];

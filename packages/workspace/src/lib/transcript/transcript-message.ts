@@ -7,11 +7,13 @@ import { z } from "zod";
 
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type StoreId } from "../../schemas/store-id";
 import { connectAppResults } from "../../tools/connect-app-output";
 import { dataPartVisibility } from "../data-part-visibility";
 import { isToolPart } from "../is-tool-part";
 import { isUnmadeImage } from "../unmade-image";
+import { imageModelOf } from "./image-models";
 
 /** Where a tool call has got to. */
 export type StepStatus = "done" | "failed" | "queued" | "running" | "writing";
@@ -68,6 +70,8 @@ export interface StepPart {
   /** The app closed on the call while it ran. */
   appClosed?: true;
   explanation?: string;
+  /** The images an image call made, by the model that made them. */
+  imageModels?: SessionMessageDataPart.ImageModelCount[];
   metadata: {
     createdAt: Date;
     endedAt?: Date;
@@ -335,6 +339,8 @@ const StepOutputSchema = z
     ),
     isNewFile: z.boolean(),
     mimeType: z.string(),
+    modelId: z.string(),
+    modelIdServed: z.string(),
     modifiedAt: z.number(),
     processId: z.string(),
     results: z.looseObject({
@@ -387,6 +393,7 @@ function toolStep(
     ? undefined
     : stepShows(part.type, input, output, status);
   const sites = stepSites(part.type, input, output, status);
+  const imageModels = stepImageModels(part.type, output, status);
   const putsUpCard =
     (part.type === "tool-ask_permission" && output.state === "asked") ||
     (part.type === "tool-pick_files" && output.state === "asked") ||
@@ -402,6 +409,7 @@ function toolStep(
     ...(blocked && { blocked }),
     ...(couldnt !== undefined && { couldnt }),
     ...(explanation && { explanation }),
+    ...(imageModels && { imageModels }),
     metadata: part.metadata,
     ...(output.processId && { processId: output.processId }),
     ...(part.state === "output-error" &&
@@ -708,6 +716,25 @@ function stepSites(
         ? [input.url ?? output.url].filter((url) => url !== undefined)
         : [];
   return [...new Set(urls.flatMap((url) => siteOf(url) ?? []))];
+}
+
+/** The images a finished image call made, by the model that made them. */
+function stepImageModels(
+  tool: SessionMessagePart.ToolPart["type"],
+  { images = [], modelId, modelIdServed }: StepOutput,
+  status: StepStatus,
+): SessionMessageDataPart.ImageModelCount[] | undefined {
+  return tool === "tool-generate_image" &&
+    status === "done" &&
+    modelId !== undefined &&
+    images.length > 0
+    ? [
+        {
+          count: images.length,
+          model: imageModelOf({ modelId, modelIdServed }),
+        },
+      ]
+    : undefined;
 }
 
 function siteOf(url: string): string | undefined {

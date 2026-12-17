@@ -148,13 +148,13 @@ export function startCrashCapture(
  * there.
  */
 export function pastLaunches(
-  app: Pick<Electron.App, "getVersion" | "isPackaged">,
+  app: Pick<Electron.App, "getPath" | "getVersion" | "isPackaged">,
 ): { context: LaunchContext; launches: PastLaunch[] } {
   const watched =
     app.isPackaged || process.env.INSTRUMENT_RECOVERY_WINDOW === "1";
   return {
     context: { launchId, version: app.getVersion() },
-    launches: watched && logDir ? readPastLaunches(logDir) : [],
+    launches: watched ? readPastLaunches(logDir ?? diagnosticsDirOf(app)) : [],
   };
 }
 

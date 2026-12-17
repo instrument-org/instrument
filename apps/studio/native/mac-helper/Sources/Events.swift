@@ -205,6 +205,21 @@ func dueText(_ due: DateComponents?) -> Any {
   return String(format: "%04d-%02d-%02d", due.year ?? 0, due.month ?? 0, due.day ?? 0)
 }
 
+/// The moment a timed due falls at; a day with no time has none.
+func dueMoment(_ due: DateComponents?) -> Date? {
+  guard let due, due.hour != nil else { return nil }
+  return gregorian.date(from: due)
+}
+
+/// Reminders notifies at a timed due through an absolute alarm at that
+/// moment, which it adds itself; EventKit adds none.
+func addDueAlarm(_ reminder: EKReminder) {
+  guard let at = dueMoment(reminder.dueDateComponents),
+    !(reminder.alarms ?? []).contains(where: { $0.absoluteDate == at })
+  else { return }
+  reminder.addAlarm(EKAlarm(absoluteDate: at))
+}
+
 func saveReminder(_ reminder: EKReminder, _ what: String) {
   do { try store.save(reminder, commit: true) } catch {
     fail("Could not \(what): \(error.localizedDescription)")
@@ -222,6 +237,7 @@ func addReminderAnswer() -> [String: Any] {
   else { fail("There is no reminder list to add to; name one with --list.") }
   reminder.calendar = list
   if let due = given["due"] { reminder.dueDateComponents = dueComponents(due) }
+  addDueAlarm(reminder)
   reminder.notes = given["notes"]
   saveReminder(reminder, "add the reminder")
   return reminderAnswer(reminder)
@@ -240,7 +256,19 @@ func updateReminderAnswer() -> [String: Any] {
   let reminder = reminderWithId(id)
   if let title = given["title"] { reminder.title = title }
   if let notes = given["notes"] { reminder.notes = notes.isEmpty ? nil : notes }
-  if let due = given["due"] { reminder.dueDateComponents = due.isEmpty ? nil : dueComponents(due) }
+  if let due = given["due"] {
+    // The alarm at the old due moves with it, or goes with its time; one at
+    // another moment, before the due or at a place, stays. A due given a
+    // time it had none of gets the alarm Reminders would add.
+    let old = dueMoment(reminder.dueDateComponents)
+    reminder.dueDateComponents = due.isEmpty ? nil : dueComponents(due)
+    let atOld = (reminder.alarms ?? []).filter { alarm in
+      guard let old, let at = alarm.absoluteDate else { return false }
+      return abs(at.timeIntervalSince(old)) < 1
+    }
+    atOld.forEach(reminder.removeAlarm)
+    if old == nil || !atOld.isEmpty { addDueAlarm(reminder) }
+  }
   switch given["priority"] {
   case nil: break
   case "none": reminder.priority = 0

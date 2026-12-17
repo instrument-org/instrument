@@ -23,6 +23,7 @@ import { resolveDarwinTarget } from "@/electron-main/lib/file-open-target/resolv
 import { openExternal } from "@/electron-main/lib/open-external";
 import { isOtherAppLink } from "@/shared/app-links";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
+import { openedAppEnv } from "@/electron-main/lib/opened-app-env";
 import { printFile as printFileOnDisk } from "@/electron-main/lib/print-file";
 import {
   quitsWithLastWindow,
@@ -248,7 +249,9 @@ const openFileWith = base
       appName = picked.appName;
       // execFile (not a shell) so the app path and file path can't be
       // interpreted as shell syntax.
-      await execFileAsync("open", ["-a", input.appPath, input.filePath]);
+      await execFileAsync("open", ["-a", input.appPath, input.filePath], {
+        env: openedAppEnv(),
+      });
     } catch (error) {
       throw errors.ERROR_OPENING_FILE({
         message: error instanceof Error ? error.message : undefined,

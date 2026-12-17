@@ -8,7 +8,7 @@ import { cn } from "@/client/lib/utils";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { type ReactNode } from "react";
+import { createContext, type ReactNode, use, useState } from "react";
 
 /**
  * The one thing an app's page asks for before it is connected: what it is,
@@ -53,6 +53,12 @@ export function AccountsCard({ children }: { children: ReactNode }) {
   );
 }
 
+/** The open state of the menu at an account row's end, which a right-click anywhere on the row opens too. */
+const RowMenuOpen = createContext<{
+  open: boolean;
+  setOpen: (open: boolean) => void;
+} | null>(null);
+
 export function AccountRow({
   end,
   isWarning = false,
@@ -68,12 +74,19 @@ export function AccountRow({
   line?: ReactNode;
   title: string;
 }) {
+  const [isMenuOpen, setMenuOpen] = useState(false);
   return (
     <div
       className={cn(
         "flex items-center gap-3 px-5",
         line === undefined ? "pt-3 pb-1" : "min-h-16 py-2.5",
       )}
+      onContextMenu={(event) => {
+        if (event.currentTarget.querySelector("[data-row-menu]")) {
+          event.preventDefault();
+          setMenuOpen(true);
+        }
+      }}
     >
       {lead}
       <div className="min-w-0 flex-1">
@@ -92,7 +105,11 @@ export function AccountRow({
         )}
       </div>
       {end ? (
-        <div className="flex shrink-0 items-center gap-1.5">{end}</div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <RowMenuOpen value={{ open: isMenuOpen, setOpen: setMenuOpen }}>
+            {end}
+          </RowMenuOpen>
+        </div>
       ) : null}
     </div>
   );
@@ -118,7 +135,7 @@ export function AddAccountRow({
   );
 }
 
-/** The dots at the end of an account's row. */
+/** The dots at the end of an account's row, whose menu a right-click on the row opens too. */
 export function RowMenu({
   children,
   label,
@@ -126,10 +143,11 @@ export function RowMenu({
   children: ReactNode;
   label: string;
 }) {
+  const row = use(RowMenuOpen);
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={row?.setOpen} open={row?.open}>
       <DropdownMenuTrigger asChild>
-        <Button aria-label={label} size="icon-sm" variant="ghost">
+        <Button aria-label={label} data-row-menu size="icon-sm" variant="ghost">
           <DotsThreeIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>

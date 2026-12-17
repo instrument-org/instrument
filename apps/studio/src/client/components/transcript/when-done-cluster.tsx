@@ -179,6 +179,20 @@ function WhenDoneBubble({
           "max-w-[80%] rounded-2xl rounded-br-md border-[1.5px] border-dashed bg-background px-3.5 py-2 text-sm break-words whitespace-pre-wrap text-foreground/75",
           OUTLINE,
         )}
+        // The bubble's own menu, as its ⋯ opens it, unless words in it are
+        // selected, which keep the menu that copies them.
+        onContextMenu={(event) => {
+          const selection = window.getSelection();
+          if (
+            selection &&
+            !selection.isCollapsed &&
+            event.currentTarget.contains(selection.anchorNode)
+          ) {
+            return;
+          }
+          event.preventDefault();
+          setMenuOpen(true);
+        }}
       >
         {message.prompt}
       </div>

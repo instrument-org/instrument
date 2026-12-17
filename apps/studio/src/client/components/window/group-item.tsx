@@ -81,6 +81,7 @@ import { SidePanelHere } from "./side-panel";
 import { surfaceLocation, useTabSurfaceOf } from "./tab-surface";
 import { useTaskTitles } from "./task-titles";
 import { chatOfTab } from "./tab-model";
+import { useShowsNoBookmarksPanel } from "./no-bookmarks-panel";
 import { useTabSteps } from "./use-tab-steps";
 import { matchScreen, type Screen } from "./window-href";
 import { useShell } from "./shell-context";
@@ -177,6 +178,7 @@ export function GroupItem({
   const isNewChat = screenKind === "inbox";
   // The web's start, which the bookmarks bar always stands over.
   const isWebStart = screenKind === "browser";
+  const showsNoBookmarksPanel = useShowsNoBookmarksPanel();
   // Files has the row every tab shares, its view, sort and search at the
   // row's end.
   const isFiles = screenKind === "computer";
@@ -630,6 +632,8 @@ export function GroupItem({
                   <BookmarksBar
                     bleeds
                     files
+                    // The start page's own panel says how to keep one.
+                    hasHint={!showsNoBookmarksPanel}
                     isAlwaysShown
                     onOpen={openHere}
                     onVisit={takeOver}

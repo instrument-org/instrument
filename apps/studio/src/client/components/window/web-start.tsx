@@ -14,6 +14,10 @@ import { type ReactNode } from "react";
 import { AppIcon } from "./app-icon";
 import { hostOf } from "./bookmark-edits";
 import { hideFrequentSite } from "./frequent-sites";
+import {
+  NoBookmarksPanel,
+  useShowsNoBookmarksPanel,
+} from "./no-bookmarks-panel";
 import { bookmarkClicks, type OpenAddress } from "./bookmark-menu";
 import { useWindow } from "./context";
 import { contentOfAddress, useContentDrag } from "./drag/content-drag";
@@ -29,7 +33,8 @@ import { VisitedPageRows } from "./visited-page-rows";
  * The web's starting view, laid out as a browser's new tab under the
  * bookmarks bar, which stands over it whether or not the bar is shown
  * elsewhere: the person's own apps on a line, A to Z as the side panel lists
- * them, then the sites visited most as cards, then the pages lately seen as
+ * them, then, while there are no bookmarks, a panel saying how to keep one
+ * (`NoBookmarksPanel`), then the sites visited most as cards, then the pages lately seen as
  * a list, both from the history History's Websites read. A bookmarked site
  * is on the bar and an app's site is on the line, so both are left out of
  * the cards. The tab's own address
@@ -53,6 +58,7 @@ export function WebStart({
     apps.flatMap((app) => app.opensAt ?? []),
   );
   const clicksFor = usePageClicks();
+  const showsNoBookmarks = useShowsNoBookmarksPanel();
   // A shortcut is an address the person chose, so opening one counts the
   // way typing it would.
   const openShortcut = (url: string) => {
@@ -67,7 +73,8 @@ export function WebStart({
         {apps.length > 0 && (
           <AppsLine apps={apps} onOpenPage={onOpenPage} onVisit={onVisit} />
         )}
-        {frequent.length === 0 && recent.length === 0 && (
+        {showsNoBookmarks && <NoBookmarksPanel />}
+        {!showsNoBookmarks && frequent.length === 0 && recent.length === 0 && (
           <div className="flex flex-col items-center gap-1 pt-10 text-center">
             <p className="text-sm font-medium">No websites yet</p>
             <p className="text-[13px] text-muted-foreground">

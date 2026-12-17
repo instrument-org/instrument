@@ -275,17 +275,38 @@ case "reminders":
   let lists = calendarNamed(given["list"], account: given["account"], for: .reminder).map {
     [$0]
   }
+  let after = given["due-after"].map { parseDate($0) }
+  let before = given["due-before"].map { parseDate($0, endOfDay: true) }
+  let all = given["all"] != nil
   let predicate =
-    given["all"] != nil
+    all
     ? store.predicateForReminders(in: lists)
     : store.predicateForIncompleteReminders(
-      withDueDateStarting: given["due-after"].map { parseDate($0) },
-      ending: given["due-before"].map { parseDate($0, endOfDay: true) },
-      calendars: lists)
-  let found = await fetchReminders(predicate).filter {
-    $0.calendar != nil && matches(given["search"], [$0.title, $0.notes])
+      withDueDateStarting: after, ending: before, calendars: lists)
+  func due(_ reminder: EKReminder) -> Date? {
+    reminder.dueDateComponents.flatMap { gregorian.date(from: $0) }
   }
-  emit(limited(found).map(reminderAnswer))
+  // The predicate for every reminder takes no due range, so the range is
+  // applied here as the other one applies it: a bound leaves out undated ones.
+  let found = await fetchReminders(predicate).filter { reminder in
+    guard reminder.calendar != nil, matches(given["search"], [reminder.title, reminder.notes])
+    else { return false }
+    guard all, after != nil || before != nil else { return true }
+    guard let at = due(reminder) else { return false }
+    return (after.map { at >= $0 } ?? true) && (before.map { at < $0 } ?? true)
+  }
+  // EventKit fetches in no order; soonest due first, undated last, so a
+  // limit keeps the soonest.
+  let sorted = found.sorted { one, other in
+    switch (due(one), due(other)) {
+    case let (a?, b?) where a != b: return a < b
+    case (_?, nil): return true
+    case (nil, _?): return false
+    default:
+      return (one.title ?? "").localizedStandardCompare(other.title ?? "") == .orderedAscending
+    }
+  }
+  emit(limited(sorted).map(reminderAnswer))
 
 case "add-event":
   await requireAccess(to: .event)

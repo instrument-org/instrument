@@ -1723,7 +1723,7 @@ The first time a chat uses Photos, macOS may ask the person. Exit code 2 means m
 \`instrument app call apple-reminders <tool> '<json>'\` runs a tool, and \`instrument app tool apple-reminders <tool>\` shows the JSON it takes.
 
 - list_lists(): Every reminder list, with its account, whether it takes new reminders, and its id, which any list input takes in place of the name to tell apart two with one name.
-- list_reminders(account?, all?, due_after?, due_before?, limit?, list?, search?): Reminders not yet done, or every one with all. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- list_reminders(account?, all?, due_after?, due_before?, limit?, list?, search?): Reminders not yet done, or every one with all, soonest due first and undated last. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
 - add_reminder(account?, due?, list?, notes?, title): Add a reminder, to the default list unless list names another. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
 - complete_reminder(id, undo?): Mark a reminder done, or not done again with undo.
 - update_reminder(account?, due?, id, list?, notes?, priority?, title?): Change a reminder: each field given is set, and the rest stay as they are. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).

@@ -329,7 +329,7 @@ export const REMINDERS_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Reminders not yet done, or every one with all. A date is ${DATE_WORDS}.`,
+      description: `Reminders not yet done, or every one with all, soonest due first and undated last. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         all: z

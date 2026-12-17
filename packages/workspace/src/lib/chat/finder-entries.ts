@@ -1,8 +1,10 @@
+import { type Stats } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
 import { getWorkspaceConfig } from "../workspace-config";
+import { keptByNameOnly } from "../workspace-files";
 
 /**
  * What the Finder knows about one entry of a folder beyond what `stat` says.
@@ -47,10 +49,18 @@ const ALIAS_MAGIC = "book";
 /** An alias is a bookmark of a kilobyte or so; nothing larger is read to check. */
 const ALIAS_MAX_BYTES = 64 * 1024;
 
-/** Whether a file of this size could be an alias, by its first bytes. */
-async function mayBeAlias(hostPath: string, size: number): Promise<boolean> {
-  if (size > ALIAS_MAX_BYTES || size < ALIAS_MAGIC.length) {
+/**
+ * Whether a file could be an alias, by its size and its first bytes. A file
+ * whose contents are only in the cloud is left to `resolve`, which asks the
+ * system's alias flag without reading the file: reading its first bytes
+ * would download it.
+ */
+async function mayBeAlias(hostPath: string, stats: Stats): Promise<boolean> {
+  if (stats.size > ALIAS_MAX_BYTES || stats.size < ALIAS_MAGIC.length) {
     return false;
+  }
+  if (keptByNameOnly(stats)) {
+    return true;
   }
   const file = await fs.open(hostPath, "r").catch(() => null);
   if (!file) {
@@ -71,10 +81,10 @@ type ResolveAlias = (hostPath: string) => Promise<string | undefined>;
 /** Where an alias at this path leads, or nothing for one that is not an alias. */
 async function aliasTarget(
   hostPath: string,
-  size: number,
+  stats: Stats,
   resolve: ResolveAlias,
 ): Promise<string | undefined> {
-  if (!(await mayBeAlias(hostPath, size))) {
+  if (!(await mayBeAlias(hostPath, stats))) {
     return undefined;
   }
   return resolve(hostPath).catch(() => undefined);
@@ -100,7 +110,7 @@ export async function resolveThroughAliases(
     return hostPath;
   }
   if (stats?.isFile()) {
-    return (await aliasTarget(hostPath, stats.size, resolve)) ?? hostPath;
+    return (await aliasTarget(hostPath, stats, resolve)) ?? hostPath;
   }
   // Nothing at the path as written, which is what one through an alias to a
   // folder looks like: walk it from the top, following each alias met.
@@ -112,8 +122,7 @@ export async function resolveThroughAliases(
     if (!at) {
       return hostPath;
     }
-    walked =
-      (at.isFile() && (await aliasTarget(next, at.size, resolve))) || next;
+    walked = (at.isFile() && (await aliasTarget(next, at, resolve))) || next;
   }
   return walked;
 }

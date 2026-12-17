@@ -453,7 +453,7 @@
   {
     "id": 30,
     "question": "If I switch the model in this chat, do my other chats change too?",
-    "answer": "No; a model is the chat's own. Picking one in a new chat becomes the default for new chats; existing chats keep theirs. Picked at the bottom right of the reply box. One exception: picking another model from a chat's stop note after an Instrument trial ended or access was revoked also makes it the default for new chats, when that default is an Instrument model.",
+    "answer": "No; a model is the chat's own. Picking one in a new chat becomes the default for new chats; existing chats keep theirs. Picked at the bottom right of the reply box. One exception: picking another model from a chat's stop note after an Instrument trial ended or access was revoked also makes it the default for new chats, when that default is an Instrument model; after an ended trial, new chats go back to the Instrument model once a plan starts.",
     "readOff": [
       {
         "file": "apps/studio/src/client/hooks/use-default-model-uri.ts",
@@ -465,7 +465,7 @@
       },
       {
         "file": "apps/studio/src/client/components/billing/chat-note.tsx",
-        "text": "saveDefaultModel({ modelURI: picked });"
+        "text": "standsInFor: defaultModelURI,"
       }
     ]
   },

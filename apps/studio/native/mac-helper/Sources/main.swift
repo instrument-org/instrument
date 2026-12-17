@@ -32,7 +32,7 @@ import Foundation
 //   instrument-mac import --files <path, one per line> [--album <id or name>]
 //   instrument-mac set-favorite --ids <id,id> [--favorite true|false]
 //   instrument-mac playlists
-//   instrument-mac songs [--search <words>] [--artist <a>] [--album <a>] [--genre <g>] [--kind <k>] [--playlist <name>] [--sort added|played|plays] [--limit <n>]
+//   instrument-mac songs [--search <words>] [--artist <a>] [--album <a>] [--genre <g>] [--kind <k>] [--playlist <id or name>] [--sort added|played|plays] [--limit <n>]
 //   instrument-mac icloud-folders
 //   instrument-mac finder-favorites
 //   instrument-mac pick-photos --to <folder> [--title <t>]

@@ -1677,11 +1677,11 @@ The first time a chat uses Messages, macOS may ask the person. Exit code 2 means
 - list_playlists(): Every playlist, with how many songs it has: the person's own and the smart ones Music keeps.
 - find_songs(album?, artist?, genre?, kind?, limit?, playlist?, search?, sort?): Songs and other items in the library, newest added first (a playlist in its own order), each with its id, artist, album, genre, year, length in seconds, plays, the person's rating in stars, and when it was added and last played. search matches every word against title, artist, album, genre and composer; the rest narrow it.
 - now_playing(): What Music is playing, whether it is playing or paused, and how far into the track it is, in seconds.
-- play(playlist?, song?): Play a song by the id find_songs printed, or a playlist by its name; with neither, carry on with what was playing.
+- play(playlist?, song?): Play a song by the id find_songs printed, or a playlist by its id or name; with neither, carry on with what was playing.
 - pause(): Pause Music.
 - next_track(): Skip to the next track.
 - previous_track(): Go back to the previous track.
-- add_to_playlist(playlist, songs): Add songs, by the ids find_songs printed, to the end of one of the person's own playlists, by its name.
+- add_to_playlist(playlist, songs): Add songs, by the ids find_songs printed, to the end of one of the person's own playlists, by its id or name.
 
 An item's \`link\`, when it has one, opens it in Music; when the person would want to open the item, put the link in a Markdown link in your reply.
 

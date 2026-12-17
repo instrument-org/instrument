@@ -620,6 +620,26 @@ describe("Music", () => {
     });
   });
 
+  it("names the ids of playlists that share a name", async () => {
+    const { backend } = recording({
+      exitCode: 1,
+      stderr:
+        "execution error: Music got an error: 1A2B3C4D5E6F7081, 00000000000000FF (9034)",
+      stdout: "",
+    });
+    const client = await connect("apple-music", backend);
+    const result = await client.callTool({
+      arguments: { playlist: "Running", songs: ["1A2B3C4D5E6F7081"] },
+      name: "add_to_playlist",
+    });
+    expect(result.content).toEqual([
+      {
+        text: "More than one playlist is named Running; name one by its id: 1A2B3C4D5E6F7081, 00000000000000FF.",
+        type: "text",
+      },
+    ]);
+  });
+
   it("refuses a song and a playlist together, before anything runs", async () => {
     const { backend, scripts } = recording(ok(""));
     const client = await connect("apple-music", backend);

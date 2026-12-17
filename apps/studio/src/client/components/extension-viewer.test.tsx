@@ -26,21 +26,16 @@ const save = vi.hoisted(() => vi.fn());
 vi.mock("@/client/components/theme-provider", () => ({
   useTheme: () => ({ resolvedTheme: "light" }),
 }));
-vi.mock("@/client/rpc/client", () => ({
-  rpcClient: {
-    viewers: {
-      choose: { call: () => new Promise(() => {}) },
-      save: { call: save },
-      list: {
-        key: () => ["viewers"],
-        queryKey: () => ["viewers"],
-        queryOptions: () => ({
-          queryFn: () => ({ choices: {}, viewers: [PIXQUARE] }),
-          queryKey: ["viewers"],
-        }),
-      },
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    { viewers: { save: { call: save } } },
+    {
+      query: (route) =>
+        route === "viewers.list"
+          ? { choices: {}, viewers: [PIXQUARE] }
+          : undefined,
     },
-  },
+  ),
 }));
 
 function Shown({ filename }: { filename: string }) {

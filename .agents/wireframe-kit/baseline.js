@@ -279,13 +279,13 @@ const pageStates = [
   },
   {
     title: "Files in a tab",
-    note: "Files alone in its group, in Columns: its path in words on the tab's row, then view, sort, the search field and Chat at the row's end, the places, and the count with the disk's free space at the foot.",
+    note: "Files alone in its group: its path in words on the tab's row, then view, sort, the search field and Chat at the row's end, the places on their darker shade, and the count with the disk's free space at the foot.",
     measure: "tg-files-in-place",
-    body: appWindow({ body: filesSide({ toggle: true, end: "none", view: "columns" }), panel: sidePanel() }),
+    body: appWindow({ body: filesSide({ toggle: true, end: "none" }), panel: sidePanel() }),
   },
   {
     title: "Files in Table",
-    note: "Table drops the columns the folder is too narrow for, here Kind. The picked row is the brand's green.",
+    note: "Table drops the columns the folder is too narrow for, here Size and Kind. The picked row is the brand's green.",
     measure: "files-table",
     body: appWindow({ body: filesSide({ toggle: true, end: "none", pick: 6 }), panel: sidePanel() }),
   },
@@ -310,7 +310,7 @@ const pageStates = [
     title: "Files search",
     note: "The search field with the caret and nothing typed lists Show only, the kinds to narrow to.",
     measure: "tg-files-wide-search-open",
-    body: appWindow({ body: filesSide({ toggle: true, end: "none", search: true }), panel: sidePanel(), over: kindMenu({ left: 763, top: 84 }) }),
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", search: true }), panel: sidePanel(), over: kindMenu({ left: 734, top: 47 }) }),
   },
   {
     title: "Files search results",
@@ -322,7 +322,7 @@ const pageStates = [
     title: "Files ⋯ menu",
     note: "Files' ⋯ with nothing picked: New Folder, Open in Finder and Open With, then Hide Sidebar.",
     measure: "tg-files-more-menu",
-    body: appWindow({ body: filesSide({ toggle: true, end: "none" }), panel: sidePanel(), over: folderMenu({ left: 553, top: 86 }) }),
+    body: appWindow({ body: filesSide({ toggle: true, end: "none" }), panel: sidePanel(), over: folderMenu({ left: 424, top: 46 }) }),
   },
   {
     title: "Files context menu",
@@ -334,13 +334,13 @@ const pageStates = [
     title: "Files Info",
     note: "Info (⌘I) opens a card over the folder: the file's title, size, where it is, its dates and the app it opens with.",
     measure: "files-info",
-    body: appWindow({ body: filesSide({ toggle: true, end: "none", pick: 6 }), panel: sidePanel(), over: fileInfoCard({ left: 700, top: 136 }) }),
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", pick: 6 }), panel: sidePanel(), over: fileInfoCard({ left: 700, top: 96 }) }),
   },
   {
     title: "Files beside the chat",
     note: "Beside a chat, Files has no Chat, and its row folds the search to its icon.",
     measure: "tg-files-beside-chat",
-    body: appWindow({ sides: [[chatSide(), { w: 362 }], [filesSide({ view: "columns", end: "close", chat: false, w: 578 }), { w: 578 }]] }),
+    body: appWindow({ sides: [[chatSide(), { w: 362 }], [filesSide({ end: "close", chat: false, w: 578 }), { w: 578 }]] }),
   },
   {
     title: "Files narrow, searched",
@@ -354,7 +354,7 @@ const pageStates = [
     measure: "tg-files-opened",
     body: appWindow({
       sides: [
-        [filesSide({ toggle: true, pick: 6, end: "close", chat: false, w: 470 }), { w: 470 }],
+        [filesSide({ toggle: true, pick: 6, end: "close", chat: false, w: 470, row: { forward: false } }), { w: 470 }],
         [fileSide({ file: "comparison", crumbs: ["Instrument", "pricing-comparison.html"], end: "close", chat: false, field: { fold: 2 }, row: { forward: false, reload: true } }), { w: 470 }],
       ],
     }),
@@ -363,7 +363,7 @@ const pageStates = [
     title: "This Mac",
     note: "This Mac, where Browse files lands: Folders, Drives with the space each has free, and Cloud storage.",
     measure: "tg-files-this-mac",
-    body: appWindow({ body: filesSide({ toggle: true, end: "none", crumbs: ["This Mac"], controls: false, body: thisMacView(), foot: "" }), panel: sidePanel() }),
+    body: appWindow({ body: filesSide({ toggle: true, end: "none", crumbs: ["This Mac"], controls: false, field: { menu: null }, body: thisMacView(), foot: "" }), panel: sidePanel() }),
   },
   {
     title: "File in a tab",
@@ -375,7 +375,7 @@ const pageStates = [
     title: "Picture in a tab",
     note: "A picture fits its side on a faint ground, over a foot with its size and zoom.",
     measure: "image-fit",
-    body: appWindow({ body: fileSide({ file: "screenshot", tabs: [{ newtab: true, title: "New Tab" }, { file: "screenshot", title: "harbor-desk-pricing.png" }], active: 1, toggle: true, end: "none", crumbs: ["mac-user", "Screenshots", "harbor-desk-pricing.png"], field: { fold: 1 }, body: imageView() }), panel: sidePanel() }),
+    body: appWindow({ body: fileSide({ file: "screenshot", toggle: true, end: "none", crumbs: ["mac-user", "Screenshots", "harbor-desk-pricing.png"], field: { fold: 1 }, body: imageView() }), panel: sidePanel() }),
   },
   {
     title: "Apps",

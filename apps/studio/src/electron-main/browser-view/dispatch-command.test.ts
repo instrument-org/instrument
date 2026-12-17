@@ -13,7 +13,12 @@ import {
 import { noop } from "radashi";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
-import { MAIN_OVERRIDES, MAIN_REFUSALS, sendCommand } from "./dispatch-command";
+import {
+  KEYBOARD_PROBE,
+  MAIN_OVERRIDES,
+  MAIN_REFUSALS,
+  sendCommand,
+} from "./dispatch-command";
 import { type BrowserEntry, createEntry } from "./entry";
 import { noteFrameSession } from "./keyboard-without-focus";
 import {
@@ -39,6 +44,8 @@ const TARGET_ID = browserTargetOf(StoreId.newTabId());
 const OTHER_TARGET_ID = browserTargetOf(StoreId.newTabId());
 const HOST_ID = 7;
 
+type InputListener = (event: unknown, input: object) => void;
+
 interface FakeDebugger {
   isAttached: () => boolean;
   sendCommand: ReturnType<typeof vi.fn>;
@@ -57,6 +64,8 @@ interface FakeWebContents {
   };
   isDestroyed: () => boolean;
   isOffscreen: () => boolean;
+  off: (event: string, listener: InputListener) => void;
+  on: (event: string, listener: InputListener) => void;
   printToPDF?: ReturnType<typeof vi.fn>;
 }
 
@@ -73,6 +82,7 @@ function makeEntry({
   // own cases below.
   hasFocus = true,
   hostCapturePage,
+  keysLandHere = true,
   pageZoom = 1,
   printToPDF,
   rendering = true,
@@ -85,6 +95,8 @@ function makeEntry({
   destroyed?: boolean;
   hasFocus?: boolean | Promise<unknown>;
   hostCapturePage?: ReturnType<typeof vi.fn>;
+  /** Whether a key sent on the guest's debugger lands in the guest. */
+  keysLandHere?: boolean;
   pageZoom?: number;
   printToPDF?: ReturnType<typeof vi.fn>;
   rendering?: boolean | Promise<unknown>;
@@ -92,12 +104,24 @@ function makeEntry({
   targetId?: BrowserTargetId;
   webContents?: boolean;
 } = {}): BrowserEntry {
+  const inputListeners = new Set<InputListener>();
   const wc: FakeWebContents | null = webContents
     ? {
         capturePage,
         debugger: {
           isAttached: () => attached,
-          sendCommand: wcSendCommand,
+          // The probe is answered here, so a test sees only the commands.
+          sendCommand: vi.fn((...args: unknown[]): unknown => {
+            if (args[1] !== KEYBOARD_PROBE) {
+              return Reflect.apply(wcSendCommand, undefined, args);
+            }
+            if (keysLandHere) {
+              for (const listener of inputListeners) {
+                listener({}, KEYBOARD_PROBE);
+              }
+            }
+            return Promise.resolve({});
+          }),
         },
         executeJavaScript: vi.fn((code: string) => {
           const answer = isRenderingProbe(code) ? rendering : hasFocus;
@@ -121,6 +145,16 @@ function makeEntry({
         },
         isDestroyed: () => destroyed,
         isOffscreen: () => false,
+        off: (event, listener) => {
+          if (event === "input-event") {
+            inputListeners.delete(listener);
+          }
+        },
+        on: (event, listener) => {
+          if (event === "input-event") {
+            inputListeners.add(listener);
+          }
+        },
         printToPDF,
       }
     : null;
@@ -1777,6 +1811,38 @@ describe("sendCommand", () => {
       expect(wcSendCommand).toHaveBeenCalled();
     });
 
+    // The window can name this page as focused while the person's page still
+    // has the keyboard: a key sent then is typed, and an Enter sent, there.
+    it("refuses a key that would land in another page, whatever the window says", async () => {
+      const wcSendCommand = vi.fn().mockResolvedValue({});
+      const entry = makeEntry({
+        hasFocus: true,
+        keysLandHere: false,
+        sendCommand: wcSendCommand,
+      });
+      const entries = new Map([[TARGET_ID, entry]]);
+
+      vi.useFakeTimers();
+      try {
+        const sent = dispatch({
+          entries,
+          method: "Input.dispatchKeyEvent",
+          params: { code: "KeyE", key: "é", text: "é", type: "keyDown" },
+          requestGuestFocus: vi.fn(),
+        });
+        void sent.catch(noop);
+        await vi.advanceTimersByTimeAsync(5000);
+        await expect(sent).rejects.toThrow(/does not hold keyboard focus/);
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(wcSendCommand).not.toHaveBeenCalledWith(
+        "Input.dispatchKeyEvent",
+        expect.anything(),
+      );
+    });
+
     it("fails closed when the focus probe rejects", async () => {
       const wcSendCommand = vi.fn();
       const entry = makeEntry({
@@ -1892,35 +1958,47 @@ describe("typing without focus", () => {
     expect(wcSendCommand).not.toHaveBeenCalled();
   });
 
-  it("selects all on macOS without asking for focus, in the page", async () => {
-    const originalPlatform = process.platform;
-    Object.defineProperty(process, "platform", { value: "darwin" });
-    try {
-      const { entries, requestGuestFocus, sendInputEvent, wcSendCommand } =
-        makeUnfocusedEntry();
+  it.each([
+    ["a bare chord", {}],
+    ["a chord naming its command", { commands: ["selectAll"] }],
+  ])(
+    "selects all on macOS without asking for focus, in the page, for %s",
+    async (_, named) => {
+      const originalPlatform = process.platform;
+      Object.defineProperty(process, "platform", { value: "darwin" });
+      try {
+        const { entries, requestGuestFocus, sendInputEvent, wcSendCommand } =
+          makeUnfocusedEntry();
 
-      await dispatch({
-        entries,
-        method: "Input.dispatchKeyEvent",
-        params: { code: "KeyA", key: "a", modifiers: 4, type: "keyDown" },
-        requestGuestFocus,
-      });
+        await dispatch({
+          entries,
+          method: "Input.dispatchKeyEvent",
+          params: {
+            code: "KeyA",
+            key: "a",
+            modifiers: 4,
+            type: "keyDown",
+            ...named,
+          },
+          requestGuestFocus,
+        });
 
-      expect(sendInputEvent.mock.calls).toEqual([
-        [{ keyCode: "a", modifiers: ["meta"], type: "keyDown" }],
-      ]);
-      const wc = entries.get(TARGET_ID)!
-        .webContents as unknown as FakeWebContents;
-      expect(wc.executeJavaScriptInIsolatedWorld).toHaveBeenCalledWith(
-        expect.any(Number),
-        [{ code: expect.stringMatching(/, "selectAll"\)$/u) }],
-      );
-      expect(requestGuestFocus).not.toHaveBeenCalled();
-      expect(wcSendCommand).not.toHaveBeenCalled();
-    } finally {
-      Object.defineProperty(process, "platform", { value: originalPlatform });
-    }
-  });
+        expect(sendInputEvent.mock.calls).toEqual([
+          [{ keyCode: "a", modifiers: ["meta"], type: "keyDown" }],
+        ]);
+        const wc = entries.get(TARGET_ID)!
+          .webContents as unknown as FakeWebContents;
+        expect(wc.executeJavaScriptInIsolatedWorld).toHaveBeenCalledWith(
+          expect.any(Number),
+          [{ code: expect.stringMatching(/, "selectAll"\)$/u) }],
+        );
+        expect(requestGuestFocus).not.toHaveBeenCalled();
+        expect(wcSendCommand).not.toHaveBeenCalled();
+      } finally {
+        Object.defineProperty(process, "platform", { value: originalPlatform });
+      }
+    },
+  );
 
   it("sends any other chord to the page without asking for focus", async () => {
     const { entries, requestGuestFocus, sendInputEvent, wcSendCommand } =

@@ -1,6 +1,6 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { keepListening } from "@/client/lib/keep-listening";
-import { returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
+import { focusPage, returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
 import {
   isPageOnSideWithoutKeyboard,
@@ -1723,7 +1723,7 @@ function onFullScreenChange() {
       paintOwners.has(pooled.targetId) &&
       !isPageOnSideWithoutKeyboard(pooled.targetId)
     ) {
-      pooled.webview.focus({ preventScroll: true });
+      focusPage(pooled.webview);
     }
   }
 }

@@ -1,5 +1,6 @@
 import {
   focusHomeIn,
+  focusPage,
   isKeyboardNowhere,
   notePersonInPage,
   returnKeyboardToWindow,
@@ -77,7 +78,16 @@ export function focusGuest(targetId: BrowserTargetId) {
   if (isPageOnSideWithoutKeyboard(targetId)) {
     return;
   }
-  pool.guestOf(targetId)?.focus({ preventScroll: true });
+  const guest = pool.guestOf(targetId);
+  if (!guest) {
+    return;
+  }
+  // Main asks only once the page is found without the keyboard, which the
+  // window may name it as having all the same.
+  if (document.activeElement === guest) {
+    guest.blur();
+  }
+  focusPage(guest);
 }
 
 /** How long a page opened in place of what the person was in waits to come on screen and take the keyboard. */
@@ -186,7 +196,7 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
   }
   if (sent !== undefined && Date.now() <= sent) {
     notePersonInPage(guest);
-    guest.focus({ preventScroll: true });
+    focusPage(guest);
     return;
   }
   if (lapses === undefined || Date.now() > lapses || !isKeyboardNowhere()) {
@@ -202,7 +212,7 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
     isFocusHeard = true;
   };
   guest.addEventListener("focus", hear, { once: true });
-  guest.focus({ preventScroll: true });
+  focusPage(guest);
   guest.removeEventListener("focus", hear);
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the focus listener while focus() runs
   if (!isFocusHeard && document.activeElement === guest) {

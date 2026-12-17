@@ -1,6 +1,11 @@
 import type { Protocol } from "devtools-protocol";
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
-import { type NativeImage, nativeImage, type WebContents } from "electron";
+import {
+  type InputEvent,
+  type NativeImage,
+  nativeImage,
+  type WebContents,
+} from "electron";
 
 import {
   type BrowserTargetId,
@@ -1205,15 +1210,19 @@ const RENDERING_REUSE_MS = 1000;
 const renderingSeenAt = new WeakMap<BrowserEntry, number>();
 
 // Whether the guest currently holds Chromium's keyboard focus, which is the
-// precondition for CDP keyboard input reaching it at all. Asked of the
-// window's own renderer: keyboard input follows the window's focus tree to the
-// guest exactly when the window's focused element is this guest's `<webview>`,
-// whether or not the window itself is in front. The guest
-// cannot answer this itself, since an agent-driven guest runs under focus
-// emulation (`document.hasFocus()` is always true there) and a page can
-// redefine `document.hasFocus`; a wrong yes sends the agent's keys to
-// whatever holds the window's focus. `webContents` focus state is unreliable
-// for `<webview>` guests. Fails closed on every error path.
+// precondition for CDP keyboard input reaching it at all. A wrong yes sends
+// the agent's keys to whatever holds the window's focus, the person's message
+// box in another page included, so it takes two answers. The window's own
+// renderer says whether its focused element is this guest's `<webview>`,
+// which is needed and not enough: that element can be named while another
+// page still has the keyboard
+// (docs/findings/focusing-a-page-while-another-has-the-keyboard.md). Then a
+// key sent the way the command would go says where it lands
+// (`keysReachGuest`). The guest cannot answer for itself, since an
+// agent-driven guest runs under focus emulation (`document.hasFocus()` is
+// always true there) and a page can redefine `document.hasFocus`, and
+// `webContents` focus state is unreliable for `<webview>` guests. Fails closed
+// on every error path.
 async function guestHoldsKeyboardFocus(entry: BrowserEntry): Promise<boolean> {
   const wc = entry.webContents;
   const host = wc?.hostWebContents;
@@ -1230,13 +1239,55 @@ async function guestHoldsKeyboardFocus(entry: BrowserEntry): Promise<boolean> {
         }, FOCUS_PROBE_TIMEOUT_MS);
       }),
     ]);
-    return hasFocus === true;
+    return hasFocus === true && (await keysReachGuest(wc));
   } catch {
     return false;
   } finally {
     if (timeout) {
       clearTimeout(timeout);
     }
+  }
+}
+
+/**
+ * The key let go of to see where keys land: one no keyboard has, and only its
+ * release, so whatever page or field hears it does nothing with it.
+ */
+export const KEYBOARD_PROBE = {
+  code: "F24",
+  key: "F24",
+  type: "keyUp",
+  windowsVirtualKeyCode: 135,
+} satisfies Protocol.Input.DispatchKeyEventRequest;
+
+/**
+ * Whether a key sent on the guest's debugger lands in the guest, found by
+ * sending one: main hears `input-event` on the web contents the key went to.
+ * A frame in a process of its own raises none, so a guest whose focus is in
+ * one answers no, and its keys go out on the frame's own session
+ * (`typeWithoutFocus`).
+ */
+async function keysReachGuest(wc: WebContents): Promise<boolean> {
+  let reached = false;
+  const hear = (_event: unknown, input: InputEvent) => {
+    reached ||=
+      input.type === KEYBOARD_PROBE.type &&
+      "key" in input &&
+      input.key === KEYBOARD_PROBE.key;
+  };
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  wc.on("input-event", hear);
+  try {
+    await Promise.race([
+      wc.debugger.sendCommand("Input.dispatchKeyEvent", KEYBOARD_PROBE),
+      new Promise<void>((resolve) => {
+        timeout = setTimeout(resolve, FOCUS_PROBE_TIMEOUT_MS);
+      }),
+    ]);
+    return reached;
+  } finally {
+    clearTimeout(timeout);
+    wc.off("input-event", hear);
   }
 }
 

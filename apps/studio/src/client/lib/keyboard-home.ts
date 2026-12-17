@@ -28,6 +28,7 @@
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import {
   installKeyboardLoan,
+  isKeyboardLentFromField,
   returnLentKeyboard,
   tellWindowKeyboardLeft,
 } from "@/client/lib/keyboard-loan";
@@ -207,6 +208,24 @@ export function notePersonInPage(guest: HTMLElement) {
 }
 
 /**
+ * Puts the keyboard in a page. While another page has it, `focus()` alone
+ * makes this one the window's focused element and leaves the keyboard where it
+ * was, so keys would go on landing in the other page: that one lets go first
+ * (docs/findings/focusing-a-page-while-another-has-the-keyboard.md).
+ */
+export function focusPage(guest: HTMLElement) {
+  const held = document.activeElement;
+  if (
+    held instanceof HTMLElement &&
+    held.tagName === "WEBVIEW" &&
+    held !== guest
+  ) {
+    held.blur();
+  }
+  guest.focus({ preventScroll: true });
+}
+
+/**
  * Whether the page a person was in has blurred since it last took the
  * keyboard. An agent's press in another page takes the keyboard from it
  * without that page ever being focused here, so the person's page blurs
@@ -232,7 +251,13 @@ export function returnKeyboardFromAgent({
 }: { taken?: boolean } = {}) {
   const held = document.activeElement;
   if (held?.tagName === "WEBVIEW" && held !== lastPlace) {
-    if (!returnLentKeyboard()) {
+    // Between the person's page and the agent's the keyboard is on nothing for
+    // a moment (`focusPage`), which is no place they left it.
+    const isFromPersonsPage =
+      lastPlace?.tagName === "WEBVIEW" &&
+      isShown(lastPlace) &&
+      !isKeyboardLentFromField();
+    if (isFromPersonsPage || !returnLentKeyboard()) {
       returnKeyboardToWindow();
     }
     return;
@@ -269,7 +294,11 @@ export function returnKeyboardToWindow() {
     return;
   }
   if (was?.isConnected && isShown(was)) {
-    was.focus({ preventScroll: true });
+    if (was.tagName === "WEBVIEW") {
+      focusPage(was);
+    } else {
+      was.focus({ preventScroll: true });
+    }
     if (document.activeElement === was) {
       return;
     }

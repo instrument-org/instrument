@@ -122,16 +122,19 @@ const IN_PAGE_COMMANDS = new Set([
 
 /**
  * The editing command a chord runs in the page when it goes without focus, or
- * undefined for a key that is no such chord.
+ * undefined for a key that is no such chord. An event may name that command
+ * itself, as agent-browser's ⌘A does; one naming any other is no such chord.
  */
 export function inPageEditingCommand(
   params: Protocol.Input.DispatchKeyEventRequest,
 ): string | undefined {
-  if (params.commands?.length || MODIFIER_KEYS.has(params.key ?? "")) {
+  if (MODIFIER_KEYS.has(params.key ?? "")) {
     return undefined;
   }
   const command = macEditingCommand(params);
-  return command !== undefined && IN_PAGE_COMMANDS.has(command)
+  return command !== undefined &&
+    IN_PAGE_COMMANDS.has(command) &&
+    (params.commands ?? []).every((named) => named === command)
     ? command
     : undefined;
 }
@@ -139,8 +142,8 @@ export function inPageEditingCommand(
 /**
  * The Electron input events that carry one CDP key event to a guest without
  * its focus, or undefined when there is no faithful translation: an event
- * carrying its own `commands`, a key outside the table, or text the key would
- * not type. A chord with Control, Alt or Meta goes to the guest's widget as it
+ * carrying `commands` the page is not told to run (`inPageEditingCommand`), a
+ * key outside the table, or text the key would not type. A chord with Control, Alt or Meta goes to the guest's widget as it
  * would from a keyboard, where the page's own handlers and the renderer's key
  * bindings (Option word moves on macOS, Control ones elsewhere) act on it; the
  * window's menus and Studio's own shortcuts never see it.
@@ -149,7 +152,7 @@ export function electronKeyEvents(
   params: Protocol.Input.DispatchKeyEventRequest,
 ): KeyboardInputEvent[] | undefined {
   const bits = params.modifiers ?? 0;
-  if (params.commands?.length) {
+  if (params.commands?.length && inPageEditingCommand(params) === undefined) {
     return undefined;
   }
   const chord =

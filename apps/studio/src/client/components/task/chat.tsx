@@ -112,6 +112,7 @@ import { useChatNote } from "../billing/chat-note";
 import { ComposerDraftContext } from "../composer-draft-context";
 import { PromptInput, type PromptInputRef } from "../prompt-input";
 import { RepliesWaiting } from "../replies-waiting";
+import { UnsentAskNote } from "../unsent-ask-note";
 import {
   TRANSCRIPT_PREVIOUS_TURN_PEEK,
   TranscriptScrollContext,
@@ -1867,6 +1868,7 @@ export function ChatConversation({
                       onSwapIn={swapInReply}
                     />
                   )}
+                  <UnsentAskNote draftId={replyDraft?.id} />
                   {promptInput}
                 </>
               )}

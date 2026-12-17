@@ -1,7 +1,12 @@
 import { isFreshAsk, SEND_FRESH_MS } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/electron";
 
-import { type Draft, type DraftOp, type DraftsSnapshot } from "@/shared/drafts";
+import {
+  claimTook,
+  type Draft,
+  type DraftOp,
+  type DraftsSnapshot,
+} from "@/shared/drafts";
 
 import { type AskedDraftCarries } from "./asked-draft-carries";
 import { logger } from "../lib/electron-logger";
@@ -65,6 +70,8 @@ export function startSendingAskedDrafts({
   watch: (listener: (snapshot: DraftsSnapshot) => void) => () => void;
 }): () => void {
   const inFlight = new Set<string>();
+  /** The drafts as last heard, which a claim's own change reaches before `apply` returns. */
+  let latest: Draft[] = [];
   const log = logger.scope("sendAskedDrafts");
 
   const sendOne = async (draft: Draft) => {
@@ -89,9 +96,19 @@ export function startSendingAskedDrafts({
       apply([{ id: draft.id, type: "release" }]);
       return;
     }
-    apply([
-      { at: now(), chatId, id: draft.id, type: "claim", words: draft.words },
-    ]);
+    const at = now();
+    apply([{ at, chatId, id: draft.id, type: "claim", words: draft.words }]);
+    // Claimed elsewhere meanwhile (a window's Send, another computer): that
+    // send is the draft's message, so this one writes nothing.
+    if (
+      !claimTook(
+        latest.find((each) => each.id === draft.id),
+        { at, chatId },
+      )
+    ) {
+      log.warn(`Left ${draft.id}, already on its way`);
+      return;
+    }
     try {
       await send({
         ...carried,
@@ -125,6 +142,7 @@ export function startSendingAskedDrafts({
   };
 
   return watch(({ drafts }) => {
+    latest = drafts;
     for (const draft of drafts) {
       if (
         draft.send?.stage !== "asked" ||

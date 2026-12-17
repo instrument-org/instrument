@@ -12,6 +12,7 @@ import { fileHref, folderHref } from "@/shared/computer-href";
 import { unique } from "radashi";
 import { type ReactNode } from "react";
 
+import { UNSENT_ASK_WORDS, useIsUnsentAsk } from "../unsent-ask-note";
 import { useAppsBySlug } from "./apps-by-slug";
 
 import { ProjectWords } from "./chat-row";
@@ -60,9 +61,10 @@ export function DraftRow({
       {draftTitle(draft.words)}
     </span>
   );
+  const isUnsentAsk = useIsUnsentAsk(draft.id);
   const standing = (
     <span className="min-w-0 truncate text-[12px] leading-5 text-muted-foreground">
-      Draft
+      {isUnsentAsk ? UNSENT_ASK_WORDS : "Draft"}
     </span>
   );
   const time = (

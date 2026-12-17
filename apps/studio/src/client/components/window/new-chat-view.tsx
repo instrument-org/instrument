@@ -292,6 +292,39 @@ export function NewChatView({
     },
     [bindBox, store, tabId],
   );
+  /** The draft this screen last sent, whose being on its way is its own send's. */
+  const sentHere = useRef<string | undefined>(undefined);
+  // The draft the box writes into, gone from under it: thrown away
+  // elsewhere (another device, a file manager), or sent from another
+  // device. The box follows the folder, which is the record: it empties and
+  // writes into nothing, and the tab's address names no draft, so the words
+  // never come back as a second draft or a second chat.
+  const followElsewhere = useEffectEvent(() => {
+    if (!draftsLoaded || boundId === null) {
+      return;
+    }
+    const bound = drafts.find((entry) => entry.id === boundId);
+    const isSentElsewhere =
+      bound !== undefined && isOnItsWay(bound) && sentHere.current !== bound.id;
+    if (bound !== undefined && !isSentElsewhere) {
+      return;
+    }
+    cancelWords(newChatWordsKey(tabId));
+    inputRef.current?.swapIn({ items: [], prompt: "" });
+    bindBox({ draftId: null, tabId });
+    unnamed.current = null;
+    if (draftId === boundId) {
+      getGroupTabRouter(tabId)?.history.replace(
+        newChatHref(undefined, { project: projectPage }),
+      );
+    }
+    if (isSentElsewhere) {
+      toast("Draft sent from another device");
+    }
+  });
+  useEffect(() => {
+    followElsewhere();
+  }, [drafts, boundId, draftsLoaded]);
   // As the screen goes (its group switched away from, its tab closed), words
   // typed a moment before are written now, ahead of the composer's own
   // write as it goes: a draft they make is named in the tab's address as it
@@ -1139,6 +1172,7 @@ export function NewChatView({
             const send = staging.asStaged(sending);
             cancelWords(newChatWordsKey(tabId));
             const id = draft?.id ?? makeDraft({ tabId, words: send.prompt });
+            sentHere.current = id;
             // The screen stays as it was sent, the words and the project
             // with it, until the tab moves to the chat, which has them in
             // its place from its first frame.

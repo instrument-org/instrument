@@ -78,6 +78,14 @@ export function shownDrafts(sync: Sync): Draft[] {
 export const draftsAtom = mirror.shownAtom;
 
 /**
+ * The drafts a phone asked this computer to send that it let go of unsent,
+ * as main last said (`unsentAsks`), for the line saying so.
+ */
+export const unsentAsksAtom = atom(
+  (get) => new Set(get(mirror.confirmedAtom).unsentAsks),
+);
+
+/**
  * Whether main has read the drafts folder, so `draftsAtom` says what is
  * there: a draft missing from it before then may only be unread.
  */
@@ -156,11 +164,14 @@ export const claimDraftAtom = atom(
   (
     _get,
     set,
-    { chatId, id, words }: { chatId: ChatId; id: string; words: string },
+    {
+      at = Date.now(),
+      chatId,
+      id,
+      words,
+    }: { at?: number; chatId: ChatId; id: string; words: string },
   ): Promise<void> =>
-    set(applyDraftOpsAtom, [
-      { at: Date.now(), chatId, id, type: "claim", words },
-    ]),
+    set(applyDraftOpsAtom, [{ at, chatId, id, type: "claim", words }]),
 );
 
 /**

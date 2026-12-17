@@ -8,6 +8,7 @@ import {
   type DraftStageRequest,
   type DraftTrashRequest,
   type DraftUnstageRequest,
+  claimTook,
   isOnItsWay,
 } from "@/shared/drafts";
 import {
@@ -162,7 +163,24 @@ export function createDraftStore({
   let looking: Promise<void> | undefined;
   let lookAgain = false;
 
-  const snapshot = (): DraftsSnapshot => ({ acks: { ...acks }, drafts });
+  /**
+   * The drafts another device asked this one to send that were let go of
+   * unsent, and those claimed from such an ask while their send is under
+   * way, so one that fails is let go of unsent too.
+   */
+  const unsentAsks = new Set<string>();
+  const sendingAsked = new Set<string>();
+
+  const snapshot = (): DraftsSnapshot => {
+    const unsent = drafts.flatMap((draft) =>
+      unsentAsks.has(draft.id) && draft.send === undefined ? [draft.id] : [],
+    );
+    return {
+      acks: { ...acks },
+      drafts,
+      ...(unsent.length > 0 ? { unsentAsks: unsent } : {}),
+    };
+  };
 
   /**
    * Of the files holding one draft, the one that is the draft: the one this
@@ -458,6 +476,9 @@ export function createDraftStore({
         batch.ops.map((op) => (op.type === "create" ? op.draft.id : op.id)),
       );
       const before = drafts;
+      const stageBefore = new Map(
+        before.map((draft) => [draft.id, draft.send?.stage]),
+      );
       drafts = applyDraftOps(
         drafts,
         batch.ops.map((op) =>
@@ -467,7 +488,15 @@ export function createDraftStore({
       for (const op of batch.ops) {
         switch (op.type) {
           case "claim": {
-            sending.add(op.id);
+            // A claim of a draft already on its way elsewhere took nothing.
+            const claimed = drafts.find((draft) => draft.id === op.id);
+            if (claimTook(claimed, op)) {
+              sending.add(op.id);
+              unsentAsks.delete(op.id);
+              if (stageBefore.get(op.id) === "asked") {
+                sendingAsked.add(op.id);
+              }
+            }
             break;
           }
           case "sent": {
@@ -478,11 +507,19 @@ export function createDraftStore({
           }
           case "finish": {
             finished.add(op.id);
+            sendingAsked.delete(op.id);
             break;
           }
           case "release":
           case "remove": {
+            if (
+              op.type === "release" &&
+              (stageBefore.get(op.id) === "asked" || sendingAsked.has(op.id))
+            ) {
+              unsentAsks.add(op.id);
+            }
             sending.delete(op.id);
+            sendingAsked.delete(op.id);
             carried.delete(op.id);
             break;
           }

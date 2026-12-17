@@ -1,8 +1,9 @@
 // First: React reads the counter's hook as it loads.
 import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
-import { draftsAtom } from "@/client/drafts/store";
+import { draftsAtom, resetDrafts } from "@/client/drafts/store";
 import { newChatBoxesAtom } from "@/client/drafts/new-chat-box";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { getDefaultStore } from "jotai";
 import { expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -63,4 +64,62 @@ it("names a new tab's draft in its address only while it holds something, writin
   await typed("Flights");
   await expect.poll(() => draftOfTab(tabUp()!)).toBe(made);
   expect(boxDraft()).toBe(made);
+});
+
+/** The words the box up shows. */
+function boxText() {
+  return page.getByRole("textbox").element().textContent;
+}
+
+it("empties a new tab's box when its draft is sent from another device", async () => {
+  await renderAppWindow();
+  await settled();
+  await userEvent.click(page.getByRole("textbox"));
+  await typed("Hotels");
+  const made = boxDraft();
+  await expect.poll(() => draftOfTab(tabUp()!)).toBe(made);
+
+  resetDrafts(
+    getDefaultStore()
+      .get(draftsAtom)
+      .map((draft) =>
+        draft.id === made
+          ? {
+              ...draft,
+              send: {
+                chatId: ChatIdSchema.parse("2026-12-17-sent-from-the-laptop"),
+                device: "dev_laptop",
+                stage: "sending" as const,
+              },
+            }
+          : draft,
+      ),
+  );
+
+  await expect.poll(boxText).toBe("");
+  await expect.poll(boxDraft).toBeUndefined();
+  await expect.poll(() => isHomeTab(tabUp()!)).toBe(true);
+  await expect
+    .element(page.getByText("Draft sent from another device"))
+    .toBeVisible();
+});
+
+it("empties a new tab's box when its draft is deleted elsewhere, and its next words start a draft of their own", async () => {
+  await renderAppWindow();
+  await settled();
+  await userEvent.click(page.getByRole("textbox"));
+  await typed("Hotels");
+  const made = boxDraft();
+  await expect.poll(() => draftOfTab(tabUp()!)).toBe(made);
+
+  resetDrafts(
+    getDefaultStore()
+      .get(draftsAtom)
+      .filter((draft) => draft.id !== made),
+  );
+
+  await expect.poll(boxText).toBe("");
+  await expect.poll(() => isHomeTab(tabUp()!)).toBe(true);
+  await typed("Flights");
+  expect(boxDraft()).not.toBe(made);
 });

@@ -49,6 +49,7 @@ import {
 import { refusalCandidates, suspectsRefusedMedia } from "../lib/refused-media";
 import { summarizeBeforePriceStep } from "../lib/price-step-summary";
 import { shellCommandFromToolName } from "../lib/repair-shell-command-tool-call";
+import { parseStringifiedArguments } from "../lib/repair-stringified-tool-input";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
 import { turnNoteFor } from "../lib/turn-note";
@@ -553,20 +554,29 @@ export const llmRequestLogic = fromPromise<
       // A shell command called as though it were a tool becomes the bash call
       // the model meant. See `shellCommandFromToolName` for what that failure
       // looks like and why it is repaired here rather than prompted away.
-      repairToolCall: ({ toolCall }) => {
+      // An array or object argument sent as JSON text is parsed; see
+      // `parseStringifiedArguments`.
+      repairToolCall: async ({ error, inputSchema, toolCall }) => {
+        if (InvalidToolInputError.isInstance(error)) {
+          const repaired = parseStringifiedArguments({
+            input: toolCall.input,
+            schema: await inputSchema({ toolName: toolCall.toolName }),
+          });
+          return repaired === undefined
+            ? null
+            : { ...toolCall, input: repaired };
+        }
         const command = shellCommandFromToolName({
           availableToolNames: Object.keys(tools),
           toolName: toolCall.toolName,
         });
-        return Promise.resolve(
-          command === undefined
-            ? null
-            : {
-                ...toolCall,
-                input: JSON.stringify({ command }),
-                toolName: TOOL_NAMES.bash,
-              },
-        );
+        return command === undefined
+          ? null
+          : {
+              ...toolCall,
+              input: JSON.stringify({ command }),
+              toolName: TOOL_NAMES.bash,
+            };
       },
       headers: request.headers,
       maxOutputTokens: DEFAULT_MAX_OUTPUT_TOKENS,

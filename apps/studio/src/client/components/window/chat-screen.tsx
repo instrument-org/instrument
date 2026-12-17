@@ -20,10 +20,19 @@ import {
   type StoreId,
 } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useContext } from "react";
+import { toast } from "@/client/lib/toast";
+import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useRef,
+} from "react";
 
 import { AskPills } from "./ask-pills";
 import { useGroupTab } from "./group-tab";
+import { trashedHere } from "./chat-actions";
 import { chatListOptions } from "./chat-list-query";
 import { useWindow, WindowContext } from "./context";
 import { askedFromChat, type OpenAsk } from "./open-ask";
@@ -76,6 +85,10 @@ export function ChatScreen(props: ChatScreenProps) {
     select: (chats) =>
       chats.find((entry) => entry.id === props.chatId)?.sessionId,
   });
+  const { data: listedTitle } = useQuery({
+    ...chatListOptions(),
+    select: (chats) => chats.find((entry) => entry.id === props.chatId)?.title,
+  });
   const chat = useQuery(
     rpcClient.workspace.chats.session.queryOptions({
       // Asked only of a chat the list does not have, yet or any longer.
@@ -94,6 +107,32 @@ export function ChatScreen(props: ChatScreenProps) {
     isMissing: chat.data !== undefined && !sessionId,
     isThere: Boolean(sessionId),
   });
+  // The chat as it was while it was here, for the notice if it goes.
+  const wasHere = useRef<{ title: string | undefined } | undefined>(undefined);
+  useEffect(() => {
+    if (sessionId) {
+      wasHere.current = { title: listedTitle ?? wasHere.current?.title };
+    }
+  }, [sessionId, listedTitle]);
+  // A chat that was open here and was deleted elsewhere (on another
+  // computer, in another window) goes as a delete here takes it: its tab
+  // closes and a toast says so. Nothing here can put it back.
+  const goneElsewhere = useEffectEvent(() => {
+    const was = wasHere.current;
+    if (!isGone || was === undefined || trashedHere.has(props.chatId)) {
+      return;
+    }
+    wasHere.current = undefined;
+    toast(
+      was.title === undefined
+        ? "The chat was deleted"
+        : `“${stripMarkdown(was.title)}” was deleted`,
+    );
+    props.onGone();
+  });
+  useEffect(() => {
+    goneElsewhere();
+  }, [isGone]);
   if (!sessionId) {
     return isGone ? (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">

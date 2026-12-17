@@ -31,7 +31,8 @@ import {
 import { cancelWords } from "@/client/drafts/settle-words";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import { rpcClient } from "@/client/rpc/client";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import {
   applyDraftOpsAtom,
   draftsAtom,
@@ -69,6 +70,7 @@ import {
 
 import { AskPills } from "./ask-pills";
 import { type Project } from "./chats";
+import { deletedHere } from "./use-delete-project";
 import { NewChatProjectButton } from "./new-chat-project-button";
 import { projectColor } from "./project-colors";
 import { ProjectPageHead, ProjectPageParts } from "./project-page";
@@ -396,6 +398,33 @@ export function NewChatView({
   const projectsRead = useQuery(
     rpcClient.workspace.projects.list.queryOptions(),
   ).isSuccess;
+  const queryClient = useQueryClient();
+  const restoreProject = useMutation(
+    rpcClient.workspace.projects.restore.mutationOptions({
+      onError: (error: Error) => {
+        toast.error("Couldn’t put the project back", { cause: error });
+      },
+      onSuccess: () =>
+        void queryClient.invalidateQueries({
+          queryKey: rpcClient.workspace.projects.key(),
+        }),
+    }),
+  );
+  /**
+   * A project deleted elsewhere (another window, another computer) while its
+   * page is up, said as a delete here says it, with an Undo that puts the
+   * project back: what went to the Trash with it is in that computer's.
+   */
+  const sayDeletedElsewhere = (project: Project) => {
+    toast(`“${project.name}” was deleted`, {
+      action: {
+        label: UNDO_LABEL,
+        onClick: () => {
+          restoreProject.mutate({ projectId: project.id });
+        },
+      },
+    });
+  };
   const followProjects = useEffectEvent(() => {
     // A project not listed yet (one just made, the list not read again) is
     // left as it is.
@@ -410,6 +439,10 @@ export function NewChatView({
       pageOf?.id !== projectPage
     ) {
       const next = pageOf?.id;
+      const deleted = shell.projects.find((entry) => entry.id === projectPage);
+      if (next === undefined && deleted && !deletedHere.has(deleted.id)) {
+        sayDeletedElsewhere(deleted);
+      }
       if (draft) {
         updateDraft({
           id: draft.id,

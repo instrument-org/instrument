@@ -15,6 +15,12 @@ import { trashChat } from "./chat-actions";
 import { type Project } from "./chats";
 import { toastWithUndo } from "./undo-offers";
 
+/**
+ * The projects this window deleted, by id: one deleted anywhere else (another
+ * window, another computer) is what a project's page says went.
+ */
+export const deletedHere = new Set<string>();
+
 /** Opens the Delete Project… sheet (`DeleteProjectModal`) for a project. */
 export function useDeleteProject(): (
   project: Pick<Project, "id" | "name">,
@@ -84,9 +90,11 @@ async function deleteProject(
     retire: (input: { projectId: string }) => Promise<unknown>;
   },
 ) {
+  deletedHere.add(project.id);
   try {
     await mutations.retire({ projectId: project.id });
   } catch {
+    deletedHere.delete(project.id);
     return;
   }
   const { chats, folder } = await trashTheRest(queryClient, project, choice);

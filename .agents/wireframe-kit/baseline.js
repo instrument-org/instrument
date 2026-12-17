@@ -46,13 +46,13 @@ const chatStates = [
   },
   {
     title: "New tab",
-    note: "⌘N opens a group on a new tab: the faint mark, How can I help?, and the composer with its Project chip.",
+    note: "⌘N opens a group on a new tab: the faint mark, How can I help?, the composer with its Project chip, and under it a quiet line offering the apps left to set up.",
     measure: "tg-new-tab",
     body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0, wells: [{ project: "Pricing" }, { project: "Security reviews" }] }), body: newTabSide(), panel: sidePanel({ bookmarks: false }) }),
   },
   {
     title: "New tab in a project",
-    note: "With a project picked, its mark and name stand over the composer in its ink.",
+    note: "A project picked from the Project chip shows on the chip alone, in the project's tint with its ×.",
     body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide({ project: "Pricing" }) }),
   },
   {
@@ -110,8 +110,8 @@ const chatStates = [
     body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ body: pricing(2) }), over: plusMenu({ left: 440, top: 488 }) }),
   },
   {
-    title: "Queued message",
-    note: "A message sent while a task still runs waits under the work, its bubble faded and Queued under it until the agent reads it; Undo send takes it back. The chat ends on one line for what still runs.",
+    title: "Waiting messages",
+    note: "A message sent with Return while the agent works is faded with Delivered under it until its next step; one sent with ⇧⌘↩ waits at the chat's end in a dashed bubble over Sends when done. The chat ends on one line for what still runs.",
     body: appWindow({
       sidebar: sidebar({ groups: [{ ...GROUPS[0], working: true }], up: 0 }),
       body: chatSide({
@@ -123,7 +123,8 @@ const chatStates = [
           agent("I'll line up each one's list prices against our plans, per agent per month and billed annually, for a 10-agent team.") +
           taskCard({ sites: ["zendesk"] }) +
           you("Add Help Scout too.", { queued: true, hover: true }) +
-          runningLine("1 task running", { clock: "1m 8s" }),
+          runningLine("1 task running", { clock: "1m 8s" }) +
+          whenDone(["Then draft a short note for the team."]),
       }),
     }),
   },
@@ -494,8 +495,8 @@ const states = [
   },
   {
     title: "Question card",
-    note: "When the agent needs a choice, it asks on a card with the choices as radio rows and room to write your own.",
-    body: appWindow({ body: chatSide({ foot: questionCard({ steps: ["Team size", "Billing", "Competitors", "Review"] }) }) }),
+    note: "When the agent needs a choice, it asks on a card over the reply box: numbered choices as menu rows, a row to write your own, and Skip and the arrow under a rule. The box folds to one line under it.",
+    body: appWindow({ body: chatSide({ foot: questionCard({ steps: ["Team size", "Billing", "Competitors", "Review"] }), reply: { folded: true } }) }),
   },
   {
     title: "Model picker",

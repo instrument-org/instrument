@@ -61,25 +61,25 @@ Measured 2026-12-17 off tg-three-groups, tg-project-sidebar, tg-pinned-group, tg
 
 ## A chat (`chat.js`)
 
-Measured 2026-12-08 off tg-chat-alone, tg-chat-new-split, tg-new-tab and chat; the transcript pieces, tables, the task's head and the cards over the composer from components, since the snapshot's seeded chats stop on their first message. A chat is one side of a tab group; draw a proposal's own transcript through `chatSide({ body })` rather than growing the pieces.
+Measured 2026-12-17 off tg-chat-alone, tg-chat-new-split, tg-new-tab, chat-plus-menu and chat; the transcript pieces, tables, the task's head and the cards over the composer from components, since the snapshot's seeded chats stop on their first message. A chat is one side of a tab group; draw a proposal's own transcript through `chatSide({ body })` rather than growing the pieces.
 
 | Function | Draws |
 | --- | --- |
 | `chatSide({ title, project, body, working, foot, reply, replyEl, head, close, toggle, panel, stick })` | What fills a chat's side card: head, transcript in its 768px column (`stick: "bottom"` sits it on the composer), a live row naming `working`, `foot` (a card or note over the composer) and the composer (`reply` passes replyBox's options, `false` leaves it out as a task's tab does; `replyEl` replaces it). `panel` says the side panel shows |
-| `chatHead(title, { project, right, feedback, close, toggle, panel, crumbHover })` | The head: sidebar toggle, the crumb (the project's, or Chats with no `project`) and "/" (a caret under the pointer, `crumbHover`), the title and caret, then `right`, Feedback, New Tab's +, and × (`close`, a split side) or Show Side Panel (gone when `panel`) |
+| `chatHead(title, { project, right, feedback, close, toggle, panel, crumbHover, branched })` | The head: sidebar toggle, the crumb (the project's, or Chats with no `project`) and "/" (a caret under the pointer, `crumbHover`), the title (after the branch mark when `branched`) and caret, then `right`, Feedback, New Tab's +, and × (`close`, a split side) or Show Side Panel (gone when `panel`) |
 | `taskHead(title, { chat, project, close, toggle, panel })`, `taskStatusLine({ when, done, working })` | A task in its own tab, headed like its chat (project, the chat's title, "/", the task), and the line over its messages with Done in or Stop |
 | `feedbackButton`, `runningLine(label, { clock, tasks })` | The head's Feedback; what still runs, as the one line a chat ends on |
-| `replyBox({ ph, text, chips, model, mark, modelEl, project, above, start, end, working, focus, w, cls })` | The composer: the words over +, the Project chip (`project`: true or a name), the model (`""` for none, `modelEl` a modelTrigger in its place), the mic and Send, with `composer`'s options |
-| `newTabSide({ text, project, model, modelEl, toggle, foot, list })` | A new tab: back, forward and reload, the faint mark over "How can I help?" (a picked project's mark and name instead), the composer with its Project chip, and `list` under it |
+| `replyBox({ ph, text, chips, model, mark, modelEl, project, above, start, end, working, focus, folded, w, cls })` | The composer: the words over +, the Project chip (`project`: true, or a picked project's name in its tint with ×), the model (`""` for none, `modelEl` a modelTrigger in its place), the mic and Send, with `composer`'s options; `folded` is one line with no controls, as under a question card |
+| `newTabSide({ text, project, model, modelEl, toggle, foot, list, setUp })`, `setUpAppsLine({ apps, words })` | A new tab: back, forward and reload, the faint mark over "How can I help?", the 648px composer with its Project chip (a picked project shows there alone), and under it the line offering apps to set up (`setUp`, on while empty) or `list` |
 | `newTabList({ rows, lit, held, engine })` | The list under a group's new tab while something is typed: Start a chat, pages and apps, then Search over the web with ⌘↩ (its ⌘ pressed while `held`) |
-| `turnMeta({ when, model, mark })`, `you(text, { queued, label, hover })`, `agent(text)` | Where a turn starts, the person's tinted bubble (`queued` faded with Queued under it, `hover` its buttons), the agent's plain 15px words |
+| `turnMeta({ when, model, mark })`, `you(text, { queued, label, hover })`, `whenDone(messages, { hover })`, `agent(text)` | Where a turn starts, the person's tinted bubble (`queued` a steer, faded with Delivered under it; `hover` its buttons), the messages sent to go once the agent is done (dashed bubbles over Sends when done), the agent's plain 15px words |
 | `sentChip(t)`, `sentChips(tabs)` | What went with a sent message, over its bubble at the bubble's size |
 | `chatTable(head, rows, { short })`, `optionsTable(head, rows, { pick, stacked })`, `pickTag` | A reply's table as a framed grid (wrapping cells held to 60ch), and an options table with rules alone, its pick's starred chip, and one record per option when `stacked` |
 | `activityRow(label, { icon, live, clock, count, sites, explanation, open, done })`, `workedRow(label, { sites })`, `thinkingRow(clock)` | A line of work; a finished turn folded into one line; "Thinking" with its clock |
 | `taskCard({ line, title, span, working, failed, sites, card })`, `liveCard({ tab, body, title, mark, meta, current, indent })` | A task the chat started, and the live card of the page or file it works on |
-| `replyFoot({ took, sources, model, when })`, `fileLine(key)`, `fileRow(key)`, `pageRow(site)` | A reply's footer, a file named in a narrow column, the file card, a page row |
-| `permissionCard({ kind, name, path, reason, more })`, `pageWaitCard({ site, title, reason, away })`, `questionCard({ question, choices, pick, steps, step })`, `answeredCard(rows)` | The cards over the composer that ask, and a question once answered |
-| `workingMark`, `sidebarToggle`, `panelToggle`, `headGlyph(icon, { dim })`, `plusButton`, `replyEnds` | The breathing dot and the head's and composer's small controls |
+| `replyFoot({ took, sources, model, when, rate })`, `fileLine(key)`, `fileRow(key)`, `pageRow(site)` | A reply's footer (Copy, Branch and Rate this reply, then its details), a file named in a narrow column, the file card, a page row |
+| `permissionCard({ kind, name, path, reason, more, files })`, `pageWaitCard({ site, title, reason, away })`, `questionCard({ question, choices, pick, steps, step, place })`, `answeredCard(rows)` | The cards over the composer that ask (a folder with Choose files…, an app, or a location), the question card with numbered choices and its arrow, and a question once answered, each question over its answer |
+| `workingMark`, `sidebarToggle`, `panelToggle`, `headGlyph(icon, { dim })`, `plusButton`, `micButton`, `replyEnds`, `footTool(icon)` | The breathing dot and the head's and composer's small controls; a 22px icon button beside a bubble or in a reply's footer |
 
 ## The toolbar row (`omnibar.js`)
 
@@ -147,8 +147,8 @@ Pass these as `appWindow`'s `over`, placed in the window's pixels.
 | --- | --- |
 | `composerChip(t, { on, x })` | A chip over the composer's words (`on` raised while its side shows it) |
 | `modelTrigger(name, { mark, warn, empty })` | The model control: gray, amber with a problem, Add a provider in the brand's ink with none |
-| `replyNote(text, { line, action, emphasis, buttons, tone, icon, brandIcon, dismiss })`, `replyNoteButton(label, { emphasis })`, `noProviderNote()`, `trialEndedNote()` | The note over the composer, its words over its buttons; the no-provider and trial-ended notes. Measured 2026-12-08 off tg-chat-alone |
-| `plusMenu({ left, top, w, computer })` | The composer's 288px + menu. Measured 2026-12-08 off chat-plus-menu |
+| `replyNote(text, { line, action, emphasis, buttons, tone, icon, brandIcon, dismiss })`, `replyNoteButton(label, { emphasis })`, `noProviderNote()`, `trialEndedNote({ changeModel })` | The note over the composer, its words over its buttons; the no-provider note and the trial-ended note with Change model and Choose a plan. From components |
+| `plusMenu({ left, top, w, computer })` | The composer's 288px + menu. Measured 2026-12-17 off chat-plus-menu |
 | `modelPicker({ open, held, list, q, mark })`, `pickerPop`, `pickerCrop`, `pickerRow`, `pickerHead`, `pickerAutoRow`, `pickerAutoOnly`, `PICKER_W`, `PICKER_H` | The model picker at its built 680x520, from the component |
 | `pickerNoProvider()`, `PICKER_EMPTY_W` | The picker's 380-wide panel while no AI provider is connected |
 | `setupWelcomeBack()`, `setupWelcome()`, `setupFolder({ path, line, note })`, `setupChooseAI({ waiting, signedIn, trialDays })`, `setupSubscriptions()`, `setupFreeAccount({ plan })`, `setupModel({ plan, mark, sub, models, pick })`, `setupNotifications({ state })`, `setupTheme({ pick })`, `setupAllSet({ name })` | Setup's steps in order, each a whole 1240x840 window (spread `...SETUP` into the frame); no snapshot state reaches Setup |

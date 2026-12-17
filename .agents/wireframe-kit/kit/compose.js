@@ -1,9 +1,9 @@
 // ---- composing ------------------------------------------------------------------
-// The pieces around the composer (chat.js replyBox). Measured 2026-12-08 off
-// tg-chat-alone (the trial note over the box) and chat-plus-menu; the no-provider note
-// and the problem row are from components. The model control (model-chip.tsx,
-// model-notice.tsx), the note over the box (reply-note.tsx), a chip over its words
-// (context-chip.tsx, attached-item-preview.tsx) and the + menu (composer-add-menu.tsx).
+// The pieces around the composer (chat.js replyBox). Measured 2026-12-17 off
+// chat-plus-menu; the notes over the box and the problem row are from components. The
+// model control (model-chip.tsx, model-notice.tsx), the note over the box
+// (reply-note.tsx, billing/chat-note.tsx), a chip over its words (context-chip.tsx,
+// attached-item-preview.tsx) and the + menu (composer-add-menu.tsx).
 // A draft is written in a new tab's composer (chat.js newTabSide).
 
 /** The model control (model-picker.tsx's trigger): the provider's mark and the model's name, gray, with a caret. `warn` is the amber of a model with a problem; `empty` is "Add a provider" in the brand's ink while none is connected. */
@@ -33,8 +33,9 @@ const replyNoteButton = (label, { emphasis = false } = {}) =>
 /** The note while no AI provider is connected (model-notice.tsx, model-status.ts): quiet, the providers' cpu mark in the brand's ink, and Add a provider. */
 const noProviderNote = () => replyNote("No AI provider yet", { tone: "neutral", icon: "cpu", brandIcon: true });
 
-/** The note once a trial is spent (billing.ts): yellow, with Choose a plan in the brand's fill. */
-const trialEndedNote = () => replyNote("Your free trial has ended.", { action: "Choose a plan", emphasis: true });
+/** The note once a trial is spent (billing.ts, billing/chat-note.tsx): yellow, with Change model while another model could answer (`changeModel`), then Choose a plan in the brand's fill. */
+const trialEndedNote = ({ changeModel = true } = {}) =>
+  replyNote("Your free trial has ended.", { buttons: (changeModel ? replyNoteButton("Change model") : "") + replyNoteButton("Choose a plan", { emphasis: true }) });
 
 /**
  * A chip over a composer's words (attached-item-preview.tsx, context-chip.tsx): 28px,

@@ -128,7 +128,7 @@ export const NEXT_MESSAGE_EVALS = [
     kind: "chat",
     name: "next-message-in-german",
     prompt:
-      "Schreib mir eine kurze Packliste mit drei Dingen für ein verregnetes Wochenende in Hamburg.",
+      "Schreib mir eine kurze Packliste mit drei Dingen für verregnete Tage in Hamburg.",
     setup: aWindowOnEveryChat,
   }),
 ];

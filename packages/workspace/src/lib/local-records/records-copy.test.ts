@@ -166,6 +166,9 @@ function foldOf(devicesDir: string): Map<string, unknown> {
 const asides = () =>
   fs.readdirSync(folder(DEVICE_A)).filter((name) => name.includes("-aside-"));
 
+/** A file's id, whole: a number rounds an NTFS one, and two files made in a row can round to the same. */
+const inoOf = (file: string) => fs.statSync(file, { bigint: true }).ino;
+
 describe("sending", () => {
   it("appends only what follows the position to the folder's copy", async () => {
     const { copy, positions } = computer();
@@ -173,14 +176,14 @@ describe("sending", () => {
     await store.apply([set("a")]);
     await copy.settled();
     expect(read(folder(OWN))).toBe(read(local(OWN)));
-    const { ino } = fs.statSync(folder(OWN));
+    const ino = inoOf(folder(OWN));
 
     await store.apply([set("b")]);
     await copy.settled();
 
     expect(read(folder(OWN))).toBe(read(local(OWN)));
     // The same file, appended to.
-    expect(fs.statSync(folder(OWN)).ino).toBe(ino);
+    expect(inoOf(folder(OWN))).toBe(ino);
     expect(positions.get(OWN)?.size).toBe(fs.statSync(local(OWN)).size);
   });
 
@@ -189,14 +192,14 @@ describe("sending", () => {
     const store = await openStore(copy);
     await store.apply([set("a")]);
     await copy.settled();
-    const { ino } = fs.statSync(folder(OWN));
+    const ino = inoOf(folder(OWN));
     evicted.add(folder(OWN));
 
     await store.apply([set("b")]);
     await copy.settled();
 
     expect(read(folder(OWN))).toBe(read(local(OWN)));
-    expect(fs.statSync(folder(OWN)).ino).not.toBe(ino);
+    expect(inoOf(folder(OWN))).not.toBe(ino);
     expect(downloads).toEqual([]);
   });
 

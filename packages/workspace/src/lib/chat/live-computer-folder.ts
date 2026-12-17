@@ -272,15 +272,16 @@ export async function* liveComputerFolder({
 /** The folder's identity and when its list of names last changed; nothing when it is gone. */
 async function folderStat(
   hostPath: string,
-): Promise<{ ino: number; mtimeMs: number } | undefined> {
+): Promise<{ ino: bigint; mtimeMs: number } | undefined> {
   try {
-    const stats = await fs.stat(hostPath);
+    const stats = await fs.stat(hostPath, { bigint: true });
     if (!stats.isDirectory()) {
       throw Object.assign(new Error(`Not a folder: ${hostPath}`), {
         code: "ENOTDIR",
       });
     }
-    return { ino: stats.ino, mtimeMs: stats.mtimeMs };
+    // The id whole, since a number rounds an NTFS one.
+    return { ino: stats.ino, mtimeMs: Number(stats.mtimeNs) / 1e6 };
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return undefined;

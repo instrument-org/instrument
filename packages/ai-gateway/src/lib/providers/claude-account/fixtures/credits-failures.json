@@ -1,0 +1,63 @@
+{
+  "plan-and-credits-spent": {
+    "builtInTools": [],
+    "messages": [
+      {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+          "status": "rejected",
+          "resetsAt": 1792494000,
+          "rateLimitType": "seven_day",
+          "overageStatus": "rejected",
+          "overageDisabledReason": "out_of_credits",
+          "isUsingOverage": false,
+          "canUserPurchaseCredits": true
+        }
+      },
+      {
+        "type": "assistant",
+        "error": "rate_limit",
+        "message": {
+          "content": [
+            {
+              "type": "text",
+              "text": "You're out of usage credits. Run /usage-credits to continue or switch models with /model."
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      }
+    ],
+    "tools": []
+  },
+  "model-needs-credits": {
+    "builtInTools": [],
+    "messages": [
+      {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+          "status": "allowed",
+          "resetsAt": 1792494000,
+          "rateLimitType": "seven_day",
+          "utilization": 0.4,
+          "errorCode": "credits_required",
+          "canUserPurchaseCredits": true
+        }
+      },
+      {
+        "type": "assistant",
+        "error": "rate_limit",
+        "message": {
+          "content": [
+            {
+              "type": "text",
+              "text": "Fable 5 requires usage credits. Switch models to continue."
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      }
+    ],
+    "tools": []
+  }
+}

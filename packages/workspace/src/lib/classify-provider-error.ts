@@ -25,6 +25,7 @@ const KIND_BY_CODE = new Map<string, ProviderErrorKind>([
   ["api_error", "transient"], // Anthropic `error.type`
   ["authentication_error", "auth"], // Anthropic `error.type`
   ["chatpass_v2_invalid_authorization_context", "auth"], // ChatGPT account
+  ["claude_account_credits_required", "usage-limit"], // Claude account, our own
   ["claude_account_image_error", "unsendable-content"], // Claude account, our own
   ["claude_account_prompt_too_long", "context-overflow"], // Claude account, our own
   ["claude_account_usage_limit_exceeded", "usage-limit"], // Claude account, our own
@@ -79,6 +80,7 @@ const KIND_BY_CODE = new Map<string, ProviderErrorKind>([
  * opencode Zen names its own in `error.type` as class names.
  */
 const USAGE_LIMIT_CODES = new Set([
+  "claude_account_credits_required", // Claude account, our own
   "claude_account_usage_limit_exceeded", // Claude account, our own
   "insufficient_quota", // OpenAI, a spent balance on a 429
   "subscription_sharing_usage_limit_exceeded", // ChatGPT account

@@ -27,7 +27,9 @@ import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
+import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import {
+  CLAUDE_USAGE_URL,
   hasUsageReturned,
   lastPlanAccountStop,
   planAccountNoteText,
@@ -227,7 +229,9 @@ export function useChatNote({
       ? billing.resetsAt
       : plan?.stop.kind === "usage-limit"
         ? (plan.stop.resetsAt ?? untimedStopAgesAt(plan.stop, now))
-        : ending?.changesAt;
+        : plan?.stop.kind === "credits-required"
+          ? plan.stop.resetsAt
+          : ending?.changesAt;
   const [, redraw] = useState(0);
   useEffect(() => {
     const wait = resetsAt ? resetsAt.getTime() - Date.now() : 0;
@@ -653,7 +657,8 @@ function BillingNote({
 /**
  * A stop the person's own ChatGPT, Claude or Grok plan made: when its usage
  * comes back, with Change model and where to see its usage beside it
- * (ChatGPT's own page, or the plan's row in Settings), and Try again, since
+ * (ChatGPT's own page, or the plan's row in Settings), or Add credits on
+ * Claude's page when it needs usage credits, and Try again, since
  * usage bought on the provider's site comes back before any reset it named.
  * Continue once the reset has passed or the connection has answered since.
  * A limit with no reset time, once stale, says only that it stopped the chat,
@@ -682,6 +687,7 @@ function PlanAccountNote({
 }) {
   const openSettings = useOpenSettings();
   const openUsage = useOpenChatGPTUsage();
+  const openLink = useOpenExternalLink();
   const { line, title } = planAccountNoteText(stop, now, usageBack);
   if (isStale) {
     return (
@@ -747,7 +753,16 @@ function PlanAccountNote({
           >
             Change model
           </ReplyNoteButton>
-          {stop.kind === "not-eligible" ? (
+          {stop.kind === "credits-required" ? (
+            // Claude's own page, where usage credits are bought.
+            <ReplyNoteButton
+              onClick={() => {
+                openLink(CLAUDE_USAGE_URL, { addReferral: false });
+              }}
+            >
+              Add credits
+            </ReplyNoteButton>
+          ) : stop.kind === "not-eligible" ? (
             // Its row in Settings is where another account is signed in to.
             <ReplyNoteButton
               onClick={() => {
@@ -781,7 +796,7 @@ function PlanAccountNote({
               See usage
             </ReplyNoteButton>
           )}
-          {stop.kind === "usage-limit" && (
+          {stop.kind !== "not-eligible" && (
             <ReplyNoteButton
               emphasis
               onClick={() => {

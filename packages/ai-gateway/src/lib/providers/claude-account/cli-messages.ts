@@ -188,10 +188,16 @@ type PlanErrorKind =
   | "prompt_too_long"
   | "unknown";
 
+/** Claude Code's words for a refusal for want of usage credits. */
+const NEEDS_CREDITS_TEXT =
+  // oxlint-disable-next-line studio/no-word-matching -- Claude Code's own failure text; the rate-limit info's `errorCode` is read first, and a billing_error from an older CLI carries only these words
+  /out of (?:extra )?usage credits|requires usage credits/i;
+
 /**
  * A failure in the shape our error classification reads: a status and an
  * Anthropic `error.type`, plus our own codes for a spent plan allowance, which
- * waiting a moment does not fix, and for a prompt too long or an image the
+ * waiting a moment does not fix, for usage credits the account needs and
+ * does not have, and for a prompt too long or an image the
  * API would not take, which Claude Code names only in its result.
  */
 export function planError(
@@ -209,12 +215,22 @@ export function planError(
     (kind === "rate_limit" && isRejected) ||
     ((kind === "rate_limit" || kind === "unknown") &&
       isUsageLimitText(message));
+  // A refusal extra usage could have taken, had the account credits for it:
+  // the plan is spent and its credits too, or the model asked for needs them.
+  const needsCredits =
+    (isUsageLimit || kind === "rate_limit" || kind === "billing_error") &&
+    (rateLimit?.errorCode === "credits_required" ||
+      (isRejected && rateLimit.overageDisabledReason === "out_of_credits") ||
+      NEEDS_CREDITS_TEXT.test(message));
   // The failure's own words name the window that ran out; a report can be
   // one turn old.
   const resetsAt =
     usageLimitTextResetsAt(message, new Date()) ??
     (isRejected ? rateLimit.resetsAt : undefined);
   const [statusCode, type, isRetryable] = ((): [number, string, boolean] => {
+    if (needsCredits) {
+      return [402, "claude_account_credits_required", false];
+    }
     if (isUsageLimit) {
       return [429, "claude_account_usage_limit_exceeded", false];
     }
@@ -256,12 +272,14 @@ export function planError(
     message: message || kind,
     requestBodyValues: {},
     // A spent plan carries when it comes back (seconds since the epoch), so
-    // the caller can say until when.
+    // the caller can say until when. A refusal for credits carries it too
+    // when the plan is also spent.
     responseBody: JSON.stringify({
       error: {
         message,
         type,
-        ...(type === "claude_account_usage_limit_exceeded" &&
+        ...((type === "claude_account_usage_limit_exceeded" ||
+          type === "claude_account_credits_required") &&
           typeof resetsAt === "number" && { resets_at: resetsAt }),
       },
     }),

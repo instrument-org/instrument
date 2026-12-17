@@ -477,6 +477,20 @@ const cases: {
     expected: { evidence: "structured", kind: "unsendable-content" },
     name: "a Claude account turn that ended on an image",
   },
+  {
+    error: apiCallError({
+      message: "You're out of usage credits.",
+      responseBody: JSON.stringify({
+        error: {
+          message: "You're out of usage credits.",
+          type: "claude_account_credits_required",
+        },
+      }),
+      statusCode: 402,
+    }),
+    expected: { evidence: "structured", kind: "usage-limit" },
+    name: "a Claude account turn refused for usage credits",
+  },
   // From opencode's provider-error suite, which records each one from the
   // provider named.
   {

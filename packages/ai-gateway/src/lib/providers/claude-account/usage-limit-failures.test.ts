@@ -49,3 +49,36 @@ describe("a spent Claude plan", () => {
     },
   );
 });
+
+// A refusal for usage credits, in the shape the Agent SDK's
+// `SDKRateLimitInfo` declares (`errorCode`, `overageDisabledReason`) and in
+// Claude Code's own words for it.
+const creditFixtures = JSON.parse(
+  readFileSync(
+    path.join(import.meta.dirname, "fixtures", "credits-failures.json"),
+    "utf8",
+  ),
+) as Record<string, RecordedStep>;
+
+describe("a Claude account out of usage credits", () => {
+  it.each([
+    { name: "plan-and-credits-spent", resetsAt: RESETS_AT },
+    { name: "model-needs-credits", resetsAt: undefined },
+  ])("stops for credits: $name", async ({ name, resetsAt }) => {
+    const step = creditFixtures[name];
+    if (!step) {
+      throw new Error(`no fixture ${name}`);
+    }
+    const failure = await replayStep(step).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ isRetryable: false, statusCode: 402 });
+    expect(
+      JSON.parse((failure as { responseBody: string }).responseBody),
+    ).toEqual({
+      error: {
+        message: expect.any(String),
+        ...(resetsAt !== undefined && { resets_at: resetsAt }),
+        type: "claude_account_credits_required",
+      },
+    });
+  });
+});

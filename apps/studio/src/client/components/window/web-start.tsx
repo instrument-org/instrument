@@ -79,17 +79,16 @@ export function WebStart({
           <PageSection title="Frequently visited">
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-3">
               {frequent.map((page) => (
-                <PageContextMenu
-                  key={page.url}
-                  onOpen={openShortcut}
-                  onRemove={() => {
-                    hideFrequentSite(page.url);
-                  }}
-                  removeLabel="Remove from Frequently visited"
-                  url={page.url}
-                >
-                  <LinkDrag title={page.title} url={page.url}>
-                    {(dragProps) => (
+                <LinkDrag key={page.url} title={page.title} url={page.url}>
+                  {(dragProps) => (
+                    <PageContextMenu
+                      onOpen={openShortcut}
+                      onRemove={() => {
+                        hideFrequentSite(page.url);
+                      }}
+                      removeLabel="Remove from Frequently visited"
+                      url={page.url}
+                    >
                       <button
                         className="group flex min-w-0 flex-col items-start gap-3 rounded-xl border border-border bg-card p-4 text-left hover:bg-accent/50 data-[state=open]:bg-accent/50"
                         {...clicksFor(page.url, openShortcut)}
@@ -112,9 +111,9 @@ export function WebStart({
                           </span>
                         </span>
                       </button>
-                    )}
-                  </LinkDrag>
-                </PageContextMenu>
+                    </PageContextMenu>
+                  )}
+                </LinkDrag>
               ))}
             </div>
           </PageSection>

@@ -970,7 +970,7 @@ const MarkdownLink = ({
 
   if (href.startsWith("#")) {
     return (
-      // oxlint-disable-next-line studio/no-raw-anchor
+      // oxlint-disable-next-line studio/no-raw-anchor -- an in-page #anchor scrolls the document; ExternalLink would open it outside
       <a
         {...props}
         className={cn("cursor-pointer!", className)}
@@ -1002,7 +1002,7 @@ const MarkdownLink = ({
         },
       });
       return (
-        // oxlint-disable-next-line studio/no-raw-anchor
+        // oxlint-disable-next-line studio/no-raw-anchor -- a link the markdown handles itself, with its own click handler
         <a
           {...props}
           className={cn("cursor-pointer!", className)}

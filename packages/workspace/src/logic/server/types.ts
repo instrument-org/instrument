@@ -15,7 +15,7 @@ export type WorkspaceServerParentEvent =
 
 export type WorkspaceServerParentRef = ActorRef<
   // Needed so we can access the types-safe context from the parent
-  // oxlint-disable-next-line typescript/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any -- the parent's snapshot, typed only by its context
   MachineSnapshot<WorkspaceContext, any, any, any, any, any, any, any>,
   WorkspaceServerParentEvent
 >;

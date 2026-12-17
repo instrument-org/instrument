@@ -135,6 +135,7 @@
   ],
   "plugins": ["unicorn", "typescript", "oxc", "import", "react", "vitest"],
   "rules": {
+    "studio/disable-with-reason": "error",
     "studio/no-import-meta-url-pathname": "error",
     "import/no-cycle": ["error"],
     "import/no-named-as-default": ["error"],

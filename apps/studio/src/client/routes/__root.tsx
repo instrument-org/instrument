@@ -53,7 +53,7 @@ function Root({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <ThemeProvider>
       {/* This is the one spot where we use TooltipProvider */}
-      {/* oxlint-disable-next-line studio/one-tooltip-provider */}
+      {/* oxlint-disable-next-line studio/one-tooltip-provider -- each tab's root route has its one provider */}
       <TooltipProvider>{children}</TooltipProvider>
     </ThemeProvider>
   );

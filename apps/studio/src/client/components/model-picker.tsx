@@ -1057,7 +1057,7 @@ function VirtualRows({
   // moves them is the notice above them coming and going, and
   // each of those is already a render of this component. The equality guard
   // keeps a position that has not moved from writing anything.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs after every render on purpose; the equality guard stops a write
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list) {

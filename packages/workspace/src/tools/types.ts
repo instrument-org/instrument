@@ -54,7 +54,7 @@ export interface AgentTool<
   }) => ToolResultPart["output"];
 }
 
-// oxlint-disable-next-line typescript/no-explicit-any
+// oxlint-disable-next-line typescript/no-explicit-any -- any tool, whatever its input, output and context
 export type AnyAgentTool = AgentTool<any, any, any>;
 
 export type ToolName = z.output<typeof ToolNameSchema>;

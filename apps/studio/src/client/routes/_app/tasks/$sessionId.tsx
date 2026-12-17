@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_app/tasks/$sessionId")({
   // window reads it (`matchScreen`).
   beforeLoad: ({ params }) => {
     if (!StoreId.SessionSchema.safeParse(params.sessionId).success) {
-      // oxlint-disable-next-line typescript/only-throw-error
+      // oxlint-disable-next-line typescript/only-throw-error -- TanStack Router signals not found by throwing notFound()
       throw notFound();
     }
   },

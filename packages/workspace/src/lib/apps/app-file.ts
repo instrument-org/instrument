@@ -178,7 +178,7 @@ export function shownAppName(
 function appFolderName(raw: string): string {
   const name = raw
     .trim()
-    // eslint-disable-next-line no-control-regex
+    // eslint-disable-next-line no-control-regex -- control characters are what the pattern replaces
     .replaceAll(/[<>:"/\\|?*\u0000-\u001F]/g, "-")
     .replace(/^\.+/, "")
     .replaceAll(/\s+/g, " ")

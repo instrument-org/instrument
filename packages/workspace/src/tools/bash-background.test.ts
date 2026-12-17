@@ -117,7 +117,7 @@ function makeEnv() {
 }
 
 const it = base.extend<{ env: ReturnType<typeof makeEnv> }>({
-  // oxlint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line no-empty-pattern -- Vitest's fixture signature takes the fixtures object first
   env: async ({}, use) => {
     const env = makeEnv();
     await env.setup();
@@ -323,7 +323,7 @@ describe(
     it("keeps the cards and hand-offs a command collected before it moved", async ({
       env: { bash },
       // A snapshot in a concurrent test needs the test's own expect.
-      // oxlint-disable-next-line no-shadow
+      // oxlint-disable-next-line no-shadow -- a snapshot in a concurrent test needs the test's own expect
       expect,
     }) => {
       const started = await bash(": RAISE; sleep 5", 300);
@@ -524,7 +524,7 @@ describe(
         {
           env: { bash, chatRoot, kill },
           // expect.poll in a concurrent test needs the test's own expect.
-          // oxlint-disable-next-line no-shadow
+          // oxlint-disable-next-line no-shadow -- expect.poll in a concurrent test needs the test's own expect
           expect,
         },
       ) => {

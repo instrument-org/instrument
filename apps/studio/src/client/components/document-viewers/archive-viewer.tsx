@@ -98,7 +98,7 @@ export function ArchiveViewer({ file }: { file: ViewerFile }) {
     [deferredQuery, expanded, isFinding, root],
   );
 
-  // oxlint-disable-next-line react/incompatible-library
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual's functions can't be memoized; the compiler skips this component
   const virtualizer = useVirtualizer({
     count: rows.length,
     estimateSize: () => ROW_HEIGHT,

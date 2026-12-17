@@ -269,7 +269,7 @@ export function DataGrid({
   const visibleRows = table.getRowModel().rows;
   const visibleColumns = table.getVisibleLeafColumns();
 
-  // oxlint-disable-next-line react/incompatible-library
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual's functions can't be memoized; the compiler skips this component
   const rowVirtualizer = useVirtualizer({
     count: visibleRows.length,
     estimateSize: () => ROW_HEIGHT,

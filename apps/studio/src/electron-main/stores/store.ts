@@ -175,7 +175,7 @@ const confSerialize = (value: unknown) =>
  */
 export default class Store<
   // electron-store's own constraint, which the stores' interfaces satisfy.
-  // oxlint-disable-next-line typescript/no-explicit-any
+  // oxlint-disable-next-line typescript/no-explicit-any -- electron-store's own constraint
   T extends Record<string, any>,
 > extends ElectronStore<T> {
   // Declared without an initializer: electron-store reads and may write the

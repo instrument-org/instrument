@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_app/context/$id")({
   // reads it (`matchScreen`).
   beforeLoad: ({ params }) => {
     if (!ChatIdSchema.safeParse(params.id).success) {
-      // oxlint-disable-next-line typescript/only-throw-error
+      // oxlint-disable-next-line typescript/only-throw-error -- TanStack Router signals not found by throwing notFound()
       throw notFound();
     }
   },

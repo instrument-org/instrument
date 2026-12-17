@@ -939,3 +939,28 @@ new RuleTester({
     `import { setViewerZoomKeys } from "./keys"; const a = <div ref={(element) => element ? setViewerZoomKeys(element) : undefined} />;`,
   ],
 });
+
+const disableReasonRule = plugin.rules["disable-with-reason"];
+if (!disableReasonRule) {
+  throw new Error("The plugin has no studio/disable-with-reason rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("disable-with-reason", disableReasonRule, {
+  invalid: [
+    {
+      code: `// oxlint-disable-next-line no-console\nconsole.log(1);`,
+      errors: [{ messageId: "noReason" }],
+    },
+    {
+      code: `const a = (\n  <div>\n    {/* eslint-disable-next-line studio/no-raw-anchor */}\n    <a />\n  </div>\n);`,
+      errors: [{ messageId: "noReason" }],
+    },
+  ],
+  valid: [
+    `// oxlint-disable-next-line no-console -- the CLI's output\nconsole.log(1);`,
+    `const a = <div>{/* oxlint-disable-next-line studio/no-raw-anchor -- an in-page anchor */}</div>;`,
+    `// What a disable comment is for.\nconst b = 1;`,
+  ],
+});

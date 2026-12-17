@@ -31,6 +31,34 @@ const noRawAnchor = defineRule({
   },
 });
 
+const disableDirective = /^\s*(?:oxlint|eslint)-disable(?:-next-line|-line)?\b/;
+const disableReason = /\s--\s+\S/;
+
+const disableWithReason = defineRule({
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          if (
+            disableDirective.test(comment.value) &&
+            !disableReason.test(comment.value)
+          ) {
+            context.report({ loc: comment.loc, messageId: "noReason" });
+          }
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      noReason:
+        "A disable says why after ` -- `: `// oxlint-disable-next-line <rule> -- <why this line is the exception>`. Fix what the rule reports instead when there is no reason the rule is wrong here.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 /** Every call in `node`, those in functions defined inside it included. */
 function callsIn(node: ESTree.Node, found: ESTree.CallExpression[] = []) {
   if (node.type === "CallExpression") {
@@ -2698,6 +2726,7 @@ export default definePlugin({
   rules: {
     "bold-icons": boldIcons,
     "curly-apostrophes": curlyApostrophes,
+    "disable-with-reason": disableWithReason,
     "float-outside-tab": floatOutsideTab,
     "no-bare-windows-program": noBareWindowsProgram,
     "no-chmod-denial-on-windows": noChmodDenialOnWindows,

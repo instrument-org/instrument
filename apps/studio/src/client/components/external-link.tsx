@@ -23,7 +23,7 @@ export function ExternalLink(
   );
 
   return (
-    // oxlint-disable-next-line studio/no-raw-anchor
+    // oxlint-disable-next-line studio/no-raw-anchor -- ExternalLink is the anchor every other link goes through
     <a
       {...rest}
       className={cn("cursor-pointer!", className)}

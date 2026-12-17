@@ -967,7 +967,7 @@ function ActivityList({
 
   // Measured in layout px: inside the window's CSS `zoom` the default reads
   // the on-screen rect.
-  // oxlint-disable-next-line react/incompatible-library
+  // oxlint-disable-next-line react/incompatible-library -- TanStack Virtual's functions can't be memoized; the compiler skips this component
   const virtualizer = useVirtualizer({
     count: items.length,
     estimateSize: (index) => ESTIMATED_HEIGHT[items[index]?.kind ?? "action"],

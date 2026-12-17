@@ -183,7 +183,12 @@ function ReplyChart({
     Math.max(limit ?? 0, ...replies.map((reply) => reply.inputTokens)) * 1.1;
   const height = (count: number) => `${(count / top) * 100}%`;
   return (
-    <div className="mt-6">
+    // As wide as its bars at their widest (24px and a 1px gap), so the reply
+    // numbers under it sit under the first and last bar.
+    <div
+      className="mt-6"
+      style={{ maxWidth: `${Math.max(replies.length, 6) * 25}px` }}
+    >
       <div className="relative h-32">
         <div className="flex h-full items-end gap-px">
           {replies.map((reply, index) => (

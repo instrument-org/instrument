@@ -14,6 +14,9 @@ import {
 // person's Downloads folder under its title, the way their browser would
 // keep it.
 
+/** The page's link token. */
+const TOKEN = "abcdefghijklmnop";
+
 const PAGE = "<!doctype html><title>Weekly plan: Q4</title><p>Go.</p>";
 
 /** What the host answers, by the address asked. */
@@ -37,41 +40,33 @@ const page = () =>
   new Response(PAGE, { headers: { "content-type": "text/html" }, status: 200 });
 
 describe("fetchHostedPage", () => {
-  it("asks the page's own host for HTML, following no redirect on its own", async () => {
-    const { asked, fetch } = host({ [hostedPageUrl("weekly")]: page });
-    const fetched = await fetchHostedPage("weekly", { fetch });
+  it("asks the page's own host for HTML under its link token, following no redirect on its own", async () => {
+    const { asked, fetch } = host({ [hostedPageUrl("weekly", TOKEN)]: page });
+    const fetched = await fetchHostedPage("weekly", { fetch, token: TOKEN });
     expect("body" in fetched && new TextDecoder().decode(fetched.body)).toBe(
       PAGE,
     );
     expect(asked).toHaveLength(1);
-    expect(asked[0]?.url).toBe("https://weekly.instrument.page/");
+    expect(asked[0]?.url).toBe(
+      "https://weekly.instrument.page/abcdefghijklmnop/",
+    );
     expect(asked[0]?.init).toMatchObject({
       headers: { accept: "text/html" },
       redirect: "manual",
     });
   });
 
-  it("asks under the page's link token where the link names one", async () => {
-    const { asked, fetch } = host({
-      [hostedPageUrl("weekly", "abcdefghijklmnop")]: page,
-    });
-    expect(
-      await fetchHostedPage("weekly", { fetch, token: "abcdefghijklmnop" }),
-    ).toHaveProperty("body");
-    expect(asked[0]?.url).toBe(
-      "https://weekly.instrument.page/abcdefghijklmnop/",
-    );
-  });
-
   it("follows a redirect that stays on the host", async () => {
     const { asked, fetch } = host({
-      [hostedPageUrl("weekly")]: () =>
+      [hostedPageUrl("weekly", TOKEN)]: () =>
         new Response("", { headers: { location: "/index.html" }, status: 302 }),
       "https://weekly.instrument.page/index.html": page,
     });
-    expect(await fetchHostedPage("weekly", { fetch })).toHaveProperty("body");
+    expect(
+      await fetchHostedPage("weekly", { fetch, token: TOKEN }),
+    ).toHaveProperty("body");
     expect(asked.map((each) => each.url)).toEqual([
-      "https://weekly.instrument.page/",
+      "https://weekly.instrument.page/abcdefghijklmnop/",
       "https://weekly.instrument.page/index.html",
     ]);
   });
@@ -83,11 +78,11 @@ describe("fetchHostedPage", () => {
     ["the host over plain http", "http://weekly.instrument.page/"],
   ])("goes nowhere when sent to %s", async (_case, location) => {
     const { asked, fetch } = host({
-      [hostedPageUrl("weekly")]: () =>
+      [hostedPageUrl("weekly", TOKEN)]: () =>
         new Response("", { headers: { location }, status: 301 }),
       [location]: page,
     });
-    expect(await fetchHostedPage("weekly", { fetch })).toEqual({
+    expect(await fetchHostedPage("weekly", { fetch, token: TOKEN })).toEqual({
       failed: "sent the request elsewhere",
     });
     expect(asked).toHaveLength(1);
@@ -95,10 +90,13 @@ describe("fetchHostedPage", () => {
 
   it("gives up on a host that keeps redirecting", async () => {
     const { asked, fetch } = host({
-      [hostedPageUrl("weekly")]: () =>
-        new Response("", { headers: { location: "/" }, status: 302 }),
+      [hostedPageUrl("weekly", TOKEN)]: () =>
+        new Response("", {
+          headers: { location: "/abcdefghijklmnop/" },
+          status: 302,
+        }),
     });
-    expect(await fetchHostedPage("weekly", { fetch })).toEqual({
+    expect(await fetchHostedPage("weekly", { fetch, token: TOKEN })).toEqual({
       failed: "sent the request elsewhere",
     });
     expect(asked).toHaveLength(4);
@@ -106,22 +104,22 @@ describe("fetchHostedPage", () => {
 
   it.each([404, 204])("fails on an answer of %i", async (status) => {
     const { fetch } = host({
-      [hostedPageUrl("weekly")]: () => new Response(null, { status }),
+      [hostedPageUrl("weekly", TOKEN)]: () => new Response(null, { status }),
     });
-    expect(await fetchHostedPage("weekly", { fetch })).toEqual({
+    expect(await fetchHostedPage("weekly", { fetch, token: TOKEN })).toEqual({
       failed: `answered ${status.toString()}`,
     });
   });
 
   it("fails on a page the host says is too large", async () => {
     const { fetch } = host({
-      [hostedPageUrl("weekly")]: () =>
+      [hostedPageUrl("weekly", TOKEN)]: () =>
         new Response("", {
           headers: { "content-length": (17 * 1024 * 1024).toString() },
           status: 200,
         }),
     });
-    expect(await fetchHostedPage("weekly", { fetch })).toEqual({
+    expect(await fetchHostedPage("weekly", { fetch, token: TOKEN })).toEqual({
       failed: "is too large",
     });
   });
@@ -139,9 +137,10 @@ describe("fetchHostedPage", () => {
       },
     });
     const { fetch } = host({
-      [hostedPageUrl("weekly")]: () => new Response(body, { status: 200 }),
+      [hostedPageUrl("weekly", TOKEN)]: () =>
+        new Response(body, { status: 200 }),
     });
-    expect(await fetchHostedPage("weekly", { fetch })).toEqual({
+    expect(await fetchHostedPage("weekly", { fetch, token: TOKEN })).toEqual({
       failed: "is too large",
     });
     expect(sent).toBeLessThan(8);
@@ -154,7 +153,9 @@ describe("fetchHostedPage", () => {
           reject(new Error("The operation was aborted due to timeout"));
         });
       })) as typeof globalThis.fetch;
-    expect(await fetchHostedPage("weekly", { fetch, timeoutMs: 20 })).toEqual({
+    expect(
+      await fetchHostedPage("weekly", { fetch, timeoutMs: 20, token: TOKEN }),
+    ).toEqual({
       failed: "did not answer in time",
     });
   });
@@ -164,7 +165,7 @@ describe("fetchHostedPage", () => {
       Promise.reject(
         new Error("getaddrinfo ENOTFOUND"),
       )) as typeof globalThis.fetch;
-    expect(await fetchHostedPage("weekly", { fetch })).toEqual({
+    expect(await fetchHostedPage("weekly", { fetch, token: TOKEN })).toEqual({
       failed: "could not be reached: getaddrinfo ENOTFOUND",
     });
   });

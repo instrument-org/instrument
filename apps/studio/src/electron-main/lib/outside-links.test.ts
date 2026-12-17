@@ -686,7 +686,7 @@ describe("a page link", () => {
     const fetched: string[] = [];
     const keptAs: [string, Uint8Array][] = [];
     expect(
-      await asksOfOutsideLink("instrument://page/weekly", {
+      await asksOfOutsideLink("instrument://page/weekly/abcdefghijklmnop", {
         fetchPage: (id) => {
           fetched.push(id);
           return handed();
@@ -704,10 +704,10 @@ describe("a page link", () => {
   });
 
   it("fetches the page under the link token the link names", async () => {
-    const tokens: (string | undefined)[] = [];
+    const tokens: string[] = [];
     await asksOfOutsideLink("instrument://page/weekly/abcdefghijklmnop", {
       fetchPage: (_id, options) => {
-        tokens.push(options?.token);
+        tokens.push(options.token);
         return handed();
       },
       keepPage: kept,
@@ -718,7 +718,7 @@ describe("a page link", () => {
   it("says the host did not answer, keeping nothing", async () => {
     let keeps = 0;
     expect(
-      await asksOfOutsideLink("instrument://page/weekly", {
+      await asksOfOutsideLink("instrument://page/weekly/abcdefghijklmnop", {
         fetchPage: refused,
         keepPage: (id) => {
           keeps += 1;
@@ -737,7 +737,7 @@ describe("a page link", () => {
 
   it("says when no copy could be kept", async () => {
     expect(
-      await asksOfOutsideLink("instrument://page/weekly", {
+      await asksOfOutsideLink("instrument://page/weekly/abcdefghijklmnop", {
         fetchPage: handed,
         keepPage: () => Promise.reject(new Error("EACCES")),
       }),
@@ -750,7 +750,7 @@ describe("a page link", () => {
     const gated: string[] = [];
     const asked: unknown[] = [];
     const logged: string[] = [];
-    await openOutsideLink("instrument://page/weekly", {
+    await openOutsideLink("instrument://page/weekly/abcdefghijklmnop", {
       ask: (asks) => asked.push(asks),
       comeForward: () => undefined,
       checks: { fetchPage: handed, keepPage: kept },
@@ -761,7 +761,7 @@ describe("a page link", () => {
       log: (line) => logged.push(line),
       waiting: () => 0,
     });
-    expect(gated).toEqual(["instrument://page/weekly"]);
+    expect(gated).toEqual(["instrument://page/weekly/abcdefghijklmnop"]);
     expect(logged).toEqual(["A page link asks the window to openFile"]);
     expect(asked).toEqual([
       [{ hostPath: "/Users/mac-user/Downloads/weekly.html", type: "openFile" }],

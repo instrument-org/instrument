@@ -52,10 +52,9 @@ const SENT: [string, string][] = [
   ["a settings section", "instrument://settings/skills"],
   ["an app's page", "instrument://app/gmail"],
   ["a skill", "instrument://skill/instrument:create-page"],
-  ["a page by its id", "instrument://page/abcdefghijkl"],
-  ["a titled page", "instrument://page/q3-board-update-abcdefghijkl"],
+  ["a page by its id", "instrument://page/abcdefghijkl/linktokenlinktok"],
   [
-    "a page with its link token",
+    "a titled page",
     "instrument://page/q3-board-update-abcdefghijkl/linktokenlinktok",
   ],
   // apps/web open page (newChatLinkFor), which emails link to

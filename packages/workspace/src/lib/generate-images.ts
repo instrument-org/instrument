@@ -32,12 +32,19 @@ import {
   wrapImageModel,
 } from "ai";
 import { err, ok, type Result, ResultAsync } from "neverthrow";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { type WorkspaceConfig } from "../types";
 import { recordActivity } from "./activity/record";
+import { classifyProviderError } from "./classify-provider-error";
 import { TypedError } from "./errors";
+import {
+  MAX_RETRY_AFTER_MS,
+  readRetryHeaders,
+  retryDelayMs,
+} from "./provider-retry";
 
 /**
  * Our platform turned an image away for the account's plan: no plan that
@@ -326,22 +333,29 @@ export async function generateBufferedImage({
           ? { [namespace]: providerParams }
           : undefined;
 
-      const imageResult = await generateImage({
-        abortSignal: signal,
-        aspectRatio,
-        headers,
-        model:
-          config.type === OUR_MODELS.providerType
-            ? wrapImageModel({ middleware: readRefusal, model })
-            : model,
-        n: count,
-        prompt:
-          sourceImages && sourceImages.length > 0
-            ? { images: sourceImages, text: prompt }
-            : prompt,
-        providerOptions,
-        size,
-      });
+      const imageResult = await withImageRetries(
+        () =>
+          generateImage({
+            abortSignal: signal,
+            aspectRatio,
+            headers,
+            // Retried by `withImageRetries`, which leaves alone a refusal no
+            // retry changes.
+            maxRetries: 0,
+            model:
+              config.type === OUR_MODELS.providerType
+                ? wrapImageModel({ middleware: readRefusal, model })
+                : model,
+            n: count,
+            prompt:
+              sourceImages && sourceImages.length > 0
+                ? { images: sourceImages, text: prompt }
+                : prompt,
+            providerOptions,
+            size,
+          }),
+        signal,
+      );
 
       const appliedParameters = appliedParametersFrom({
         aspectRatio,
@@ -375,17 +389,65 @@ export async function generateBufferedImage({
         cause: generationError,
         responseBody,
       });
-      // A stop through the call's own signal is the person's choice, not a
-      // failure to report.
+      // A stop through the call's own signal is the person's choice, and a
+      // refusal the provider named (no credit, a refused key, throttling) is
+      // the person's account's, not a failure to report.
       if (
         !NoImageGeneratedError.isInstance(generationError) &&
-        !signal.aborted
+        !signal.aborted &&
+        classifyProviderError(generationError).kind === "unknown"
       ) {
         workspaceConfig.captureException(error);
       }
       return error;
     },
   );
+}
+
+/** Attempts after the first, as the AI SDK gives a call by default. */
+const IMAGE_RETRIES = 2;
+
+/** The first wait between attempts, as the AI SDK's own. */
+const IMAGE_RETRY_BASE_MS = 2000;
+
+/**
+ * Make an image request, trying again only on what waiting can end
+ * (throttling, a provider's own failure, a dropped connection), as a chat's
+ * request is retried. A spent balance, a refused key or a refused prompt
+ * answers every attempt the same way, so it fails on the first.
+ */
+async function withImageRetries<T>(
+  attempt: () => Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  for (let retryCount = 1; ; retryCount++) {
+    try {
+      return await attempt();
+    } catch (error) {
+      const { kind } = classifyProviderError(error);
+      const { retryAfterMs, shouldRetry } = APICallError.isInstance(error)
+        ? readRetryHeaders(error.responseHeaders)
+        : {};
+      if (
+        retryCount > IMAGE_RETRIES ||
+        signal.aborted ||
+        (kind !== "rate-limit" && kind !== "transient") ||
+        shouldRetry === false ||
+        (retryAfterMs ?? 0) > MAX_RETRY_AFTER_MS
+      ) {
+        throw error;
+      }
+      await sleep(
+        retryDelayMs({
+          baseMs: IMAGE_RETRY_BASE_MS,
+          retryAfterMs,
+          retryCount,
+        }),
+        undefined,
+        { signal },
+      );
+    }
+  }
 }
 
 type ImageStreamArgs = {

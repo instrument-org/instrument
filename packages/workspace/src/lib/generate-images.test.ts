@@ -475,3 +475,52 @@ describe("generateImageStream", () => {
     expect(workspaceConfig.captureException).not.toHaveBeenCalled();
   });
 });
+
+describe("an image request that fails", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  /** A provider's refusal, as the SDK raises it; asks for no wait between tries. */
+  const refusal = (statusCode: number, body: object) =>
+    new APICallError({
+      message: "Refused",
+      requestBodyValues: {},
+      responseBody: JSON.stringify(body),
+      responseHeaders: { "retry-after-ms": "0" },
+      statusCode,
+      url: "https://api.openai.com/v1/images/generations",
+    });
+
+  it.each([
+    [
+      "a spent balance",
+      refusal(429, {
+        error: { code: "insufficient_quota", message: "No credits" },
+      }),
+    ],
+    ["a refused key", refusal(401, { error: { code: "invalid_api_key" } })],
+  ])("fails on the first try on %s, unreported", async (_, error) => {
+    const selected = mockImageModel("openai");
+    vi.mocked(generateImage).mockRejectedValue(error);
+
+    const [only] = await collectStream(selected);
+
+    expect(only?.isErr()).toBe(true);
+    expect(generateImage).toHaveBeenCalledOnce();
+    expect(workspaceConfig.captureException).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["throttling", refusal(429, { error: { code: "rate_limit_exceeded" } })],
+    ["the provider's own failure", refusal(500, { error: {} })],
+  ])("tries again on %s", async (_, error) => {
+    const selected = mockImageModel("openai");
+    vi.mocked(generateImage).mockRejectedValueOnce(error);
+
+    const [only] = await collectStream(selected);
+
+    expect(only?.isOk()).toBe(true);
+    expect(generateImage).toHaveBeenCalledTimes(2);
+  });
+});

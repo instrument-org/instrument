@@ -111,7 +111,13 @@ export function startRecovery({
 
   // The launch after a recovery window is always the app's own, so a window
   // that can't come up never stands in its way.
+  let isOpeningTheApp = false;
   const openTheApp = (why: unknown) => {
+    // Ending the process fails a page still loading, which comes here again.
+    if (isOpeningTheApp) {
+      return;
+    }
+    isOpeningTheApp = true;
     noteStartupLine(
       `recovery window didn't open: ${why instanceof Error ? why.message : String(why)}`,
     );

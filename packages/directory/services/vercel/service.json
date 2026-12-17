@@ -33,7 +33,8 @@
     {
       "format": "cli",
       "name": "vercel",
-      "auth": "oauth"
+      "auth": "oauth",
+      "limits": "Uses the user's own `vercel login` sign-in; `vercel whoami` shows the account. Commands run against the user's current team; `--scope <team-slug>` runs one against another team."
     }
   ],
   "docsUrl": "https://vercel.com/docs",

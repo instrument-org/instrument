@@ -59,7 +59,8 @@
     {
       "format": "cli",
       "name": "gh",
-      "auth": "oauth"
+      "auth": "oauth",
+      "limits": "Uses the user's own `gh auth login` sign-in; `gh auth status` shows the account. `--repo owner/name` picks a repository from any folder, and list and view commands take `--json <fields>`."
     }
   ],
   "macBundleIds": ["com.github.GitHubClient"],

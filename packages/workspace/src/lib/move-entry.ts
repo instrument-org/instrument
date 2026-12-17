@@ -42,8 +42,12 @@ export function freeEntryName(dir: string, name: string): string {
  * whole. Synchronous, for the migrations that run before anything opens
  * what they move.
  */
-export function moveEntrySync(from: string, to: string): void {
-  if (placeEntrySync(from, to) === "copied") {
+export function moveEntrySync(
+  from: string,
+  to: string,
+  onLinkLeft?: LinkLeft,
+): void {
+  if (placeEntrySync(from, to, undefined, onLinkLeft) === "copied") {
     const aside = setAsideSync(from);
     try {
       removeEntrySync(aside);
@@ -96,7 +100,13 @@ export function placeEntrySync(
  * behind: extended attributes (Finder tags, where a download came from),
  * resource forks and ACLs. ditto follows a link given as the whole entry, so
  * that one is copied as {@link copyTreeSync} copies it, as is everything on
- * other systems.
+ * other systems. So is a folder with a socket or a pipe in it: ditto fails on
+ * a socket and waits forever on a pipe nothing writes to.
+ *
+ * A ditto copy is counted against the original before it returns, and one
+ * with fewer entries throws: where the place copied to folds case and the
+ * original does not, ditto writes two names that differ only by case into
+ * one file and reports success, and the caller deletes the original next.
  */
 export function copyEntrySync(
   from: string,
@@ -104,15 +114,51 @@ export function copyEntrySync(
   onLinkLeft?: LinkLeft,
 ): void {
   if (process.platform === "darwin" && !fs.lstatSync(from).isSymbolicLink()) {
-    childProcess.execFileSync(DITTO_PATH, [from, to], {
-      stdio: ["ignore", "ignore", "pipe"],
-    });
-    return;
+    const original = surveySync(from);
+    if (!original.special) {
+      childProcess.execFileSync(DITTO_PATH, [from, to], {
+        stdio: ["ignore", "ignore", "pipe"],
+      });
+      const copied = surveySync(to);
+      if (copied.entries < original.entries) {
+        throw new Error(
+          `The copy of ${from} at ${to} has ${copied.entries.toString()} of its ${original.entries.toString()} files and folders`,
+        );
+      }
+      return;
+    }
   }
   copyTreeSync(from, to, onLinkLeft);
 }
 
 const DITTO_PATH = "/usr/bin/ditto";
+
+/**
+ * How many files, folders and links are at and under `entry`, and whether a
+ * socket or a pipe is among them. The `._` files ditto writes beside a file
+ * where the disk keeps no extended attributes are not counted, on either
+ * side of a copy.
+ */
+function surveySync(entry: string): { entries: number; special: boolean } {
+  let entries = 1;
+  let special = false;
+  const stats = fs.lstatSync(entry);
+  if (stats.isFIFO() || stats.isSocket()) {
+    return { entries: 0, special: true };
+  }
+  if (stats.isDirectory()) {
+    // oxlint-disable-next-line studio/no-sync-content-read -- a move runs before anything opens what it moves, so it stays synchronous like the rest of this module
+    for (const name of fs.readdirSync(entry)) {
+      if (name.startsWith("._")) {
+        continue;
+      }
+      const within = surveySync(path.join(entry, name));
+      entries += within.entries;
+      special ||= within.special;
+    }
+  }
+  return { entries, special };
+}
 
 /** Told of a link a copy could not make at `to`, which it left out. */
 type LinkLeft = (link: string, error: unknown) => void;
@@ -292,17 +338,18 @@ function unlinkLinksWithinSync(dir: string): void {
  * `from` to `to` as {@link moveEntrySync} moves it, or where `to` is a folder
  * already, each entry of `from` into it the same way, and `from` removed once
  * it is empty. An entry whose place is taken by anything but a folder to
- * merge into is left where it was and named to `onLeft`. Returns whether it
- * moved anything. Throws as `moveEntrySync` does, leaving what it had not
+ * merge into is left where it was and named to `onLeft`, and `onLinkLeft`
+ * hears of each link a copy left out. Returns whether it moved anything. Throws as `moveEntrySync` does, leaving what it had not
  * reached yet where it was.
  */
 export function mergeEntrySync(
   from: string,
   to: string,
   onLeft: (from: string, to: string) => void,
+  onLinkLeft?: LinkLeft,
 ): boolean {
   if (!entryExists(to)) {
-    moveEntrySync(from, to);
+    moveEntrySync(from, to, onLinkLeft);
     return true;
   }
   if (!isDirectorySync(from) || !isDirectorySync(to)) {
@@ -312,8 +359,12 @@ export function mergeEntrySync(
   let moved = false;
   for (const name of fs.readdirSync(from)) {
     moved =
-      mergeEntrySync(path.join(from, name), path.join(to, name), onLeft) ||
-      moved;
+      mergeEntrySync(
+        path.join(from, name),
+        path.join(to, name),
+        onLeft,
+        onLinkLeft,
+      ) || moved;
   }
   removeIfEmptySync(from);
   return moved;

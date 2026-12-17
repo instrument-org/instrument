@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import childProcess, { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -45,6 +45,45 @@ function acrossVolumes(from: string) {
     rename(source, destination);
   });
 }
+
+describe.skipIf(process.platform === "win32")("copying a folder", () => {
+  it("leaves out a pipe in it, which the system's copy would wait on forever", () => {
+    const from = path.join(dir.path, "piped");
+    write(path.join(from, "report.md"), "mine");
+    execFileSync("mkfifo", [path.join(from, "events")]);
+    vi.spyOn(childProcess, "execFileSync").mockImplementation(() => {
+      throw new Error("ditto never returns from a pipe");
+    });
+    const to = path.join(dir.path, "piped-copy");
+
+    copyEntrySync(from, to);
+
+    expect(fs.readdirSync(to)).toEqual(["report.md"]);
+  });
+
+  it.skipIf(process.platform !== "darwin")(
+    "throws when the copy has fewer files than the original, as where two names differing by case land in one",
+    () => {
+      const from = path.join(dir.path, "cased");
+      write(path.join(from, "Notes.md"), "one");
+      write(path.join(from, "plan.md"), "two");
+      const to = path.join(dir.path, "cased-copy");
+      const ditto = childProcess.execFileSync;
+      vi.spyOn(childProcess, "execFileSync").mockImplementation(
+        (file, args, options) => {
+          const copied = ditto(file, args, options);
+          fs.unlinkSync(path.join(to, "plan.md"));
+          return copied;
+        },
+      );
+
+      expect(() => {
+        copyEntrySync(from, to);
+      }).toThrow("has 2 of its 3 files and folders");
+      expect(listing(from)).toEqual(["Notes.md", "plan.md"]);
+    },
+  );
+});
 
 describe("moving across volumes", () => {
   it("copies links as links, and deletes the original's links, never what they point to", () => {

@@ -152,6 +152,25 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 - A restart while the updater reads busy quits plainly with an update still staged ([relaunch.ts](/apps/studio/src/electron-main/lib/relaunch.ts)).
 - `INSTRUMENT_TEST_COPY` naming a folder that is not the app's deletes `bin`, `uv` and `skills` in it ([runtime-dir.ts](/apps/studio/src/electron-main/lib/runtime-dir.ts)).
 
+## The workspace move, read again
+
+A sixth reader took the move alone, end to end, after F and G. Probes ran on macOS with a second volume made from a disk image; Windows and Linux were read.
+
+### T. A pipe in the person's files hangs a move across volumes on macOS, and a socket fails it
+
+- Status: fixed (a folder with either in it is copied entry by entry, which leaves them out)
+- Impact: critical with a pipe (the app never opens again), high with a socket (the move fails on every launch)
+- Where: [move-entry.ts](/packages/workspace/src/lib/move-entry.ts) `copyEntrySync`
+- What: `ditto` waits forever on a named pipe nothing writes to and exits 1 on a socket (a dev server's stale `dev.sock` in a project). The copy runs before any window.
+- Verification: both run against `ditto`; the pipe held it until it was killed.
+
+### U. A copy from a case-sensitive volume to one that folds case merges two names into one file, and the original is deleted
+
+- Status: fixed (a `ditto` copy with fewer entries than the original throws before anything is set aside)
+- Impact: high, narrow (one file's contents lost for good)
+- Where: [move-entry.ts](/packages/workspace/src/lib/move-entry.ts) `copyEntrySync`, `moveEntrySync`
+- Verification: `Notes.md` and `notes.md` on a case-sensitive APFS image became one file and `ditto` exited 0; with the check the copy throws. A copy to exFAT, where `ditto` adds `._` files, passes.
+
 ## Checked and found bounded
 
 The workspace host (three restarts, growing delays), the records copier (one restart per 30 seconds), the workers, renderer reloads, the idle restart (two attempts per version), the updater's polling, port binds, agent request retries, crash reporting and logging, the pending move's and the machine-data move's stand-down while a live process has the workspace open, the app's own recursive deletes (the `studio/no-junction-following-fs` rule and the helpers in `move-entry.ts`), chat and workspace deletes (to the Trash), and migrations at launch (each caught and retried on the next).

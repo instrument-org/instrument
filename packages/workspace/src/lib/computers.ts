@@ -29,8 +29,8 @@ type ComputerState =
   | { kind: "unknown" };
 
 /**
- * The computers using the workspace (`listWorkspaceDevices`, phones left
- * out), this one first, then the rest by name.
+ * The computers using the workspace (`listWorkspaceDevices`), this one
+ * first, then the rest by name.
  */
 export async function listComputers({
   devicesDir = defaultDevicesDir(),
@@ -46,26 +46,22 @@ export async function listComputers({
     devicesDir,
     now: now.getTime(),
   });
-  return devices.flatMap((device): Computer[] =>
-    device.form === "phone"
-      ? []
-      : [
-          {
-            device: device.device,
-            ...(device.form && { form: device.form }),
-            here: device.thisDevice,
-            name: device.name,
-            platform: device.platform,
-            state: device.thisDevice
-              ? { kind: "awake" }
-              : device.state
-                ? device.state.state === "awake"
-                  ? { kind: "awake" }
-                  : { kind: device.state.state, since: device.state.since }
-                : { kind: "unknown" },
-            takesTasks: device.state?.takesTasks === true,
-          },
-        ],
+  return devices.map(
+    (device): Computer => ({
+      device: device.device,
+      ...(device.form && { form: device.form }),
+      here: device.thisDevice,
+      name: device.name,
+      platform: device.platform,
+      state: device.thisDevice
+        ? { kind: "awake" }
+        : device.state
+          ? device.state.state === "awake"
+            ? { kind: "awake" }
+            : { kind: device.state.state, since: device.state.since }
+          : { kind: "unknown" },
+      takesTasks: device.state?.takesTasks === true,
+    }),
   );
 }
 

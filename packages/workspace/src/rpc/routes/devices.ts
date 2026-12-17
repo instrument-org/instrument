@@ -11,7 +11,7 @@ import { distinct, liveRead } from "../live-read";
 
 const WorkspaceDeviceSchema = z.object({
   device: z.string(),
-  form: z.enum(["desktop", "laptop", "phone"]).optional(),
+  form: z.enum(["desktop", "laptop"]).optional(),
   name: z.string(),
   platform: z.string(),
   /** Epoch milliseconds. */

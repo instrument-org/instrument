@@ -9,7 +9,6 @@ import { getSharedNow } from "@/client/lib/relative-time";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { DesktopIcon } from "@phosphor-icons/react/Desktop";
-import { DeviceMobileIcon } from "@phosphor-icons/react/DeviceMobile";
 import { LaptopIcon } from "@phosphor-icons/react/Laptop";
 import { MonitorIcon } from "@phosphor-icons/react/Monitor";
 import { useQuery } from "@tanstack/react-query";
@@ -27,7 +26,7 @@ type WorkspaceDevice =
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * Every computer and phone using the Instrument folder, each with what it
+ * Every computer using the Instrument folder, each with what it
  * is and whether it is awake, this one first.
  */
 export function ComputersSection() {
@@ -37,7 +36,7 @@ export function ComputersSection() {
   return (
     <SettingsPageBody>
       <SettingsPageHead title="Computers">
-        Computers and phones using this Instrument folder.
+        Computers using this Instrument folder.
       </SettingsPageHead>
       {devices && devices.length > 0 ? (
         <SettingsCard>
@@ -66,9 +65,6 @@ function DeviceIcon({ form }: { form: WorkspaceDevice["form"] }) {
     }
     case "laptop": {
       return <LaptopIcon />;
-    }
-    case "phone": {
-      return <DeviceMobileIcon />;
     }
     default: {
       return <MonitorIcon />;

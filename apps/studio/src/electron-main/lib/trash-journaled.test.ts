@@ -9,13 +9,15 @@ import { FINDER_DELETE } from "./finder-trash";
 import { TrashNoPermissionError } from "./mac-native";
 import { trashAndLocate } from "./trash-journaled";
 
-// What the Mac's own call and Finder answer, which a test sets.
+// What the Mac's Trash calls and Finder answer, which a test sets.
 const mac = vi.hoisted(() => ({
   finder: vi.fn<(at: string) => Promise<string>>(),
   native: vi.fn<(at: string) => Promise<null | string | undefined>>(),
+  recycle: vi.fn<(at: string) => Promise<null | string | undefined>>(),
 }));
 vi.mock(import("./mac-native"), async (importOriginal) => ({
   ...(await importOriginal()),
+  recycleItem: (at: string) => mac.recycle(at),
   trashItem: (at: string) => mac.native(at),
 }));
 vi.mock(import("./finder-trash"), async (importOriginal) => ({
@@ -31,34 +33,55 @@ const ICLOUD_TRASH = "/Users/mac-user/Library/Mobile Documents/.Trash/a.md";
 describe("trashAndLocate", () => {
   beforeEach(() => {
     mac.native.mockReset();
+    mac.recycle.mockReset();
     mac.finder.mockReset();
   });
 
-  it("asks Finder when the Mac's own call refuses for want of permission, and answers where Finder put it", async () => {
+  it("recycles through NSWorkspace when the Mac's own call refuses for want of permission, and answers where it landed", async () => {
     mac.native.mockRejectedValue(
       new TrashNoPermissionError(
         "“a.md” couldn’t be moved to the trash because you don’t have permission to access it.",
       ),
     );
-    mac.finder.mockResolvedValue(ICLOUD_TRASH);
+    mac.recycle.mockResolvedValue(ICLOUD_TRASH);
 
     expect(await trashAndLocate("/Users/mac-user/Documents/a.md")).toEqual({
       inTrash: ICLOUD_TRASH,
     });
+    expect(mac.finder).not.toHaveBeenCalled();
   });
 
-  it("leaves Finder alone for any other refusal", async () => {
+  it("asks Finder only when NSWorkspace refuses too", async () => {
+    const landed = "/Users/mac-user/Library/CloudStorage/Dropbox/.Trash/a.md";
+    mac.native.mockRejectedValue(
+      new TrashNoPermissionError("couldn’t be moved to the trash"),
+    );
+    mac.recycle.mockRejectedValue(
+      new Error("You do not have permission to move the file to the trash."),
+    );
+    mac.finder.mockResolvedValue(landed);
+
+    expect(
+      await trashAndLocate("/Users/mac-user/Library/CloudStorage/Dropbox/a.md"),
+    ).toEqual({ inTrash: landed });
+  });
+
+  it("leaves NSWorkspace alone for any other refusal", async () => {
     mac.native.mockRejectedValue(new Error("The disk is full."));
 
     await expect(trashAndLocate("/Users/mac-user/a.md")).rejects.toThrow(
       "The disk is full.",
     );
+    expect(mac.recycle).not.toHaveBeenCalled();
     expect(mac.finder).not.toHaveBeenCalled();
   });
 
-  it("throws the Mac's own refusal when Finder fails too", async () => {
+  it("throws the first refusal when NSWorkspace and Finder refuse too", async () => {
     mac.native.mockRejectedValue(
       new TrashNoPermissionError("couldn’t be moved to the trash"),
+    );
+    mac.recycle.mockRejectedValue(
+      new Error("You do not have permission to move the file to the trash."),
     );
     mac.finder.mockRejectedValue(
       new Error("Not authorized to send Apple events to Finder. (-1743)"),

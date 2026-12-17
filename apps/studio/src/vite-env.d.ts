@@ -45,11 +45,14 @@ declare namespace NodeJS {
       FAKE_MICROPHONE: string | undefined;
       FORCE_DEV_AUTO_UPDATE: string | undefined;
       GITHUB_ACTIONS: string | undefined;
+      GITHUB_STEP_SUMMARY: string | undefined;
       HOME: string | undefined; // Only used in workspace
       /** Dev and preview builds only: each minute of the automatic restart's waits becomes a second. */
       IDLE_RESTART_FAST: string | undefined;
       /** Dev only: stage a made-up update and install it by restarting the same build. */
       IDLE_RESTART_SIMULATE: string | undefined;
+      /** Set on the login shell that reads the person's PATH; a launch with it exits. See packages/workspace/src/lib/shell-path-probe.ts. */
+      INSTRUMENT_SHELL_PATH_PROBE: string | undefined;
       /** A copy started for testing: an absolute path for its own folder, or `1` to keep this computer's data. See packages/workspace/src/lib/test-copy.ts. */
       INSTRUMENT_TEST_COPY: string | undefined;
       /** Test seam, preview builds only: the update feed a preview checks, which turns its updater on. */

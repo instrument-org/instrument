@@ -32,7 +32,7 @@ function describes(id: string, file: object) {
 }
 
 describe("listWorkspaceDevices", () => {
-  it("lists this device first, then the rest by name, each with its form and state", async () => {
+  it("lists this device first, then the other computers by name, each with its form and state", async () => {
     const seenAt = now.toISOString();
     describes(here, {
       form: "laptop",
@@ -85,13 +85,6 @@ describe("listWorkspaceDevices", () => {
         thisDevice: true,
       },
       {
-        form: "phone",
-        name: "Alex's iPhone",
-        state: undefined,
-        takesTasks: undefined,
-        thisDevice: false,
-      },
-      {
         form: "desktop",
         name: "Attic PC",
         state: "awake",
@@ -99,6 +92,77 @@ describe("listWorkspaceDevices", () => {
         thisDevice: false,
       },
     ]);
+  });
+
+  it("lists one row for devices on one computer, the awake one over a newer closed one", async () => {
+    const preview = DeviceIdSchema.parse("dev_PREV1EW1");
+    const installed = DeviceIdSchema.parse("dev_1NSTA11D");
+    const laptop = {
+      home: "/Users/mac-user",
+      name: "Alex’s MacBook Air",
+      platform: "darwin",
+    };
+    describes(here, {
+      name: "Studio",
+      platform: "darwin",
+      seenAt: now.toISOString(),
+    });
+    describes(installed, { ...laptop, seenAt: "2026-12-10T12:00:00.000Z" });
+    describes(preview, { ...laptop, seenAt: "2026-12-14T12:00:00.000Z" });
+    const status = {
+      app: "3.2.0",
+      busy: 0,
+      locked: false,
+      power: "battery" as const,
+      takesTasks: false,
+    };
+    await writeDeviceStatusFile({
+      device: installed,
+      devicesDir,
+      status: {
+        ...status,
+        since: new Date("2026-12-15T08:00:00.000Z"),
+        state: "awake",
+      },
+      writtenAt: now,
+    });
+    await writeDeviceStatusFile({
+      device: preview,
+      devicesDir,
+      status: {
+        ...status,
+        since: new Date("2026-12-15T10:00:00.000Z"),
+        state: "closed",
+      },
+      writtenAt: new Date("2026-12-15T10:00:00.000Z"),
+    });
+
+    const listed = await listWorkspaceDevices({
+      device: here,
+      devicesDir,
+      now: now.getTime(),
+    });
+
+    expect(listed.map(({ device }) => device)).toEqual([here, installed]);
+  });
+
+  it("lists this device over another on the same computer", async () => {
+    const other = DeviceIdSchema.parse("dev_0THER111");
+    const laptop = {
+      home: "/Users/mac-user",
+      name: "Studio",
+      platform: "darwin",
+    };
+    describes(here, { ...laptop, seenAt: "2026-12-01T12:00:00.000Z" });
+    describes(other, { ...laptop, seenAt: now.toISOString() });
+
+    const listed = await listWorkspaceDevices({
+      device: here,
+      devicesDir,
+      now: now.getTime(),
+    });
+
+    expect(listed.map(({ device }) => device)).toEqual([here]);
   });
 
   it("leaves out a form a later build wrote that this one does not know", async () => {

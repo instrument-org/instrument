@@ -44,6 +44,7 @@ import {
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { ArrowLeftIcon } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
+import { ChartDonutIcon } from "@phosphor-icons/react/ChartDonut";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { CodeIcon } from "@phosphor-icons/react/Code";
 import { LinkBreakIcon } from "@phosphor-icons/react/LinkBreak";
@@ -944,6 +945,7 @@ function readsInWords(location: TabLocation) {
     }
     case "chat":
     case "chats":
+    case "context":
     case "debug":
     case "missing":
     case "newChat":
@@ -1062,6 +1064,11 @@ function locationMark(location: TabLocation): ReactNode {
         <CheckSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
       );
     }
+    case "context": {
+      return (
+        <ChartDonutIcon className="size-3.5 shrink-0 text-muted-foreground" />
+      );
+    }
   }
 }
 
@@ -1079,6 +1086,7 @@ function locationText(location: TabLocation, address: string | undefined) {
     case "builtin":
     case "chat":
     case "chats":
+    case "context":
     case "newChat":
     case "newTab":
     case "task": {

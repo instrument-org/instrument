@@ -236,17 +236,6 @@ export async function createOpenRouterSDK(
   });
 }
 
-export async function createTogetherAISDK(
-  config: AIGatewayProviderConfig.Type,
-  workspaceServerURL: WorkspaceServerURL,
-  fetch?: Fetch,
-) {
-  const baseURL = internalURL({ config, workspaceServerURL });
-  const apiKey = internalAPIKey();
-  const { createTogetherAI } = await import("@ai-sdk/togetherai");
-  return createTogetherAI({ apiKey, baseURL, fetch });
-}
-
 export function createVercelSDK(
   config: AIGatewayProviderConfig.Type,
   workspaceServerURL: WorkspaceServerURL,

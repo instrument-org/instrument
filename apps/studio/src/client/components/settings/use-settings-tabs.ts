@@ -13,7 +13,7 @@ export type SettingsTabGroup = { label?: string; tabs: SettingsTab[] };
  * The tabs Settings lists, in its sidebar's groups: the app itself and who
  * is logged in to it, what its chats work with, what it may reach and keeps
  * on this computer, and Computers while the `other_computers` flag is on and
- * a second computer or a phone uses the Instrument folder, then the build,
+ * a second computer uses the Instrument folder, then the build,
  * Labs while a flag is in it, and in developer mode Developer.
  */
 export function useSettingsTabGroups(): SettingsTabGroup[] {
@@ -23,7 +23,7 @@ export function useSettingsTabGroups(): SettingsTabGroup[] {
     ...rpcClient.workspace.devices.live.experimental_liveOptions(),
     enabled: otherComputers,
   });
-  const hasOtherDevice =
+  const hasOtherComputer =
     otherComputers && devices?.some((device) => !device.thisDevice) === true;
 
   return [
@@ -35,7 +35,7 @@ export function useSettingsTabGroups(): SettingsTabGroup[] {
         "Permissions",
         "Activity",
         "Storage",
-        ...(hasOtherDevice ? (["Computers"] as const) : []),
+        ...(hasOtherComputer ? (["Computers"] as const) : []),
       ],
     },
     {

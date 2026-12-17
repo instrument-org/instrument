@@ -79,7 +79,7 @@ export const webFetchCapability = defineCapability({
       .max(CACHE_TTL_SECONDS)
       .optional()
       .meta({
-        description: `How old a already-fetched copy of this URL may be, in seconds. A page fetched in the last ${CACHE_TTL_SECONDS} seconds is served from memory without asking the site again, and the result says how old it was. Pass 0 to require a real request, or a smaller number to accept only a newer copy. Worth setting only for something that actually moves -- a status or build page, a feed, a page you just changed yourself. Reading a page twice in one task does not need it.`,
+        description: `How old an already-fetched copy of this URL may be, in seconds. A page fetched in the last ${CACHE_TTL_SECONDS} seconds is served from memory without asking the site again, and the result says how old it was. Pass 0 to require a real request, or a smaller number to accept only a newer copy. Worth setting only for something that actually moves -- a status or build page, a feed, a page you just changed yourself. Reading a page twice in one task does not need it.`,
       }),
     [INPUT_PARAMS.maxCharacters]: z
       .number()

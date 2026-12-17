@@ -116,6 +116,12 @@ type RatingCardPart = Extract<
   { type: "data-ratingCard" }
 >;
 
+/** A card to send the Instrument team what the person asked the agent to send. */
+type AskedOfferPart = Extract<
+  SessionMessagePart.ToolPart,
+  { state: "output-available"; type: "tool-offer_feedback" }
+>;
+
 type BranchedFromPart = Extract<
   SessionMessagePart.DataPart,
   { type: "data-branchedFrom" }
@@ -154,6 +160,8 @@ export interface Turn {
   alsoSent?: TurnOpener[];
   /** The apps its work reached. */
   apps: string[];
+  /** The card that sends its answer to the Instrument team, when the person asked for one, drawn after the turn and its footer. */
+  askedOffer?: AskedOfferPart;
   /** On a branch's last copied turn, the chat it was copied from, drawn after the turn and its footer. */
   branchedFrom?: BranchedFromPart;
   /** When it stopped working and writing; absent while it works. */
@@ -304,6 +312,8 @@ export function isTurnFolded(turn: Turn, now: number): boolean {
 export interface ReplyEnd {
   /** Every reply the turns from the message to here gave. */
   replies: Turn["replies"];
+  /** The card that sends the answer to the Instrument team, from whichever of those turns has one. */
+  askedOffer?: AskedOfferPart;
   /** The card asking how it went, from whichever of those turns has one. */
   ratingCard?: RatingCardPart;
   /** The reply ends in words, so it has a footer. */
@@ -315,7 +325,7 @@ const replyEndCache = new WeakMap<Turn, { chain: Turn[]; end: ReplyEnd }>();
 /**
  * The replies a session's turns make. A turn a wake opens carries on the turn
  * before it, so the turns from one message to the next read as one reply: one
- * footer and one card, under the last of them once it has stopped working.
+ * footer and one card of each kind, under the last of them once it has stopped working.
  * `ends` is keyed by that last turn, and a turn absent from it draws neither;
  * `carriedOn` names each turn that continues the one above it. An end keeps
  * its object while its turns do, so the turn it ends redraws only when one of
@@ -357,11 +367,13 @@ function replyEndOf(chain: Turn[]): ReplyEnd {
     return kept.end;
   }
   const replies = chain.flatMap((turn) => turn.replies);
+  const askedOffer = chain.findLast((turn) => turn.askedOffer)?.askedOffer;
   const ratingCard = chain.find((turn) => turn.ratingCard)?.ratingCard;
   const end: ReplyEnd = {
     hasFooter:
       replies.length > 0 &&
       last.rows.findLast((row) => row.kind !== "note")?.kind === "text",
+    ...(askedOffer && { askedOffer }),
     ...(ratingCard && { ratingCard }),
     replies,
   };
@@ -577,6 +589,9 @@ function buildTurn(
     .findLast((part) => part.type === "data-workSummary")?.data.words;
   const live = isLive ? liveOf(rows, body, first) : undefined;
   const startedAt = first.metadata.createdAt;
+  const askedOffer = body
+    .flatMap((message) => message.parts)
+    .findLast(isAskedOffer);
   const ratingCard = body
     .flatMap((message) => message.parts)
     .find(isShownRatingCard);
@@ -588,6 +603,7 @@ function buildTurn(
   return {
     ...(sentWith.length > 0 && { alsoSent: sentWith.map(openerOf) }),
     apps: unique(activities.flatMap((row) => row.apps)),
+    ...(askedOffer && { askedOffer }),
     ...(branchedFrom && { branchedFrom }),
     ...(endedAt && { endedAt }),
     foldedRowIds: folded.ids,
@@ -1005,8 +1021,8 @@ function isShownRatingCard(part: TranscriptPart): part is RatingCardPart {
 
 /**
  * Whether a card still waits on the person, read from what the turn went on to
- * record: a question not answered yet, or a sign-in with an app on its card not
- * settled yet. What a sign-in asked is on its call whatever became of it, so
+ * record: a question not answered yet, a feedback offer neither sent nor turned
+ * down, or a sign-in with an app on its card not settled yet. What a sign-in asked is on its call whatever became of it, so
  * the events after it are what say it is over.
  */
 function stillAsks(
@@ -1032,6 +1048,14 @@ function stillAsks(
       }
       const settled = new Set(later.flatMap(appsSettledBy));
       return askedOnCard(part.output).some((app) => !settled.has(app.slug));
+    }
+    case "tool-offer_feedback": {
+      return (
+        !writtenPast &&
+        part.state === "output-available" &&
+        part.output.offered &&
+        part.output.outcome === undefined
+      );
     }
     default: {
       return false;
@@ -1059,7 +1083,21 @@ function isAsk(part: TranscriptPart): part is SessionMessagePart.ToolPart {
   return (
     part.type === "tool-choose" ||
     part.type === "tool-connect_app" ||
-    part.type === "tool-offer_feedback"
+    (part.type === "tool-offer_feedback" && !isAskedOffer(part))
+  );
+}
+
+/**
+ * A card the person asked for, to send what the agent answers. The agent puts
+ * it up before its last words, so it is kept out of the rows and goes under
+ * them, where it stays once sent or turned down.
+ */
+function isAskedOffer(part: TranscriptPart): part is AskedOfferPart {
+  return (
+    part.type === "tool-offer_feedback" &&
+    part.state === "output-available" &&
+    part.output.offered &&
+    part.output.asked === true
   );
 }
 

@@ -22,7 +22,16 @@ import {
   waitForAnswer,
 } from "./lib/startup-stages";
 import { configureUserDataDirectory } from "./lib/user-data-dir";
+import { startedByShellPathProbe } from "@instrument-org/workspace/shell-path-probe";
 import { testCopy } from "@instrument-org/workspace/test-copy";
+
+// The app's `bin/node` is this program, so a login shell reading the person's
+// PATH whose rc files run `node` starts it; each such launch would start a
+// login shell of its own, and so on until the computer runs out of processes.
+// An orderly exit, so the startup log never counts it as a launch that failed.
+if (startedByShellPathProbe()) {
+  process.exit(0);
+}
 
 void app.whenReady().then(noteReady);
 

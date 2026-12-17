@@ -54,6 +54,21 @@ export function taskHref(id: StoreId.Session, chat: ChatId): string {
   return `${pathOf(SCREEN_ROUTES.task, { sessionId: id })}?chat=${chat}`;
 }
 
+/**
+ * The address of a chat's Context page: what the session's next request is
+ * made of, for the model the next message goes to.
+ */
+export function contextHref(
+  chat: ChatId,
+  { model, session }: { model?: string; session: StoreId.Session },
+): string {
+  const search = new URLSearchParams({
+    ...(model !== undefined && { model }),
+    session,
+  });
+  return `${pathOf(SCREEN_ROUTES.context, { id: chat })}?${search}`;
+}
+
 /** The chat a task's address names; none for no chat or one that is not a chat's id. */
 export function chatOfTaskAddress(chat: unknown): ChatId | undefined {
   const parsed = ChatIdSchema.safeParse(chat);
@@ -86,6 +101,8 @@ export type TabLocation =
       kind: "task";
       title: string;
     }
+  /** A chat's Context page (Labs), under the chat it reads. */
+  | { chat: { id: ChatId; title: string }; kind: "context" }
   | { icon?: string; kind: "app"; name: string; site?: string }
   /** The Apps page, at the part of it shown where one is (a category, what is ready to set up), by the name the field reads it by. */
   | { kind: "apps"; part?: string }
@@ -193,6 +210,17 @@ export function locationCrumbs(
     case "page": {
       return [];
     }
+    // The Context page is under the chat it reads, which the crumb goes
+    // back to.
+    case "context": {
+      return [
+        {
+          label: location.chat.title,
+          to: { href: chatHref(location.chat.id), kind: "screen" as const },
+        },
+        { label: "Context" },
+      ];
+    }
     // A task is under the chat it was started in, which the crumb goes
     // back to.
     case "task": {
@@ -253,6 +281,7 @@ export function locationChip(location: TabLocation): BuiltInApp | undefined {
     }
     case "chat":
     case "chats":
+    case "context":
     case "task": {
       return "chat";
     }

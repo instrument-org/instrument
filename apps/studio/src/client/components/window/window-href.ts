@@ -29,6 +29,8 @@ export type Screen =
   /** A chat's address naming the start of an id or of a session, the way a reply's link may; which chat it is depends on the chats there are. */
   | { kind: "chatLink"; segment: string }
   | { chat: ChatId; kind: "chat" }
+  /** What a chat's next request is made of, beside the chat (Labs). */
+  | { chat: ChatId; kind: "context" }
   /** A chat named by its session, the way addresses did before a chat had an id of its own. */
   | { kind: "chatOfSession"; session: StoreId.Session }
   | (ComputerTab & { kind: "computer" })
@@ -94,6 +96,7 @@ export const SCREEN_ROUTES = {
   chat: "/chats/$id",
   chats: "/chat-list",
   computer: "/files",
+  context: "/context/$id",
   debug: "/debug",
   extensions: "/extensions",
   bookmarks: "/bookmarks",
@@ -241,6 +244,13 @@ export function matchScreen(href: string): Screen {
     return session.success
       ? { kind: "chatOfSession", session: session.data }
       : { kind: "chatLink", segment: chat.id };
+  }
+  const context = at(SCREEN_ROUTES.context);
+  if (context) {
+    const id = ChatIdSchema.safeParse(context.id);
+    return id.success
+      ? { chat: id.data, kind: "context" }
+      : { kind: "unknown" };
   }
   const forChat = ChatIdSchema.safeParse(search.get("chat"));
   const tasksChat = forChat.success ? { chat: forChat.data } : {};

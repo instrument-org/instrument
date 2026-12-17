@@ -1,6 +1,7 @@
 import { arrivalViewOf } from "@/client/components/window/computer-folder-paths";
 import { FilesScreen } from "@/client/components/window/files-screen";
 import { settleArrival } from "@/client/components/window/files-step";
+import { rpcClient } from "@/client/rpc/client";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -76,6 +77,20 @@ export const Route = createFileRoute("/_app/files")({
       .optional()
       .catch(undefined),
   }),
+  loaderDeps: ({ search }) => ({ file: search.file }),
+  // A file the tab shows that is still in the cloud starts downloading here,
+  // which is also how a tab opened behind another gets its file before it
+  // comes up (`useGroupTabRouters` preloads it). Not waited on: the screen
+  // draws as it would without it, and its own reads wait on the download.
+  loader: ({ context: { queryClient }, deps: { file } }) => {
+    if (file !== undefined) {
+      void queryClient.prefetchQuery(
+        rpcClient.files.downloadFromCloud.queryOptions({
+          input: { path: file },
+        }),
+      );
+    }
+  },
 });
 
 function ComputerRoute() {

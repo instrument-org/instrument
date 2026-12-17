@@ -300,6 +300,9 @@ export function useRowLines(
         location.part === undefined ? startLines.apps : "Apps",
       );
     }
+    case "context": {
+      return quiet(title, location.chat.title);
+    }
     case "task": {
       return taskLines(
         named && tasks.get(named.task),

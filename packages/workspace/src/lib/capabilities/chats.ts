@@ -1,3 +1,4 @@
+import ms from "ms";
 import { sleep } from "radashi";
 import { z } from "zod";
 
@@ -14,6 +15,7 @@ import {
   chatById,
   chatIsWorking,
   chatRecordTitle,
+  chatTurnElsewhere,
   listChats,
   markChatRead,
   markChatUnread,
@@ -21,6 +23,8 @@ import {
   setChatProject,
   unarchiveChat,
 } from "../chat/chats";
+import { type ChatLiveness, chatLiveness } from "../chat/chat-liveness";
+import { listComputers } from "../computers";
 import { ChatStateSchema, chatStateOf, day } from "../chat/chat-state";
 import { type ArchivedChat, archiveChatAndTabs } from "../chat/organize";
 import {
@@ -41,6 +45,7 @@ import { PROJECTS_COMMAND } from "../../model-text/commands/projects-command";
 import { hasSomethingToStop, stopChat } from "../chat/stop-chat";
 import { resolveChat } from "../record-folders";
 import { shellPath } from "../shell-path";
+import { formatAge } from "../shell-commands/task-list-output";
 import { getWorkspaceActorRef } from "../workspace-actor-ref";
 import { getWorkspaceConfig } from "../workspace-config";
 import { TASK_COMMAND } from "../../model-text/commands/task-command";
@@ -56,14 +61,101 @@ const ListedChat = ChatStateSchema.extend({
   /** The day it began, YYYY-MM-DD. */
   began: z.string(),
   id: z.string(),
+  /**
+   * Its own turn as another of the user's computers runs it: that
+   * computer's name, and when it last started a part of the turn. Listed
+   * for a turn heard from within the hour.
+   */
+  elsewhere: z.object({ computer: z.string(), heard_at: z.date() }).optional(),
   /** Whether it has a name yet; one without shows its opening words. */
   named: z.boolean(),
+  /** Its tab is up in a tab group a window on this computer shows. */
+  on_screen: z.boolean(),
+  /** Its tab is in a tab group in a window on this computer. */
+  open: z.boolean(),
   /** The project it is filed under, by name. */
   project: z.string().optional(),
+  /** When the user last brought it on screen on this computer, while they share what they do with chats. */
+  seen_at: z.date().optional(),
   /** Set on the chat running the command, so a request about another chat never lands on it. */
   this_chat: z.literal(true).optional(),
   title: z.string(),
 });
+
+/** How many chats a list shows unless asked for every one. */
+const CHATS_LIST_WINDOW = 25;
+
+/**
+ * How recently another computer last started a part of a chat's turn for
+ * the list to call it working there: past the longest a step runs without
+ * a new part. Later, the list says when it was last heard from.
+ */
+const ELSEWHERE_WORKING_MS = ms("10 minutes");
+
+/** How long after another computer was last heard from a chat's turn there is listed at all. */
+const ELSEWHERE_LISTED_MS = ms("1 hour");
+
+/** A chat's turn on another computer, by its computer's name, while heard from within the hour. */
+async function elsewhereOf(
+  chatIds: readonly ChatId[],
+): Promise<Map<ChatId, { computer: string; heardAt: number }>> {
+  const found = new Map<ChatId, { computer: string; heardAt: number }>();
+  const now = Date.now();
+  const turns = await Promise.all(
+    chatIds.map(async (chatId) => ({
+      chatId,
+      turn: await chatTurnElsewhere(chatId),
+    })),
+  );
+  const heard = turns.filter(
+    ({ turn }) =>
+      turn !== undefined && now - turn.heardAt < ELSEWHERE_LISTED_MS,
+  );
+  if (heard.length === 0) {
+    return found;
+  }
+  const computers = await listComputers();
+  for (const { chatId, turn } of heard) {
+    if (turn !== undefined) {
+      found.set(chatId, {
+        computer:
+          computers.find((each) => each.device === turn.device)?.name ??
+          "another computer",
+        heardAt: turn.heardAt,
+      });
+    }
+  }
+  return found;
+}
+
+/** Whether another computer was heard from recently enough to call the chat working there. */
+function workingElsewhere(elsewhere: { heardAt: number } | undefined): boolean {
+  return (
+    elsewhere !== undefined &&
+    Date.now() - elsewhere.heardAt < ELSEWHERE_WORKING_MS
+  );
+}
+
+/**
+ * Where a chat comes in a list, liveliest first: at work, then up on
+ * screen, then open in a tab group, then the rest; within each, the one the
+ * user last looked at or that last moved first.
+ */
+function livelinessOf(
+  chat: Pick<Chat, "updatedAt" | "working">,
+  liveness: ChatLiveness,
+  elsewhere: { heardAt: number } | undefined,
+): [number, number] {
+  const tier =
+    chat.working || workingElsewhere(elsewhere)
+      ? 0
+      : liveness.onScreen
+        ? 1
+        : liveness.open
+          ? 2
+          : 3;
+  return [tier, Math.max(chat.updatedAt, liveness.seenAt ?? 0)];
+}
 
 /** What a change came to for one chat: done, or why not. */
 const Outcome = z.object({
@@ -174,9 +266,41 @@ async function eachChat(
   return outcomes;
 }
 
+/** On screen, open in a tab group, or when the user last looked at it, and its turn on another computer, in the words a list says it with. */
+function livenessWords(
+  chat: Pick<
+    z.output<typeof ListedChat>,
+    "elsewhere" | "on_screen" | "open" | "seen_at"
+  >,
+): string[] {
+  const elsewhere =
+    chat.elsewhere === undefined
+      ? []
+      : workingElsewhere({ heardAt: chat.elsewhere.heard_at.getTime() })
+        ? [`working on ${chat.elsewhere.computer}`]
+        : [
+            `was working on ${chat.elsewhere.computer}, last heard from ${formatAge(Date.now() - chat.elsewhere.heard_at.getTime())} ago`,
+          ];
+  return [...elsewhere, ...placeWords(chat)];
+}
+
+/** On screen, open in a tab group, or when the user last looked at it. */
+function placeWords(
+  chat: Pick<z.output<typeof ListedChat>, "on_screen" | "open" | "seen_at">,
+): string[] {
+  if (chat.on_screen) {
+    return ["on screen"];
+  }
+  const seen =
+    chat.seen_at === undefined
+      ? []
+      : [`seen ${formatAge(Date.now() - chat.seen_at.getTime())} ago`];
+  return chat.open ? ["open in a tab group", ...seen] : seen;
+}
+
 /** Where a chat stands and its latest line, after its title. */
 function standingText(chat: z.output<typeof ListedChat>): string {
-  const words = chatStandingWords(chat);
+  const words = [...chatStandingWords(chat), ...livenessWords(chat)];
   const latest = chatLatestWords(chat);
   return `${words.length === 0 ? "" : `  (${words.join(", ")})`}${latest === "" ? "" : `  latest: ${latest}`}`;
 }
@@ -207,10 +331,21 @@ export const chatsList = defineCapability({
       .boolean()
       .default(false)
       .describe("only the chats still working, in the same way"),
+    all: z
+      .boolean()
+      .default(false)
+      .describe(`every match, past the liveliest ${CHATS_LIST_WINDOW}`),
   }),
   name: "chats.list",
-  output: z.array(ListedChat),
-  async run({ archived, project, unnamed, unread, waiting, working }, ctx) {
+  output: z.object({
+    chats: z.array(ListedChat),
+    /** Matched but left out past the window. */
+    omitted: z.number(),
+  }),
+  async run(
+    { all, archived, project, unnamed, unread, waiting, working },
+    ctx,
+  ) {
     const projects = await listProjects();
     const names = new Map(projects.map((each) => [each.id, each.name]));
     let under: null | string | undefined;
@@ -230,50 +365,88 @@ export const chatsList = defineCapability({
       (unread && chat.unread) ||
       (waiting && chat.status === "waiting") ||
       (working && chat.working);
-    return (await listChats())
-      .filter(
-        (chat) =>
-          chat.archived === archived &&
-          (!unnamed || !chat.titled) &&
-          asked(chat) &&
-          (under === undefined || (chat.project ?? null) === under),
-      )
-      .toSorted((a, b) => b.updatedAt - a.updatedAt)
+    const [listed, livenessOf] = await Promise.all([
+      listChats(),
+      chatLiveness(ctx.chatId),
+    ]);
+    const filtered = listed.filter(
+      (chat) =>
+        chat.archived === archived &&
+        (!unnamed || !chat.titled) &&
+        asked(chat) &&
+        (under === undefined || (chat.project ?? null) === under),
+    );
+    const elsewhereByChat = await elsewhereOf(
+      filtered.filter((chat) => !chat.working).map((chat) => chat.id),
+    );
+    const matched = filtered
       .map((chat) => {
+        const liveness = livenessOf(chat.id);
+        const elsewhere = elsewhereByChat.get(chat.id);
+        return {
+          chat,
+          elsewhere,
+          liveness,
+          rank: livelinessOf(chat, liveness, elsewhere),
+        };
+      })
+      .toSorted((a, b) => a.rank[0] - b.rank[0] || b.rank[1] - a.rank[1]);
+    const shown = all ? matched : matched.slice(0, CHATS_LIST_WINDOW);
+    return {
+      chats: shown.map(({ chat, elsewhere, liveness }) => {
         const name = chat.project && names.get(chat.project);
         return {
           ...chatStateOf(chat),
           began: day(chat.createdAt),
+          ...(elsewhere && {
+            elsewhere: {
+              computer: elsewhere.computer,
+              heard_at: new Date(elsewhere.heardAt),
+            },
+          }),
           id: chat.id,
           named: chat.titled,
+          on_screen: liveness.onScreen,
+          open: liveness.open,
           ...(name ? { project: name } : {}),
+          ...(liveness.seenAt === undefined
+            ? {}
+            : { seen_at: new Date(liveness.seenAt) }),
           ...(chat.id === ctx.chatId ? { this_chat: true as const } : {}),
           title: chat.title,
         };
-      });
+      }),
+      omitted: matched.length - shown.length,
+    };
   },
   summary:
-    "The user's chats, newest first: each one's id, the day it began and the day it was last active, its project, its title, whether it is working, waiting on the user or unread, and its latest line.",
+    "The user's chats, liveliest first: each one's id, the day it began and the day it was last active, its project, its title, whether it is working, waiting on the user or unread, whether it is on screen or open in a tab group on this computer and when the user last looked at it there, whether another of the user's computers is running it, and its latest line.",
   surfaces: {
     cli: {
       help: `A chat's id is also its folder's name under $INSTRUMENT_CHATS, where what
 was said in it can be read. A chat that began and was last active on the same
 day was never come back to. The latest line is the one its row shows: the step it
 is on while it works, its question while it waits, else its last reply. What
-needs the user is list --unread --waiting.`,
+needs the user is list --unread --waiting. The liveliest ${CHATS_LIST_WINDOW} come first:
+working here or on another of the user's computers, then on screen, then open
+in a tab group, then the rest by when the user last looked at or moved them;
+--all lists every match. A turn another computer last wrote to over 10 minutes
+ago reads as when it was last heard from: that computer may have quit or slept.`,
       words: ["chats", "list"],
     },
     script: {},
   },
-  text: (chats) =>
+  text: ({ chats, omitted }) =>
     chats.length === 0
       ? "No chats match."
-      : `${chats.length} ${chats.length === 1 ? "chat" : "chats"}, newest first (id, began, last active, title, where it stands, latest line):\n${chats
+      : `${omitted > 0 ? `${chats.length} of ${chats.length + omitted} chats` : `${chats.length} ${chats.length === 1 ? "chat" : "chats"}`}, liveliest first (id, began, last active, title, where it stands, latest line):\n${chats
           .map(
             (chat) =>
               `  ${chat.id}  ${chat.began}  ${chat.last_activity}  ${chat.project ? `[${chat.project}]  ` : ""}${chat.title}${chat.named ? "" : "  (unnamed)"}${chat.this_chat ? "  (this chat)" : standingText(chat)}`,
           )
-          .join("\n")}`,
+          .join(
+            "\n",
+          )}${omitted > 0 ? `\n${omitted} more; \`${NAME} list --all\` lists them.` : ""}`,
   where: CHATS,
 });
 

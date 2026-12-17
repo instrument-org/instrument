@@ -127,20 +127,20 @@ export function fetched({
 export function generated({
   explanation,
   filePath,
-  parameters,
   prompt,
+  quality,
   sourceImages = [],
 }: {
   explanation?: string;
   filePath: string;
-  parameters?: Record<string, boolean | number | string>;
   prompt: string;
+  quality?: string;
   sourceImages?: string[];
 }): ToolCall {
   return call({
-    input: { explanation, filePath, parameters, prompt, sourceImages },
+    input: { explanation, filePath, prompt, quality, sourceImages },
     output: {
-      appliedParameters: parameters,
+      appliedParameters: quality === undefined ? undefined : { quality },
       images: [
         {
           filePath: RelativePathSchema.parse(`${filePath}.png`),

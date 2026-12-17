@@ -442,6 +442,14 @@ jobs:
       - name: Leave newer channels' feeds alone
         run: node apps/studio/scripts/release-channels.ts prune artifacts --version "${GITHUB_REF_NAME#v}"
 
+      # Before anything is uploaded, since the update feeds serve a build from
+      # then on, a stable one included while its GitHub release is a draft.
+      - name: Check the downloads did not balloon
+        run: node apps/studio/scripts/check-download-sizes.ts artifacts --tag "$GITHUB_REF_NAME" --allow "$ALLOW_LARGER_DOWNLOADS"
+        env:
+          ALLOW_LARGER_DOWNLOADS: ${{ vars.ALLOW_LARGER_DOWNLOADS }}
+          GH_TOKEN: ${{ github.token }}
+
       # The manifests go up after everything they name: a running app offers
       # a build as soon as its manifest lands, and one read before the
       # installer is there fails the download.

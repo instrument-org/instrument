@@ -437,8 +437,9 @@ export const SETTINGS_PAGES: Record<
       "Where your Instrument folder is, how this computer’s chats sync with it, and chats in it that can’t be opened.",
   },
   Computers: {
-    detail: `The computers and phones using your ${APP_NAME} folder, and whether each is awake.`,
-    shownWhen: "a second computer or a phone uses the Instrument folder",
+    detail: `The computers using your ${APP_NAME} folder, and whether each is awake.`,
+    shownWhen:
+      "the Other Computers flag is on in developer mode and a second computer uses the Instrument folder",
   },
   About: {
     detail: `Which version of ${APP_NAME} you have, updates, what it sends when something goes wrong, the diagnostic log, the count of active users, the source, and third-party licenses.`,

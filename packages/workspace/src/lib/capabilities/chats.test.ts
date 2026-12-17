@@ -1,4 +1,5 @@
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import { chatAddressOf } from "@instrument-org/shared";
 import { errAsync } from "neverthrow";
 import fs from "node:fs";
 import os from "node:os";
@@ -7,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
+import { actionLog } from "../actions/log";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
@@ -23,7 +25,20 @@ import { createLocalBashEnv } from "../create-bash-env";
 import { newMessage } from "../new-message";
 import { chatReach } from "../permissions/chat-rules";
 import { TypedError } from "../errors";
-import { sessionOfChat } from "../record-folders";
+import { chatDir, sessionOfChat } from "../record-folders";
+import { recordChanged } from "../record-changes";
+import { chatRecords } from "../records/chat-records";
+import { logFileName } from "../records/file-names";
+import { RECORD_FORMAT } from "../records/record";
+import {
+  assistantMessage,
+  DEVICE_B,
+  messageRecord,
+  partRecord,
+  textPart,
+  toolPart,
+  userMessage,
+} from "../records/test-records";
 import {
   beginSetupChangeTracking,
   consumeSetupChanges,
@@ -81,6 +96,26 @@ vi.mock(import("../chat/tab-cap"), async (importOriginal) => ({
     };
   },
 }));
+
+// The action log, a fresh one in each test's machine folder, on the test's
+// clock: the app's keeps the folder and clock it first started with.
+vi.mock(import("../actions/log"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const config = await import("../workspace-config");
+  const logs = new Map<string, InstanceType<typeof actual.ActionLog>>();
+  return {
+    ...actual,
+    actionLog: () => {
+      const dir = actual.actionsDir(
+        config.getWorkspaceConfig().workspaceMachineDir,
+      );
+      const log =
+        logs.get(dir) ?? new actual.ActionLog(dir, { now: () => Date.now() });
+      logs.set(dir, log);
+      return log;
+    },
+  };
+});
 
 const at = (minute: number) => new Date(Date.UTC(2026, 8, 16, 12, minute));
 
@@ -230,7 +265,7 @@ describe("instrument chats list", () => {
     expect(travel.name).toBe("Travel");
     expect((await one("instrument chats list")).stdout).toMatchInlineSnapshot(
       `
-      "4 chats, newest first (id, began, last active, title, where it stands, latest line):
+      "4 chats, liveliest first (id, began, last active, title, where it stands, latest line):
         organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
         groceries  2026-09-16  2026-09-16  Groceries for the week
         porto  2026-09-16  2026-09-16  about porto  (unnamed)
@@ -248,26 +283,26 @@ describe("instrument chats list", () => {
     );
     expect((await one("instrument chats list --project Travel")).stdout)
       .toMatchInlineSnapshot(`
-        "2 chats, newest first (id, began, last active, title, where it stands, latest line):
+        "2 chats, liveliest first (id, began, last active, title, where it stands, latest line):
           porto  2026-09-16  2026-09-16  [Travel]  about porto  (unnamed)
           lisbon  2026-09-16  2026-09-16  [Travel]  Trip to Lisbon
         "
       `);
     expect((await one("instrument chats list --archived")).stdout)
       .toMatchInlineSnapshot(`
-        "1 chat, newest first (id, began, last active, title, where it stands, latest line):
+        "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           groceries  2026-09-16  2026-09-16  Groceries for the week
         "
       `);
     expect((await one("instrument chats list --unnamed")).stdout)
       .toMatchInlineSnapshot(`
-        "1 chat, newest first (id, began, last active, title, where it stands, latest line):
+        "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           porto  2026-09-16  2026-09-16  [Travel]  about porto  (unnamed)
         "
       `);
     expect((await one("instrument chats list --project none")).stdout)
       .toMatchInlineSnapshot(`
-        "1 chat, newest first (id, began, last active, title, where it stands, latest line):
+        "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
         "
       `);
@@ -305,31 +340,31 @@ describe("instrument chats list", () => {
       { page: { title: "Railway", url: "https://rail.example.com/" } },
     );
     expect((await one("instrument chats list")).stdout).toMatchInlineSnapshot(`
-        "4 chats, newest first (id, began, last active, title, where it stands, latest line):
-          lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (unread)  latest: The castle first, then Belém.
-          organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
-          porto  2026-09-16  2026-09-16  about porto  (unnamed)  (waiting on the user)  latest: Log in to the railway
-          groceries  2026-09-16  2026-09-16  Groceries for the week  (working)  latest: Comparing prices
-        "
-      `);
+      "4 chats, liveliest first (id, began, last active, title, where it stands, latest line):
+        groceries  2026-09-16  2026-09-16  Groceries for the week  (working)  latest: Comparing prices
+        lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (unread)  latest: The castle first, then Belém.
+        organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
+        porto  2026-09-16  2026-09-16  about porto  (unnamed)  (waiting on the user)  latest: Log in to the railway
+      "
+    `);
     expect((await one("instrument chats list --unread")).stdout)
       .toMatchInlineSnapshot(`
-        "1 chat, newest first (id, began, last active, title, where it stands, latest line):
+        "1 chat, liveliest first (id, began, last active, title, where it stands, latest line):
           lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (unread)  latest: The castle first, then Belém.
         "
       `);
     expect((await one("instrument chats list --working --waiting")).stdout)
       .toMatchInlineSnapshot(`
-        "2 chats, newest first (id, began, last active, title, where it stands, latest line):
-          porto  2026-09-16  2026-09-16  about porto  (unnamed)  (waiting on the user)  latest: Log in to the railway
+        "2 chats, liveliest first (id, began, last active, title, where it stands, latest line):
           groceries  2026-09-16  2026-09-16  Groceries for the week  (working)  latest: Comparing prices
+          porto  2026-09-16  2026-09-16  about porto  (unnamed)  (waiting on the user)  latest: Log in to the railway
         "
       `);
     const listed = z
-      .array(z.record(z.string(), z.unknown()))
+      .object({ chats: z.array(z.record(z.string(), z.unknown())) })
       .parse(
         JSON.parse((await one("instrument chats list --json")).stdout ?? ""),
-      );
+      ).chats;
     expect(listed.find((each) => each["id"] === "lisbon"))
       .toMatchInlineSnapshot(`
         {
@@ -339,6 +374,8 @@ describe("instrument chats list", () => {
           "last_activity": "2026-09-16",
           "latest": "The castle first, then Belém.",
           "named": true,
+          "on_screen": false,
+          "open": false,
           "starred": false,
           "status": "idle",
           "title": "Trip to Lisbon",
@@ -355,6 +392,8 @@ describe("instrument chats list", () => {
           "last_activity": "2026-09-16",
           "latest": "Comparing prices",
           "named": true,
+          "on_screen": false,
+          "open": false,
           "starred": false,
           "status": "working",
           "title": "Groceries for the week",
@@ -362,6 +401,186 @@ describe("instrument chats list", () => {
           "working": true,
         }
       `);
+  });
+
+  it("puts the chats in front of the user first, and says when they last looked at the rest", async () => {
+    // Each one in front of the user moved before every chat below it.
+    await chat("attic", "Clear out the attic", 0);
+    const tab = (name: string, isUp: boolean) => ({
+      address: chatAddressOf(name),
+      id: `tab_${name}`,
+      isUp,
+      kind: "chat" as const,
+      title: name,
+    });
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      answerTabAsk: ({ action }) =>
+        action.kind === "list"
+          ? {
+              windows: [
+                {
+                  groups: [
+                    {
+                      focused: 0,
+                      group: { id: "grp_shown" },
+                      sides: [{ tabs: [tab("attic", true)] }],
+                      title: "Clear out the attic",
+                    },
+                    {
+                      focused: 0,
+                      group: { id: "grp_behind" },
+                      isShown: false,
+                      sides: [{ tabs: [tab("porto", true)] }],
+                      title: "about porto",
+                    },
+                  ],
+                },
+              ],
+            }
+          : undefined,
+      windowForChat: () => 1,
+    });
+    // Looked at after groceries last moved, though it moved before it.
+    vi.setSystemTime(at(20));
+    actionLog().record({ id: "lisbon", kind: "chat", title: "Trip to Lisbon" });
+    vi.setSystemTime(at(40));
+    expect((await one("instrument chats list")).stdout).toMatchInlineSnapshot(`
+      "5 chats, liveliest first (id, began, last active, title, where it stands, latest line):
+        attic  2026-09-16  2026-09-16  Clear out the attic  (on screen)
+        porto  2026-09-16  2026-09-16  about porto  (unnamed)  (open in a tab group)
+        lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (seen 20m ago)
+        organizer  2026-09-16  2026-09-16  Tidy up my chats  (this chat)
+        groceries  2026-09-16  2026-09-16  Groceries for the week
+      "
+    `);
+  });
+
+  it("shows the liveliest chats and counts the rest", async () => {
+    for (let index = 0; index < 25; index += 1) {
+      await chat(`old-${index}`, `Old chat ${index}`, 0);
+    }
+    const listed = (await one("instrument chats list")).stdout ?? "";
+    const lines = listed.trimEnd().split("\n");
+    expect([lines[0], lines.at(-1)]).toMatchInlineSnapshot(`
+      [
+        "25 of 29 chats, liveliest first (id, began, last active, title, where it stands, latest line):",
+        "4 more; \`instrument chats list --all\` lists them.",
+      ]
+    `);
+    expect(lines).toHaveLength(27);
+    expect((await one("instrument chats list --all")).stdout).toContain(
+      "29 chats, liveliest first",
+    );
+  });
+
+  it("says when another computer runs a chat's turn, and when it was last heard from", async () => {
+    // The person writes in Lisbon on their other computer, which starts a
+    // turn there and writes the first part of its answer.
+    const lisbon = ChatIdSchema.parse("lisbon");
+    const sessionId = sessionOfChat(lisbon);
+    if (sessionId === undefined) {
+      throw new Error("no session of lisbon");
+    }
+    const dir = chatDir(lisbon);
+    // This computer's log of the session, which the other one had read.
+    const ownName = fs
+      .readdirSync(dir)
+      .find((name) => name.startsWith(`${sessionId}.`));
+    const ownDevice = ownName?.split(".")[1];
+    if (ownName === undefined || ownDevice === undefined) {
+      throw new Error("no log of lisbon's session");
+    }
+    const ownLog = fs
+      .readFileSync(path.join(dir, ownName), "utf8")
+      .trimEnd()
+      .split("\n");
+    const lastSeq = z
+      .object({ seq: z.number() })
+      .parse(JSON.parse(ownLog.at(-1) ?? "")).seq;
+    const asked = StoreId.newMessageId();
+    const answer = StoreId.newMessageId();
+    const records = [
+      {
+        app: "0.0.0-test",
+        at: at(30),
+        chat: lisbon,
+        continues: { [ownDevice]: lastSeq },
+        createdAt: at(1),
+        device: DEVICE_B,
+        format: RECORD_FORMAT,
+        id: sessionId,
+        seq: 0,
+        t: "session",
+      },
+      messageRecord(1, userMessage(sessionId, asked, at(30))),
+      partRecord(
+        2,
+        textPart(sessionId, asked, StoreId.newPartId(), "And Sintra?", at(30)),
+      ),
+      messageRecord(
+        3,
+        assistantMessage(sessionId, answer, at(31), {
+          finishReason: "tool-calls",
+        }),
+      ),
+      partRecord(
+        4,
+        toolPart({
+          createdAt: at(32),
+          id: StoreId.newPartId(),
+          message: answer,
+          session: sessionId,
+          state: "input-available",
+        }),
+      ),
+    ];
+    fs.writeFileSync(
+      path.join(dir, logFileName(sessionId, DEVICE_B)),
+      records.map((record) => `${JSON.stringify(record)}\n`).join(""),
+    );
+    // What the copier does when another computer's lines land.
+    const landed = async () => {
+      await chatRecords().catchUp(lisbon);
+      recordChanged(lisbon, "session");
+    };
+    await landed();
+    const lisbonLine = async () =>
+      (await one("instrument chats list")).stdout
+        ?.split("\n")
+        .slice(0, 2)
+        .join("\n");
+
+    vi.setSystemTime(at(35));
+    expect(await lisbonLine()).toMatchInlineSnapshot(`
+      "4 chats, liveliest first (id, began, last active, title, where it stands, latest line):
+        lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (working on another computer)"
+    `);
+    vi.setSystemTime(at(52));
+    expect(await lisbonLine()).toMatchInlineSnapshot(`
+      "4 chats, liveliest first (id, began, last active, title, where it stands, latest line):
+        lisbon  2026-09-16  2026-09-16  Trip to Lisbon  (was working on another computer, last heard from 20m ago)"
+    `);
+    vi.setSystemTime(at(95));
+    expect((await one("instrument chats list")).stdout).not.toContain(
+      "another computer",
+    );
+
+    // The answer finishes there, which ends the turn whenever it is read.
+    fs.appendFileSync(
+      path.join(dir, logFileName(sessionId, DEVICE_B)),
+      `${JSON.stringify(
+        messageRecord(
+          5,
+          assistantMessage(sessionId, answer, at(31), { finishedAt: at(33) }),
+        ),
+      )}\n`,
+    );
+    await landed();
+    vi.setSystemTime(at(35));
+    expect((await one("instrument chats list")).stdout).not.toContain(
+      "another computer",
+    );
   });
 
   it("names the projects when asked for one that is not there", async () => {

@@ -21,7 +21,13 @@ vi.mock("@/client/rpc/client", async () => ({
 vi.mock("@/client/lib/toast", () => ({ toast: vi.fn() }));
 
 const sent = {
-  ...newFeedbackDraft(feedbackReport({ surface: "rail", tag: "bug" })),
+  ...newFeedbackDraft(
+    feedbackReport({
+      answerTo: "k7q2mxa4hn3w",
+      surface: "rail",
+      tag: "bug",
+    }),
+  ),
   note: "Here’s a video: https://www.icloud.com/iclouddrive/abc",
   sendActions: true,
 };
@@ -40,6 +46,7 @@ describe("unsent feedback", () => {
     keepUnsentFeedback(sent);
     restoreUnsentFeedback();
     expect(getDefaultStore().get(feedbackBarAtom)).toMatchObject({
+      answerTo: "k7q2mxa4hn3w",
       note: "Here’s a video: https://www.icloud.com/iclouddrive/abc",
       sendActions: true,
       tag: "bug",

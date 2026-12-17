@@ -36,7 +36,7 @@
   {
     "id": 3,
     "question": "How do I rename a tab group?",
-    "answer": "Right-click the group's row › Name Tab Group (Rename Tab Group once it has a name), or click the row of the group already up once more, as a Finder file is renamed (either is correct); the name shows as a chip on the row's second line, under its title. Every group can be named, one with a chat in it too; the row's title stays the lead chat's, which renaming the chat (press its title, or chat menu › Rename) changes.",
+    "answer": "Right-click the group's row › Name Tab Group (Rename Tab Group once it has a name), offered once the group has more than one tab or a name; or click the row of the group already up once more, as a Finder file is renamed, which names any group (either is correct). The name shows as a chip on the row's second line, under its title. A one-tab group's right-click menu leads with its chat's or page's own items, where Rename renames the chat; the row's title stays the lead chat's, which renaming the chat (press its title, or chat menu › Rename) changes.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
@@ -53,6 +53,10 @@
       {
         "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
         "text": "naming.start();"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
+        "text": "sides && (tabCount > 1 || name !== undefined)"
       }
     ]
   },
@@ -483,7 +487,7 @@
   {
     "id": 32,
     "question": "Can I name a tab group?",
-    "answer": "Yes, any group: right-click its row › Name Tab Group (Rename Tab Group once named), and the name shows as a chip on the row's second line, under its title. A group led by a chat keeps the chat's title on its first line.",
+    "answer": "Yes: right-click its row › Name Tab Group (Rename Tab Group once named), offered once the group has more than one tab or a name, or click the row of the group already up once more, which names any group. The name shows as a chip on the row's second line, under its title. A group led by a chat keeps the chat's title on its first line.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/group-row-menu.tsx",
@@ -492,6 +496,10 @@
       {
         "file": "apps/studio/src/client/components/window/group-row-lines.tsx",
         "text": "line: name,"
+      },
+      {
+        "file": "apps/studio/src/client/components/window/group-sidebar.tsx",
+        "text": "sides && (tabCount > 1 || name !== undefined)"
       }
     ]
   },

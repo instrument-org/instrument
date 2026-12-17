@@ -763,6 +763,17 @@ describe("feedback", () => {
     ).toBe("bad");
   });
 
+  it("names the report it answers as the service reads it", () => {
+    expect(
+      reports.feedbackReportInput({
+        answerTo: "k7q2mxa4hn3w",
+        items: [],
+        surface: "agent-offer",
+        title: "The link was wrong",
+      }),
+    ).toHaveProperty("answer_to", "k7q2mxa4hn3w");
+  });
+
   it("sends the items' files and events, with no details", () => {
     const sent = input([
       item("chat", [

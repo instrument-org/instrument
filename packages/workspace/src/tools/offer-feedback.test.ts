@@ -1,5 +1,5 @@
 import { okAsync } from "neverthrow";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatReads } from "../lib/chat-reads";
 import { ownHistory } from "../lib/records/fold";
@@ -7,6 +7,7 @@ import { ownHistory } from "../lib/records/fold";
 import {
   FEEDBACK_OFFER_GAP_MS,
   feedbackOfferRefusal,
+  lastFeedbackOffer,
   recordFeedbackOffer,
 } from "../lib/feedback-offers";
 import {
@@ -36,7 +37,11 @@ beforeEach(async () => {
   await recordFeedbackOffer(new Date(0));
 });
 
-async function offer(attach?: { windowPicture: boolean }) {
+async function offer(attach?: {
+  reportId?: string;
+  userAsked?: boolean;
+  windowPicture?: boolean;
+}) {
   const result = await runTool(OfferFeedback, {
     chatId: CHAT,
     input: {
@@ -71,6 +76,65 @@ describe("offer_feedback", () => {
       mayOfferFeedback: () => false,
     });
     expect(await offer()).toEqual({ offered: false, reason: "off" });
+  });
+
+  describe("when the person asked to send something", () => {
+    const card = (output: object) =>
+      ({
+        parts: [
+          { output, state: "output-available", type: "tool-offer_feedback" },
+        ],
+        role: "assistant",
+      }) as unknown as SessionMessage.WithParts;
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("shows the card every time, past every limit, and counts toward none", async () => {
+      setWorkspaceConfig({
+        ...getWorkspaceConfig(),
+        mayOfferFeedback: () => false,
+      });
+      const last = new Date();
+      await recordFeedbackOffer(last);
+      vi.spyOn(ChatReads, "history").mockReturnValue(
+        okAsync(
+          ownHistory([
+            card({ offered: true }),
+            card({ asked: true, offered: true }),
+          ]),
+        ),
+      );
+      const shown = { asked: true, offered: true };
+      expect(await offer({ userAsked: true })).toEqual(shown);
+      expect(await offer({ userAsked: true })).toEqual(shown);
+      expect(await lastFeedbackOffer()).toEqual(last);
+      expect(offeredIn([card(shown)])).toBe(false);
+    });
+
+    it("takes a report ID as an ask by itself", async () => {
+      await recordFeedbackOffer(new Date());
+      expect(await offer({ reportId: " K7Q2MXA4HN3W" })).toEqual({
+        asked: true,
+        offered: true,
+        report: "k7q2mxa4hn3w",
+      });
+    });
+
+    it("shows the card without a report when what it was given isn't an ID", async () => {
+      expect(await offer({ reportId: "none", userAsked: true })).toEqual({
+        asked: true,
+        offered: true,
+      });
+    });
+
+    it("still shows nothing from a task", async () => {
+      role.current = "task";
+      expect(await offer({ userAsked: true })).toEqual({
+        offered: false,
+        reason: "background",
+      });
+    });
   });
 
   it.each([

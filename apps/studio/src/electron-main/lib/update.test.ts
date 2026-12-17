@@ -474,6 +474,36 @@ describe("installing a staged Linux update", () => {
     expect(fs.existsSync(artifact.file)).toBe(false);
   });
 
+  // electron-updater's AppImage install deletes the running app's file first,
+  // then fails on the one the refusal removed.
+  it("turns off the install on quit once an explicit install was refused", () => {
+    const staged = stageOnLinux(
+      "",
+      stagedArtifact("Instrument-2.0.0.AppImage", "appimage", "planted"),
+    );
+    expect(() => staged.install()).toThrow(StagedUpdateRejectedError);
+
+    staged.quit();
+
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false);
+  });
+
+  it("checks the artifact again on quit after an install that failed", () => {
+    const artifact = stagedArtifact("Instrument-2.0.0.x86_64.rpm", "rpm");
+    const staged = stageOnLinux("rpm\n", artifact);
+    staged.install();
+    for (const [event, listener] of autoUpdater.on.mock.calls) {
+      if (event === "error") {
+        listener(new Error("declined"));
+      }
+    }
+    fs.writeFileSync(artifact.file, "planted");
+
+    staged.quit();
+
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false);
+  });
+
   it("leaves an AppImage staged for a later quit when a restart defers it", () => {
     stageOnLinux("", stagedArtifact("Instrument-2.0.0.AppImage", "appimage"));
     expect(autoUpdater.autoInstallOnAppQuit).toBe(true);

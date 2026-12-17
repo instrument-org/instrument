@@ -9,7 +9,11 @@ import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { ChatWrites } from "./chat-writes";
-import { unreportedReasoningTokens } from "./context-budget";
+import {
+  unreportedReasoningTokens,
+  usableContextTokens,
+} from "./context-budget";
+import { effectiveContextLength } from "./effective-context-length";
 import { isToolPart } from "./is-tool-part";
 import { TRUNCATE_HEAD_BYTES, truncateMiddle } from "./truncate-buffer";
 import { ownWorkFolder, workDir } from "./work-dir";
@@ -117,6 +121,55 @@ function clearingStepOf(
     usableTokens ?? Infinity,
   );
   return Number.isFinite(step) ? step : undefined;
+}
+
+/**
+ * Where the agent starts making room for a model: the point a request may
+ * reach before older tool results are cleared, or the conversation is
+ * summarized when nothing is left worth clearing ({@link CLEAR_FROM_FRACTION}
+ * of the clearing step), and what sets that step. Undefined for a model with
+ * neither a known window nor a price step, where room is made only when the
+ * provider refuses a request for size.
+ */
+export function contextLimit(model: AIGatewayModel.Type):
+  | {
+      /** Why the step is where it is. */
+      reason: "priceStep" | "replyReserve" | "workingLimit";
+      /** Tokens the request may reach before room is made. */
+      tokens: number;
+      /** The model's whole window, where it is known. */
+      window?: number;
+      /** What the window keeps free for the reply, where it is known. */
+      replyReserve?: number;
+      /** The working limit the model's provider names, where it names one. */
+      workingLimit?: number;
+    }
+  | undefined {
+  const window = effectiveContextLength(model);
+  const { autoCompactTokenLimit } = model;
+  const usable = usableContextTokens(window, undefined, autoCompactTokenLimit);
+  const step = clearingStepOf(model, usable);
+  if (step === undefined) {
+    return undefined;
+  }
+  const priceStep = priceStepOf(model);
+  const uncapped = usableContextTokens(window);
+  const reason =
+    priceStep !== undefined && priceStep <= step
+      ? "priceStep"
+      : autoCompactTokenLimit !== undefined && usable === autoCompactTokenLimit
+        ? "workingLimit"
+        : "replyReserve";
+  return {
+    reason,
+    tokens: Math.floor(step * CLEAR_FROM_FRACTION),
+    ...(window !== undefined && { window }),
+    ...(window !== undefined &&
+      uncapped !== undefined && { replyReserve: window - uncapped }),
+    ...(autoCompactTokenLimit !== undefined && {
+      workingLimit: autoCompactTokenLimit,
+    }),
+  };
 }
 
 /** A stored tool call whose result or input may be cleared. */
@@ -403,7 +456,7 @@ function renderedToolResults(
   return rendered;
 }
 
-function renderedOutput(
+export function renderedOutput(
   output: Extract<
     Extract<ModelMessage, { role: "tool" }>["content"][number],
     { type: "tool-result" }
@@ -437,9 +490,12 @@ function renderedOutput(
 }
 
 function estimatedTokens({ files, text }: RenderedResult): number {
-  return (
-    Math.ceil(text.length / CHARACTERS_PER_TOKEN) + files * TOKENS_PER_FILE
-  );
+  return Math.ceil(estimatedTokensOf(text.length, files));
+}
+
+/** Tokens `characters` of text and `files` images or other files are estimated at. */
+export function estimatedTokensOf(characters: number, files = 0): number {
+  return characters / CHARACTERS_PER_TOKEN + files * TOKENS_PER_FILE;
 }
 
 /** Where a cleared result is saved, in the chat's work folder. */

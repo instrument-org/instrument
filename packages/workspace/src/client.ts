@@ -23,7 +23,6 @@ export {
   TOOL_EXPLANATION_PARAM_NAME,
 } from "./constants";
 export { adminOutcome, type AdminOutcome } from "./lib/admin-outcome";
-export { usableContextTokens } from "./lib/context-budget";
 export { appEventModelNote } from "./model-text/notes/app-event-model-text";
 export {
   askedOnCard,

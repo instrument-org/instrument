@@ -179,6 +179,7 @@ const describeFeedbackRoute = base
 const sendFeedback = base
   .input(
     z.object({
+      answerTo: ReportInputSchema.shape.answer_to,
       images: z
         .array(
           z.object({

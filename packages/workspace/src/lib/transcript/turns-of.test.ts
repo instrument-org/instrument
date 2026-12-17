@@ -895,6 +895,47 @@ describe("turnsOf", () => {
     expect(card({ outcome: "dismissed" })?.ratingCard).toBeUndefined();
   });
 
+  it("puts an offer the person asked for at the end of the reply, whatever became of it", () => {
+    const turns = (output: object) =>
+      turnsOf(
+        [
+          typed("Which link is wrong? Then offer to send your answer."),
+          message("assistant", (id) => [
+            call(id, "bash", { activity: "Looking" }, { exitCode: 0 }),
+            call(id, "offer_feedback", {}, { offered: true, ...output }),
+            said(id, "The first one."),
+          ]),
+          message("user", (id) => [
+            {
+              data: { events: [] },
+              metadata: meta(id),
+              type: "data-taskEvent",
+            } as SessionMessagePart.Type,
+          ]),
+          message("assistant", (id) => [said(id, "The task is done too.")]),
+        ],
+        { isRunning: false },
+      );
+    const endsWith = (output: object) => {
+      const [end] = repliesOf(turns(output)).ends.values();
+      return end?.askedOffer?.output;
+    };
+    const [turn] = turns({ asked: true });
+    expect(turn?.rows.map((row) => row.kind)).toEqual(["activity", "text"]);
+    expect(turn?.foldedRowIds.size).toBe(1);
+    expect(endsWith({ asked: true })).toMatchObject({ asked: true });
+    expect(endsWith({ asked: true, outcome: "sent" })).toMatchObject({
+      outcome: "sent",
+    });
+    const [own] = turns({});
+    expect(own?.rows.map((row) => row.kind)).toEqual([
+      "activity",
+      "ask",
+      "text",
+    ]);
+    expect(endsWith({})).toBeUndefined();
+  });
+
   it("keeps a branch's note on its last copied turn, out of the rows", () => {
     const data = {
       chat: "2026-11-08-pricing-7k3q",
@@ -1588,6 +1629,27 @@ describe("the work card", () => {
         cache,
       )[0]?.foldedRowIds.size,
     ).toBe(2);
+  });
+
+  it("keeps a feedback offer in view until the person answers it or writes past it, then folds the turn", () => {
+    const folded = (
+      output: unknown,
+      ...after: ReturnType<typeof typed>[]
+    ): number | undefined =>
+      turnsOf(
+        [
+          typed("Is the link wrong?"),
+          message("assistant", (id) => [
+            call(id, "offer_feedback", {}, output),
+            said(id, "Yes, it is."),
+          ]),
+          ...after,
+        ],
+        { isRunning: false },
+      )[0]?.foldedRowIds.size;
+    expect(folded({ offered: true })).toBe(0);
+    expect(folded({ offered: true, outcome: "sent" })).toBe(1);
+    expect(folded({ offered: true }, typed("Thanks"))).toBe(1);
   });
 
   it("keeps a question open through a task's wake until its answer is on the call, then folds the turn", () => {

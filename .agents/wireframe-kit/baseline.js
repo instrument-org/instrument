@@ -35,6 +35,11 @@ const chatStates = [
     body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0, wells: [{ project: "Pricing" }, { project: "Security reviews" }] }), body: chatSide({ body: pricing(2), panel: true }), panel: sidePanel() }),
   },
   {
+    title: "Chat on Windows and Linux",
+    note: "Off the Mac the window keeps a 32px band over its card: the app's menu bar at its left, the system's minimize, maximize and close at its right, and Search as the sidebar's first row under it. Read off the code, with no snapshot state to lay it beside.",
+    body: appWindow({ pc: true, sidebar: sidebar({ pc: true, groups: [GROUPS[0]], up: 0 }), body: chatSide({ body: pricing(2), panel: true }), panel: sidePanel() }),
+  },
+  {
     title: "Chat running",
     note: "While a turn runs, its latest step shimmers in the transcript and on the sidebar row’s second line.",
     body: appWindow({ sidebar: sidebar({ groups: [{ ...GROUPS[0], line: ROWS[0].step, working: true }, GROUPS[1]], up: 0 }), body: chatSide({ body: pricing(1), working: "Reading plans on zendesk.com" }) }),

@@ -87,6 +87,21 @@ func accountOf(card: CNContact) -> CNContainer? {
   accountMatching(CNContainer.predicateForContainerOfContact(withIdentifier: card.identifier))
 }
 
+/// Whether a card holds every word of the search, a word written as a phone
+/// number (5551234567, 555-123-4567) matching a phone by its digits alone.
+func contactMatches(_ search: String?, _ texts: [String?], phones: [String]) -> Bool {
+  guard let search, !search.isEmpty else { return true }
+  let haystack = texts.compactMap { $0 }.joined(separator: " ").lowercased()
+  let digitsOf = { (text: String) in text.filter(\.isASCII).filter(\.isNumber) }
+  let phoneDigits = phones.map(digitsOf)
+  return search.lowercased().split(separator: " ").allSatisfy { word in
+    if haystack.contains(word) { return true }
+    let digits = digitsOf(String(word))
+    return digits.count >= 3 && word.allSatisfy { $0.isNumber || "+-().".contains($0) }
+      && phoneDigits.contains { $0.contains(digits) }
+  }
+}
+
 /// A list of ids, from `--<name> a,b`.
 func idsGiven(_ name: String = "ids") -> [String] {
   let ids = (given[name] ?? "").split(separator: ",").map(String.init).filter { !$0.isEmpty }

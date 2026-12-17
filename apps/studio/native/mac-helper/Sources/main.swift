@@ -395,8 +395,8 @@ case "contacts":
           contact.givenName, contact.familyName, contact.nickname, contact.organizationName,
           contact.jobTitle,
         ] + contact.emailAddresses.map { String($0.value) }
-        + contact.phoneNumbers.map { $0.value.stringValue }
-      if matches(given["search"], texts) { found.append(contact) }
+      let phones = contact.phoneNumbers.map { $0.value.stringValue }
+      if contactMatches(given["search"], texts + phones, phones: phones) { found.append(contact) }
     }
   } catch {
     fail("Could not read contacts: \(error.localizedDescription)")

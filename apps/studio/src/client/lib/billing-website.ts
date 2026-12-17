@@ -6,15 +6,57 @@ import { rpcClient, type RPCInput } from "@/client/rpc/client";
  * as them (`billing.openWebsite`). Choosing, buying and changing a plan all
  * happen there; the app reads the result back from the billing status.
  */
-function openWebsite(input: RPCInput["billing"]["openWebsite"]) {
-  rpcClient.billing.openWebsite.call(input).catch((error: unknown) => {
-    toast.error("Couldn’t open the website", { cause: error });
+async function openWebsite(input: RPCInput["billing"]["openWebsite"]) {
+  try {
+    return await rpcClient.billing.openWebsite.call(input);
+  } catch (error) {
+    couldNotOpen(error);
+    return undefined;
+  }
+}
+
+function couldNotOpen(error: unknown) {
+  toast.error("Couldn’t open the website", { cause: error });
+}
+
+/** What Continue goes on with once the trip `id` ends in a plan or trial. */
+let next: undefined | { id: number; onContinue: () => void };
+
+/**
+ * Where a plan is chosen or a trial started, with `plan` leading when given.
+ * The window then waits on the website in its dialog (`WebsiteWaitModal`),
+ * whose Continue, once the plan lands, calls `onContinue`.
+ */
+export function openPlans(
+  plan?: string,
+  {
+    isTrial = false,
+    onContinue,
+  }: {
+    /** The button was for starting the free trial, which the wait then names. */
+    isTrial?: boolean;
+    onContinue?: () => void;
+  } = {},
+) {
+  void openWebsite({
+    page: "plans",
+    ...(plan && { plan }),
+    ...(isTrial && { trial: true }),
+  }).then((trip) => {
+    next = trip && onContinue ? { id: trip.id, onContinue } : undefined;
   });
 }
 
-/** Where a plan is chosen or a trial started, with `plan` leading when given. */
-export function openPlans(plan?: string) {
-  openWebsite({ page: "plans", ...(plan && { plan }) });
+/** Continue was pressed on the trip `id`: goes on with what started it. */
+export function continueAfterWebsite(id: number) {
+  const { onContinue } = next?.id === id ? next : {};
+  next = undefined;
+  onContinue?.();
+}
+
+/** Opens the page the window waits on in the browser once more. */
+export function openWebsiteAgain() {
+  rpcClient.auth.openWebsiteAgain.call().catch(couldNotOpen);
 }
 
 /**
@@ -22,10 +64,10 @@ export function openPlans(plan?: string) {
  * not know, with `plan` leading when given.
  */
 export function openWebsitePage(page: string, plan?: string) {
-  openWebsite({ page, ...(plan && { plan }) });
+  void openWebsite({ page, ...(plan && { plan }) });
 }
 
 /** The account's own page: its plan, changing or resuming it, and billing. */
 export function openAccount() {
-  openWebsite({ page: "account" });
+  void openWebsite({ page: "account" });
 }

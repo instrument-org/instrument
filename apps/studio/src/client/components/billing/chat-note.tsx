@@ -23,6 +23,7 @@ import {
   openPlans,
   openWebsitePage,
 } from "@/client/lib/billing-website";
+import { showConnectToast } from "@/client/lib/connect-toast";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
@@ -250,11 +251,39 @@ export function useChatNote({
     };
   }, [resetsAt, refetch]);
 
+  // What the website's dialog goes on with once a plan lands: the turn that
+  // stopped for want of it, while this chat is open and still ends on it.
+  const stopped = useRef<{ id: string | undefined; run: () => void }>(
+    undefined,
+  );
+  useEffect(() => {
+    stopped.current = {
+      id: refused?.id,
+      run: () => {
+        setTrialStartedAt(undefined);
+        onContinue?.();
+      },
+    };
+    return () => {
+      stopped.current = undefined;
+    };
+  });
+  const continueStopped = () => {
+    const id = refused?.id;
+    return () => {
+      if (id !== undefined && stopped.current?.id === id) {
+        stopped.current.run();
+      } else {
+        setTrialStartedAt(undefined);
+      }
+    };
+  };
+
   const act = (action: NoticeAction) => {
     switch (action.kind) {
       case "choose-plan":
       case "upgrade": {
-        openPlans(action.plan);
+        openPlans(action.plan, { onContinue: continueStopped() });
         break;
       }
       case "contact": {
@@ -268,12 +297,20 @@ export function useChatNote({
         break;
       }
       case "sign-in": {
-        void signIn.start(undefined);
+        void signIn.start({ purpose: "images" }).then((result) => {
+          // One that went through is the window's to say.
+          if (result && result.outcome.kind !== "ready") {
+            showConnectToast(result, "instrument");
+          }
+        });
         break;
       }
       case "start-trial": {
         setTrialStartedAt(Date.now());
-        openPlans(action.plan);
+        openPlans(action.plan, {
+          isTrial: true,
+          onContinue: continueStopped(),
+        });
         break;
       }
       case "update-card": {

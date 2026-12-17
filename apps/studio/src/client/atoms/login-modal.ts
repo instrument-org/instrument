@@ -15,11 +15,15 @@ export interface LoginModalProps {
   instrumentOnly?: boolean;
   // Back in the Add a provider sheet's footer, to what opened it.
   onBack?: () => void;
-  // Why it opened: `dictation` is a press of the mic while signed out.
-  reason?: "dictation";
+  // Why it opened: `dictation` is a press of the mic while signed out, and
+  // `search` a web search that needs an account. Either comes with a free
+  // account, so the sign-in ends there, with no plan to choose.
+  reason?: "dictation" | "search";
 }
 
 interface LoginModalState {
+  // Each opening's own, so one that replaces another starts from its first page.
+  id: number;
   // Called when the user finishes the flow (logs in / adds a provider), not on
   // dismiss.
   onCompleted?: () => void;
@@ -33,6 +37,19 @@ interface LoginModalState {
  */
 export const loginModalAtom = studioModalAtom<LoginModalState>();
 
+let opened = 0;
+
+/** Finishes the opening `state`, if it is still the one open. */
+export function completeLogin(state: unknown) {
+  const store = getDefaultStore();
+  const open = store.get(loginModalAtom);
+  if (open !== null && open === state) {
+    store.set(loginModalAtom, null);
+    open.onCompleted?.();
+  }
+}
+
 export function openLogin(props?: LoginModalProps, onCompleted?: () => void) {
-  getDefaultStore().set(loginModalAtom, { onCompleted, props });
+  opened += 1;
+  getDefaultStore().set(loginModalAtom, { id: opened, onCompleted, props });
 }

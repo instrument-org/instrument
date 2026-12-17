@@ -9,8 +9,11 @@ const mocks = vi.hoisted(() => ({
   app: vi.fn<(params: URLSearchParams) => Promise<unknown>>(),
 }));
 
-vi.mock("./client", () => ({
+vi.mock("./website-wait", () => ({
+  focusWaitingWindow: vi.fn(),
   receiveAppOpen: mocks.open,
+}));
+vi.mock("./client", () => ({
   receiveInstrumentCallback: mocks.instrument,
 }));
 vi.mock("./page", () => ({

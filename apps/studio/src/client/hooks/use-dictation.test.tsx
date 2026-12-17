@@ -700,7 +700,7 @@ describe("useDictation", () => {
     act(() => {
       options.action.onClick({ preventDefault });
     });
-    expect(mocks.openPlans).toHaveBeenCalledWith("max");
+    expect(mocks.openPlans).toHaveBeenCalledWith("max", { isTrial: false });
     expect(preventDefault).toHaveBeenCalled();
 
     act(() => {
@@ -743,7 +743,9 @@ describe("useDictation", () => {
     act(() => {
       options.action.onClick({ preventDefault: vi.fn() });
     });
-    expect(mocks.openPlans).toHaveBeenCalledWith(undefined);
+    expect(mocks.openPlans).toHaveBeenCalledWith(undefined, {
+      isTrial: false,
+    });
   });
 
   it("asks a signed-out person to log in instead of recording", async () => {

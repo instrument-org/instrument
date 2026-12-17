@@ -1,5 +1,6 @@
 import {
   getAppWindow,
+  getAppWindows,
   windowOnSpace,
 } from "@/electron-main/windows/app-window";
 import { isHeldOffScreen } from "@/electron-main/windows/on-screen";
@@ -24,10 +25,14 @@ export function getForegroundWindow(): BrowserWindow | null {
  * browser does, so the person lands back where they started: on macOS the
  * window on the Space they are looking at where the one in front is on
  * another, and that one, Space and all, where no app window is on it
- * (`windowOnSpace`).
+ * (`windowOnSpace`). `webContentsId` names the window that sent the person to
+ * the browser, which comes forward in place of those while it is open.
  */
-export function focusAppWindow() {
-  const target = windowOnSpace({ orNew: false }) ?? getForegroundWindow();
+export function focusAppWindow(webContentsId?: number) {
+  const target =
+    getAppWindows().find((window) => window.webContents.id === webContentsId) ??
+    windowOnSpace({ orNew: false }) ??
+    getForegroundWindow();
   // An agent's instance waiting off screen stays there; the person at the
   // machine did not ask for it.
   if (target && !isHeldOffScreen(target)) {

@@ -228,7 +228,7 @@ function actOnSearchLimit(action: NoticeAction) {
     case "choose-plan":
     case "start-trial":
     case "upgrade": {
-      openPlans(action.plan);
+      openPlans(action.plan, { isTrial: action.kind === "start-trial" });
       break;
     }
     case "contact": {
@@ -241,7 +241,7 @@ function actOnSearchLimit(action: NoticeAction) {
       break;
     }
     case "sign-in": {
-      openLogin({ instrumentOnly: true });
+      openLogin({ instrumentOnly: true, reason: "search" });
       break;
     }
     case "update-card": {

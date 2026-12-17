@@ -220,7 +220,7 @@ function PlanGroup({ status }: { status: Status }) {
   const actions = (
     <Button
       onClick={() => {
-        openPlans();
+        openPlans(undefined, { isTrial: offerTrial });
       }}
       size="sm"
     >

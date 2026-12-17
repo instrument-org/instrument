@@ -75,13 +75,16 @@ describe("AccountInfo while logged out", () => {
     expect(getDefaultStore().get(loginModalAtom)).toBeNull();
   });
 
-  it("opens the log-in dialog on the plans for an account with no plan", async () => {
+  it("is done for an account with no plan, and promises no models of ours", async () => {
     await signInWith(NO_PLAN);
 
     await waitFor(() => {
-      expect(afterPage()?.next.kind).toBe("plans");
+      expect(toastSuccess).toHaveBeenCalledWith(
+        "Signed in to Instrument",
+        expect.objectContaining({ description: undefined }),
+      );
     });
-    expect(toastSuccess).not.toHaveBeenCalled();
+    expect(getDefaultStore().get(loginModalAtom)).toBeNull();
   });
 
   it("opens the log-in dialog on its notice for an account whose payment failed", async () => {
@@ -111,14 +114,6 @@ describe("AccountInfo while logged out", () => {
 
     await waitFor(() => {
       expect(toastSuccess).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  it("still opens the plans for a sign-in finished after leaving Account", async () => {
-    await signInAfterLeaving(NO_PLAN);
-
-    await waitFor(() => {
-      expect(afterPage()?.next.kind).toBe("plans");
     });
   });
 

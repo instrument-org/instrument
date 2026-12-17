@@ -11,8 +11,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("electron", () => ({ app: { isPackaged: true } }));
-vi.mock("@/electron-main/auth/client", () => ({}));
 vi.mock("@/electron-main/auth/server", () => ({}));
+vi.mock("@/electron-main/auth/website-wait", () => ({}));
+vi.mock("@/electron-main/lib/billing-website", () => ({}));
 vi.mock("@/electron-main/lib/hosted-features", () => ({
   lastHostedRefusalAt: () => 0,
   recordHostedFeatures: vi.fn(),
@@ -22,7 +23,6 @@ vi.mock("@/electron-main/lib/hosted-limiter", () => ({
   recordHostedLimits: vi.fn(),
 }));
 vi.mock("@/electron-main/lib/notices", () => ({ fetchNotices: vi.fn() }));
-vi.mock("@/electron-main/lib/open-external", () => ({}));
 vi.mock("@/electron-main/lib/platform-refusals", () => ({}));
 vi.mock("@/electron-main/lib/set-default-model", () => ({
   setDefaultModel: vi.fn(),
@@ -37,7 +37,6 @@ vi.mock("@/electron-main/platform-api/client", () => ({
     },
   },
 }));
-vi.mock("@/electron-main/platform-api/web-link", () => ({}));
 vi.mock("@/electron-main/platform-api/utils", () => ({
   getToken: () => "mine",
 }));

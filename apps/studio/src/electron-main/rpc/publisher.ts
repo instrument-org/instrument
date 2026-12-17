@@ -202,6 +202,8 @@ interface PublisherEvents {
   };
   // A billing status read that found the account's plan, trial or state changed.
   "billing.status-changed": BillingStatus;
+  // What a window waits on the browser for changed; see `website-wait.ts`.
+  "website-wait.changed": null;
   "exceptions.updated": null;
   // The network status the window's corner shows changed.
   "network.status.updated": null;
@@ -293,6 +295,8 @@ export type WindowCommand =
   | "closeSplit"
   | "closeGroup"
   | AppWindowAsk
+  /** Someone on the website chose to bring their own AI: the Add a provider dialog. */
+  | { type: "addProvider" }
   /** A menu bar row that runs the command menu's action for what is in front, by its id there. */
   | { id: MenuActionId; type: "menuAction" }
   /**

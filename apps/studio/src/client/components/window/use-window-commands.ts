@@ -8,6 +8,7 @@ import {
   toggleCommandMenu,
 } from "@/client/atoms/command-menu";
 import { openSettings } from "@/client/atoms/settings-modal";
+import { openAddProvider } from "@/client/atoms/website-wait";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
@@ -567,6 +568,8 @@ export function useWindowCommands(
                     ? MENU_BAR_FIRST
                     : String(command.menu),
               );
+            } else if (command.type === "addProvider") {
+              openAddProvider();
             } else if (command.type === "openExtensionPopup") {
               openExtensionPopup(command.extensionId);
             } else if (command.type === "receiveTab") {

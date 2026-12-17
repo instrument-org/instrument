@@ -9,6 +9,7 @@ import { LoginModal } from "@/client/components/studio-modals/login-modal";
 import { ReportDialog } from "@/client/components/studio-modals/report-dialog";
 import { ShortcutGuideModal } from "@/client/components/studio-modals/shortcut-guide-modal";
 import { ProjectDetailsModal } from "@/client/components/studio-modals/project-details-modal";
+import { WebsiteWaitModal } from "@/client/components/studio-modals/website-wait-modal";
 import { BuiltInPageOpener } from "@/client/components/window/built-in-pages";
 
 /**
@@ -16,7 +17,8 @@ import { BuiltInPageOpener } from "@/client/components/window/built-in-pages";
  * floats over everything. Each reads its own atom (a view over the shared
  * `studioModalAtom` slot) and renders nothing until opened; at most one is
  * open at a time — opening another replaces it rather than stacking (e.g.
- * sign-in triggered from inside settings). Beside them, the connect answers
+ * sign-in triggered from inside settings). Beside them, the wait on the
+ * browser, which main holds and no modal replaces, the connect answers
  * no surface on screen took (`ConnectAnswers`), and the opener of the built-in pages
  * (Settings, Memory, Skills, History), which open as tabs.
  */
@@ -35,6 +37,7 @@ export function StudioModals() {
       <BuiltInPageOpener />
       <ShortcutGuideModal />
       <ProjectDetailsModal />
+      <WebsiteWaitModal />
     </>
   );
 }

@@ -311,7 +311,7 @@ export function useDictation({
       case "choose-plan":
       case "start-trial":
       case "upgrade": {
-        openPlans(action.plan);
+        openPlans(action.plan, { isTrial: action.kind === "start-trial" });
         break;
       }
       case "contact": {

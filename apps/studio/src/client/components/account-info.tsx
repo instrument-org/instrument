@@ -87,6 +87,7 @@ export function AccountInfo() {
               <ConnectButton
                 className="h-10 px-5 text-base"
                 provider="instrument"
+                purpose="account"
                 variant="default"
               />
             </div>

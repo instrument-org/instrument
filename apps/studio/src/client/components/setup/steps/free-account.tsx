@@ -1,7 +1,14 @@
+import { BrandMark } from "@/client/components/brand-mark";
 import { ConnectButton } from "@/client/components/connect-button";
+import { useInstrumentConnect } from "@/client/hooks/use-connect";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { CONNECT_NAMES } from "@/client/lib/connect-copy";
 import { cn } from "@/client/lib/utils";
+import { websiteWaitCopy } from "@/client/lib/website-wait-copy";
+import {
+  type SignInPurpose,
+  type WebsiteWaitPlace,
+} from "@/shared/website-wait";
 import { APP_NAME } from "@instrument-org/shared";
 import { GlobeSimpleIcon } from "@phosphor-icons/react/GlobeSimple";
 import { ImageIcon } from "@phosphor-icons/react/Image";
@@ -9,6 +16,7 @@ import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { type ReactNode, useState } from "react";
 
 import { SetupFooter, SetupPage } from "../kit/setup-page";
+import { SetupWebsiteWait } from "../kit/setup-website-wait";
 import { lastConnection, planOf } from "../last-connection";
 import { type SetupStepProps } from "../step-props";
 
@@ -46,13 +54,26 @@ const PERKS: {
  */
 export function FreeAccountStep({ hold, onBack, onContinue }: SetupStepProps) {
   const [plan] = useState(() => planOf(lastConnection()));
+  const google = useInstrumentConnect();
   return (
     <FreeAccountPage
       footer={
         <SetupFooter
           next="none"
-          onBack={onBack}
-          skip={{ label: "Not now", onClick: onContinue }}
+          onBack={
+            onBack &&
+            (() => {
+              google.cancel();
+              onBack();
+            })
+          }
+          skip={{
+            label: "Not now",
+            onClick: () => {
+              google.cancel();
+              onContinue();
+            },
+          }}
         />
       }
       onSignedIn={onContinue}
@@ -61,7 +82,9 @@ export function FreeAccountStep({ hold, onBack, onContinue }: SetupStepProps) {
           hold();
         }
       }}
+      place="setup"
       planName={plan && CONNECT_NAMES[plan]}
+      purpose="account"
     />
   );
 }
@@ -71,6 +94,8 @@ export function FreeAccountStep({ hold, onBack, onContinue }: SetupStepProps) {
  * page a feature that needs the account opens. `calledOut` marks the perk
  * that feature is, so the person sees why they were asked. `planName` is the
  * subscription setup just signed in to, which the line under the title names.
+ * While the browser has Google, setup's page says so in place of the perks;
+ * in the dialog the app-wide one waits over it.
  */
 export function FreeAccountPage({
   calledOut,
@@ -78,24 +103,41 @@ export function FreeAccountPage({
   footer,
   onSignedIn,
   onWaitingChange,
+  place = "dialog",
   planName,
+  purpose,
 }: {
   calledOut?: PerkTitle;
   fit?: "dialog" | "window";
   footer: ReactNode;
   onSignedIn: (result: ConnectResult) => void;
   onWaitingChange?: (waiting: boolean) => void;
+  place?: WebsiteWaitPlace;
   planName?: string;
+  purpose: SignInPurpose;
 }) {
+  const google = useInstrumentConnect();
+  const wait =
+    place === "setup" && google.waiting
+      ? websiteWaitCopy({ purpose, stage: "google" })
+      : undefined;
   return (
     <SetupPage
       align="center"
       fit={fit}
       footer={footer}
-      subtitle={`Sign in with Google for a few extras that work with any AI. It’s free, and ${planName ? `it doesn’t count against your ${planName} plan` : "it doesn’t use your plan or your key"}.`}
-      title={`Add a free ${APP_NAME} account`}
+      hero={wait && <BrandMark className="size-16" />}
+      subtitle={
+        wait?.line ??
+        `Sign in with Google for a few extras that work with any AI. It’s free, and ${planName ? `it doesn’t count against your ${planName} plan` : "it doesn’t use your plan or your key"}.`
+      }
+      title={wait?.title ?? `Add a free ${APP_NAME} account`}
     >
-      <div className="mt-7 flex max-w-full flex-wrap justify-center gap-1">
+      {wait && <SetupWebsiteWait onCancel={google.cancel} wait={wait} />}
+      <div
+        className="mt-7 flex max-w-full flex-wrap justify-center gap-1"
+        hidden={wait !== undefined}
+      >
         {PERKS.map((perk) => (
           <div
             className={cn(
@@ -129,7 +171,8 @@ export function FreeAccountPage({
           </div>
         ))}
       </div>
-      <div className="mt-8">
+      {/* Kept while it waits, since the answer is its to take. */}
+      <div className="mt-8" hidden={wait !== undefined}>
         <ConnectButton
           className="h-10 px-5 text-base"
           onResult={(result) => {
@@ -138,7 +181,9 @@ export function FreeAccountPage({
             }
           }}
           onWaitingChange={onWaitingChange}
+          place={place}
           provider="instrument"
+          purpose={purpose}
           variant="default"
         />
       </div>

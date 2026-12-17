@@ -183,6 +183,7 @@ function LoginModalContent({
         <div className="contents" inert={signedIn !== undefined}>
           <SignInFromPage
             freeAccount={freeAccount}
+            imagesOnly={props?.imagesOnly === true}
             instrumentOnly={instrumentOnly}
             onBack={props?.onBack}
             onComplete={onComplete}
@@ -240,6 +241,7 @@ function useSignInTaker(
 /** The page a dialog opens on, where a Google sign-in starts. */
 function SignInFromPage({
   freeAccount,
+  imagesOnly,
   instrumentOnly,
   onBack,
   onComplete,
@@ -248,6 +250,7 @@ function SignInFromPage({
   purpose,
 }: {
   freeAccount: boolean;
+  imagesOnly: boolean;
   instrumentOnly: boolean;
   onBack?: () => void;
   onComplete: () => void;
@@ -280,6 +283,7 @@ function SignInFromPage({
     />
   ) : (
     <AddProviderSheet
+      imagesOnly={imagesOnly}
       onBack={onBack}
       onComplete={onComplete}
       onDone={onDismiss}

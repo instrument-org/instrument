@@ -7,8 +7,10 @@ import { type InitialRPCContext } from "@/electron-main/rpc/context";
 import {
   AIGatewayImageModel,
   AIGatewayModel,
+  AIGatewayModelURI,
   AIGatewayProviderConfig,
   fetchModelResultsForProviders,
+  firstImageModelURI,
   listImageModels,
   makesImages,
   modelChoicesFor,
@@ -159,6 +161,12 @@ const ImageListSchema = z.object({
       displayName: true,
       id: true,
       type: true,
+    }).extend({
+      /**
+       * The model the app picks on this connection, which a connection just
+       * added from Settings › Image model is set to.
+       */
+      firstModelURI: AIGatewayModelURI.Schema.optional(),
     }),
   ),
   errors: ListSchema.shape.errors,
@@ -187,10 +195,11 @@ async function listImageModelsOfConnections(
     })),
   );
   return {
-    connections: providers.map(({ displayName, id, type }) => ({
-      displayName,
-      id,
-      type,
+    connections: providers.map((config) => ({
+      displayName: config.displayName,
+      firstModelURI: firstImageModelURI([config]),
+      id: config.id,
+      type: config.type,
     })),
     errors: results.flatMap(({ config, result }) =>
       result.ok

@@ -67,12 +67,15 @@ const initialState: AddProviderState = {
 };
 
 export function AddProviderForm({
+  imagesOnly = false,
   onBack,
   onSuccess,
   providers,
   showTitle = true,
   submitLabel = "Save",
 }: {
+  /** Lists only the providers that make images. */
+  imagesOnly?: boolean;
   onBack?: () => void;
   onSuccess: () => void;
   providers: ClientAIProviderConfig[];
@@ -315,6 +318,7 @@ export function AddProviderForm({
         </div>
 
         <ProviderPicker
+          imagesOnly={imagesOnly}
           onSelect={handleProviderSelect}
           selectedProvider={state.selectedProviderType}
         />

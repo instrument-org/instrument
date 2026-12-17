@@ -57,6 +57,9 @@ export const SETTING_ANSWERS = {
   "count-active-users": READ_ONLY,
   "diagnostic-log": NO_SWITCH,
   "grok-account": SIGN_IN,
+  "image-model": {
+    not: "the model chats make images with, which decides what the person is billed",
+  },
   "instrument-folder": {
     not: "moves where every chat, project and memory is stored, which is the person’s",
   },

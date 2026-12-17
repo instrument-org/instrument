@@ -1,0 +1,188 @@
+import { renderInBrowser } from "@/tests/render-browser";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+
+import { ImageModelRow } from "./image-model-row";
+
+const uri = (model: string, provider: string, providerConfigId: string) =>
+  `${model}?provider=${provider}&providerConfigId=${providerConfigId}`;
+
+const ours = (id: string, maker: string, name: string) => ({
+  id: `instrument/${id}`,
+  maker,
+  name,
+  params: {},
+  uri: uri(`${maker}/${id}`, "instrument", "instrument"),
+});
+const auto = ours("auto-image", "instrument", "Auto");
+const grokImagine = (account: string) => ({
+  id: "grok-imagine-image-2.0",
+  maker: "x-ai",
+  name: "Grok Imagine 2.0",
+  params: {},
+  uri: uri("x-ai/grok-imagine-image-2.0", "grok-account", account),
+});
+
+/** Instrument and two Grok accounts, as `gateway.imageModels.list` answers. */
+const CONNECTED = {
+  connections: [
+    { id: "instrument", type: "instrument" },
+    { displayName: "sam@x.example", id: "grok-a", type: "grok-account" },
+    { displayName: "sam@work.example", id: "grok-b", type: "grok-account" },
+  ],
+  errors: [],
+  models: [
+    auto,
+    ours("chatgpt-image", "openai", "ChatGPT images"),
+    ours("nano-banana", "google", "Nano Banana"),
+    grokImagine("grok-a"),
+    grokImagine("grok-b"),
+  ],
+};
+
+/** What each query answers, by its path; one left out stays loading. */
+const answers = vi.hoisted(() => ({
+  call: new Map<string, unknown>(),
+  query: new Map<string, unknown>(),
+}));
+const mutations = vi.hoisted(() => [] as { input: unknown; path: string }[]);
+const calls = vi.hoisted(() => [] as { input: unknown; path: string }[]);
+
+vi.mock("@/client/rpc/client", async () => ({
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      call: (path, input) => {
+        calls.push({ input, path });
+        return answers.call.get(path) ?? null;
+      },
+      mutate: (path, input) => {
+        mutations.push({ input, path });
+        return { changed: true };
+      },
+      query: (path) => answers.query.get(path),
+    },
+  ),
+}));
+
+const openLogin = vi.hoisted(() => vi.fn());
+vi.mock("@/client/atoms/login-modal", () => ({ openLogin }));
+
+beforeEach(() => {
+  answers.call.clear();
+  answers.query.clear();
+  answers.call.set("providerConfig.metadata.list", []);
+  mutations.length = 0;
+  calls.length = 0;
+  openLogin.mockReset();
+});
+
+describe("ImageModelRow", () => {
+  it("stores a second Grok account's model, chosen from the account menu, with that account's id", async () => {
+    answers.query.set("auth.live.hasToken", true);
+    answers.query.set("gateway.imageModels.live.list", CONNECTED);
+    answers.query.set("preferences.live.imageModelURI", auto.uri);
+    const screen = await renderInBrowser(<ImageModelRow />);
+
+    const trigger = screen.getByRole("combobox", { name: "Image model" });
+    await expect.element(trigger).toHaveTextContent("Auto");
+    await userEvent.click(trigger);
+    // Instrument's list, one line a model, with Auto recommended.
+    await expect
+      .element(page.getByRole("option", { name: "Auto Recommended (chosen)" }))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("option", { name: "Nano Banana" }))
+      .toBeVisible();
+
+    await userEvent.click(
+      page.getByRole("button", { name: "Grok account models" }),
+    );
+    await userEvent.click(
+      page.getByRole("button", { name: "Account: sam@x.example" }),
+    );
+    await userEvent.click(
+      page.getByRole("menuitemcheckbox", { name: "sam@work.example" }),
+    );
+    await userEvent.click(
+      page.getByRole("option", { name: "Grok Imagine 2.0" }),
+    );
+
+    expect(mutations).toEqual([
+      {
+        input: { modelURI: grokImagine("grok-b").uri },
+        path: "preferences.setImageModelURI",
+      },
+    ]);
+  });
+
+  it("offers only what makes images, and makes the provider added the image model", async () => {
+    answers.query.set("auth.live.hasToken", true);
+    answers.query.set("gateway.imageModels.live.list", CONNECTED);
+    answers.query.set("preferences.live.imageModelURI", auto.uri);
+    const screen = await renderInBrowser(<ImageModelRow />);
+
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Image model" }),
+    );
+    await userEvent.click(page.getByRole("button", { name: "Add a provider" }));
+    expect(openLogin).toHaveBeenCalledWith(
+      { imagesOnly: true },
+      expect.any(Function),
+    );
+
+    // The sheet finished with a Google key added.
+    const google = uri(
+      "google/gemini-3.1-flash-lite-image",
+      "google",
+      "google-key",
+    );
+    answers.call.set("gateway.imageModels.list", {
+      ...CONNECTED,
+      connections: [
+        ...CONNECTED.connections,
+        { firstModelURI: google, id: "google-key", type: "google" },
+      ],
+    });
+    const finished = openLogin.mock.lastCall?.[1] as () => void;
+    finished();
+    await vi.waitFor(() => {
+      expect(calls).toContainEqual({
+        input: { modelURI: google },
+        path: "preferences.setImageModelURI",
+      });
+    });
+  });
+
+  it("reads None with nothing that makes images, and offers the trial and Add a provider", async () => {
+    answers.query.set("auth.live.hasToken", false);
+    answers.query.set("billing.offer", {
+      trial: { available: true, cardRequired: false, days: 7 },
+    });
+    answers.query.set("gateway.imageModels.live.list", {
+      connections: [],
+      errors: [],
+      models: [],
+    });
+    const screen = await renderInBrowser(<ImageModelRow />);
+
+    const trigger = screen.getByRole("combobox", { name: "Image model" });
+    await expect.element(trigger).toHaveTextContent("None");
+    await userEvent.click(trigger);
+    await expect.element(page.getByText("No image model yet")).toBeVisible();
+    await userEvent.click(
+      page.getByRole("button", { name: "Start free trial" }),
+    );
+    expect(openLogin).toHaveBeenLastCalledWith(
+      { instrumentOnly: true },
+      expect.any(Function),
+    );
+
+    await userEvent.click(trigger);
+    await userEvent.click(page.getByRole("button", { name: "Add a provider" }));
+    expect(openLogin).toHaveBeenLastCalledWith(
+      { imagesOnly: true },
+      expect.any(Function),
+    );
+  });
+});

@@ -13,6 +13,10 @@ export interface LoginModalProps {
   // Instrument itself. Otherwise the Add a provider sheet opens, with
   // Instrument's free trial in it while signed out.
   instrumentOnly?: boolean;
+  // The Add a provider sheet with only the providers that make images, for
+  // Settings › Image model: one added finishes the flow with no main model
+  // step after it.
+  imagesOnly?: boolean;
   // Back in the Add a provider sheet's footer, to what opened it.
   onBack?: () => void;
   // Why it opened: `dictation` is a press of the mic while signed out, and

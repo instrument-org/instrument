@@ -231,8 +231,6 @@ export const SETTINGS_INDEX = [
   {
     detail: "Chats make images with this model.",
     id: "image-model",
-    // The Default model row until the Image model row has its own mark.
-    mark: "default-model",
     tab: "Providers",
     title: "Image model",
   },

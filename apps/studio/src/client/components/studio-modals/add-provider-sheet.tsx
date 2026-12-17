@@ -55,6 +55,8 @@ import { type AIProviderConfigId } from "@instrument-org/shared";
 import { type ReactNode, useState } from "react";
 
 const PLAN_PROVIDERS: PlanProvider[] = ["chatgpt", "claude", "grok"];
+/** The subscriptions that make images: a Grok account's do, ChatGPT's and Claude's don't. */
+const IMAGE_PLAN_PROVIDERS: PlanProvider[] = ["grok"];
 
 type View =
   | { kind: "answer"; outcome: ConnectOutcome; provider: ConnectProvider }
@@ -72,14 +74,19 @@ type View =
  * its free trial is offered too, and its Google sign-in hands the account
  * to what comes next (`onInstrumentSignedIn`). Once a plan connects, or a
  * key is added, the sheet asks for the main model the way setup does, which
- * is where the default for new chats changes.
+ * is where the default for new chats changes. For Settings › Image model
+ * (`imagesOnly`) it offers only the providers that make images, and one
+ * connected or added completes it at once.
  */
 export function AddProviderSheet({
+  imagesOnly = false,
   onBack,
   onComplete,
   onDone,
   onInstrumentSignedIn,
 }: {
+  /** Only the providers that make images, with no main model step after. */
+  imagesOnly?: boolean;
   /** Back to what opened the sheet, beside Done. */
   onBack?: () => void;
   /** A provider connected, or a key was added. */
@@ -113,12 +120,17 @@ export function AddProviderSheet({
     providerConfigs !== undefined &&
     hasToken !== undefined;
   const [view, setView] = useState<View>({ kind: "list" });
+  const planProviders = imagesOnly ? IMAGE_PLAN_PROVIDERS : PLAN_PROVIDERS;
   // The keys from before the key page, so the one the form adds is the new one.
   const [knownKeys, setKnownKeys] = useState<Set<AIProviderConfigId>>();
   const keyAdded = async () => {
     const list = await rpcClient.providerConfig.list
       .call({})
       .catch(() => undefined);
+    if (imagesOnly) {
+      onComplete();
+      return;
+    }
     const fresh = list?.find((config) => !knownKeys?.has(config.id));
     setView({
       kind: "model",
@@ -141,6 +153,10 @@ export function AddProviderSheet({
     }
     if (outcome.kind === "ready") {
       showConnectToast(result, provider);
+      if (imagesOnly) {
+        onComplete();
+        return;
+      }
       setView({ kind: "model", connection: { kind: "sign-in", provider } });
       return;
     }
@@ -219,6 +235,7 @@ export function AddProviderSheet({
     return (
       <div className="px-8 pt-8 pb-8">
         <AddProviderForm
+          imagesOnly={imagesOnly}
           onBack={() => {
             setView({ kind: "list" });
           }}
@@ -271,12 +288,17 @@ export function AddProviderSheet({
           </p>
         </div>
         <div className="mt-6 w-full space-y-2">
-          {PLAN_PROVIDERS.filter((provider) => provider !== view.provider).map(
-            (provider) =>
+          {planProviders
+            .filter((provider) => provider !== view.provider)
+            .map((provider) =>
               rowFor(provider, `Use ${CONNECT_NAMES[provider]} instead`),
-          )}
+            )}
           {view.provider !== "instrument" && trialRow}
-          <KeyRow keyNames={connections.keyNames} onAdd={openKey} />
+          <KeyRow
+            imagesOnly={imagesOnly}
+            keyNames={connections.keyNames}
+            onAdd={openKey}
+          />
         </div>
       </SheetFrame>
     );
@@ -308,8 +330,12 @@ export function AddProviderSheet({
         <>
           <div className="mt-6 space-y-2">
             {trialRow}
-            {PLAN_PROVIDERS.map((provider) => rowFor(provider))}
-            <KeyRow keyNames={connections.keyNames} onAdd={openKey} />
+            {planProviders.map((provider) => rowFor(provider))}
+            <KeyRow
+              imagesOnly={imagesOnly}
+              keyNames={connections.keyNames}
+              onAdd={openKey}
+            />
           </div>
         </>
       )}
@@ -566,9 +592,12 @@ const keyList = new Intl.ListFormat("en", {
 });
 
 function KeyRow({
+  imagesOnly,
   keyNames,
   onAdd,
 }: {
+  /** Names only providers whose keys make images. */
+  imagesOnly: boolean;
   /** The keys added already, by provider name. */
   keyNames: string[];
   onAdd: () => void;
@@ -592,7 +621,9 @@ function KeyRow({
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Anthropic, OpenAI, OpenRouter and more
+            {imagesOnly
+              ? "OpenAI, Google, OpenRouter and more"
+              : "Anthropic, OpenAI, OpenRouter and more"}
           </p>
         )}
       </div>

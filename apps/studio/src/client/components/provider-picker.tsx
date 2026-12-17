@@ -31,9 +31,12 @@ const TAG_TO_LABEL: Record<ProviderMetadata["tags"][number], string> = {
 };
 
 export function ProviderPicker({
+  imagesOnly = false,
   onSelect,
   selectedProvider,
 }: {
+  /** Lists only the providers that make images. */
+  imagesOnly?: boolean;
   onSelect: (providerType: AIProviderType | undefined) => void;
   selectedProvider: AIProviderType | undefined;
 }) {
@@ -94,7 +97,11 @@ export function ProviderPicker({
             <CommandEmpty>{noResultsFor("")}</CommandEmpty>
             <CommandGroup>
               {sortedProviderMetadata
-                .filter((provider) => provider.canAddManually)
+                .filter(
+                  (provider) =>
+                    provider.canAddManually &&
+                    (!imagesOnly || provider.tags.includes("imageGeneration")),
+                )
                 .map((provider) => {
                   return (
                     <CommandItem

@@ -105,7 +105,7 @@ it.each(["cached", "fresh"])(
   },
 );
 
-it("lists the image models of only the connections that make images, with each failure", async () => {
+it("lists the image models of only the connections that make images, with each failure and each one's first pick", async () => {
   const configs = [
     CLAUDE_ACCOUNT_PROVIDER_CONFIG,
     { apiKey: "key", cacheIdentifier: "o", id: "o", type: "openrouter" },
@@ -136,8 +136,18 @@ it("lists the image models of only the connections that make images, with each f
 
   expect(listed).toEqual({
     connections: [
-      { id: "o", type: "openrouter" },
-      { id: "g", type: "google" },
+      {
+        firstModelURI:
+          "openai/gpt-image-2.6-flare?provider=openrouter&providerConfigId=o",
+        id: "o",
+        type: "openrouter",
+      },
+      {
+        firstModelURI:
+          "google/gemini-3.1-flash-lite-image?provider=google&providerConfigId=g",
+        id: "g",
+        type: "google",
+      },
     ],
     errors: [{ config: { id: "o", type: "openrouter" }, message: "offline" }],
     models: [banana],

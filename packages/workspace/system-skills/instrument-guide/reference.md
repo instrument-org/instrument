@@ -37,7 +37,7 @@ Who you’re logged in to Instrument as, your plan and its usage limits, and bil
 
 The AI models Instrument can use: your ChatGPT, Claude or Grok plan, or a provider you add with your own key.
 
-- **Default model** (`default-model`): New chats start with this model. On it: Image model (`image-model`).
+- **Default model** (`default-model`): New chats start with this model.
 - **Image model** (`image-model`): Chats make images with this model.
 - **Add an AI provider** (`add-provider`): Use a model with your own key.
 - **ChatGPT account** (`chatgpt-account`): Use your ChatGPT Plus or Pro plan.

@@ -1,6 +1,6 @@
 # The image model is a setting
 
-Status: open. Step 5 (which model made it) is built; the rest is not. Where the image model appears in the composer's model picker is undecided and left out; everything else below is agreed.
+Status: open. Steps 2 to 5 are built: the catalog, the setting and its runtime, the Settings row and picker, and which model made it; step 1 is the API's. Where the image model appears in the composer's model picker is undecided and left out; everything else below is agreed.
 
 ## Why
 

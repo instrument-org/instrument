@@ -48,7 +48,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 ### E. Nothing brakes a bad release
 
-- Status: open
+- Status: open, planned in [blocking a bad release](/docs/plans/blocking-a-bad-release.md)
 - Impact: critical together with D
 - Where: [update-status.ts](/apps/studio/src/electron-main/lib/update-status.ts), [create-app-updater.ts](/apps/studio/src/electron-main/lib/create-app-updater.ts), [update-velopack.ts](/apps/studio/src/electron-main/lib/update-velopack.ts), [idle-restart-policy.ts](/apps/studio/src/electron-main/lib/idle-restart-policy.ts)
 - What: a release installs unattended on macOS and Windows once the person steps away. Reverting the feed does not withdraw a build already staged, which still installs on the next quit. No version can be blocked or required remotely, no rollout is staged, and downgrades are off, so the only lever is a higher version, which a build that dies at launch cannot fetch.

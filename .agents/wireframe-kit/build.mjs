@@ -102,6 +102,14 @@ const RETIRED = [
     /group\/open(?:in)|<span class="[^"]*\bitems-center\b[^"]*">\s*(?:<img\b[^>]*>|<span\b[^>]*>[^<]{0,2}<\/span>)\s*<i class="ph ph-caret-down\b[^"]*"><\/i>\s*<\/span>/,
     "an app's icon and a caret, the open-in button a file's or folder's row no longer has: the row is the path, the star, the ⋮ (Files' ⋯), whose menu leads with Open in <app> and Open With, then a file's versions as words (placeWords' `note`)",
   ],
+  [
+    /No pinned projects/,
+    "the dashed No pinned projects slot under Projects, which the app no longer has: with no well pinned nothing stands under Projects (sidebar)",
+  ],
+  [
+    /h-12 shrink-0"><\/div>\s*<div class="relative shrink-0 pr-1 pb-1\.5 pl-2">/,
+    "Search on its own row under the window's top band; it sits in the band beside the lights (sidebar)",
+  ],
 ];
 /** What a frame's body draws that the app has dropped. */
 const retiredLooks = (/** @type {string} */ body) =>

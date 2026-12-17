@@ -26,13 +26,13 @@ const chatStates = [
     title: "Three groups",
     note: "Three chats each alone in a group of their own under Projects and New; the one up is the white card, with Pin and × under the pointer, and a chat filed under a project wears its mark in its corner.",
     measure: "tg-three-groups",
-    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], { ...GROUPS[0], more: [] }], up: 2, hover: 2 }), body: chatSide({ body: pricing(3) }) }),
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[2], GROUPS[1], { ...GROUPS[0], more: [] }], up: 2, hover: 2, wells: [{ project: "Pricing" }, { project: "Security reviews" }] }), body: chatSide({ body: pricing(3) }) }),
   },
   {
     title: "Chat with the side panel",
-    note: "The side panel stands at the right with Apps, Chats, Files and Bookmarks, and the chat's side narrows to make room.",
+    note: "The side panel stands at the right, gray until the pointer comes onto it, with Apps, Chats, Files, Web and Bookmarks fit to its height, and the chat's side narrows to make room.",
     measure: "tg-chat-alone-panel",
-    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0 }), body: chatSide({ body: pricing(2), panel: true }), panel: sidePanel() }),
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[0]], up: 0, wells: [{ project: "Pricing" }, { project: "Security reviews" }] }), body: chatSide({ body: pricing(2), panel: true }), panel: sidePanel() }),
   },
   {
     title: "Chat running",
@@ -48,7 +48,7 @@ const chatStates = [
     title: "New tab",
     note: "⌘N opens a group on a new tab: the faint mark, How can I help?, and the composer with its Project chip.",
     measure: "tg-new-tab",
-    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0 }), body: newTabSide(), panel: sidePanel() }),
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "New Tab", tab: { newtab: true } }, GROUPS[0]], up: 0, wells: [{ project: "Pricing" }, { project: "Security reviews" }] }), body: newTabSide(), panel: sidePanel({ bookmarks: false }) }),
   },
   {
     title: "New tab in a project",
@@ -70,7 +70,7 @@ const chatStates = [
     title: "Pinned group",
     note: "A pinned group stands under the Pinned heading above the line and New, wearing its pin at rest and no ×.",
     measure: "tg-pinned-group",
-    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[1], GROUPS[2], { ...GROUPS[0], more: [] }], pinned: 1, up: 2, hover: 2 }), body: chatSide({ body: pricing(3) }) }),
+    body: appWindow({ sidebar: sidebar({ groups: [GROUPS[1], GROUPS[2], { ...GROUPS[0], more: [] }], pinned: 1, up: 2, hover: 2, wells: [{ project: "Pricing" }, { project: "Security reviews" }] }), body: chatSide({ body: pricing(3) }) }),
   },
   {
     title: "Project wells",
@@ -101,7 +101,7 @@ const chatStates = [
     measure: "tg-narrow-page-float",
     w: 900,
     h: 720,
-    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" } }, GROUPS[0]] }), body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true } }), over: sidePanel({ float: true }) }),
+    body: appWindow({ sidebar: sidebar({ groups: [{ title: "Intercom Pricing | Plans for every team size", line: "intercom.com", tab: { site: "intercom" }, sound: true }, GROUPS[0]], wells: [{ project: "Pricing" }, { project: "Security reviews" }] }), body: pageSide({ tabs: [{ site: "intercom" }], toggle: true, field: { star: true } }), over: sidePanel({ float: true }) }),
   },
   {
     title: "Composer + menu",

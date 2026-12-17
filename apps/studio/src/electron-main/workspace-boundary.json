@@ -150,6 +150,7 @@
     "removeDraft",
     "removeEntrySync",
     "removeIfEmptySync",
+    "removePartialCopiesSync",
     "removeSentFromDraft",
     "renderDraftFile",
     "rewriteStoredPaths",

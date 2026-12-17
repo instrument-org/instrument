@@ -450,6 +450,31 @@ jobs:
           ALLOW_LARGER_DOWNLOADS: ${{ vars.ALLOW_LARGER_DOWNLOADS }}
           GH_TOKEN: ${{ github.token }}
 
+      # What withdraw-release.yml puts back: each feed this release is about
+      # to write, as it is served now, and the Windows Setup of each channel
+      # it packs, which has one name per channel. A failure here never holds
+      # up a release; it leaves this one with nothing to go back to.
+      - name: Keep the feeds this release replaces
+        continue-on-error: true
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          node apps/studio/scripts/release-channels.ts keep artifacts --version "$version" --out replaced
+          for feed in replaced/velopack/releases.*.json; do
+            [ -e "$feed" ] || continue
+            channel="${feed##*/releases.}"
+            aws s3 cp s3://instrument-releases/velopack/ "s3://instrument-releases/feeds/before-$version/velopack/" \
+              --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" \
+              --no-progress --recursive \
+              --exclude "*" --include "*-${channel%.json}-Setup.exe"
+          done
+          aws s3 cp replaced/ "s3://instrument-releases/feeds/before-$version/" \
+            --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" \
+            --no-progress --recursive
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+
       # The manifests go up after everything they name: a running app offers
       # a build as soon as its manifest lands, and one read before the
       # installer is there fails the download.

@@ -49,6 +49,29 @@ A stable release is created as a draft anyway, because the GitHub release exists
 
 Prereleases are published immediately for the same reason read the other way: beta users need the notes, and `prerelease: true` keeps them off the "Latest" badge and lets stable clients filter them out.
 
+## Withdrawing a release
+
+A release that turns out to be bad is taken off the update feeds first, and fixed with a higher version after. Withdrawing stops every copy that has not downloaded the build; it reaches nothing that has. A copy that has downloaded it installs it a minute after its screen locks, fifteen minutes after the person's last input, or on its next quit ([auto-updater.md](auto-updater.md#restarting-while-the-app-is-not-in-use)), and a copy already running it stays on it, since the updater never installs a lower version. So every minute before the withdrawal counts, and the fix can take the time it takes.
+
+The publish job keeps what each release replaces in the bucket's `feeds/before-<version>/`: every feed it is about to write, as it is served at that moment ([`release-channels.ts keep`](../../apps/studio/scripts/release-channels.ts)), and the Windows Setup of each channel it packs, which has one name per channel and is otherwise written over. [`withdraw-release.yml`](../../.github/workflows/withdraw-release.yml) puts them back:
+
+```sh
+gh workflow run withdraw-release.yml -f version=<version>                # lists what would go back
+gh workflow run withdraw-release.yml -f version=<version> -f apply=true  # puts it back
+gh run watch "$(gh run list --workflow=withdraw-release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+```
+
+It leaves a feed alone when a later release has written it since, and changes nothing at all when a file a kept feed names is no longer in the bucket, which pruning old builds since the release can cause. The step that keeps the feeds never holds a release up, so a release whose step failed has nothing to go back to. In either case the fix is the only way out. The feeds are served uncached: a running app sees the change at its next check, at most an hour away, and the download page within about a minute. The `monitored-release` skill's feed check then shows each channel back at its earlier version.
+
+Never delete a release's installers in place of this: the feeds go on naming files that are gone, and every update fails to download.
+
+What withdrawing leaves, each handled by hand:
+
+- **The GitHub release.** A beta or alpha is published there with its installers: say at the top of its notes that it was withdrawn (`gh release edit v<version> --notes-file <path>`). A stable release is a draft unless someone published it, and stays one, which also keeps it out of winget.
+- **Winget**, for a stable release that was published: close its pull request in microsoft/winget-pkgs while it is open. Once merged, winget hands that version out until the fix's pull request is.
+- **The version number**, which is used. The fix is the next version, cut as any release is, and its Windows packages take their delta from the version the feeds went back to.
+- **Copies already on the build.** They take the fix through the updater as they would any release, and a build whose updater broke is told so by the reports service a week after the fix ([auto-updater.md](auto-updater.md#a-build-that-stopped-updating)).
+
 ## Winget
 
 Stable releases go to the Windows Package Manager as `OldHabit.Instrument` (`winget install OldHabit.Instrument`); betas and alphas never do. Publishing a stable release's draft starts [`winget.yml`](../../.github/workflows/winget.yml), since the draft's Setup can't be downloaded until then. It runs [Komac](https://github.com/russellbanks/Komac), pinned by version and checksum, which downloads the release's `Instrument-win-<version>-x64-Setup.exe`, carries the previous version's manifests forward, and opens a pull request in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) from a fork, as the account behind the `WINGET_TOKEN` secret. Microsoft's validation and moderators merge it, and until then `winget` still offers the previous version. Running the workflow by hand with a tag retries one. Without `WINGET_TOKEN` the workflow does nothing.

@@ -1,0 +1,75 @@
+name: Withdraw Release
+
+# Takes a release off the update feeds by putting back what its publish job
+# kept in the bucket's `feeds/before-<version>/`: each feed it replaced, and
+# the Windows Setup of each channel it packed. Run it without `apply` first,
+# which lists what would go back and changes nothing. A feed a later release
+# has written since stays as it is, and so does everything when a file a kept
+# feed names is no longer in the bucket. docs/architecture/releasing.md says
+# what this reaches and what it leaves.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to withdraw, such as 3.1.6 or 3.2.0-beta.2
+        required: true
+      apply:
+        description: Put the feeds back (unchecked, only list what would go back)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: withdraw-release
+
+jobs:
+  withdraw:
+    if: github.repository == 'instrument-org/instrument'
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      ENDPOINT: ${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      # Runs apps/studio/scripts/release-channels.ts, which needs Node's own
+      # TypeScript support and nothing installed.
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "24"
+
+      - name: Fetch the feeds the release replaced
+        run: |
+          case "$VERSION" in
+            *[!0-9A-Za-z.-]* | "") echo "::error::Not a version: $VERSION"; exit 1 ;;
+          esac
+          mkdir -p kept
+          aws s3 cp "s3://instrument-releases/feeds/before-$VERSION/" kept/ \
+            --endpoint-url "$ENDPOINT" \
+            --no-progress --recursive \
+            --exclude "*.exe"
+
+      - name: Leave out the feeds a later release wrote
+        run: node apps/studio/scripts/release-channels.ts restore kept --version "$VERSION"
+
+      # A Setup goes back only with its channel's feed, and before it.
+      - name: Put them back
+        if: inputs.apply
+        run: |
+          for feed in kept/velopack/releases.*.json; do
+            [ -e "$feed" ] || continue
+            channel="${feed##*/releases.}"
+            aws s3 cp "s3://instrument-releases/feeds/before-$VERSION/velopack/" s3://instrument-releases/velopack/ \
+              --endpoint-url "$ENDPOINT" \
+              --no-progress --recursive \
+              --exclude "*" --include "*-${channel%.json}-Setup.exe"
+          done
+          aws s3 cp kept/ s3://instrument-releases/ \
+            --endpoint-url "$ENDPOINT" \
+            --no-progress --recursive

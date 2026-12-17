@@ -184,6 +184,18 @@ The Mac feeds are JSON despite their `.yml` names, and a Velopack feed lists the
 
 The channel you cut shows the new version. Every other channel shows what it showed before, unless you cut a stable release. The Mac feeds at the bucket's root (`https://releases.instrument.work/latest-mac.yml`) are what Mac builds from before 3.0 read, and stay at the last of those builds whatever you cut ([releasing.md](../../../docs/architecture/releasing.md#the-mac-feeds)).
 
+The publish job's "Keep the feeds this release replaces" step can fail without failing the run, and a release it kept nothing for cannot be withdrawn. Check the channel you cut:
+
+```bash
+curl -s https://releases.instrument.work/feeds/before-<version>/mac/<channel>-mac.yml | grep -oiE '"?version"?: ?"?[0-9][^",]*'
+```
+
+It shows the version that channel served before. A 404 goes in the report.
+
+## Withdrawing one
+
+A release found to be bad comes off the feeds with `withdraw-release.yml`, run first without `apply` to see what goes back: [releasing.md](../../../docs/architecture/releasing.md#withdrawing-a-release) has the commands, what it reaches and what is left to do by hand. Withdraw before starting on the fix, and only when told to.
+
 ## Reporting it
 
 Name the sha you verified and where you verified it, which checks passed, and which failed against the baseline you compared them to. "Tests pass" from the shared checkout is not a claim about the tag. Say plainly what you left out and why, especially any agent's work you tagged around. Then what step 5 found: claims the code no longer bears out, changes the guide doesn't cover, what the person gained that the agent did not, and the questions' tally with every wrong reply, the ones new in this release first.

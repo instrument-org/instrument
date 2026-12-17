@@ -8,6 +8,7 @@ import { type MountedFolder } from "../../schemas/mounted-folder";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { folderReach } from "../chat/folder-reach";
 import { chatGrants } from "../chat/grants";
+import { FFMPEG_DIR } from "../ffmpeg";
 import { chatDenials } from "./denials";
 import { type NativeReach } from "../native-sandbox";
 import { runtimeLayout } from "../runtime-dir";
@@ -130,6 +131,10 @@ export function nativeReachFor(
       // an app run from a disk image or another drive is under `/Volumes`,
       // a place that is closed until the person allows it.
       ...(appBundle ? [appBundle] : []),
+      // FFmpeg's libraries, which dyld loads into `ffmpeg` and `ffprobe` for
+      // the same reason. A packaged app has them in its bundle; a checkout,
+      // whose bundle is Electron's, has them in its own resources.
+      ...(process.platform === "darwin" ? [FFMPEG_DIR] : []),
       // The skills and site guides the app ships and the person's other skill folders; the
       // workspace's own is the person's to change, programs included, and
       // what changes in it is seen (`setup-snapshot.ts`).

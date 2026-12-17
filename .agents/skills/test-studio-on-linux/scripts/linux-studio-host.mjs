@@ -1,8 +1,11 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+// How long a downloaded preview stays in the local cache.
+const PREVIEW_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
 // cspell:ignore Xauthority cmdline expanduser isdigit listdir ltnp rsplit splitlines urlopen -- Python builtins, ss flags and proc entries inside the generated host script
 
@@ -871,6 +874,15 @@ function installPreview(hostName, run) {
   const [, name] = PREVIEW_ARCHIVE_PATTERN.exec(artifactName);
   const cacheDir = path.join(tmpdir(), "instrument-previews");
   mkdirSync(cacheDir, { recursive: true });
+  // Each preview is hundreds of megabytes and nothing else empties this
+  // folder, so downloads from past days go before a new one lands.
+  for (const file of readdirSync(cacheDir)) {
+    const cached = path.join(cacheDir, file);
+    const modified = statSync(cached, { throwIfNoEntry: false })?.mtimeMs;
+    if (modified && Date.now() - modified > PREVIEW_CACHE_MAX_AGE_MS) {
+      rmSync(cached, { force: true });
+    }
+  }
   const local = path.join(cacheDir, `${id}.tar.gz`);
   if (!existsSync(local)) {
     // gh run download expects every artifact to be a zip; this endpoint

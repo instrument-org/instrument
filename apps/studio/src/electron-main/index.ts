@@ -19,6 +19,7 @@ import { captureServerException } from "@/electron-main/lib/capture-server-excep
 import { drawCornerDot } from "@/electron-main/lib/dev-dock-icon";
 import { logger } from "@/electron-main/lib/electron-logger";
 import {
+  isDefaultModelChosen,
   setClaudeAccountDefaultModel,
   setDefaultModel,
 } from "@/electron-main/lib/set-default-model";
@@ -441,15 +442,19 @@ async function bootstrapPrimaryInstance() {
     // in from a terminal, then comes back to the app.
     // A workspace with no model chosen yet runs on the subscription it found,
     // else on what its sign-ins list, picked as signing in picks. Setup
-    // chooses as each account connects, so this waits until it can no
-    // longer ask.
+    // chooses as each account connects, so with none set this waits until it
+    // can no longer ask. One set that doesn't count as chosen gives way
+    // either way.
     void (async () => {
       const found = await refreshClaudeAccountStatus();
-      if (found.kind === "signed-in" && !getDefaultModelURI()) {
+      if (
+        found.kind === "signed-in" &&
+        !(await isDefaultModelChosen("launch"))
+      ) {
         await setClaudeAccountDefaultModel();
       }
-      if (!setupStillAsks()) {
-        await setDefaultModel({ replacing: "nothing" });
+      if (!setupStillAsks() || getDefaultModelURI() !== undefined) {
+        await setDefaultModel({ atLaunch: true, replacing: "nothing" });
       }
     })().catch(captureServerException);
     void keepClaudeCodeCurrent();

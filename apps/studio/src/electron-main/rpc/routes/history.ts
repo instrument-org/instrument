@@ -1,4 +1,5 @@
 import { recordPersonAction } from "@/electron-main/lib/actions";
+import { siteNameOfTitles } from "@/electron-main/lib/site-app-name";
 import {
   noteAppHome,
   noteHttpsByDefault as noteHttpsMark,
@@ -20,7 +21,12 @@ import {
   forgetClosedSince,
 } from "@/electron-main/windows/app-window";
 import { pickLogSchema } from "@/shared/remembered-picks";
-import { distinct, liveRead, where } from "@instrument-org/workspace/electron";
+import {
+  distinct,
+  getAppCatalog,
+  liveRead,
+  where,
+} from "@instrument-org/workspace/electron";
 import { eventIterator } from "@orpc/server";
 import { z } from "zod";
 
@@ -198,7 +204,7 @@ const live = {
     .output(
       eventIterator(
         z.object({
-          frequent: z.array(PageSchema),
+          frequent: z.array(PageSchema.extend({ name: z.string() })),
           recent: z.array(PageSchema),
         }),
       ),
@@ -209,7 +215,12 @@ const live = {
         liveRead({
           changes: [store.changes.subscribe("pages", { signal })],
           read: () =>
-            store.startPages(input.excludedUrls, Date.now(), input.appSites),
+            store.startPages(input.excludedUrls, Date.now(), input.appSites, {
+              nameSite: siteNameOfTitles,
+              services: getAppCatalog().flatMap(({ home, name }) =>
+                home === undefined ? [] : [{ home, name }],
+              ),
+            }),
         }),
       );
     }),

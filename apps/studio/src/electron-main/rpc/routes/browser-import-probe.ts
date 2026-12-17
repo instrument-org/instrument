@@ -4,7 +4,7 @@ import {
 } from "@/electron-main/bookmarks/serve-bookmarks";
 import {
   CHROMIUM_BROWSERS,
-  macDataFolder,
+  dataFolder,
 } from "@/electron-main/browser-import/browsers";
 import { devOnly } from "@/electron-main/rpc/base";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
@@ -14,9 +14,10 @@ import { z } from "zod";
 
 /**
  * A developer check of reading a browser's own folder, ahead of the setup
- * step that will: whether the folder reads as it is, and with `pick`,
- * whether it reads after the person picks it in the Open panel. With
- * `apply`, the first profile's bookmarks are filed into All Bookmarks.
+ * step that will: whether its folder on this system reads as it is, and
+ * with `pick`, whether it reads after the person picks it in the Open
+ * panel. With `apply`, the first profile's bookmarks are filed into All
+ * Bookmarks.
  */
 export const browserImportProbe = devOnly
   .input(
@@ -32,11 +33,13 @@ export const browserImportProbe = devOnly
     const browser =
       CHROMIUM_BROWSERS.find((each) => each.id === input.browser) ??
       CHROMIUM_BROWSERS[0];
-    const expected = macDataFolder(browser);
-    const before = await fs.readdir(expected).then(
-      () => "readable",
-      (error: unknown) => errorCode(error),
-    );
+    const expected = dataFolder(browser);
+    const before = expected
+      ? await fs.readdir(expected).then(
+          () => "readable",
+          (error: unknown) => errorCode(error),
+        )
+      : "noFolderOnThisSystem";
     let folder = expected;
     if (input.pick) {
       const parent = getCallingWindow(context.webContentsId);
@@ -54,6 +57,9 @@ export const browserImportProbe = devOnly
         return { before, canceled: true, expected };
       }
       folder = chosen;
+    }
+    if (!folder) {
+      return { before, expected };
     }
     try {
       // Loaded here, so the reader stays out of what main loads at startup.

@@ -76,6 +76,35 @@
       "files": ["src/**"],
       "rules": {
         "studio/no-bare-windows-program": "error",
+        "studio/no-word-matching": [
+          "error",
+          {
+            // Places from before the rule that decide something by English words.
+            // A count only falls: use an exit status, an error code or a field the
+            // model fills, or say in a disable comment whose text it is and why it
+            // has nothing better, then lower the file's count.
+            "src/client/components/message-part/tool-call-error.tsx": 4,
+            "src/client/components/window/app-inspector-model.ts": 2,
+            "src/client/components/window/emoji-set.ts": 1,
+            "src/client/lib/capture-exception.ts": 1,
+            "src/client/lib/connect-copy.ts": 1,
+            "src/client/lib/release-notes.ts": 1,
+            "src/client/lib/transfer-items.ts": 1,
+            "src/electron-main/lib/apps.ts": 2,
+            "src/electron-main/lib/claude-account.ts": 1,
+            "src/electron-main/lib/extract-archive.ts": 1,
+            "src/electron-main/lib/file-open-target/resolve-linux.ts": 1,
+            "src/electron-main/lib/grok-account.ts": 1,
+            "src/electron-main/lib/main-thread-stacks.ts": 1,
+            "src/electron-main/lib/output-folder-icon-linux.ts": 1,
+            "src/electron-main/lib/output-folder-icon.ts": 2,
+            "src/electron-main/lib/report-redaction.ts": 1,
+            "src/electron-main/lib/update.ts": 1,
+            "src/electron-main/lib/upgrade-workspace.ts": 1,
+            "src/electron-main/rpc/routes/files.ts": 2,
+            "src/shared/skill-sources.ts": 1
+          }
+        ],
         "studio/no-either-command-key": "error",
         "studio/no-junction-following-fs": "error",
         "studio/no-read-error-as-missing": [
@@ -134,6 +163,18 @@
         "studio/no-os-words": "error",
         "studio/no-whole-query-result": "error",
         "studio/stage-reader-opts-out": "error"
+      }
+    },
+    {
+      // Tests and developer pages compare text they wrote themselves.
+      "files": [
+        "**/*.test.*",
+        "**/*.generated.ts",
+        "**/debug/**",
+        "src/test/**"
+      ],
+      "rules": {
+        "studio/no-word-matching": "off"
       }
     },
     {

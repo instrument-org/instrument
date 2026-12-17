@@ -1,3 +1,4 @@
+import { continueAfterWebsite } from "@/client/lib/billing-website";
 import { type RPCInput, type RPCOutput } from "@/client/rpc/client";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { renderWithProviders } from "@/tests/render";
@@ -90,8 +91,10 @@ const {
         ...options,
       }),
     openLink: vi.fn((_input: { url: string }) => Promise.resolve()),
-    openWebsite: vi.fn((_input: RPCInput["billing"]["openWebsite"]) =>
-      Promise.resolve(),
+    openWebsite: vi.fn(
+      (
+        _input: RPCInput["billing"]["openWebsite"],
+      ): Promise<RPCOutput["billing"]["openWebsite"]> => Promise.resolve(null),
     ),
     platform: answers,
     query: (key: string, read: () => unknown) => (options?: object) => ({
@@ -540,7 +543,7 @@ describe("Settings > Account", () => {
     // The free window is not a plan's limit, so it gets no meter.
     expect(screen.queryByRole("meter")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
-    expect(openWebsite).toHaveBeenCalledWith({ page: "plans" });
+    expect(openWebsite).toHaveBeenCalledWith({ page: "plans", trial: true });
   });
 
   it("says when free search and suggestions come back once the allowance is spent", async () => {
@@ -1133,7 +1136,7 @@ describe("the chat's billing notice", () => {
       ),
     ).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
-    expect(openWebsite).toHaveBeenCalledWith({ page: "plans" });
+    expect(openWebsite).toHaveBeenCalledWith({ page: "plans", trial: true });
 
     // The trial starts on the website, and coming back to the window reads
     // it running.
@@ -1153,6 +1156,93 @@ describe("the chat's billing notice", () => {
       { interval: 1 },
     );
   });
+
+  it.each([
+    ["sends the stopped turn again from the website’s dialog", false, 1],
+    ["sends nothing once the chat has moved on", true, 0],
+  ])("%s", async (_name, movesOn, times) => {
+    platform.offer = OFFER_WITH_TRIAL;
+    platform.status = onFree();
+    openWebsite.mockResolvedValueOnce({ id: 7 });
+    const onContinue = vi.fn();
+    const messages = refusedTurn(
+      {
+        code: "subscription-required",
+        next: START_TRIAL,
+        outcome: "plan-required",
+        reason: "trial-available",
+      },
+      402,
+    );
+    const { rerender } = renderWithProviders(
+      <ChatNoteHarness
+        isAgentRunning={false}
+        messages={messages}
+        onContinue={onContinue}
+      />,
+    );
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Start free trial" }),
+      );
+    });
+    if (movesOn) {
+      rerender(
+        <ChatNoteHarness
+          isAgentRunning
+          messages={messages}
+          onContinue={onContinue}
+        />,
+      );
+    }
+    act(() => {
+      continueAfterWebsite(7);
+    });
+    expect(onContinue).toHaveBeenCalledTimes(times);
+  });
+
+  it.each([
+    ["the trial started", onTrial, "Your free trial has started."],
+    ["a plan was bought", onBasic, "You’re subscribed."],
+  ])(
+    "takes its note away on the website’s dialog’s Continue once %s",
+    async (_name, landed, said) => {
+      platform.offer = OFFER_WITH_TRIAL;
+      platform.status = onFree();
+      openWebsite.mockResolvedValueOnce({ id: 8 });
+      const { queryClient } = renderWithProviders(
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={refusedTurn(
+            {
+              code: "subscription-required",
+              next: START_TRIAL,
+              outcome: "plan-required",
+              reason: "trial-available",
+            },
+            402,
+          )}
+          onContinue={vi.fn()}
+        />,
+      );
+      await act(async () => {
+        fireEvent.click(
+          await screen.findByRole("button", { name: "Start free trial" }),
+        );
+      });
+      platform.status = landed();
+      act(() => {
+        queryClient.setQueryData(["focus"], 1);
+      });
+      expect(await screen.findByText(said)).toBeDefined();
+
+      act(() => {
+        continueAfterWebsite(8);
+      });
+      expect(screen.queryByText(said)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    },
+  );
 
   it("says a trial started before any refusal has started, with no Continue", async () => {
     platform.offer = OFFER_WITH_TRIAL;

@@ -19,6 +19,8 @@ import {
 } from "@/client/lib/billing";
 import { openAccount } from "@/client/lib/billing-website";
 import { showConnectToast } from "@/client/lib/connect-toast";
+import { toast } from "@/client/lib/toast";
+import { type SignInPurpose } from "@/shared/website-wait";
 import {
   type AfterSignInPage,
   type InstrumentSignInNext,
@@ -31,11 +33,18 @@ import { useEffect, useRef, useState } from "react";
 
 type Status = RPCOutput["billing"]["status"];
 
+/**
+ * What follows a Google sign-in. Only one for Instrument's own AI goes on to
+ * the plans, and only with no other AI to run on: the rest came for what a
+ * free account has.
+ */
 export function nextAfterInstrumentSignIn({
   hasOwnAI,
+  purpose = "models",
   status,
 }: {
   hasOwnAI: boolean;
+  purpose?: SignInPurpose;
   status: Status | undefined;
 }): InstrumentSignInNext {
   const notice = accountNotice(status);
@@ -45,11 +54,13 @@ export function nextAfterInstrumentSignIn({
   ) {
     return { kind: "notice", notice };
   }
-  if (status?.account.tier === "paid" || status?.account.tier === "trial") {
-    return { kind: "finish" };
-  }
-  return hasOwnAI ? { kind: "finish" } : { kind: "plans" };
+  return hasPlan(status) || hasOwnAI || purpose !== "models"
+    ? { kind: "finish" }
+    : { kind: "plans" };
 }
+
+const hasPlan = (status: Status | undefined) =>
+  status?.account.tier === "paid" || status?.account.tier === "trial";
 
 /**
  * Whether AI of the person's own already works: a saved key, or a ChatGPT,
@@ -71,9 +82,14 @@ export function useHasOwnAI(): boolean | undefined {
  * Continue with Google, which logs in or makes the account.
  */
 export function InstrumentLogInPage({
+  onDismiss,
   onSignedIn,
+  purpose,
 }: {
+  /** Signed in, with nothing chosen on the website: no page here is next. */
+  onDismiss: () => void;
   onSignedIn: (result: ConnectResult) => void;
+  purpose?: SignInPurpose;
 }) {
   return (
     <SetupPage
@@ -90,9 +106,15 @@ export function InstrumentLogInPage({
           onResult={(result) => {
             if (result.outcome.kind === "ready") {
               onSignedIn(result);
+            } else if (
+              result.outcome.kind === "canceled" &&
+              result.outcome.signedIn
+            ) {
+              onDismiss();
             }
           }}
           provider="instrument"
+          purpose={purpose}
           variant="default"
         />
       </div>
@@ -140,7 +162,13 @@ export function InstrumentSignInCheck({
     !status.isFetching &&
     hasOwnAI !== undefined
   ) {
-    setNext(nextAfterInstrumentSignIn({ hasOwnAI, status: status.data }));
+    setNext(
+      nextAfterInstrumentSignIn({
+        hasOwnAI,
+        purpose: result.purpose,
+        status: status.data,
+      }),
+    );
   }
 
   const told = useRef(false);
@@ -150,7 +178,10 @@ export function InstrumentSignInCheck({
     }
     told.current = true;
     if (next.kind === "finish") {
-      showConnectToast(result, "instrument");
+      showConnectToast(
+        { ...result, hasPlan: hasPlan(status.data) },
+        "instrument",
+      );
       onFinish();
     } else {
       onNext({ ...next, status: status.data });
@@ -177,7 +208,7 @@ export function AfterInstrumentSignIn({
   result: ConnectResult;
 }) {
   const finishSignedIn = () => {
-    showConnectToast(result, "instrument");
+    showConnectToast({ ...result, hasPlan: false }, "instrument");
     onFinish();
   };
   return next.kind === "plans" ? (
@@ -193,8 +224,8 @@ export function AfterInstrumentSignIn({
 
 /**
  * Signed in with no plan: See plans opens the website's plans in the
- * browser and waits there, as a sign-in the website took over does, until
- * a plan or a trial lands.
+ * browser, and the wait's dialog stands in for this one until a plan or a
+ * trial lands or the person is back without one.
  */
 function SeePlansPage({
   onBack,
@@ -221,7 +252,7 @@ function SeePlansPage({
       subtitle={`You’re signed in. Choose a plan on the website to use ${APP_NAME}’s models.`}
       title="Choose a plan"
     >
-      <div className="mt-8 flex flex-col items-center gap-y-2">
+      <div className="mt-8">
         <BrowserHandoffButton
           className="h-10 px-5 text-base"
           onCancel={plans.cancel}
@@ -229,6 +260,10 @@ function SeePlansPage({
             void plans.start({ plans: true }).then((result) => {
               if (result?.outcome.kind === "ready") {
                 onFinish();
+              } else if (result?.outcome.kind === "failed") {
+                toast.error("Couldn’t open the website", {
+                  cause: result.outcome.message,
+                });
               }
             });
           }}
@@ -237,11 +272,6 @@ function SeePlansPage({
         >
           See plans
         </BrowserHandoffButton>
-        {plans.waiting && (
-          <p className="text-center text-xs text-foreground/60">
-            Finish choosing your plan in your browser.
-          </p>
-        )}
       </div>
     </SetupPage>
   );

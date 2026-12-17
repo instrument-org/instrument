@@ -27,6 +27,8 @@ import {
   type WaitingStage,
   waitingPageCopy,
 } from "@/client/lib/connect-copy";
+import { cn } from "@/client/lib/utils";
+import { websiteWaitCopy } from "@/client/lib/website-wait-copy";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type ClaimedInvite,
@@ -45,6 +47,7 @@ import { noteConnection } from "../last-connection";
 import { BrandTile } from "../kit/brand-tile";
 import { SetupPageSwitch } from "../kit/setup-page-switch";
 import { SetupFooter, SetupPage } from "../kit/setup-page";
+import { SetupWebsiteWait } from "../kit/setup-website-wait";
 import { SetupRow, SetupRowList } from "../kit/setup-row";
 import { previewPage } from "../preview-page";
 import { type SetupStepProps } from "../step-props";
@@ -108,6 +111,8 @@ export function ChooseAI({
   // Where Back and Cancel return to from a sign-in's wait.
   const [waitedFrom, setWaitedFrom] = useState<ChooseAIPage>(initial);
   const offerCopy = useOfferCopy();
+  // Signed in and back from the website with no plan chosen.
+  const [passedOnPlan, setPassedOnPlan] = useState(false);
 
   /** Starts `provider`'s sign-in, or with `plans`, the website's plans. */
   const connect = (provider: ConnectProvider, plans = false) => {
@@ -120,12 +125,15 @@ export function ChooseAI({
     hold();
     const from = page.kind === "waiting" ? waitedFrom : page;
     setWaitedFrom(from);
-    if (provider !== "instrument") {
-      setPage({ kind: "waiting", provider });
-    }
+    // Google's wait is the choices with the rest of them still there to pick.
+    setPage(
+      provider === "instrument"
+        ? { kind: "choices" }
+        : { kind: "waiting", provider },
+    );
     const started =
       provider === "instrument"
-        ? flows.instrument.start(plans ? { plans } : undefined)
+        ? flows.instrument.start({ place: "setup", ...(plans && { plans }) })
         : flows[provider].start();
     void started.then((result) => {
       if (!result) {
@@ -133,7 +141,13 @@ export function ChooseAI({
       }
       const { outcome } = result;
       if (outcome.kind === "canceled") {
-        setPage(from);
+        if (provider === "instrument") {
+          // Picking another choice is what cancels it, so the page is
+          // already the right one.
+          setPassedOnPlan(outcome.signedIn === true);
+        } else {
+          setPage(from);
+        }
       } else if (outcome.kind === "ready" && outcome.next === "subscriptions") {
         setPage({ kind: "subscriptions" });
       } else if (outcome.kind === "ready" && outcome.invite) {
@@ -151,6 +165,7 @@ export function ChooseAI({
   // Where Back returns to from the key page.
   const [keyFrom, setKeyFrom] = useState<ChooseAIPage>(initial);
   const openKey = () => {
+    flows.instrument.cancel();
     hold();
     setKeyFrom(page);
     setPage({ kind: "key" });
@@ -172,9 +187,11 @@ export function ChooseAI({
             }}
             onKey={openKey}
             onSubscription={() => {
+              flows.instrument.cancel();
               setPage({ kind: "subscriptions" });
             }}
             offerCopy={offerCopy}
+            passedOnPlan={passedOnPlan}
             signedIn={signedIn}
           />
         );
@@ -328,6 +345,9 @@ const PAGE_DEPTH: Record<ChooseAIPage["kind"], number> = {
  * or a key. Welcome is on the folder step before it, so this page goes
  * straight to the question. Signed in to Instrument already, Google's button
  * is See plans; signed out, it offers the server's trial when there is one.
+ * While the browser has Google or the plans, the page says so in the words
+ * the app-wide dialog uses, with the other choices still under it. Someone
+ * back without a plan is offered their own subscription first.
  */
 function ChoicesPage({
   google,
@@ -335,6 +355,7 @@ function ChoicesPage({
   onGoogle,
   onKey,
   onSubscription,
+  passedOnPlan,
   signedIn,
 }: {
   google: ConnectFlow<void>;
@@ -342,64 +363,77 @@ function ChoicesPage({
   onGoogle: () => void;
   onKey: () => void;
   onSubscription: () => void;
+  passedOnPlan: boolean;
   signedIn: boolean;
 }) {
+  const wait = google.waiting
+    ? websiteWaitCopy(
+        signedIn
+          ? { stage: "plans", wants: "plan" }
+          : { purpose: "models", stage: "google" },
+      )
+    : undefined;
   const trialDays = signedIn ? undefined : offerCopy.trialDays;
-  const line =
-    google.phase === "on-web" || (signedIn && google.waiting)
-      ? "Finish choosing your plan in your browser."
-      : google.waiting
-        ? "Finish signing in with Google in your browser."
-        : undefined;
+  const subscription = (
+    <Button
+      className={cn(
+        "h-10 w-full text-base",
+        !passedOnPlan && "bg-white/30 text-foreground dark:bg-white/5",
+      )}
+      key="subscription"
+      onClick={onSubscription}
+      variant={passedOnPlan ? "default" : "outline"}
+    >
+      <span className="flex items-center gap-1.5">
+        {PLAN_PROVIDERS.map((provider) => (
+          <SubscriptionMark
+            className="size-4"
+            key={provider}
+            provider={provider}
+          />
+        ))}
+      </span>
+      Use an existing subscription
+    </Button>
+  );
+  const instrument = (
+    <Button
+      className={cn(
+        "h-10 w-full text-base",
+        passedOnPlan && "bg-white/30 text-foreground dark:bg-white/5",
+      )}
+      key="google"
+      onClick={onGoogle}
+      variant={passedOnPlan ? "outline" : "default"}
+    >
+      {!signedIn && <FcGoogle className="size-4" />}
+      {signedIn
+        ? "See plans"
+        : trialDays === undefined
+          ? `Sign in to use ${APP_NAME} AI`
+          : `Sign in to try ${APP_NAME} AI free`}
+    </Button>
+  );
   return (
     <SetupPage
       align="center"
       footer={<TermsFooter className="px-8 pt-5 pb-6" />}
-      subtitle={`Pick your AI provider to begin. An ${APP_NAME} plan lets you pick models from OpenAI, Anthropic and more, at one affordable price.${trialDays === undefined ? "" : ` Try it free for ${String(trialDays)} days.`}`}
-      title={`Which AI should ${APP_NAME} use?`}
+      hero={wait && <BrandMark className="size-16" />}
+      subtitle={
+        wait?.line ??
+        `Pick your AI provider to begin. An ${APP_NAME} plan lets you pick models from OpenAI, Anthropic and more, at one affordable price.${trialDays === undefined ? "" : ` Try it free for ${String(trialDays)} days.`}`
+      }
+      title={wait?.title ?? `Which AI should ${APP_NAME} use?`}
     >
+      {wait && <SetupWebsiteWait onCancel={google.cancel} wait={wait} />}
       <div className="mt-10 flex w-95 max-w-full flex-col gap-3">
-        <BrowserHandoffButton
-          className="h-10 w-full text-base"
-          icon={signedIn ? undefined : <FcGoogle className="size-4" />}
-          onCancel={google.cancel}
-          onStart={onGoogle}
-          variant="default"
-          waiting={google.waiting}
-        >
-          {signedIn
-            ? "See plans"
-            : trialDays === undefined
-              ? `Sign in to use ${APP_NAME} AI`
-              : `Sign in to try ${APP_NAME} AI free`}
-        </BrowserHandoffButton>
-        <Button
-          className="h-10 w-full bg-white/30 text-base text-foreground dark:bg-white/5"
-          disabled={google.waiting}
-          onClick={onSubscription}
-          variant="outline"
-        >
-          <span className="flex items-center gap-1.5">
-            {PLAN_PROVIDERS.map((provider) => (
-              <SubscriptionMark
-                className="size-4"
-                key={provider}
-                provider={provider}
-              />
-            ))}
-          </span>
-          Use an existing subscription
-        </Button>
+        {wait
+          ? subscription
+          : passedOnPlan
+            ? [subscription, instrument]
+            : [instrument, subscription]}
       </div>
-      {line && (
-        <p className="mt-3 text-center text-xs text-muted-foreground">{line}</p>
-      )}
-      <Button
-        className="mt-3 h-9 px-5"
-        disabled={google.waiting}
-        onClick={onKey}
-        variant="ghost-muted"
-      >
+      <Button className="mt-3 h-9 px-5" onClick={onKey} variant="ghost-muted">
         Or add an API provider manually
       </Button>
     </SetupPage>

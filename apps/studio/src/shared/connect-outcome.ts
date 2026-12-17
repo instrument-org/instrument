@@ -20,8 +20,11 @@ export type ConnectProvider = "chatgpt" | "claude" | "grok" | "instrument";
  * an answer of its own; the window's network pill says it.
  */
 export type ConnectOutcome =
-  /** Given up in the app, or replaced by a newer attempt. */
-  | { kind: "canceled" }
+  /**
+   * Given up in the app, or replaced by a newer attempt. `signedIn`: the
+   * Instrument sign-in itself went through, and no plan came of the website.
+   */
+  | { kind: "canceled"; signedIn?: boolean }
   /** The person said no on the service's own page. */
   | { kind: "declined" }
   /** Anything the flow can't name, with the cause for developer mode. */

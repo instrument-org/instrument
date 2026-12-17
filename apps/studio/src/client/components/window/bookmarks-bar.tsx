@@ -134,12 +134,20 @@ type BarProps = {
   bleeds?: boolean;
   /** Apps, Chats and Files at the bar's start, Files with the places of the Files sidebar. */
   files?: boolean;
+  /** Whether the bar with no bookmarks says how to keep one (`NoBookmarks`); not where the page under it says so. */
+  hasHint?: boolean;
   onOpen: (url: string) => void;
   /** A place of the app's own in this tab, where a tab can stand at it; the window opens it otherwise. */
   onVisit?: (href: string) => void;
 };
 
-function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
+function Bar({
+  bleeds = false,
+  files,
+  hasHint = true,
+  onOpen,
+  onVisit,
+}: BarProps) {
   const state = useAtomValue(bookmarksStateAtom);
   const items = barItems(state);
   const others = rootItems(state, OTHER_ROOT);
@@ -251,7 +259,7 @@ function Bar({ bleeds = false, files, onOpen, onVisit }: BarProps) {
               </div>
             )}
             {items.length === 0 ? (
-              <NoBookmarks />
+              hasHint && <NoBookmarks />
             ) : (
               // Every mark is laid out, the ones past the end kept out of sight,
               // so where each one ends can be read off the row as it stands. The

@@ -879,3 +879,37 @@ new RuleTester({
     `await sleep(50);`,
   ],
 });
+
+const wordMatchingRule = plugin.rules["no-word-matching"];
+if (!wordMatchingRule) {
+  throw new Error("The plugin has no studio/no-word-matching rule");
+}
+
+const words = (code: string) => ({ code, errors: [{ messageId: "words" }] });
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "ts" } },
+}).run("no-word-matching", wordMatchingRule, {
+  invalid: [
+    words(String.raw`const REPORT = /\bfor report\s+([a-z2-7]{12})\b/gi;`),
+    words(`if (/permission denied/i.test(stderr)) {}`),
+    words(String.raw`if (/no\s+space\s+left/i.test(stderr)) {}`),
+    words(String.raw`const READ = /\b(?:found|listed|read)$/i;`),
+    words(`if (said.startsWith("This action was ")) {}`),
+    words(`if (output.includes("No such xattr")) {}`),
+  ],
+  valid: [
+    `if (/EACCES|EPERM/.test(message)) {}`,
+    String.raw`const IMAGE = /\.(?:gif|jpeg|png)$/i;`,
+    String.raw`const HOST = /^(?:api|www)\./;`,
+    `const SCROLLS = /^(?:auto|overlay|scroll)$/;`,
+    `const label = "Copy the link";`,
+    `db.exec("DROP TABLE IF EXISTS visits");`,
+    `if (name.includes("report.md")) {}`,
+    {
+      code: `if (/permission denied/i.test(a) || /timed out/i.test(b)) {}`,
+      filename: "/repo/src/said.ts",
+      options: [{ "src/said.ts": 2 }],
+    },
+  ],
+});

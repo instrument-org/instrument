@@ -33,13 +33,18 @@ import { randomBytes, randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+
+// How long a downloaded preview stays in the local cache.
+const PREVIEW_CACHE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
 
 const CDP_PORT = 48183;
 /** How long a lock on a host lasts after the last command that touched it. */
@@ -217,6 +222,15 @@ function installPreview(host, run) {
   const [, name] = PREVIEW_ARCHIVE_PATTERN.exec(artifactName);
   const cacheDir = path.join(tmpdir(), "instrument-previews");
   mkdirSync(cacheDir, { recursive: true });
+  // Each preview is hundreds of megabytes and nothing else empties this
+  // folder, so downloads from past days go before a new one lands.
+  for (const file of readdirSync(cacheDir)) {
+    const cached = path.join(cacheDir, file);
+    const modified = statSync(cached, { throwIfNoEntry: false })?.mtimeMs;
+    if (modified && Date.now() - modified > PREVIEW_CACHE_MAX_AGE_MS) {
+      rmSync(cached, { force: true });
+    }
+  }
   const local = path.join(cacheDir, `${id}.zip`);
   if (!existsSync(local)) {
     // The artifact is the zip itself; gh run download would unzip it and drop

@@ -439,15 +439,26 @@ export function TabLocationRow({
 }
 
 /**
- * Chat at the end of a page's, a folder's or a file's row, its one word
- * button, before the pane's corner: a new chat beside the tab, the one way
- * the row offers to split. A narrow row keeps the bubble alone, and a
- * narrower one folds it into its ⋮ menu (`ROW_FOLDS`).
+ * Chat at the end of a page's, a folder's, a file's or the web start's row,
+ * its one word button, before the pane's corner: a new chat beside the tab,
+ * the one way the row offers to split, or with `isHere` a new chat in the
+ * tab's place, where the group is split already. A narrow row keeps the
+ * bubble alone, and a narrower one folds it into its ⋮ menu (`ROW_FOLDS`).
  */
-export function ChatBesideButton({ onClick }: { onClick: () => void }) {
+export function ChatBesideButton({
+  isHere = false,
+  onClick,
+}: {
+  isHere?: boolean;
+  onClick: () => void;
+}) {
   const fold = rowFold("chat");
   return (
-    <ToolbarTooltip chord="newTabInSplit" label="New Chat in Split">
+    <ToolbarTooltip
+      {...(isHere
+        ? { label: "New Chat" }
+        : { chord: "newTabInSplit", label: "New Chat in Split" })}
+    >
       <button
         aria-label="Chat"
         className={cn(
@@ -455,6 +466,7 @@ export function ChatBesideButton({ onClick }: { onClick: () => void }) {
           "cursor-default pr-2.5 pl-2 not-last:mr-1 @max-[36rem]/tabrow:px-1.75",
           fold.className,
         )}
+        data-opens={isHere ? "here" : "split"}
         data-row-fold={fold["data-row-fold"]}
         onClick={onClick}
         type="button"

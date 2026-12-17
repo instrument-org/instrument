@@ -8,6 +8,14 @@ import { type LastConnection, noteConnection } from "../last-connection";
 import { FreeAccountPage, FreeAccountStep } from "./free-account";
 
 const calls = vi.hoisted(() => [] as string[]);
+const google = vi.hoisted(() => ({ waiting: false }));
+
+vi.mock("@/client/hooks/use-connect", () => ({
+  useInstrumentConnect: () => ({
+    cancel: () => calls.push("cancel"),
+    waiting: google.waiting,
+  }),
+}));
 
 // Google's sign-in, as a button that answers with what the test names.
 vi.mock("@/client/components/connect-button", () => ({
@@ -67,6 +75,21 @@ describe("FreeAccountStep", () => {
   it("goes on with Not now", () => {
     renderStep();
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(calls).toEqual(["cancel", "continue"]);
+  });
+
+  it("says where to finish while the browser has Google, and still takes its answer", () => {
+    google.waiting = true;
+    renderStep();
+    google.waiting = false;
+    expect(
+      screen.getByRole("heading", { name: "Finish in your browser" }),
+    ).toBeDefined();
+    expect(screen.getByText("Waiting for Google")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Not now" })).toBeDefined();
+    fireEvent.click(
+      screen.getByRole("button", { hidden: true, name: "Google ready" }),
+    );
     expect(calls).toEqual(["continue"]);
   });
 
@@ -94,6 +117,7 @@ describe("FreeAccountPage", () => {
     renderWithDefaultStore(
       <FreeAccountPage
         calledOut="Dictation"
+        purpose="dictation"
         footer={null}
         onSignedIn={vi.fn()}
       />,

@@ -4,6 +4,8 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   workspaceBrowserDir: () => "/unused",
 }));
 
+import { siteNameOfTitles } from "@/electron-main/lib/site-app-name";
+
 import {
   createHistoryStore,
   type HistoryActor,
@@ -92,9 +94,7 @@ describe("browser start pages", () => {
       visit("https://a.test/dashboard?team=one", NOW - day * DAY);
     visit("https://a.test/other", NOW);
     const pages = history.startPages(["https://a.test/bookmarked"], NOW);
-    expect(pages.frequent.map((p) => p.url)).toEqual([
-      "https://a.test/dashboard?team=one",
-    ]);
+    expect(pages.frequent.map((p) => p.url)).toEqual(["https://a.test/"]);
     expect(pages.recent.map((p) => p.url)).toEqual([
       "https://a.test/other",
       "https://a.test/dashboard?team=one",
@@ -114,9 +114,7 @@ describe("browser start pages", () => {
       visit("https://shop.example/orders", NOW - day * DAY);
     }
     const pages = history.startPages([], NOW, ["https://mail.example/"]);
-    expect(pages.frequent.map((p) => p.url)).toEqual([
-      "https://shop.example/orders",
-    ]);
+    expect(pages.frequent.map((p) => p.url)).toEqual(["https://shop.example/"]);
     expect(pages.recent.map((p) => p.url)).toContain(
       "https://www.mail.example/inbox",
     );
@@ -131,7 +129,7 @@ describe("browser start pages", () => {
     const result = history.startPages([], NOW);
     expect(result.frequent.map((p) => p.url)).toEqual([
       "https://regular.test/dashboard",
-      "https://research.test/0",
+      "https://research.test/",
     ]);
   });
 
@@ -141,7 +139,7 @@ describe("browser start pages", () => {
     visit("https://a.test/two", NOW);
     visit("https://app.a.test/", NOW);
     expect(history.startPages([], NOW).frequent.map((p) => p.url)).toEqual([
-      "https://a.test/two",
+      "https://a.test/",
     ]);
   });
 
@@ -259,5 +257,145 @@ describe("browser start pages", () => {
     history.clear(NOW);
     visit("https://a.test/", NOW);
     expect(frequent()).toContain("https://a.test/");
+  });
+});
+
+describe("Frequently visited's sites", () => {
+  /** Visits each address once on each of `days` days back. */
+  function visitDays(
+    visit: ReturnType<typeof setup>["visit"],
+    urls: readonly string[],
+    days: readonly number[] = [1, 2],
+  ) {
+    return urls.flatMap((url) =>
+      days.map((day) => visit(url, NOW - day * DAY)),
+    );
+  }
+  const frequentOf = (
+    history: ReturnType<typeof setup>["history"],
+    services: { home: string; name: string }[] = [],
+  ) =>
+    history
+      .startPages([], NOW, [], { nameSite: siteNameOfTitles, services })
+      .frequent.map((site) => `${site.name} ${site.url}`);
+
+  it("opens a service's home on the site's host only when it is the root or was visited", () => {
+    const { history, visit } = setup();
+    visitDays(visit, ["https://www.lookup.example/about"]);
+    visitDays(visit, ["https://board.example/dashboard/team"]);
+    visit("https://notes.example/page/1", NOW - DAY);
+    visit("https://notes.example/page/2", NOW - 2 * DAY);
+    visitDays(visit, ["https://app.notes.example/inbox"]);
+    expect(
+      frequentOf(history, [
+        { home: "https://www.lookup.example/maps", name: "Lookup Maps" },
+        { home: "https://board.example/dashboard", name: "Pinboard" },
+        { home: "https://notes.example", name: "Notebook" },
+      ]),
+    ).toMatchInlineSnapshot(`
+      [
+        "Notes https://app.notes.example/",
+        "Pinboard https://board.example/dashboard",
+        "Lookup https://www.lookup.example/",
+        "Notebook https://notes.example/",
+      ]
+    `);
+  });
+
+  it("opens the host's root, visited or not, unless one plain page has nearly all its days", () => {
+    const { history, visit } = setup();
+    visit("https://wiki.example/one", NOW - DAY);
+    visit("https://wiki.example/two", NOW - 2 * DAY);
+    for (const day of [1, 2, 3])
+      visit("https://forum.example/latest?sort=new", NOW - day * DAY);
+    for (const day of [1, 2, 3, 4])
+      visit("https://tracker.example/board", NOW - day * DAY);
+    visit("https://tracker.example/other", NOW - 5 * DAY);
+    const sites = history.startPages([], NOW).frequent;
+    expect(sites.map((site) => [site.url, site.title])).toMatchInlineSnapshot(`
+      [
+        [
+          "https://tracker.example/board",
+          "",
+        ],
+        [
+          "https://forum.example/",
+          "",
+        ],
+        [
+          "https://wiki.example/",
+          "",
+        ],
+      ]
+    `);
+  });
+
+  it("leaves out a host whose visits are mostly search results", () => {
+    const { history, visit } = setup();
+    visitDays(
+      visit,
+      ["https://www.google.com/search?q=tide+tables"],
+      [1, 2, 3],
+    );
+    visitDays(visit, ["https://duckduckgo.com/?q=knots"], [1, 2]);
+    visitDays(visit, ["https://www.google.com/"], [1, 2]);
+    expect(frequentOf(history)).toEqual([]);
+    visitDays(visit, ["https://www.google.com/maps/place"], [3, 4, 5, 6]);
+    expect(frequentOf(history)).toEqual(["Google https://www.google.com/"]);
+  });
+
+  it("leaves out the steps of signing in", () => {
+    const { history, visit } = setup();
+    visitDays(visit, [
+      "https://accounts.example/signin/identifier?continue=https%3A%2F%2Fmail.example%2F",
+      "https://accounts.example/signin/pwd?flow=1&continue=https://mail.example/",
+      "https://login.example/authorize?client_id=one&response_type=code",
+      "https://shop.example/callback?code=abc&state=xyz",
+      "https://idp.example/sso?SAMLRequest=abc",
+    ]);
+    expect(frequentOf(history)).toEqual([]);
+    visitDays(visit, ["https://shop.example/orders?tab=open"]);
+    expect(frequentOf(history)).toEqual(["Shop https://shop.example/"]);
+  });
+
+  it("leaves out this computer's own addresses and keeps a device on the network", () => {
+    const { history, visit } = setup();
+    visitDays(visit, [
+      "http://localhost:3000/",
+      "http://127.0.0.1:8080/auth/callback/app",
+      "http://[::1]:5173/",
+      "http://site.localhost/",
+      "http://homeassistant.local:8123/lovelace",
+    ]);
+    expect(frequentOf(history)).toEqual([
+      "Homeassistant http://homeassistant.local:8123/",
+    ]);
+  });
+
+  it("names a site by its service, else by its titles, stored ones from before the window included", () => {
+    const { history, visit } = setup();
+    const recent = visitDays(visit, ["https://moonandtide.example/tables"]);
+    const older = visit("https://moonandtide.example/moon", NOW - 60 * DAY);
+    history.setTitle(recent, "Tide Tables · Harbor Watch");
+    history.setTitle([older], "Moon Phases · Harbor Watch");
+    visitDays(visit, ["https://board.example/"]);
+    expect(
+      frequentOf(history, [
+        { home: "https://board.example/", name: "Pinboard" },
+      ]),
+    ).toMatchInlineSnapshot(`
+      [
+        "Pinboard https://board.example/",
+        "Harbor Watch https://moonandtide.example/",
+      ]
+    `);
+  });
+
+  it("drops a site whose page to open is bookmarked", () => {
+    const { history, visit } = setup();
+    visitDays(visit, ["https://wiki.example/one"]);
+    expect(history.startPages(["https://wiki.example/"], NOW).frequent).toEqual(
+      [],
+    );
   });
 });

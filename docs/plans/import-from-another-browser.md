@@ -1,6 +1,6 @@
 # Plan: import bookmarks and extensions from another browser
 
-Status: open. The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`); the HTML parser and the setup step wait on a go.
+Status: open. The Chromium reader and its bookmark ops are built (`electron-main/browser-import/`), with a developer-mode probe (`debug.browserImportProbe`) that reads each browser's folder on the system the app runs on, and are checked end to end on Windows; the HTML parser and the setup step wait on a go.
 
 Someone arriving with years of bookmarks in Chrome should find them in Instrument's browser on the first launch. They pick their browser, then one of two ways in:
 
@@ -64,7 +64,9 @@ A module `electron-main/browser-import/`:
    Chrome's AppleScript also reads bookmarks: `bookmarks bar` and `other bookmarks`, their `bookmark folder`s and `bookmark item`s (title and URL). One Automation prompt covers it; 444 bookmarks took 15 seconds read item by item. Right after Chrome launches it answers "Could not load bookmark model" until its bookmarks load, so a read retries. Creating a bookmark through it (`make new bookmark item`) crashes Chrome 158, which the import never needs.
 2. The readers, the HTML parser and apply, with fixture tests. Done for Chromium (`chromium.ts`, `bookmark-ops.ts`); the HTML parser is not built.
 3. The setup step's screens, then the apps step's bookmark suggestions and the side panel's set-up row.
-4. Windows and Linux. Their folders have no prompt. Check on the Windows test host whether a running Chrome holds its files locked.
+4. Windows and Linux. Their folders have no prompt. `browsers.ts` names each browser's folder under `%LOCALAPPDATA%` on Windows and `~/.config` (`$XDG_CONFIG_HOME`) on Linux, for Chrome, Brave, Edge, Vivaldi and Chromium; Arc, Dia and Helium have none there until their layouts are checked.
+
+   Checked on the Windows test host in a development build with Chrome, Edge and Brave installed and none running: each folder under `%LOCALAPPDATA%` reads with no pick, and so does every profile in it, with names from `Local State`, bookmark counts and extensions with their skip reasons (uBlock Origin as `manifestV2`, uBlock Origin Lite as `blocksRequests`). A fresh Edge profile reads as one profile with no bookmarks. With `pick`, Electron's `defaultPath` opens the Select Folder dialog inside `User Data`, so Import alone picks it, one click. Applying Chrome's first profile filed its 82 bookmarks under "From Chrome" in All Bookmarks. Linux is untested, and so is whether a running Chrome holds its files locked.
 
 ## Decided
 

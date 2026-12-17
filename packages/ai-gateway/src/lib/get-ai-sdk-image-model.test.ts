@@ -35,9 +35,9 @@ function order(chatOn: string, configs: AIGatewayProviderConfig.Type[]) {
 
 describe("getImageModelFor", () => {
   it.each([
-    ["openai", "gpt-image-2.5-flare"],
-    ["openrouter", "openai/gpt-image-2.5-flare"],
-    ["vercel", "openai/gpt-image-2.5-flare"],
+    ["openai", "gpt-image-2.6-flare"],
+    ["openrouter", "openai/gpt-image-2.6-flare"],
+    ["vercel", "openai/gpt-image-2.6-flare"],
     ["google", "gemini-3.1-flash-lite-image"],
     [OUR_PROVIDER_CONFIG.type, "instrument/auto-image"],
   ] as const)("selects the image model for %s", async (type, modelId) => {

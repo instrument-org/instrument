@@ -142,7 +142,11 @@ import {
   restoreWithSessionStorage,
   TAB_SESSION_STORAGE_FILE,
 } from "./tab-session-storage";
-import { noteFrameSession, enableFrameNetwork } from "./keyboard-without-focus";
+import {
+  enableFrameNetwork,
+  isAgentKey,
+  noteFrameSession,
+} from "./keyboard-without-focus";
 import { createKeysForWindow, windowKeyTarget } from "./keys-for-window";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
@@ -757,15 +761,6 @@ function createBrowserViewManager(): BrowserViewManager {
     });
   }
 
-  // Ask the renderer to put keyboard focus on a guest. Only renderer-side DOM
-  // focus on the `<webview>` element crosses the process boundary, so this is
-  // the one way the main process can make agent keyboard input land in the
-  // page it was addressed to.
-  function requestGuestFocus(targetId: BrowserTargetId) {
-    focusGuard.allowGuestFocus(targetId);
-    publisher.publish("browser.focus-guest", { targetId });
-  }
-
   function ensureDebuggerAttached(entry: BrowserEntry) {
     const wc = entry.webContents;
     if (!wc || wc.isDestroyed()) {
@@ -1232,6 +1227,9 @@ function createBrowserViewManager(): BrowserViewManager {
     // Heard before the key is dispatched, since a frame in a process of its
     // own raises no `input-event` here.
     guest.on("before-input-event", (event, input) => {
+      if (isAgentKey(guest)) {
+        return;
+      }
       notePersonInput(input.type === "keyDown" ? "keyDown" : "keyUp");
       const record = guests.get(guest.id);
       if (
@@ -1247,7 +1245,9 @@ function createBrowserViewManager(): BrowserViewManager {
         host && !host.isDestroyed()
           ? BrowserWindow.fromWebContents(host)
           : null;
-      if (!window || focusGuard.isGuarded(targetId)) {
+      // While an agent drives a page on screen, a key may be meant for that
+      // page. No one can mean one for a page off screen.
+      if (!window || (entry.shown && focusGuard.isGuarded(targetId))) {
         return;
       }
       if (pressMenuBarKey(window, guest.id, input)) {
@@ -2298,7 +2298,6 @@ function createBrowserViewManager(): BrowserViewManager {
         frameSession,
         method,
         params,
-        requestGuestFocus,
         targetId,
       });
     if (!isAgentDrivenCommand(method)) {

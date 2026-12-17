@@ -1082,14 +1082,15 @@ async function moveDefaultFolder(
   const source = path.join(dir, from);
   const target = path.join(dir, to);
   const [was, taken] = await Promise.all([
-    fs.promises.stat(source).catch(() => undefined),
-    fs.promises.stat(target).catch(() => undefined),
+    fs.promises.stat(source, { bigint: true }).catch(() => undefined),
+    fs.promises.stat(target, { bigint: true }).catch(() => undefined),
   ]);
   if (was === undefined) {
     return undefined;
   }
   // A name that differs only in case is the same folder on a disk that does
-  // not tell the two apart.
+  // not tell the two apart. The ids are whole, since a number rounds an
+  // NTFS one.
   if (taken !== undefined && taken.ino !== was.ino) {
     throw new ProjectNameError(
       `${PROJECTS_FOLDER_NAME} already has a folder called “${to}”`,

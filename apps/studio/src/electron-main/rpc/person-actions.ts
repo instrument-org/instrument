@@ -1,3 +1,4 @@
+import { DEFAULT_MODEL_SETTING } from "@/shared/actions";
 import { DICTATION_LANGUAGES } from "@/shared/dictation";
 import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
 import { SEARCH_ENGINES, SearchEngineIdSchema } from "@/shared/search-engines";
@@ -241,7 +242,11 @@ const ROUTES = {
     z.object({ modelURI: z.string() }),
     z.object({ changed: z.literal(true) }),
     ({ modelURI }) => [
-      { kind: "setting", name: "Default model", value: modelWords(modelURI) },
+      {
+        kind: "setting",
+        name: DEFAULT_MODEL_SETTING,
+        value: modelWords(modelURI),
+      },
     ],
   ),
   "preferences.setDeveloperMode": setting(

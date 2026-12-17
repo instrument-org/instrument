@@ -3,6 +3,7 @@ import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { StudioModals } from "@/client/components/studio-modals/studio-modals";
 import { TOAST_WIDTH, Toaster } from "@/client/components/ui/toaster";
 import { PageOpenContext } from "@/client/components/page-open-context";
+import { useBillingStatusUpdates } from "@/client/hooks/use-billing-status";
 import { ChromeInsetProvider } from "@/client/hooks/use-chrome-inset";
 import { TOOLBAR_HEIGHT, windowCardTop } from "@/shared/constants";
 import { type CSSProperties, type ReactNode, type Ref, useState } from "react";
@@ -55,6 +56,7 @@ export function WindowFrame({
   // the app would put up over itself (a dialog, a toast)
   // waits rather than landing over setup.
   const isSetupUp = useIsSetupUp();
+  useBillingStatusUpdates();
   const cardTop = windowCardTop(isMacOS());
   const [windowWidth, setWindowWidth] = useState(0);
   // Toasts stand at the window's top right, just under the tab row at the

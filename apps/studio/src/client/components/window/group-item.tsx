@@ -80,7 +80,8 @@ import {
 import { SidePanelHere } from "./side-panel";
 import { surfaceLocation, useTabSurfaceOf } from "./tab-surface";
 import { useTaskTitles } from "./task-titles";
-import { chatOfTab } from "./tab-model";
+import { chatOfTab, newTabHrefIn } from "./tab-model";
+import { useShowsNoBookmarksPanel } from "./no-bookmarks-panel";
 import { useTabSteps } from "./use-tab-steps";
 import { matchScreen, type Screen } from "./window-href";
 import { useShell } from "./shell-context";
@@ -113,7 +114,7 @@ export function GroupItem({
   hasKeyboard?: boolean;
   /** Whether it is on screen; false while the pane it stands in is put away, which keeps it mounted. */
   isShown?: boolean;
-  /** A new chat beside it, for a group of one side; a page, a folder or a file offers it in its field. */
+  /** A new chat beside it, for a group of one side; a page, a folder, a file or the web's start offers it in its field, and the web's start with none opens a new chat in its place. */
   onChatBeside?: () => void;
   /** Where the address row takes the page's reload and controls while a page is up; nothing otherwise. */
   onPageChrome: (slots: PageChromeSlots | undefined) => void;
@@ -177,6 +178,7 @@ export function GroupItem({
   const isNewChat = screenKind === "inbox";
   // The web's start, which the bookmarks bar always stands over.
   const isWebStart = screenKind === "browser";
+  const showsNoBookmarksPanel = useShowsNoBookmarksPanel();
   // Files has the row every tab shares, its view, sort and search at the
   // row's end.
   const isFiles = screenKind === "computer";
@@ -373,9 +375,22 @@ export function GroupItem({
           {...(location.kind === "file"
             ? { liveAddress: () => liveAddressOf(location.path) }
             : {})}
-          {...(onChatBeside && (isPage || isFiles)
+          {...(onChatBeside && (isPage || isFiles || isWebStart)
             ? { chat: <ChatBesideButton onClick={onChatBeside} /> }
-            : {})}
+            : isWebStart
+              ? {
+                  // A split already, with no room for a chat beside: the
+                  // start page turns into a new chat, as a new tab is one.
+                  chat: (
+                    <ChatBesideButton
+                      isHere
+                      onClick={() => {
+                        takeOver(newTabHrefIn(windowTabs.groupOwn, group));
+                      }}
+                    />
+                  ),
+                }
+              : {})}
           // A folder's list starts right under the row, so the row keeps its
           // rule there for the list's dividers to meet; every other screen
           // draws its own top.
@@ -630,6 +645,8 @@ export function GroupItem({
                   <BookmarksBar
                     bleeds
                     files
+                    // The start page's own panel says how to keep one.
+                    hasHint={!showsNoBookmarksPanel}
                     isAlwaysShown
                     onOpen={openHere}
                     onVisit={takeOver}

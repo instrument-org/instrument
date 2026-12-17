@@ -1,5 +1,5 @@
 import { rpcClient } from "@/client/rpc/client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 const FRESH_MS = 15_000;
@@ -47,4 +47,21 @@ export function useBillingStatus() {
   // Known to be signed out, rather than not yet known either way.
   const isSignedOut = hasToken === false;
   return { ...rest, isSignedIn, isSignedOut, refetch };
+}
+
+/**
+ * Puts a status that main read and found changed, as when a plan lands while
+ * the app waits on the website, where every screen of this window reads it.
+ * Mounted once per window, so the next screen to open has it too.
+ */
+export function useBillingStatusUpdates() {
+  const queryClient = useQueryClient();
+  const { data: changed } = useQuery(
+    rpcClient.billing.live.statusChanged.experimental_liveOptions(),
+  );
+  useEffect(() => {
+    if (changed) {
+      queryClient.setQueryData(rpcClient.billing.status.queryKey(), changed);
+    }
+  }, [changed, queryClient]);
 }

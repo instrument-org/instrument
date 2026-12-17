@@ -1874,8 +1874,7 @@ function useFrequentSites() {
 
 /**
  * Browse the web, which opens the browser's start page as the heading
- * does, then `sites`: each its host, with the title of the page it opens
- * muted after it. Each opens and drags as a bookmark of it does, and its
+ * does, then `sites`: each its name, with its host muted after it. Each opens and drags as a bookmark of it does, and its
  * menu takes the site off Frequently visited.
  */
 function WebSection({
@@ -1920,12 +1919,9 @@ function WebSection({
               className={ROW}
               {...bookmarkClicks(site.url, open)}
               onPointerDown={(event) => {
-                pressShortcut(event, {
-                  title: site.title || hostOf(site.url),
-                  url: site.url,
-                });
+                pressShortcut(event, { title: site.name, url: site.url });
               }}
-              title={`${site.title || hostOf(site.url)}\n${site.url}`}
+              title={`${site.name}\n${site.url}`}
               type="button"
             >
               <PageFavicon
@@ -1934,14 +1930,10 @@ function WebSection({
                 hasTooltip={false}
                 url={site.url}
               />
-              <span className="min-w-0 shrink-0 truncate">
+              <span className="min-w-0 shrink-0 truncate">{site.name}</span>
+              <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
                 {hostOf(site.url)}
               </span>
-              {site.title && (
-                <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
-                  {site.title}
-                </span>
-              )}
             </button>
           </PageContextMenu>
         ))}

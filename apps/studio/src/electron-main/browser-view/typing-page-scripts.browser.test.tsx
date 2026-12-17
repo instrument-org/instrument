@@ -91,6 +91,37 @@ describe("the arm check", () => {
     expect(arm("text")).toBe("armed");
   });
 
+  it("counts the text typed into a field inside a closed shadow root", async () => {
+    document.body.innerHTML = `<closed-search></closed-search>`;
+    const root = document
+      .querySelector("closed-search")!
+      .attachShadow({ mode: "closed" });
+    root.innerHTML = `<input><button>Go</button>`;
+    focus("input", root);
+    expect(arm("text")).toBe("armed");
+    await userEvent.keyboard("x");
+    expect(typing().seen()).toBeGreaterThan(0);
+
+    focus("button", root);
+    expect(arm("text")).toBe("armed");
+    await userEvent.keyboard("x");
+    expect(typing().seen()).toBe(0);
+  });
+
+  it("counts the text an EditContext takes, which fires no input event", async () => {
+    document.body.innerHTML = `<canvas tabindex="0"></canvas>`;
+    const canvas = document.querySelector("canvas")!;
+    // Cast: the DOM types have no EditContext.
+    const { EditContext } = globalThis as unknown as {
+      EditContext: new () => EventTarget;
+    };
+    Object.assign(canvas, { editContext: new EditContext() });
+    focus("canvas");
+    expect(arm("text")).toBe("armed");
+    await userEvent.keyboard("x");
+    expect(typing().seen()).toBeGreaterThan(0);
+  });
+
   it("reaches a field in a same-origin frame and counts the text typed there", async () => {
     const iframe = await frame(`<textarea></textarea>`);
     focus("textarea", iframe.contentDocument!);

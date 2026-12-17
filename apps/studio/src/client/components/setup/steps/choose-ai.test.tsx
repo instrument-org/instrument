@@ -1,6 +1,6 @@
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { renderWithProviders } from "@/tests/render";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChooseAI } from "./choose-ai";
@@ -14,7 +14,9 @@ const instrument = vi.hoisted(() => ({
     | undefined
     | { plans: never[]; trial: { cardRequired: boolean; days: number } },
   offerWaits: false,
+  cancel: vi.fn(),
   signedIn: false,
+  waiting: false,
   start: vi.fn<(input?: unknown) => Promise<ConnectResult | undefined>>(),
 }));
 
@@ -36,7 +38,12 @@ vi.mock("@/client/hooks/use-connect", () => {
     useChatGPTConnect: () => flow(),
     useClaudeConnect: () => ({ ...flow(), status: undefined }),
     useGrokConnect: () => ({ ...flow(), userCode: undefined }),
-    useInstrumentConnect: () => flow(instrument.start),
+    useInstrumentConnect: () => ({
+      ...flow(instrument.start),
+      cancel: instrument.cancel,
+      phase: instrument.waiting ? "signing-in" : "idle",
+      waiting: instrument.waiting,
+    }),
   };
 });
 vi.mock("@/client/components/terms-footer", () => ({
@@ -82,6 +89,8 @@ beforeEach(() => {
   instrument.offer = null;
   instrument.offerSnapshot = undefined;
   instrument.offerWaits = false;
+  instrument.waiting = false;
+  instrument.cancel.mockReset();
   instrument.start.mockReset();
 });
 
@@ -95,7 +104,7 @@ describe("ChooseAI", () => {
         name: "Sign in to use Instrument AI",
       }),
     );
-    expect(instrument.start).toHaveBeenCalledWith(undefined);
+    expect(instrument.start).toHaveBeenCalledWith({ place: "setup" });
   });
 
   it("offers the server's trial while signed out", async () => {
@@ -140,7 +149,10 @@ describe("ChooseAI", () => {
     instrument.start.mockResolvedValue({ outcome: { kind: "canceled" } });
     const onDone = renderChoices();
     fireEvent.click(await screen.findByRole("button", { name: "See plans" }));
-    expect(instrument.start).toHaveBeenCalledWith({ plans: true });
+    expect(instrument.start).toHaveBeenCalledWith({
+      place: "setup",
+      plans: true,
+    });
     await waitFor(
       () => {
         expect(screen.getByRole("button", { name: "See plans" })).toBeTruthy();
@@ -151,6 +163,72 @@ describe("ChooseAI", () => {
       screen.getByRole("button", { name: /Use an existing subscription/ }),
     ).toBeTruthy();
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [/Use an existing subscription/, "Which subscription do you have?"],
+    [/Or add an API provider manually/, "Add an AI provider"],
+  ])(
+    "keeps %s to pick while the browser has the plans, which ends the wait",
+    async (choice, page) => {
+      instrument.signedIn = true;
+      instrument.waiting = true;
+      renderChoices();
+      expect(await screen.findByText("Waiting for your plan")).toBeTruthy();
+      expect(
+        screen.getByRole("heading", { name: "Finish in your browser" }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "Open the page again" }),
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: choice }));
+      expect(instrument.cancel).toHaveBeenCalledOnce();
+      expect(await screen.findByRole("heading", { name: page })).toBeTruthy();
+    },
+  );
+
+  it("stays on the choice picked when the wait it ended answers", async () => {
+    instrument.signedIn = true;
+    let answer!: (result: ConnectResult) => void;
+    instrument.start.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    renderChoices();
+    fireEvent.click(await screen.findByRole("button", { name: "See plans" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Use an existing subscription/ }),
+    );
+    await act(async () => {
+      answer({ outcome: { kind: "canceled" } });
+      await Promise.resolve();
+    });
+    expect(
+      await screen.findByRole("heading", {
+        name: "Which subscription do you have?",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("leads with their own subscription once back with no plan", async () => {
+    instrument.signedIn = true;
+    instrument.start.mockResolvedValue({
+      outcome: { kind: "canceled", signedIn: true },
+    });
+    renderChoices();
+    const order = () =>
+      screen
+        .getAllByRole("button")
+        .map((one) => one.textContent)
+        .filter((words) => /See plans|existing/.test(words));
+    fireEvent.click(await screen.findByRole("button", { name: "See plans" }));
+    await waitFor(
+      () => {
+        expect(order()).toEqual(["Use an existing subscription", "See plans"]);
+      },
+      { interval: 1 },
+    );
   });
 
   it("goes on once a plan bought on the website lands", async () => {

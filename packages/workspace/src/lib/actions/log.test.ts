@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ActionLog } from "./log";
+import { ActionLog, actionsDir, newestActionIn } from "./log";
 
 let dir: string;
 let now: number;
@@ -301,5 +301,24 @@ describe("ActionLog", () => {
     ]);
     log.clear(undefined, (action) => action.kind === "folder");
     expect(await left()).toEqual(["/4-9.md", "/5-9.md", "/5-13.md"]);
+  });
+});
+
+describe("newestActionIn", () => {
+  it("finds the newest action picked, on an earlier day when today has none", async () => {
+    const earlier = new ActionLog(actionsDir(dir), { now: () => now });
+    const setting = { kind: "setting", name: "Default model" } as const;
+    earlier.record({ ...setting, by: "app", value: "first" });
+    now += 60_000;
+    earlier.record({ ...setting, value: "second" });
+    now += 24 * 60 * 60_000;
+    earlier.record({ kind: "screen", name: "Apps" });
+    earlier.close();
+    expect(
+      await newestActionIn(dir, (action) => action.kind === "setting"),
+    ).toMatchObject({ value: "second" });
+    expect(await newestActionIn(dir, (action) => action.kind === "edit")).toBe(
+      undefined,
+    );
   });
 });

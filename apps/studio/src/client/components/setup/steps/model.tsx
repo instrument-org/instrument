@@ -8,10 +8,12 @@ import {
 } from "@/client/components/ui/input-group";
 import { RadioGroup } from "@/client/components/ui/radio-group";
 import { Spinner } from "@/client/components/ui/spinner";
+import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { connectionsOf } from "@/client/lib/model-picker-rows";
 import { cn, commandKeyHeld } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type AIGatewayModel } from "@instrument-org/ai-gateway/client";
+import { holdsBackModels } from "@/shared/billing-account";
 import { OUR_MODELS } from "@instrument-org/shared";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -41,6 +43,7 @@ import {
   modelsOfConnection,
   recommendedModel,
   shortList,
+  withoutInstrument,
 } from "../model-choices";
 import { type SetupStepProps } from "../step-props";
 import { SubscriptionMark } from "./choose-ai";
@@ -112,22 +115,29 @@ type MainModelChoice = ReturnType<typeof useMainModelChoice>;
  * Add a provider sheet once a provider connects): the models to pick from
  * (the connection setup just made, when `connection` names one),
  * the one recommended and the one picked, the line under the title, and
- * `save`, which makes the one picked the default for new chats.
+ * `save`, which makes the one picked the default for new chats. Instrument's
+ * models are offered only while the account can run them.
  */
 export function useMainModelChoice(connection?: LastConnection) {
   const { data: list, isLoading } = useQuery(
     rpcClient.gateway.models.live.list.experimental_liveOptions(),
   );
   const { data: defaultURI, isPending: isDefaultPending } = useQuery(
-    rpcClient.preferences.live.defaultModelURI.experimental_liveOptions(),
+    rpcClient.preferences.live.storedDefaultModelURI.experimental_liveOptions(),
   );
   const { isPending, mutate: saveDefault } = useMutation(
     rpcClient.preferences.setDefaultModelURI.mutationOptions(),
   );
-  // The default as the choice opened, read once: saving the pick makes it
-  // the default, which must not make it Recommended or move it to the top.
+  // The default as it stood until the pick is saved: the app may still be
+  // moving it to the connection just made, but saving the pick makes it the
+  // default, which must not make it Recommended or move it to the top.
   const [entry, setEntry] = useState<{ defaultURI: typeof defaultURI }>();
-  if (entry === undefined && !isDefaultPending) {
+  const [hasSaved, setHasSaved] = useState(false);
+  if (
+    !isDefaultPending &&
+    !hasSaved &&
+    (entry === undefined || entry.defaultURI !== defaultURI)
+  ) {
     setEntry({ defaultURI });
   }
   // A list still loading after a while offers a way on, so it never traps.
@@ -140,15 +150,29 @@ export function useMainModelChoice(connection?: LastConnection) {
       window.clearTimeout(timer);
     };
   }, []);
-  const choosable = choosableModels(list?.models ?? []);
-  const own = modelsOfConnection(choosable, connection);
+  const account = useInstrumentAccount();
+  const listed = choosableModels(list?.models ?? []);
+  const choosable = account.isHeldBack ? withoutInstrument(listed) : listed;
+  const isOursHeldBack =
+    account.isHeldBack &&
+    connection?.kind === "sign-in" &&
+    connection.provider === "instrument";
+  // A sign-in to Instrument that brought no models leaves every connection's.
+  const from = isOursHeldBack ? undefined : connection;
+  const own = modelsOfConnection(choosable, from);
+  // Instrument's models wait for the account's answer, so they don't show
+  // and then go.
+  const isWaitingOnAccount =
+    account.isReading && withoutInstrument(own).length < own.length;
   // The connection's models list a moment after it connects, so the list
   // waits for them, and offers every connection's once it is slow.
-  const isWaitingOnOwn = connection !== undefined && own.length === 0;
+  const isWaitingOnOwn = from !== undefined && own.length === 0;
   const models = isWaitingOnOwn && isSlow ? choosable : own;
   // The model new chats use now, when another connection serves it: it
-  // leads the list, picked, so leaving it takes a pick of its own.
-  const current = choosable.find(
+  // leads the list, picked, so leaving it takes a pick of its own. That
+  // holds for one of Instrument's the account can't run too: main replaces
+  // one the app set, and leaves one the person picked for them to change.
+  const current = listed.find(
     (model) => model.uri === entry?.defaultURI && !models.includes(model),
   );
   const recommended = recommendedModel(models, entry?.defaultURI);
@@ -178,6 +202,7 @@ export function useMainModelChoice(connection?: LastConnection) {
       onDone();
       return;
     }
+    setHasSaved(true);
     saveDefault({ modelURI: model.uri }, { onSuccess: onDone });
   };
 
@@ -187,16 +212,43 @@ export function useMainModelChoice(connection?: LastConnection) {
     /** What the button that saves says: `label`, or the switch a pick away from the current model makes. */
     doneLabel: (label: string) =>
       switchingTo ? `Switch to ${switchingTo.name.trim()}` : label,
-    isLoading: isLoading || (isWaitingOnOwn && !isSlow),
+    isLoading: isLoading || ((isWaitingOnOwn || isWaitingOnAccount) && !isSlow),
     isSaving: isPending,
     isShort,
     isSlow,
     models,
-    newFrom: only?.name,
+    newFrom: from && only?.name,
     recommended,
     save,
     setPicked,
     subtitle,
+  };
+}
+
+/**
+ * Whether the account can't run Instrument's models, from a status read
+ * since this mounted: one from before could miss a plan just chosen. While
+ * that read is out it `isReading`, and one that fails holds nothing back.
+ */
+function useInstrumentAccount() {
+  const {
+    data: status,
+    dataUpdatedAt,
+    failureCount,
+    isSignedIn,
+    refetch,
+  } = useBillingStatus();
+  const [mountedAt] = useState(() => Date.now());
+  useEffect(() => {
+    if (isSignedIn) {
+      void refetch({ cancelRefetch: false });
+    }
+  }, [isSignedIn, refetch]);
+  const isRead = dataUpdatedAt >= mountedAt;
+  return {
+    isHeldBack:
+      isSignedIn && isRead && !!status && holdsBackModels(status.account),
+    isReading: isSignedIn && !isRead && failureCount === 0,
   };
 }
 
@@ -295,7 +347,7 @@ function CurrentModel({ choice }: { choice: MainModelChoice }) {
         value={current.uri}
       />
       <div className="mx-2 mt-2 h-px bg-border" />
-      <ModelGroupLabel>New from {newFrom}</ModelGroupLabel>
+      {newFrom && <ModelGroupLabel>New from {newFrom}</ModelGroupLabel>}
     </>
   );
 }

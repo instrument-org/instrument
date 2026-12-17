@@ -23,6 +23,7 @@ import {
   openPlans,
   openWebsitePage,
 } from "@/client/lib/billing-website";
+import { showConnectToast } from "@/client/lib/connect-toast";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
@@ -250,11 +251,43 @@ export function useChatNote({
     };
   }, [resetsAt, refetch]);
 
-  const act = (action: NoticeAction) => {
+  // What the website's dialog goes on with once a plan lands: the turn that
+  // stopped for want of it, while this chat is open and still ends on it. The
+  // note that says the plan landed goes too, since the dialog said it.
+  const stopped = useRef<{
+    id: string | undefined;
+    run: (readyKey: string) => void;
+  }>(undefined);
+  useEffect(() => {
+    stopped.current = {
+      id: refused?.id,
+      run: (readyKey) => {
+        setDismissed(readyKey);
+        setTrialStartedAt(undefined);
+        onContinue?.();
+      },
+    };
+    return () => {
+      stopped.current = undefined;
+    };
+  });
+  const continueStopped = (about: string) => {
+    const id = refused?.id;
+    return () => {
+      if (id !== undefined && stopped.current?.id === id) {
+        stopped.current.run(`${about}:resumed`);
+      } else {
+        setTrialStartedAt(undefined);
+      }
+    };
+  };
+
+  /** `about` is what the note's keys start with, whatever it comes to say. */
+  const act = (action: NoticeAction, about: string) => {
     switch (action.kind) {
       case "choose-plan":
       case "upgrade": {
-        openPlans(action.plan);
+        openPlans(action.plan, { onContinue: continueStopped(about) });
         break;
       }
       case "contact": {
@@ -268,12 +301,20 @@ export function useChatNote({
         break;
       }
       case "sign-in": {
-        void signIn.start(undefined);
+        void signIn.start({ purpose: "images" }).then((result) => {
+          // One that went through is the window's to say.
+          if (result && result.outcome.kind !== "ready") {
+            showConnectToast(result, "instrument");
+          }
+        });
         break;
       }
       case "start-trial": {
         setTrialStartedAt(Date.now());
-        openPlans(action.plan);
+        openPlans(action.plan, {
+          isTrial: true,
+          onContinue: continueStopped(about),
+        });
         break;
       }
       case "update-card": {
@@ -293,7 +334,10 @@ export function useChatNote({
   };
 
   if (billing) {
-    const key = `${refused?.id ?? (billing === startedTrial ? `trial:${trialStartedAt ?? 0}` : "account")}:${noticeName(billing)}`;
+    const about =
+      refused?.id ??
+      (billing === startedTrial ? `trial:${trialStartedAt ?? 0}` : "account");
+    const key = `${about}:${noticeName(billing)}`;
     const isReady = billing.kind === "resumed";
     const step = nextStepFor(
       {
@@ -346,7 +390,7 @@ export function useChatNote({
                 setDismissed(key);
                 setTrialStartedAt(undefined);
               }
-              act(action);
+              act(action, about);
             }}
             onDismiss={
               isReady
@@ -467,8 +511,9 @@ export function useChatNote({
             statusReadAt: dataUpdatedAt,
           })
         : undefined;
+  const aboutImage = refused ? `${refused.id}:image` : "image";
   const imageKey =
-    imageNotice && refused && `${refused.id}:image:${noticeName(imageNotice)}`;
+    imageNotice && refused && `${aboutImage}:${noticeName(imageNotice)}`;
   // Dismissing an offer holds a week for the reason, across chats; a ready
   // note goes for this turn alone.
   const imageOffer =
@@ -497,7 +542,7 @@ export function useChatNote({
             if (action.kind === "continue") {
               setDismissed(imageKey);
             }
-            act(action);
+            act(action, aboutImage);
           }}
           onDismiss={() => {
             if (imageOffer) {

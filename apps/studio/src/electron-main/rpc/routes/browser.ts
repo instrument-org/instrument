@@ -91,15 +91,6 @@ function isForHost(webContentsId: number, targetId: BrowserTargetId) {
 }
 
 const events = {
-  focusGuest: base.handler(async function* ({ context, signal }) {
-    for await (const event of publisher.subscribe("browser.focus-guest", {
-      signal,
-    })) {
-      if (isForHost(context.webContentsId, event.targetId)) {
-        yield event;
-      }
-    }
-  }),
   showPage: base.handler(async function* ({ context, signal }) {
     for await (const event of publisher.subscribe("browser.show-page", {
       signal,

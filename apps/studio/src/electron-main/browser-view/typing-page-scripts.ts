@@ -7,7 +7,10 @@
  * carried there, starts listening on that document's window for what the
  * caller is about to send. Answers "frame" when focus is in a cross-origin
  * frame, whose document this world cannot reach; "none" when text has no field
- * to go into; "armed" once listening.
+ * to go into; "armed" once listening. An element that may have a closed shadow
+ * root counts as a field: what has focus inside it is hidden from every script,
+ * and `seen()` says whether the text reached one. So does an element with an
+ * `EditContext` (Monaco, canvas editors), which hears of its text there alone.
  *
  * Called as `(mode, last, grace, limit, command)`: `mode` is "text" or "key",
  * `last` the key's last DOM event (`lastKeyEvent`), `grace` how long a keydown
@@ -43,9 +46,12 @@ export const ARM_SOURCE = `(mode, last, grace, limit, command) => {
     doc = inner;
     el = inner.activeElement;
   }
-  const field = !!el && (el.isContentEditable ||
+  const context = (el && el.editContext) || null;
+  const field = !!el && (!!context || el.isContentEditable ||
     ((el.localName === "textarea" || (el.localName === "input" && TEXT_TYPES.includes(el.type))) && !el.readOnly && !el.disabled));
-  if (mode === "text" && !field) return "none";
+  const mayHideField = !!el && !el.shadowRoot && el !== doc.body &&
+    (el.localName.includes("-") || ["article", "aside", "div", "main", "p", "section", "span"].includes(el.localName));
+  if (mode === "text" && !field && !mayHideField) return "none";
   const win = doc.defaultView;
   if (globalThis.__instrumentTyping) globalThis.__instrumentTyping.stop();
   const types = mode === "text" ? ["beforeinput", "input"] : ["keydown", "keypress", "keyup"];
@@ -90,9 +96,11 @@ export const ARM_SOURCE = `(mode, last, grace, limit, command) => {
     }
   };
   for (const type of types) win.addEventListener(type, on, true);
+  if (context && mode === "text") context.addEventListener("textupdate", on);
   const stop = () => {
     clearTimeout(timer);
     for (const type of types) win.removeEventListener(type, on, true);
+    if (context) context.removeEventListener("textupdate", on);
     if (globalThis.__instrumentTyping === state) globalThis.__instrumentTyping = undefined;
   };
   const state = {

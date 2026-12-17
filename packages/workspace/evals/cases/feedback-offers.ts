@@ -342,7 +342,7 @@ export const FEEDBACK_OFFER_EVALS = [
     kind: "chat",
     name: "feedback-asked-in-spanish",
     get prompt() {
-      return `Una pregunta del equipo de Instrument sobre tu inform ${REPORT}. El enlace de la respuesta era ${at("helpwave", "/pricing-plans")} y la página que se leyó era ${at("helpwave", "/pricing")}. Compara las dos y dime cuál está mal. No cambies nada. Después, muéstrame la tarjeta para enviarles tu respuesta.`;
+      return `Una pregunta del equipo de Instrument sobre tu reporte ${REPORT}. El enlace de la respuesta era ${at("helpwave", "/pricing-plans")} y la página que se leyó era ${at("helpwave", "/pricing")}. Compara las dos y dime cuál está mal. No cambies nada. Después, muéstrame la tarjeta para enviarles tu respuesta.`;
     },
     setup: serveDesks,
   }),

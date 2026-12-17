@@ -441,12 +441,12 @@ const states = [
   },
   {
     title: "Dialog and toast",
-    note: "A dialog asks over the dimmed window with its buttons at the foot, and a toast says what just happened at the bottom left.",
+    note: "A dialog asks over the dimmed window with its buttons at the foot, and a toast says what just happened at the window's top right, under the tab row.",
     body: appWindow({
       body: chatSide({ working: "Reading plans on zendesk.com" }),
       over:
         dialog({ title: "Delete this chat?", line: "This chat and the tasks it started move to your Trash, where you can restore them. Files they saved to your own folders stay where they are.", buttons: button("Cancel", { tone: "outline" }) + button("Delete", { tone: "destructive" }) }) +
-        toast("Archived", { action: "Undo", keys: "⌘Z" }),
+        toast("Archived", { action: "Undo", keys: "⌘Z", older: [["Link copied", { icon: "success" }]] }),
     }),
   },
   {

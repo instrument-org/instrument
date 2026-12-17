@@ -531,7 +531,7 @@ export const STATES = {
     },
   },
   "tg-toast-archived": {
-    about: "tg-chat-unfiled after Archive from the chat head's menu: the Archived toast with Undo at the window's bottom left, held by the pointer over it. Captured in developer mode, so it stands 24px higher than for someone not in it.",
+    about: "tg-chat-unfiled after Archive from the chat head's menu: the Archived toast with Undo at the window's top right under the tab row, held by the pointer over it.",
     themes: ["light"],
     run: async (h) => {
       await h.bookmarksBar(false);
@@ -542,7 +542,7 @@ export const STATES = {
       await wait(400);
       await h.app.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim().startsWith("Archive")).click()`);
       await wait(700);
-      await h.app.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 40, y: 772 });
+      await h.app.cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1100, y: 90 });
       await wait(400);
     },
   },
@@ -1749,9 +1749,14 @@ async function captureStates(/** @type {string[]} */ names) {
     else node([WALK, "seed", path.join(import.meta.dirname, "seed", `${SEED}.seed.json`)]);
   }
 
-  /** Stops the room and waits for its port to come free, so a boot straight after finds it free. */
+  /** Stops the room, if it runs, and waits for its port to come free, so a boot straight after finds it free. */
   const stop = async () => {
-    const port = Number(node([DRIVE, "port", "--clean-room", ROOM]).trim());
+    let port;
+    try {
+      port = Number(node([DRIVE, "port", "--clean-room", ROOM]).trim());
+    } catch {
+      return;
+    }
     node([DRIVE, "stop", "--clean-room", ROOM]);
     const { connect } = await import("node:net");
     const listening = () =>

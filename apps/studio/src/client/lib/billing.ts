@@ -1,5 +1,6 @@
 import { displayLocale } from "@/client/lib/display-locale";
 import { type RPCOutput } from "@/client/rpc/client";
+import { holdsBackModels } from "@/shared/billing-account";
 import { APP_NAME, type BillingNextStep } from "@instrument-org/shared";
 
 type Offer = RPCOutput["billing"]["offer"];
@@ -817,7 +818,11 @@ export function offersTrial(status: Status | undefined) {
  */
 export function modelsHeldBack(status: Status | undefined, now: Date) {
   const notice = accountNotice(status);
-  if (notice?.kind !== "blocked" || notice.outcome === "limit-reached") {
+  if (
+    !status ||
+    !holdsBackModels(status.account) ||
+    notice?.kind !== "blocked"
+  ) {
     return undefined;
   }
   return nextStep(
@@ -825,7 +830,7 @@ export function modelsHeldBack(status: Status | undefined, now: Date) {
       blocked: "models",
       notice,
       otherModelCan: false,
-      tier: status?.account.tier,
+      tier: status.account.tier,
     },
     now,
   );

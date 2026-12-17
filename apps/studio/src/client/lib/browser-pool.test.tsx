@@ -67,7 +67,6 @@ const asks = vi.hoisted(() => {
     };
   };
   return {
-    focus: feed<{ targetId: string }>(),
     hostFocus: { synced: 0 },
     // Each page focus the window reported to main.
     pageFocus: { synced: [] as unknown[] },
@@ -117,7 +116,6 @@ vi.mock("@/client/rpc/client", async () => {
     rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
       browser: {
         events: {
-          focusGuest: { call: asks.focus.stream },
           pagePressed: { call: asks.pressed.stream },
           restoreHostFocus: { call: asks.restore.stream },
           setGuestSurface: stream,
@@ -868,13 +866,6 @@ describe("the keyboard between the window and a page", () => {
     expect(document.activeElement).toBe(guest());
   });
 
-  it("goes to a page main asks to focus for an agent", async () => {
-    showOverSlot(target, inlineBounds, slot);
-    asks.focus.send({ targetId: target });
-    await wait(0);
-    expect(document.activeElement).toBe(guest());
-  });
-
   it("is not in a parked page as far as a chord can tell", () => {
     guest(behind).focus();
     expect(pageHoldingKeyboard()).toBeNull();
@@ -908,7 +899,6 @@ describe("the keyboard between the window and a page", () => {
       giveKeyboardTo(target);
       takeKeyboardOnArrival(target);
       await Promise.resolve();
-      asks.focus.send({ targetId: target });
       await wait(0);
       expect(document.activeElement).toBe(document.body);
     });

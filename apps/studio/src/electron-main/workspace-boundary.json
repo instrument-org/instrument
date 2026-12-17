@@ -121,6 +121,7 @@
     "moveEntrySync",
     "namedByOtherDrafts",
     "newDeviceId",
+    "newestActionIn",
     "offersAnotherAccount",
     "oneDriveDirsHere",
     "openSyncedStore",

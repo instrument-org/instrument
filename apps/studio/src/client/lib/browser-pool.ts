@@ -1,6 +1,6 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { keepListening } from "@/client/lib/keep-listening";
-import { returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
+import { focusPage, returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
 import {
   isPageOnSideWithoutKeyboard,
@@ -9,7 +9,6 @@ import {
 import {
   askAfterKeyboard,
   callOffKeyboardSends,
-  focusGuest,
   forgetPageKeyboard,
   handKeyboardBackFromParked,
   keepKeyboardOnItsSide,
@@ -628,29 +627,6 @@ export function initBrowserPool(): () => void {
     }
   }
 
-  async function runGuestFocusRequests() {
-    while (true) {
-      if (signal.aborted) {
-        return;
-      }
-      try {
-        const subscription = await rpcClient.browser.events.focusGuest.call(
-          undefined,
-          { signal },
-        );
-        for await (const { targetId } of subscription) {
-          focusGuest(targetId);
-        }
-      } catch (error) {
-        if (controller.signal.aborted) {
-          return;
-        }
-        captureException(error);
-      }
-      await sleep(RECONNECT_DELAY_MS);
-    }
-  }
-
   async function runPageSteps() {
     while (true) {
       if (signal.aborted) {
@@ -726,7 +702,6 @@ export function initBrowserPool(): () => void {
 
   void run();
   void runFocusRestores();
-  void runGuestFocusRequests();
   void runPagePresses();
   window.addEventListener("blur", onHostBlur, { signal });
   const stopAskingAfterKeyboard = onKeyboardLentToPage(askAfterKeyboard);
@@ -1723,7 +1698,7 @@ function onFullScreenChange() {
       paintOwners.has(pooled.targetId) &&
       !isPageOnSideWithoutKeyboard(pooled.targetId)
     ) {
-      pooled.webview.focus({ preventScroll: true });
+      focusPage(pooled.webview);
     }
   }
 }

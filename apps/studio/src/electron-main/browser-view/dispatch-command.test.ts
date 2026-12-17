@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { MAIN_OVERRIDES, MAIN_REFUSALS, sendCommand } from "./dispatch-command";
 import { type BrowserEntry, createEntry } from "./entry";
-import { noteFrameSession } from "./keyboard-without-focus";
+import { isAgentKey, noteFrameSession } from "./keyboard-without-focus";
 import {
   clearGuestSurface,
   getDesiredGuestSurfaces,
@@ -60,8 +60,6 @@ interface FakeWebContents {
   printToPDF?: ReturnType<typeof vi.fn>;
 }
 
-const isKeyboardProbe = (code: string) => code.includes("getWebContentsId");
-
 const isRenderingProbe = (code: string) =>
   code.includes("resolve(true)") && code.includes("requestAnimationFrame");
 
@@ -69,10 +67,8 @@ function makeEntry({
   attached = true,
   capturePage,
   destroyed = false,
-  // Guests hold keyboard focus in most of these tests; the focus gate has its
-  // own cases below.
-  hasFocus = true,
   hostCapturePage,
+  pageAnswer = true,
   pageZoom = 1,
   printToPDF,
   rendering = true,
@@ -83,8 +79,9 @@ function makeEntry({
   attached?: boolean;
   capturePage?: ReturnType<typeof vi.fn>;
   destroyed?: boolean;
-  hasFocus?: boolean | Promise<unknown>;
   hostCapturePage?: ReturnType<typeof vi.fn>;
+  /** What the page answers any script but the rendering probe. */
+  pageAnswer?: unknown;
   pageZoom?: number;
   printToPDF?: ReturnType<typeof vi.fn>;
   rendering?: boolean | Promise<unknown>;
@@ -100,23 +97,15 @@ function makeEntry({
           sendCommand: wcSendCommand,
         },
         executeJavaScript: vi.fn((code: string) => {
-          const answer = isRenderingProbe(code) ? rendering : hasFocus;
+          const answer = isRenderingProbe(code) ? rendering : pageAnswer;
           return answer instanceof Promise ? answer : Promise.resolve(answer);
         }),
         // Nothing in the isolated world (the agent's pointer) answers.
         executeJavaScriptInIsolatedWorld: vi.fn().mockResolvedValue(undefined),
         getZoomFactor: () => pageZoom,
-        // The window's renderer, which answers whether the guest holds the
-        // keyboard.
         hostWebContents: {
           capturePage: hostCapturePage ?? vi.fn().mockResolvedValue(undefined),
-          executeJavaScript: vi.fn((code: string) =>
-            isKeyboardProbe(code)
-              ? hasFocus instanceof Promise
-                ? hasFocus
-                : Promise.resolve(hasFocus)
-              : Promise.resolve(undefined),
-          ),
+          executeJavaScript: vi.fn().mockResolvedValue(undefined),
           isDestroyed: () => false,
         },
         isDestroyed: () => destroyed,
@@ -137,16 +126,11 @@ function makeEntry({
 
 type SendCommandOptions = Parameters<typeof sendCommand>[0];
 
-type Defaulted =
-  | "describeHost"
-  | "ensureDebuggerAttached"
-  | "requestGuestFocus"
-  | "targetId";
+type Defaulted = "describeHost" | "ensureDebuggerAttached" | "targetId";
 
 /**
- * `sendCommand` to `TARGET_ID`, with a host described as nothing, a debugger
- * taken as attached and a focus request that does nothing, for the cases that
- * do not exercise those.
+ * `sendCommand` to `TARGET_ID`, with a host described as nothing, and a
+ * debugger taken as attached, for the cases that do not exercise those.
  */
 function dispatch(
   options: Omit<SendCommandOptions, Defaulted> &
@@ -155,7 +139,6 @@ function dispatch(
   return sendCommand({
     describeHost: () => Promise.resolve(""),
     ensureDebuggerAttached: noop,
-    requestGuestFocus: noop,
     targetId: TARGET_ID,
     ...options,
   });
@@ -546,7 +529,7 @@ describe("sendCommand", () => {
     it("answers a scroll when the guest never answers the settling probe", async () => {
       vi.useFakeTimers();
       const entry = makeEntry({
-        hasFocus: new Promise(noop),
+        pageAnswer: new Promise(noop),
         sendCommand: vi.fn().mockResolvedValue({ model: { content: [] } }),
       });
       const sent = dispatch({
@@ -1554,7 +1537,7 @@ describe("sendCommand", () => {
   it("logs each press with what it hit and whether the user could see it", async () => {
     const info = vi.spyOn(log, "info").mockImplementation(noop);
     const entry = makeEntry({
-      hasFocus: Promise.resolve("hit=p#mwFw target=none visibility=visible"),
+      pageAnswer: Promise.resolve("hit=p#mwFw target=none visibility=visible"),
       sendCommand: vi.fn().mockResolvedValue({}),
     });
 
@@ -1591,7 +1574,6 @@ describe("sendCommand", () => {
           entries,
           method,
           params: {},
-          requestGuestFocus: vi.fn(),
         }),
       ).rejects.toThrow(/hidden, minimized, or covered by other windows/);
 
@@ -1624,17 +1606,18 @@ describe("sendCommand", () => {
 
       await dispatch({
         entries,
-        method: "Input.dispatchKeyEvent",
-        params: { type: "keyDown" },
-        requestGuestFocus: vi.fn(),
+        method: "Input.dispatchMouseEvent",
+        params: { type: "mouseMoved", x: 1, y: 1 },
       });
 
       expect(hostCapturePage).toHaveBeenCalledWith(
         { height: 1, width: 1, x: 0, y: 0 },
         { stayHidden: true },
       );
-      expect(wcSendCommand).toHaveBeenCalledWith("Input.dispatchKeyEvent", {
-        type: "keyDown",
+      expect(wcSendCommand).toHaveBeenCalledWith("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x: 1,
+        y: 1,
       });
     });
 
@@ -1669,171 +1652,23 @@ describe("sendCommand", () => {
       expect(wcSendCommand).toHaveBeenCalled();
     });
   });
-
-  // Chromium delivers keyboard input to whichever widget holds keyboard focus,
-  // not to the WebContents whose debugger carried the command. A guest without
-  // focus types into Studio's own window, so it must reclaim focus first.
-  describe("keyboard focus gate", () => {
-    // A repair channel that only reports focus once the renderer has been asked
-    // for it, the way the real `<webview>` focus round trip behaves.
-    function makeRepairableEntry({ succeeds = true } = {}) {
-      let focused = false;
-      const requestGuestFocus = vi.fn().mockImplementation(() => {
-        focused = succeeds;
-      });
-      const wcSendCommand = vi.fn().mockResolvedValue({});
-      const entry = makeEntry({ sendCommand: wcSendCommand });
-      const wc = entry.webContents as unknown as FakeWebContents;
-      wc.hostWebContents!.executeJavaScript.mockImplementation((code: string) =>
-        Promise.resolve(isKeyboardProbe(code) && focused),
-      );
-      return { entry, requestGuestFocus, wcSendCommand };
-    }
-
-    it.each([
-      "Input.dispatchKeyEvent",
-      "Input.imeSetComposition",
-      "Input.insertText",
-    ])("reclaims guest focus and then dispatches %s", async (method) => {
-      const { entry, requestGuestFocus, wcSendCommand } = makeRepairableEntry();
-      const entries = new Map([[TARGET_ID, entry]]);
-
-      await dispatch({
-        entries,
-        method,
-        params: { text: "hello" },
-        requestGuestFocus,
-      });
-
-      expect(requestGuestFocus).toHaveBeenCalledWith(TARGET_ID);
-      expect(wcSendCommand).toHaveBeenCalled();
-    });
-
-    it("does not ask for focus when the guest already holds it", async () => {
-      const requestGuestFocus = vi.fn();
-      const wcSendCommand = vi.fn().mockResolvedValue({});
-      const entry = makeEntry({ hasFocus: true, sendCommand: wcSendCommand });
-      const entries = new Map([[TARGET_ID, entry]]);
-
-      await dispatch({
-        entries,
-        method: "Input.insertText",
-        params: { text: "hello" },
-        requestGuestFocus,
-      });
-
-      expect(requestGuestFocus).not.toHaveBeenCalled();
-      expect(wcSendCommand).toHaveBeenCalledWith("Input.insertText", {
-        text: "hello",
-      });
-    });
-
-    it("refuses when the guest never takes focus back", async () => {
-      const { entry, requestGuestFocus, wcSendCommand } = makeRepairableEntry({
-        succeeds: false,
-      });
-      const entries = new Map([[TARGET_ID, entry]]);
-
-      vi.useFakeTimers();
-      try {
-        const sent = dispatch({
-          entries,
-          method: "Input.insertText",
-          params: { text: "hello" },
-          requestGuestFocus,
-        });
-        void sent.catch(noop);
-        await vi.advanceTimersByTimeAsync(5000);
-        await expect(sent).rejects.toThrow(/does not hold keyboard focus/);
-      } finally {
-        vi.useRealTimers();
-      }
-
-      expect(requestGuestFocus).toHaveBeenCalledWith(TARGET_ID);
-      expect(wcSendCommand).not.toHaveBeenCalled();
-    });
-
-    // Mouse and scroll are routed by hit-testing against the target's own
-    // surface, so they reach the guest whether or not it holds focus and must
-    // never pay for a focus probe.
-    it.each([
-      "Input.dispatchMouseEvent",
-      "Input.synthesizeScrollGesture",
-      "Input.synthesizeTapGesture",
-    ])("lets %s through without a focus probe", async (method) => {
-      const requestGuestFocus = vi.fn();
-      const wcSendCommand = vi.fn().mockResolvedValue({});
-      const entry = makeEntry({ hasFocus: false, sendCommand: wcSendCommand });
-      const entries = new Map([[TARGET_ID, entry]]);
-
-      await dispatch({
-        entries,
-        method,
-        params: {},
-        requestGuestFocus,
-      });
-
-      expect(requestGuestFocus).not.toHaveBeenCalled();
-      expect(wcSendCommand).toHaveBeenCalled();
-    });
-
-    it("fails closed when the focus probe rejects", async () => {
-      const wcSendCommand = vi.fn();
-      const entry = makeEntry({
-        hasFocus: Promise.reject(new Error("renderer gone")),
-        sendCommand: wcSendCommand,
-      });
-      const entries = new Map([[TARGET_ID, entry]]);
-
-      vi.useFakeTimers();
-      try {
-        const sent = dispatch({
-          entries,
-          method: "Input.insertText",
-          params: { text: "hello" },
-          requestGuestFocus: vi.fn(),
-        });
-        void sent.catch(noop);
-        await vi.advanceTimersByTimeAsync(5000);
-        await expect(sent).rejects.toThrow(/does not hold keyboard focus/);
-      } finally {
-        vi.useRealTimers();
-      }
-
-      expect(wcSendCommand).not.toHaveBeenCalled();
-    });
-  });
 });
 
-// Typing sent to the guest itself, so the window's focus stays where the
-// person left it; anything that cannot go that way takes focus as before.
+// On the page's own session a key goes to whatever holds the window's keyboard
+// focus, the person's message box included, so typing is handed to the guest
+// itself or refused, and no case here sends any on that session.
 describe("typing without focus", () => {
-  // A guest that does not hold the window's focus, whose page answers the
-  // typing world's check with `armed` (or what `where` says), reports `seen`
+  // A guest whose page answers the typing world's check with `armed` (or what `where` says), reports `seen`
   // input events for a commit, and the key's last event once it is handled.
-  function makeUnfocusedEntry({
+  function makeTypedEntry({
     seen = 2,
     where = "armed",
   }: { seen?: number | Promise<unknown>; where?: string } = {}) {
-    let focused = false;
-    const requestGuestFocus = vi.fn().mockImplementation(() => {
-      focused = true;
-    });
     const wcSendCommand = vi.fn().mockResolvedValue({});
     const entry = makeEntry({ sendCommand: wcSendCommand });
     const insertText = vi.fn().mockResolvedValue(undefined);
     const sendInputEvent = vi.fn();
-    const host = (entry.webContents as unknown as FakeWebContents)
-      .hostWebContents!;
-    host.executeJavaScript.mockImplementation((code: string) =>
-      Promise.resolve(isKeyboardProbe(code) && focused),
-    );
     Object.assign(entry.webContents!, {
-      executeJavaScript: vi
-        .fn()
-        .mockImplementation((code: string) =>
-          Promise.resolve(isRenderingProbe(code) ? true : focused),
-        ),
       executeJavaScriptInIsolatedWorld: vi
         .fn()
         .mockImplementation((_world: number, [{ code }]: [{ code: string }]) =>
@@ -1849,61 +1684,61 @@ describe("typing without focus", () => {
     return {
       entries: new Map([[TARGET_ID, entry]]),
       insertText,
-      requestGuestFocus,
       sendInputEvent,
       wcSendCommand,
     };
   }
 
-  it("commits text through the guest without asking for focus", async () => {
-    const { entries, insertText, requestGuestFocus, wcSendCommand } =
-      makeUnfocusedEntry();
+  it("commits text through the guest", async () => {
+    const { entries, insertText, wcSendCommand } = makeTypedEntry();
 
     await expect(
       dispatch({
         entries,
         method: "Input.insertText",
         params: { text: "First.\n\nSecond." },
-        requestGuestFocus,
       }),
     ).resolves.toEqual({});
 
     expect(insertText).toHaveBeenCalledWith("First.\n\nSecond.");
-    expect(requestGuestFocus).not.toHaveBeenCalled();
     expect(wcSendCommand).not.toHaveBeenCalled();
   });
 
-  it("hands a key to the guest's own widget without asking for focus", async () => {
-    const { entries, requestGuestFocus, sendInputEvent, wcSendCommand } =
-      makeUnfocusedEntry();
+  it("hands a key to the guest's own widget", async () => {
+    const { entries, sendInputEvent, wcSendCommand } = makeTypedEntry();
 
     await dispatch({
       entries,
       method: "Input.dispatchKeyEvent",
       params: { code: "Enter", key: "Enter", text: "\r", type: "keyDown" },
-      requestGuestFocus,
     });
 
     expect(sendInputEvent.mock.calls).toEqual([
       [{ keyCode: "Enter", modifiers: [], type: "keyDown" }],
       [{ keyCode: "\r", modifiers: [], type: "char" }],
     ]);
-    expect(requestGuestFocus).not.toHaveBeenCalled();
     expect(wcSendCommand).not.toHaveBeenCalled();
   });
 
-  it("selects all on macOS without asking for focus, in the page", async () => {
+  it.each([
+    ["a bare chord", {}],
+    ["a chord naming its command", { commands: ["selectAll"] }],
+  ])("selects all on macOS, in the page, for %s", async (_, named) => {
     const originalPlatform = process.platform;
     Object.defineProperty(process, "platform", { value: "darwin" });
     try {
-      const { entries, requestGuestFocus, sendInputEvent, wcSendCommand } =
-        makeUnfocusedEntry();
+      const { entries, sendInputEvent, wcSendCommand } = makeTypedEntry();
 
       await dispatch({
         entries,
         method: "Input.dispatchKeyEvent",
-        params: { code: "KeyA", key: "a", modifiers: 4, type: "keyDown" },
-        requestGuestFocus,
+        params: {
+          code: "KeyA",
+          key: "a",
+          modifiers: 4,
+          type: "keyDown",
+          ...named,
+        },
       });
 
       expect(sendInputEvent.mock.calls).toEqual([
@@ -1915,85 +1750,131 @@ describe("typing without focus", () => {
         expect.any(Number),
         [{ code: expect.stringMatching(/, "selectAll"\)$/u) }],
       );
-      expect(requestGuestFocus).not.toHaveBeenCalled();
       expect(wcSendCommand).not.toHaveBeenCalled();
     } finally {
       Object.defineProperty(process, "platform", { value: originalPlatform });
     }
   });
 
-  it("sends any other chord to the page without asking for focus", async () => {
-    const { entries, requestGuestFocus, sendInputEvent, wcSendCommand } =
-      makeUnfocusedEntry();
+  it("sends any other chord to the page", async () => {
+    const { entries, sendInputEvent, wcSendCommand } = makeTypedEntry();
 
     await dispatch({
       entries,
       method: "Input.dispatchKeyEvent",
       params: { code: "Enter", key: "Enter", modifiers: 2, type: "keyDown" },
-      requestGuestFocus,
     });
 
     expect(sendInputEvent.mock.calls).toEqual([
       [{ keyCode: "Enter", modifiers: ["control"], type: "keyDown" }],
     ]);
-    expect(requestGuestFocus).not.toHaveBeenCalled();
     expect(wcSendCommand).not.toHaveBeenCalled();
   });
 
-  it.each<[string, { seen?: number; where?: string }, string, object]>([
+  it.each<[string, { seen?: number; where?: string }, string, object, RegExp]>([
     [
       "a cross-origin frame the page does not name",
       { where: "frame" },
       "Input.insertText",
       { text: "hello" },
+      /embedded frame that could not be reached/,
     ],
     [
       "text with no field to go into",
       { where: "none" },
       "Input.insertText",
       { text: "hello" },
+      /no text field in the page has focus/,
+    ],
+    [
+      "a page too busy to say where typing lands",
+      { where: "" },
+      "Input.insertText",
+      { text: "hello" },
+      /the page did not answer/,
     ],
     [
       "a commit the page fired no input event for",
       { seen: 0 },
       "Input.insertText",
       { text: "hello" },
+      /did not report taking the text/,
     ],
     [
-      "a key beyond US layout",
+      "a key with no name here",
       {},
       "Input.dispatchKeyEvent",
-      { code: "KeyE", key: "é", text: "é", type: "keyDown" },
+      { code: "MediaPlay", key: "MediaPlay", type: "keyDown" },
+      /cannot send that key/,
     ],
     [
       "IME composition",
       {},
       "Input.imeSetComposition",
       { selectionEnd: 1, selectionStart: 1, text: "あ" },
+      /cannot send that key/,
     ],
-  ])("takes focus for %s", async (_, page, method, params) => {
-    const {
-      entries,
-      insertText,
-      requestGuestFocus,
-      sendInputEvent,
-      wcSendCommand,
-    } = makeUnfocusedEntry(page);
+  ])("refuses %s", async (_, page, method, params, message) => {
+    const { entries, insertText, sendInputEvent, wcSendCommand } =
+      makeTypedEntry(page);
+    vi.spyOn(log, "warn").mockImplementation(noop);
 
-    await dispatch({ entries, method, params, requestGuestFocus });
-
-    expect(requestGuestFocus).toHaveBeenCalledWith(TARGET_ID);
-    expect(wcSendCommand).toHaveBeenCalledWith(
-      method,
-      expect.objectContaining(params),
+    await expect(dispatch({ entries, method, params })).rejects.toThrow(
+      message,
     );
+
+    expect(
+      wcSendCommand.mock.calls.filter(([sent]) =>
+        String(sent).startsWith("Input."),
+      ),
+    ).toEqual([]);
     expect(sendInputEvent).not.toHaveBeenCalled();
     expect(insertText).toHaveBeenCalledTimes(page.seen === 0 ? 1 : 0);
   });
 
+  it("types a character beyond US layout, and sends nothing for its release", async () => {
+    const { entries, sendInputEvent, wcSendCommand } = makeTypedEntry();
+    const key = { code: "é", key: "é" };
+
+    await dispatch({
+      entries,
+      method: "Input.dispatchKeyEvent",
+      params: { ...key, type: "keyDown" },
+    });
+    await dispatch({
+      entries,
+      method: "Input.dispatchKeyEvent",
+      params: { ...key, type: "keyUp" },
+    });
+
+    expect(sendInputEvent.mock.calls).toEqual([
+      [{ keyCode: "é", modifiers: [], type: "char" }],
+    ]);
+    expect(wcSendCommand).not.toHaveBeenCalled();
+  });
+
+  it("says a key is the agent's only while it is being handed over", async () => {
+    const { entries, sendInputEvent } = makeTypedEntry();
+    const wc = entries.get(TARGET_ID)!.webContents!;
+    const during: boolean[] = [];
+    sendInputEvent.mockImplementation(() => {
+      during.push(isAgentKey(wc));
+    });
+
+    await dispatch({
+      entries,
+      method: "Input.dispatchKeyEvent",
+      params: { code: "Escape", key: "Escape", type: "keyDown" },
+    });
+
+    expect(during).toEqual([true]);
+    expect(isAgentKey(wc)).toBe(false);
+  });
+
   it("sends text once when the page does not say whether it fired an input event", async () => {
-    const { entries, insertText, requestGuestFocus, wcSendCommand } =
-      makeUnfocusedEntry({ seen: Promise.reject(new Error("page busy")) });
+    const { entries, insertText, wcSendCommand } = makeTypedEntry({
+      seen: Promise.reject(new Error("page busy")),
+    });
     vi.spyOn(log, "info").mockImplementation(noop);
 
     await expect(
@@ -2001,110 +1882,140 @@ describe("typing without focus", () => {
         entries,
         method: "Input.insertText",
         params: { text: "hello" },
-        requestGuestFocus,
       }),
     ).resolves.toEqual({});
 
     expect(insertText).toHaveBeenCalledOnce();
-    expect(requestGuestFocus).not.toHaveBeenCalled();
     expect(wcSendCommand).not.toHaveBeenCalled();
   });
 
-  it("asks the window whether the guest holds focus, past a page that claims it", async () => {
-    const { entries, insertText, requestGuestFocus, wcSendCommand } =
-      makeUnfocusedEntry();
-    const wc = entries.get(TARGET_ID)!
-      .webContents as unknown as FakeWebContents;
-    // The page says it has focus: under focus emulation it always does, and a
-    // script can redefine document.hasFocus.
-    wc.executeJavaScript.mockResolvedValue(true);
-    wc.executeJavaScriptInIsolatedWorld = vi
-      .fn()
-      .mockImplementation((_world: number, [{ code }]: [{ code: string }]) =>
-        Promise.resolve(
-          code === "document.hasFocus()"
-            ? true
-            : code.includes(".seen()")
-              ? 2
-              : code.includes(".handled()")
-                ? "keypress"
-                : "armed",
-        ),
-      );
-
-    await dispatch({
-      entries,
-      method: "Input.insertText",
-      params: { text: "hello" },
-      requestGuestFocus,
-    });
-
-    expect(insertText).toHaveBeenCalledWith("hello");
-    expect(wcSendCommand).not.toHaveBeenCalled();
-    expect(requestGuestFocus).not.toHaveBeenCalled();
-  });
-
-  it("takes focus for a cross-origin frame with no session of its own, saying so", async () => {
-    const { entries, requestGuestFocus, wcSendCommand } = makeUnfocusedEntry({
+  // Same site, another origin: the frame is in the page's process, so it has
+  // no session and what the guest is handed reaches it.
+  it.each([
+    ["in the page's process", true],
+    ["the debugger has not attached yet", false],
+  ])("types into a field in a frame %s: %s", async (_, inProcess) => {
+    const { entries, insertText, wcSendCommand } = makeTypedEntry({
       where: "frame",
     });
-    const info = vi.spyOn(log, "info").mockImplementation(noop);
-    // Same site, another origin: in the page's process, so no target.
-    wcSendCommand.mockImplementation((method: string) =>
-      Promise.resolve(
-        method === "Runtime.evaluate"
-          ? { result: { objectId: "owner" } }
-          : method === "DOM.describeNode"
-            ? { node: { frameId: "FRAME-9" } }
-            : {},
-      ),
-    );
-
-    await dispatch({
-      entries,
-      method: "Input.insertText",
-      params: { text: "hello" },
-      requestGuestFocus,
-    });
-
-    expect(requestGuestFocus).toHaveBeenCalledWith(TARGET_ID);
-    expect(info).toHaveBeenCalledWith(
-      expect.stringMatching(
-        /takes focus .*focus in a frame with no debugger session$/,
-      ),
-    );
-  });
-
-  it("types into a field in a frame of its own on that frame's session", async () => {
-    const { entries, requestGuestFocus, wcSendCommand } = makeUnfocusedEntry({
-      where: "frame",
-    });
-    entries.get(TARGET_ID)!.frameSessions.set("FRAME-1", "frame-session-1");
-    // The page's focus is on the frame's owner; inside the frame, on a field.
+    vi.spyOn(log, "warn").mockImplementation(noop);
+    const CONTEXT = 7;
     wcSendCommand.mockImplementation(
-      (method: string, _params: unknown, session?: string) =>
-        Promise.resolve(
-          method === "Runtime.evaluate"
-            ? { result: session ? { subtype: "null" } : { objectId: "owner" } }
-            : method === "DOM.describeNode"
-              ? { node: { frameId: "FRAME-1" } }
-              : {},
-        ),
+      (method: string, params: { contextId?: number; expression?: string }) => {
+        switch (method) {
+          case "DOM.describeNode":
+            return Promise.resolve({ node: { frameId: "FRAME-9" } });
+          case "Page.createIsolatedWorld":
+            return Promise.resolve({ executionContextId: CONTEXT });
+          case "Page.getFrameTree":
+            return Promise.resolve({
+              frameTree: {
+                childFrames: inProcess ? [{ frame: { id: "FRAME-9" } }] : [],
+                frame: { id: "PAGE" },
+              },
+            });
+          case "Runtime.evaluate":
+            return Promise.resolve({
+              result:
+                params.contextId === undefined
+                  ? { objectId: "owner" }
+                  : params.expression?.includes(".seen()")
+                    ? { value: 2 }
+                    : params.expression?.startsWith("((mode")
+                      ? { value: "armed" }
+                      : { subtype: "null" },
+            });
+        }
+        return Promise.resolve({});
+      },
     );
 
-    await dispatch({
+    const typed = dispatch({
       entries,
       method: "Input.insertText",
-      params: { text: "4242 4242 4242 4242" },
-      requestGuestFocus,
+      params: { text: "hello" },
     });
+    if (inProcess) {
+      await expect(typed).resolves.toEqual({});
+    } else {
+      await expect(typed).rejects.toThrow(/not ready to be typed into/);
+    }
 
-    expect(wcSendCommand).toHaveBeenCalledWith(
+    expect(insertText.mock.calls).toEqual(inProcess ? [["hello"]] : []);
+    expect(wcSendCommand).not.toHaveBeenCalledWith(
+      "Input.insertText",
+      expect.anything(),
+    );
+  });
+
+  // The page's focus is on the frame's owner, and the frame's check answers
+  // `inFrame` on its own session.
+  function focusInFrameOfItsOwn(inFrame: string) {
+    const made = makeTypedEntry({ where: "frame" });
+    made.entries
+      .get(TARGET_ID)!
+      .frameSessions.set("FRAME-1", "frame-session-1");
+    made.wcSendCommand.mockImplementation(
+      (method: string, params: { expression?: string }, session?: string) => {
+        switch (method) {
+          case "DOM.describeNode":
+            return Promise.resolve({ node: { frameId: "FRAME-1" } });
+          case "Page.createIsolatedWorld":
+            return Promise.resolve({ executionContextId: 7 });
+          case "Page.getFrameTree":
+            return Promise.resolve({
+              frameTree: { frame: { id: session ? "FRAME-1" : "PAGE" } },
+            });
+          case "Runtime.evaluate":
+            return Promise.resolve({
+              result: !session
+                ? { objectId: "owner" }
+                : params.expression?.startsWith("((mode")
+                  ? { value: inFrame }
+                  : { subtype: "null" },
+            });
+        }
+        return Promise.resolve({});
+      },
+    );
+    const inputs = () =>
+      made.wcSendCommand.mock.calls.filter(([method]) =>
+        String(method).startsWith("Input."),
+      );
+    return { ...made, inputs };
+  }
+
+  it.each([
+    [
       "Input.insertText",
       { text: "4242 4242 4242 4242" },
-      "frame-session-1",
-    );
-    expect(requestGuestFocus).not.toHaveBeenCalled();
+      { text: "4242 4242 4242 4242" },
+    ],
+    [
+      "Input.dispatchKeyEvent",
+      { code: "é", key: "é", type: "keyDown" },
+      { code: "é", key: "é", text: "é", type: "keyDown" },
+    ],
+  ])(
+    "sends %s for a field in a frame of its own on that frame's session",
+    async (method, params, sent) => {
+      const { entries, inputs } = focusInFrameOfItsOwn("armed");
+
+      await dispatch({ entries, method, params });
+
+      expect(inputs()).toEqual([[method, sent, "frame-session-1"]]);
+    },
+  );
+
+  it("refuses text for a frame of its own with no field focused in it", async () => {
+    const { entries, inputs } = focusInFrameOfItsOwn("none");
+    vi.spyOn(log, "warn").mockImplementation(noop);
+
+    await expect(
+      dispatch({ entries, method: "Input.insertText", params: { text: "x" } }),
+    ).rejects.toThrow(/no text field in the page has focus/);
+
+    expect(inputs()).toEqual([]);
   });
 
   it("keeps the session of each frame the debugger attaches in a process of its own", () => {
@@ -2125,29 +2036,31 @@ describe("typing without focus", () => {
     expect([...entry.frameSessions]).toEqual([["FRAME-2", "frame-session-2"]]);
   });
 
-  it("sends a frame's keys on its own session, with no focus check", async () => {
-    const { entries, requestGuestFocus, wcSendCommand } = makeUnfocusedEntry();
-    const host = (
-      entries.get(TARGET_ID)!.webContents as unknown as FakeWebContents
-    ).hostWebContents!;
+  it.each([
+    ["sends a frame's keys on its own session", "frame-session-1", true],
+    ["refuses keys on a session that is no frame's", "page-session", false],
+  ])("%s", async (_, frameSession, isFrame) => {
+    const { entries, wcSendCommand } = makeTypedEntry();
+    entries.get(TARGET_ID)!.frameSessions.set("FRAME-1", "frame-session-1");
+    vi.spyOn(log, "warn").mockImplementation(noop);
 
-    await dispatch({
+    const sent = dispatch({
       entries,
-      frameSession: "frame-session-1",
+      frameSession,
       method: "Input.insertText",
       params: { text: "4242" },
-      requestGuestFocus,
     });
+    if (isFrame) {
+      await expect(sent).resolves.toEqual({});
+    } else {
+      await expect(sent).rejects.toThrow(/not ready to be typed into/);
+    }
 
-    expect(wcSendCommand).toHaveBeenCalledWith(
-      "Input.insertText",
-      { text: "4242" },
-      "frame-session-1",
+    expect(wcSendCommand.mock.calls).toEqual(
+      isFrame
+        ? [["Input.insertText", { text: "4242" }, "frame-session-1"]]
+        : [],
     );
-    expect(requestGuestFocus).not.toHaveBeenCalled();
-    expect(
-      host.executeJavaScript.mock.calls.some(([code]) => isKeyboardProbe(code)),
-    ).toBe(false);
   });
 });
 

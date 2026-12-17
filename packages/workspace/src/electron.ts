@@ -1,7 +1,7 @@
 // What the desktop app's main process loads from the workspace once its first
 // window is up, with what it loads before that (`./launch`).
 export * from "./launch";
-export { actionLog, recordAction } from "./lib/actions/log";
+export { actionLog, newestActionIn, recordAction } from "./lib/actions/log";
 export { modelWords } from "./lib/actions/model-words";
 export {
   readActions,

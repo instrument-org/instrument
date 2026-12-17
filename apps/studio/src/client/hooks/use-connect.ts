@@ -5,6 +5,10 @@ import {
   type ConnectOutcome,
   type ConnectProvider,
 } from "@/shared/connect-outcome";
+import {
+  type SignInPurpose,
+  type WebsiteWaitPlace,
+} from "@/shared/website-wait";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
@@ -64,27 +68,42 @@ function toWindow<Input>(
 /**
  * While the website has the account (`on-web`), waits for it to come back:
  * with a plan or a trial, or sent back for a subscription the person
- * already pays for. A wait that ran out with no plan reads as canceled, so
+ * already pays for. One closed, or back with no plan, reads as canceled, so
  * the way in shows its choices again rather than going on without a plan.
+ * Outside setup the app-wide dialog waits too (`WebsiteWaitModal`), and says
+ * by itself that the plan landed.
  */
-async function finishOnWeb(signal: AbortSignal): Promise<ConnectResult> {
+async function finishOnWeb(
+  place: WebsiteWaitPlace,
+  signal: AbortSignal,
+): Promise<ConnectResult> {
   const back = await rpcClient.auth.finishOnWeb
     .call(undefined, { signal })
     .catch(failed);
   if (typeof back !== "string") {
     return back;
   }
-  return {
-    outcome:
-      back === "gave-up"
-        ? { kind: "canceled" }
-        : back === "use-subscription"
-          ? { kind: "ready", next: "subscriptions" }
-          : { kind: "ready" },
-  };
+  switch (back) {
+    case "closed":
+    case "no-plan": {
+      return { outcome: { kind: "canceled", signedIn: true } };
+    }
+    case "landed": {
+      return { isSaid: place === "dialog", outcome: { kind: "ready" } };
+    }
+    case "use-subscription": {
+      return { outcome: { kind: "ready", next: "subscriptions" } };
+    }
+  }
 }
 
-type InstrumentInput = { plans?: boolean } | void;
+type InstrumentInput = {
+  /** Setup waits on its own page; everywhere else the app-wide dialog does. */
+  place?: WebsiteWaitPlace;
+  plans?: boolean;
+  /** What was pressed; Instrument's own AI unless said. */
+  purpose?: SignInPurpose;
+} | void;
 
 /**
  * Signing in to Instrument with Google. Its plan comes from billing. With
@@ -101,29 +120,32 @@ const instrumentConnect: ConnectRun<InstrumentInput> = connectRun({
     });
   },
   onUntaken: (result, input) => {
-    if (result.outcome.kind === "ready" && input?.plans) {
+    if (result.isSaid || (result.outcome.kind === "ready" && input?.plans)) {
       return;
     }
     toWindow("instrument", () => instrumentConnect)(result, input);
   },
   run: async (input, { onPhase, signal }) => {
+    const { place = "dialog", purpose = "models" } = input ?? {};
     if (input?.plans) {
       const opened = await rpcClient.billing.openWebsite
-        .call({ page: "plans", wait: true })
+        .call({ page: "plans", place })
         .then(() => undefined, failed);
       if (opened) {
         return opened;
       }
       onPhase("on-web");
-      return finishOnWeb(signal);
+      return finishOnWeb(place, signal);
     }
-    const outcome = await rpcClient.auth.signInSocial.call().catch(failed);
+    const outcome = await rpcClient.auth.signInSocial
+      .call({ place, purpose })
+      .catch(failed);
     if (typeof outcome !== "string") {
       return outcome;
     }
     if (outcome === "on-web") {
       onPhase("on-web");
-      return finishOnWeb(signal);
+      return finishOnWeb(place, signal);
     }
     if (outcome === "signed-in") {
       const invite = await rpcClient.auth.takeInvite.call().catch(() => {
@@ -131,7 +153,7 @@ const instrumentConnect: ConnectRun<InstrumentInput> = connectRun({
         // welcome, so nothing is worth telling the person.
         return null;
       });
-      return { outcome: { kind: "ready", ...(invite && { invite }) } };
+      return { outcome: { kind: "ready", ...(invite && { invite }) }, purpose };
     }
     return { outcome: { kind: outcome } satisfies ConnectOutcome };
   },

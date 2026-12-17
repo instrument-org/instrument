@@ -1,4 +1,5 @@
 import { type ConnectOutcome } from "@/shared/connect-outcome";
+import { type SignInPurpose } from "@/shared/website-wait";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /**
@@ -9,8 +10,12 @@ export type ConnectPhase = "checking" | "idle" | "on-web" | "signing-in";
 
 /** How a connect ended, with the model it made the default when it made one. */
 export interface ConnectResult {
+  /** The dialog that waited on the browser said it, so nothing says it again. */
+  isSaid?: boolean;
   modelName?: string;
   outcome: ConnectOutcome;
+  /** What an Instrument sign-in was for. */
+  purpose?: SignInPurpose;
 }
 
 /** What one attempt is handed: its own signal, and a way to say its phase. */

@@ -35,8 +35,7 @@ describe("isAgentDrivenCommand", () => {
 });
 
 describe("bouncesGuestFocus", () => {
-  // Keyboard input is the exclusion that matters: typing that cannot go
-  // focus-free only reaches a guest that holds focus.
+  // Typing moves no focus, so there is none to refuse.
   it.each([
     ["DOM.focus", true],
     ["Input.dispatchMouseEvent", true],
@@ -181,13 +180,17 @@ describe("createFocusGuard", () => {
     expect(guard.bounceGuestFocus(TARGET_ID)).toBe(false);
   });
 
-  it("a click's tail does not bounce focus handed to the guest for typing", () => {
+  it("a command still under way holds the guard past a later one's tail", () => {
     const guard = makeGuard();
-    const settleClick = guard.armCommand(TARGET_ID, true, true);
-    settleClick();
-    expect(guard.bounceGuestFocus(TARGET_ID)).toBe(true);
-    guard.allowGuestFocus(TARGET_ID);
-    expect(guard.bounceGuestFocus(TARGET_ID)).toBe(false);
+    const settleSlow = guard.armCommand(TARGET_ID, true, false);
+    guard.armCommand(TARGET_ID, true, false)();
+    vi.advanceTimersByTime(COMMAND_TAIL_MS);
+    expect(guard.isGuarded(TARGET_ID)).toBe(true);
+    expect(restoreHostFocus).not.toHaveBeenCalled();
+
+    settleSlow();
+    vi.advanceTimersByTime(COMMAND_TAIL_MS);
+    expect(guard.isGuarded(TARGET_ID)).toBe(false);
   });
 
   it("navigation guard holds past the command tail until the load settles", () => {

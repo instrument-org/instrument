@@ -126,6 +126,7 @@ const surfaces = [
       <div className="flex w-190 flex-col rounded-2xl border border-border bg-background">
         <FreeAccountPage
           calledOut="Dictation"
+          purpose="dictation"
           fit="dialog"
           footer={
             <SetupFooter

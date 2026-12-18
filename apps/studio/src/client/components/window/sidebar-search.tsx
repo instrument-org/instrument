@@ -1,16 +1,10 @@
 import { SoftKey } from "@/client/components/soft-key";
 import { commandMenuOpenAtom } from "@/client/atoms/command-menu";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
-import { isMacOS } from "@/client/lib/utils";
-import { rpcClient } from "@/client/rpc/client";
-import { safe } from "@orpc/client";
+import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useSetAtom } from "jotai";
-import { useRef } from "react";
-
-/** How far a press moves, in CSS px, before it is a drag of the window and no longer a click. */
-const DRAG_THRESHOLD = 4;
 
 /**
  * The search field in the sidebar's top row, beside the window's corner: a
@@ -22,41 +16,17 @@ const DRAG_THRESHOLD = 4;
  */
 export function SidebarSearch() {
   const setMenuOpen = useSetAtom(commandMenuOpenAtom);
-  // Where the press started, until it moves far enough to drag the window;
-  // `dragged` then keeps the click it ends in from opening the menu.
-  const pressRef = useRef<{ dragged: boolean; x: number; y: number } | null>(
-    null,
-  );
+  const windowDrag = useWindowDragPress();
   return (
     <button
       className="@container relative h-7 min-w-7 flex-1 cursor-default rounded-lg border border-transparent bg-foreground/4 text-[13px] text-muted-foreground outline-hidden hover:bg-foreground/6 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
       onClick={() => {
-        const dragged = pressRef.current?.dragged ?? false;
-        pressRef.current = null;
-        if (!dragged) {
+        if (!windowDrag.endedInDrag()) {
           setMenuOpen(true);
         }
       }}
-      onPointerDown={(event) => {
-        pressRef.current =
-          isMacOS() && event.button === 0
-            ? { dragged: false, x: event.clientX, y: event.clientY }
-            : null;
-      }}
-      onPointerMove={(event) => {
-        const press = pressRef.current;
-        if (
-          !press ||
-          press.dragged ||
-          (event.buttons & 1) === 0 ||
-          Math.hypot(event.clientX - press.x, event.clientY - press.y) <
-            DRAG_THRESHOLD
-        ) {
-          return;
-        }
-        press.dragged = true;
-        void safe(rpcClient.utils.startWindowDrag.call());
-      }}
+      onPointerDown={windowDrag.onPointerDown}
+      onPointerMove={windowDrag.onPointerMove}
       type="button"
     >
       {/* The button is the container, so what folds sits inside it. */}

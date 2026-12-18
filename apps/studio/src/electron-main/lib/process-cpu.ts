@@ -11,6 +11,9 @@ const HOT_PERCENT = 15;
 const HOT_READS = 3;
 /** Episodes logged per launch before the rest are only counted. */
 export const MAX_REPORTS = 20;
+/** How often the hottest reading is logged whatever it is, and how long after launch the first. */
+const READING_EVERY_MS = 24 * 60 * 60_000;
+const FIRST_READING_MS = 10 * 60_000;
 
 export type CpuSample = {
   cpu: number;
@@ -180,19 +183,31 @@ export function watchProcessCpu() {
     // The first read after waking covers the sleep; take it and drop it.
     app.getAppMetrics();
   });
+  // The hottest reading goes in the log once a day whether or not anything
+  // ran hot, so a log with no episode still shows the reads see CPU at all.
+  let readingAt = Date.now() + FIRST_READING_MS;
   const timer = setInterval(() => {
     if (isSuspended) {
       return;
     }
-    watch.observe(
-      app.getAppMetrics().map((metric) => ({
-        cpu: metric.cpu.percentCPUUsage,
-        pid: metric.pid,
-        serviceName: metric.serviceName,
-        type: metric.type,
-      })),
-      Date.now(),
-    );
+    const samples = app.getAppMetrics().map((metric) => ({
+      cpu: metric.cpu.percentCPUUsage,
+      pid: metric.pid,
+      serviceName: metric.serviceName,
+      type: metric.type,
+    }));
+    const now = Date.now();
+    watch.observe(samples, now);
+    if (now >= readingAt) {
+      readingAt = now + READING_EVERY_MS;
+      const hottest = samples.reduce<CpuSample | undefined>(
+        (most, sample) => (most && most.cpu >= sample.cpu ? most : sample),
+        undefined,
+      );
+      log.info(
+        `CPU read: hottest of ${samples.length} processes ${hottest?.type ?? "none"} at ${(hottest?.cpu ?? 0).toFixed(1)}% over the last minute`,
+      );
+    }
   }, READ_MS);
   timer.unref();
 }

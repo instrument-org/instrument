@@ -21,14 +21,14 @@ const workingMark = `<span class="relative grid size-5 shrink-0 place-items-cent
 const brandWorkLine = (line) =>
   `<span class="bg-[linear-gradient(105deg,light-dark(#17604a,#2e9e79)_20%,#55e8bb_45%,light-dark(#17604a,#2e9e79)_70%)] bg-clip-text text-transparent">${line}</span>`;
 
-/** Where a turn starts (chat-separator.tsx): the day, the time and the model, centered, small and faint. */
+/** Where a turn starts (chat-separator.tsx): the day, the time and the model, centered, small and faint, 4px over the bubble that opens the turn (turn-view.tsx), its bottom margin taking back the 16px between turns (card-motion.tsx TURN_GAP). */
 const turnMeta = ({
   when = "Today 9:41 AM",
   model = "Auto",
   mark = "instrumentglyph",
 } = {}) => {
   const [day, ...time] = when.split(" ");
-  return `<div class="flex items-center justify-center gap-1.5 pt-1.5 pb-1 text-xs text-muted-foreground opacity-50"><span><span class="font-medium">${day}</span> ${time.join(" ")}</span><span>·</span><span class="flex items-center gap-1">${brand(mark, "size-3.5")}<span>${model}</span></span></div>`;
+  return `<div class="flex items-center justify-center gap-1.5 -mb-3 pt-1.5 pb-3 text-xs text-muted-foreground opacity-50"><span><span class="font-medium">${day}</span> ${time.join(" ")}</span><span>·</span><span class="flex items-center gap-1">${brand(mark, "size-3.5")}<span>${model}</span></span></div>`;
 };
 
 /**
@@ -179,13 +179,13 @@ const pageRow = (site) => `
 /**
  * A table in a reply (markdown-table.tsx, globals.css .markdown-table-frame): a grid in
  * a hairline frame with 6px corners, a rule between every row and column and the head
- * on a 4% tint, at 14px, at least the prose column's width. A cell that wraps is held to a 60ch line; a short one
+ * on a 4% tint with its names semibold at the start, at 14px with 8px around each cell, at least the prose column's width. A cell that wraps is held to a 60ch line; a short one
  * (`short`, column indexes) stays on one line. `head` is the column names, `rows` arrays
  * of cells.
  */
 const chatTable = (head, rows, { short = [] } = {}) => {
   const cell = (tag, c, i, last) =>
-    `<${tag} class="border-border px-2 ${tag === "th" ? "bg-foreground/4 pt-2 pb-1.5 text-center font-medium" : "py-1.5 align-top"} ${i < head.length - 1 ? "border-r" : ""} ${last ? "" : "border-b"} ${short.includes(i) ? "whitespace-nowrap" : "max-w-[60ch]"}">${c}</${tag}>`;
+    `<${tag} class="border-border px-2 ${tag === "th" ? "bg-foreground/4 py-2 text-left align-bottom font-semibold" : "py-2 align-top"} ${i < head.length - 1 ? "border-r" : ""} ${last ? "" : "border-b"} ${short.includes(i) ? "whitespace-nowrap" : "max-w-[60ch]"}">${c}</${tag}>`;
   return `<div class="w-full overflow-hidden"><table class="min-w-full border-separate border-spacing-0 overflow-hidden rounded-md border border-border text-[14px] leading-[1.5]"><thead><tr>${head.map((c, i) => cell("th", c, i, false)).join("")}</tr></thead><tbody>${rows.map((r, ri) => `<tr>${r.map((c, i) => cell("td", c, i, ri === rows.length - 1)).join("")}</tr>`).join("")}</tbody></table></div>`;
 };
 
@@ -403,7 +403,7 @@ const replyBox = ({ ph = "Talk to Instrument", text = "", chips = "", model = "C
 
 /**
  * What fills a chat's side card: the head (chatHead, or `head`), the transcript (`body`)
- * in its 768px column with 24px between turns (`stick: "bottom"` sits a long one on the
+ * in its 768px column with 16px between turns (`stick: "bottom"` sits a long one on the
  * composer), a live activity row naming `working` at its end, `foot` (a card or a note
  * over the composer) and the composer (replyBox with `reply`, or `replyEl`). `panel`
  * says the side panel is shown, which takes the head's Show Side Panel away.
@@ -424,7 +424,7 @@ const chatSide = ({
 } = {}) => `
   <div class="flex min-h-0 min-w-0 flex-1 flex-col">
     ${head || chatHead(title, { project, close, toggle, panel })}
-    <div class="flex min-h-0 flex-1 flex-col overflow-hidden ${stick === "bottom" ? "justify-end" : ""}"><div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 pb-8">${body}${working ? activityRow(working, { live: true, explanation: "" }) : ""}</div></div>
+    <div class="flex min-h-0 flex-1 flex-col overflow-hidden ${stick === "bottom" ? "justify-end" : ""}"><div class="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 pb-8">${body}${working ? activityRow(working, { live: true, explanation: "" }) : ""}</div></div>
     ${reply === false ? "" : `<div class="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3">${foot}${replyEl || replyBox(reply)}</div>`}
   </div>`;
 

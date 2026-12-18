@@ -28,7 +28,6 @@ import {
   type WaitingStage,
   waitingPageCopy,
 } from "@/client/lib/connect-copy";
-import { cn } from "@/client/lib/utils";
 import { websiteWaitCopy } from "@/client/lib/website-wait-copy";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -126,7 +125,7 @@ export function ChooseAI({
     hold();
     const from = page.kind === "waiting" ? waitedFrom : page;
     setWaitedFrom(from);
-    // Google's wait is the choices with the rest of them still there to pick.
+    // Google's wait is drawn on the choices page in place of the choices.
     setPage(
       provider === "instrument"
         ? { kind: "choices" }
@@ -143,7 +142,7 @@ export function ChooseAI({
       const { outcome } = result;
       if (outcome.kind === "canceled") {
         if (provider === "instrument") {
-          // Picking another choice is what cancels it, so the page is
+          // Cancel on the choices page is what cancels it, so the page is
           // already the right one.
           setPassedOnPlan(outcome.signedIn === true);
         } else {
@@ -345,8 +344,9 @@ const PAGE_DEPTH: Record<ChooseAIPage["kind"], number> = {
  * straight to the question. Signed in to Instrument already, Google's button
  * is See plans; signed out, it offers the server's trial when there is one.
  * While the browser has Google or the plans, the page says so in the words
- * the app-wide dialog uses, with the other choices still under it. Someone
- * back without a plan is offered their own subscription first.
+ * the app-wide dialog uses, with only Reopen and Cancel; Cancel brings the
+ * choices back. Someone back without a plan is offered their own
+ * subscription first.
  */
 function ChoicesPage({
   google,
@@ -418,28 +418,24 @@ function ChoicesPage({
       }
       title={wait?.title ?? `Which AI should ${APP_NAME} use?`}
     >
-      {wait && (
+      {wait ? (
+        <SetupWebsiteWait onCancel={google.cancel} wait={wait} />
+      ) : (
         <>
-          <SetupWebsiteWait onCancel={google.cancel} wait={wait} />
-          {/* Parts the wait's own buttons from the other choices. */}
-          <hr className="mt-5.5 w-95 max-w-full border-foreground/10" />
+          <div className="mt-10 flex w-95 max-w-full flex-col gap-3">
+            {passedOnPlan
+              ? [subscription, instrument]
+              : [instrument, subscription]}
+          </div>
+          <Button
+            className="mt-3 h-9 px-5"
+            onClick={onKey}
+            variant="ghost-muted"
+          >
+            Or add an API provider manually
+          </Button>
         </>
       )}
-      <div
-        className={cn(
-          "flex w-95 max-w-full flex-col gap-3",
-          wait ? "mt-5.5" : "mt-10",
-        )}
-      >
-        {wait
-          ? subscription
-          : passedOnPlan
-            ? [subscription, instrument]
-            : [instrument, subscription]}
-      </div>
-      <Button className="mt-3 h-9 px-5" onClick={onKey} variant="ghost-muted">
-        Or add an API provider manually
-      </Button>
     </SetupPage>
   );
 }

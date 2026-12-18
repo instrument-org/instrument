@@ -176,29 +176,22 @@ describe("ChooseAI", () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [/Use an existing subscription/, "Which subscription do you have?"],
-    [/Or add an API provider manually/, "Add an AI provider"],
-  ])(
-    "keeps %s to pick while the browser has the plans, which ends the wait",
-    async (choice, page) => {
-      instrument.signedIn = true;
-      instrument.waiting = true;
-      renderChoices();
-      expect(
-        await screen.findByText("Choosing a plan in your browser"),
-      ).toBeTruthy();
-      expect(
-        screen.getByRole("heading", { name: "Finish in your browser" }),
-      ).toBeTruthy();
-      expect(
-        screen.getByRole("button", { name: "Reopen the page" }),
-      ).toBeTruthy();
-      fireEvent.click(screen.getByRole("button", { name: choice }));
-      expect(instrument.cancel).toHaveBeenCalledOnce();
-      expect(await screen.findByRole("heading", { name: page })).toBeTruthy();
-    },
-  );
+  it("offers only Reopen and Cancel while the browser has the plans, and Cancel ends the wait", async () => {
+    instrument.signedIn = true;
+    instrument.waiting = true;
+    renderChoices();
+    expect(
+      await screen.findByText("Choosing a plan in your browser"),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Finish in your browser" }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Reopen the page", "Cancel"]);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(instrument.cancel).toHaveBeenCalledOnce();
+  });
 
   it.each([
     ["available", "Starting your free trial in your browser"],

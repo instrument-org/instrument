@@ -192,8 +192,11 @@ function holdsOnlyTokens(doc: ProseMirrorNode): boolean {
   let tokens = 0;
   let typed = false;
   line.forEach((node) => {
-    // An address is words written out, though it is shown as a token.
-    if (node.isText || addressOfNode(node) !== undefined) {
+    // An address or a paste is words written out, though it is shown as a
+    // token.
+    if (pastedOfNode(node) !== undefined) {
+      typed = true;
+    } else if (node.isText || addressOfNode(node) !== undefined) {
       typed ||= (node.text ?? addressOfNode(node) ?? "").trim() !== "";
     } else if (node.type.spec.atom) {
       tokens += 1;
@@ -348,10 +351,6 @@ interface TokenChip {
     | { insert: () => void; text: string; type: "pasted" }
     | { remove: () => void; type: "quote"; words: string };
 }
-
-// Paste tokens a paste has just made, which grow open as they land. Taken out
-// as their view is drawn, so a token a draft or an undo brings back stays put.
-const landingPastes = new WeakSet<ProseMirrorNode>();
 
 // Generous rather than tight: the list scrolls, so a long query that still
 // matches broadly should let the user keep looking instead of silently cutting
@@ -914,11 +913,9 @@ export function PromptEditor({
         }
         // A long paste folds into one token where the caret is.
         if (foldsIntoToken(text)) {
-          const node = pastedNode(text);
-          landingPastes.add(node);
           editorView.dispatch(
             editorView.state.tr
-              .replaceSelectionWith(node, false)
+              .replaceSelectionWith(pastedNode(text), false)
               .scrollIntoView()
               .setMeta("paste", true)
               .setMeta("uiEvent", "paste"),
@@ -995,9 +992,6 @@ export function PromptEditor({
           const text = pastedOfNode(node) ?? "";
           const target = tokenTarget();
           target.dataset.pasted = "";
-          if (landingPastes.delete(node)) {
-            target.dataset.landing = "";
-          }
           const id = (chipIdRef.current += 1);
           // Insert puts the words in the token's place as a paste of them
           // would, with the caret after them; undo folds them back.

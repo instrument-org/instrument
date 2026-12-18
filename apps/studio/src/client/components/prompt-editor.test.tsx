@@ -15,6 +15,7 @@ import { renderWithProviders } from "../../tests/render";
 import { PromptEditor, type PromptEditorRef } from "./prompt-editor";
 import { promptDocFromText } from "./prompt-editor-model";
 import { pathDecorations } from "./prompt-editor-paths";
+import { pastedTextToken } from "@instrument-org/shared/pasted-text";
 import { WRITE_IN_MS } from "./prompt-editor-write-in";
 
 // The window's apps by slug, which a chip draws its icon and name from.
@@ -325,6 +326,32 @@ describe("PromptEditor app chips", () => {
     expect(
       container.querySelector('[data-app="drafts"] [role="img"]'),
     ).not.toBeNull();
+  });
+});
+
+describe("the placeholder after chips", () => {
+  const onlyTokens = (defaultValue: string) =>
+    renderWithProviders(
+      <PromptEditor
+        apps={[]}
+        {...editorProps}
+        autoFocus={false}
+        defaultValue={defaultValue}
+        onChange={noop}
+        placeholder="Talk to Instrument"
+      />,
+    )
+      .container.querySelector(".prompt-editor")
+      ?.hasAttribute("data-only-tokens");
+
+  it("follows an app's chip", () => {
+    expect(onlyTokens("[Paper](instrument://app/paper)")).toBe(true);
+  });
+
+  it("is gone once a long paste is in the box", () => {
+    expect(onlyTokens(pastedTextToken("a long paste\n".repeat(40)))).toBe(
+      false,
+    );
   });
 });
 

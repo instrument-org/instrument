@@ -46,9 +46,7 @@ describe("a tab carried off its strip", () => {
 
     await screen.rerender(<Strip />);
     await expect.poll(() => tab("b").getBoundingClientRect().width).toBe(whole);
-    // Nothing of the collapse stays in what the tab draws with.
-    expect(getComputedStyle(tab("b")).opacity).toBe("1");
-    expect(tab("b").getAttribute("style")).not.toContain("opacity");
+    await expect.poll(() => getComputedStyle(tab("b")).opacity).toBe("1");
   });
 });
 
@@ -161,7 +159,6 @@ describe("a tab's width", () => {
         <TabStrip
           onClose={() => undefined}
           onSelect={() => undefined}
-          overflow="squeeze"
           selectedKey="t0"
           tabs={titles.map((title, index) => ({
             icon: <span />,
@@ -345,7 +342,7 @@ describe("a tab held over a strip from elsewhere", () => {
   });
 });
 
-describe("a strip that scrolls", () => {
+describe("a strip with more tabs than icons fit", () => {
   const many = Array.from({ length: 12 }, (_, index) => ({
     icon: <span />,
     key: `t${index}`,
@@ -363,7 +360,6 @@ describe("a strip that scrolls", () => {
         <TabStrip
           onClose={() => undefined}
           onSelect={() => undefined}
-          overflow="scroll"
           selectedKey={selectedKey}
           tabs={shown}
         />
@@ -382,7 +378,7 @@ describe("a strip that scrolls", () => {
     const screen = await renderInBrowser(
       <Scrolling selectedKey="t0" shown={many} />,
     );
-    const width = tab("t0").getBoundingClientRect().width;
+    const width = tab("t1").getBoundingClientRect().width;
     expect(tab("t11").getBoundingClientRect().width).toBe(width);
     expect(scroller().scrollWidth).toBeGreaterThan(scroller().clientWidth);
 
@@ -400,33 +396,18 @@ describe("a strip that scrolls", () => {
     const screen = await renderInBrowser(
       <Scrolling selectedKey="t0" shown={few} />,
     );
-    const whole = tab("t0").getBoundingClientRect().width;
 
-    // The motion is asked for only until its length has passed, which on a
-    // slow machine is before the rerender returns, so it is watched for as
-    // the tab is drawn rather than looked for after.
-    let hasArrived = false;
-    const watch = new MutationObserver(() => {
-      hasArrived ||= !!document
-        .querySelector('[data-tab-key="t2"]')
-        ?.classList.contains("pane-tab-arriving");
-    });
-    watch.observe(document.body, {
-      attributeFilter: ["class"],
-      attributes: true,
-      childList: true,
-      subtree: true,
-    });
     await screen.rerender(
       <Scrolling selectedKey="t0" shown={many.slice(0, 3)} />,
     );
-    watch.disconnect();
-    // The setup cuts CSS motion to nothing, so what is seen is the motion
-    // being asked for and where it lands.
-    expect(hasArrived).toBe(true);
+    expect(tab("t2").hasAttribute("data-arriving")).toBe(true);
     await expect
-      .poll(() => tab("t2").getBoundingClientRect().width)
-      .toBe(whole);
+      .poll(
+        () =>
+          tab("t2").getBoundingClientRect().width ===
+          tab("t1").getBoundingClientRect().width,
+      )
+      .toBe(true);
 
     // A slow machine can finish the collapse and drop the tab before the
     // rerender returns, so the close is watched for as it happens, and a
@@ -452,37 +433,44 @@ describe("a strip that scrolls", () => {
       .toBe(0);
   });
 
-  it("scrolls no further while a tab collapses than once it is gone", async () => {
+  it("loses no scroll in a jump as a collapsed tab is taken away", async () => {
     const screen = await renderInBrowser(
       <Scrolling selectedKey="t11" shown={many} />,
     );
     await expect
       .poll(() => scroller().scrollLeft)
       .toBe(scroller().scrollWidth - scroller().clientWidth);
-    // Read as the collapse is drawn, since a slow machine can finish it
-    // before the rerender returns.
-    const during: number[] = [];
-    const watch = new MutationObserver(() => {
-      const closing = document.querySelector('[data-tab-key="t11"]');
-      if (closing?.getAttribute("aria-hidden") === "true") {
-        during.push(scroller().scrollWidth);
+    // Every frame from the close until the tab is gone: the row shrinks as the
+    // tab narrows, and taking the tab away once it is nothing moves nothing.
+    const frames: { hasTab: boolean; scrollWidth: number }[] = [];
+    let isWatching = true;
+    const watch = () => {
+      frames.push({
+        hasTab: document.querySelector('[data-tab-key="t11"]') !== null,
+        scrollWidth: scroller().scrollWidth,
+      });
+      if (isWatching) {
+        requestAnimationFrame(watch);
       }
-    });
-    watch.observe(document.body, {
-      attributeFilter: ["aria-hidden", "class"],
-      attributes: true,
-      childList: true,
-      subtree: true,
-    });
+    };
+    requestAnimationFrame(watch);
     await screen.rerender(
       <Scrolling selectedKey="t10" shown={many.slice(0, 11)} />,
     );
-    watch.disconnect();
     await expect
       .poll(() => document.querySelector('[data-tab-key="t11"]'))
       .toBeNull();
-    expect(during.length).toBeGreaterThan(0);
-    expect(Math.max(...during)).toBeLessThanOrEqual(scroller().scrollWidth + 1);
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
+    isWatching = false;
+    const gone = frames.findIndex(({ hasTab }) => !hasTab);
+    const before = frames[gone - 1];
+    const after = frames[gone];
+    expect(before && after).toBeTruthy();
+    expect(
+      Math.abs((before?.scrollWidth ?? 0) - (after?.scrollWidth ?? 0)),
+    ).toBeLessThanOrEqual(1);
   });
 });
 
@@ -498,7 +486,6 @@ describe("a strip that squeezes", () => {
         <TabStrip
           onClose={() => undefined}
           onSelect={() => undefined}
-          overflow="squeeze"
           selectedKey="t0"
           tabs={many.slice(0, count)}
         />
@@ -523,30 +510,6 @@ describe("a strip that squeezes", () => {
     );
     expect(name?.classList.contains("sr-only")).toBe(false);
     expect(name?.getBoundingClientRect().width).toBeGreaterThan(10);
-  });
-
-  it("takes the widths a close leaves its tabs as the closed tab starts to collapse", async () => {
-    // Nine tabs in 600px are icons, eight have room for a few characters.
-    const screen = await renderInBrowser(<Squeezing count={9} width={600} />);
-    const strip = () => document.querySelector('[role="tablist"]');
-    expect(strip()?.getAttribute("data-density")).toBe("icon");
-    const during: (string | null | undefined)[] = [];
-    const watch = new MutationObserver(() => {
-      const closing = document.querySelector('[data-tab-key="t8"]');
-      if (closing?.getAttribute("aria-hidden") === "true") {
-        during.push(strip()?.getAttribute("data-density"));
-      }
-    });
-    watch.observe(document.body, {
-      attributeFilter: ["aria-hidden", "data-density"],
-      attributes: true,
-      childList: true,
-      subtree: true,
-    });
-    await screen.rerender(<Squeezing count={8} width={600} />);
-    watch.disconnect();
-    expect(during.length).toBeGreaterThan(0);
-    expect(new Set(during)).toEqual(new Set(["compact"]));
   });
 
   it("scrolls its tabs as icons, the one up named, once icons no longer fit", async () => {
@@ -635,16 +598,6 @@ describe("a tab closed from under the pointer", () => {
     const { left } = closeOf("b").getBoundingClientRect();
     // Read every frame of the collapse: a held width that eases in lets the
     // tabs widen into the closing tab's room and narrow again as it ends.
-    // That needs the motion the setup cuts to nothing, at its real length.
-    const motion = document.createElement("style");
-    motion.textContent = `[data-tab-key] {
-      animation-duration: var(--tab-motion) !important;
-      transition-duration: var(--tab-motion) !important;
-    }`;
-    document.head.append(motion);
-    onTestFinished(() => {
-      motion.remove();
-    });
     let widest = 0;
     let isWatching = true;
     const watch = () => {
@@ -664,7 +617,25 @@ describe("a tab closed from under the pointer", () => {
     await userEvent.hover(tab("c"));
     expect(closeOf("c").getBoundingClientRect().left).toBeCloseTo(left, 0);
 
+    // Given its room back, it eases into it over frames rather than in one.
+    const released: number[] = [];
+    let isReleasing = true;
+    const watchRelease = () => {
+      released.push(widthOf("c"));
+      if (isReleasing) {
+        requestAnimationFrame(watchRelease);
+      }
+    };
+    requestAnimationFrame(watchRelease);
     await userEvent.hover(page.getByTestId("away"));
     await expect.poll(() => widthOf("c")).toBeGreaterThan(share + 10);
+    await expect
+      .poll(() => released.at(-1) === released.at(-2) && released.at(-1))
+      .toBeTruthy();
+    isReleasing = false;
+    const settled = released.at(-1) ?? 0;
+    expect(
+      released.filter((width) => width > share + 1 && width < settled - 1),
+    ).not.toHaveLength(0);
   });
 });

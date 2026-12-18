@@ -528,7 +528,6 @@ function WorkingStrips() {
                 className="min-w-0 flex-1 pr-0 pl-1.5"
                 onClose={noop}
                 onSelect={noop}
-                overflow="squeeze"
                 selectedKey="w-chat"
                 tabs={tabs}
               />

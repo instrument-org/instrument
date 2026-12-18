@@ -403,7 +403,6 @@ export function PaneTabs({
             onSelect(tab.id);
           }
         }}
-        overflow="squeeze"
         selectedKey={chosen ? chosen.id : undefined}
         tabs={presented}
       />

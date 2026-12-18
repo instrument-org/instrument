@@ -336,7 +336,7 @@ describe("PaneTabs", () => {
     const view = renderWithProviders(panes([tab("a"), tab("b")]));
 
     view.rerender(panes([tab("a"), tab("b"), tab("c")]));
-    expect(view.container.querySelector(".pane-tab-arriving")).not.toBeNull();
+    expect(view.container.querySelector("[data-arriving]")).not.toBeNull();
 
     view.rerender(panes([tab("a"), tab("c")]));
     expect(

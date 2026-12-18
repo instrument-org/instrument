@@ -3007,9 +3007,12 @@ code[data-stream-frame=""] {
   }
 }
 
+/* On `translate` and `scale`, which apply under `transform`, so a toast moved
+ * down the stack mid-entrance follows its own transition there. */
 @keyframes toast-in {
   from {
-    transform: translateY(-14px) scale(0.94);
+    translate: 0 -14px;
+    scale: 0.94;
     opacity: 0;
   }
   35% {

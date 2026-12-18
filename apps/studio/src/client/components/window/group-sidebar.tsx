@@ -121,7 +121,6 @@ import {
   filledRoomAtom,
   fillRoom,
   LIST_GAP_PX,
-  PINNED_SLOT,
   roomSnapsAtom,
   sidebarDropAtom,
 } from "./sidebar-drop";
@@ -328,10 +327,15 @@ export function GroupSidebar({
   const filled = useAtomValue(filledRoomAtom);
   const room =
     drop?.kind === "between" || drop?.kind === "wellRoom" ? drop : undefined;
-  // While a whole group is held and none other is pinned, the pinned rows
-  // show where it would be pinned: their heading over an empty place.
-  const showsPinnedSlot =
-    holdsGroup && pinned.every((entry) => entry.group === lifted);
+  // While a whole group is held and none other is pinned, the room it opens
+  // among the pinned rows, just above the line over New, says it pins: shown
+  // only once the group is held there, so nothing moves as it is picked up.
+  const pinsInRoom =
+    holdsGroup &&
+    room?.kind === "between" &&
+    room.gap > 0 &&
+    room.place.pinned &&
+    pinned.every((entry) => entry.group === lifted);
   const pinnedKey = [
     ...wells.map(
       (well) =>
@@ -478,8 +482,7 @@ export function GroupSidebar({
       `head:${well.project.id}`,
       ...well.shown.map((entry) => `row:${entry.group}`),
     ]),
-    ...(pinned.length > 0 || showsPinnedSlot ? [":pinned"] : []),
-    ...(showsPinnedSlot ? [PINNED_SLOT] : []),
+    ...(pinned.length > 0 ? [":pinned"] : []),
     ...pinned.map((entry) => `row:${entry.group}`),
     ":divider",
     ":new",
@@ -693,7 +696,7 @@ export function GroupSidebar({
           />
         </ListItem>
         {wells.map((well) => wellItem(well, true))}
-        {(pinned.length > 0 || showsPinnedSlot) && (
+        {pinned.length > 0 && (
           <ListItem key=":pinned" {...moves} {...place(":pinned")}>
             <h2
               className={cn(
@@ -703,22 +706,6 @@ export function GroupSidebar({
             >
               Pinned
             </h2>
-          </ListItem>
-        )}
-        {showsPinnedSlot && (
-          // Gone at once as a group fills its place.
-          <ListItem
-            isInstant
-            key={PINNED_SLOT}
-            {...moves}
-            {...place(PINNED_SLOT)}
-          >
-            <EmptySlot
-              className="mt-0.5"
-              isDropInto={room?.before === PINNED_SLOT}
-            >
-              Drop here to pin
-            </EmptySlot>
           </ListItem>
         )}
         {pinned.map((entry) => listItem(entry, "pinned"))}
@@ -766,9 +753,10 @@ export function GroupSidebar({
           <ToolbarTooltipProvider>
             <GroupList>
               {body}
-              {room?.kind === "between" &&
-                room.gap === 0 &&
-                room.before !== PINNED_SLOT && <ListDropLine top={room.top} />}
+              {room?.kind === "between" && room.gap === 0 && (
+                <ListDropLine top={room.top} />
+              )}
+              {pinsInRoom && <PinRoom gap={room.gap} top={room.top} />}
             </GroupList>
           </ToolbarTooltipProvider>
         </div>
@@ -1243,6 +1231,36 @@ function ListDropLine({
       data-list-drop-line=""
       style={{ top }}
     />
+  );
+}
+
+/**
+ * What the room a held group opens among the pinned rows shows while none is
+ * pinned: the place it pins in, drawn in the room rather than laid out in
+ * the list, so the list measures and moves as for any other room.
+ */
+function PinRoom({
+  gap,
+  top,
+}: {
+  /** The room's height with the gap under it. */
+  gap: number;
+  /** Its top, from the list's top in its own px. */
+  top: number;
+}) {
+  return (
+    <motion.div
+      animate={{ opacity: 1 }}
+      aria-hidden
+      className="pointer-events-none absolute right-1 left-2 z-10"
+      initial={{ opacity: 0 }}
+      style={{ height: gap - LIST_GAP_PX, top }}
+      transition={ROW_MOTION}
+    >
+      <EmptySlot className="h-full" isDropInto>
+        Drop here to pin
+      </EmptySlot>
+    </motion.div>
   );
 }
 

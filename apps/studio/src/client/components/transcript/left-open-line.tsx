@@ -1,21 +1,9 @@
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/client/components/ui/dropdown-menu";
-import { Button } from "@/client/components/ui/button";
 import { rpcClient } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
-import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
 import { useQuery } from "@tanstack/react-query";
 import { use, useState } from "react";
 
@@ -24,10 +12,8 @@ import { PageFavicon } from "../favicon";
 import { describedTab } from "@/shared/window/group-awareness";
 import { useGroupTab } from "../window/group-tab";
 import { nameOf } from "@/shared/window/host-path";
-import { type OpenAsk } from "../window/open-ask";
 import { useWindowTabs } from "../window/window-tabs";
 import { WindowContext } from "../window/context";
-import { withoutWww } from "@instrument-org/shared";
 
 /** A tab as the chat's records last saw it beside the chat. */
 type LeftOpenTab = {
@@ -41,12 +27,12 @@ type LeftOpenTab = {
 
 /**
  * The tabs the chat had open beside it when the person last sent from it,
- * as one line under its last reply: a mark for each, how many and from when,
- * and a Reopen button. The marks and count open a menu with a row per tab.
+ * as one button under its last reply: a mark for each, then how many and
+ * from when. Pressing it reopens them together.
  *
  * Counted are the tabs the person opened and every tab that was up on its
- * side at a send; the pages Instrument opened behind those, which the person never had in
- * front, wait in a row of their own in the menu, and Reopen leaves them out.
+ * side at a send; the pages Instrument opened behind those, which the person
+ * never had in front, are left out.
  *
  * Shown only once the chat has been closed and opened again: while the
  * chat's tab is the one its records last saw, its group is the one it left.
@@ -54,7 +40,7 @@ type LeftOpenTab = {
  * Which tabs are missing is settled when the chat comes up, or when a send
  * records the group again: a tab the person closes while reading the chat
  * does not bring the line back, and the line goes once its tabs are open
- * beside the chat again, or as soon as Reopen or Reopen All is pressed, so
+ * beside the chat again, or as soon as the button is pressed, so
  * a page that opens at another address does not keep it up.
  */
 export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
@@ -97,7 +83,7 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
     addresses: Set<string>;
     at: number;
   }>();
-  // When the record the person last pressed Reopen or Reopen All on was made.
+  // When the record the person last pressed the button on was made.
   const [reopenedAt, setReopenedAt] = useState<number>();
   if (data && missing?.at !== data.at.getTime()) {
     setMissing({
@@ -123,9 +109,6 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
   const counted = away.filter(
     (tab) => tab.byAgent !== true || tab.wasUp === true,
   );
-  const behind = away.filter(
-    (tab) => tab.byAgent === true && tab.wasUp !== true,
-  );
   if (counted.length === 0) {
     return null;
   }
@@ -133,98 +116,47 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
     tab.kind === "folder" && !tab.address.endsWith("/")
       ? `${tab.address}/`
       : tab.address;
-  const open = (tab: LeftOpenTab, ask: OpenAsk) => {
-    if (tab.kind === "website") {
-      openPage?.(tab.address, ask);
-    } else {
-      openFile?.(pathOf(tab), ask);
-    }
-  };
   // Together, so a page is never placed before the file asked ahead of it
-  // has found its address (`openTabs`).
-  const reopen = (tabs: readonly LeftOpenTab[]) => {
+  // has found its address (`openTabs`). The button takes the line away with
+  // it.
+  const reopen = () => {
+    setReopenedAt(data.at.getTime());
     openTabs(
-      tabs.map((tab) =>
+      counted.map((tab) =>
         tab.kind === "website"
           ? { kind: "page", url: tab.address }
           : { kind: "path", path: pathOf(tab) },
       ),
     );
   };
-  // Reopen and Reopen All take the line away with them.
-  const reopenCounted = () => {
-    setReopenedAt(data.at.getTime());
-    reopen(counted);
-  };
-  const when = dayOf(data.at);
-  const rows = (tabs: readonly LeftOpenTab[]) =>
-    tabs.map((tab) => (
-      <DropdownMenuItem
-        key={tab.address}
-        onSelect={() => {
-          open(tab, { gesture: "newTab" });
-        }}
-      >
-        <TabIcon tab={tab} />
-        <span className="min-w-0 flex-1 truncate">{titleOf(tab)}</span>
-        <span className="shrink-0 pl-3 text-xs text-muted-foreground">
-          {whereOf(tab)}
-        </span>
-      </DropdownMenuItem>
-    ));
+  const [only] = counted;
   return (
-    <div className="-mt-1 flex h-7 items-center gap-3 text-[13px]">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            className="group -ml-1.5 flex h-7 min-w-0 items-center gap-2.5 rounded-lg pr-2 pl-1.5 text-foreground outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted/60"
-            type="button"
-          >
-            <span className="flex shrink-0 items-center gap-1.5">
-              {marksOf(counted).map((tab) => (
-                <TabIcon key={tab.address} tab={tab} />
-              ))}
+    <div className="flex items-center gap-3 pt-2">
+      <span aria-hidden className="h-px min-w-6 flex-1 bg-foreground/8" />
+      <button
+        className="flex h-8 min-w-0 items-center gap-2 rounded-full bg-linear-to-b from-card to-muted/25 pr-2.5 pl-2.5 text-[13px] text-foreground shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.1),inset_0_1px_0_rgb(255_255_255/0.9),0_1px_2px_rgb(0_0_0/0.06)] outline-none hover:to-muted focus-visible:ring-2 focus-visible:ring-ring dark:from-white/6 dark:to-white/4 dark:shadow-[inset_0_0_0_0.5px_rgb(255_255_255/0.1),inset_0_1px_0_rgb(255_255_255/0.05),0_1px_2px_rgb(0_0_0/0.3)] dark:hover:from-white/8 dark:hover:to-white/6 dark:active:from-white/5 dark:active:to-white/5"
+        onClick={reopen}
+        type="button"
+      >
+        <span aria-hidden className="flex shrink-0 items-center gap-1.5">
+          {marksOf(counted).map((tab) => (
+            <TabIcon key={tab.address} tab={tab} />
+          ))}
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="max-w-72 min-w-0 truncate font-medium">
+            {counted.length === 1 && only
+              ? `Reopen ${titleOf(only)}`
+              : `Reopen ${counted.length} tabs`}
+          </span>
+          {counted.length > 1 && (
+            <span className="shrink-0 text-muted-foreground">
+              from {dayOf(data.at)}
             </span>
-            <span className="truncate">
-              {counted.length === 1 ? "1 tab" : `${counted.length} tabs`} from{" "}
-              {when}
-            </span>
-            <CaretDownIcon className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[state=open]:opacity-100" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-96">
-          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-            Open beside this chat{" "}
-            {when === "today" || when === "yesterday" ? when : `on ${when}`}
-          </DropdownMenuLabel>
-          {rows(counted)}
-          {behind.length > 0 && (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="text-muted-foreground">
-                {behind.length} more Instrument opened
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="max-h-96 w-96 overflow-y-auto scroll-fade-none">
-                {rows(behind)}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => {
-                    reopen(behind);
-                  }}
-                >
-                  Reopen These {behind.length}
-                </DropdownMenuItem>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={reopenCounted}>
-            Reopen All
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Button onClick={reopenCounted} size="xs" variant="brand">
-        Reopen
-      </Button>
+        </span>
+        <ArrowCounterClockwiseIcon className="size-4 shrink-0 text-muted-foreground" />
+      </button>
     </div>
   );
 }
@@ -272,15 +204,6 @@ function marksOf(tabs: readonly LeftOpenTab[]): LeftOpenTab[] {
 /** A tab by the title it had, else by its file's or folder's name. */
 function titleOf(tab: LeftOpenTab): string {
   return tab.title || nameOf(tab.address);
-}
-
-/** Where a tab is, after its title: a page's site, a file's or folder's folder. */
-function whereOf(tab: LeftOpenTab): string {
-  if (tab.kind === "website") {
-    return withoutWww(hostOf(tab.address));
-  }
-  const trimmed = tab.address.replace(/\/+$/, "");
-  return nameOf(trimmed.slice(0, Math.max(0, trimmed.lastIndexOf("/"))));
 }
 
 function hostOf(address: string): string {

@@ -1703,7 +1703,7 @@ function SidebarFoot() {
         {...(windowDrag.isOn
           ? {
               onClick: (event: React.MouseEvent<HTMLElement>) => {
-                if (!windowDrag.endedInDrag()) {
+                if (!windowDrag.endedInDrag(event)) {
                   settings.onClick(event);
                 }
               },

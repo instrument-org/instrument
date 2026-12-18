@@ -70,8 +70,8 @@ function InboxToggle() {
         aria-label={label}
         className="relative size-7 shrink-0 rounded-md text-muted-foreground/70"
         data-sidebar-toggle=""
-        onClick={() => {
-          if (!windowDrag.endedInDrag()) {
+        onClick={(event) => {
+          if (!windowDrag.endedInDrag(event)) {
             setOpen(!isOpen);
           }
         }}

@@ -20,8 +20,8 @@ export function SidebarSearch() {
   return (
     <button
       className="@container relative h-7 min-w-7 flex-1 cursor-default rounded-lg border border-transparent bg-foreground/4 text-[13px] text-muted-foreground outline-hidden hover:bg-foreground/6 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
-      onClick={() => {
-        if (!windowDrag.endedInDrag()) {
+      onClick={(event) => {
+        if (!windowDrag.endedInDrag(event)) {
           setMenuOpen(true);
         }
       }}

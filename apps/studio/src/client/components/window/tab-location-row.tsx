@@ -512,8 +512,8 @@ export function TabRowControl({
             : "flex h-7 items-center gap-1.5 pr-2.5 pl-2 text-[13px] font-medium",
         )}
         disabled={disabled}
-        onClick={() => {
-          if (!windowDrag.endedInDrag()) {
+        onClick={(event) => {
+          if (!windowDrag.endedInDrag(event)) {
             onClick();
           }
         }}

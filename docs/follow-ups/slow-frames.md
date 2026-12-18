@@ -8,11 +8,12 @@ Whether the app's window drops frames in real use, and which work is behind them
 
 ## The signal
 
-`Slow frames: n=… over100=… total=…ms max=…ms blocking=…ms script=…ms layout=…ms; most: <script> <N>ms/<runs> forced=…ms, …`, scope `frames`, from `apps/studio/src/client/lib/slow-frames.ts` and `apps/studio/src/electron-main/lib/slow-frames.ts`. One line per app window five minutes after its first slow frame, and none for a window that has had no slow frame.
+`Slow frames: n=… over100=… total=…ms max=…ms blocking=…ms script=…ms layout=…ms other=…ms; most: <script> <N>ms/<runs> forced=…ms, …`, scope `frames`, from `apps/studio/src/client/lib/slow-frames.ts` and `apps/studio/src/electron-main/lib/slow-frames.ts`. One line per app window five minutes after its first slow frame, and none for a window that has had no slow frame.
 
 - `n` is the frames that took 50 ms or longer, the least Chromium's Long Animation Frames API reports, and `over100` the ones a person is likely to notice.
 - `blocking` is how much of their time kept a click or key waiting.
-- `script` and `layout` split the time between JavaScript and the style, layout and paint after it.
+- `script` and `layout` split the time between JavaScript and the style, layout and paint after it, and `other` is what neither accounts for.
+- Chromium names a page's scripts only when the page is http(s): the dev server's, never the packaged app's own scheme, where even an inline script goes unnamed. There `script` reads `unnamed`, `most` is left out, and the frames' JavaScript is in `other`. A packaged build can name functions with the JS Self-Profiling API, which Electron allows on that scheme when the page is served with `Document-Policy: js-profiling`.
 - `most` is the three scripts that took the most time, by what ran them, their function and their file, with the number of runs. `forced` is layout a script made the window work out mid-run. React's own work shows as `MessagePort.onmessage performWorkUntilDeadline`, whichever component it was for.
 
 A frame between 16 and 50 ms is dropped too and is not counted. Pages in the in-app browser are processes of their own and are not measured. The delay lines of the same minutes, at about 7,500 samples a minute, say how long the app was in front.

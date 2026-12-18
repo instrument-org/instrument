@@ -14,6 +14,13 @@ export const SlowFramesSchema = z.object({
   /** Style, layout and paint at the end of the frames. */
   layoutMs: Ms,
   maxMs: Ms,
+  /**
+   * Whether Chromium names this page's scripts. It does only for an http(s)
+   * page: the dev server's, never the packaged app's own scheme.
+   */
+  namesScripts: z.boolean(),
+  /** The frames' time in neither a named script nor style, layout and paint. */
+  otherMs: Ms,
   /** Frames of 100 ms or longer. */
   over100: z.number().int().nonnegative(),
   scriptMs: Ms,

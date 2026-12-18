@@ -44,7 +44,10 @@ export function watchSlowFrames() {
     if (wasEmpty && slow.length > 0) {
       // oxlint-disable-next-line studio/no-loose-timers -- the window reports for as long as it lives, and a stretch's frames go out whatever comes after
       setTimeout(() => {
-        const stretch = summarizeSlowFrames(slow);
+        const stretch = summarizeSlowFrames(
+          slow,
+          /^https?:$/.test(location.protocol),
+        );
         slow = [];
         rpcClient.window.noteSlowFrames.call(stretch).catch(() => {
           // A line for the log alone; the next stretch sends its own.
@@ -55,7 +58,10 @@ export function watchSlowFrames() {
 }
 
 /** Adds up one stretch's slow frames and names the scripts that took the most time. */
-export function summarizeSlowFrames(slow: readonly LongFrame[]): SlowFrames {
+export function summarizeSlowFrames(
+  slow: readonly LongFrame[],
+  namesScripts: boolean,
+): SlowFrames {
   const scripts = new Map<
     string,
     { forcedLayoutMs: number; ms: number; runs: number }
@@ -78,11 +84,14 @@ export function summarizeSlowFrames(slow: readonly LongFrame[]): SlowFrames {
   }
   const sum = (of: (frame: LongFrame) => number) =>
     Math.round(slow.reduce((total, frame) => total + of(frame), 0));
+  const totalMs = sum((frame) => frame.duration);
   return {
     blockingMs: sum((frame) => frame.blockingDuration),
     frames: slow.length,
     layoutMs: Math.round(layoutMs),
     maxMs: Math.round(Math.max(...slow.map((frame) => frame.duration))),
+    namesScripts,
+    otherMs: Math.max(0, totalMs - Math.round(layoutMs) - Math.round(scriptMs)),
     over100: slow.filter((frame) => frame.duration >= 100).length,
     scriptMs: Math.round(scriptMs),
     top: [...scripts]
@@ -94,7 +103,7 @@ export function summarizeSlowFrames(slow: readonly LongFrame[]): SlowFrames {
         name,
         runs,
       })),
-    totalMs: sum((frame) => frame.duration),
+    totalMs,
   };
 }
 

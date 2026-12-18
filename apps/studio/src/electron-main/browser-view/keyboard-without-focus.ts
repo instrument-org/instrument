@@ -398,9 +398,10 @@ async function sendKey(
   if (how === "timeout" || how === undefined) {
     // A named key (Enter, Tab) but never a typed character, which can be
     // part of a password.
-    const key = /^[A-Z][A-Za-z0-9]+$/.test(params.key ?? "")
-      ? params.key
-      : "char";
+    const key =
+      params.key !== undefined && /^[A-Z][A-Za-z0-9]+$/.test(params.key)
+        ? params.key
+        : "char";
     log.info(
       `key ${params.type} ${key} sent without focus targetId=${entry.targetId}: the page did not report handling it within ${KEY_HANDLED_TIMEOUT_MS}ms`,
     );

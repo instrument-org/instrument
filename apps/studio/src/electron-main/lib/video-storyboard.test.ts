@@ -175,6 +175,19 @@ describe.skipIf(process.platform === "win32")("videoStoryboard", () => {
     expect(await storyboardSheet(short, deps)).toBeNull();
   });
 
+  it.each([
+    ["ffprobe is missing", "no-ffprobe", { ffprobe: "/nowhere/ffprobe" }],
+    ["ffmpeg is missing", "no-ffmpeg", { ffmpeg: "/nowhere/ffmpeg" }],
+    ["ffmpeg fails", "ffmpeg-fails", { ffmpeg: "/usr/bin/false" }],
+  ])(
+    "remembers nothing when %s, so the next ask makes one",
+    async (_, name, broken) => {
+      const deps = await freshDeps(name);
+      expect(await videoStoryboard(video, { ...deps, ...broken })).toBeNull();
+      expect(await videoStoryboard(video, deps)).not.toBeNull();
+    },
+  );
+
   it("stops when its only asker goes, and keeps nothing", async () => {
     const deps = await freshDeps("canceled");
     const controller = new AbortController();

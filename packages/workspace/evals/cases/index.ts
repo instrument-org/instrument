@@ -94,6 +94,7 @@ import { TEXT_TOOLS_EVALS } from "./text-tools";
 import { THINKING_OUT_LOUD_EVALS } from "./thinking-out-loud";
 import { TIME_ZONE_EVALS } from "./time-zone";
 import { SOURCE_LINKS_EVALS } from "./source-links";
+import { SEARCH_RESTRAINT_EVALS } from "./search-restraint";
 import { TASK_APP_SETUP_EVALS } from "./task-app-setup";
 import { TASK_AND_QUESTION_EVALS } from "./task-and-question";
 import { OFFLINE_NETWORK_EVALS } from "./offline-network";
@@ -222,6 +223,7 @@ export const EVALS = [
   ...ADMIN_SETTINGS_EVALS,
   ...SETTINGS_LINKS_EVALS,
   ...SOURCE_LINKS_EVALS,
+  ...SEARCH_RESTRAINT_EVALS,
   ...TASK_APP_SETUP_EVALS,
   ...TASK_AND_QUESTION_EVALS,
   ...OFFLINE_NETWORK_EVALS,

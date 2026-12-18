@@ -190,7 +190,13 @@ The publish job's "Keep the feeds this release replaces" step can fail without f
 curl -s https://releases.instrument.work/feeds/before-<version>/mac/<channel>-mac.yml | grep -oiE '"?version"?: ?"?[0-9][^",]*'
 ```
 
-It shows the version that channel served before. A 404 goes in the report. These checks send no updater id, so the rollout Worker passes them the feed as it is. For a stable release, `curl -s https://releases.instrument.work/rollout/latest.json` names it with the hours it rolls out over.
+It shows the version that channel served before. A 404 goes in the report. These checks send no updater id, so the rollout Worker passes them the feed as it is. For a stable release, `curl -s https://releases.instrument.work/rollout/latest.json` names it with the hours it rolls out over, and a few made-up ids show the Worker holding it back:
+
+```bash
+for id in a b c d e f g h; do curl -s -H "x-user-staging-id: $id" https://releases.instrument.work/mac/latest-mac.yml | grep -oE '"version": "[^"]+"'; done
+```
+
+Within the first hour nearly every id gets the previous version, and more get the new one as the hours pass. Every id getting the new version at once, with no `held` in the record, goes in the report.
 
 ## Withdrawing one
 

@@ -421,7 +421,7 @@ export function useCommandMenuRows({
     rpcClient.debug.toggleDevTools.mutationOptions(),
   );
   const isStripHidden = useAtomValue(developerStripHiddenAtom);
-  const page = useAtomValue(commandMenuPageAtom);
+  const pageBehind = useAtomValue(commandMenuPageAtom);
   const [isChatNotesOn, setIsChatNotesOn] = useAtom(chatNotesAtom);
   const setReleaseChannel = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions(),
@@ -1187,24 +1187,24 @@ export function useCommandMenuRows({
 
   // Called up over a page, the page's own use of the chord leads the rows, so
   // a site with a menu on the same keys is a pick away.
-  const pageChordItems: Item[] = page
+  const pageChordItems: Item[] = pageBehind
     ? [
         {
           chord: WINDOW_SHORTCUTS.commandMenu.accelerator,
           icon: (
             <PageFavicon
               hasTooltip={false}
-              url={page.host ? `https://${page.host}/` : undefined}
+              url={pageBehind.host ? `https://${pageBehind.host}/` : undefined}
             />
           ),
           id: "page-chord",
           isPageChord: true,
-          label: `Use ${page.host || "the Page"}’s Shortcut`,
+          label: `Use ${pageBehind.host || "the Page"}’s Shortcut`,
           ranges: null,
           run: () => {
             void safe(
               rpcClient.browser.page.passCommandMenuChord.call({
-                pageId: page.pageId,
+                pageId: pageBehind.pageId,
               }),
             );
           },

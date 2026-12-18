@@ -17,6 +17,10 @@ const WATCHED_SECONDS = 10;
  * file beside the video when there is one. The player's keys answer only
  * while it has the keyboard, so the screen around it keeps its own.
  *
+ * It starts at `startAt` where the surface names a moment, as a reply's
+ * card pressed at one does, and goes there again when a later ask names
+ * another.
+ *
  * Its timeline previews are asked for once the pointer is on the player or
  * it has played a while, never as it opens, so a video glanced at costs
  * nothing and playback never waits on them.
@@ -28,16 +32,39 @@ export function VideoPlayer({
   hostPath,
   onError,
   src,
+  startAt,
 }: {
   autoPlay: boolean;
   hostPath: string;
   onError: () => void;
   src: string;
+  /** The moment in seconds it starts at; the start where left out. */
+  startAt?: number;
 }) {
   const captions = useSiblingCaptions(hostPath);
   const [wantsPreviews, setWantsPreviews] = useState(false);
   const storyboard = useStoryboardTrack(hostPath, wantsPreviews);
   const mediaRef = usePlayerSession<HTMLVideoElement>(autoPlay);
+  // Once its length is known: a recording that names none is read to its
+  // end first and goes back to the start (`readUnknownDuration`).
+  const goToStart = (media: HTMLVideoElement) => {
+    if (startAt !== undefined && Number.isFinite(media.duration)) {
+      media.currentTime = Math.min(startAt, media.duration);
+    }
+  };
+  const onMetadata = (media: HTMLVideoElement) => {
+    readUnknownDuration(media);
+    goToStart(media);
+  };
+  const goToStartNow = useEffectEvent(() => {
+    const media = mediaRef.current;
+    if (media && media.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      goToStart(media);
+    }
+  });
+  useEffect(() => {
+    goToStartNow();
+  }, [startAt]);
   return (
     <VideoPlayerRoot>
       <VideoSkin
@@ -54,7 +81,7 @@ export function VideoPlayer({
           mediaRef={mediaRef}
           onError={onError}
           onLoadedMetadata={(event) => {
-            onMetadataOnce(event.currentTarget, readUnknownDuration);
+            onMetadataOnce(event.currentTarget, onMetadata);
           }}
           onPlay={pauseOtherPlayers}
           onTimeUpdate={
@@ -69,7 +96,7 @@ export function VideoPlayer({
           }
           playsInline
           ref={(media) => {
-            whenLoadedBeforeMount(media, readUnknownDuration);
+            whenLoadedBeforeMount(media, onMetadata);
           }}
           src={src}
         >

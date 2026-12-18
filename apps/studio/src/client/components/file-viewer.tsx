@@ -379,6 +379,8 @@ const fileViewerClassName =
 interface ViewerContext {
   /** The page a PDF opens at. */
   atPage?: number;
+  /** The moment in seconds a video starts at. */
+  atTime?: number;
   /** Whether the file opens as a live editor (code, text, CSV) rather than a view. */
   editable: boolean;
   fallback: ReactNode;
@@ -433,7 +435,7 @@ const AudioPlayer = lazy(() =>
  * decided once, as it opens. Keyed per file by the caller.
  */
 function MediaViewer({
-  context: { autoPlay, fallback, file, onMediaError, silent },
+  context: { atTime, autoPlay, fallback, file, onMediaError, silent },
   kind,
 }: {
   context: ViewerContext;
@@ -483,6 +485,7 @@ function MediaViewer({
         <VideoPlayer
           autoPlay={startsPlaying}
           hostPath={file.hostPath}
+          {...(atTime === undefined ? {} : { startAt: atTime })}
           onError={() => {
             onMediaError("mp4");
           }}
@@ -900,6 +903,7 @@ const fileViewerHeaderActionClassName = cn(
 
 export function FileViewer({
   atPage,
+  atTime,
   actionsInto,
   actionsTrail,
   autoPlay = false,
@@ -918,6 +922,8 @@ export function FileViewer({
 }: {
   /** The page a PDF opens at, as a link to a page in it names. */
   atPage?: number;
+  /** The moment in seconds a video starts at, as a reply's card was pressed on. */
+  atTime?: number;
   /**
    * Where the file's actions go when the surface around the viewer has a row
    * of its own for them: the viewer then wears no head, and draws its actions
@@ -1155,6 +1161,7 @@ export function FileViewer({
       : VIEWERS[fileType];
   const viewerContext: ViewerContext = {
     ...(atPage === undefined ? {} : { atPage }),
+    ...(atTime === undefined ? {} : { atTime }),
     editable,
     fallback: (
       <FilePreviewFallback

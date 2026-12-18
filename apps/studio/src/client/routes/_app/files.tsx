@@ -37,6 +37,8 @@ export const Route = createFileRoute("/_app/files")({
      * (`?frame=2#notes`), which the page loads at. Anything else is no place.
      */
     place: z.string().regex(/^[?#]/).optional().catch(undefined),
+    /** The moment in seconds a video starts at, as a reply's card was pressed on. */
+    time: z.number().nonnegative().optional().catch(undefined),
     /**
      * What the folder is searched for in this step of the tab's history,
      * kept as it is typed, so back to the step finds the folder searched as

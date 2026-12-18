@@ -7,7 +7,7 @@ const PAGE_FILE = /\.html?$/i;
  * The address of a file's tab: the folder view with the file open in it, by
  * where the file is on the computer. A page's file is shown as the page, and
  * `source` asks for its text instead. `version` is a copy a chat kept of the file, shown over it. `page` is the
- * page a PDF opens at. `place` is the place in a page's file a link named,
+ * page a PDF opens at, and `time` the moment in seconds a video starts at. `place` is the place in a page's file a link named,
  * its query and fragment (`?frame=2#notes`), which the page loads at; any
  * other file has no place, and drops it. `fromLink` is a file a link from
  * outside named while nothing was at it, whose page is drawn only once it is
@@ -20,12 +20,14 @@ export function fileHref(
     page,
     place,
     source = false,
+    time,
     version,
   }: {
     fromLink?: boolean;
     page?: number;
     place?: string;
     source?: boolean;
+    time?: number;
     version?: string;
   } = {},
 ) {
@@ -33,7 +35,7 @@ export function fileHref(
     place !== undefined && /^[?#]/.test(place) && PAGE_FILE.test(hostPath)
       ? `&place=${encodeURIComponent(place)}`
       : "";
-  return `/files?file=${encodeURIComponent(hostPath)}&path=&root=~${fromLink ? "&fromLink=true" : ""}${source ? "&source=true" : ""}${version === undefined ? "" : `&version=${encodeURIComponent(version)}`}${page === undefined ? "" : `&page=${page}`}${inPage}`;
+  return `/files?file=${encodeURIComponent(hostPath)}&path=&root=~${fromLink ? "&fromLink=true" : ""}${source ? "&source=true" : ""}${version === undefined ? "" : `&version=${encodeURIComponent(version)}`}${page === undefined ? "" : `&page=${page}`}${time === undefined ? "" : `&time=${time}`}${inPage}`;
 }
 
 /**

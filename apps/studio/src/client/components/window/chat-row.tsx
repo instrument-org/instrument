@@ -664,7 +664,10 @@ function HoldsInChat({
     >
       <FileOpenContext
         value={(path, asked) => {
-          appWindow.openPath(path, options(asked));
+          appWindow.openPath(path, {
+            ...options(asked),
+            ...(asked?.time === undefined ? {} : { time: asked.time }),
+          });
         }}
       >
         <PageOpenContext

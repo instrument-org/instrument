@@ -111,6 +111,7 @@ export function FilesScreen({
     query,
     root,
     select,
+    time,
     version,
     view,
   } = here;
@@ -724,6 +725,7 @@ export function FilesScreen({
                     keyboardHome
                     key={activeFile.hostPath}
                     {...(page === undefined ? {} : { atPage: page })}
+                    {...(time === undefined ? {} : { atTime: time })}
                     onInfo={fileInfo.openOnFile}
                     {...pageInSlot}
                     {...(source

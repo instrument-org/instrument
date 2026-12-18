@@ -863,7 +863,7 @@ export function useOpeners({
   const hrefOfNamedPath = async (
     path: string,
     chat: ChatId | undefined,
-    { page, place }: FileAt = {},
+    { page, place, time }: FileAt = {},
   ): Promise<string | undefined> => {
     if (!isOpen) {
       return;
@@ -909,6 +909,7 @@ export function useOpeners({
     return fileHref(hostPath, {
       ...(page === undefined ? {} : { page }),
       ...(place === undefined ? {} : { place }),
+      ...(time === undefined ? {} : { time }),
     });
   };
   /**

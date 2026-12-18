@@ -284,6 +284,7 @@ function ChatScreenOfRecord({
                 ...(options?.place === undefined
                   ? {}
                   : { place: options.place }),
+                ...(options?.time === undefined ? {} : { time: options.time }),
               });
             }}
           >

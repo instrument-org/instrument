@@ -13,7 +13,7 @@ import {
   vi,
 } from "vitest";
 
-import { AudioPlayer } from "./media-player";
+import { AudioPlayer, VideoPlayer } from "./media-player";
 
 const player = (src: string, autoPlay = false) => (
   <AudioPlayer autoPlay={autoPlay} name={src} onError={vi.fn()} src={src} />
@@ -82,5 +82,70 @@ describe("media player session", () => {
     Object.defineProperty(playing, "paused", { value: false });
     fireEvent.play(starting);
     expect(pause.mock.contexts).toEqual([playing]);
+  });
+});
+
+describe("video player start", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(
+      () => undefined,
+    );
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(
+      () => undefined,
+    );
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A video element whose length is known, recording where it is put. */
+  function withLength(media: HTMLVideoElement, duration: number) {
+    Object.defineProperty(media, "duration", { value: duration });
+    let at = 0;
+    Object.defineProperty(media, "currentTime", {
+      get: () => at,
+      set: (value: number) => {
+        at = value;
+      },
+    });
+  }
+
+  const video = (startAt?: number) => (
+    <VideoPlayer
+      autoPlay={false}
+      hostPath="/Users/mac-user/clip.mp4"
+      onError={vi.fn()}
+      src="file:///clip.mp4"
+      {...(startAt === undefined ? {} : { startAt })}
+    />
+  );
+
+  it("starts at the moment it is given once its length is known, and at another asked later", () => {
+    const view = renderWithProviders(video(12.5));
+    const media = view.container.querySelector("video");
+    if (!media) {
+      throw new Error("no video element");
+    }
+    withLength(media, 30);
+    fireEvent.loadedMetadata(media);
+    expect(media.currentTime).toBe(12.5);
+
+    Object.defineProperty(media, "readyState", {
+      value: HTMLMediaElement.HAVE_METADATA,
+    });
+    view.rerender(video(40));
+    // Never past the end.
+    expect(media.currentTime).toBe(30);
+  });
+
+  it("starts at the start where no moment is given", () => {
+    const view = renderWithProviders(video());
+    const media = view.container.querySelector("video");
+    if (!media) {
+      throw new Error("no video element");
+    }
+    withLength(media, 30);
+    fireEvent.loadedMetadata(media);
+    expect(media.currentTime).toBe(0);
   });
 });

@@ -31,6 +31,8 @@ export type FilesStep = {
   select?: string | undefined;
   /** A page's file shown as its text. */
   source?: boolean | undefined;
+  /** The moment in seconds a video starts at. */
+  time?: number | undefined;
   /** A copy a chat kept of the file, shown over it. */
   version?: string | undefined;
   /** Absent on an address that arrives at a folder directly, until `settleArrival` gives it one. */
@@ -150,6 +152,7 @@ const STEP_KEYS = [
   "root",
   "select",
   "source",
+  "time",
   "version",
   "view",
 ] as const satisfies readonly (keyof FilesStep)[];

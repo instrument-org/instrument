@@ -357,9 +357,15 @@ export function ChatConversation({
       scope: { id: `chat-model:${chatId}` },
     }),
   );
+  // A pick in a chat is also the model new chats start with, as a send from
+  // a new chat makes it.
+  const { mutate: saveDefaultModel } = useMutation(
+    rpcClient.preferences.setDefaultModelURI.mutationOptions(),
+  );
   const pickModel = (modelURI: AIGatewayModelURI.Type) => {
     setSelectedModelURI(modelURI);
     saveModel({ id: chatId, modelURI });
+    saveDefaultModel({ modelURI });
   };
   const pickModelChoice = (choice: ModelChoice | undefined) => {
     setModelChoice(choice);
@@ -369,6 +375,7 @@ export function ChatConversation({
         modelChoice: choice ?? null,
         modelURI: selectedModelURI,
       });
+      saveDefaultModel({ choice, modelURI: selectedModelURI });
     }
   };
 
@@ -1768,6 +1775,7 @@ export function ChatConversation({
                                   }
                                   onModelChange={(modelURI) => {
                                     setSelectedModelURI(modelURI);
+                                    saveDefaultModel({ modelURI });
                                     handleRunAgain(modelURI);
                                   }}
                                   onRetry={handleRetry}

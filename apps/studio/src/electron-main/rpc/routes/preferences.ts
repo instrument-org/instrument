@@ -367,8 +367,9 @@ const setDefaultModelURI = base
     } else {
       preferencesStore.delete("defaultModelChoice");
     }
-    // Every message sent from a new chat saves its model here; the action
-    // log keeps only a save that changed it.
+    // Every message sent from a new chat, and every pick in a chat's model
+    // picker, saves its model here; the action log keeps only a save that
+    // changed it.
     return { changed };
   });
 

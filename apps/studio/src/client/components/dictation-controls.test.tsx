@@ -18,28 +18,23 @@ const dictation = (
 });
 
 describe("DictationReadout when the live stream is gone", () => {
-  // The whole take is transcribed at Stop, so a gone stream loses no words:
-  // while recording the line says where the words will come from, and once
-  // stopped (a stream closing on the way out, or losing the race with Stop)
-  // it shows nothing different from any other transcription.
+  // The whole take is transcribed at Stop, so a gone stream loses no words
+  // and the line shows nothing about it: while recording, the words it
+  // settled stay and the stretch it was still hearing (which would never
+  // change again) goes; once stopped (a stream closing on the way out, or
+  // losing the race with Stop) it reads like any other transcription.
   it.each([
-    [
-      "dropped mid-take",
-      { kind: "recording" },
-      { interim: "", settled: "", status: "lost" },
-      "Your words will appear when you stop",
-    ],
     [
       "dropped after some words",
       { kind: "recording" },
-      { interim: "", settled: "The first part", status: "lost" },
-      "The first part The rest will appear when you stop",
+      { interim: "and then", settled: "The first part", status: "lost" },
+      "The first part",
     ],
     [
       "never opened",
       { kind: "recording" },
       { interim: "", settled: "", status: "unavailable" },
-      "Your words will appear when you stop",
+      "Listening…",
     ],
     [
       "closed after Stop",

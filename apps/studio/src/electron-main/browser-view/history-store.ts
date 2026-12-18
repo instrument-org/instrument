@@ -85,8 +85,6 @@ export interface HistoryPage {
 /** A page visited, by the person or an agent: how many times and when last, in epoch ms. */
 interface VisitedPage {
   actor: HistoryActor;
-  /** Whether every one of these visits opened the page from its app in Instrument (`app_home`). */
-  appHomeOnly: boolean;
   at: number;
   count: number;
   url: string;
@@ -757,17 +755,33 @@ export function createHistoryStore(
     visitedPages(): readonly VisitedPage[] {
       visited ??= database
         .prepare(
-          "SELECT urls.url AS url, visits.actor AS actor, count(*) AS count, max(visits.at) AS at, min(visits.transition = 'app_home') AS app_home_only FROM visits JOIN urls ON urls.id = visits.url_id WHERE visits.hidden_by IS NULL GROUP BY urls.id, visits.actor",
+          "SELECT urls.url AS url, visits.actor AS actor, count(*) AS count, max(visits.at) AS at FROM visits JOIN urls ON urls.id = visits.url_id WHERE visits.hidden_by IS NULL GROUP BY urls.id, visits.actor",
         )
         .all()
         .map((row) => ({
           actor: row.actor === "agent" ? "agent" : "user",
-          appHomeOnly: Number(row.app_home_only) === 1,
           at: Number(row.at),
           count: Number(row.count),
           url: String(row.url),
         }));
       return visited;
+    },
+
+    /**
+     * Each page the person visited since `since` (epoch ms), once per day
+     * on this computer's clock that they did, with the last visit that day.
+     * A visit opened from an app's page in Instrument (`app_home`) is a
+     * look rather than use, so it isn't one.
+     */
+    personVisitDays(since: number): { at: number; url: string }[] {
+      return database
+        .prepare(
+          `SELECT urls.url AS url, max(visits.at) AS at FROM visits JOIN urls ON urls.id = visits.url_id
+            WHERE ${VISIBLE} AND visits.transition != 'app_home' AND visits.at >= ?
+            GROUP BY urls.id, date(visits.at / 1000, 'unixepoch', 'localtime')`,
+        )
+        .all(since)
+        .map((row) => ({ at: Number(row.at), url: String(row.url) }));
     },
 
     /** The start page's host-limited recents and frequently visited sites, named by `naming`. */

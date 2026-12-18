@@ -278,6 +278,33 @@ describe("history store", () => {
     expect(pages()).toEqual(["user 2 x2"]);
   });
 
+  it("lists the person's visits to a page once per day since a time, leaving out agents', hidden ones and ones opened from an app's page", () => {
+    const history = store();
+    // Local times, as the days are this computer's.
+    const day = (date: number, hour: number) =>
+      new Date(2026, 11, date, hour).getTime();
+    const visit = (
+      at: number,
+      {
+        actor = "user",
+        transition = "link",
+      }: { actor?: "agent" | "user"; transition?: "app_home" | "link" } = {},
+    ) => history.addVisit({ actor, at, transition, url: "https://a.test/" });
+    visit(day(1, 9));
+    visit(day(3, 9));
+    visit(day(5, 9));
+    visit(day(5, 18));
+    visit(day(6, 9), { actor: "agent" });
+    visit(day(7, 9), { transition: "app_home" });
+    history.hideVisit(visit(day(8, 9)), "redirect");
+    expect(
+      history.personVisitDays(day(2, 0)).toSorted((a, b) => a.at - b.at),
+    ).toEqual([
+      { at: day(3, 9), url: "https://a.test/" },
+      { at: day(5, 18), url: "https://a.test/" },
+    ]);
+  });
+
   it("completes only to significant pages: typed, visited often, or lately", () => {
     const history = store();
     const now = 30 * 24 * HOUR;

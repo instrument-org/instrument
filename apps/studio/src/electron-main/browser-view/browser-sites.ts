@@ -15,7 +15,6 @@ import {
   keepsAnythingFor,
   localStorageOrigin,
   type SiteReads,
-  usedByUser,
 } from "./group-sites";
 import { configureGuestSession, sessionCookiesRestored } from "./guest-session";
 import { getHistoryStore } from "./history-store";
@@ -156,9 +155,14 @@ export async function browserHasSiteData(
 }
 
 /**
- * What the person used in the in-app browser, for the directory's services
- * the Apps page offers from it (`usedByUser`).
+ * The pages the person used in the in-app browser since `since` (epoch ms),
+ * once per day they did, for the directory's services the Apps page offers
+ * from it (`personVisitDays`). An agent's visits are its work, a page opened
+ * from its app in Instrument was looked at rather than used, and site data
+ * alone can't say who browsed there, so none of those count.
  */
-export function usedInBrowser(): UsedAddress[] {
-  return usedByUser({ visits: getHistoryStore().visitedPages() });
+export function usedInBrowser(since: number): UsedAddress[] {
+  return getHistoryStore()
+    .personVisitDays(since)
+    .map(({ at, url }) => ({ address: url, at }));
 }

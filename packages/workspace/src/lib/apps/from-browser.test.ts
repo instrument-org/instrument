@@ -67,7 +67,7 @@ const DIRECTORY = [
 const match = (...addresses: string[]) =>
   catalogEntriesFromBrowser(
     addresses.map((address) => ({ address })),
-    DIRECTORY,
+    { catalog: DIRECTORY },
   ).map(({ slug }) => slug);
 
 describe("catalogEntriesFromBrowser", () => {
@@ -133,13 +133,33 @@ describe("catalogEntriesFromBrowser", () => {
           // Site data says no when.
           { address: "https://calendar.search.example" },
         ],
-        DIRECTORY,
+        { catalog: DIRECTORY },
       ),
     ).toEqual([
       { host: "app.tasky.example", slug: "tasky" },
       { host: "mail.search.example", slug: "search-mail" },
       { host: "calendar.search.example", slug: "search-calendar" },
     ]);
+  });
+
+  it("names a service only once it was used on enough different days, across its pages", () => {
+    const day = (date: number, hour = 9) =>
+      new Date(2026, 11, date, hour).getTime();
+    expect(
+      catalogEntriesFromBrowser(
+        [
+          // Tasky on three days, over two of its hosts.
+          { address: "https://www.tasky.example/", at: day(1) },
+          { address: "https://app.tasky.example/today", at: day(3) },
+          { address: "https://app.tasky.example/today", at: day(5) },
+          // Mail many times on two days.
+          { address: "https://mail.search.example/", at: day(2) },
+          { address: "https://mail.search.example/", at: day(4, 9) },
+          { address: "https://mail.search.example/", at: day(4, 18) },
+        ],
+        { catalog: DIRECTORY, minDays: 3 },
+      ),
+    ).toEqual([{ host: "app.tasky.example", slug: "tasky" }]);
   });
 
   it("names no password manager by its site, since it is used as its extension", () => {

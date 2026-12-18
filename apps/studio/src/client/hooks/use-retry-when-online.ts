@@ -24,13 +24,15 @@ export type OnlineRetry = "offline" | "trying-again";
  * Any failure another attempt could fix counts when first seen offline, since
  * each provider words it differently. One first seen online has to be a failed
  * connection, or going offline later would start the agent over a provider's
- * own problem.
+ * own problem. A model on this computer or its local network never counts:
+ * the internet coming back changes nothing for it, so its own error shows.
  */
 export function useRetryWhenOnline({
   failedAt,
   isConnectionFailure,
   isRetryable,
   isRunning,
+  needsInternet,
   run,
 }: {
   failedAt: Date;
@@ -38,11 +40,14 @@ export function useRetryWhenOnline({
   /** The chat's latest message is a failure another attempt could fix. */
   isRetryable: boolean;
   isRunning: boolean;
+  /** The failed model is reached over the internet, not a local server. */
+  needsInternet: boolean;
   run: (() => void) | undefined;
 }): OnlineRetry | undefined {
   const isOffline = useNetworkStatus()?.status === "offline";
   const [firstSeenOffline] = useState(isOffline);
-  const canRetry = isRetryable && (isConnectionFailure || firstSeenOffline);
+  const canRetry =
+    needsInternet && isRetryable && (isConnectionFailure || firstSeenOffline);
   const shouldWait = isOffline && canRetry;
   const [isWaiting, setIsWaiting] = useState(false);
   const failedTime = failedAt.getTime();

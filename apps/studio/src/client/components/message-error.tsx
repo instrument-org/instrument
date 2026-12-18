@@ -1,6 +1,7 @@
 import {
   type AIGatewayModel,
   type AIGatewayModelURI,
+  isLocalConnection,
 } from "@instrument-org/ai-gateway/client";
 import {
   APP_NAME,
@@ -141,6 +142,13 @@ export function MessageError({
     ...chatListOptions(),
     select: (chats) => chats.find((chat) => chat.id === chatId)?.status,
   });
+  const failedConnectionId =
+    message.metadata.aiGatewayModel?.params.providerConfigId;
+  const { data: failedConnection } = useQuery({
+    ...rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    select: (configs) =>
+      configs.find((config) => config.id === failedConnectionId),
+  });
   const onlineRetry = useRetryWhenOnline({
     failedAt: message.metadata.createdAt,
     isConnectionFailure:
@@ -154,6 +162,8 @@ export function MessageError({
       "classification" in error &&
       error.classification === "transient",
     isRunning: isAgentRunning,
+    needsInternet:
+      failedConnection === undefined || !isLocalConnection(failedConnection),
     // Every view of this chat hears the computer come back at once.
     run:
       onRunAgain &&

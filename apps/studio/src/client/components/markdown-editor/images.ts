@@ -3,6 +3,7 @@ import { remarkObsidianEmbeds } from "@/client/lib/remark-obsidian-embeds";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { imageEmbedText } from "@/shared/obsidian-embeds";
+import { type OpenTarget } from "@/shared/open-target";
 import { type Uploader } from "@milkdown/kit/plugin/upload";
 import { imageSchema } from "@milkdown/kit/preset/commonmark";
 import {
@@ -18,6 +19,7 @@ import {
 import { $remark, $view } from "@milkdown/kit/utils";
 
 import { blockedImageChip } from "./blocked-image";
+import { type LinkPlace } from "./links";
 
 // Files given to the Markdown editor: pasted, dropped, or picked from the
 // slash menu. Each is put in the file's folder (copied in unless it is already
@@ -353,6 +355,7 @@ const MIN_WIDTH = 32;
  */
 export function imageView(
   resolveSrc: (src: string) => Promise<string> | string,
+  open: (target: OpenTarget, place: LinkPlace) => void,
 ) {
   const render: NodeViewConstructor = (node, view, getPos) => {
     let current = node;
@@ -372,7 +375,7 @@ export function imageView(
     let chip: HTMLElement | undefined;
     const showChip = (raw: string, failed: boolean) => {
       chip?.remove();
-      chip = blockedImageChip({ alt: img.alt, failed, src: raw });
+      chip = blockedImageChip({ alt: img.alt, failed, open, src: raw });
       frame.append(chip);
       frame.classList.remove("md-image-broken");
       frame.classList.add("md-image-blocked");

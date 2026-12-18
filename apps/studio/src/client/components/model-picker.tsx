@@ -44,7 +44,7 @@ import { type ModelAction, type ModelNotice } from "@/client/lib/model-status";
 import { readChoice } from "@/client/lib/model-choice";
 import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
+import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import {
   type AIGatewayModel,
   type AIGatewayModelURI,
@@ -1080,7 +1080,7 @@ function ClaudeUsage({ accountId }: { accountId: string }) {
 
 /** ChatGPT reports no usage to other apps, so its list ends on ChatGPT’s own page for it. */
 function ChatGPTUsage({ onOpenLink }: { onOpenLink: () => void }) {
-  const openUsage = useOpenChatGPTUsage();
+  const openUsage = useOpenUsagePage("chatgpt");
   return (
     <div className="mx-3 mb-2 flex shrink-0 items-center border-t px-1.5 pt-2 pb-0.5">
       <Button

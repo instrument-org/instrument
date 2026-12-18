@@ -26,11 +26,9 @@ import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { parsePlatformApiError } from "@/client/lib/parse-platform-api-error";
 import { feedbackReport } from "@/client/lib/problem-reports";
-import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
-import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
+import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import { extraUsageNoteText, extraUsageRun } from "@/client/lib/extra-usage";
 import {
-  CLAUDE_USAGE_URL,
   hasUsageReturned,
   lastPlanAccountStop,
   planAccountNoteText,
@@ -147,7 +145,7 @@ export function useChatNote({
   const [trialStartedAt, setTrialStartedAt] = useState<number>();
   const [dismissed, setDismissed] = useState<null | string>(null);
   const { dismiss, dismissals } = useDismissals();
-  const openLink = useOpenExternalLink();
+  const openClaudeUsage = useOpenUsagePage("claude");
 
   // The turn the conversation ended on: its last reply, unless something has
   // been said since. Context the session records after a turn is neither.
@@ -511,7 +509,7 @@ export function useChatNote({
           action={
             <ReplyNoteButton
               onClick={() => {
-                openLink(CLAUDE_USAGE_URL, { addReferral: false });
+                openClaudeUsage();
               }}
             >
               Manage usage
@@ -728,8 +726,8 @@ function PlanAccountNote({
   usageBack: boolean;
 }) {
   const openSettings = useOpenSettings();
-  const openUsage = useOpenChatGPTUsage();
-  const openLink = useOpenExternalLink();
+  const openUsage = useOpenUsagePage("chatgpt");
+  const openClaudeUsage = useOpenUsagePage("claude");
   const { line, title } = planAccountNoteText(stop, now, usageBack);
   if (isStale) {
     return (
@@ -799,7 +797,7 @@ function PlanAccountNote({
             // Claude's own page, where usage credits are bought.
             <ReplyNoteButton
               onClick={() => {
-                openLink(CLAUDE_USAGE_URL, { addReferral: false });
+                openClaudeUsage();
               }}
             >
               Add credits

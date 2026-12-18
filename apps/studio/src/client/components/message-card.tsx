@@ -20,7 +20,11 @@ import {
 } from "@/client/components/ui/tooltip";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { useOpenInApp } from "@/client/hooks/use-open-in-app";
-import { useGesturesFor } from "@/client/hooks/use-open-target";
+import {
+  useGesturesFor,
+  useOpenGestures,
+} from "@/client/hooks/use-open-target";
+import { SiteIcon } from "@/client/components/inline-link";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { toast } from "@/client/lib/toast";
 import { useTimedFlag } from "@/client/hooks/use-timed-flag";
@@ -233,18 +237,7 @@ function MessageActions({
         </span>
         <CardButtons>
           <CopyWholeButton getMessage={getMessage} />
-          {link && (
-            <Button
-              onClick={() => {
-                openExternal(link, { addReferral: false });
-              }}
-              size="xs"
-              variant="default"
-            >
-              <ArrowSquareOutIcon />
-              {openSentLabel(kind, link)}
-            </Button>
-          )}
+          {link && <SentLinkButton kind={kind} link={link} />}
         </CardButtons>
       </>
     );
@@ -326,6 +319,29 @@ function MessageActions({
  * What the button opening a sent message says: the app its address is in,
  * for Gmail and Slack, and otherwise what was sent.
  */
+/**
+ * Where a sent message went, opened as any link in a reply opens: in the app's
+ * browser on a plain click, with the default browser a right click away.
+ */
+function SentLinkButton({ kind, link }: { kind: MessageKind; link: string }) {
+  const gestures = useOpenGestures(
+    { kind: "page", url: link },
+    { addReferral: false, isLink: true },
+  );
+  return (
+    <Button
+      onAuxClick={gestures.onAuxClick}
+      onClick={gestures.onClick}
+      onContextMenu={gestures.onContextMenu}
+      size="xs"
+      variant="default"
+    >
+      <SiteIcon className="size-3" href={link} />
+      {openSentLabel(kind, link)}
+    </Button>
+  );
+}
+
 function openSentLabel(kind: MessageKind, link: string): string {
   const host = URL.parse(link)?.hostname ?? "";
   if (host === "mail.google.com") {

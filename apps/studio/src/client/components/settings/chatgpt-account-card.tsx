@@ -4,7 +4,7 @@ import {
   PlanAccountsCard,
   SignedOut,
 } from "@/client/components/settings/plan-accounts-card";
-import { useOpenChatGPTUsage } from "@/client/hooks/use-open-chatgpt-usage";
+import { useOpenUsagePage } from "@/client/hooks/use-open-usage-page";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -17,7 +17,7 @@ export function ChatGPTAccountCard() {
   const { data: status } = useQuery(
     rpcClient.chatgptAccount.live.status.experimental_liveOptions(),
   );
-  const openUsage = useOpenChatGPTUsage();
+  const openUsage = useOpenUsagePage("chatgpt");
   const signOut = useMutation(
     rpcClient.chatgptAccount.signOut.mutationOptions(),
   );

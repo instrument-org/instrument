@@ -11,6 +11,7 @@ import { userEvent } from "vitest/browser";
 
 import { AssistantMessage } from "./assistant-message";
 import { MessageCardSendsContext } from "./message-card-sends";
+import { PageOpenContext } from "./page-open-context";
 import { type EditSource } from "./reply-blocks/message-edits";
 import { MessageEditSourcesContext } from "./transcript/message-edit-sources";
 
@@ -334,42 +335,48 @@ describe("a Slack message card in a chat's own reply", () => {
     });
   });
 
-  test("once marked sent, it opens the message in Slack", async () => {
+  test("once marked sent, it opens the message in Slack in the app", async () => {
     const part = textPart(SLACK);
+    const openPage = vi.fn();
     const screen = await renderInBrowser(
       <div style={{ width: 560 }}>
-        <MessageCardSendsContext
-          value={{
-            isSending: vi.fn(() => false),
-            lastSend: vi.fn(() => undefined),
-            send: vi.fn(),
-          }}
-        >
-          <AssistantMessage
-            chatId={chatId}
-            part={{
-              ...part,
-              metadata: {
-                ...part.metadata,
-                messagesSent: [
-                  {
-                    asked: StoreId.newMessageId(),
-                    at: "2024-03-05T11:31:00.000Z",
-                    fence: 0,
-                    link: "https://acme.slack.com/archives/C01/p1709638260",
-                  },
-                ],
-              },
+        <PageOpenContext value={openPage}>
+          <MessageCardSendsContext
+            value={{
+              isSending: vi.fn(() => false),
+              lastSend: vi.fn(() => undefined),
+              send: vi.fn(),
             }}
-          />
-        </MessageCardSendsContext>
+          >
+            <AssistantMessage
+              chatId={chatId}
+              part={{
+                ...part,
+                metadata: {
+                  ...part.metadata,
+                  messagesSent: [
+                    {
+                      asked: StoreId.newMessageId(),
+                      at: "2024-03-05T11:31:00.000Z",
+                      fence: 0,
+                      link: "https://acme.slack.com/archives/C01/p1709638260",
+                    },
+                  ],
+                },
+              }}
+            />
+          </MessageCardSendsContext>
+        </PageOpenContext>
       </div>,
     );
 
     await expect.element(screen.getByText("Sent Mar 5, 2024")).toBeVisible();
-    await expect
-      .element(screen.getByRole("button", { name: "Open in Slack" }))
-      .toBeVisible();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open in Slack" }),
+    );
+    expect(openPage).toHaveBeenCalledWith(
+      "https://acme.slack.com/archives/C01/p1709638260",
+    );
   });
 });
 

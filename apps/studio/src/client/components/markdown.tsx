@@ -10,6 +10,7 @@ import {
   destinationsOf,
   useBookmarkRow,
   useOutsideOf,
+  useOpenGestures,
   useWindowPlaces,
   openClickGestures,
 } from "@/client/hooks/use-open-target";
@@ -44,7 +45,6 @@ import {
   nameOfPath,
   type ChatId,
 } from "@instrument-org/workspace/client";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { ImageIcon } from "@phosphor-icons/react/Image";
 import { useSetAtom } from "jotai";
 import {
@@ -76,7 +76,6 @@ import remarkFrontmatter from "remark-frontmatter";
 import remarkGfm from "remark-gfm";
 
 import { useHashLinkScroll } from "../hooks/use-hash-link-scroll";
-import { useOpenExternalLink } from "../hooks/use-open-external-link";
 import {
   getComputerFileUrl,
   hostPathOfComputerFileUrl,
@@ -96,7 +95,7 @@ import {
   IMAGE_NOT_SHOWN,
   imageSourceHint,
   isWebImageSource,
-  OPEN_IMAGE_IN_BROWSER,
+  OPEN_IMAGE,
   WEB_IMAGE_NOT_LOADED,
 } from "../lib/blocked-image";
 import { fetchedImageSrc } from "../hooks/use-file-image-kinds";
@@ -1159,10 +1158,10 @@ const shellSpelledDrive = (path: string) =>
  * prose (a row of badges wraps as a row of chips) rather than interrupting it.
  * It names the image by its alt text and its source by host.
  *
- * A chip with a web source is a button that hands the URL to the system
- * browser: the same trust a link in the same document already gets, since the
- * reader sees where it goes and the request is theirs, and it works for any
- * host where drawing the image inline would not. The tooltip says why the
+ * A chip with a web source opens the image as a link in the same document
+ * opens a page: the same trust that link already gets, since the reader sees
+ * where it goes and the request is theirs, and it works for any host where
+ * drawing the image inline would not. The tooltip says why the
  * picture is not simply shown, in the reader's terms.
  */
 const BlockedImage = ({
@@ -1177,7 +1176,10 @@ const BlockedImage = ({
   reason?: string;
   src?: string;
 }) => {
-  const openExternalLink = useOpenExternalLink();
+  const gestures = useOpenGestures(
+    { kind: "page", url: src ?? "" },
+    { addReferral: false, isLink: true },
+  );
   const hint = src ? imageSourceHint(src) : undefined;
   const isWebSource = isWebImageSource(src);
   const body = (
@@ -1210,18 +1212,17 @@ const BlockedImage = ({
             BLOCKED_IMAGE_CHIP_CLASS,
             "cursor-pointer text-left hover:bg-muted hover:text-foreground",
           )}
-          onClick={() => {
-            openExternalLink(src, { addReferral: false });
-          }}
+          onAuxClick={gestures.onAuxClick}
+          onClick={gestures.onClick}
+          onContextMenu={gestures.onContextMenu}
           type="button"
         >
           {body}
-          <ArrowSquareOutIcon className="size-3.5 shrink-0 opacity-60" />
         </button>
       </TooltipTrigger>
       <TooltipContent maxWidth="20rem">
         <p>{reason}</p>
-        <p>{OPEN_IMAGE_IN_BROWSER}</p>
+        <p>{OPEN_IMAGE}</p>
         {src.length <= 300 && <p className="break-all opacity-70">{src}</p>}
       </TooltipContent>
     </Tooltip>

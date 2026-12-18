@@ -395,7 +395,7 @@ export async function createEditorSession(options: EditorSessionOptions) {
       }),
   );
 
-  const images = imageView(options.findImageSrc);
+  const images = imageView(options.findImageSrc, options.onOpenLink);
 
   /** The folder a file given to the file is put in and linked from: the file's own. */
   const folder = options.hostPath.replace(/[^/\\]*$/, "");

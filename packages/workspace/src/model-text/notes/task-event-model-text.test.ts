@@ -45,7 +45,7 @@ describe("taskEventModelNote", () => {
             /Users/sam/Instrument/report.md
             \`\`\`
         It left running in the background: bg_1 \`rg -l --hidden --glob '!**/.git/**' --glob '!**/node_modules/**' --glob '!**/Li…\` (7 minutes), bg_2 \`node work/server.js\` (1 minute). Stop what the user does not need with \`instrument task stop ses_01K4M7V0A7T2B9S6QH4Z3X1C5D <bg id>\`, or all of it with \`instrument task stop ses_01K4M7V0A7T2B9S6QH4Z3X1C5D --all\`; a server they are using stays.
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what it made in the files fence, or nothing when they have since moved on or said they do not want it.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
       </instrument-system-note>"
     `);
   });
@@ -75,7 +75,7 @@ describe("taskEventModelNote", () => {
             The task command wouldn't start from this chat, so the work was done directly. The question card also failed to appear.
         Refused because it is a task: \`instrument task new\`, \`choose\`.
       Still open on your own card, unanswered: "Which planet is your favorite?".
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what it made in the files fence, or nothing when they have since moved on or said they do not want it.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
       </instrument-system-note>"
     `);
   });
@@ -134,7 +134,7 @@ describe("taskEventModelNote", () => {
       - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Demonstrate the JavaScript runner") was stopped while locating any bundled QuickJS runtime (2 minutes of work, 40K tokens so far).
       - ses_01K4W2N8E5G0P3R7KJ6Y1T9M4F ("Audit the vault") was stopped at the 200-step limit. \`instrument task send ses_01K4W2N8E5G0P3R7KJ6Y1T9M4F\` picks it up again.
       - ses_01K4W2Q3H6D8V5C1NX0B7R2T9A ("Draft the brief") stopped with an error, "Model is busy". \`instrument task send ses_01K4W2Q3H6D8V5C1NX0B7R2T9A\` picks it up again.
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what it made in the files fence, or nothing when they have since moved on or said they do not want it.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
       </instrument-system-note>"
     `);
     expect(note).not.toContain("said nothing");
@@ -173,7 +173,7 @@ describe("taskEventModelNote", () => {
       - ses_01K4M7V0A7T2B9S6QH4Z3X1C5D ("Optimize the cart") finished a turn. It said:
             The cart is ready.
         Its pages still open in the window: https://unscentedco.com/cart (tab ses_01M48PS7HWJZEM6M3D3PA0CS8Z), a blank page (tab ses_01M48PS7HWJZEM6M3D3PA0CS90).
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what it made in the files fence, or nothing when they have since moved on or said they do not want it. A result on a page is in the tab listed; \`instrument window show <id>\` it when the user has something to do there.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it. A result on a page is in the tab listed; \`instrument window show <id>\` it when the user has something to do there.
       </instrument-system-note>"
     `);
   });
@@ -335,7 +335,7 @@ describe("taskEventModelNote", () => {
       <instrument-system-note>
       A task you created has finished:
       - t1 ("Audit the vault") stopped with an error, "Timed out while reading the vault" (42 seconds of work, 12K tokens so far). \`instrument task send t1\` picks it up again.
-      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what it made in the files fence, or nothing when they have since moved on or said they do not want it.
+      Nobody typed anything; this note is why you are awake. What it found or made is yours to pass on, as the answer, in the conversation as it stands now: a line or two on what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
       </instrument-system-note>"
     `);
   });

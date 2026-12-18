@@ -2546,6 +2546,25 @@ describe("startChatListFile", () => {
     );
   };
 
+  /**
+   * The file's writes, waited on rather than a clock: under load the reads
+   * before a write can take longer than any wait sized for an idle machine.
+   */
+  const fileWrites = () => {
+    let wake: (() => void) | undefined;
+    return {
+      onWrite: () => wake?.(),
+      /** Answers once a write leaves `done` true. */
+      until: async (done: () => boolean) => {
+        while (!done()) {
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+        }
+      },
+    };
+  };
+
   it("writes nothing until a phone has used the workspace, then writes at once", async () => {
     const chatId = await freshChat();
     const groceries = await session(chatId, "Groceries", 1);
@@ -2561,11 +2580,13 @@ describe("startChatListFile", () => {
     const phone = new Promise<boolean>((resolve) => {
       phoneFound = resolve;
     });
+    const writes = fileWrites();
     startChatListFile({
+      onWrite: writes.onWrite,
       signal: controller.signal,
       turnEndWriteMs: 10,
       whenPhone: () => phone,
-      writeAfterMs: 10,
+      writeAfterMs: 60_000,
     });
     try {
       await listChats();
@@ -2573,9 +2594,7 @@ describe("startChatListFile", () => {
       expect(fs.existsSync(file)).toBe(false);
 
       phoneFound(true);
-      await vi.waitFor(() => {
-        expect(fs.existsSync(file)).toBe(true);
-      });
+      await writes.until(() => fs.existsSync(file));
     } finally {
       controller.abort();
     }
@@ -2599,11 +2618,14 @@ describe("startChatListFile", () => {
         format: number;
       };
     const controller = new AbortController();
-    startChatListFile({ signal: controller.signal, writeAfterMs: 10 });
+    const writes = fileWrites();
+    startChatListFile({
+      onWrite: writes.onWrite,
+      signal: controller.signal,
+      writeAfterMs: 10,
+    });
     try {
-      await vi.waitFor(() => {
-        expect(fs.existsSync(file)).toBe(true);
-      });
+      await writes.until(() => fs.existsSync(file));
       const written = read();
       expect(written.format).toBe(1);
       expect(written.device).toBe(config.deviceId);
@@ -2617,9 +2639,7 @@ describe("startChatListFile", () => {
         throw new Error("The chat is not listed");
       }
       await setChatStarred(chat.id, true);
-      await vi.waitFor(() => {
-        expect(read().chats[0]?.starred).toBe(true);
-      });
+      await writes.until(() => read().chats[0]?.starred === true);
     } finally {
       controller.abort();
     }
@@ -2643,15 +2663,15 @@ describe("startChatListFile", () => {
         }
       ).chats[0]?.starred;
     const controller = new AbortController();
+    const writes = fileWrites();
     startChatListFile({
+      onWrite: writes.onWrite,
       signal: controller.signal,
       turnEndWriteMs: 10,
       writeAfterMs: 60_000,
     });
     try {
-      await vi.waitFor(() => {
-        expect(fs.existsSync(file)).toBe(true);
-      });
+      await writes.until(() => fs.existsSync(file));
       const [chat] = await listChats();
       if (!chat) {
         throw new Error("The chat is not listed");
@@ -2661,9 +2681,7 @@ describe("startChatListFile", () => {
       expect(starred()).toBe(false);
 
       publisher.publish("session.done", { id: chat.id, sessionId: groceries });
-      await vi.waitFor(() => {
-        expect(starred()).toBe(true);
-      });
+      await writes.until(() => starred() === true);
     } finally {
       controller.abort();
     }

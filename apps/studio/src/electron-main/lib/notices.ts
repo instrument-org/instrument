@@ -92,15 +92,18 @@ function weekOf(day: string): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** How many days after install the check sends the install day, as Brave's `dtoi`. */
+const INSTALL_DAY_DAYS = 30;
+
 /**
- * The month this copy was installed, from when its data folder was made, or
- * null where the file system doesn't keep that.
+ * The UTC day this copy was installed (`YYYY-MM-DD`), from when its data
+ * folder was made, or null where the file system doesn't keep that.
  */
-function installedMonth(): null | string {
+function installedDay(): null | string {
   try {
     const { birthtimeMs } = fs.statSync(app.getPath("userData"));
     return birthtimeMs > 0
-      ? new Date(birthtimeMs).toISOString().slice(0, 7)
+      ? new Date(birthtimeMs).toISOString().slice(0, 10)
       : null;
   } catch {
     return null;
@@ -113,7 +116,8 @@ function installedMonth(): null | string {
  * (docs/decisions/2026-11-30-count-copies-in-use-without-an-id.md): that it
  * is the first today, and
  * whether it is also the first this week or month, or the first ever, with
- * the month this copy was installed. Every later check that day adds nothing.
+ * the month and week this copy was installed, and the day itself for its
+ * first INSTALL_DAY_DAYS days. Every later check that day adds nothing.
  */
 function usageParams(
   store: NoticesStore,
@@ -123,7 +127,10 @@ function usageParams(
   if (last === today) {
     return {};
   }
-  const installed = installedMonth();
+  const installed = installedDay();
+  const daysInstalled = installed
+    ? (Date.parse(today) - Date.parse(installed)) / 86_400_000
+    : Infinity;
   return {
     daily: "1",
     ...(!last || weekOf(last) !== weekOf(today) ? { weekly: "1" } : {}),
@@ -132,7 +139,13 @@ function usageParams(
       : {}),
     // An update from a build before this count has asked before.
     ...(!last && store.fetchedAt === 0 ? { new: "1" } : {}),
-    ...(installed ? { installed } : {}),
+    ...(installed
+      ? { installed: installed.slice(0, 7), installed_week: weekOf(installed) }
+      : {}),
+    // A data folder dated after today is a clock that moved, not an install.
+    ...(installed && daysInstalled >= 0 && daysInstalled < INSTALL_DAY_DAYS
+      ? { installed_day: installed }
+      : {}),
   };
 }
 

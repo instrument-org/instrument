@@ -400,6 +400,16 @@ const syncGuestShown = base
     }
   });
 
+// Whether a window shows a tab's notice of a page that failed to load, the
+// tab being up: main reloads the page by itself only while it does.
+const syncFailureShown = base
+  .input(z.object({ shown: z.boolean(), targetId: BrowserTargetIdSchema }))
+  .handler(({ context, input }) => {
+    if (isForHost(context.webContentsId, input.targetId)) {
+      getBrowserViewManager().setFailureShown(input.targetId, input.shown);
+    }
+  });
+
 // A window's pool took its spare guest for a tab it is opening.
 const spareTaken = base
   .input(z.object({ targetId: BrowserTargetIdSchema }))
@@ -1302,6 +1312,7 @@ export const browser = {
   searchSuggestions,
   setEmulatedDevice,
   setPageSoundMuted,
+  syncFailureShown,
   syncFocus,
   syncGuestShown,
   spareTaken,

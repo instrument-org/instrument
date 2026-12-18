@@ -68,6 +68,12 @@ export interface GuestRecord {
    * loaded (`page-edits.ts`), which unloading the page would lose.
    */
   edited: boolean;
+  /**
+   * The method of the main frame's latest request, from the session's
+   * `onBeforeRequest`, since a failed load's event leaves it out
+   * (`failed-load-retry.ts`).
+   */
+  mainFrameMethod?: string;
   /** Whether the contents' page is in HTML full screen, from Electron's `enter-` and `leave-html-full-screen`. */
   htmlFullScreen: boolean;
   /**

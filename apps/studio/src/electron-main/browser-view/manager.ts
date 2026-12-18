@@ -41,6 +41,7 @@ import {
   type BrowserWindowConstructorOptions,
   type InputEvent,
   type NavigationEntry,
+  net,
   type WebContents,
   WebContentsView,
   type WindowOpenHandlerResponse,
@@ -152,6 +153,7 @@ import {
   isConnectionFailure,
   logConnectionFailureDetail,
 } from "./load-failure-detail";
+import { createFailedLoadRetry } from "./failed-load-retry";
 import { log } from "./log";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
@@ -380,6 +382,9 @@ export interface BrowserViewManager {
   // Record whether a slot in the window shows a guest or the pool parks it,
   // as the renderer pool reports each change.
   setGuestShown: (targetId: BrowserTargetId, shown: boolean) => void;
+  // Record whether a window shows a tab's notice of a failed load, the tab
+  // being up, as the notice reports.
+  setFailureShown: (targetId: BrowserTargetId, shown: boolean) => void;
   // A window took its spare guest for a tab it is opening, as its pool
   // reports: the spare is closed unless that tab's open reaches main soon.
   spareTaken: (targetId: BrowserTargetId) => void;
@@ -483,6 +488,15 @@ const lastLoads = new WeakMap<BrowserEntry, GuestLastLoad>();
 
 /** When each tab's current main-frame load started, for its failure's log line. */
 const loadStarts = new WeakMap<BrowserEntry, number>();
+
+/** The tabs whose notice of a failed load a window shows now. */
+const failuresShown = new WeakSet<BrowserEntry>();
+
+/** Each tab's reloads of a page that failed to load (`failed-load-retry.ts`). */
+const failedLoadRetries = new WeakMap<
+  BrowserEntry,
+  ReturnType<typeof createFailedLoadRetry>
+>();
 
 /** The sign-ins the window's tabs are waiting on, which the window draws. */
 export const guestSignIns = createSignInRequests(() => {
@@ -1081,9 +1095,27 @@ function createBrowserViewManager(): BrowserViewManager {
         closeIfPlaying(targetId);
       }
     });
+    const failedLoadRetry = createFailedLoadRetry({
+      clearTimer: clearTimeout,
+      isOnline: () => net.isOnline(),
+      isShown: () => failuresShown.has(entry),
+      // Deferred out of the timer's turn, as the fallback's load above.
+      reload: () => {
+        setImmediate(() => {
+          if (!guest.isDestroyed()) {
+            guest.reload();
+          }
+        });
+      },
+      setTimer: setTimeout,
+    });
+    failedLoadRetries.set(entry, failedLoadRetry);
     guest.on("did-start-navigation", (details) => {
       if (details.isMainFrame && !details.isSameDocument) {
-        lastLoads.delete(entry);
+        // A retry's load leaves the failure shown until it answers.
+        if (!failedLoadRetry.started()) {
+          lastLoads.delete(entry);
+        }
         loadStarts.set(entry, Date.now());
         focusGuard.onNavigationStart(targetId);
         markNavigated(entry, details.url);
@@ -1124,6 +1156,7 @@ function createBrowserViewManager(): BrowserViewManager {
     ) => {
       httpsFallback.answered();
       pageHangs.forget(guest.id);
+      failedLoadRetry.committed();
       if (!lastLoads.get(entry)?.errorCode) {
         lastLoads.set(entry, { httpResponseCode, url });
       }
@@ -1424,6 +1457,15 @@ function createBrowserViewManager(): BrowserViewManager {
       (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
         if (isMainFrame) {
           httpsFallback.failed(validatedURL, errorCode);
+          if (errorCode === -3) {
+            failedLoadRetry.stopped();
+          } else {
+            failedLoadRetry.failed({
+              errorCode,
+              method: guests.get(guest.id)?.mainFrameMethod ?? "GET",
+              url: validatedURL,
+            });
+          }
         }
         if (isMainFrame && errorCode !== -3) {
           history.failed(validatedURL);
@@ -1479,6 +1521,7 @@ function createBrowserViewManager(): BrowserViewManager {
     });
     guest.on("destroyed", () => {
       httpsFallback.forget();
+      failedLoadRetry.forget();
       pageHangs.forget(guest.id);
       if (entries.get(targetId) !== entry) {
         return;
@@ -2904,6 +2947,19 @@ function createBrowserViewManager(): BrowserViewManager {
         if (changed) {
           notifyEntriesChanged();
         }
+      }
+    },
+    setFailureShown: (targetId, shown) => {
+      const entry = entries.get(targetId);
+      if (!entry || failuresShown.has(entry) === shown) {
+        return;
+      }
+      if (shown) {
+        failuresShown.add(entry);
+        failedLoadRetries.get(entry)?.shown();
+      } else {
+        failuresShown.delete(entry);
+        failedLoadRetries.get(entry)?.hidden();
       }
     },
     spareTaken: (targetId) => {

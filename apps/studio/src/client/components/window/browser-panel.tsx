@@ -1097,6 +1097,7 @@ export function BrowserPanel({
             loadError && (
               <LoadErrorNotice
                 failure={loadError}
+                targetId={targetId}
                 onRetry={() => {
                   if (loadError.typed) {
                     void openTypedPath(loadError.typed);
@@ -1195,6 +1196,7 @@ function LoadErrorNotice({
   onOpenNearest,
   onRetry,
   onSearch,
+  targetId,
 }: {
   failure: {
     load?: FailedLoad;
@@ -1202,12 +1204,35 @@ function LoadErrorNotice({
     typed?: TypedPath;
     url: string;
   };
+  /** The guest whose load failed, which main reloads while this shows. */
+  targetId: BrowserTargetId;
   /** Opens the nearest folder above a missing path that is still there. */
   onOpenNearest: (nearest: string) => void;
   onRetry: () => void;
   onSearch: (words: string) => void;
 }) {
   const { located, typed } = failure;
+  const isVisible = useIsTaskPageVisible();
+  // Main reloads a page that failed to load only while its notice is in view
+  // (`failed-load-retry.ts`).
+  useEffect(() => {
+    if (!isVisible) {
+      return;
+    }
+    rpcClient.browser.syncFailureShown
+      .call({ shown: true, targetId })
+      .catch(() => {
+        // Left without automatic reloads, the page still has Reload.
+      });
+    return () => {
+      rpcClient.browser.syncFailureShown
+        .call({ shown: false, targetId })
+        .catch(() => {
+          // Main then goes on reloading a tab that isn't up, which no one
+          // sees and ends when the tab loads or goes elsewhere.
+        });
+    };
+  }, [isVisible, targetId]);
   const copy = failure.load ? failedLoadCopy(failure.load) : null;
   const localNetwork =
     isMacOS() &&

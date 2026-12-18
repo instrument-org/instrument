@@ -445,6 +445,7 @@ const WINDOW_DRAG =
 export function ShowSidePanelControl({ onClick }: { onClick: () => void }) {
   return (
     <TabRowControl
+      dragsWindow
       chord="toggleSidePanel"
       disabled={false}
       icon={<SidebarSimpleIcon className="size-4 -scale-x-100" />}
@@ -681,6 +682,7 @@ function PanelHead({
         )}
       </div>
       <TabRowControl
+        dragsWindow
         chord="toggleSidePanel"
         disabled={false}
         icon={<XIcon className="size-4" />}

@@ -3,6 +3,7 @@ import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { Button } from "@/client/components/ui/button";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
+import { useWindowDragPress } from "@/client/hooks/use-window-drag-press";
 import { useSidebarAlert } from "@/client/hooks/use-sidebar-alert";
 import { cn, isMacOS } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -52,7 +53,8 @@ function useIsUnreadInSidebar(): boolean {
  * Puts the sidebar of tab groups away and brings it back. While it is away
  * the button carries one dot for what waits in it (an amber pill in its top
  * row or foot, the ?'s red dot, a chat's unread dot), in that thing's color,
- * so opening it shows what the dot meant.
+ * so opening it shows what the dot meant. On a Mac a press on it that moves
+ * moves the window, as the strip around it does.
  */
 function InboxToggle() {
   const [isOpen, setOpen] = useAtom(sidebarOpenAtom);
@@ -61,6 +63,7 @@ function InboxToggle() {
   // dot still; only one that arrives while it is away springs in.
   const { dotRef, haloRef } = useDotArrival(alert !== null);
   const label = isOpen ? "Hide the sidebar" : "Show the sidebar";
+  const windowDrag = useWindowDragPress();
   return (
     <ToolbarTooltip chord="toggleSidebar" label={label}>
       <Button
@@ -68,8 +71,12 @@ function InboxToggle() {
         className="relative size-7 shrink-0 rounded-md text-muted-foreground/70"
         data-sidebar-toggle=""
         onClick={() => {
-          setOpen(!isOpen);
+          if (!windowDrag.endedInDrag()) {
+            setOpen(!isOpen);
+          }
         }}
+        onPointerDown={windowDrag.onPointerDown}
+        onPointerMove={windowDrag.onPointerMove}
         size="icon"
         variant="ghost-toolbar"
       >

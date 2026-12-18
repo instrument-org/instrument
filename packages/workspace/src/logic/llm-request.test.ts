@@ -2313,6 +2313,83 @@ describe("llmRequestLogic", () => {
     `);
   });
 
+  it.each([
+    {
+      result: {
+        query: "tide tables",
+        sources: [{ title: "Tides", url: "https://tides.test" }],
+        summary: "High tide at noon.",
+      },
+      state: "output-available",
+    },
+    { isError: true, result: "Search is unavailable", state: "output-error" },
+  ])(
+    "records a search Claude Code ran as a web search from its start ($state)",
+    async ({ state, ...answer }) => {
+      const searchStart = {
+        dynamic: true,
+        id: "toolu_1",
+        providerExecuted: true,
+        toolName: "WebSearch",
+        type: "tool-input-start",
+      } as const;
+      const { messages } = await createAndRunTestMachine({
+        chunks: [
+          searchStart,
+          { id: "toolu_1", type: "tool-input-end" },
+          {
+            dynamic: true,
+            input: JSON.stringify({ query: "tide tables" }),
+            providerExecuted: true,
+            toolCallId: "toolu_1",
+            toolName: "WebSearch",
+            type: "tool-call",
+          },
+          {
+            dynamic: true,
+            ...answer,
+            toolCallId: "toolu_1",
+            toolName: "WebSearch",
+            type: "tool-result",
+          },
+          { id: "t", type: "text-start" },
+          { delta: "Noon.", id: "t", type: "text-delta" },
+          { id: "t", type: "text-end" },
+        ],
+      });
+      expect(
+        messages
+          .at(-1)
+          ?.parts.flatMap((part) =>
+            part.type.startsWith("tool-") && "state" in part
+              ? [`${part.type} ${part.state}`]
+              : [],
+          ),
+      ).toEqual([`tool-web_search ${state}`]);
+    },
+  );
+
+  it("shows a search Claude Code is running as a web search", async () => {
+    const { messages } = await createAndRunTestMachine({
+      chunks: [
+        {
+          dynamic: true,
+          id: "toolu_1",
+          providerExecuted: true,
+          toolName: "WebSearch",
+          type: "tool-input-start",
+        },
+      ],
+    });
+    expect(
+      messages
+        .at(-1)
+        ?.parts.flatMap((part) =>
+          part.type.startsWith("tool-") ? [part.type] : [],
+        ),
+    ).toEqual(["tool-web_search"]);
+  });
+
   it("starts a new text part after a search xAI runs inside one text block", async () => {
     const { messages } = await createAndRunTestMachine({
       chunks: [

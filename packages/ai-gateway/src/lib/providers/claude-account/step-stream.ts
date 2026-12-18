@@ -13,7 +13,11 @@ import {
   planError,
 } from "./cli-messages";
 import { type ClaudeCodeSession, TOOL_PREFIX } from "./session";
-import { CLAUDE_WEB_SEARCH_TOOL_NAME, webSearchOf } from "./web-search";
+import {
+  CLAUDE_WEB_SEARCH_TOOL_NAME,
+  toolResultsOf,
+  webSearchOf,
+} from "./web-search";
 
 export const CLAUDE_ACCOUNT_PROVIDER_ID = "claude-account";
 
@@ -43,7 +47,7 @@ export async function pumpStep(
       id: string;
       /** A tool call's input so far, or a thinking block's text. */
       input: string;
-      kind: "reasoning" | "text" | "tool";
+      kind: "reasoning" | "search" | "text" | "tool";
       /** A redacted thinking block's opaque data. */
       redactedData?: string;
       /** A thinking block's signature, which lets it go back to Claude. */
@@ -52,6 +56,12 @@ export async function pumpStep(
     }
   >();
   const toolCallIds: string[] = [];
+  // Searches shown as running, by call id, with their input once typed.
+  const searches = new Map<string, string>();
+  // Whether this API message has started a call to one of our tools.
+  let calledOurs = false;
+  // The step has called our tools and is held until its searches report.
+  let finishOnSearches = false;
   let messageId: string = randomUUID();
   let messageModel: string | undefined;
   let stopReason: string | null = null;
@@ -131,27 +141,63 @@ export async function pumpStep(
         if (!replying && message.uuid) {
           session.forkPoint = message.uuid;
         }
-        // A search Claude Code ran itself, reported whole once its result is
-        // in: when the model searched alongside one of our tools, that is in
-        // the step after the one that called it, so the call and its result
-        // go out together.
+        // A search Claude Code ran itself, its call and result reported
+        // together once the result is in, ending the running search shown
+        // since its start. One called after a call of ours reports in the
+        // step after the one that called it, and is shown only then.
         const search = webSearchOf(message);
         if (search) {
+          // A message naming no call answers the search shown longest.
+          const id = search.id ?? searches.keys().next().value ?? randomUUID();
+          if (searches.delete(id)) {
+            controller.enqueue({ id, type: "tool-input-end" });
+          }
           controller.enqueue({
             dynamic: true,
             input: JSON.stringify({ query: search.result.query }),
             providerExecuted: true,
-            toolCallId: search.id,
+            toolCallId: id,
             toolName: CLAUDE_WEB_SEARCH_TOOL_NAME,
             type: "tool-call",
           });
           controller.enqueue({
             dynamic: true,
             result: search.result,
-            toolCallId: search.id,
+            toolCallId: id,
             toolName: CLAUDE_WEB_SEARCH_TOOL_NAME,
             type: "tool-result",
           });
+        } else {
+          // A search shown as running that came back as anything else, such
+          // as an error, ends as a failed call.
+          for (const answer of toolResultsOf(message)) {
+            const input = searches.get(answer.id);
+            if (input === undefined) {
+              continue;
+            }
+            searches.delete(answer.id);
+            controller.enqueue({ id: answer.id, type: "tool-input-end" });
+            controller.enqueue({
+              dynamic: true,
+              input: input || "{}",
+              providerExecuted: true,
+              toolCallId: answer.id,
+              toolName: CLAUDE_WEB_SEARCH_TOOL_NAME,
+              type: "tool-call",
+            });
+            controller.enqueue({
+              dynamic: true,
+              isError: true,
+              result: answer.text,
+              toolCallId: answer.id,
+              toolName: CLAUDE_WEB_SEARCH_TOOL_NAME,
+              type: "tool-result",
+            });
+          }
+        }
+        if (finishOnSearches && searches.size === 0) {
+          finish({ raw: stopReason ?? undefined, unified: "tool-calls" });
+          return;
         }
         break;
       }
@@ -174,6 +220,7 @@ export async function pumpStep(
         switch (event.type) {
           case "message_start": {
             messageId = event.message.id;
+            calledOurs = false;
             messageModel = event.message.model;
             messageUsage = event.message.usage;
             controller.enqueue({
@@ -213,6 +260,31 @@ export async function pumpStep(
               });
             } else if (
               block.type === "tool_use" &&
+              block.name === CLAUDE_WEB_SEARCH_TOOL_NAME &&
+              session.builtInTools.has(block.name) &&
+              !calledOurs
+            ) {
+              // A search Claude Code runs itself, shown as running from its
+              // start. Claude Code runs it before any of our tools the
+              // message calls after it, so its result reaches this step;
+              // one after a call of ours waits on that call, and is shown
+              // only once it reports.
+              blocks.set(event.index, {
+                id: block.id,
+                input: "",
+                kind: "search",
+                toolName: CLAUDE_WEB_SEARCH_TOOL_NAME,
+              });
+              searches.set(block.id, "");
+              controller.enqueue({
+                dynamic: true,
+                id: block.id,
+                providerExecuted: true,
+                toolName: CLAUDE_WEB_SEARCH_TOOL_NAME,
+                type: "tool-input-start",
+              });
+            } else if (
+              block.type === "tool_use" &&
               session.builtInTools.has(block.name)
             ) {
               // Claude Code runs this one itself and carries on; the step
@@ -232,6 +304,7 @@ export async function pumpStep(
               if (!session.toolNames.has(toolName)) {
                 break;
               }
+              calledOurs = true;
               blocks.set(event.index, {
                 id: block.id,
                 input: "",
@@ -266,6 +339,10 @@ export async function pumpStep(
               block.signature = (block.signature ?? "") + delta.signature;
             } else if (delta.type === "input_json_delta") {
               block.input += delta.partial_json;
+              if (block.kind === "search") {
+                // Its query is told whole with its result.
+                break;
+              }
               controller.enqueue({
                 delta: delta.partial_json,
                 id: block.id,
@@ -280,7 +357,11 @@ export async function pumpStep(
               break;
             }
             blocks.delete(event.index);
-            if (block.kind === "text") {
+            if (block.kind === "search") {
+              if (searches.has(block.id)) {
+                searches.set(block.id, block.input);
+              }
+            } else if (block.kind === "text") {
               controller.enqueue({ id: block.id, type: "text-end" });
             } else if (block.kind === "reasoning") {
               // Kept with the part, so a replay can hand Claude its own
@@ -357,6 +438,12 @@ export async function pumpStep(
             messageUsage = {};
             if (stopReason === "tool_use" && toolCallIds.length > 0) {
               session.awaitingToolCallIds = toolCallIds;
+              if (searches.size > 0) {
+                // Our calls go out once the searches before them report,
+                // which they do without waiting on ours.
+                finishOnSearches = true;
+                break;
+              }
               finish({ raw: stopReason, unified: "tool-calls" });
               return;
             }

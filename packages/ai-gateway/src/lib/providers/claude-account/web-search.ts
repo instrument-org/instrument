@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 /**
@@ -42,8 +41,8 @@ const ToolResultMessageSchema = z.object({
 
 /**
  * The search a user message from Claude Code carries the result of, or none
- * for any other message. Its id is the call's own where the message names it,
- * since a replay writes the call back under that id.
+ * for any other message, with the call's id where the message names it, since
+ * a replay writes the call back under that id.
  */
 export function webSearchOf(message: {
   message?: unknown;
@@ -58,7 +57,7 @@ export function webSearchOf(message: {
     .data?.content.map((block) => block.tool_use_id)
     .find((toolUseId) => toolUseId !== undefined);
   return {
-    id: id ?? randomUUID(),
+    id,
     result: {
       ...(durationSeconds !== undefined && {
         durationMs: Math.round(durationSeconds * 1000),
@@ -72,4 +71,36 @@ export function webSearchOf(message: {
         .join("\n\n"),
     } satisfies z.output<typeof ClaudeWebSearchResultSchema>,
   };
+}
+
+/** A tool result block as a user message from Claude Code carries it. */
+const ToolResultBlocksSchema = z.object({
+  content: z.array(
+    z.looseObject({
+      content: z.unknown(),
+      tool_use_id: z.string().optional(),
+      type: z.string(),
+    }),
+  ),
+});
+
+/** The tool results a user message from Claude Code carries, by call id. */
+export function toolResultsOf(message: { message?: unknown }) {
+  const parsed = ToolResultBlocksSchema.safeParse(message.message);
+  if (!parsed.success) {
+    return [];
+  }
+  return parsed.data.content.flatMap((block) =>
+    block.type === "tool_result" && block.tool_use_id !== undefined
+      ? [
+          {
+            id: block.tool_use_id,
+            text:
+              typeof block.content === "string"
+                ? block.content
+                : JSON.stringify(block.content),
+          },
+        ]
+      : [],
+  );
 }

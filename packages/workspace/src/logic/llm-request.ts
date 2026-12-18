@@ -631,7 +631,9 @@ export const llmRequestLogic = fromPromise<
       // A search Claude Code ran itself is recorded as one of ours, so it
       // shows and replays as the search it was.
       if (
-        (part.type === "tool-call" || part.type === "tool-result") &&
+        (part.type === "tool-input-start" ||
+          part.type === "tool-call" ||
+          part.type === "tool-result") &&
         part.providerExecuted === true &&
         part.toolName === CLAUDE_WEB_SEARCH_TOOL_NAME
       ) {

@@ -1306,14 +1306,21 @@ textarea.md-input {
    up in a quick fade, drawn by block-handle.ts, and it fades as it goes, which
    it does only when typing starts. As tall as a line of the text, so beside a
    paragraph it stands centered on the first line rather than at the top of
-   the block. */
+   the block. Gone, it moves to the top once the fade ends: Crepe only makes
+   it clear, and a clear handle still placed beside the last block of a long
+   document holds the scroll area at that length after the document shrinks,
+   leaving the view in blank space past the new end. It stays laid out,
+   since Crepe measures it to place it. */
 .md-editor .milkdown .milkdown-block-handle {
   gap: 2px;
   height: calc(var(--md-size) * var(--md-leading));
   transition: none;
 }
 .md-editor .milkdown .milkdown-block-handle[data-show="false"] {
-  transition: opacity 100ms ease-out;
+  top: 0 !important;
+  transition:
+    opacity 100ms ease-out,
+    top 0s 100ms;
 }
 .md-editor .milkdown .milkdown-block-handle .operation-item {
   width: 22px;

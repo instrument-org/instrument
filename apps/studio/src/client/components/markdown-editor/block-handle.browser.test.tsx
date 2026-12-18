@@ -8,7 +8,11 @@ import { afterEach, expect, test, vi } from "vitest";
 
 // See openMarkdownEditor: the session's file goes through the main process.
 vi.mock("@/client/rpc/client", async () => ({
-  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    files: {
+      write: { call: () => Promise.resolve({ ok: true, version: "2" }) },
+    },
+  }),
 }));
 
 const MARKDOWN = `# Notes
@@ -163,4 +167,39 @@ test("the handle fades in each time it lands on a block, and not again while the
   point(view, middleOf(block(view, "A second paragraph")));
   await nextFrame();
   expect(fade).toHaveBeenCalledTimes(2);
+});
+
+test("a document that shrinks under the pointer leaves the view on its text, not past its end", async () => {
+  const long = Array.from(
+    { length: 80 },
+    (_, i) => `Paragraph ${i} of the old draft.`,
+  ).join("\n\n");
+  const view = await openMarkdownEditor(`${long}\n`);
+  await expect.poll(blockHandle).not.toBeNull();
+  const scroller = document.createElement("div");
+  scroller.style.cssText = "height: 300px; overflow-y: auto";
+  scroller.append(...document.body.children);
+  document.body.append(scroller);
+  scroller.scrollTop = scroller.scrollHeight;
+  const last = view.dom.lastElementChild?.getBoundingClientRect();
+  if (!last) {
+    throw new Error("no last block");
+  }
+  point(view, middleOf(last));
+  await nextFrame();
+  expect(blockHandle()?.dataset.show).toBe("true");
+
+  // The agent's rewrite: a short draft in place of the long one.
+  const { schema, tr } = view.state;
+  view.dispatch(
+    tr.replaceWith(
+      0,
+      view.state.doc.content.size,
+      schema.nodes.paragraph.create(null, schema.text("The new draft.")),
+    ),
+  );
+
+  await expect
+    .poll(() => view.dom.getBoundingClientRect().bottom)
+    .toBeGreaterThan(scroller.getBoundingClientRect().top);
 });

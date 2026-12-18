@@ -432,7 +432,7 @@ function ChoicesPage({
             onClick={onKey}
             variant="ghost-muted"
           >
-            Or add an API provider manually
+            Or use an API key or local model
           </Button>
         </>
       )}
@@ -897,7 +897,7 @@ function KeyPage({
   return (
     <SetupPage
       footer={<SetupFooter next="none" onBack={onBack} />}
-      subtitle="Use a key from an AI company you already pay. They bill you directly."
+      subtitle="Use your own key from an AI company, or a model running on your computer."
       title="Add an AI provider"
     >
       <div className="mt-6 w-120 max-w-full">

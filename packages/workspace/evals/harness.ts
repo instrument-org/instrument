@@ -1,8 +1,10 @@
 import "dotenv/config";
 import {
   aiGatewayApp,
+  type AIGatewayModel,
   AIGatewayModelURI,
-  noopModelCache,
+  fetchModelResultsForProviders,
+  type ModelCache,
   type ReasoningEffort,
 } from "@instrument-org/ai-gateway";
 import { APP_NAME, APP_NAME_SLUG } from "@instrument-org/shared";
@@ -1083,6 +1085,21 @@ export async function runEvals(
   // Shells run in the bash worker, as they do in Studio.
   setBashWorkerFactory(createTsxBashWorker);
 
+  // The ChatGPT account's catalog, read once as the app reads it at launch:
+  // its web search runs on the plan's search model, which only the catalog
+  // names, and without it the chat's own model searches instead.
+  const listedModels = new Map<string, AIGatewayModel.Type[]>();
+  const modelCache: ModelCache = {
+    read: (cacheIdentifier) => listedModels.get(cacheIdentifier),
+    write: (cacheIdentifier, listed) => {
+      listedModels.set(cacheIdentifier, listed);
+    },
+  };
+  await fetchModelResultsForProviders(
+    providerConfigs.filter((config) => config.type === "chatgpt-account"),
+    { captureException: () => undefined, modelCache },
+  );
+
   makeToolBinIn(runtimeDir);
 
   const appsConfig = {
@@ -1177,7 +1194,7 @@ export async function runEvals(
           ? { macHelperBinPath: MAC_HELPER_BIN }
           : {}),
         ...(macAppsStandInFor && { macAppsServer: macAppsStandInFor.launch }),
-        modelCache: noopModelCache,
+        modelCache,
         ...(evals.some((evalCase) => evalCase.approximateLocation) && {
           approximateLocation: () =>
             Promise.resolve(

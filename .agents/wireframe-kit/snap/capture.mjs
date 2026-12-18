@@ -1488,7 +1488,18 @@ export default async (app, args) => {
       const at = await app.eval(
         `[...document.querySelectorAll('${rows}')].filter((r) => r.getAttribute('aria-label') === ${JSON.stringify(`${up} tab group`)}).findIndex((r) => r.hasAttribute('data-up'))`,
       );
-      await app.words.group(up).nth(at).menu("Close Other Tab Groups");
+      // The menu offers Close Other Tab Groups only for the rows of the up one's own list
+      // (project-wells.tsx `groupsAround`), so rows in a project's well are closed one by one.
+      const offered = await app.words.group(up).nth(at).menu();
+      if (JSON.stringify(offered).includes("Close Other Tab Groups")) await app.words.group(up).nth(at).menu("Close Other Tab Groups");
+      for (let tries = 0; tries < 30; tries++) {
+        const other = await app.eval(
+          `(() => { const all = [...document.querySelectorAll('${rows}')]; const row = all.find((r) => !r.hasAttribute('data-up')); if (!row) return null; const name = row.getAttribute('aria-label'); return { name: name.replace(/ tab group$/, ''), at: all.filter((r) => r.getAttribute('aria-label') === name).indexOf(row) }; })()`,
+        );
+        if (!other) break;
+        await app.words.group(other.name).nth(other.at).menu("Close Tab Group");
+        await wait(300);
+      }
     },
     // A chat's group up with the chat alone in it: its pages, which the chat keeps
     // from one run to the next, closed with the side they are on.

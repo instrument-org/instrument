@@ -25,6 +25,7 @@ import {
   type ToastButton,
   type ToastKind,
   type ToastText,
+  TOAST_EXIT_MS,
   toastList,
 } from "@/client/lib/toast-list";
 import { cn } from "@/client/lib/utils";
@@ -268,7 +269,10 @@ export function Toaster({
   }
 
   // React's style type has no custom properties.
-  const width = { "--width": `${TOAST_WIDTH}px` } as CSSProperties;
+  const customProperties = {
+    "--toast-exit": `${String(TOAST_EXIT_MS)}ms`,
+    "--width": `${TOAST_WIDTH}px`,
+  } as CSSProperties;
 
   return (
     <ToastPrimitive.Provider>
@@ -276,7 +280,12 @@ export function Toaster({
         className="pointer-events-none fixed z-999999999 w-(--width) outline-none"
         data-toaster=""
         ref={followList}
-        style={{ ...width, ...style, right: offset.right, top: offset.top }}
+        style={{
+          ...customProperties,
+          ...style,
+          right: offset.right,
+          top: offset.top,
+        }}
       >
         {toasts.map((toast) => {
           const index = staying.indexOf(toast);

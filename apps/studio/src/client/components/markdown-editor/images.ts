@@ -1,8 +1,4 @@
 import { isWebImageSource } from "@/client/lib/blocked-image";
-import {
-  getComputerFileUrl,
-  hostPathOfComputerFileUrl,
-} from "@/client/lib/computer-file-url";
 import { remarkObsidianEmbeds } from "@/client/lib/remark-obsidian-embeds";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -24,6 +20,7 @@ import { $remark, $view } from "@milkdown/kit/utils";
 
 import { blockedImageChip } from "./blocked-image";
 import { type LinkPlace } from "./links";
+import { followPictureFile, pictureFileOf } from "./picture-file";
 
 // Files given to the Markdown editor: pasted, dropped, or picked from the
 // slash menu. Each is put in the file's folder (copied in unless it is already
@@ -390,37 +387,11 @@ export function imageView(
       frame.classList.remove("md-image-blocked");
     };
 
-    // A picture on this computer is watched while it is shown and loaded at
-    // each version of its file, so one written after the file linked it, or
-    // written over since, shows as it is now. Without the version the window
-    // would reuse the bytes it first loaded at that address.
-    let watch: { controller: AbortController; hostPath: string } | undefined;
+    // The file of a picture on this computer, followed while it is shown.
+    let watch: { hostPath: string; stop: () => void } | undefined;
     const stopWatching = () => {
-      watch?.controller.abort();
+      watch?.stop();
       watch = undefined;
-    };
-    const follow = (hostPath: string) => {
-      const controller = new AbortController();
-      watch = { controller, hostPath };
-      void (async () => {
-        try {
-          const events = await rpcClient.files.live.info.call(
-            { path: hostPath },
-            { signal: controller.signal },
-          );
-          for await (const info of events) {
-            const url =
-              info === null
-                ? undefined
-                : getComputerFileUrl({ hostPath, version: info.modifiedAt });
-            if (url !== undefined && img.getAttribute("src") !== url) {
-              img.src = url;
-            }
-          }
-        } catch {
-          // Stopped, or not watchable: the picture stays as it loaded.
-        }
-      })();
     };
 
     img.addEventListener("load", () => {
@@ -438,10 +409,7 @@ export function imageView(
     const draw = (n: PMNode) => {
       const raw = String(n.attrs.src ?? "");
       const show = (src: string) => {
-        // A query is a web image fetched on the file's own address, not a file.
-        const hostPath = src.includes("?")
-          ? undefined
-          : hostPathOfComputerFileUrl(src);
+        const hostPath = pictureFileOf(src);
         if (hostPath !== undefined && hostPath === watch?.hostPath) {
           return;
         }
@@ -451,7 +419,7 @@ export function imageView(
           hideChip();
         }
         if (hostPath !== undefined) {
-          follow(hostPath);
+          watch = { hostPath, stop: followPictureFile(img, hostPath) };
         }
       };
       const src = resolveSrc(raw);

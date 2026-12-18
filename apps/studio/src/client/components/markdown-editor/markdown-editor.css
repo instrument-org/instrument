@@ -106,7 +106,8 @@
   > :is(img, .md-image-handle, .md-image-missing) {
   display: none;
 }
-.md-editor .md-image.md-image-broken > .md-image-missing {
+.md-editor .md-image.md-image-broken > .md-image-missing,
+.md-editor .md-html-image-missing {
   display: inline-block;
   padding: 0.5em 0.85em;
   border: 1px dashed color-mix(in srgb, var(--destructive) 60%, transparent);

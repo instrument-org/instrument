@@ -112,3 +112,22 @@ it("loads a picture again when its file is written over", async () => {
     );
   });
 });
+
+it("says which file an <img> in HTML is missing, and loads it once written", async () => {
+  const view = await openMarkdownEditor(
+    '<p align="center"><img src="shot.png" alt="A shot"></p>\n',
+    { resolveSrc: () => getComputerFileUrl({ hostPath: "/no-such/shot.png" }) },
+  );
+  await vi.waitFor(() => {
+    expect(view.dom.querySelector(".md-html-image-missing")?.textContent).toBe(
+      "Couldn’t find “shot.png”",
+    );
+  });
+
+  fileIs({ modifiedAt: 42 });
+  await vi.waitFor(() => {
+    expect(
+      view.dom.querySelector(".md-html-rendered img")?.getAttribute("src"),
+    ).toBe(getComputerFileUrl({ hostPath: "/no-such/shot.png", version: 42 }));
+  });
+});

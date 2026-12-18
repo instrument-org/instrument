@@ -1,6 +1,6 @@
 # Plan: the tab strip places its tabs from one computed layout
 
-Status: open.
+Status: done.
 
 The window's tab strip (`apps/studio/src/client/components/window/tab-strip.tsx`) lays its tabs out with flexbox and moves them with CSS transitions on layout properties (flex-grow, max-width, min-width, margin, padding), a keyframe for a tab arriving and another for a tab leaving under the pointer, a 150ms timer that takes a closed tab away, and motion's layout projection for a drag. Each moves on its own clock, so any new state (held widths after a close, a density threshold, the row starting to scroll) can put them a frame out of step, and each such frame has been its own fix.
 

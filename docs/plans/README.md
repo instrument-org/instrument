@@ -81,7 +81,6 @@ Each entry is the plan's title and the opening of its status.
 - [Sign in through the API, and run without one](sign-in-through-the-api.md): Sign-in through the API is built on both sides (`922527fee`), and the production build no longer requires any variable.
 - [Sign in with Apple](sign-in-with-apple.md): Planned, not started.
 - [Structure after the chat rework](structure-after-the-chat-rework.md): In progress.
-- [The tab strip places its tabs from one computed layout](tab-strip-computed-layout.md): open
 - [Tasks on your other computers](tasks-on-other-computers.md): Step 1 is built: the flag, `device.json` `form`, `status.json` once a second computer uses the folder with `takesTasks`, and Settings › Computers.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
 - [Find a file anywhere on the computer by name, for the person and the agent](whole-computer-search.md): Built: steps 1 and 2, for Files only;
@@ -172,6 +171,7 @@ Each entry is the plan's title and the opening of its status.
 - [Tab groups prototype](tab-groups-prototype.md): done
 - [A tab has an id of its own](tab-identity.md): done
 - [One owner for every tab](tab-service.md): The back history of a discarded page, the table of where opens land, and keeping a page a person entered something into are done.
+- [The tab strip places its tabs from one computed layout](tab-strip-computed-layout.md): done
 - [Rename threads to chats](threads-to-chats-rename.md): Landed.
 - [Bound tool results before they consume the context window](tool-result-context-budgets.md): Complete, two phases of three.
 - [Rename topics to projects](topics-to-projects-rename.md): Landed in one change.

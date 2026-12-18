@@ -168,7 +168,9 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
     ? formatByteSize(selectedFile.size)
     : null;
   const selectedFileStage =
-    selectedFile && renderFileStage ? renderFileStage(selectedFile) : null;
+    selectedFile && renderFileStage
+      ? renderFileStage(selectedFile, { playable: true })
+      : null;
   // A picture drawn in its own shape: the stage's width follows it, so a
   // landscape photo takes the pane's width where a page takes a page's.
   const selectedFileAspectRatio =
@@ -289,6 +291,18 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
                     data-file-system-item={selectedFile.path}
                     draggable={draggable}
                     onDoubleClick={() => onOpen(selectedFile)}
+                    onDragStart={(event) => {
+                      // A video playing here keeps the pointer for its own
+                      // controls: scrubbing never drags the file out.
+                      if (
+                        event.currentTarget.querySelector(
+                          "[data-stage-playing]",
+                        )
+                      ) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }
+                    }}
                     style={{
                       maxWidth: `min(100%, ${(selectedFile.previewAspectRatio ?? selectedFileAspectRatio) * 24}rem)`,
                     }}

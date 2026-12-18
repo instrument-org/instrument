@@ -6,6 +6,7 @@ import { debug } from "./routes/debug";
 import { decision } from "./routes/decision";
 import { devices } from "./routes/devices";
 import { dismissals } from "./routes/dismissals";
+import { instructions } from "./routes/instructions";
 import { memory } from "./routes/memory";
 import { message } from "./routes/message";
 import { permissions } from "./routes/permissions";
@@ -28,6 +29,7 @@ export const router = {
   decision,
   devices,
   dismissals,
+  instructions,
   memory,
   message,
   permissions,

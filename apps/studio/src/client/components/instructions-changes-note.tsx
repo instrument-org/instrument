@@ -1,4 +1,5 @@
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
+import { useEditWorkspaceInstructions } from "@/client/hooks/use-edit-workspace-instructions";
 import { type InstructionsChange } from "@/client/lib/instructions-changes";
 import { rpcClient } from "@/client/rpc/client";
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
@@ -22,6 +23,7 @@ export function InstructionsChangesNote({
   const { data: projects = [] } = useQuery(
     rpcClient.workspace.projects.list.queryOptions(),
   );
+  const editInstructions = useEditWorkspaceInstructions();
   const count = changes.length;
   return (
     <div className="flex flex-col items-end">
@@ -47,7 +49,12 @@ export function InstructionsChangesNote({
                       change.instructions === "updated" ? "Updated" : "Cleared",
                   },
                 ]}
-                name="Workspace instructions"
+                name="Instructions for every chat"
+                {...(editInstructions && {
+                  onOpen: () => {
+                    void editInstructions();
+                  },
+                })}
               />
             );
           }

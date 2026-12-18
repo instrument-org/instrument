@@ -43,7 +43,7 @@ describe("InstructionsChangesNote", () => {
     expect(cards).toEqual([
       [
         "🎮GamingInstructions updated1 folder added",
-        "Workspace instructionsUpdated",
+        "Instructions for every chatUpdated",
       ],
       ["OOldThis chat moved here"],
     ]);

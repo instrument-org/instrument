@@ -146,6 +146,13 @@ export const SETTINGS_INDEX = [
     title: "Release channel",
   },
   {
+    detail:
+      "What every chat follows: a tone, a format, anything you’d say each time.",
+    id: "instructions",
+    tab: "General",
+    title: "Instructions",
+  },
+  {
     detail: "After a reply, show a few things you might say next.",
     id: "suggest-next-message",
     tab: "General",

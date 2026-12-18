@@ -60,6 +60,9 @@ export const SETTING_ANSWERS = {
   "image-model": {
     not: "the model chats make images with, which decides what the person is billed",
   },
+  instructions: {
+    not: "a file, the workspace’s AGENTS.md (or CLAUDE.md), edited as any file is when the person asks",
+  },
   "instrument-folder": {
     not: "moves where every chat, project and memory is stored, which is the person’s",
   },

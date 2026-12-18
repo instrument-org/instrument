@@ -320,7 +320,6 @@ function CommandItem({
       )}
       data-disabled={disabled}
       data-selected={isLit}
-      data-slot="command-item"
       data-value={value}
       id={itemId(listId, value)}
       onClick={(event) => {
@@ -337,6 +336,9 @@ function CommandItem({
       }}
       role="option"
       {...props}
+      // After the spread: a trigger wrapping the item (asChild) passes its
+      // own data-slot, and pickableItems finds items by this one.
+      data-slot="command-item"
     />
   );
 }

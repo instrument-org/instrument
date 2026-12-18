@@ -13,13 +13,21 @@ import { FOLD_TRANSITION } from "./card-motion";
  * sight (`isCardAway`), which closes on its own: what is left is held again
  * once it has.
  *
+ * `handedOn` is room at the turn's end that what follows it takes the moment
+ * it stops working, as the line at the chat's end takes Thinking's: the curve
+ * starts that much shorter, so the two never show together for a frame.
+ *
  * The floor is set on the element as it is measured, before the frame paints,
  * so a turn never draws a frame shorter than it was. It is the observer's own
  * border-box height: layout pixels, which the window's zoom leaves alone, and
  * fractional, since a floor rounded up to `offsetHeight` would grow the turn
  * inside the observer's callback, a resize the frame cannot deliver.
  */
-export function useWorkingFloor(isWorking: boolean, isCardAway = false) {
+export function useWorkingFloor(
+  isWorking: boolean,
+  isCardAway = false,
+  handedOn = 0,
+) {
   const ref = useRef<HTMLDivElement>(null);
   const isReduced = useReducedMotion();
   useLayoutEffect(() => {
@@ -32,6 +40,13 @@ export function useWorkingFloor(isWorking: boolean, isCardAway = false) {
       element.style.minHeight !== "0px" &&
       (!isWorking || isCardAway);
     if (releases) {
+      if (!isWorking && handedOn > 0 && !isReduced) {
+        const held = Number.parseFloat(element.style.minHeight);
+        element.style.transition = "";
+        element.style.minHeight = `${Math.max(0, held - handedOn).toString()}px`;
+        // Settles the shorter floor as the style the curve starts from.
+        element.getBoundingClientRect();
+      }
       element.style.transition = isReduced
         ? ""
         : `min-height ${(FOLD_TRANSITION.duration * 1000).toString()}ms cubic-bezier(${FOLD_TRANSITION.ease.join(", ")})`;
@@ -64,6 +79,6 @@ export function useWorkingFloor(isWorking: boolean, isCardAway = false) {
       clearTimeout(closing);
       observer.disconnect();
     };
-  }, [isCardAway, isReduced, isWorking]);
+  }, [handedOn, isCardAway, isReduced, isWorking]);
   return ref;
 }

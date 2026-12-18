@@ -74,6 +74,7 @@ import { BranchedFromLine } from "./branched-from-line";
 import { FoldsOpenedByFind } from "./folds-opened-by-find";
 import { KeptOpenTurn, useKeptOpen } from "./kept-open";
 import { NextStepRows, useHasNextSteps } from "./next-steps";
+import { RUNNING_LINE_ROOM } from "./running-line";
 import { StoppedLine } from "./stopped-line";
 import { useStage } from "./stage/stage-context";
 import { renderDataPart } from "./note-part";
@@ -174,6 +175,7 @@ export const TurnView = memo(function TurnView({
   hasCard,
   imageCard,
   isCardAway,
+  isAboveRunningLine,
   isFaded,
   isLast,
   replyEnd,
@@ -190,6 +192,8 @@ export const TurnView = memo(function TurnView({
   hasCard: boolean;
   /** That card is out of sight (`useIsCardAway`). */
   isCardAway: boolean;
+  /** The line at the chat's end is drawn under it (`RunningLine`). */
+  isAboveRunningLine: boolean;
   /** It would go if the message being edited were sent: all of it, or only its work under that message. */
   isFaded: "all" | "work" | undefined;
   /** The session's card for an image it could not make, when that is under this turn (`imageCardOf`). */
@@ -201,7 +205,11 @@ export const TurnView = memo(function TurnView({
   sessionId: StoreId.Session;
   turn: Turn;
 }) {
-  const floorRef = useWorkingFloor(turn.phase === "working", isCardAway);
+  const floorRef = useWorkingFloor(
+    turn.phase === "working",
+    isCardAway,
+    isAboveRunningLine ? RUNNING_LINE_ROOM : 0,
+  );
   // The last turn is where a reply streams and following the end reads, and
   // the card's is where the live work shows.
   const keepDrawn = isLast || hasCard;

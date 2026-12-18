@@ -196,6 +196,11 @@ export function Transcript({
   const isTaskRunning =
     chatEnd !== undefined && running.some((item) => item.kind === "task");
   const inLine = runningLineItems(running, last?.rows.at(-1));
+  const drawsRunningLine =
+    chatEnd !== undefined &&
+    !chatEnd.isWaiting &&
+    !isRunning &&
+    inLine.length > 0;
   const editing = use(MessageEditingContext)?.editing;
   const editedAt =
     editing === undefined
@@ -212,6 +217,7 @@ export function Transcript({
             changes={turn.opener && changes.get(turn.opener.message.id)}
             hasCard={turn.id === cardTurn}
             imageCard={imageCards.get(turn.id)}
+            isAboveRunningLine={turn === last && drawsRunningLine}
             isCardAway={turn.id === cardTurn && isCardAway}
             isFaded={
               editedAt === -1 || turns.indexOf(turn) < editedAt
@@ -262,7 +268,7 @@ export function Transcript({
             />
           </MessageScrollerItem>
         )}
-        {chatEnd && !chatEnd.isWaiting && !isRunning && inLine.length > 0 && (
+        {drawsRunningLine && (
           <MessageScrollerItem
             className="flex flex-col"
             key="running"

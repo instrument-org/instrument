@@ -4,9 +4,11 @@ import {
   isPublicPage,
 } from "@/electron-main/browser-view/page-title-fetch";
 import { logger } from "@/electron-main/lib/electron-logger";
-import { normalizeUserAgent } from "@/electron-main/lib/user-agent";
+import {
+  electronUserAgent,
+  normalizeUserAgent,
+} from "@/electron-main/lib/user-agent";
 import { splitLinks } from "@/shared/link-text";
-import { app } from "electron";
 import { unique } from "radashi";
 
 /** How many of one message's links are asked for their titles. */
@@ -38,7 +40,7 @@ export function lookUpSentLinkTitles(text: string) {
       (url) => isPublicPage(url) && !asking.has(url) && !store.titleOf(url),
     )
     .slice(0, MAX_LINKS_PER_MESSAGE);
-  const userAgent = normalizeUserAgent(app.userAgentFallback);
+  const userAgent = normalizeUserAgent(electronUserAgent());
   for (const url of urls) {
     asking.add(url);
     void fetchPageTitle(url, userAgent)

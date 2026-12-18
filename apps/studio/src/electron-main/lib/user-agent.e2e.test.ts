@@ -62,10 +62,30 @@ const identity = process.argv
   ?.slice("--identity=".length);
 const captured = {};
 const server = http.createServer((req, res) => {
+  if (req.url === "/sw.js") {
+    res.writeHead(200, { "content-type": "text/javascript" });
+    res.end(SERVICE_WORKER);
+    return;
+  }
   Object.assign(captured, req.headers);
   res.writeHead(200, { "content-type": "text/html" });
   res.end("<!doctype html><title>ua</title>");
 });
+
+// A service worker that answers a message with its own navigator.userAgent.
+const SERVICE_WORKER = \`
+self.addEventListener("message", (event) =>
+  event.source.postMessage(navigator.userAgent),
+);
+\`;
+
+const WORKER_USER_AGENT = \`navigator.serviceWorker
+  .register("/sw.js")
+  .then(() => navigator.serviceWorker.ready)
+  .then((registration) => new Promise((resolve) => {
+    navigator.serviceWorker.onmessage = (event) => resolve(event.data);
+    registration.active.postMessage("userAgent");
+  }))\`;
 
 const PAGE_IDENTITY = \`({
   brands: navigator.userAgentData.brands
@@ -98,6 +118,10 @@ async function main() {
   }
   await win.loadURL(\`http://127.0.0.1:\${port}/\`);
   const page = await win.webContents.executeJavaScript(PAGE_IDENTITY, true);
+  page.workerUserAgent = await win.webContents.executeJavaScript(
+    WORKER_USER_AGENT,
+    true,
+  );
   process.stdout.write(
     "UA_E2E_RESULT " + JSON.stringify({ headers: captured, page }) + "\\n",
   );
@@ -120,6 +144,7 @@ interface HarnessResult {
     mobile: boolean;
     platform: string;
     userAgent: string;
+    workerUserAgent: string;
   };
 }
 
@@ -229,6 +254,8 @@ describe.runIf(ENABLED)("applyStandardUserAgent against real Electron", () => {
     expect(headers["sec-ch-ua"]).toBe(page.brands);
     expect(userAgent).toBe(page.userAgent);
     expect(page.languages.length).toBeGreaterThan(0);
+    // A site's service worker reads the same UA as its page.
+    expect(page.workerUserAgent).toBe(page.userAgent);
   }, 90_000);
 
   // The identity the listed origins get: the app names itself in the brand

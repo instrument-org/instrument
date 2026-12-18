@@ -183,6 +183,7 @@ const SEND_THIS: Record<
   chat: "Send this message",
   comment: "Post this comment",
   email: "Send this email",
+  other: "Use this",
   post: "Post this",
   text: "Send this text",
 };

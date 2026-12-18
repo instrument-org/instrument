@@ -982,7 +982,7 @@ export namespace SessionMessageDataPart {
       partId: StoreId.PartSchema,
     }),
     cc: z.string().optional(),
-    kind: z.enum(["email", "text", "chat", "post", "comment"]),
+    kind: z.enum(["email", "text", "chat", "post", "comment", "other"]),
     subject: z.string().optional(),
     to: z.string().optional(),
     via: z.string().optional(),

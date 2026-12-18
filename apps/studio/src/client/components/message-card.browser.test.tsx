@@ -246,6 +246,51 @@ test("a prompt for another app's agent only copies", async () => {
   `);
 });
 
+test("a draft for a profile has Edit, and its Send asks the chat to put it there", async () => {
+  const part = textPart(
+    [
+      "```message",
+      "---",
+      "message: other",
+      "to: People who visit the profile",
+      "via: LinkedIn",
+      "---",
+      "Sam and I build furniture people keep for decades.",
+      "```",
+    ].join("\n"),
+  );
+  const value = {
+    isSending: vi.fn(() => false),
+    lastSend: vi.fn(() => undefined),
+    send: vi.fn(),
+  };
+  const screen = await renderInBrowser(
+    <div style={{ width: 560 }}>
+      <MessageCardSendsContext value={value}>
+        <AssistantMessage part={part} chatId={chatId} />
+      </MessageCardSendsContext>
+    </div>,
+  );
+
+  await expect
+    .element(screen.getByRole("button", { exact: true, name: "Edit" }))
+    .toBeVisible();
+  await userEvent.click(
+    screen.getByRole("button", { exact: true, name: "Send" }),
+  );
+  expect(value.send).toHaveBeenCalledWith({
+    body: "Sam and I build furniture people keep for decades.",
+    card: {
+      fence: 0,
+      messageId: part.metadata.messageId,
+      partId: part.metadata.id,
+    },
+    kind: "other",
+    to: "People who visit the profile",
+    via: "LinkedIn",
+  });
+});
+
 describe("a Slack message card in a chat's own reply", () => {
   const SLACK = [
     "```message",

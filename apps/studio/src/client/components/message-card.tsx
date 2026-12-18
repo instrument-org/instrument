@@ -101,9 +101,8 @@ const GMAIL_HOME = "https://mail.google.com/";
  * filled in, in the mail app or in Gmail, or shares anything else. A message
  * the agent sends itself has Copy alone, since the user only reads it.
  *
- * An email, text, chat message, post or comment card in a chat's own reply has
- * a Send that asks the chat's agent to send it, with a caret for the ways out
- * where there are any. The card says it is being sent while that turn runs,
+ * Any card but a prompt in a chat's own reply has a Send that asks the chat's
+ * agent to send it, with a caret for the ways out where there are any. The card says it is being sent while that turn runs,
  * and once the agent marks it sent, when, with the sent message a click away
  * where it has an address; a turn that ends without the mark leaves Send to
  * press again.

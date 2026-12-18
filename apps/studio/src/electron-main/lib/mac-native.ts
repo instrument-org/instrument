@@ -728,6 +728,54 @@ export async function pickPhotos({
 }
 
 /**
+ * The system's print dialog for a PDF or picture, run by the helper in its
+ * own process: Chromium's runs app-modal and stops every window until it
+ * closes. A PDF prints at its own size unless `fit`; a picture is always
+ * fitted to the paper. Undefined in a build without the helper.
+ */
+export async function printWithHelper({
+  file,
+  fit = false,
+  title,
+}: {
+  file: string;
+  fit?: boolean;
+  title: string;
+}): Promise<"canceled" | "printed" | undefined> {
+  const helper = macHelperBinPath();
+  if (helper === undefined) {
+    return undefined;
+  }
+  // The helper reads an argument starting with -- as an option.
+  const shownTitle = title.replace(/^-+/, "").trim() || path.basename(file);
+  try {
+    const { stdout } = await execFileAsync(
+      helper,
+      [
+        "print",
+        "--file",
+        file,
+        "--title",
+        shownTitle,
+        ...(fit ? ["--fit"] : []),
+      ],
+      // As long as a person may take to set up a print.
+      { timeout: 60 * 60_000 },
+    );
+    return z
+      .object({ result: z.enum(["canceled", "printed"]) })
+      .parse(JSON.parse(stdout)).result;
+  } catch (error) {
+    // The helper's reason, a sentence on stderr, in place of the command line.
+    const { stderr } = z
+      .object({ stderr: z.string() })
+      .catch({ stderr: "" })
+      .parse(error);
+    throw stderr.trim() ? new Error(stderr.trim(), { cause: error }) : error;
+  }
+}
+
+/**
  * What the Finder knows about a folder's entries beyond what `stat` says:
  * packages, hidden extensions, hidden entries and aliases. Nothing off macOS
  * or in a build without the module, which leaves the listing as `stat` has it.

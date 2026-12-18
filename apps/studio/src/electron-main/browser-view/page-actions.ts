@@ -1,3 +1,4 @@
+import { printPage } from "@/electron-main/lib/print-file";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { ShareMenu, webContents, type WebContents } from "electron";
@@ -7,8 +8,8 @@ import { savePageWithDialog } from "./save-page";
 import { isHttpUrl } from "./window-open-policy";
 
 /**
- * A browser guest by its contents id. Only a `<webview>` guest is saved; any
- * other contents is refused, so a window cannot be saved through this.
+ * A browser guest by its contents id. Only a `<webview>` guest is saved or
+ * printed; any other contents is refused, so a window cannot be through this.
  */
 function guestOf(webContentsId: number): null | WebContents {
   const guest = webContents.fromId(webContentsId);
@@ -67,4 +68,10 @@ export async function savePageAs({
     return;
   }
   await savePageWithDialog(guest, getCallingWindow(callerId));
+}
+
+/** The system's print dialog for a page; "canceled" when the person closes it. */
+export async function printPageById(webContentsId: number) {
+  const guest = guestOf(webContentsId);
+  return guest ? printPage(guest) : "canceled";
 }

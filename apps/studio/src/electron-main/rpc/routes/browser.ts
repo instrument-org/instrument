@@ -40,6 +40,7 @@ import {
   pageMediaChanged,
 } from "@/electron-main/browser-view/page-media";
 import {
+  printPageById,
   savePageAs,
   sharePage,
   viewPageSource,
@@ -63,6 +64,7 @@ import { siteIconDeps } from "@/electron-main/lib/app-protocol";
 import { rememberPageIcon as keepPageIcon } from "@/electron-main/lib/site-icons";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import { base } from "@/electron-main/rpc/base";
+import { printPage } from "@/electron-main/lib/print-file";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   type AdBlockingReport,
@@ -717,6 +719,10 @@ const downloads = {
 
 /** What a page's menu asks of the main process. */
 const page = {
+  /** The system's print dialog for a page, by its guest's contents id. */
+  print: base
+    .input(z.object({ webContentsId: z.number() }))
+    .handler(({ input }) => printPageById(input.webContentsId)),
   /** Asks where, then saves the page, by its guest's contents id. */
   saveAs: base
     .input(z.object({ webContentsId: z.number() }))
@@ -1160,7 +1166,9 @@ const popup = {
           return;
         }
         case "print": {
-          popupContents.print();
+          printPage(popupContents).catch((error: unknown) => {
+            log.warn("Couldn’t print the popup", error);
+          });
           return;
         }
         case "reload": {

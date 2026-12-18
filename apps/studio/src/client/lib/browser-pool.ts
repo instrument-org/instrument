@@ -1,4 +1,5 @@
 import { captureException } from "@/client/lib/capture-exception";
+import { toast } from "@/client/lib/toast";
 import { keepListening } from "@/client/lib/keep-listening";
 import { focusPage, returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
@@ -191,7 +192,6 @@ interface WebviewElement extends HTMLElement {
   isLoading(): boolean;
   loadURL(url: string): Promise<void>;
   openDevTools(): void;
-  print(): Promise<void>;
   reload(): void;
   reloadIgnoringCache(): void;
   /** A message to the guest's preload, on a channel it listens on. */
@@ -1523,10 +1523,13 @@ function guestHandle(
       }, undefined);
     },
     print: () => {
-      // Settles once the dialog closes; one dismissed rejects, which says nothing.
-      guard(() => {
-        void webview.print().catch(() => null);
-      }, undefined);
+      // Main runs the dialog, on the Mac outside the app's process, since
+      // Chromium's own stops every window until it closes.
+      void rpcClient.browser.page.print
+        .call({ webContentsId })
+        .catch((error: unknown) => {
+          toast.error("Couldn’t print the page", { cause: error });
+        });
     },
     reload: ({ ignoreCache = false } = {}) => {
       guard(() => {

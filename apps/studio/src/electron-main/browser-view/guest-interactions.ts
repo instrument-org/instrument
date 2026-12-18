@@ -21,7 +21,10 @@ import {
 } from "electron";
 import { noop } from "radashi";
 
+import { printPage } from "@/electron-main/lib/print-file";
+
 import { downloadFromPage, saveAsFromPage } from "./downloads";
+import { log } from "./log";
 import { savePageWithDialog } from "./save-page";
 import { isFileUrl, isHttpUrl, pageAddressOfLink } from "./window-open-policy";
 
@@ -242,7 +245,9 @@ function tabPageItems(
     },
     {
       click: () => {
-        guest.print();
+        printPage(guest).catch((error: unknown) => {
+          log.warn("Couldn’t print the page", error);
+        });
       },
       label: "Print…",
     },

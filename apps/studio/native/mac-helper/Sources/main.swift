@@ -36,6 +36,7 @@ import Foundation
 //   instrument-mac icloud-folders
 //   instrument-mac finder-favorites
 //   instrument-mac pick-photos --to <folder> [--title <t>]
+//   instrument-mac print --file <pdf or picture> [--title <t>] [--fit]
 //
 // A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30
 // (local time), with an optional Z or offset. A calendar or list is named
@@ -523,8 +524,18 @@ case "pick-photos":
   guard let to = given["to"], !to.isEmpty else { fail("pick-photos takes --to <folder>.") }
   pickPhotos(to: URL(fileURLWithPath: to), title: given["title"] ?? "Choose Photos")
 
+// The system's print dialog for a PDF or picture, outside the app's process,
+// which it would otherwise stop until it closes. --fit fits a PDF's pages to
+// the paper as a picture's always are.
+case "print":
+  guard let file = given["file"], !file.isEmpty else { fail("print takes --file <path>.") }
+  let url = URL(fileURLWithPath: file)
+  printFile(
+    url, title: given["title"] ?? url.lastPathComponent,
+    fitToPaper: given["fit"] != nil || url.pathExtension.lowercased() != "pdf")
+
 default:
   fail(
-    "\(command) is not a command: calendars, lists, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, icloud-folders, finder-favorites, pick-photos, or access."
+    "\(command) is not a command: calendars, lists, events, reminders, add-event, update-event, delete-event, add-reminder, complete-reminder, update-reminder, delete-reminder, contacts, add-contact, update-contact, delete-contact, groups, add-to-group, remove-from-group, albums, photos, export, icloud-folders, finder-favorites, pick-photos, print, or access."
   )
 }

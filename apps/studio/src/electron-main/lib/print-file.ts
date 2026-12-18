@@ -1,7 +1,12 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { isPrintableFile } from "@/shared/print-file";
-import { BrowserWindow, session, type WebContents } from "electron";
+import { app, BrowserWindow, session, type WebContents } from "electron";
+
+import { printWithHelper } from "./mac-native";
 
 /**
  * How long a PDF has to load before printing gives up: also what a PDF that
@@ -52,16 +57,27 @@ function pdfReady(contents: WebContents): Promise<void> {
 }
 
 /**
- * Prints a PDF or picture on disk through the system's print dialog: loaded
- * into a window no one sees, as Chromium prints a PDF from its own viewer,
- * so the printer gets the file's own pages rather than a picture of the
- * app's viewer. "canceled" when the person closes the dialog.
+ * Prints a PDF or picture on disk through the system's print dialog. On the
+ * Mac the helper runs the dialog, since Chromium's stops every window of the
+ * app until it closes. Elsewhere the file is loaded into a window no one
+ * sees, as Chromium prints a PDF from its own viewer, so the printer gets the
+ * file's own pages rather than a picture of the app's viewer. "canceled"
+ * when the person closes the dialog.
  */
 export async function printFile(
   hostPath: string,
 ): Promise<"canceled" | "printed"> {
   if (!isPrintableFile(hostPath)) {
     throw new Error("This kind of file can’t be printed");
+  }
+  if (process.platform === "darwin") {
+    const result = await printWithHelper({
+      file: hostPath,
+      title: path.basename(hostPath),
+    });
+    if (result !== undefined) {
+      return result;
+    }
   }
   const isPdf = /\.pdf$/i.test(hostPath);
   const window = new BrowserWindow({
@@ -110,4 +126,51 @@ export async function printFile(
   } finally {
     window.destroy();
   }
+}
+
+/** Countries whose paper is US Letter; the rest of the world uses A4. */
+const LETTER_COUNTRIES = new Set(["CA", "CL", "CO", "MX", "PH", "US", "VE"]);
+
+/**
+ * Prints a web page through the system's print dialog. On the Mac the page
+ * is laid out as a PDF on the region's paper and the helper runs the dialog,
+ * fitting it to the paper chosen there, since Chromium's dialog stops every
+ * window of the app until it closes. Elsewhere Chromium's own dialog.
+ */
+export async function printPage(
+  contents: WebContents,
+): Promise<"canceled" | "printed"> {
+  if (process.platform === "darwin") {
+    const folder = await fs.mkdtemp(
+      path.join(os.tmpdir(), "instrument-print-"),
+    );
+    try {
+      const file = path.join(folder, "page.pdf");
+      const pageSize = LETTER_COUNTRIES.has(app.getLocaleCountryCode())
+        ? "Letter"
+        : "A4";
+      await fs.writeFile(file, await contents.printToPDF({ pageSize }));
+      const result = await printWithHelper({
+        file,
+        fit: true,
+        title: contents.getTitle() || contents.getURL(),
+      });
+      if (result !== undefined) {
+        return result;
+      }
+    } finally {
+      await fs.rm(folder, { force: true, recursive: true });
+    }
+  }
+  return new Promise((resolve, reject) => {
+    contents.print({}, (success, failureReason) => {
+      if (success) {
+        resolve("printed");
+      } else if (failureReason === "Print job canceled") {
+        resolve("canceled");
+      } else {
+        reject(new Error(failureReason));
+      }
+    });
+  });
 }

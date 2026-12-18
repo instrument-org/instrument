@@ -224,6 +224,9 @@ export function TabStrip({
   const [heldRoom, setHeldRoom] = useState<number>();
   // The room the tabs have, once the row has been measured.
   const [room, setRoom] = useState<number>();
+  // Where each drawn tab's right edge is this frame, so a tab opening beside
+  // one still narrowing starts at its edge rather than on top of it.
+  const rightEdges = useRef(new Map<string, () => number>());
 
   const isListChanged =
     keys.length !== seen.length ||
@@ -377,6 +380,14 @@ export function TabStrip({
           return (
             <Tab
               arrives={arriving.includes(tab.key)}
+              arrivesAt={() => {
+                const before = drawn[index - 1]?.tab.key;
+                return (
+                  (before === undefined
+                    ? undefined
+                    : rightEdges.current.get(before)?.()) ?? 0
+                );
+              }}
               density={place?.density ?? "icon"}
               isCarried={carriedKey === tab.key}
               isClosing={isClosing}
@@ -403,6 +414,14 @@ export function TabStrip({
               }}
               onContextMenu={(event) => {
                 onContextMenu?.(tab.key, event);
+              }}
+              onDrawn={(rightEdge) => {
+                rightEdges.current.set(tab.key, rightEdge);
+                return () => {
+                  if (rightEdges.current.get(tab.key) === rightEdge) {
+                    rightEdges.current.delete(tab.key);
+                  }
+                };
               }}
               onGone={() => {
                 setClosing((current) =>
@@ -527,19 +546,23 @@ function useEased(
     room,
     transition,
   }: {
-    from?: number;
+    /** Where it starts, read as it is first drawn. */
+    from?: (() => number) | number;
     jumps: boolean;
     onDone?: () => void;
     room: number | undefined;
     transition: Transition;
   },
 ): MotionValue<number> {
-  const value = useMotionValue(from ?? target);
-  const aimedAt = useRef(from ?? target);
+  const value = useMotionValue(typeof from === "number" ? from : target);
+  const aimedAt = useRef(from === undefined ? target : undefined);
   const roomAt = useRef(room);
   useLayoutEffect(() => {
     const isResized = roomAt.current !== room;
     roomAt.current = room;
+    if (aimedAt.current === undefined && typeof from === "function") {
+      value.jump(from());
+    }
     if (aimedAt.current === target) {
       if (onDone && !value.isAnimating() && value.get() === target) {
         onDone();
@@ -709,6 +732,7 @@ function focusSiblingTab(from: Element, direction: -1 | 1) {
 
 function Tab({
   arrives,
+  arrivesAt,
   density,
   easing,
   heldGrab,
@@ -721,6 +745,7 @@ function Tab({
   nextIsSelected,
   onClose,
   onContextMenu,
+  onDrawn,
   onGone,
   onPress,
   onSelect,
@@ -731,6 +756,8 @@ function Tab({
 }: {
   /** It opened since the strip last changed, so it starts at no width. */
   arrives: boolean;
+  /** Where its left edge starts when it arrives: the right edge of the tab before it, wherever that is now. */
+  arrivesAt: () => number;
   density: TabDensity;
   /** How it moves to its place and width (`useEased`). */
   easing: Omit<Parameters<typeof useEased>[1], "from" | "onDone">;
@@ -748,6 +775,8 @@ function Tab({
   nextIsSelected: boolean;
   onClose?: () => void;
   onContextMenu?: (event: React.MouseEvent) => void;
+  /** It is drawn, with how to read its right edge this frame; the cleanup it returns runs when it goes. */
+  onDrawn: (rightEdge: () => number) => () => void;
   /** Its collapse after a close has ended. */
   onGone: () => void;
   /** A primary press, which the strip's owner may make a drag of. */
@@ -780,12 +809,19 @@ function Tab({
   if (!isClosing && !isCarried && density !== shown) {
     setShown(density);
   }
-  const placed = useEased(left, easing);
+  const placed = useEased(left, {
+    ...easing,
+    ...(arrives ? { from: arrivesAt } : {}),
+  });
   const sized = useEased(width, {
     ...easing,
     ...(arrives ? { from: 0 } : {}),
     ...(isClosing ? { onDone: onGone } : {}),
   });
+  useLayoutEffect(
+    () => onDrawn(() => placed.get() + sized.get()),
+    [onDrawn, placed, sized],
+  );
   const opacity = useEased(isClosing || isCarried ? 0 : 1, {
     ...easing,
     ...(arrives ? { from: 0 } : {}),

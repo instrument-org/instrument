@@ -445,13 +445,14 @@ describe("a strip with more tabs than icons fit", () => {
     const frames: { hasTab: boolean; scrollWidth: number }[] = [];
     let isWatching = true;
     const watch = () => {
+      if (!isWatching) {
+        return;
+      }
       frames.push({
         hasTab: document.querySelector('[data-tab-key="t11"]') !== null,
         scrollWidth: scroller().scrollWidth,
       });
-      if (isWatching) {
-        requestAnimationFrame(watch);
-      }
+      requestAnimationFrame(watch);
     };
     requestAnimationFrame(watch);
     await screen.rerender(
@@ -510,6 +511,39 @@ describe("a strip that squeezes", () => {
     );
     expect(name?.classList.contains("sr-only")).toBe(false);
     expect(name?.getBoundingClientRect().width).toBeGreaterThan(10);
+  });
+
+  it("opens a tab beside ones still narrowing without lying over them", async () => {
+    const screen = await renderInBrowser(<Squeezing count={2} width={600} />);
+    let worst = 0;
+    let isWatching = true;
+    const watch = () => {
+      const boxes = [...document.querySelectorAll("[data-tab-key]")].map(
+        (element) => element.getBoundingClientRect(),
+      );
+      for (const [index, box] of boxes.entries()) {
+        const before = boxes[index - 1];
+        if (before) {
+          worst = Math.max(worst, before.right - box.left);
+        }
+      }
+      if (isWatching) {
+        requestAnimationFrame(watch);
+      }
+    };
+    requestAnimationFrame(watch);
+    for (const count of [3, 4, 5, 6]) {
+      await screen.rerender(<Squeezing count={count} width={600} />);
+    }
+    await expect
+      .poll(
+        () =>
+          tab("t5").getBoundingClientRect().width ===
+          tab("t1").getBoundingClientRect().width,
+      )
+      .toBe(true);
+    isWatching = false;
+    expect(worst).toBeLessThan(0.5);
   });
 
   it("scrolls its tabs as icons, the one up named, once icons no longer fit", async () => {

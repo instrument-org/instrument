@@ -52,9 +52,9 @@ const DEV_RELAUNCH_EXIT_CODE = 75;
 const LINES = {
   "stopped-again":
     "It stopped again while starting. Downloading a fresh copy may help.",
-  "stopped-once": "It stopped while starting. Update it or try again.",
-  "stopped-twice": "It stopped twice while starting. Update it or try again.",
-} satisfies Record<RecoveryReason, string>;
+  "stopped-once": undefined,
+  "stopped-twice": undefined,
+} satisfies Record<RecoveryReason, string | undefined>;
 
 const DOWNLOAD = { action: "download", label: `Download ${APP_NAME}` } as const;
 const TRY_AGAIN = { action: "try-again", label: "Try again" } as const;
@@ -183,7 +183,8 @@ export async function openRecoveryWindow({
           ],
     card,
     line: LINES[reason],
-    title: `${APP_NAME} didn’t open`,
+    // copy: neil
+    title: `${APP_NAME} encountered a problem when trying to open`,
   });
 
   /** Sizes the window to what the page has in it, which is never less than the window to the document. */

@@ -44,7 +44,7 @@ export type LogCard =
 export type RecoveryView = {
   buttons: Button[];
   card?: LogCard;
-  line: string;
+  line?: string;
   /** How far a download has come, 0 to 100. */
   progress?: number;
   title: string;
@@ -108,7 +108,7 @@ ${
 
 /** The page's contents for a view, which replace the ones before in the page already loaded. */
 export function contentsOf(view: RecoveryView, icon: string): string {
-  return `<header>${icon ? `<img src="${icon}" alt="">` : ""}<div><h1>${escapeHtml(view.title)}</h1><p>${escapeHtml(view.line)}</p></div></header>
+  return `<header>${icon ? `<img src="${icon}" alt="">` : ""}<div><h1>${escapeHtml(view.title)}</h1>${view.line ? `<p>${escapeHtml(view.line)}</p>` : ""}</div></header>
 ${view.card ? cardOf(view.card) : ""}
 ${view.progress === undefined ? "" : `<div class="progress"><div style="width: ${Math.max(0, Math.min(100, view.progress)).toFixed(1)}%"></div></div>`}
 ${
@@ -138,7 +138,7 @@ form { display: flex; flex-direction: column; gap: 20px; margin: 0; padding: 16p
 header { display: flex; gap: 16px; }
 header img { flex: none; width: 48px; height: 48px; }
 header div { min-width: 0; }
-h1 { margin: 0 0 4px; font-size: 16px; font-weight: 600; line-height: 24px; }
+h1 { margin: 0 0 4px; font-size: 16px; font-weight: 600; line-height: 24px; text-wrap: balance; }
 p { margin: 0; }
 header p { color: var(--muted); }
 section { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }

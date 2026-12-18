@@ -24,6 +24,7 @@ const GROUPS: [string, TabGroup][] = [
         holds: { apps: [], files: [], sites: [] },
         id: CHAT,
         lastUserMessageAt: 0,
+        messageCount: 0,
         project: "house",
         sessionId: StoreId.newSessionId(),
         starred: false,

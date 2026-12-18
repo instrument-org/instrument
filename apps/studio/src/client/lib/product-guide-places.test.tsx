@@ -175,6 +175,7 @@ const CHAT: Chat = {
   holds: { apps: [], files: [], sites: [] },
   id: ChatIdSchema.parse("2026-11-14-chat"),
   lastUserMessageAt: 0,
+  messageCount: 0,
   project: PROJECT.id,
   sessionId: StoreId.newSessionId(),
   starred: false,

@@ -353,6 +353,7 @@ function listedChat(state: Partial<Chat>): Chat {
     holds: { apps: [], files: [], sites: [] },
     id: CHAT,
     lastUserMessageAt: 0,
+    messageCount: 0,
     sessionId: StoreId.newSessionId(),
     starred: false,
     status: "idle",

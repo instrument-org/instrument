@@ -29,6 +29,7 @@ const chat = (id: Chat["id"], marks: Partial<Chat> = {}): Chat => ({
   holds: { apps: [], files: [], sites: [] },
   id,
   lastUserMessageAt: 1,
+  messageCount: 0,
   sessionId: StoreId.newSessionId(),
   starred: false,
   status: "idle",

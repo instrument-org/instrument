@@ -108,6 +108,8 @@ export const ChatSchema = z.object({
   lastReplyAt: z.number().optional(),
   /** When the user last sent a message, in ms, the notes the app writes the agent aside, an answer on a card among them; the chat's creation before one is saved. */
   lastUserMessageAt: z.number(),
+  /** How long the chat's own conversation is (`conversationLength`): each message the user typed and one reply per turn that said something. */
+  messageCount: z.number(),
   /** The step the chat's own turn is on, while it has one; never a task's. */
   ownStep: z.string().optional(),
   /** Whether the chat's own session has a turn under way, whatever its tasks do. */
@@ -596,6 +598,7 @@ interface ChatDigest {
   lastReplyAt?: number;
   lastUserMessageAt?: number;
   madeFiles: string[];
+  messageCount: number;
   /** Whether the chat's last turn ended in an error with nothing said after it. */
   failed: boolean;
   /** Whether that error was a usage limit, which `failed` then leaves out. */
@@ -806,6 +809,7 @@ async function chatFor(
       ? {}
       : { lastReplyAt: digest.lastReplyAt }),
     lastUserMessageAt: digest.lastUserMessageAt ?? createdAt,
+    messageCount: digest.messageCount,
     ...(ownStep ? { ownStep } : {}),
     ownWorking,
     ...(status === "limited" && {
@@ -979,6 +983,7 @@ function digestOf(
     ...(limit && { limit }),
     answeredAt: answeredAtOf(messages),
     madeFiles: filesHeld(messages),
+    messageCount: conversationLength(messages),
     ...(planRefusal && { planRefusal }),
     openedHosts: commands.flatMap(openedHostsIn),
     firstAsk: root ? askedIn(root) : "",
@@ -1121,6 +1126,34 @@ function filesHeld(messages: SessionMessage.WithParts[]): string[] {
  */
 function firstLine(text: string): string {
   return excerptOf(text, LATEST_MAX);
+}
+
+/**
+ * The messages a person sees in a chat: each one they typed, and one reply
+ * for each message or turn the agent answered with words, however many steps
+ * it took to get there. A turn's steps are each an assistant message, so a
+ * raw count reads as steps rather than conversation.
+ */
+function conversationLength(
+  messages: readonly SessionMessage.WithParts[],
+): number {
+  let count = 0;
+  let answered = true;
+  for (const message of messages) {
+    if (message.role === "user") {
+      const typed = isTypedByUser(message);
+      if (typed) {
+        count += 1;
+      }
+      if (typed || startsTurn(message)) {
+        answered = false;
+      }
+    } else if (message.role === "assistant" && !answered && hasWords(message)) {
+      answered = true;
+      count += 1;
+    }
+  }
+  return count;
 }
 
 function hasWords(message: SessionMessage.WithParts): boolean {

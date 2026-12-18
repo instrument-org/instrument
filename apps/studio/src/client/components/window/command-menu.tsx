@@ -46,6 +46,7 @@ import {
   useAppsBySlug,
 } from "@/client/components/window/apps-by-slug";
 import { useShowChatGroup } from "@/client/components/window/chat-group";
+import { ChatMessageCount } from "@/client/components/window/chat-message-count";
 import {
   isAtWork,
   ChatMarkIcon,
@@ -1972,7 +1973,7 @@ function GroupRowText({
   );
 }
 
-/** What a chat's row ends with: the marks of what it holds, as the chat list has them but for the row to press, then the day it was last talked to. */
+/** What a chat's row ends with: the marks of what it holds, as the chat list has them but for the row to press, how long it is, then the day it was last talked to. */
 function ChatEnding({
   appsBySlug,
   chat,
@@ -1992,6 +1993,7 @@ function ChatEnding({
           holds={chat.holds}
         />
       </span>
+      <ChatMessageCount chat={chat} />
       <span className="min-w-10 shrink-0 text-right text-[11px] text-muted-foreground tabular-nums">
         {activityLabel(new Date(chat.lastUserMessageAt), now)}
       </span>

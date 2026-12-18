@@ -19,6 +19,7 @@ function chatAt(index: number): Chat {
     holds: { apps: [], files: [], sites: [] },
     id: ChatIdSchema.parse(`2026-01-05-chat-${index.toString()}`),
     lastUserMessageAt: START + index * 60_000,
+    messageCount: 0,
     sessionId: StoreId.newSessionId(),
     starred: false,
     status: "idle",

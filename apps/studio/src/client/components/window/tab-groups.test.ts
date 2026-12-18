@@ -92,6 +92,7 @@ describe("the tab groups another window has open", () => {
     holds: { apps: [], files: [], sites: [] },
     id,
     lastUserMessageAt: 1,
+    messageCount: 0,
     sessionId: StoreId.newSessionId(),
     starred: false,
     status: "idle",

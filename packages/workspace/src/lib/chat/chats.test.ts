@@ -497,6 +497,46 @@ describe("listChats", () => {
     expect((await listChats())[0]?.lastUserMessageAt).toBe(at(6).getTime());
   });
 
+  it("counts each typed message and one reply per answer, however many steps it took", async () => {
+    const chatId = await freshChat();
+    const sessionId = await session(chatId, "Groceries");
+    await userSays(chatId, sessionId, "make a list", 1);
+    await agentSays(chatId, sessionId, "Checking the pantry", { minute: 2 });
+    await agentSays(chatId, sessionId, "Here is the list", { minute: 3 });
+
+    const messageId = StoreId.newMessageId();
+    const woke = await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        role: "user",
+        metadata: { createdAt: at(4), sessionId },
+        parts: [
+          {
+            type: "data-taskEvent",
+            data: {
+              events: [
+                {
+                  sessionId: StoreId.newSessionId(),
+                  status: "done",
+                  title: "Check the pantry",
+                },
+              ],
+            },
+            metadata: partMetadata({ messageId, sessionId }),
+          },
+        ],
+      },
+      await chatFor(sessionId),
+    );
+    expect(woke.isOk()).toBe(true);
+    await agentSays(chatId, sessionId, "The pantry check is done", {
+      minute: 5,
+    });
+    await userSays(chatId, sessionId, "include milk", 6);
+
+    expect((await listChats())[0]?.messageCount).toBe(4);
+  });
+
   // What the person did on a card or a page reaches the agent as a note the
   // app wrote, so none of it is a message they sent.
   it.each<{

@@ -126,6 +126,7 @@ function chat(id: string, title: string, project: string, at: number): Chat {
     holds: { apps: [], files: [], sites: [] },
     id: ChatIdSchema.parse(`2026-12-02-${id}`),
     lastUserMessageAt: at,
+    messageCount: 0,
     project,
     sessionId: StoreId.newSessionId(),
     starred: false,

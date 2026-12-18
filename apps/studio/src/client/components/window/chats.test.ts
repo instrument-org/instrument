@@ -385,6 +385,7 @@ describe("chat order by the user's messages", () => {
       id: "a",
       createdAt: 1,
       lastUserMessageAt: 3,
+      messageCount: 0,
       updatedAt: 10,
     };
     const chats = [
@@ -584,6 +585,7 @@ describe("a chat's head while its first message is on its way", () => {
       holds: { apps: [], files: [], sites: [] },
       id: ChatIdSchema.parse("2026-11-09-water-the-beans"),
       lastUserMessageAt: 0,
+      messageCount: 0,
       sessionId: StoreId.newSessionId(),
       starred: false,
       status: "idle",

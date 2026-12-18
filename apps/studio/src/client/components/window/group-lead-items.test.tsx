@@ -47,6 +47,7 @@ const CHAT: Chat = {
   holds: { apps: [], files: [], sites: [] },
   id: TRIP,
   lastUserMessageAt: 0,
+  messageCount: 0,
   sessionId: StoreId.newSessionId(),
   starred: false,
   status: "idle",

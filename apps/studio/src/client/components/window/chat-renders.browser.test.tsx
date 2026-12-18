@@ -112,6 +112,7 @@ function seedChat(id: ChatId, turns: number) {
     id,
     firstAsk: "Message 1",
     lastUserMessageAt: now.getTime(),
+    messageCount: 0,
     latest: { at: now.getTime(), kind: "reply", text: "Pass" },
     sessionId,
     starred: false,

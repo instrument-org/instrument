@@ -519,6 +519,7 @@ it("seeds a computer's wells on their first read from the projects whose chats m
     holds: { apps: [], files: [], sites: [] },
     id: ChatIdSchema.parse(`2026-12-02-${id}`),
     lastUserMessageAt: at,
+    messageCount: 0,
     project,
     sessionId: StoreId.newSessionId(),
     starred: false,

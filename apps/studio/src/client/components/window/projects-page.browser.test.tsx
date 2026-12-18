@@ -41,6 +41,7 @@ function chat(id: string, project: string, at: Date, archived = false): Chat {
     holds: { apps: [], files: [], sites: [] },
     id: ChatIdSchema.parse(`2026-12-02-${id}`),
     lastUserMessageAt: at.getTime(),
+    messageCount: 0,
     project,
     sessionId: StoreId.newSessionId(),
     starred: false,

@@ -24,6 +24,7 @@ const chat = (
   holds: { apps: [], files: [], sites: [] },
   id: ChatIdSchema.parse(`2026-11-20-${name}`),
   lastUserMessageAt: NOW - daysAgo * DAY,
+  messageCount: 0,
   sessionId: StoreId.newSessionId(),
   starred: false,
   status: "idle",

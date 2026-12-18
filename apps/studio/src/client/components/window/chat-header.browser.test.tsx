@@ -22,6 +22,7 @@ const CHAT: Chat = {
   holds: { apps: [], files: [], sites: [] },
   id: ChatIdSchema.parse("2026-11-14-roofer-quotes"),
   lastUserMessageAt: 0,
+  messageCount: 0,
   sessionId: StoreId.newSessionId(),
   starred: false,
   status: "idle",

@@ -60,6 +60,7 @@ function chat(id: Chat["id"], title: string): Chat {
     holds: { apps: [], files: [], sites: [] },
     id,
     lastUserMessageAt: 0,
+    messageCount: 0,
     sessionId: StoreId.newSessionId(),
     starred: false,
     status: "idle",

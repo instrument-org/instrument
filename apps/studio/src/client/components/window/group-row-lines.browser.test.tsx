@@ -17,6 +17,7 @@ const WORKING: Chat = {
   holds: { apps: [], files: [], sites: [] },
   id: CHAT_ID,
   lastUserMessageAt: 0,
+  messageCount: 0,
   sessionId: StoreId.newSessionId(),
   starred: false,
   status: "working",

@@ -1,5 +1,4 @@
 import { displayLocale } from "@/client/lib/display-locale";
-import type { RefObject } from "react";
 
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
@@ -11,15 +10,13 @@ import {
 } from "@/client/hooks/use-file-presence";
 import { downloadFile } from "@/client/lib/file-actions";
 import { getFileKindLabel, getFileType } from "@/shared/get-file-type";
-import { readUnknownDuration } from "@/client/lib/media-duration";
 import { displayPath } from "@/client/lib/path-utils";
 import { cn } from "@/client/lib/utils";
 import { nameOfPath } from "@instrument-org/workspace/client";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
-import { PlayIcon } from "@phosphor-icons/react/Play";
 import { rpcClient } from "@/client/rpc/client";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useContext, useRef, useState } from "react";
+import { useContext, useState } from "react";
 
 import { usePrefetchFileOpenTarget } from "../hooks/use-file-open-target";
 import { useNearViewport } from "../hooks/use-near-viewport";
@@ -35,6 +32,7 @@ import { MediaCardShell } from "./media-card-shell";
 import { MediaOverlayButton } from "./media-overlay-button";
 import { OpenFileButton } from "./open-file-button";
 import { PictureCard } from "./picture-card";
+import { VideoCard } from "./video-card";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -58,44 +56,7 @@ export function FilePreviewCard({
   shape?: MediaCardShape;
 }) {
   const { filename, mimeType } = file;
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const videoTimeoutRef = useRef<null | number>(null);
-  const [videoProgress, setVideoProgress] = useState(0);
-  const [timeRemaining, setTimeRemaining] = useState<null | number>(null);
-  const [videoDuration, setVideoDuration] = useState<null | number>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-
   const fileType = getFileType({ filename, mimeType });
-
-  const handleMouseEnter = () => {
-    if (fileType === "video" && videoRef.current) {
-      videoTimeoutRef.current = window.setTimeout(() => {
-        // Every way this rejects is ordinary: the pointer leaving pauses the
-        // element and aborts the play still resolving, a source the platform
-        // cannot decode never starts one, and autoplay policy can refuse
-        // outright. So it is caught rather than reported -- unhandled is what
-        // `void` on its own leaves it -- and the playing state, claimed
-        // optimistically above, goes back to what the element is actually
-        // doing.
-        void videoRef.current?.play().catch(() => {
-          setIsPlaying(false);
-        });
-        setIsPlaying(true);
-      }, 500);
-    }
-  };
-
-  const handleMouseLeave = () => {
-    if (fileType === "video" && videoRef.current) {
-      if (videoTimeoutRef.current !== null) {
-        clearTimeout(videoTimeoutRef.current);
-        videoTimeoutRef.current = null;
-      }
-      videoRef.current.pause();
-      videoRef.current.currentTime = 0;
-      setIsPlaying(false);
-    }
-  };
 
   // The card stays whatever became of the file; it is drawn as gone once the
   // origin says so, which is asked only once the card is near the viewport.
@@ -112,42 +73,7 @@ export function FilePreviewCard({
         shape={shape}
       />
     ) : fileType === "video" ? (
-      <VideoPreviewCard
-        file={file}
-        handleMouseEnter={handleMouseEnter}
-        handleMouseLeave={handleMouseLeave}
-        isMissing={isMissing}
-        isPlaying={isPlaying}
-        onClick={onClick}
-        // From every durationchange rather than once at loadedmetadata: a
-        // recording that names no length reports Infinity there, and its
-        // length arrives once `readUnknownDuration` has read to its end.
-        onDurationChange={(e) => {
-          const { duration } = e.currentTarget;
-          setVideoDuration(Number.isFinite(duration) ? duration : null);
-        }}
-        onLoadedMetadata={(e) => {
-          readUnknownDuration(e.currentTarget);
-        }}
-        onTimeUpdate={(e) => {
-          const { currentTime, duration } = e.currentTarget;
-          setVideoProgress(
-            Number.isFinite(duration) && duration > 0
-              ? (currentTime / duration) * 100
-              : 0,
-          );
-          setTimeRemaining(
-            Number.isFinite(duration) && duration > 0
-              ? duration - currentTime
-              : null,
-          );
-        }}
-        shape={shape}
-        timeRemaining={timeRemaining}
-        videoDuration={videoDuration}
-        videoProgress={videoProgress}
-        videoRef={videoRef}
-      />
+      <VideoCard file={file} onOpen={onClick} />
     ) : (
       <FileRowCard
         keepsActionsRoom={keepsActionsRoom}
@@ -457,12 +383,6 @@ function FileRowCard({
   );
 }
 
-function formatTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
-
 /**
  * A drawing as a media tile: the picture Excalidraw draws of it, which is what
  * a reply naming one is handing over. It opens on a click like an image; its
@@ -545,131 +465,5 @@ function MissingBadge() {
     <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white">
       {FILE_MISSING_LABEL}
     </div>
-  );
-}
-
-function VideoPreviewCard({
-  file,
-  handleMouseEnter,
-  handleMouseLeave,
-  isMissing,
-  isPlaying,
-  onClick,
-  onDurationChange,
-  onLoadedMetadata,
-  onTimeUpdate,
-  shape,
-  timeRemaining,
-  videoDuration,
-  videoProgress,
-  videoRef,
-}: {
-  file: ViewerFile;
-  handleMouseEnter: () => void;
-  handleMouseLeave: () => void;
-  isMissing?: boolean;
-  isPlaying: boolean;
-  onClick: () => void;
-  onDurationChange: React.ReactEventHandler<HTMLVideoElement>;
-  onLoadedMetadata: React.ReactEventHandler<HTMLVideoElement>;
-  onTimeUpdate: React.ReactEventHandler<HTMLVideoElement>;
-  shape?: MediaCardShape;
-  timeRemaining: null | number;
-  videoDuration: null | number;
-  videoProgress: number;
-  videoRef: RefObject<HTMLVideoElement | null>;
-}) {
-  const { url } = file;
-  const fileActions = useFileActionVisibility(file);
-  const [resolveOpenTarget, setResolveOpenTarget] = useState(false);
-  const openControl = useFileOpenControl(resolveOpenTarget ? file : undefined);
-
-  const hasActions = fileActions.showDownload || openControl.showOpen;
-
-  const displayTime =
-    isPlaying && timeRemaining !== null ? timeRemaining : videoDuration;
-
-  return (
-    <MediaCardShell
-      bottomBar={
-        isMissing ? (
-          <MissingBadge />
-        ) : displayTime === null ? undefined : (
-          <div className="pointer-events-none absolute right-4 bottom-4 left-4 z-10 flex flex-col gap-1 opacity-0 transition-opacity duration-200 group-hover/media:opacity-100">
-            <span className="self-end text-xs font-medium text-white tabular-nums drop-shadow-sm">
-              {formatTime(displayTime)}
-            </span>
-            <div className="relative h-1 overflow-hidden rounded-full bg-white/30">
-              <div
-                className="absolute inset-y-0 left-0 rounded-full bg-white transition-all duration-100"
-                style={{ width: `${videoProgress}%` }}
-              />
-            </div>
-          </div>
-        )
-      }
-      className={cn(isMissing && "opacity-60")}
-      disabled={isMissing}
-      file={file}
-      onClick={onClick}
-      onMouseEnter={() => {
-        setResolveOpenTarget(true);
-        handleMouseEnter();
-      }}
-      onMouseLeave={handleMouseLeave}
-      overlayActions={
-        hasActions && !isMissing ? (
-          <>
-            {fileActions.showDownload && (
-              <MediaOverlayButton
-                icon={<ArrowLineDownIcon className="size-3.5 shrink-0" />}
-                label="Save as…"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void downloadFile(file);
-                }}
-              />
-            )}
-            <OpenFileButton
-              control={openControl}
-              file={file}
-              iconClassName="size-3.5 shrink-0"
-              onClick={(e) => {
-                e.stopPropagation();
-              }}
-              size="xs"
-            />
-          </>
-        ) : undefined
-      }
-      scrim={<div className="absolute inset-0 bg-black/20" />}
-      shape={shape}
-    >
-      {/* No surface of its own: the card's is what shows around a frame that
-          does not fill the box, the same as an image's. A black box would
-          be the heaviest thing in the reply, and next to the image tiles it
-          sits beside it reads as a different component rather than a
-          different kind of file. */}
-      <video
-        className="size-full object-contain"
-        loop
-        muted
-        onDurationChange={onDurationChange}
-        onLoadedMetadata={onLoadedMetadata}
-        onTimeUpdate={onTimeUpdate}
-        ref={videoRef}
-        src={url}
-      />
-      <div className="absolute inset-0 flex items-center justify-center transition-opacity duration-200 group-hover/media:opacity-0">
-        {!isPlaying && (
-          <div className="rounded-full bg-background/90 p-2 shadow-lg">
-            <PlayIcon
-              className="size-4 fill-foreground text-foreground"
-              weight="fill"
-            />
-          </div>
-        )}
-      </div>
-    </MediaCardShell>
   );
 }

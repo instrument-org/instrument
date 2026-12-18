@@ -44,23 +44,33 @@ import { contextMenuComponents } from "./ui/menu-components";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /**
- * Every picture's shape once it has been read, by its source, so a card drawn
- * again (a chat scrolled back to, a grid re-rendered) takes its own shape from
- * the first frame instead of the placeholder's.
+ * Every picture's and video's shape once it has been read, by its source, so
+ * a card drawn again (a chat scrolled back to, a grid re-rendered) takes its
+ * own shape from the first frame instead of the placeholder's.
  */
-const knownShapes = new Map<string, PictureShape>();
+export const knownShapes = new Map<string, PictureShape>();
 
-function isSameShape(a: PictureShape | undefined, b: PictureShape | undefined) {
-  return a?.width === b?.width && a?.height === b?.height;
+/** What a card tells the rows of its shape: its own once read, else the placeholder's ratio. */
+interface RowsEntry {
+  ratio: number;
+  size?: PictureShape | undefined;
 }
 
-/** The room a picture that is gone takes: its outline at the placeholder's shape, never large. */
-const MISSING_SHAPE: PictureShape = { height: 160, width: 240 };
+function isSameEntry(a: RowsEntry | undefined, b: RowsEntry | undefined) {
+  return (
+    a?.ratio === b?.ratio &&
+    a?.size?.width === b?.size?.width &&
+    a?.size?.height === b?.size?.height
+  );
+}
+
+/** The room a picture or video that is gone takes: its outline at the placeholder's shape, never large. */
+export const MISSING_SHAPE: PictureShape = { height: 160, width: 240 };
 
 /** What a set of cards tells the rows they stand in: that a card is there, and its shape. */
 const PictureRowsActionsContext = createContext<null | {
   register: (key: string) => () => void;
-  report: (key: string, shape: PictureShape | undefined) => void;
+  report: (key: string, entry: RowsEntry) => void;
 }>(null);
 
 /** Where each card in the rows goes, by its key. */
@@ -89,7 +99,7 @@ export function PictureRows({
   const [present, setPresent] = useState<ReadonlyMap<string, number>>(
     new Map(),
   );
-  const [shapes, setShapes] = useState<ReadonlyMap<string, PictureShape>>(
+  const [entries, setEntries] = useState<ReadonlyMap<string, RowsEntry>>(
     new Map(),
   );
   const [actions] = useState(() => ({
@@ -110,19 +120,12 @@ export function PictureRows({
         });
       };
     },
-    report: (key: string, shape: PictureShape | undefined) => {
-      setShapes((current) => {
-        if (isSameShape(current.get(key), shape)) {
-          return current;
-        }
-        const next = new Map(current);
-        if (shape) {
-          next.set(key, shape);
-        } else {
-          next.delete(key);
-        }
-        return next;
-      });
+    report: (key: string, entry: RowsEntry) => {
+      setEntries((current) =>
+        isSameEntry(current.get(key), entry)
+          ? current
+          : new Map(current).set(key, entry),
+      );
     },
   }));
 
@@ -143,13 +146,7 @@ export function PictureRows({
 
   const keys = [...new Set(order)].filter((key) => present.has(key));
   const slots = layoutPictureRows(
-    keys.map((key) => {
-      const shape = shapes.get(key);
-      return {
-        ratio: shape ? shape.width / shape.height : PLACEHOLDER_RATIO,
-        size: shape,
-      };
-    }),
+    keys.map((key) => entries.get(key) ?? { ratio: PLACEHOLDER_RATIO }),
     width,
   );
   const slotByKey = new Map(
@@ -174,21 +171,27 @@ export function PictureRows({
 }
 
 /**
- * Takes a card's place in the rows it stands in, and tells them its shape. A
- * card outside any rows (a picture in a table cell) is laid out by its own
- * box and gets no slot.
+ * Takes a card's place in the rows it stands in, and tells them its shape, or
+ * `placeholderRatio` until it has one. A card outside any rows (a picture in
+ * a table cell) is laid out by its own box and gets no slot.
  */
-function usePictureSlot(
+export function usePictureSlot(
   key: string,
   shape: PictureShape | undefined,
+  placeholderRatio = PLACEHOLDER_RATIO,
 ): { inRows: boolean; slot: PictureSlot | undefined } {
   const actions = useContext(PictureRowsActionsContext);
   const slots = useContext(PictureSlotsContext);
 
   useLayoutEffect(() => actions?.register(key), [actions, key]);
   useLayoutEffect(() => {
-    actions?.report(key, shape);
-  }, [actions, key, shape]);
+    actions?.report(
+      key,
+      shape
+        ? { ratio: shape.width / shape.height, size: shape }
+        : { ratio: placeholderRatio },
+    );
+  }, [actions, key, shape, placeholderRatio]);
 
   return { inRows: actions !== null, slot: slots?.get(key) };
 }
@@ -418,12 +421,12 @@ export function PictureCard({
 }
 
 /**
- * The line under a picture: its name and size at rest, joined by the controls
- * while the card is hovered or has focus. The name gives way before the size
+ * The line under a picture or a video: its name and size at rest, joined by
+ * the controls while the card (a `group/picture`) is hovered or has focus. The name gives way before the size
  * does, and the size wraps onto a line that is not shown once even a short
  * name leaves it no room, so it is there whole or not at all.
  */
-function PictureLine({
+export function PictureLine({
   canCopy,
   file,
   name,
@@ -562,12 +565,19 @@ function LineButton({
 }
 
 /**
- * The room a picture still being named will take, in the rows it is going to
- * stand in: the placeholder's shape and an empty line, so the rows are already
- * laid out for it when its card replaces this.
+ * The room a picture or video still being named will take, in the rows it is
+ * going to stand in: the placeholder's shape (`ratio`, a picture's when left
+ * out) and an empty line, so the rows are already laid out for it when its
+ * card replaces this.
  */
-export function PicturePlaceholder({ layoutKey }: { layoutKey: string }) {
-  const { inRows, slot } = usePictureSlot(layoutKey, undefined);
+export function PicturePlaceholder({
+  layoutKey,
+  ratio = PLACEHOLDER_RATIO,
+}: {
+  layoutKey: string;
+  ratio?: number;
+}) {
+  const { inRows, slot } = usePictureSlot(layoutKey, undefined, ratio);
   return (
     <span
       className="not-prose flex min-w-0 shrink-0 flex-col"
@@ -580,9 +590,7 @@ export function PicturePlaceholder({ layoutKey }: { layoutKey: string }) {
     >
       <span
         className="block animate-pulse rounded-xl bg-accent"
-        style={
-          slot ? { height: slot.height } : { aspectRatio: PLACEHOLDER_RATIO }
-        }
+        style={slot ? { height: slot.height } : { aspectRatio: ratio }}
       />
       <span className="mt-1 block h-6" />
     </span>

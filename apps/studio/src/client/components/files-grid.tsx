@@ -20,6 +20,8 @@ import { FilePreviewListItem } from "./file-preview-list-item";
 import { MEDIA_CARD_ASPECT } from "./media-card-shape";
 import { MiddleOrOptionClickOpens } from "./middle-or-option-click-opens";
 import { PictureCard, PicturePlaceholder, PictureRows } from "./picture-card";
+import { VideoCard } from "./video-card";
+import { VIDEO_PLACEHOLDER_RATIO } from "./video-skim";
 import { Skeleton } from "./ui/skeleton";
 
 /**
@@ -116,7 +118,7 @@ export function FilesGrid({
 
   const [pictureFiles, mediaFiles] = fork(
     compact ? [] : mainFiles.filter(isMediaFile),
-    isPictureFile,
+    standsInPictureRows,
   );
   const listFiles = compact
     ? mainFiles
@@ -132,7 +134,7 @@ export function FilesGrid({
     pendingFilePath !== undefined &&
     isMediaFile({ filename: pendingFilePath });
   const hasPendingPicture =
-    hasPendingMedia && isPictureFile({ filename: pendingFilePath });
+    hasPendingMedia && standsInPictureRows({ filename: pendingFilePath });
   const hasPendingMediaTile = hasPendingMedia && !hasPendingPicture;
   const hasPendingRowCard =
     !compact &&
@@ -175,7 +177,8 @@ export function FilesGrid({
 
   const gridSections = (
     <>
-      {/* Pictures stand at their own shapes, in rows that share a height. */}
+      {/* Pictures and videos stand at their own shapes, in rows that share a
+          height, in the order they were named. */}
       {(pictureFiles.length > 0 || hasPendingPicture) && (
         <PictureRows
           order={[
@@ -189,17 +192,34 @@ export function FilesGrid({
               value={versions?.get(file.hostPath)}
             >
               <MiddleOrOptionClickOpens target={targetOf(file)}>
-                <PictureCard
-                  file={file}
-                  onOpen={() => {
-                    handleFileClick(file);
-                  }}
-                />
+                {getFileType(file) === "video" ? (
+                  <VideoCard
+                    file={file}
+                    onOpen={(at) => {
+                      showChatFile(
+                        chatPathOf(file),
+                        at === undefined ? undefined : { time: at },
+                      );
+                    }}
+                  />
+                ) : (
+                  <PictureCard
+                    file={file}
+                    onOpen={() => {
+                      handleFileClick(file);
+                    }}
+                  />
+                )}
               </MiddleOrOptionClickOpens>
             </CardVersionContext>
           ))}
           {hasPendingPicture && (
-            <PicturePlaceholder layoutKey={PENDING_PICTURE} />
+            <PicturePlaceholder
+              layoutKey={PENDING_PICTURE}
+              {...(getFileType({ filename: pendingFilePath }) === "video"
+                ? { ratio: VIDEO_PLACEHOLDER_RATIO }
+                : {})}
+            />
           )}
         </PictureRows>
       )}
@@ -348,8 +368,7 @@ function bucketByChatFolder(files: ViewerFile[]) {
 }
 
 // Which types get a full-width preview row rather than a compact chip. Images
-// and video are the exceptions: pictures have their rows above, and video its
-// media tiles.
+// and video are the exceptions: they have their rows above.
 //
 // Exhaustive rather than a list of matches, so a new `FileType` has to say
 // which it is. As a list, adding the document types silently moved Word, Excel,
@@ -379,11 +398,13 @@ const ROW_CARD_PREVIEW: Record<FileType, boolean> = {
   xlsx: true,
 };
 
-/** The key the room for a picture still being named takes in its rows. */
+/** The key the room for a picture or video still being named takes in its rows. */
 const PENDING_PICTURE = "pending";
 
-function isPictureFile(file: { filename: string; mimeType?: string }) {
-  return getFileType(file) === "image";
+/** A picture or a video, which stand in `PictureRows`; drawings keep their media tiles. */
+function standsInPictureRows(file: { filename: string; mimeType?: string }) {
+  const type = getFileType(file);
+  return type === "image" || type === "video";
 }
 
 /**

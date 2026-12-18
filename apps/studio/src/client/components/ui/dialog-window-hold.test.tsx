@@ -30,7 +30,7 @@ function Commands({
   closeTab,
   newTab,
 }: {
-  closeTab: () => void;
+  closeTab: () => string | undefined;
   newTab: () => void;
 }) {
   useWindowCommands(

@@ -435,16 +435,24 @@ export function bindAppWindowChords(webContents: WebContents) {
       return;
     }
     event.preventDefault();
-    // Close Tab closes a chat's pane tab before the window's tab, and the
-    // last window's tab closes the window: a held key closes once, so it
-    // never runs on from a pane tab into the tab and the window behind it.
-    if (input.isAutoRepeat && pressed.id === "closeTab") {
-      return;
-    }
     if (window) {
-      pressed.run(window);
+      runPressed(window, pressed, input);
     }
   });
+}
+
+/**
+ * Runs a chord pressed in the window or a page in it. Close Tab held down
+ * goes on closing tabs as a browser's does, but only the tabs of the group
+ * its first press closed one in, and never that group's last, so a held key
+ * cannot run on from a dialog or a tab into the group and the window behind.
+ */
+function runPressed(window: BrowserWindow, pressed: WindowChord, input: Input) {
+  if (input.isAutoRepeat && pressed.id === "closeTab") {
+    commandWindow(window, { type: "closeTabHeld" });
+  } else {
+    pressed.run(window);
+  }
 }
 
 /** What the menu's File rows do with windows, from the menu built last, for New Window pressed in a page. */
@@ -517,10 +525,7 @@ export function runGuestChordAheadOfPage(
       ? undefined
       : { handsKeyboardToWindow: false, label };
   }
-  // A held Close Tab closes once, as in the window (`bindAppWindowChords`).
-  if (!(input.isAutoRepeat && pressed.id === "closeTab")) {
-    pressed.run(window);
-  }
+  runPressed(window, pressed, input);
   return {
     handsKeyboardToWindow:
       pressed.id !== undefined && KEYBOARD_TO_WINDOW.has(pressed.id),

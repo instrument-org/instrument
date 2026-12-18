@@ -299,6 +299,8 @@ export type WindowCommand =
   | "newTabInSplit"
   | "closeSplit"
   | "closeGroup"
+  /** Close Tab's chord held down past its first press: the next tab in the group that press closed one in, never that group's last. */
+  | { type: "closeTabHeld" }
   | AppWindowAsk
   /** A menu bar row that runs the command menu's action for what is in front, by its id there. */
   | { id: MenuActionId; type: "menuAction" }

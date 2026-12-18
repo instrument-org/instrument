@@ -284,6 +284,41 @@ describe("useWindowCommands", () => {
     expect(inner).toHaveBeenCalledTimes(1);
   });
 
+  // A held Close Tab goes on only in the group its press closed a tab in,
+  // and a press that closed a hold instead starts nothing.
+  it("goes on closing tabs on a held key only where its press closed one", async () => {
+    handlers.closeTab.mockReturnValueOnce("g1").mockReturnValueOnce("g1");
+    renderWithDefaultStore(<Window />);
+    stream.push("closeTab");
+    stream.push({ type: "closeTabHeld" });
+    await vi.waitFor(
+      () => {
+        expect(handlers.closeTab.mock.calls).toEqual([[], ["g1"]]);
+      },
+      { interval: 1 },
+    );
+
+    const close = vi.fn();
+    getDefaultStore().set(windowHoldsAtom, [{ close }]);
+    stream.push("closeTab");
+    await vi.waitFor(
+      () => {
+        expect(close).toHaveBeenCalledTimes(1);
+      },
+      { interval: 1 },
+    );
+    getDefaultStore().set(windowHoldsAtom, []);
+    stream.push({ type: "closeTabHeld" });
+    stream.push("newTab");
+    await vi.waitFor(
+      () => {
+        expect(handlers.newTab).toHaveBeenCalledTimes(1);
+      },
+      { interval: 1 },
+    );
+    expect(handlers.closeTab).toHaveBeenCalledTimes(2);
+  });
+
   // A dialog asked by Shift+Cmd+W answers that chord again, and Cmd+W
   // under it only closes it.
   it("runs the innermost hold's answer on its own close chord", async () => {

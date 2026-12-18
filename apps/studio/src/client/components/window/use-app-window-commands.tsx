@@ -230,18 +230,26 @@ export function useAppWindowCommands({
       },
       // The tab up on the side with the keyboard in the group on screen; the
       // group's last tab closes the group with it, which Shift+Cmd+T and
-      // Activity bring back.
-      closeTab: () => {
+      // Activity bring back. A held key closes only the group's other tabs.
+      closeTab: (heldIn) => {
         const group = groups.groupUp();
         if (group === undefined) {
-          return;
+          return undefined;
         }
         const state = store.get(windowTabsAtom);
         const up = selectedTabIn(state, group);
+        const others = tabsIn(state, group).filter((tab) => tab.id !== up?.id);
+        if (heldIn !== undefined) {
+          if (heldIn !== group || up === undefined || others.length === 0) {
+            return undefined;
+          }
+          askToCloseTab(up.id, { chord: "closeTab" });
+          return others.length > 1 ? group : undefined;
+        }
         // A pinned group closes on a second press, as a browser's pinned tab does.
         if (
           state.groups?.[group]?.pinned === true &&
-          tabsIn(state, group).every((tab) => tab.id === up?.id) &&
+          others.length === 0 &&
           !pinnedCloses(group, Date.now())
         ) {
           toast(
@@ -252,13 +260,14 @@ export function useAppWindowCommands({
               id: "pinned-group-close",
             },
           );
-          return;
+          return undefined;
         }
-        if (up) {
-          askToCloseTab(up.id, { chord: "closeTab" });
-        } else {
+        if (up === undefined) {
           askToCloseGroups([group], undefined, "closeTab");
+          return undefined;
         }
+        askToCloseTab(up.id, { chord: "closeTab" });
+        return others.length > 0 ? group : undefined;
       },
       forward: () => {
         windowSteps.go("forward");

@@ -1,4 +1,8 @@
 import { isWebImageSource } from "@/client/lib/blocked-image";
+import {
+  getComputerFileUrl,
+  hostPathOfComputerFileUrl,
+} from "@/client/lib/computer-file-url";
 import { remarkObsidianEmbeds } from "@/client/lib/remark-obsidian-embeds";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -386,7 +390,39 @@ export function imageView(
       frame.classList.remove("md-image-blocked");
     };
 
+    // A picture on this computer that did not load is watched, and loads
+    // again once its file is there: one written after the file linked it, or
+    // one being written over as it was read.
+    let watch: AbortController | undefined;
+    const stopWatching = () => {
+      watch?.abort();
+      watch = undefined;
+    };
+    const watchUntilFound = (hostPath: string) => {
+      const controller = new AbortController();
+      watch = controller;
+      void (async () => {
+        try {
+          const events = await rpcClient.files.live.info.call(
+            { path: hostPath },
+            { signal: controller.signal },
+          );
+          for await (const info of events) {
+            if (info !== null) {
+              img.src = getComputerFileUrl({
+                hostPath,
+                version: info.modifiedAt,
+              });
+            }
+          }
+        } catch {
+          // Stopped, or not watchable: the file stays not found.
+        }
+      })();
+    };
+
     img.addEventListener("load", () => {
+      stopWatching();
       frame.classList.remove("md-image-broken");
     });
     img.addEventListener("error", () => {
@@ -396,12 +432,17 @@ export function imageView(
         return;
       }
       frame.classList.toggle("md-image-broken", img.getAttribute("src") !== "");
+      const hostPath = hostPathOfComputerFileUrl(img.src);
+      if (watch === undefined && hostPath !== undefined) {
+        watchUntilFound(hostPath);
+      }
     });
 
     const draw = (n: PMNode) => {
       const raw = String(n.attrs.src ?? "");
       const show = (src: string) => {
         if (img.getAttribute("src") !== src) {
+          stopWatching();
           img.src = src;
           hideChip();
         }
@@ -487,6 +528,7 @@ export function imageView(
     });
 
     return {
+      destroy: stopWatching,
       dom: frame,
       ignoreMutation: () => true,
       stopEvent: (event) =>

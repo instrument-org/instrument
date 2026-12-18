@@ -1,3 +1,7 @@
+// land: every landing. It reads user-agent.ts as text and checks the engine
+// itself, so neither an edit there nor an Electron upgrade is a change
+// `vitest related` traces to it; scripts/land.sh always runs it.
+// turn end: apps/studio/src/electron-main/lib/user-agent.ts, apps/studio/src/electron-main/browser-view/guest-session.ts with applyStandardUserAgent
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire, stripTypeScriptTypes } from "node:module";
@@ -9,22 +13,25 @@ import { describe, expect, it } from "vitest";
 // session: it boots the real Electron binary, loads a URL through a normalized
 // session, and asserts the headers the server receives. This is the wiring the
 // unit tests can't cover (they mock electron), and it's the exact failure mode
-// we hit once (app.getName() not matching the UA's app token). It's heavy -- it
-// launches a GUI Electron process and needs a display -- so it's gated behind an
-// env var rather than run in CI or a normal `pnpm test`. Run it on demand with:
-//
-//   USER_AGENT_E2E=1 pnpm test run src/electron-main/lib/user-agent.e2e.test.ts
+// we hit once (app.getName() not matching the UA's app token). It launches a
+// hidden Electron process, about a second per case, and needs a desktop: it
+// runs on a Mac or Windows and under a Linux display, and never in CI, whose
+// Linux runners have none. USER_AGENT_E2E=1 runs it anywhere.
 //
 // (unset ELECTRON_RUN_AS_NODE first if your shell exports it -- the child is
 // stripped of it below, but the parent vitest run doesn't need it either).
 
 type Env = typeof process.env & {
+  CI?: string;
+  DISPLAY?: string;
   ELECTRON_RUN_AS_NODE?: string;
   USER_AGENT_E2E?: string;
 };
 const env = process.env as Env;
 
-const ENABLED = env.USER_AGENT_E2E === "1";
+const ENABLED =
+  env.USER_AGENT_E2E === "1" ||
+  (!env.CI && (process.platform !== "linux" || !!env.DISPLAY));
 
 // Resolve the Electron executable straight from the package's path.txt, the same
 // way electron's own index.js does. Avoids `import "electron"`, which the test
@@ -56,6 +63,8 @@ import {
 // the product-branded identity carry and the chrome identity drops, so an
 // unnamed harness would test a shape we do not ship.
 app.setName("Instrument");
+// No Dock icon, so a run never takes the focus of whoever is at the Mac.
+app.dock?.hide();
 // The in-app browser's identity to serve, or none for the app's own session.
 const identity = process.argv
   .find((arg) => arg.startsWith("--identity="))

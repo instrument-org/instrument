@@ -85,14 +85,12 @@ export function WorkingFilesSection() {
   const total = all.reduce((sum, each) => sum + each.bytes, 0);
   const rest = all.slice(FIRST_SHOWN);
 
-  const move = async (chats: readonly WorkingFiles[]) => {
+  const move = (chats: readonly WorkingFiles[]) => {
     setIsMoving(true);
-    try {
-      await moveToTrash(queryClient, chats);
-    } finally {
+    return moveToTrash(queryClient, chats).finally(() => {
       setIsMoving(false);
       setPicked(new Set());
-    }
+    });
   };
 
   return (
@@ -303,11 +301,10 @@ async function moveToTrash(
   let failure: unknown;
   for (const each of chats) {
     try {
-      const { putBack } =
-        await rpcClient.workspace.storage.workingFiles.trash.call({
-          chatId: each.chatId,
-        });
-      moved.push({ chatId: each.chatId, putBack });
+      const answer = await rpcClient.workspace.storage.workingFiles.trash.call({
+        chatId: each.chatId,
+      });
+      moved.push({ chatId: each.chatId, putBack: answer.putBack });
     } catch (error) {
       failure = error;
     }
@@ -327,8 +324,10 @@ async function moveToTrash(
   if (moved.length === 0) {
     return;
   }
-  const backs = moved.flatMap(({ chatId, putBack }) =>
-    putBack === null ? [] : [{ chatId, putBack }],
+  const backs = moved.flatMap((each) =>
+    each.putBack === null
+      ? []
+      : [{ chatId: each.chatId, putBack: each.putBack }],
   );
   toastWithUndo(
     moved.length === 1

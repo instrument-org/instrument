@@ -1,5 +1,5 @@
 import { errAsync, ResultAsync } from "neverthrow";
-import { readdirSync, renameSync, rmdirSync } from "node:fs";
+import { renameSync, rmdirSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parallel } from "radashi";
@@ -239,7 +239,7 @@ async function trashLeftovers(workspaceConfig: WorkspaceConfig) {
   );
   let names: string[];
   try {
-    names = readdirSync(holders);
+    names = await fs.readdir(holders);
   } catch {
     return;
   }
@@ -250,7 +250,7 @@ async function trashLeftovers(workspaceConfig: WorkspaceConfig) {
     const dir = absolutePathJoin(holders, holder);
     try {
       ownWorkFolder(dir);
-      for (const name of readdirSync(dir)) {
+      for (const name of await fs.readdir(dir)) {
         await toTrash(workspaceConfig, absolutePathJoin(dir, name));
       }
       rmdirSync(dir);

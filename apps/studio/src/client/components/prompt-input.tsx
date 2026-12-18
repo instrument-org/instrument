@@ -1,3 +1,4 @@
+import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { displayLocale } from "@/client/lib/display-locale";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
 import { skillPickRank } from "@/client/lib/skill-source";
@@ -818,8 +819,10 @@ export const PromptInput = ({
     if (!autoFocus || !isActiveTab) {
       return;
     }
-    promptEditorRef.current?.focus();
-    promptEditorRef.current?.moveCaretToEnd();
+    return focusAfterPress(() => {
+      promptEditorRef.current?.focus();
+      promptEditorRef.current?.moveCaretToEnd();
+    });
   }, [autoFocus, isActiveTab]);
 
   const processFiles = (files: File[] | FileList) => {

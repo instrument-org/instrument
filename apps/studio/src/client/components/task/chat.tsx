@@ -1,3 +1,4 @@
+import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { feedbackReport } from "@/client/lib/problem-reports";
@@ -974,8 +975,10 @@ export function ChatConversation({
     if (!takesCaret || !isActiveTab) {
       return;
     }
-    promptEditor?.focus();
-    promptEditor?.moveCaretToEnd();
+    return focusAfterPress(() => {
+      promptEditor?.focus();
+      promptEditor?.moveCaretToEnd();
+    });
   }, [isActiveTab, selectedSessionId, promptEditor, takesCaret]);
 
   // A chat's plus opens things beside the chat: the web's starting view and

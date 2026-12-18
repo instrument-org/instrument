@@ -698,6 +698,40 @@ export function focusChatComposer() {
 const FOCUSABLE =
   'a[href], input, textarea, select, [contenteditable="true"], [tabindex]';
 
+/** Whether the pointer is down in the window, from its press until it lets go. */
+let isPointerDown = false;
+
+/**
+ * Runs `focus` now, or, while the pointer is down, once the press has let go
+ * and its click has landed. A field that takes the caret unfolds (a reply box
+ * under a docked question), so a caret taken mid-press moves what was pressed
+ * out from under the pointer and the click lands elsewhere. Returns a way to
+ * give up.
+ */
+export function focusAfterPress(focus: () => void): () => void {
+  if (!isPointerDown) {
+    focus();
+    return () => {};
+  }
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const after = () => {
+    controller.abort();
+    // After the click, which the browser sends once pointerup is done.
+    timer = setTimeout(focus);
+  };
+  for (const type of ["pointerup", "pointercancel"]) {
+    window.addEventListener(type, after, {
+      capture: true,
+      signal: controller.signal,
+    });
+  }
+  return () => {
+    controller.abort();
+    clearTimeout(timer);
+  };
+}
+
 /**
  * The button a press is on, which may be a row that is one only by its role
  * and takes no focus itself. A field or a focusable part inside such a row
@@ -727,6 +761,22 @@ export function installKeyboardHome() {
   // since its guest gives the keyboard up to any press in the window.
   let pressedButton = false;
   let pressedTab = false;
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      isPointerDown = true;
+    },
+    { capture: true, signal },
+  );
+  for (const type of ["pointerup", "pointercancel", "blur"]) {
+    window.addEventListener(
+      type,
+      () => {
+        isPointerDown = false;
+      },
+      { capture: true, signal },
+    );
+  }
   window.addEventListener(
     "mousedown",
     (event) => {

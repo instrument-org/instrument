@@ -299,6 +299,22 @@ test.each(["output/chart.png", "output/clip.mp4"])(
   },
 );
 
+test.each([
+  // The row card alone in its set, the section the line being typed starts,
+  // and a row card that starts a new row of the grid.
+  "output/notes.md",
+  "output/chart.png\noutput/notes.md",
+  "output/a.md\noutput/b.pdf\noutput/c.csv\noutput/notes.md",
+])(
+  "keeps a fence the same height as its last row card lands: %s",
+  async (fence) => {
+    const streaming = await fenceHeight(fence, true);
+    const settled = await fenceHeight(fence, false);
+
+    expect(streaming).toBe(settled);
+  },
+);
+
 test("gives one video the column and a set of them a grid", async () => {
   const alone = "output/clip.mp4";
   const several = "output/one.mp4\noutput/two.mp4\noutput/three.mp4";

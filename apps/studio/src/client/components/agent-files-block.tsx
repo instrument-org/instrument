@@ -11,7 +11,7 @@ import {
 } from "@/client/hooks/use-open-target";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
-import { getFileKindLabel, isMediaFile } from "@/shared/get-file-type";
+import { getFileKindLabel } from "@/shared/get-file-type";
 import { cn } from "@/client/lib/utils";
 import {
   type ChatId,
@@ -27,7 +27,7 @@ import { useContext } from "react";
 import { type CardVersion } from "./card-version";
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { FolderRowCard, UnreachableFileRowCard } from "./file-preview-card";
-import { FilesGrid, rowCardLayout } from "./files-grid";
+import { FilesGrid, reservesRoom, rowCardLayout } from "./files-grid";
 import { FilesLayoutContext } from "./files-layout-context";
 import { CardFileVersionsContext } from "./transcript/card-file-versions-context";
 import { useTranscriptHostPaths } from "./transcript/transcript-data";
@@ -88,16 +88,17 @@ export function AgentFilesBlock({
   // this reckoning right up to the frame the message settles in, and that is
   // the frame it would otherwise arrive in unannounced.
   //
-  // Only a path that already names media, since that is all the grid can
-  // reserve an exact box for. It is also the only kind worth reserving: a
-  // square tile is the tallest thing a fence draws, and the room it needs is
-  // the room the reader would otherwise have to go and find.
+  // Only a file path whose card the grid can reserve an exact box for: media
+  // or a row card (`reservesRoom`). Folders take a grid of their own above it.
   const pendingPath =
     isStreaming === true
       ? parseFilesBlock(content.slice(lineBreak + 1))
           .filter(isDrawablePath)
           .find(
-            (path) => isMediaFile({ filename: path }) && !paths.includes(path),
+            (path) =>
+              !isFolderPath(path) &&
+              reservesRoom({ filename: path }) &&
+              !paths.includes(path),
           )
       : undefined;
 

@@ -9,7 +9,9 @@ import { MarkdownChatContext } from "./markdown-chat-context";
 
 // The grid is a router-bound tree of preview cards; what this component decides
 // is which files reach it and in what order, so it stands in for the real one.
-vi.mock("./files-grid", () => ({
+vi.mock("./files-grid", async (importOriginal) => ({
+  reservesRoom: (await importOriginal<typeof import("./files-grid")>())
+    .reservesRoom,
   FilesGrid: ({
     files,
     pendingFilePath,
@@ -224,16 +226,20 @@ describe("AgentFilesBlock", () => {
   // Not drawn, but not ignored either: the grid holds the room the card will
   // need, so the finished line lands into space that is already there rather
   // than pushing the reply down as the turn ends.
-  it("hands over the line being typed once it names something to reserve", () => {
-    renderBlock("output/chart.png\noutput/second.png", { isStreaming: true });
+  it.each(["output/second.png", "output/notes.md"])(
+    "hands over the line being typed once it names something to reserve: %s",
+    (line) => {
+      renderBlock(`output/chart.png\n${line}`, { isStreaming: true });
 
-    expect(screen.getByRole("list").dataset.pending).toBe("output/second.png");
-  });
+      expect(screen.getByRole("list").dataset.pending).toBe(line);
+    },
+  );
 
-  // A tile is reserved by its shape, and until an extension arrives there is no
-  // shape to reserve -- nor any way to tell a path from a sentence.
-  it.each(["output/ch", "output/notes.md"])(
-    "reserves nothing for %s, which names no tile",
+  // A card is reserved by its kind, and until an extension arrives there is no
+  // kind to reserve -- nor any way to tell a path from a sentence. A folder
+  // takes a grid of its own, which holds no room.
+  it.each(["output/ch", "output/drafts/"])(
+    "reserves nothing for %s, which names no card",
     (line) => {
       renderBlock(`output/chart.png\n${line}`, { isStreaming: true });
 

@@ -1621,18 +1621,32 @@ export function useCommandMenuRows({
 /**
  * Runs a row where the keys held say (`PickPlace`): a row that `navigates`
  * where a held key asks, any other in its own way. On its Switch to tab
- * button (`isSwitch`), in place is that other tab.
+ * button (`isSwitch`), in place is that other tab. Each pick is logged by
+ * the kind of row, the part of its id before a colon, never what it names.
  */
 function runItem(
   item: Item | undefined,
   place: PickPlace,
-  { isSwitch = false }: { isSwitch?: boolean } = {},
+  { by, isSwitch = false }: { by: "click" | "key"; isSwitch?: boolean },
 ) {
   if (item === undefined) {
     return;
   }
-  if (isSwitch && place === "here" && item.switchTo) {
-    item.switchTo();
+  const switchToTab =
+    isSwitch && place === "here" && item.switchTo !== undefined;
+  rpcClient.window.noteCommandMenuPick
+    .call({
+      by,
+      otherGroup: item.groupRow !== undefined && !item.isHere,
+      place,
+      row: (item.id.split(":", 1)[0] ?? item.id).slice(0, 64),
+      switchToTab,
+    })
+    .catch(() => {
+      // The log line is all it is for.
+    });
+  if (switchToTab) {
+    item.switchTo?.();
     return;
   }
   item.run(item.navigates ? place : "here");
@@ -1726,7 +1740,7 @@ function useSelection({
     switchKeyed.id === id &&
     switchKeyed.words === words;
   const runPicked = (place: PickPlace) => {
-    runItem(pickedItem, place, { isSwitch: isSwitchKeyed });
+    runItem(pickedItem, place, { by: "key", isSwitch: isSwitchKeyed });
   };
   const runWaiting = useEffectEvent(() => {
     if (returnFor.current?.words === words) {
@@ -2214,7 +2228,7 @@ function ResultRows({
                   data-selected={row.id === selection.id}
                   id={`${listId}-${virtualItem.index}`}
                   onClick={(event) => {
-                    runItem(row, pickPlaceOf(event));
+                    runItem(row, pickPlaceOf(event), { by: "click" });
                   }}
                   onMouseMove={(event) => {
                     selection.onPointerMove(row.id, event);
@@ -2274,6 +2288,7 @@ function ResultRows({
                           isKeyed={isPicked && selection.isSwitchKeyed}
                           onPress={(event) => {
                             runItem(row, pickPlaceOf(event), {
+                              by: "click",
                               isSwitch: true,
                             });
                           }}

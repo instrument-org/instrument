@@ -4,6 +4,7 @@ import {
 } from "@/electron-main/browser-view/guide-window";
 import { noteChatOnScreen } from "@/electron-main/lib/agent-completion-notifications";
 import { noteDrawn as noteLoadDrawn } from "@/electron-main/lib/load-note";
+import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import { noteSlowFrames as logSlowFrames } from "@/electron-main/lib/slow-frames";
 import { asksOfOutsideLink } from "@/electron-main/lib/outside-links";
 import { base } from "@/electron-main/rpc/base";
@@ -320,6 +321,29 @@ const noteDrawn = base
     noteLoadDrawn(context.webContentsId, input);
   });
 
+const commandMenuLog = createScopedLogger("command-menu");
+
+/**
+ * A row picked in the calling window's ⌘K, for the log: the kind of row
+ * (never what it names), how and where it ran, and whether it brought up
+ * another tab group.
+ */
+const noteCommandMenuPick = base
+  .input(
+    z.object({
+      by: z.enum(["key", "click"]),
+      otherGroup: z.boolean(),
+      place: z.enum(["here", "newTab", "newWindow"]),
+      row: z.string().max(64),
+      switchToTab: z.boolean(),
+    }),
+  )
+  .handler(({ input }) => {
+    commandMenuLog.info(
+      `pick row=${input.row} by=${input.by} place=${input.place} switchToTab=${String(input.switchToTab)} otherGroup=${String(input.otherGroup)}`,
+    );
+  });
+
 /** The calling window's slow frames over one stretch, for the log. */
 const noteSlowFrames = base.input(SlowFramesSchema).handler(({ input }) => {
   logSlowFrames(input);
@@ -517,6 +541,7 @@ export const window = {
   live: { menuBar, others, tabGroupsElsewhere },
   mergeAll,
   moveTab,
+  noteCommandMenuPick,
   noteCommandsAnswered,
   noteDrawn,
   noteMenuActions,

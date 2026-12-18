@@ -316,10 +316,6 @@ function MessageActions({
 }
 
 /**
- * What the button opening a sent message says: the app its address is in,
- * for Gmail and Slack, and otherwise what was sent.
- */
-/**
  * Where a sent message went, opened as any link in a reply opens: in the app's
  * browser on a plain click, with the default browser a right click away.
  */
@@ -342,6 +338,10 @@ function SentLinkButton({ kind, link }: { kind: MessageKind; link: string }) {
   );
 }
 
+/**
+ * What the button opening a sent message says: the app its address is in,
+ * for Gmail and Slack, and otherwise what was sent.
+ */
 function openSentLabel(kind: MessageKind, link: string): string {
   const host = URL.parse(link)?.hostname ?? "";
   if (host === "mail.google.com") {

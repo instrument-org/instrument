@@ -377,7 +377,8 @@ function ActiveUsersCount() {
           <li>
             It includes {APP_NAME}’s version, whether you’re on Mac, Windows or
             Linux, the week and month you installed it (and the day, for your
-            first 30 days), and whether you’re signed in.
+            first 30 days), the continent you’re in (or the US), and whether
+            you’re signed in.
           </li>
           <li>
             It doesn’t include your chats, files, anything you type, or anything

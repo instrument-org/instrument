@@ -2906,6 +2906,9 @@ code[data-stream-frame=""] {
   /* Dark mode's `--destructive`. */
   --toast-error: #ef6b82;
   --toast-warning: var(--warning-300);
+  /* Developer mode's blue, which a page of the other shade draws: light mode
+     reaches for 700, so on this dark glass 700 is the light blue. */
+  --dev-700: #84caff;
 
   /* The app's own tokens, set to the toast's palette, so a component inside
      a toast (a button, keys, a link) reads as it would on a page of the
@@ -2943,6 +2946,9 @@ code[data-stream-frame=""] {
   --toast-error: var(--error-500);
   /* Amber that still reads yellow on the light glass. */
   --toast-warning: #d19a00;
+  /* Dark mode reaches for developer 300, so on this light glass 300 is the
+     dark blue. */
+  --dev-300: #175cd3;
 }
 
 /* Where a toast stands and how it moves (`components/ui/toaster.tsx`). The

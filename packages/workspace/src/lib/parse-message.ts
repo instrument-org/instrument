@@ -25,11 +25,6 @@ export const MESSAGE_KINDS = [
 export interface MessageDraft {
   body: string;
   kind: MessageKind;
-  /**
-   * Who sends it: the user, unless the agent will send it itself (typing it
-   * into a site, say), when the card only shows the words.
-   */
-  sender?: "agent";
   subject?: string;
   /** Who it goes to, as written: a name, an address, or both. */
   to?: string;
@@ -56,6 +51,7 @@ export const MESSAGE_FENCE = new RegExp(
 const FIELDS = [
   "message",
   "kind",
+  // Read so an older reply's `sender: agent` stays out of the body.
   "sender",
   "to",
   "cc",
@@ -91,11 +87,9 @@ export function parseMessage(source: string): MessageDraft {
   const text = source.replaceAll("\r\n", "\n").replace(/^\n+/, "");
   const { body, fields } = splitHeaders(text);
   const subject = fields.subject;
-  const sender = fields.sender?.toLowerCase() === "agent" ? "agent" : undefined;
   return {
     body: body.trim(),
     kind: kindOf(fields.message ?? fields.kind, subject),
-    ...(sender ? { sender } : {}),
     ...(subject ? { subject } : {}),
     ...(fields.to ? { to: fields.to } : {}),
     ...(fields.cc ? { cc: fields.cc } : {}),

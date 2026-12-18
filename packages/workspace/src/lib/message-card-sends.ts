@@ -42,10 +42,7 @@ type AgentSendableKind = (typeof AGENT_SENDABLE_KINDS)[number];
 export function isAgentSendable(
   message: MessageDraft,
 ): message is MessageDraft & { kind: AgentSendableKind } {
-  return (
-    message.sender !== "agent" &&
-    AGENT_SENDABLE_KINDS.some((kind) => kind === message.kind)
-  );
+  return AGENT_SENDABLE_KINDS.some((kind) => kind === message.kind);
 }
 
 /**

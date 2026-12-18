@@ -32,11 +32,7 @@ export const PROMPTS_SENT_KEY = "promptsSent";
  * is only copied.
  */
 export function isSendablePrompt(message: MessageDraft): boolean {
-  return (
-    message.kind === "prompt" &&
-    message.to === undefined &&
-    message.sender !== "agent"
-  );
+  return message.kind === "prompt" && message.to === undefined;
 }
 
 /**

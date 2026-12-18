@@ -102,8 +102,7 @@ const GMAIL_HOME = "https://mail.google.com/";
 
 /**
  * The ways out of a message: Copy takes the whole, and Send opens an email
- * filled in, in the mail app or in Gmail, or shares anything else. A message
- * the agent sends itself has Copy alone, since the user only reads it.
+ * filled in, in the mail app or in Gmail, or shares anything else.
  *
  * Any card but a prompt in a chat's own reply has a Send that asks the chat's
  * agent to send it, with a caret for the ways out where there are any. The card says it is being sent while that turn runs,
@@ -116,7 +115,6 @@ function MessageActions({
   fence,
   getMessage,
   kind,
-  sender,
 }: {
   /** Edit, where the card can be edited, set after any status line. */
   editButton?: ReactNode;
@@ -124,7 +122,6 @@ function MessageActions({
   fence: number | undefined;
   getMessage: () => MessageDraft;
   kind: MessageKind;
-  sender?: MessageDraft["sender"];
 }) {
   const openExternal = useOpenExternalLink();
   const share = useMutation(rpcClient.utils.shareText.mutationOptions());
@@ -141,15 +138,10 @@ function MessageActions({
   const part = useContext(ReplyPartContext);
   const sends = useContext(MessageCardSendsContext);
   const canShare = isMacOS();
-  const userSends = sender !== "agent";
 
   const shareIt = () => {
     share.mutate({ text: getMessage().body });
   };
-
-  if (!userSends) {
-    return <CopyWholeButton getMessage={getMessage} />;
-  }
 
   const message = getMessage();
   if (kind !== "email" && fence === undefined) {
@@ -373,7 +365,7 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * An email opens filled in, in the mail app or in Gmail in the browser, each
  * named with its icon, and on macOS anything shares to Messages or wherever
  * the user picks; in a chat's own reply, Send asks the chat's agent to send
- * it. One the agent sends itself only shows the words and copies.
+ * it.
  *
  * In a chat's own reply, until it is sent, Edit turns the card into a form
  * (who it goes to, an email's copies and subject, the body), and Done keeps
@@ -789,7 +781,6 @@ export function MessageCard({
                   fence={fence}
                   getMessage={() => message}
                   kind={message.kind}
-                  sender={message.sender}
                 />
               )}
             </>

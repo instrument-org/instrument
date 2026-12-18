@@ -59,7 +59,6 @@ import {
   CLAUDE_ACCOUNT_PROVIDER_CONFIG,
   OUR_MODELS,
 } from "@instrument-org/shared";
-import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CaretUpDownIcon } from "@phosphor-icons/react/CaretUpDown";
 import { CaretUpIcon } from "@phosphor-icons/react/CaretUp";
@@ -1092,7 +1091,6 @@ function ChatGPTUsage({ onOpenLink }: { onOpenLink: () => void }) {
         variant="ghost"
       >
         View your ChatGPT usage
-        <ArrowUpRightIcon />
       </Button>
     </div>
   );

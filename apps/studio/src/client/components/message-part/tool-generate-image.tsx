@@ -1,3 +1,4 @@
+import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import {
   isRouterModel,
   modelDisplayName,
@@ -11,7 +12,6 @@ import {
   type SessionMessagePart,
   type ChatId,
 } from "@instrument-org/workspace/client";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImagesIcon } from "@phosphor-icons/react/Images";
 import { QuotesIcon } from "@phosphor-icons/react/Quotes";
@@ -397,7 +397,7 @@ function ImageActions({ filePath, id }: { filePath: string; id: ChatId }) {
     <ToolCardActions>
       <IconButton
         className="size-5 shrink-0 p-0.5 text-foreground/50 hover:text-foreground/80"
-        icon={ArrowSquareOutIcon}
+        icon={ArrowSquareInIcon}
         onClick={handleExpand}
         tooltip="Open"
         variant="ghost"

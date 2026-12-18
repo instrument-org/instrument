@@ -1,8 +1,8 @@
+import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileActionVisibility } from "@/client/hooks/use-file-action-visibility";
 import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
 import { getFileType } from "@/shared/get-file-type";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOutlineVertical";
 import { useContext } from "react";
@@ -181,7 +181,7 @@ export function FileActionsMenuItems({
     <>
       {version?.open && (
         <Item onClick={version.open}>
-          <ArrowSquareOutIcon className="size-4" />
+          <ArrowSquareInIcon className="size-4" />
           <span>Open v{version.number}</span>
         </Item>
       )}

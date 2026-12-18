@@ -17,7 +17,6 @@ import {
   whatsNewOf,
 } from "@/client/lib/release-notes";
 import { RELEASE_NOTES_URL } from "@instrument-org/shared";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
@@ -183,7 +182,6 @@ function RouteComponent() {
               <Button asChild size="sm" variant="ghost">
                 <ExternalLink href={RELEASE_NOTES_URL}>
                   All release notes
-                  <ArrowSquareOutIcon />
                 </ExternalLink>
               </Button>
             </div>

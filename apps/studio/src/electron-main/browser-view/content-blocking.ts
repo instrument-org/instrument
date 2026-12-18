@@ -137,7 +137,14 @@ export function blockedRequestResponse(
   details: OnBeforeRequestListenerDetails,
 ): CallbackResponse {
   const id = details.webContentsId;
-  if (!engine || !adblocker || !isBlockingIn(id)) {
+  if (
+    !engine ||
+    !adblocker ||
+    !isBlockingIn(
+      id,
+      id === undefined ? workerSiteOf(details.referrer) : undefined,
+    )
+  ) {
     return {};
   }
   const request = requestFrom(adblocker, details);
@@ -317,7 +324,7 @@ function isBlockingIn(webContentsId: number | undefined, pageSite?: string) {
     return false;
   }
   if (webContentsId === undefined) {
-    return true;
+    return pageSite === undefined || !sitesOff().has(pageSite);
   }
   const site = pageSite ?? pages.get(webContentsId)?.site;
   return (
@@ -345,6 +352,17 @@ function sitesOff(): ReadonlySet<string> {
 function adBlockingSiteOf(url: string): string {
   const { domain, hostname } = parse(url);
   return domain ?? hostname ?? "";
+}
+
+/**
+ * The site a request no page made was made for. Electron gives a service or
+ * shared worker's requests no web contents id, but their referrer is the
+ * worker's own address, or its origin for another site's, so blocking turned
+ * off for a site covers its workers too. A request sent with no referrer names
+ * no site and is blocked as usual.
+ */
+function workerSiteOf(referrer: string): string | undefined {
+  return referrer.startsWith("http") ? adBlockingSiteOf(referrer) : undefined;
 }
 
 /**

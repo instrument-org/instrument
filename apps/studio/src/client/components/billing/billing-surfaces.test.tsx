@@ -1529,6 +1529,62 @@ describe("the chat's billing notice", () => {
   );
 
   it.each([
+    { picks: CLAUDE, runs: false },
+    {
+      picks:
+        "anthropic/claude-sonnet-5-5?provider=claude-account&providerConfigId=claude-2" as AIGatewayModelURI.Type,
+      runs: true,
+    },
+  ])(
+    "continues a Claude plan's stopped turn on a model picked from Change model only on another account ($runs)",
+    async ({ picks, runs }) => {
+      platform.models = [{ params: { provider: "claude-account" } }];
+      const onContinue = vi.fn();
+      renderWithProviders(
+        <ChatNoteHarness
+          isAgentRunning={false}
+          messages={
+            [
+              {
+                id: "msg_refused",
+                metadata: {
+                  aiGatewayModel: {
+                    name: "Claude",
+                    params: {
+                      provider: "claude-account",
+                      providerConfigId: "claude",
+                    },
+                  },
+                  createdAt: new Date(),
+                  error: {
+                    classification: "usage-limit",
+                    kind: "api-call",
+                    message: "Refused",
+                    name: "AI_APICallError",
+                    statusCode: 429,
+                    url: "https://api.anthropic.com",
+                  },
+                  sessionId: "s",
+                },
+                parts: [],
+                role: "assistant",
+              },
+            ] as unknown as SessionMessage.WithParts[]
+          }
+          modelURI={CLAUDE}
+          onContinue={onContinue}
+          picks={picks}
+        />,
+      );
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Change model" }),
+      );
+      expect(onContinue.mock.calls).toEqual(runs ? [[picks]] : []);
+    },
+  );
+
+  it.each([
     {
       defaultModel: OURS,
       name: "an ended trial",

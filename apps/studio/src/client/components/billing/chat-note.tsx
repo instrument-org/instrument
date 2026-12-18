@@ -96,6 +96,29 @@ function providerOf(modelURI: AIGatewayModelURI.Type | undefined) {
 }
 
 /**
+ * Whether a model runs on the account a plan stop came from: the same
+ * provider and, where both name one, the same connection, since a person can
+ * connect two Claude accounts and each has its own plan.
+ */
+function isOnStoppedAccount(
+  modelURI: AIGatewayModelURI.Type | undefined,
+  stopped: { providerConfigId: string | undefined; stop: PlanAccountStop },
+) {
+  if (providerOf(modelURI) !== stopped.stop.provider) {
+    return false;
+  }
+  const query = modelURI?.split("?")[1];
+  const providerConfigId = query
+    ? new URLSearchParams(query).get("providerConfigId")
+    : null;
+  return (
+    providerConfigId === null ||
+    stopped.providerConfigId === undefined ||
+    providerConfigId === stopped.providerConfigId
+  );
+}
+
+/**
  * The chat's one note about its account, for the reply box to draw above
  * itself. Only a chat whose model runs on that account gets one: a plan
  * Instrument refused, or one the status says the next turn would hit, shows
@@ -207,7 +230,7 @@ export function useChatNote({
     : undefined;
   const planStop = lastPlanAccountStop({ isAgentRunning, messages });
   const plan =
-    planStop && planStop.stop.provider === provider ? planStop : undefined;
+    planStop && isOnStoppedAccount(modelURI, planStop) ? planStop : undefined;
   // A later answer on the same connection, in any chat, shows the usage
   // came back, whether or not the provider said when it would.
   const { data: usageBack = false } = useQuery({
@@ -431,8 +454,8 @@ export function useChatNote({
             isStale={age === "stale"}
             now={now}
             onContinue={(picked) => {
-              // A model on the same plan meets the same stop.
-              if (picked && providerOf(picked) === plan.stop.provider) {
+              // A model on the same account meets the same stop.
+              if (picked && isOnStoppedAccount(picked, plan)) {
                 return;
               }
               setDismissed(key);
@@ -454,7 +477,7 @@ export function useChatNote({
   const stoppedOn =
     refused && refusal && !isOurs && stopLineText(refusal) !== undefined
       ? refused.id
-      : planStop && planStop.stop.provider !== provider
+      : planStop && !isOnStoppedAccount(modelURI, planStop)
         ? planStop.messageId
         : undefined;
   if (stoppedOn && modelURI && dismissed !== `${stoppedOn}:switched`) {

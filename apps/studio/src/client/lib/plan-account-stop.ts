@@ -150,7 +150,14 @@ export function lastPlanAccountStop({
 }: {
   isAgentRunning: boolean;
   messages: readonly (SessionMessage.WithParts | TranscriptMessage)[];
-}): undefined | { messageId: string; stop: PlanAccountStop } {
+}):
+  | undefined
+  | {
+      /** The connection the stopped turn ran on: which of the person's accounts. */
+      providerConfigId: string | undefined;
+      messageId: string;
+      stop: PlanAccountStop;
+    } {
   if (isAgentRunning) {
     return undefined;
   }
@@ -161,7 +168,13 @@ export function lastPlanAccountStop({
     return undefined;
   }
   const stop = planAccountStop(last);
-  return stop && { messageId: last.id, stop };
+  return (
+    stop && {
+      messageId: last.id,
+      providerConfigId: last.metadata.aiGatewayModel?.params.providerConfigId,
+      stop,
+    }
+  );
 }
 
 function planAccountName(provider: PlanAccountProvider) {

@@ -99,7 +99,7 @@ let electronDefault: null | string = null;
  * applyStandardUserAgent replaced the app-wide fallback. Read on first use,
  * which comes after the app has its name.
  */
-export function electronUserAgent(): string {
+export function electronDefaultUserAgent(): string {
   electronDefault ??= app.userAgentFallback;
   return electronDefault;
 }
@@ -125,7 +125,7 @@ export function applyPageIdentity(
   wc: WebContents,
   identity: BrowserIdentity,
 ): void {
-  const userAgent = identityUserAgent(electronUserAgent(), identity);
+  const userAgent = identityUserAgent(electronDefaultUserAgent(), identity);
   const metadata = userAgentMetadata({
     arch: process.arch,
     chromeVersion: process.versions.chrome,
@@ -171,7 +171,7 @@ export function applyStandardUserAgent(
     }) => BrowserIdentity;
   } = {},
 ): void {
-  const engineUserAgent = electronUserAgent();
+  const engineUserAgent = electronDefaultUserAgent();
   ses.setUserAgent(
     identityOf == null
       ? normalizeUserAgent(engineUserAgent)

@@ -5,7 +5,7 @@ import {
 } from "@/electron-main/browser-view/page-title-fetch";
 import { logger } from "@/electron-main/lib/electron-logger";
 import {
-  electronUserAgent,
+  electronDefaultUserAgent,
   normalizeUserAgent,
 } from "@/electron-main/lib/user-agent";
 import { splitLinks } from "@/shared/link-text";
@@ -40,7 +40,7 @@ export function lookUpSentLinkTitles(text: string) {
       (url) => isPublicPage(url) && !asking.has(url) && !store.titleOf(url),
     )
     .slice(0, MAX_LINKS_PER_MESSAGE);
-  const userAgent = normalizeUserAgent(electronUserAgent());
+  const userAgent = normalizeUserAgent(electronDefaultUserAgent());
   for (const url of urls) {
     asking.add(url);
     void fetchPageTitle(url, userAgent)

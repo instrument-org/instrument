@@ -1006,8 +1006,16 @@ function Tab({
               "transition-[width,max-width] duration-(--tab-motion) ease-out motion-reduce:transition-none",
           )
         : cn(
-            "max-w-60 flex-1 transition-[max-width] duration-(--tab-motion) ease-out motion-reduce:transition-none",
-            easesWidth && "transition-[max-width,min-width]",
+            "max-w-60 flex-1 duration-(--tab-motion) ease-out motion-reduce:transition-none",
+            // A held width takes hold at once and eases only as it lets go:
+            // a cap easing down from 240px would let the tabs take the
+            // closing tab's room and give it back as the close ends.
+            keptWidth === undefined
+              ? cn(
+                  "transition-[max-width]",
+                  easesWidth && "transition-[max-width,min-width]",
+                )
+              : easesWidth && "transition-[min-width]",
             { compact: "min-w-15", full: "min-w-20", icon: "min-w-8" }[density],
             keptWidth !== undefined &&
               (isClosing

@@ -633,10 +633,33 @@ describe("a tab closed from under the pointer", () => {
     const share = widthOf("c");
     await userEvent.hover(tab("b"));
     const { left } = closeOf("b").getBoundingClientRect();
+    // Read every frame of the collapse: a held width that eases in lets the
+    // tabs widen into the closing tab's room and narrow again as it ends.
+    // That needs the motion the setup cuts to nothing, at its real length.
+    const motion = document.createElement("style");
+    motion.textContent = `[data-tab-key] {
+      animation-duration: var(--tab-motion) !important;
+      transition-duration: var(--tab-motion) !important;
+    }`;
+    document.head.append(motion);
+    onTestFinished(() => {
+      motion.remove();
+    });
+    let widest = 0;
+    let isWatching = true;
+    const watch = () => {
+      widest = Math.max(widest, widthOf("c"));
+      if (isWatching) {
+        requestAnimationFrame(watch);
+      }
+    };
+    requestAnimationFrame(watch);
     await userEvent.click(closeOf("b"));
     await expect
       .poll(() => document.querySelector('[data-tab-key="b"]'))
       .toBeNull();
+    isWatching = false;
+    expect(widest).toBeCloseTo(share, 0);
     expect(widthOf("c")).toBeCloseTo(share, 0);
     await userEvent.hover(tab("c"));
     expect(closeOf("c").getBoundingClientRect().left).toBeCloseTo(left, 0);

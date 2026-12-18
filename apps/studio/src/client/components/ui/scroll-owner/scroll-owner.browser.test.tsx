@@ -248,6 +248,26 @@ it("leaves the reader where they scrolled to, and follows again once they scroll
   expect(below()).toBeCloseTo(0, 0);
 });
 
+it("clears the scrollbar's thumb while following a growing end, and brings it back once the reader scrolls", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  send({ armed: false });
+  await frames(50);
+  grow(800);
+  await frames(50);
+  const element = viewport();
+  expect(below()).toBeCloseTo(0, 0);
+  expect(getComputedStyle(element).scrollbarColor).toBe(
+    "rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)",
+  );
+  element.dispatchEvent(new WheelEvent("wheel", { bubbles: true }));
+  element.scrollTop -= 200;
+  await frames(50);
+  expect(getComputedStyle(element).scrollbarColor).not.toContain(
+    "rgba(0, 0, 0, 0) rgba",
+  );
+});
+
 it.each([
   ["down at the end", { deltaY: 40 }],
   ["sideways", { deltaX: 40, deltaY: 2 }],

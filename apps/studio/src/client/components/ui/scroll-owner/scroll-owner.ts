@@ -777,7 +777,15 @@ export class ScrollOwner {
     if (!geometry) {
       return;
     }
-    const next = scrollableOf(this.mode, geometry, this.effectiveSettings());
+    const settings = this.effectiveSettings();
+    const next = scrollableOf(this.mode, geometry, settings);
+    // Following an end that is still growing scrolls once per line, and an
+    // overlay scrollbar shows and fades with each of those: the viewport says
+    // so, and the transcript keeps its thumb clear while it does.
+    this.viewport?.toggleAttribute(
+      "data-following-arrivals",
+      this.mode.kind === "follow" && settings.autoScroll,
+    );
     // A slide counts as room left to scroll while it runs.
     if (this.slide) {
       next.end = false;

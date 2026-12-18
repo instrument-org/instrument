@@ -97,8 +97,8 @@ export function SettingsSection({
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
-  /** How many things the section lists, said after its label. */
-  count?: number;
+  /** How many things the section lists, or how much they take, said after its label. */
+  count?: ReactNode;
   description?: ReactNode;
   developerOnly?: boolean;
   title: ReactNode;

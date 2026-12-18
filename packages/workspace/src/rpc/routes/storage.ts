@@ -13,6 +13,11 @@ import {
 } from "../../lib/invalid-chat-folders";
 import { officeStorage, removeOffice } from "../../lib/office/install";
 import { chatsDir } from "../../lib/record-folders";
+import {
+  listWorkingFiles,
+  putBackWorkingFiles,
+  trashWorkingFiles,
+} from "../../lib/working-files";
 import { base, toORPCError } from "../base";
 import { distinct, liveRead } from "../live-read";
 
@@ -75,6 +80,49 @@ const officeInstall = base
 const removeOfficeInstall = base
   .output(z.object({ removed: z.boolean() }))
   .handler(async () => ({ removed: (await removeOffice()) === undefined }));
+
+const WorkingFilesSchema = z.object({
+  bytes: z.number(),
+  chatId: ChatIdSchema,
+  lastMessageAt: z.number(),
+  path: z.string(),
+  title: z.string(),
+});
+
+/** Every chat's work folder on this computer with files in it, biggest first. */
+const listWorkingFilesRoute = base
+  .output(WorkingFilesSchema.array())
+  .handler(({ context }) => listWorkingFiles(context.workspaceConfig));
+
+/**
+ * Moves a chat's work folder to the Trash, leaving the chat. Answers what
+ * `putBack` takes, or null when it can't come back from there.
+ */
+const trashWorkingFilesRoute = base
+  .input(z.object({ chatId: ChatIdSchema }))
+  .output(z.object({ putBack: z.string().nullable() }))
+  .handler(async ({ context, errors, input }) => {
+    const result = await trashWorkingFiles({
+      chatId: input.chatId,
+      workspaceConfig: context.workspaceConfig,
+      workspaceRef: context.workspaceRef,
+    });
+    if (result.isErr()) {
+      throw toORPCError(result.error, errors);
+    }
+    return result.value;
+  });
+
+const putBackWorkingFilesRoute = base
+  .input(z.object({ chatId: ChatIdSchema, putBack: z.string() }))
+  .output(z.void())
+  .handler(({ context, input }) =>
+    putBackWorkingFiles({
+      chatId: input.chatId,
+      putBack: input.putBack,
+      workspaceConfig: context.workspaceConfig,
+    }),
+  );
 
 const RecordsSyncSchema = z
   .object({
@@ -193,5 +241,10 @@ export const storage = {
   office: {
     get: officeInstall,
     remove: removeOfficeInstall,
+  },
+  workingFiles: {
+    list: listWorkingFilesRoute,
+    putBack: putBackWorkingFilesRoute,
+    trash: trashWorkingFilesRoute,
   },
 };

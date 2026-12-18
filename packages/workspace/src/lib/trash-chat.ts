@@ -294,7 +294,7 @@ async function sessionsEnded(workspaceRef: WorkspaceActorRef, id: ChatId) {
  * Answers the Trash's id for putting it back, or null when it can't come
  * back from there.
  */
-async function toTrash(
+export async function toTrash(
   workspaceConfig: WorkspaceConfig,
   item: AbsolutePath,
 ): Promise<null | string> {
@@ -316,7 +316,7 @@ async function toTrash(
  * program holds open for as long as that program does, which left a delete
  * waiting on a dev server that never lets go.
  */
-async function rmrf(path: AbsolutePath): Promise<void> {
+export async function rmrf(path: AbsolutePath): Promise<void> {
   await whileLetGo(path, () =>
     fs.rm(path, { force: true, maxRetries: 0, recursive: true }),
   );

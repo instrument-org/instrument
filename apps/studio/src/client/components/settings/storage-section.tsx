@@ -11,6 +11,7 @@ import {
 } from "@/client/components/settings/settings-layout";
 import { FolderSync } from "@/client/components/settings/storage-sync";
 import { StorageWorkspaces } from "@/client/components/settings/storage-workspaces";
+import { WorkingFilesSection } from "@/client/components/settings/working-files";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -70,6 +71,7 @@ export function StorageSection() {
           : `Your chats, projects and memories are stored in your ${APP_NAME} folder.`}
       </SettingsPageHead>
       <InstrumentFolder />
+      <WorkingFilesSection />
       <StorageWorkspaces />
       <OfficeDownload />
       <UnrecognizedFolders />

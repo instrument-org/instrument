@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 import { ComposerDock } from "./composer-dock";
 
-type Card = { id: string };
+type Card = { height?: number; id: string };
 
 /**
  * A chat's composer column with a dock over its reply box, outside the tab
@@ -22,7 +22,13 @@ function Column({ cards }: { cards: Card[] }) {
         <ComposerDock first={cards[0]}>
           {(card) => (
             // Keyed as the app's cards are, so one going takes its button with it.
-            <div className="h-24" key={card.id}>
+            <div
+              className="h-24"
+              key={card.id}
+              style={
+                card.height === undefined ? undefined : { height: card.height }
+              }
+            >
               <button type="button">{`Answer ${card.id}`}</button>
             </div>
           )}
@@ -124,4 +130,22 @@ it("leaves the keyboard where it was when it was not in the card", async () => {
   await expect.element(reply).toHaveFocus();
   await screen.rerender(<Column cards={[]} />);
   await expect.element(reply).toHaveFocus();
+});
+
+it("eases from one card's height to the next's as it takes its place", async () => {
+  const screen = await renderInBrowser(
+    <Column cards={[{ height: 120, id: "a" }]} />,
+  );
+  expect((await heightsOf(screen.container)).at(-1)).toBe(120);
+
+  await screen.rerender(<Column cards={[{ height: 40, id: "b" }]} />);
+  const heights: number[] = [];
+  while (heights.at(-1) !== 40) {
+    await new Promise(requestAnimationFrame);
+    heights.push(dockOf(screen.container).offsetHeight);
+  }
+  // Over several frames, each lower than the one before.
+  expect(heights.length).toBeGreaterThan(3);
+  expect(heights[0]).toBeGreaterThan(100);
+  expect(heights).toEqual(heights.toSorted((a, b) => b - a));
 });

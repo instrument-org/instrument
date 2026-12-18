@@ -46,6 +46,7 @@ Each entry is the plan's title and the opening of its status.
 - [Context compaction](context-compaction.md): Phases 0 through 2 built, plus the reactive trigger from phase 4.
 - [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Three passes landed;
 - [Dependency work behind the PR queue](dependency-work-behind-the-pr-queue.md): Items 1 and 2 done, 3 to 5 partly.
+- [Diagnostics that work in the packaged app as they do in development](diagnostics-in-the-packaged-app.md): Nothing built yet;
 - [Drive Studio a sequence at a time, not a command at a time](driving-studio-in-batches.md): The session runner landed (`studio-drive.mjs run` over `.agents/skills/studio-chrome-devtools/scripts/studio-app.mjs`), with saved recipes beside it (`sweep-...
 - [Extracting zips in the app](extracting-zips-in-the-app.md): Accepted: extraction runs in the app with a bundled 7-Zip, the one extractor on all three platforms, and the agent's shell has it as `7z`.
 - [Files searches everything under the folder you're in](files-folder-search.md): Built: flat results, Folder column, name and kind matching in the main process, a spinner and a count, folders left out named when nothing is found.

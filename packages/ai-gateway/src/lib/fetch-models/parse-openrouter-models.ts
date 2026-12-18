@@ -30,12 +30,19 @@ const OpenRouterModelSchema = z.object({
         .positive()
         .optional()
         .catch(undefined),
+      // The maker's page the details card links to; only a web page opens.
+      aboutUrl: z
+        .url({ protocol: /^https$/ })
+        .optional()
+        .catch(undefined),
+      description: z.string().min(1).optional().catch(undefined),
       efforts: z.array(z.string()).optional(),
       family: z.string().optional(),
       maker: z.string().optional(),
       name: z.string().optional(),
       note: z.string().optional(),
       recommended: z.boolean().optional(),
+      releasedAt: z.iso.date().optional().catch(undefined),
       restricted: AIGatewayModel.RestrictionSchema.optional(),
       sourceModelId: z.string().optional(),
     })

@@ -86,6 +86,7 @@ import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { AIProviderIcon } from "./ai-provider-icon";
 import { FuzzyHighlight } from "./fuzzy-highlight";
 import { ModelChoiceMenu } from "./model-choice-menu";
+import { ModelDetailsCard } from "./model-details-card";
 import { ModelMakerIcon } from "./model-maker-icon";
 import { ShortcutKeys } from "./shortcut-keys";
 import {
@@ -96,6 +97,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 /**
@@ -719,6 +721,7 @@ function PickerPanel({
                 <VirtualRows
                   offer={offer}
                   onAction={onAction}
+                  onOpenLink={onOpenLink}
                   onPick={onPick}
                   onShowAll={setShowAll}
                   rowLevels={
@@ -1120,6 +1123,7 @@ function OurModelsPrivacy({ onOpenLink }: { onOpenLink: () => void }) {
 function VirtualRows({
   offer,
   onAction,
+  onOpenLink,
   onPick,
   onShowAll,
   rowLevels,
@@ -1129,6 +1133,7 @@ function VirtualRows({
 }: {
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
+  onOpenLink: () => void;
   onPick: (model: AIGatewayModel.Type) => void;
   onShowAll: (showAll: boolean) => void;
   rowLevels?: RowLevels;
@@ -1272,6 +1277,7 @@ function VirtualRows({
                 chosen={selectedModel?.uri === row.model.uri}
                 offer={selectedModel?.uri === row.model.uri ? offer : undefined}
                 onAction={onAction}
+                onOpenLink={onOpenLink}
                 onPick={onPick}
                 row={row}
                 rowLevels={rowLevels}
@@ -1421,6 +1427,7 @@ function ModelRow({
   chosen,
   offer,
   onAction,
+  onOpenLink,
   onPick,
   row,
   rowLevels,
@@ -1429,6 +1436,7 @@ function ModelRow({
   /** On the chosen row, the newer release to switch to, beside what replaced it. */
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
+  onOpenLink: () => void;
   onPick: (model: AIGatewayModel.Type) => void;
   row: Extract<PickerRow, { type: "model" }>;
   rowLevels?: RowLevels;
@@ -1440,119 +1448,138 @@ function ModelRow({
   const recommended =
     isOurOwnModel(model) && model.tags.includes("recommended");
   return (
-    <CommandItem
-      data-chosen={chosen || undefined}
-      className={cn(
-        "group/row flex items-center gap-2.5 rounded-xl px-2.5",
-        row.sub ? "py-1.5" : "min-h-9",
-        chosen && CHOSEN,
-      )}
-      disabled={Boolean(model.restricted)}
-      onSelect={() => {
-        onPick(model);
-      }}
-      value={model.uri}
-    >
-      <ModelMakerIcon author={model.maker ?? model.author} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span className={cn("truncate text-sm", chosen && "font-medium")}>
-            <FuzzyHighlight
-              ranges={row.nameRanges ?? null}
-              text={model.name.trim()}
-            />
-          </span>
-          {recommended && (
-            <span className="shrink-0 text-xs font-medium text-brand-700 dark:text-brand-300">
-              Recommended
-            </span>
+    <HoverCard closeDelay={100} openDelay={500}>
+      <HoverCardTrigger asChild>
+        <CommandItem
+          data-chosen={chosen || undefined}
+          className={cn(
+            "group/row flex items-center gap-2.5 rounded-xl px-2.5",
+            row.sub ? "py-1.5" : "min-h-9",
+            chosen && CHOSEN,
           )}
-          {model.note && (
-            <span
-              className={cn(
-                "truncate text-xs",
-                chosen ? "opacity-80" : "text-muted-foreground",
+          disabled={Boolean(model.restricted)}
+          onSelect={() => {
+            onPick(model);
+          }}
+          value={model.uri}
+        >
+          <ModelMakerIcon author={model.maker ?? model.author} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className={cn("truncate text-sm", chosen && "font-medium")}>
+                <FuzzyHighlight
+                  ranges={row.nameRanges ?? null}
+                  text={model.name.trim()}
+                />
+              </span>
+              {recommended && (
+                <span className="shrink-0 text-xs font-medium text-brand-700 dark:text-brand-300">
+                  Recommended
+                </span>
               )}
-            >
-              {model.note}
-            </span>
-          )}
-        </span>
-        {row.sub && (
-          <span className="flex min-w-0 items-center gap-2 text-xs">
-            <span
-              className={cn(
-                "truncate",
-                chosen ? "opacity-80" : "text-muted-foreground",
+              {model.note && (
+                <span
+                  className={cn(
+                    "truncate text-xs",
+                    chosen ? "opacity-80" : "text-muted-foreground",
+                  )}
+                >
+                  {model.note}
+                </span>
               )}
-            >
-              {row.sub}
             </span>
-            {offer && (
-              <button
-                className="shrink-0 font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
-                onClick={(event) => {
-                  // The row picks the model it names; this picks its successor.
-                  event.stopPropagation();
-                  onAction(offer);
-                }}
-                onPointerDown={(event) => {
-                  event.stopPropagation();
-                }}
-                type="button"
-              >
-                {offer.label}
-              </button>
+            {row.sub && (
+              <span className="flex min-w-0 items-center gap-2 text-xs">
+                <span
+                  className={cn(
+                    "truncate",
+                    chosen ? "opacity-80" : "text-muted-foreground",
+                  )}
+                >
+                  {row.sub}
+                </span>
+                {offer && (
+                  <button
+                    className="shrink-0 font-medium text-brand-700 underline-offset-2 hover:underline dark:text-brand-300"
+                    onClick={(event) => {
+                      // The row picks the model it names; this picks its successor.
+                      event.stopPropagation();
+                      onAction(offer);
+                    }}
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                    }}
+                    type="button"
+                  >
+                    {offer.label}
+                  </button>
+                )}
+              </span>
             )}
           </span>
-        )}
-      </span>
-      {rowLevels && model.choices && (
-        <>
-          <span
-            aria-hidden
-            className="hidden shrink-0 text-muted-foreground group-data-[selected=true]/row:flex"
-            data-levels
-          >
-            <ShortcutKeys accelerator="Right" />
-          </span>
-          <ModelChoiceMenu
-            choice={chosen ? rowLevels.choice : undefined}
-            model={model}
-            onChange={(next) => {
-              rowLevels.onChoose(model, next);
-            }}
-            onClosed={rowLevels.onClosed}
-            onLevelChosen={rowLevels.onLevelChosen}
-            onOpenChange={(open) => {
-              rowLevels.setOpenFor(open ? model.uri : undefined);
-            }}
-            open={rowLevels.openFor === model.uri}
-            side="bottom"
-            tooltip="Change effort and speed"
-          >
-            <button
-              aria-label={`Change effort and speed for ${model.name.trim()}`}
-              className={cn(
-                "size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-black/5 hover:text-foreground data-[state=open]:grid data-[state=open]:text-foreground dark:hover:bg-white/10",
-                chosen ? "grid" : "hidden group-data-[selected=true]/row:grid",
-              )}
-              data-chosen={chosen || undefined}
-              data-levels
-              type="button"
-            >
-              <SlidersHorizontalIcon className="size-4" />
-            </button>
-          </ModelChoiceMenu>
-        </>
-      )}
-      {chosen && (
-        <>
-          <CheckIcon aria-hidden className="size-4 shrink-0 text-foreground" />
-          <span className="sr-only">(chosen)</span>
-        </>
-      )}
-    </CommandItem>
+          {rowLevels && model.choices && (
+            <>
+              <span
+                aria-hidden
+                className="hidden shrink-0 text-muted-foreground group-data-[selected=true]/row:flex"
+                data-levels
+              >
+                <ShortcutKeys accelerator="Right" />
+              </span>
+              <ModelChoiceMenu
+                choice={chosen ? rowLevels.choice : undefined}
+                model={model}
+                onChange={(next) => {
+                  rowLevels.onChoose(model, next);
+                }}
+                onClosed={rowLevels.onClosed}
+                onLevelChosen={rowLevels.onLevelChosen}
+                onOpenChange={(open) => {
+                  rowLevels.setOpenFor(open ? model.uri : undefined);
+                }}
+                open={rowLevels.openFor === model.uri}
+                side="bottom"
+                tooltip="Change effort and speed"
+              >
+                <button
+                  aria-label={`Change effort and speed for ${model.name.trim()}`}
+                  className={cn(
+                    "size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-black/5 hover:text-foreground data-[state=open]:grid data-[state=open]:text-foreground dark:hover:bg-white/10",
+                    chosen
+                      ? "grid"
+                      : "hidden group-data-[selected=true]/row:grid",
+                  )}
+                  data-chosen={chosen || undefined}
+                  data-levels
+                  type="button"
+                >
+                  <SlidersHorizontalIcon className="size-4" />
+                </button>
+              </ModelChoiceMenu>
+            </>
+          )}
+          {chosen && (
+            <>
+              <CheckIcon
+                aria-hidden
+                className="size-4 shrink-0 text-foreground"
+              />
+              <span className="sr-only">(chosen)</span>
+            </>
+          )}
+        </CommandItem>
+      </HoverCardTrigger>
+      {/* Off the picker's right edge, level with the row. */}
+      <HoverCardContent
+        align="start"
+        alignOffset={-12}
+        className="w-68 rounded-2xl p-3"
+        side="right"
+        sideOffset={20}
+      >
+        <ModelDetailsCard model={model} onOpenLink={onOpenLink} />
+      </HoverCardContent>
+    </HoverCard>
   );
 }
 

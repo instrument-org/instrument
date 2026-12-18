@@ -1,0 +1,121 @@
+import { type AIProviderType, OUR_MODELS } from "@instrument-org/shared";
+import { z } from "zod";
+
+import { AIGatewayModel } from "../schemas/model";
+
+/**
+ * What the picker's details card shows of a model. OpenRouter's list and our
+ * own describe their models themselves; the lists of a key or an account
+ * give little more than a name, so for those our API serves what models.dev
+ * says, in the `details` section of the model settings.
+ */
+
+const ServedSchema = z.object({
+  details: z.record(
+    z.string(),
+    z.record(
+      z.string(),
+      AIGatewayModel.DetailsSchema.pick({
+        contextLength: true,
+        description: true,
+        inputs: true,
+        pricing: true,
+        releasedAt: true,
+      }),
+    ),
+  ),
+});
+
+type Served = z.output<typeof ServedSchema>["details"];
+
+let served: Served = {};
+
+/**
+ * Uses the details in the model settings our API serves, or keeps the last
+ * ones when these do not parse, as an API older than them serves none.
+ */
+export function applyServedModelDetails(document: unknown) {
+  const parsed = ServedSchema.safeParse(document);
+  if (parsed.success) {
+    served = parsed.data.details;
+  }
+}
+
+/** Whose entries a connection reads: an account reads its provider's. */
+const SERVED_FOR: Partial<Record<AIProviderType, string>> = {
+  anthropic: "anthropic",
+  "chatgpt-account": "openai",
+  "claude-account": "anthropic",
+  google: "google",
+  "grok-account": "x-ai",
+  openai: "openai",
+  "x-ai": "x-ai",
+};
+
+/** Connections whose models run on the person's own paid subscription. */
+const SUBSCRIPTIONS = new Set<AIProviderType>([
+  "chatgpt-account",
+  "claude-account",
+  "grok-account",
+]);
+
+/** A snapshot's date, as OpenAI (`-2025-08-07`) and Anthropic (`-20250929`) write it. */
+const SNAPSHOT_DATE = /-20\d{2}(?:-\d{2}-\d{2}|\d{4})$/;
+
+/** The served entry for a provider's model id; a dated snapshot reads its model's. */
+function servedEntry(provider: AIProviderType, providerId: string) {
+  const source = SERVED_FOR[provider];
+  const models = source === undefined ? undefined : served[source];
+  if (!models) {
+    return undefined;
+  }
+  const id = providerId.replace(/^models\//, "");
+  return models[id] ?? models[id.replace(SNAPSHOT_DATE, "")];
+}
+
+/** What the model reads beside text, from the features its own list gives. */
+function listedInputs(features: AIGatewayModel.ModelFeatures[]) {
+  return [
+    ...(features.includes("inputImage") ? (["image"] as const) : []),
+    ...(features.includes("inputFile") ? (["pdf"] as const) : []),
+    ...(features.includes("inputAudio") ? (["audio"] as const) : []),
+    ...(features.includes("inputVideo") ? (["video"] as const) : []),
+  ];
+}
+
+export function modelDetailsFor(
+  model: AIGatewayModel.Type,
+): AIGatewayModel.Details {
+  const provider = model.params.provider;
+  const isOurs = provider === OUR_MODELS.providerType;
+  const isOpenRouter = provider === "openrouter";
+  const entry =
+    isOurs || isOpenRouter
+      ? undefined
+      : servedEntry(provider, model.providerId);
+  // Our models run on the person's Instrument plan and an account's on their
+  // own subscription, so neither has a price to show.
+  const paysPerToken = !isOurs && !SUBSCRIPTIONS.has(provider);
+  const pricing = paysPerToken ? (model.pricing ?? entry?.pricing) : undefined;
+  const releasedAt = entry?.releasedAt ?? model.releasedAt;
+  return {
+    ...(model.aboutUrl && { aboutUrl: model.aboutUrl }),
+    ...((model.contextLength ?? entry?.contextLength) !== undefined && {
+      contextLength: model.contextLength ?? entry?.contextLength,
+    }),
+    ...(releasedAt && {
+      dateKind: isOpenRouter ? ("added" as const) : ("released" as const),
+      releasedAt,
+    }),
+    ...((model.description ?? entry?.description) && {
+      description: model.description ?? entry?.description,
+    }),
+    inputs: entry?.inputs ?? listedInputs(model.features),
+    ...(isOpenRouter && {
+      openRouterUrl: `https://openrouter.ai/${model.providerId}`,
+    }),
+    ...(pricing && {
+      pricing: { input: pricing.input, output: pricing.output },
+    }),
+  };
+}

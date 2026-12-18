@@ -90,7 +90,7 @@ it.each(["cached", "fresh"])(
         value: {
           connections: [{ id: "claude-account", type: "claude-account" }],
           errors: [],
-          models: [cachedModel],
+          models: [{ ...cachedModel, details: { inputs: [] } }],
           routes: {},
         },
       });

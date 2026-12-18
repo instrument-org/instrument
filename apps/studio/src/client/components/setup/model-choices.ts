@@ -56,7 +56,7 @@ export function makerOf(model: AIGatewayModel.Type): string {
   return model.maker ?? model.author;
 }
 
-function makerName(slug: string): string {
+export function makerName(slug: string): string {
   return MAKER_NAMES[slug] ?? slug.charAt(0).toUpperCase() + slug.slice(1);
 }
 

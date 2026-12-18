@@ -14,6 +14,7 @@ import {
   listImageModels,
   makesImages,
   modelChoicesFor,
+  modelDetailsFor,
   type ModelRoutes,
 } from "@instrument-org/ai-gateway";
 import { eventIterator } from "@orpc/server";
@@ -46,9 +47,13 @@ const ListSchema = z.object({
 
 type ListErrors = z.output<typeof ListSchema>["errors"];
 
-/** The models with what a person may choose about each. */
+/** The models with what a person may choose about each, and their details card. */
 function withChoices(models: AIGatewayModel.Type[]) {
-  return models.map((model) => ({ ...model, choices: modelChoicesFor(model) }));
+  return models.map((model) => ({
+    ...model,
+    choices: modelChoicesFor(model),
+    details: modelDetailsFor(model),
+  }));
 }
 
 /** What the list says about this computer, beside the models. */

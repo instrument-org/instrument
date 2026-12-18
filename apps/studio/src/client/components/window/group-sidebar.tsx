@@ -1122,8 +1122,11 @@ function ListItem({
   const zoom = useAtomValue(zoomAtom);
   return (
     <motion.div
+      // The gap above it opens and closes with it, so nothing moves by the
+      // gap at once as it starts arriving or is taken away.
       animate={{
         height: "auto",
+        marginTop: 0,
         opacity: 1,
         transitionEnd: { overflow: "visible" },
       }}
@@ -1134,7 +1137,12 @@ function ListItem({
       data-leaving={isPresent ? undefined : ""}
       data-lifted={isLifted ? "" : undefined}
       data-loose-item={loose}
-      exit={{ height: 0, opacity: 0, overflow: "hidden" }}
+      exit={{
+        height: 0,
+        marginTop: -LIST_GAP_PX,
+        opacity: 0,
+        overflow: "hidden",
+      }}
       inert={!isPresent}
       layout="position"
       layoutDependency={pinnedKey}
@@ -1143,7 +1151,14 @@ function ListItem({
       // (`chat-arrive`): the two on one box would fight over its opacity,
       // and the row would dip back as the room finished opening.
       initial={
-        isArriving ? { height: 0, opacity: 1, overflow: "hidden" } : false
+        isArriving
+          ? {
+              height: 0,
+              marginTop: -LIST_GAP_PX,
+              opacity: 1,
+              overflow: "hidden",
+            }
+          : false
       }
       transition={
         isReduced || isInstant
@@ -1321,7 +1336,15 @@ export function GroupRow({
     },
     value: name ?? "",
   });
-  const layout = useGroupLayout(entry.group);
+  // A closed group's tabs are gone before its row has left the list, which
+  // draws it as it last was rather than as a group whose tabs are not in yet.
+  const layoutNow = useGroupLayout(entry.group);
+  const hasTabs = rowSidesOf(layoutNow) !== undefined;
+  const [lastLayout, setLastLayout] = useState(layoutNow);
+  if (hasTabs && layoutNow !== lastLayout) {
+    setLastLayout(layoutNow);
+  }
+  const layout = hasTabs ? layoutNow : lastLayout;
   const sides = rowSidesOf(layout);
   // A double-click names the group only when its first click lands on the
   // row already up: a plain press there marks the click, and the second

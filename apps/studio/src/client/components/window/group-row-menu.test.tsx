@@ -1,11 +1,12 @@
 import { renderWithProviders } from "@/tests/render";
 import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
 import { GroupRow } from "./group-sidebar";
 import { type TabGroup } from "./tab-groups";
+import { seedWindowTabsAtom } from "./window-tabs";
 
 // Every query stays pending, and nothing is called.
 vi.mock("@/client/rpc/client", async () => ({
@@ -157,4 +158,33 @@ describe("a tab group row's menu", () => {
       expect(start).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+describe("a closed group's row", () => {
+  // Its tabs go as the group closes, while its row is still leaving the
+  // sidebar, where a row of another shape would jump the rows under it.
+  it("is drawn as it last was once its tabs are gone", () => {
+    const entry: TabGroup = {
+      group: "group:pages",
+      kind: "tabs",
+      pinned: false,
+      title: "Weather",
+    };
+    const { container, store } = renderWithProviders(
+      <GroupRow chatTitles={new Map()} entry={entry} isUp={false} />,
+    );
+    act(() => {
+      store.set(seedWindowTabsAtom, {
+        activeByGroup: {},
+        tabs: [
+          { group: entry.group, href: "/chats", id: "tab_a", kind: "screen" },
+        ],
+      });
+    });
+    const drawn = container.innerHTML;
+    act(() => {
+      store.set(seedWindowTabsAtom, { activeByGroup: {}, tabs: [] });
+    });
+    expect(container.innerHTML).toBe(drawn);
+  });
 });

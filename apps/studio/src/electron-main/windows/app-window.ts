@@ -883,9 +883,13 @@ export function restoreAppWindows({
     window.once("ready-to-show", () => {
       logBootMark(`window ${id} ready-to-show`);
     });
-    // Then the page's own: its first render, and the chat list read.
+    // Then the page's own: its first render, and the chat list read. Once
+    // each, since a page loaded again sends them again, and its time since
+    // the process started is not a launch's.
+    const marked = new Set<unknown>();
     window.webContents.ipc.on(BOOT_MARK_CHANNEL, (_event, mark: unknown) => {
-      if (BOOT_MARKS.some((known) => known === mark)) {
+      if (BOOT_MARKS.some((known) => known === mark) && !marked.has(mark)) {
+        marked.add(mark);
         logBootMark(`window ${id} ${String(mark)}`);
       }
     });

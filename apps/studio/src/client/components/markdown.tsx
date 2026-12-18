@@ -5,6 +5,8 @@ import { useComposerDraft } from "@/client/components/composer-draft-context";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
+import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
+import { pictureFileOf } from "@/client/components/markdown-editor/picture-file";
 import { useTranscriptHostPaths } from "@/client/components/transcript/transcript-data";
 import {
   destinationsOf,
@@ -1302,9 +1304,17 @@ const MarkdownImage = ({
   ];
   const dragProps = useFileDrag(hostPath ? { hostPath } : undefined);
   const showChatFile = useShowChatFile();
+  // A document's picture on this computer, at each version of its file, so
+  // one written after the document, or written over since, shows as it is
+  // now rather than as the window first loaded it.
+  const documentPictureSrc = useWatchedFileUrl(
+    filePath === undefined && src !== undefined
+      ? pictureFileOf(src)
+      : undefined,
+  );
   const resolvedSrc =
     filePath === undefined
-      ? src
+      ? (documentPictureSrc ?? src)
       : hostPath
         ? getComputerFileUrl({ hostPath, version: assetVersion })
         : undefined;

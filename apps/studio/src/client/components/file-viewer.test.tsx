@@ -53,6 +53,9 @@ vi.mock("@/client/lib/computer-file-url", () => ({
   ),
   getRemoteImageUrl: ({ hostPath, src }: { hostPath: string; src: string }) =>
     `instrument://computer-test${hostPath}?remote-image=${encodeURIComponent(src)}`,
+  // The file's own pictures are read at the address it is shown at, which no
+  // watch follows here.
+  hostPathOfComputerFileUrl: () => undefined,
 }));
 // The card for a file with no preview asks the system for its picture in the
 // app's theme.

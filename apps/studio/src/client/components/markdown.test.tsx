@@ -153,9 +153,16 @@ vi.mock("@/client/hooks/use-host-paths", () => ({
           ]),
         ),
 }));
+// No folder listing is cached here, which is all a document's picture asks
+// of the workspace before its file's watch answers.
+vi.mock("@/client/lib/live-computer-folder", () => ({
+  listedModifiedAt: () => undefined,
+}));
 vi.mock("@/client/lib/computer-file-url", () => ({
   getComputerFileUrl: ({ hostPath }: { hostPath: string }) =>
     `${FILE_BASE}${hostPath}`,
+  hostPathOfComputerFileUrl: (url: string) =>
+    url.startsWith(`${FILE_BASE}/`) ? url.slice(FILE_BASE.length) : undefined,
 }));
 
 // The first document in a run that carries HTML pays to load the parser behind

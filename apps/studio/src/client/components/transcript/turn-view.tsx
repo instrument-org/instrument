@@ -205,8 +205,12 @@ export const TurnView = memo(function TurnView({
   sessionId: StoreId.Session;
   turn: Turn;
 }) {
+  const isFolded = useIsFolded(turn);
+  const heldFrom = useHeldFrom(turn, isFolded);
+  // Held until the turn's end is drawn as well, its last words and footer, so
+  // the room it gives up closes onto the height it ends at.
   const floorRef = useWorkingFloor(
-    turn.phase === "working",
+    turn.phase === "working" || heldFrom !== Number.POSITIVE_INFINITY,
     isCardAway,
     isAboveRunningLine ? RUNNING_LINE_ROOM : 0,
   );
@@ -273,8 +277,10 @@ export const TurnView = memo(function TurnView({
         <TurnBody
           chatId={chatId}
           hasCard={hasCard}
+          heldFrom={heldFrom}
           imageCard={imageCard}
           isCardAway={isCardAway}
+          isFolded={isFolded}
           isLast={isLast}
           replyEnd={replyEnd}
           sessionId={sessionId}
@@ -433,8 +439,10 @@ function ReplyFoot({
 function TurnBody({
   chatId,
   hasCard,
+  heldFrom,
   imageCard,
   isCardAway,
+  isFolded,
   isLast,
   replyEnd,
   sessionId,
@@ -442,14 +450,16 @@ function TurnBody({
 }: {
   chatId: ChatId;
   hasCard: boolean;
+  /** Where its rows stop for now (`useHeldFrom`). */
+  heldFrom: number;
   imageCard: ImageCard | undefined;
   isCardAway: boolean;
+  isFolded: boolean;
   isLast: boolean;
   replyEnd: ReplyEnd | undefined;
   sessionId: StoreId.Session;
   turn: Turn;
 }) {
-  const isFolded = useIsFolded(turn);
   const [isOpened = false, setIsOpened] = useKeptOpen("worked");
   const isOpenedForFind = use(FoldsOpenedByFind).has(turn.id);
   const releaseAutoScroll = useReleaseAutoScroll();
@@ -461,7 +471,6 @@ function TurnBody({
   // end it (`workCardOf`). While the next activity is held back, the card
   // stays under the last one showing, and moves down as the next opens; held
   // behind words still coming out, it waits to open with its own row.
-  const heldFrom = useHeldFrom(turn, isFolded);
   const isHolding = heldFrom !== Number.POSITIVE_INFINITY;
   const shown = turn.rows.slice(0, heldFrom);
   const cardAt = shown.findLastIndex((row) => row.kind === "activity");

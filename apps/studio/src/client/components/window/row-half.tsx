@@ -372,21 +372,24 @@ function usePageLoad(tab: WindowTab): PageLoad | undefined {
       setState({ load, target });
     };
     set(guest.isLoading() ? "loading" : undefined);
-    let isFailed = false;
+    let failed: PageLoad | undefined;
+    // A page a form made fails to load from the cache alone (ERR_CACHE_MISS).
+    const failedAs = (errorCode: number): PageLoad =>
+      errorCode === -400 ? "resend" : "failed";
     const stops = [
       guest.on("did-start-loading", () => {
-        isFailed = false;
+        failed = undefined;
         set("loading");
       }),
       guest.on("did-stop-loading", () => {
-        set(isFailed ? "failed" : undefined);
+        set(failed);
       }),
       guest.on("did-fail-load", (detail) => {
         // A sub-frame's failure, or a load cut short by the next (-3), is
         // no failure of the page's.
         if (detail.isMainFrame && detail.errorCode !== -3) {
-          isFailed = true;
-          set("failed");
+          failed = failedAs(detail.errorCode);
+          set(failed);
         }
       }),
     ];
@@ -399,8 +402,8 @@ function usePageLoad(tab: WindowTab): PageLoad | undefined {
           last.url === guest.url() &&
           !guest.isLoading()
         ) {
-          isFailed = true;
-          set("failed");
+          failed = failedAs(last.errorCode);
+          set(failed);
         }
       },
     );

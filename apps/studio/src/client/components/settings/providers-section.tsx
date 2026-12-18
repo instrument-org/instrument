@@ -81,12 +81,14 @@ export function ProvidersSection() {
             Add provider
           </Button>
         }
-        title="API keys"
+        // copy: jeremy
+        title="Keys and local models"
       >
         {providerConfigs === undefined ? null : providerConfigs.length === 0 ? (
           <SettingsEmpty
-            description="Add a provider to use its models with your own key."
-            title="No API keys"
+            // copy: jeremy
+            description="Add a provider to use its models with your own key or on your computer."
+            title="No keys or local models"
           />
         ) : (
           <SettingsCard>

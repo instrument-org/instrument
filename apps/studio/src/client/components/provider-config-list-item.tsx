@@ -39,7 +39,7 @@ const formatCredits = (credits: number) => {
 const hostOf = (url: string) => URL.parse(url)?.host ?? url;
 
 /**
- * A provider added with a key, as a row of the API keys card: its mark, its
+ * A provider added with a key, as a row of the Keys and local models card: its mark, its
  * name, one line (what is left to spend where the provider says, else where
  * it points or what it is), and at the right the more menu, then Manage.
  */

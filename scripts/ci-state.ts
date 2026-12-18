@@ -17,6 +17,13 @@
 // red: the failures its run has that none of the few finished runs before it had.
 // scripts/land.sh prints it after a push, for the landing session to run in
 // the background and fix what it names; what was red before is not its own.
+//
+//   node scripts/ci-state.ts <branch> --candidate <landing branch> <sha>
+//
+// Waits for CI on a landing's change, pushed as `sha` to its own branch before
+// it lands (scripts/land-checks.sh ci), and exits nonzero when that run fails
+// what none of the last few finished runs on <branch> failed. Jobs that fail
+// run once more first, in case they flaked.
 import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -30,6 +37,7 @@ type Run = {
   head_sha: string;
   html_url: string;
   id: number;
+  run_attempt?: number;
   status: string;
 };
 type Job = {
@@ -106,8 +114,13 @@ async function failuresOfRun(github: GitHub, run: Run) {
   if (run.conclusion === "success") {
     return { failures: [], truncated: [] };
   }
+  // A run whose failed jobs ran again lists them under its newest attempt.
+  // Its own path keeps that read from the week-long copy of the first one.
+  const attempt = run.run_attempt ?? 1;
   const { jobs } = (await github(
-    `actions/runs/${run.id}/jobs?per_page=100`,
+    attempt > 1
+      ? `actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100`
+      : `actions/runs/${run.id}/jobs?per_page=100`,
   )) as {
     jobs: Job[];
   };
@@ -223,6 +236,45 @@ export async function addedFailures({
     ...added.map((failure) => `  ${failure}`),
   );
   return lines;
+}
+
+/**
+ * The finished run of CI on `sha`, pushed to the landing branch `candidate`,
+ * and the failures it has that none of the last few finished runs on `branch`
+ * had, or undefined while it has not finished.
+ */
+export async function candidateFailures({
+  branch,
+  candidate,
+  github,
+  sha,
+}: {
+  branch: string;
+  candidate: string;
+  github: GitHub;
+  sha: string;
+}): Promise<{ added: string[]; run: Run } | undefined> {
+  const run = (await runsOf(github, candidate)).find(
+    ({ head_sha }) => head_sha === sha,
+  );
+  if (!run || run.status !== "completed") {
+    return undefined;
+  }
+  if (run.conclusion === "cancelled") {
+    return { added: ["CI: the run was canceled"], run };
+  }
+  const before = (await runsOf(github, branch))
+    .filter(isFinished)
+    .slice(0, RUNS_BEFORE);
+  const was = new Set(
+    (
+      await Promise.all(before.map((each) => namedFailures(github, each)))
+    ).flat(),
+  );
+  const added = (await namedFailures(github, run)).filter(
+    (failure) => !was.has(failure),
+  );
+  return { added, run };
 }
 
 export async function ciState({
@@ -388,6 +440,88 @@ async function reportAfterPush(github: GitHub, branch: string, sha: string) {
   }
 }
 
+/** How often, and for how long, `--candidate` asks GitHub about the run. */
+const CANDIDATE_POLL_MS = 30_000;
+const CANDIDATE_WAIT_MS = 45 * 60_000;
+
+/**
+ * Waits for CI on a landing's change and says whether it may land: true when
+ * the run fails nothing the target's recent runs did not. A run that does gets
+ * its failed jobs run once more, since a flake would otherwise stop the
+ * landing, and is judged on that attempt.
+ */
+async function checkCandidate({
+  branch,
+  candidate,
+  github,
+  rerun,
+  sha,
+}: {
+  branch: string;
+  candidate: string;
+  github: GitHub;
+  /** Runs a finished run's failed jobs again. */
+  rerun: (id: number) => Promise<void>;
+  sha: string;
+}) {
+  const deadline = Date.now() + CANDIDATE_WAIT_MS;
+  /** The attempt to judge, once the failed jobs ran again. */
+  let awaited: number | undefined;
+  let progress: string | undefined;
+  while (Date.now() < deadline) {
+    const found = await candidateFailures({
+      branch,
+      candidate,
+      github,
+      sha,
+    }).catch(() => undefined);
+    const attempt = found?.run.run_attempt ?? 1;
+    if (found && (awaited === undefined || attempt >= awaited)) {
+      const { added, run } = found;
+      if (added.length === 0) {
+        console.log(
+          run.conclusion === "success"
+            ? `land: CI passed on this change: ${run.html_url}`
+            : `land: CI on this change fails only what ${branch} fails already, so it goes on; name those in your report: ${run.html_url}`,
+        );
+        return true;
+      }
+      if (awaited === undefined && run.conclusion !== "cancelled") {
+        console.log(
+          `land: CI on this change failed; running the failed jobs once more, in case they flaked: ${run.html_url}`,
+        );
+        for (const failure of added) {
+          console.log(`  ${failure}`);
+        }
+        await rerun(run.id);
+        awaited = attempt + 1;
+        progress = undefined;
+      } else {
+        console.log(
+          `land: CI on this change fails what ${branch} does not, so it does not land: ${run.html_url}`,
+        );
+        for (const failure of added) {
+          console.log(`  ${failure}`);
+        }
+        return false;
+      }
+    } else {
+      const now = await progressOf(github, candidate, sha).catch(
+        () => undefined,
+      );
+      if (now && now !== progress) {
+        console.log(`land: ${now}`);
+        progress = now;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, CANDIDATE_POLL_MS));
+  }
+  console.log(
+    `land: CI on ${sha.slice(0, 9)} did not finish within ${CANDIDATE_WAIT_MS / 60_000} minutes`,
+  );
+  return false;
+}
+
 /** GitHub refusing reads until its rate limit resets, at `resetAt` when known. */
 class RateLimited extends Error {
   readonly resetAt?: number;
@@ -471,7 +605,7 @@ export function sharedReads(get: GitHub, dir: string, now = Date.now): GitHub {
 }
 
 if (import.meta.main) {
-  const [branch = "main", flag, after] = process.argv.slice(2);
+  const [branch = "main", flag, flagArg, candidateSha] = process.argv.slice(2);
   const git = (...args: string[]) =>
     execFileSync("git", args, {
       encoding: "utf8",
@@ -518,9 +652,21 @@ if (import.meta.main) {
   } catch {
     // Outside a checkout every read goes to GitHub.
   }
-  if (flag === "--after" && after) {
-    await reportAfterPush(github, branch, after);
+  if (flag === "--after" && flagArg) {
+    await reportAfterPush(github, branch, flagArg);
     process.exit(0);
+  }
+  if (flag === "--candidate" && flagArg && candidateSha) {
+    const passed = await checkCandidate({
+      branch,
+      candidate: flagArg,
+      github,
+      rerun: async (id) => {
+        await run("gh", ["run", "rerun", String(id), "--failed"]);
+      },
+      sha: candidateSha,
+    });
+    process.exit(passed ? 0 : 1);
   }
   let lines: string[];
   try {

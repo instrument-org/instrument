@@ -4,13 +4,20 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { addedFailures, ciState, sharedReads } from "./ci-state.ts";
+import {
+  addedFailures,
+  candidateFailures,
+  ciState,
+  sharedReads,
+} from "./ci-state.ts";
 
 const TIP = "tip0000000";
 
 type State = Parameters<typeof ciState>[0];
 /** A run by what its jobs say went wrong: one entry per annotation. */
 type FakeRun = {
+  /** The branch it ran on, when a test reads more than one; unset, every branch's. */
+  branch?: string;
   conclusion?: null | string;
   event?: string;
   jobs?: Record<string, { message?: string; path: string; title?: string }[]>;
@@ -38,20 +45,27 @@ function github(runs: FakeRun[]) {
   return (pathname: string): Promise<unknown> => {
     const answer = (value: unknown) => Promise.resolve(value);
     if (pathname.startsWith("actions/workflows/ci.yml/runs?")) {
+      const branch = new URLSearchParams(pathname.split("?")[1]).get("branch");
       return answer({
-        workflow_runs: runs.map((run, id) => ({
-          conclusion:
-            run.conclusion === undefined
-              ? run.jobs
-                ? "failure"
-                : "success"
-              : run.conclusion,
-          event: run.event ?? "push",
-          head_sha: run.sha,
-          html_url: `https://ci/${id}`,
-          id,
-          status: run.status ?? "completed",
-        })),
+        workflow_runs: runs.flatMap((run, id) =>
+          run.branch && run.branch !== branch
+            ? []
+            : [
+                {
+                  conclusion:
+                    run.conclusion === undefined
+                      ? run.jobs
+                        ? "failure"
+                        : "success"
+                      : run.conclusion,
+                  event: run.event ?? "push",
+                  head_sha: run.sha,
+                  html_url: `https://ci/${id}`,
+                  id,
+                  status: run.status ?? "completed",
+                },
+              ],
+        ),
       });
     }
     const jobs = /^actions\/runs\/(\d+)\/jobs/.exec(pathname);
@@ -262,6 +276,63 @@ describe("addedFailures", () => {
   it("waits while the run is going", async () => {
     expect(
       await added([{ conclusion: null, sha: TIP, status: "in_progress" }]),
+    ).toBeUndefined();
+  });
+});
+
+describe("candidateFailures", () => {
+  const docs = {
+    Check: [{ message: "pnpm run check:docs exited (1)", path: ".github" }],
+  };
+  const candidate = async (runs: FakeRun[]) =>
+    (
+      await candidateFailures({
+        branch: "main",
+        candidate: "land/topic",
+        github: github(runs),
+        sha: TIP,
+      })
+    )?.added;
+
+  it("names what the change fails that main's recent runs did not", async () => {
+    expect(
+      await candidate([
+        { branch: "land/topic", jobs: { ...windows, ...docs }, sha: TIP },
+        { branch: "main", jobs: windows, sha: "main000000" },
+        { branch: "main", sha: "older00000" },
+      ]),
+    ).toEqual(["Check: check:docs"]);
+  });
+
+  it("lets through a change that fails only what main fails", async () => {
+    expect(
+      await candidate([
+        { branch: "land/topic", jobs: windows, sha: TIP },
+        { branch: "main", jobs: windows, sha: "main000000" },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("stops a run that was canceled", async () => {
+    expect(
+      await candidate([
+        { branch: "land/topic", conclusion: "cancelled", sha: TIP },
+        { branch: "main", sha: "main000000" },
+      ]),
+    ).toEqual(["CI: the run was canceled"]);
+  });
+
+  it("waits while the run is going", async () => {
+    expect(
+      await candidate([
+        {
+          branch: "land/topic",
+          conclusion: null,
+          sha: TIP,
+          status: "in_progress",
+        },
+        { branch: "main", sha: TIP },
+      ]),
     ).toBeUndefined();
   });
 });

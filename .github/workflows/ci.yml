@@ -275,11 +275,13 @@ jobs:
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" || echo "::warning::Could not delete cache $id"
             done
 
-# A run on a pushed branch finishes whatever is pushed after it, so the branch
-# always has a recent verdict for scripts/land.sh to read: one run goes, one
-# waits, and a newer push replaces the one waiting.
+# A run on main finishes whatever is pushed after it, so main always has a
+# recent verdict for scripts/land.sh to read: one run goes, one waits, and a
+# newer push replaces the one waiting. A landing's branch (land/*, pushed by
+# scripts/land-checks.sh ci) is pushed again only for a newer change, so its
+# older run stops.
 concurrency:
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/land/') }}
   group: ci-${{ github.ref }}
 
 name: CI
@@ -291,3 +293,5 @@ on:
   push:
     branches:
       - main
+      # A landing's change, before it lands: scripts/land-checks.sh ci.
+      - land/**

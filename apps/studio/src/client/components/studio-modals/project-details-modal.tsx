@@ -1,4 +1,5 @@
 import { projectDetailsModalAtom } from "@/client/atoms/project-details-modal";
+import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { ProjectDialog } from "@/client/components/window/project-dialog";
 import { openFileInApp } from "@/client/lib/show-in-files";
 import { spokenMessage, toast } from "@/client/lib/toast";
@@ -33,9 +34,7 @@ export function ProjectDetailsModal() {
   // unsaved change.
   const afterProjectChange = {
     onSuccess: async () => {
-      void queryClient.invalidateQueries({
-        queryKey: rpcClient.workspace.projects.key(),
-      });
+      void refreshProjects(queryClient);
       await queryClient.invalidateQueries({
         queryKey: rpcClient.workspace.projects.get.key(),
         refetchType: "all",

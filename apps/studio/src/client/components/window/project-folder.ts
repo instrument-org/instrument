@@ -1,4 +1,5 @@
 import { toast } from "@/client/lib/toast";
+import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { safe } from "@orpc/client";
@@ -48,9 +49,7 @@ export function useEditInstructions(
       toast.error("Couldn’t create the instructions", { cause: error });
       return;
     }
-    void queryClient.invalidateQueries({
-      queryKey: rpcClient.workspace.projects.key(),
-    });
+    void refreshProjects(queryClient);
     open(fileHref(made.path));
   };
 }

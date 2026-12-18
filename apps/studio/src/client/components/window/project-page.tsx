@@ -1,4 +1,5 @@
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
+import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { FolderTrail } from "@/client/components/folder-trail";
 import { Button } from "@/client/components/ui/button";
 import { WindowContext } from "@/client/components/window/context";
@@ -263,9 +264,7 @@ function MissingFolder({
       toast.error("Couldn’t use that folder", { cause: error });
       return;
     }
-    void queryClient.invalidateQueries({
-      queryKey: rpcClient.workspace.projects.key(),
-    });
+    void refreshProjects(queryClient);
   };
   const shown = details.hints?.shownPath;
   const was =

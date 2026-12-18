@@ -1,4 +1,5 @@
 import { displayLocale } from "@/client/lib/display-locale";
+import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { deleteProjectModalAtom } from "@/client/atoms/delete-project-modal";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { osConventions } from "@/client/lib/utils";
@@ -57,10 +58,7 @@ export function useDeleteProjectNow(): (
         description: spokenMessage(error, ["BAD_REQUEST"]),
       });
     },
-    onSuccess: () =>
-      void queryClient.invalidateQueries({
-        queryKey: rpcClient.workspace.projects.key(),
-      }),
+    onSuccess: () => void refreshProjects(queryClient),
   };
   const retireProject = useMutation(
     rpcClient.workspace.projects.retire.mutationOptions(afterProjectChange),

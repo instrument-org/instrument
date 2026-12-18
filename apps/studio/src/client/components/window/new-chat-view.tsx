@@ -1,4 +1,5 @@
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
+import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { useChatNote } from "@/client/components/billing/chat-note";
 import {
   noteHttpsByDefault,
@@ -404,10 +405,7 @@ export function NewChatView({
       onError: (error: Error) => {
         toast.error("Couldn’t put the project back", { cause: error });
       },
-      onSuccess: () =>
-        void queryClient.invalidateQueries({
-          queryKey: rpcClient.workspace.projects.key(),
-        }),
+      onSuccess: () => void refreshProjects(queryClient),
     }),
   );
   /**

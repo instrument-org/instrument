@@ -66,7 +66,7 @@ The Worker passes the feed through unchanged whenever it can't decide, a check w
 - **Downloads.** The website and GitHub hand every new download the newest version whatever the share.
 - **Check for Updates.** A copy outside the share is told it is up to date.
 - **The next release.** A copy outside the share when the next release ships gets the feed that release replaced, which offers the release before it.
-- **Signed feeds.** The feeds are not signed. If they ever are, the Worker has to serve each kept feed with its own signature.
+- **Signed feeds.** A Linux feed carries its signature inside the file, so a kept feed goes out signed as it was published, as long as the Worker serves it unchanged.
 
 ## Withdrawing a release
 

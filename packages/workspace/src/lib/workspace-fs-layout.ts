@@ -1164,7 +1164,23 @@ async function mountRoots(
       roots.push(mount);
     }
   }
-  return { links, roots };
+  // A folder named through a link outside every mount (`/var/folders/...`
+  // is `/private/var/folders/...` on a Mac) is also mounted where it really
+  // is, the name `pwd -P` and `realpath` print, so a write there reaches the
+  // folder rather than the read-only disk, held by the rules at that name.
+  const realRoots = roots.flatMap((mount): WorkspaceFsMount[] => {
+    const hostRoot = AbsolutePathSchema.parse(real(mount.hostRoot));
+    const overlaps = roots.some(
+      (other) =>
+        !aliased(other) &&
+        (hostPathWithin(other.hostRoot, hostRoot) !== null ||
+          hostPathWithin(hostRoot, other.hostRoot) !== null),
+    );
+    return aliased(mount) || hostRoot === mount.hostRoot || overlaps
+      ? []
+      : [{ ...mount, hostRoot, shellRoot: shellPath(hostRoot) }];
+  });
+  return { links, roots: [...roots, ...realRoots] };
 }
 
 /** Whether a read-only mount holds one the agent writes, which it reaches through it. */

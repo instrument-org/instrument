@@ -249,7 +249,7 @@ moved_checks() {
 # carries fixed dates, so the same change on the same target is the same
 # commit, and a rerun reads the run it already had.
 ci_checks() {
-  local branch tree sha status=0
+  local branch tree sha pushed status=0 unpushed
   if [[ "$target" != main ]]; then
     echo "land: CI runs before landing only onto main; not running it for $target"
     return 0
@@ -267,11 +267,21 @@ ci_checks() {
     fail "$branch conflicts with $target; rebase onto it and resolve the conflict first"
   sha=$(GIT_AUTHOR_DATE='@0 +0000' GIT_COMMITTER_DATE='@0 +0000' \
     git commit-tree "$tree" -p "$target" -p HEAD -m "land: check $branch on $target")
-  git push --quiet --force origin "$sha:refs/heads/land/$branch" ||
+  # GitHub answers a new branch's push with a pull request link; nothing here
+  # opens one.
+  if ! pushed=$(git push --quiet --force origin "$sha:refs/heads/land/$branch" 2>&1); then
+    grep -v '^remote:' <<< "$pushed" >&2 || true
     fail "could not push the change to land/$branch for CI; LAND_SKIP_CI=1 lands without it"
+  fi
   echo "land: running CI on this change (usually 8 to 15 minutes): land/$branch"
   node scripts/ci-state.ts "$target" --candidate "land/$branch" "$sha" || status=$?
   git push --quiet origin --delete "land/$branch" 2> /dev/null || true
+  # The run checked local main as it stands, other sessions' unpushed commits
+  # included, which the landing's push would carry too.
+  unpushed=$(git rev-list --count "origin/$target..$target" 2> /dev/null || echo 0)
+  if ((status != 0 && unpushed > 0)); then
+    echo "land: local $target has $unpushed commit(s) origin lacks, which this run checked too; a failure in files this branch does not touch may be theirs, so name it to their session or wait for its fix" >&2
+  fi
   return "$status"
 }
 

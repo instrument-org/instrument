@@ -41,13 +41,30 @@ There is no Windows arm64 build. Windows on ARM runs the x64 app under emulation
 
 ## The draft, and why the build is already live
 
-That sync is the release. Once the manifests land, every running app can see the new version and will offer it.
+That sync is the release. Once the manifests land, every running app can see the new version and will offer it, except that a stable release reaches the `latest` channel's copies a share at a time ([Gradual rollout](#gradual-rollout)).
 
 Builds that overlap can finish in either order, so a build behind a higher version of its own channel (stable, beta or alpha) skips publishing and leaves the feeds alone, and its commits roll into the next release's notes. A stable release counts only stable tags, since one is often cut from a commit behind the betas. A higher tag whose run failed or was canceled does not count. Re-running the workflow publishes the tag anyway.
 
 A stable release is created as a draft anyway, because the GitHub release exists for the notes rather than the bits. A draft is invisible to the unauthenticated GitHub API, and the app reads release bodies back through it to show the changelog for the build someone is running, so the notes reach users only once the draft is published. Publishing is not what ships the build, and leaving it drafted holds nothing back except the notes.
 
 Prereleases are published immediately for the same reason read the other way: beta users need the notes, and `prerelease: true` keeps them off the "Latest" badge and lets stable clients filter them out.
+
+## Gradual rollout
+
+A stable release reaches the copies on the `latest` channel over a set time rather than all at once, so a bad build reaches a few copies before someone notices. Copies on the `beta` and `alpha` channels, the team's among them, get every stable release at once, since their feeds are not gated.
+
+A Cloudflare Worker in the internal repo, its rollout app, whose README covers it, sits in front of the five `latest` feeds. Every update check names its copy by the id its updater keeps (electron-updater's `x-user-staging-id` header, Velopack's `stagingId` query parameter), and the Worker serves a copy outside the share the feed the release replaced, the one the publish job keeps under `feeds/before-<version>/` for withdrawing. Mac, Linux and Windows copies go through one decision, and the app needs nothing of its own.
+
+What this repo does is write the record the Worker reads, `rollout/latest.json` in the bucket, in the publish job's "Start the rollout" step, just before the feeds go up: the version, when its rollout started and how many hours it takes to reach every copy, from the `ROLLOUT_HOURS` repository variable, 24 when unset. A record that already names the version is left alone, which is how a release set to reach every copy before tagging stays that way. The step never holds the release up: without a record, every copy gets it at once.
+
+The internal repo's rollout CLI changes a rollout (every copy now, stop, pause, resume, a new length) and runs `release-card.yml` with a `rollout` line, so the release's Slack card says where it stands. Copies see a change at their next update check, at most an hour away. Stopping keeps the release from any copy that has not taken it; [withdrawing](#withdrawing-a-release) also takes it off the feeds of the copies inside the share.
+
+The Worker passes the feed through unchanged whenever it can't decide, a check with no id included (the release jobs' own reads, a browser, the feed check in the `monitored-release` skill), so it can only hold a release back, never stop updates. What it leaves:
+
+- **Downloads.** The website and GitHub hand every new download the newest version whatever the share.
+- **Check for Updates.** A copy outside the share is told it is up to date.
+- **The next release.** A copy outside the share when the next release ships gets the feed that release replaced, which offers the release before it.
+- **Signed feeds.** The feeds are not signed. If they ever are, the Worker has to serve each kept feed with its own signature.
 
 ## Withdrawing a release
 

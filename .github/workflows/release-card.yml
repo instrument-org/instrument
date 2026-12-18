@@ -2,7 +2,9 @@ name: Release card
 
 # Redraws a release's Slack card and its thread reply to match the release on
 # GitHub: "Published", with no ask to publish in the thread, once someone
-# publishes the draft notes, and "Notes in draft" again if they unpublish it. Publishing with a workflow's GITHUB_TOKEN triggers no workflow,
+# publishes the draft notes, and "Notes in draft" again if they unpublish it.
+# The card also says how far a stable release has rolled out: the internal
+# repo's rollout CLI runs this with `rollout` after changing it. Publishing with a workflow's GITHUB_TOKEN triggers no workflow,
 # so after an automated publish, run this by hand with the tag to resync.
 
 on:
@@ -13,6 +15,9 @@ on:
       tag:
         description: Release tag, such as v2.1.0
         required: true
+      rollout:
+        description: The card's rollout line, when the rollout changed
+        required: false
 
 permissions:
   actions: read
@@ -28,7 +33,6 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           sparse-checkout: apps/studio/scripts/release-summary.ts
-          sparse-checkout-cone-mode: false
 
       # Runs apps/studio/scripts/release-summary.ts, which needs Node's own
       # TypeScript support and nothing installed.
@@ -43,6 +47,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          ROLLOUT: ${{ inputs.rollout }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           for run in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --branch "$TAG" --json databaseId -q '.[].databaseId'); do
@@ -58,4 +63,5 @@ jobs:
           node apps/studio/scripts/release-summary.ts update \
             --card card/slack-card.json \
             --published "$(jq -r '(.isDraft | not)' <<<"$state")" \
-            --release-url "$(jq -r .url <<<"$state")"
+            --release-url "$(jq -r .url <<<"$state")" \
+            --rollout "$ROLLOUT"

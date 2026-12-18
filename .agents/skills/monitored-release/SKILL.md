@@ -131,7 +131,7 @@ Five platform legs (macOS arm64 and x64, Windows x64, Linux x64 and arm64), abou
 
 ## Publish
 
-A beta or alpha tag publishes immediately as a prerelease. **A stable tag lands as a draft**: the release page and the app's changelog stay hidden until someone publishes it, but the update feeds on releases.instrument.work serve the new version as soon as the workflow passes, so the build is shipped then.
+A beta or alpha tag publishes immediately as a prerelease. **A stable tag lands as a draft**: the release page and the app's changelog stay hidden until someone publishes it, but the update feeds on releases.instrument.work serve the new version as soon as the workflow passes, so the build is shipped then. A stable release then reaches the `latest` channel's copies a share at a time over `ROLLOUT_HOURS` (24 when unset), and the Slack card says how far: [releasing.md](../../../docs/architecture/releasing.md#gradual-rollout). For a release that should reach every copy at once, such as one being announced, run `pnpm --filter @instrument/rollout rollout everyone <version>` in the internal repo before tagging. Change a rollout only when told to.
 
 Once a stable release is on the feed, [first-run-check.md](first-run-check.md) installs it as a new person would, on a clean macOS VM, the Windows test host and the Linux VM, and walks the first minutes of use.
 
@@ -190,11 +190,11 @@ The publish job's "Keep the feeds this release replaces" step can fail without f
 curl -s https://releases.instrument.work/feeds/before-<version>/mac/<channel>-mac.yml | grep -oiE '"?version"?: ?"?[0-9][^",]*'
 ```
 
-It shows the version that channel served before. A 404 goes in the report.
+It shows the version that channel served before. A 404 goes in the report. These checks send no updater id, so the rollout Worker passes them the feed as it is. For a stable release, `curl -s https://releases.instrument.work/rollout/latest.json` names it with the hours it rolls out over.
 
 ## Withdrawing one
 
-A release found to be bad comes off the feeds with `withdraw-release.yml`, run first without `apply` to see what goes back: [releasing.md](../../../docs/architecture/releasing.md#withdrawing-a-release) has the commands, what it reaches and what is left to do by hand. Withdraw before starting on the fix, and only when told to.
+While a stable release is still rolling out, `pnpm --filter @instrument/rollout rollout stop <version>` in the internal repo keeps it from every copy that has not taken it. A release found to be bad comes off the feeds with `withdraw-release.yml`, run first without `apply` to see what goes back: [releasing.md](../../../docs/architecture/releasing.md#withdrawing-a-release) has the commands, what it reaches and what is left to do by hand. Withdraw before starting on the fix, and only when told to.
 
 ## Reporting it
 

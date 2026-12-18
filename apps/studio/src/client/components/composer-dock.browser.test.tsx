@@ -139,13 +139,21 @@ it("eases from one card's height to the next's as it takes its place", async () 
   expect((await heightsOf(screen.container)).at(-1)).toBe(120);
 
   await screen.rerender(<Column cards={[{ height: 40, id: "b" }]} />);
-  const heights: number[] = [];
-  while (heights.at(-1) !== 40) {
-    await new Promise(requestAnimationFrame);
-    heights.push(dockOf(screen.container).offsetHeight);
-  }
-  // Over several frames, each lower than the one before.
-  expect(heights.length).toBeGreaterThan(3);
-  expect(heights[0]).toBeGreaterThan(100);
+  // Stepped by hand rather than read off frames, which a slow runner draws
+  // too few of to see.
+  const [ease] = dockOf(screen.container).getAnimations();
+  expect(ease).toBeDefined();
+  ease?.pause();
+  const heightAt = (ms: number) => {
+    if (ease) {
+      ease.currentTime = ms;
+    }
+    return dockOf(screen.container).offsetHeight;
+  };
+  const heights = [0, 60, 120, 180].map(heightAt);
+  expect(heights[0]).toBe(120);
   expect(heights).toEqual(heights.toSorted((a, b) => b - a));
+  expect(new Set(heights).size).toBe(heights.length);
+  ease?.finish();
+  expect(dockOf(screen.container).offsetHeight).toBe(40);
 });

@@ -4,6 +4,7 @@ import {
   type StartNaming,
 } from "./history-start-pages";
 
+import { bookmarkedUrls } from "@/electron-main/bookmarks/serve-bookmarks";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
@@ -147,6 +148,9 @@ const SIGNIFICANT_VISITS = 4;
 
 const SCHEMA_VERSION = 2;
 
+/** How often a kept icon's picture is taken again from a page naming it, so one changed at the same address shows. */
+const ICON_REFRESH_MS = 24 * 60 * 60 * 1000;
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS urls (
   id INTEGER PRIMARY KEY,
@@ -202,6 +206,16 @@ CREATE TABLE IF NOT EXISTS fetched_titles (
 -- start names them by; kept here so clearing history brings them back.
 CREATE TABLE IF NOT EXISTS frequent_hidden (
   host TEXT PRIMARY KEY,
+  at INTEGER NOT NULL
+) STRICT;
+-- The pictures of icons pages named, by the icon's address, as Chromium's
+-- favicon_bitmaps: a page's row names its icon (urls.favicon), and this is
+-- what it looked like, so a page not open draws its own icon at once and
+-- offline. Only an icon some row names is kept, and one none names goes.
+CREATE TABLE IF NOT EXISTS icons (
+  url TEXT PRIMARY KEY,
+  bytes BLOB NOT NULL,
+  type TEXT NOT NULL,
   at INTEGER NOT NULL
 ) STRICT;
 `;
@@ -277,8 +291,16 @@ function withoutClosingSlash(url: string) {
  * pages and their titles, `files` for the files opened. Two more say what
  * happened to the person's history: `visited` for each of their visible
  * visits, `removed` for pages a removal or a clear took off it.
+ *
+ * `pinnedUrls` are the addresses the person bookmarked. As Chromium pins a
+ * bookmarked address, a removal or a clear takes their visits and leaves
+ * their row, which has no visits then and so shows on no history surface,
+ * so a bookmark keeps the icon its page named.
  */
-export function createHistoryStore(file: string) {
+export function createHistoryStore(
+  file: string,
+  { pinnedUrls = () => [] }: { pinnedUrls?: () => readonly string[] } = {},
+) {
   if (file !== ":memory:") {
     fs.mkdirSync(path.dirname(file), { recursive: true });
   }
@@ -331,6 +353,22 @@ export function createHistoryStore(file: string) {
     urlOfVisit: database.prepare(
       "SELECT urls.id AS id, urls.url AS url FROM visits JOIN urls ON urls.id = visits.url_id WHERE visits.id = ?",
     ),
+  };
+
+  /**
+   * Takes the rows a removal left with no visits, but for a bookmarked
+   * address's (`pinnedUrls`), and the icons no row names any more; `id`
+   * limits it to one row.
+   */
+  const dropUnvisited = (id?: number) => {
+    database
+      .prepare(
+        `DELETE FROM urls WHERE ${id === undefined ? "" : "id = ? AND "}id NOT IN (SELECT DISTINCT url_id FROM visits) AND url NOT IN (SELECT value FROM json_each(?))`,
+      )
+      .run(...(id === undefined ? [] : [id]), JSON.stringify(pinnedUrls()));
+    database.exec(
+      "DELETE FROM icons WHERE url NOT IN (SELECT favicon FROM urls WHERE favicon IS NOT NULL)",
+    );
   };
 
   const urlIdOf = (url: string): number => {
@@ -465,9 +503,7 @@ export function createHistoryStore(file: string) {
       database.exec(
         "UPDATE visits SET from_visit = NULL WHERE from_visit IS NOT NULL AND from_visit NOT IN (SELECT id FROM visits)",
       );
-      database.exec(
-        "DELETE FROM urls WHERE id NOT IN (SELECT DISTINCT url_id FROM visits)",
-      );
+      dropUnvisited();
       database
         .prepare("DELETE FROM fetched_titles WHERE at >= ? AND at < ?")
         .run(from, to);
@@ -569,9 +605,7 @@ export function createHistoryStore(file: string) {
         database.exec(
           "UPDATE visits SET from_visit = NULL WHERE from_visit IS NOT NULL AND from_visit NOT IN (SELECT id FROM visits)",
         );
-        database.exec(
-          "DELETE FROM urls WHERE id NOT IN (SELECT DISTINCT url_id FROM visits)",
-        );
+        dropUnvisited();
         database.exec(REFRESH);
         pagesChanged();
         tellRemoved(had);
@@ -833,16 +867,10 @@ export function createHistoryStore(file: string) {
       database
         .prepare("DELETE FROM visits WHERE url_id = ? AND actor = 'user'")
         .run(urlId);
-      database
-        .prepare(
-          "DELETE FROM urls WHERE id = ? AND NOT EXISTS (SELECT 1 FROM visits WHERE url_id = ?)",
-        )
-        .run(urlId, urlId);
+      dropUnvisited(urlId);
       refresh(urlId);
       if (hops > 0) {
-        database.exec(
-          "DELETE FROM urls WHERE id NOT IN (SELECT DISTINCT url_id FROM visits)",
-        );
+        dropUnvisited();
         database.exec(REFRESH);
       }
       pagesChanged(hops > 0 ? undefined : [url]);
@@ -870,6 +898,60 @@ export function createHistoryStore(file: string) {
           .run(host);
       }
       pagesChanged();
+    },
+
+    /**
+     * The icon a page last named on a visit here, as Chromium's favicon
+     * store answers a bookmark: the address it named, with its picture when
+     * one is kept. The address with or without its closing slash is the same
+     * page, its own spelling first.
+     */
+    pageIcon(
+      url: string,
+    ): undefined | { icon?: { bytes: Buffer; type: string }; iconUrl: string } {
+      const other = url.endsWith("/") ? url.slice(0, -1) : `${url}/`;
+      const row = database
+        .prepare(
+          "SELECT urls.favicon AS favicon, icons.bytes AS bytes, icons.type AS type FROM urls LEFT JOIN icons ON icons.url = urls.favicon WHERE urls.url IN (?, ?) AND urls.favicon IS NOT NULL ORDER BY urls.url = ? DESC LIMIT 1",
+        )
+        .get(url, other, url);
+      if (row === undefined || typeof row.favicon !== "string") {
+        return undefined;
+      }
+      return {
+        iconUrl: row.favicon,
+        ...(row.bytes instanceof Uint8Array && typeof row.type === "string"
+          ? { icon: { bytes: Buffer.from(row.bytes), type: row.type } }
+          : {}),
+      };
+    },
+
+    /**
+     * Keeps the picture of an icon a page named, where a row names it, taking
+     * a kept one again at most daily. Answers whether it is one not kept
+     * before, so the pages naming it can be drawn again.
+     */
+    keepIcon(
+      iconUrl: string,
+      icon: { bytes: Buffer; type: string },
+      at: number,
+    ) {
+      const isNew =
+        database.prepare("SELECT 1 FROM icons WHERE url = ?").get(iconUrl) ===
+        undefined;
+      const written = database
+        .prepare(
+          "INSERT INTO icons (url, bytes, type, at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM urls WHERE favicon = ?) ON CONFLICT(url) DO UPDATE SET bytes = excluded.bytes, type = excluded.type, at = excluded.at WHERE icons.at <= excluded.at - ?",
+        )
+        .run(
+          iconUrl,
+          icon.bytes,
+          icon.type,
+          at,
+          iconUrl,
+          ICON_REFRESH_MS,
+        ).changes;
+      return isNew && Number(written) > 0;
     },
 
     /** The page's icon, as it announced it, whoever had the tab. */
@@ -988,6 +1070,7 @@ let opened: HistoryStore | undefined;
 export function getHistoryStore(): HistoryStore {
   opened ??= createHistoryStore(
     path.join(workspaceBrowserDir(), HISTORY_FILE_NAME),
+    { pinnedUrls: bookmarkedUrls },
   );
   return opened;
 }

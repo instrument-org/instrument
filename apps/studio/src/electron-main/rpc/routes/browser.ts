@@ -61,6 +61,7 @@ import { guests } from "@/electron-main/browser-view/guest-registry";
 import { suggestSearches } from "@/electron-main/browser-view/search-engine";
 import { SearchSuggestionsSchema } from "@/shared/search-engines";
 import { siteIconDeps } from "@/electron-main/lib/app-protocol";
+import { rememberRecordedPageIcon } from "@/electron-main/lib/page-icons";
 import { rememberPageIcon as keepPageIcon } from "@/electron-main/lib/site-icons";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
 import { base } from "@/electron-main/rpc/base";
@@ -652,18 +653,25 @@ const setEmulatedDevice = base
   });
 
 /**
- * A browser tab's page named its own icons: one is kept for a site the icon
- * service has none for, so a site the person opened draws its mark everywhere.
+ * A browser tab's page named its own icons: one is kept as its site's, so a
+ * site the person opened draws its mark everywhere, and the one history
+ * records for the page is kept as the page's (`page-icons.ts`). `stored` says
+ * either is new, so the site's pages are drawn again.
  */
 const rememberPageIcon = base
   .input(z.object({ iconUrls: z.array(z.string()), pageUrl: z.string() }))
   .output(z.object({ stored: z.boolean() }))
-  .handler(async ({ input }) => ({
-    stored: await keepPageIcon(
-      { ...input, theme: nativeTheme.shouldUseDarkColors ? "dark" : "light" },
-      siteIconDeps(),
-    ),
-  }));
+  .handler(async ({ input }) => {
+    const deps = siteIconDeps();
+    const [site, page] = await Promise.all([
+      keepPageIcon(
+        { ...input, theme: nativeTheme.shouldUseDarkColors ? "dark" : "light" },
+        deps,
+      ),
+      rememberRecordedPageIcon(input.pageUrl, deps),
+    ]);
+    return { stored: site || page };
+  });
 
 /** A page's picture, and the address of the page it shows when known. */
 const PagePictureOutput = z.object({

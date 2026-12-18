@@ -2,16 +2,17 @@ import { withoutWww, APP_PROTOCOL } from "@instrument-org/shared";
 import { useSyncExternalStore } from "react";
 
 /**
- * A favicon for any URL, as the app keeps it: the main process answers from a
- * copy on disk, fetched once per site and theme from the icon service (see
- * `electron-main/lib/site-icons.ts`).
+ * A favicon for any URL, as the app keeps it: the icon that page named on its
+ * last visit here, as Chromium draws a bookmark's, else its site's, which the
+ * main process answers from a copy on disk, fetched once per site and theme
+ * from the icon service (see `electron-main/lib/site-icons.ts` and
+ * `page-icons.ts`).
  *
- * Only the host is asked for, never the URL as written. An icon belongs to a
- * site rather than to a page, so the path and query buy nothing and are the
- * half worth keeping: a link a model quoted or a person pasted carries document
- * ids, ticket numbers, search terms, and signed parameters, and none of those
- * should travel to draw a twelve-pixel image. Asking per host also collapses
- * every link to one site onto a single kept copy.
+ * The page's address goes to the main process alone, which looks it up in
+ * the history on this computer. Only the host is ever sent to the icon
+ * service: a link a model quoted or a person pasted carries document ids,
+ * ticket numbers, search terms, and signed parameters, and none of those
+ * should travel to draw a twelve-pixel image.
  *
  * A source that is not a parseable URL is passed through as it was written, so
  * the caller's own handling of a malformed href is what decides.
@@ -21,7 +22,8 @@ export function getFaviconUrl(
   retry = 0,
   theme: SiteIconTheme = themeNow(),
 ): string {
-  const src = `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}`;
+  const page = /^https?:/i.test(url) && URL.canParse(url) ? url : undefined;
+  const src = `${APP_PROTOCOL}://site-icon/${encodeURIComponent(hostOf(url))}?theme=${theme}${page === undefined ? "" : `&page=${encodeURIComponent(page)}`}`;
   // The main process reads the host and theme alone, so the count only changes
   // the address the page sees, not what it is answered with.
   return retry > 0 ? `${src}&retry=${retry}` : src;

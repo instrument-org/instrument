@@ -165,15 +165,9 @@ export function initializeElectronLogging() {
     // errors (uncaught, unhandled rejections, explicit logger.error) over IPC
     // and tag them with source "renderer" so they're filterable.
     ipcMain.on("renderer-log", (_event, entry: unknown) => {
-      if (
-        typeof entry === "object" &&
-        entry !== null &&
-        "level" in entry &&
-        "args" in entry &&
-        typeof entry.level === "string" &&
-        Array.isArray(entry.args)
-      ) {
-        writeDevLogEntry(entry.level, entry.args, { source: "renderer" });
+      const line = rendererLogLine(entry);
+      if (line) {
+        writeDevLogEntry(line.level, line.args, { source: "renderer" });
       }
     });
 
@@ -181,5 +175,32 @@ export function initializeElectronLogging() {
     process.stdout.write(
       `[dev-log] Writing to ${getDevLogFilePath() ?? "unknown"}; the terminal shows warnings and errors (STUDIO_LOG_LEVEL=info for more)\n`,
     );
+  } else {
+    // A window's explicit warnings and errors, into the main log like any
+    // other line, so the redaction every line gets covers them too.
+    const rendererLog = log.scope("renderer");
+    ipcMain.on("renderer-log", (_event, entry: unknown) => {
+      const line = rendererLogLine(entry);
+      if (line) {
+        rendererLog[line.level](...line.args);
+      }
+    });
   }
+}
+
+/** A window's forwarded log call, when it is one (`forward-renderer-logs.ts`). */
+function rendererLogLine(
+  entry: unknown,
+): { args: unknown[]; level: "error" | "warn" } | undefined {
+  if (
+    typeof entry === "object" &&
+    entry !== null &&
+    "level" in entry &&
+    "args" in entry &&
+    (entry.level === "error" || entry.level === "warn") &&
+    Array.isArray(entry.args)
+  ) {
+    return { args: entry.args, level: entry.level };
+  }
+  return undefined;
 }

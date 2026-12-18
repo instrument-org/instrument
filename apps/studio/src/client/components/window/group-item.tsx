@@ -80,7 +80,7 @@ import {
 import { SidePanelHere } from "./side-panel";
 import { surfaceLocation, useTabSurfaceOf } from "./tab-surface";
 import { useTaskTitles } from "./task-titles";
-import { chatOfTab, newTabHrefIn } from "@/shared/window/tab-model";
+import { chatOfTab } from "@/shared/window/tab-model";
 import { useShowsNoBookmarksPanel } from "./no-bookmarks-panel";
 import { useTabSteps } from "./use-tab-steps";
 import { matchScreen, type Screen } from "@/shared/window/window-href";
@@ -114,7 +114,7 @@ export function GroupItem({
   hasKeyboard?: boolean;
   /** Whether it is on screen; false while the pane it stands in is put away, which keeps it mounted. */
   isShown?: boolean;
-  /** A new chat beside it, for a group of one side; a page, a folder, a file or the web's start offers it in its field, and the web's start with none opens a new chat in its place. */
+  /** A new chat beside it, for a group of one side; a page, a folder, a file or the web's start offers it in its field. */
   onChatBeside?: () => void;
   /** Where the address row takes the page's reload and controls while a page is up; nothing otherwise. */
   onPageChrome: (slots: PageChromeSlots | undefined) => void;
@@ -377,20 +377,7 @@ export function GroupItem({
             : {})}
           {...(onChatBeside && (isPage || isFiles || isWebStart)
             ? { chat: <ChatBesideButton onClick={onChatBeside} /> }
-            : isWebStart
-              ? {
-                  // A split already, with no room for a chat beside: the
-                  // start page turns into a new chat, as a new tab is one.
-                  chat: (
-                    <ChatBesideButton
-                      isHere
-                      onClick={() => {
-                        takeOver(newTabHrefIn(windowTabs.groupOwn, group));
-                      }}
-                    />
-                  ),
-                }
-              : {})}
+            : {})}
           // A folder's list starts right under the row, so the row keeps its
           // rule there for the list's dividers to meet; every other screen
           // draws its own top.

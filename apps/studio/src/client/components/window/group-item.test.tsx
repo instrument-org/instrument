@@ -14,17 +14,11 @@ const calls = vi.hoisted(() => ({
 }));
 
 // The row's field, as a press that names the Downloads folder, and its
-// Chat button, named for where its new chat opens.
+// Chat button.
 vi.mock("./tab-location-row", () => ({
-  ChatBesideButton: ({
-    isHere,
-    onClick,
-  }: {
-    isHere?: boolean;
-    onClick: () => void;
-  }) => (
+  ChatBesideButton: ({ onClick }: { onClick: () => void }) => (
     <button onClick={onClick} type="button">
-      {isHere ? "New Chat" : "New Chat in Split"}
+      New Chat in Split
     </button>
   ),
   TabLocationRow: ({
@@ -52,7 +46,6 @@ vi.mock("./window-tabs", () => ({
   useWindowTabs: () => ({
     allTabs: [],
     chatUpIn: () => undefined,
-    groupOwn: {},
     startedOver: () => undefined,
     visitHref: calls.visitHref,
   }),
@@ -171,10 +164,11 @@ describe("Chat on the web's start", () => {
     expect(calls.visitHref).not.toHaveBeenCalled();
   });
 
-  it("turns into a new chat in its place where the group is split already", () => {
-    const id = renderStart();
-    fireEvent.click(screen.getByRole("button", { name: "New Chat" }));
+  it("offers no Chat where the group is split already, as a page does", () => {
+    renderStart();
 
-    expect(calls.visitHref).toHaveBeenLastCalledWith(id, "/chats");
+    expect(
+      screen.queryByRole("button", { name: "New Chat in Split" }),
+    ).toBeNull();
   });
 });

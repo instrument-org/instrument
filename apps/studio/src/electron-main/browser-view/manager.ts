@@ -148,6 +148,10 @@ import { enableFrameNetwork, noteFrameSession } from "./keyboard-without-focus";
 import { createKeysForWindow, windowKeyTarget } from "./keys-for-window";
 import { mayPageNavigateTo } from "./local-file-policy";
 import { alarms } from "@instrument-org/shared/alarms";
+import {
+  isConnectionFailure,
+  logConnectionFailureDetail,
+} from "./load-failure-detail";
 import { log } from "./log";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
@@ -476,6 +480,9 @@ function hasLivePage(guest: WebContents) {
 
 /** How each tab's last main-frame load ended, until its next one starts. */
 const lastLoads = new WeakMap<BrowserEntry, GuestLastLoad>();
+
+/** When each tab's current main-frame load started, for its failure's log line. */
+const loadStarts = new WeakMap<BrowserEntry, number>();
 
 /** The sign-ins the window's tabs are waiting on, which the window draws. */
 export const guestSignIns = createSignInRequests(() => {
@@ -1077,6 +1084,7 @@ function createBrowserViewManager(): BrowserViewManager {
     guest.on("did-start-navigation", (details) => {
       if (details.isMainFrame && !details.isSameDocument) {
         lastLoads.delete(entry);
+        loadStarts.set(entry, Date.now());
         focusGuard.onNavigationStart(targetId);
         markNavigated(entry, details.url);
         history.start(details.url);
@@ -1432,6 +1440,15 @@ function createBrowserViewManager(): BrowserViewManager {
           log.error(
             `did-fail-load targetId=${entry.targetId} host=${url?.host || url?.protocol || "unknown"} errorCode=${errorCode} errorDescription=${errorDescription}`,
           );
+          if (isMainFrame && isConnectionFailure(errorCode)) {
+            void logConnectionFailureDetail({
+              errorCode,
+              session: guest.session,
+              startedAt: loadStarts.get(entry),
+              targetId: entry.targetId,
+              url: validatedURL,
+            });
+          }
         }
         // ERR_ABORTED (-3) is a normal interrupted navigation. Any other failure
         // of the initial load would leave `attach` pending until the 15s timeout;

@@ -390,17 +390,18 @@ export function imageView(
       frame.classList.remove("md-image-blocked");
     };
 
-    // A picture on this computer that did not load is watched, and loads
-    // again once its file is there: one written after the file linked it, or
-    // one being written over as it was read.
-    let watch: AbortController | undefined;
+    // A picture on this computer is watched while it is shown and loaded at
+    // each version of its file, so one written after the file linked it, or
+    // written over since, shows as it is now. Without the version the window
+    // would reuse the bytes it first loaded at that address.
+    let watch: { controller: AbortController; hostPath: string } | undefined;
     const stopWatching = () => {
-      watch?.abort();
+      watch?.controller.abort();
       watch = undefined;
     };
-    const watchUntilFound = (hostPath: string) => {
+    const follow = (hostPath: string) => {
       const controller = new AbortController();
-      watch = controller;
+      watch = { controller, hostPath };
       void (async () => {
         try {
           const events = await rpcClient.files.live.info.call(
@@ -408,21 +409,21 @@ export function imageView(
             { signal: controller.signal },
           );
           for await (const info of events) {
-            if (info !== null) {
-              img.src = getComputerFileUrl({
-                hostPath,
-                version: info.modifiedAt,
-              });
+            const url =
+              info === null
+                ? undefined
+                : getComputerFileUrl({ hostPath, version: info.modifiedAt });
+            if (url !== undefined && img.getAttribute("src") !== url) {
+              img.src = url;
             }
           }
         } catch {
-          // Stopped, or not watchable: the file stays not found.
+          // Stopped, or not watchable: the picture stays as it loaded.
         }
       })();
     };
 
     img.addEventListener("load", () => {
-      stopWatching();
       frame.classList.remove("md-image-broken");
     });
     img.addEventListener("error", () => {
@@ -432,19 +433,25 @@ export function imageView(
         return;
       }
       frame.classList.toggle("md-image-broken", img.getAttribute("src") !== "");
-      const hostPath = hostPathOfComputerFileUrl(img.src);
-      if (watch === undefined && hostPath !== undefined) {
-        watchUntilFound(hostPath);
-      }
     });
 
     const draw = (n: PMNode) => {
       const raw = String(n.attrs.src ?? "");
       const show = (src: string) => {
+        // A query is a web image fetched on the file's own address, not a file.
+        const hostPath = src.includes("?")
+          ? undefined
+          : hostPathOfComputerFileUrl(src);
+        if (hostPath !== undefined && hostPath === watch?.hostPath) {
+          return;
+        }
         if (img.getAttribute("src") !== src) {
           stopWatching();
           img.src = src;
           hideChip();
+        }
+        if (hostPath !== undefined) {
+          follow(hostPath);
         }
       };
       const src = resolveSrc(raw);

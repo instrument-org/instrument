@@ -8,9 +8,15 @@ import {
 } from "@/tests/markdown-editor";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
-/** What the watch on the picture's file says next, one event per call. */
-const fileEvents: ({ modifiedAt: number } | null)[] = [];
-let wake: (() => void) | undefined;
+/** Each watch of a picture's file still open, by the function that tells it what the file is now. */
+const watches = new Set<(info: { modifiedAt: number } | null) => void>();
+
+/** Tells every open watch what the file is now. */
+function fileIs(info: { modifiedAt: number } | null) {
+  for (const tell of watches) {
+    tell(info);
+  }
+}
 
 // See openMarkdownEditor; the links plugin also asks which linked files are
 // missing.
@@ -19,11 +25,22 @@ vi.mock("@/client/rpc/client", async () => ({
     files: {
       live: {
         info: {
-          call: () =>
-            Promise.resolve(
+          call: (_input: unknown, { signal }: { signal: AbortSignal }) => {
+            const queue: ({ modifiedAt: number } | null)[] = [];
+            let wake: (() => void) | undefined;
+            const tell = (info: { modifiedAt: number } | null) => {
+              queue.push(info);
+              wake?.();
+            };
+            watches.add(tell);
+            signal.addEventListener("abort", () => {
+              watches.delete(tell);
+              wake?.();
+            });
+            return Promise.resolve(
               (async function* () {
-                for (;;) {
-                  const next = fileEvents.shift();
+                while (!signal.aborted) {
+                  const next = queue.shift();
                   if (next === undefined) {
                     await new Promise<void>((resolve) => {
                       wake = resolve;
@@ -33,16 +50,15 @@ vi.mock("@/client/rpc/client", async () => ({
                   }
                 }
               })(),
-            ),
+            );
+          },
         },
       },
       missing: { call: () => Promise.resolve({ missing: [] }) },
     },
     utils: {
-      // Same origin, where no such file is served, so the picture fails.
-      computerFileBase: {
-        call: () => Promise.resolve(`${location.origin}/no-such-files`),
-      },
+      // The test server, which serves the package's own files by their path in it.
+      computerFileBase: { call: () => Promise.resolve(location.origin) },
     },
   }),
 }));
@@ -50,9 +66,16 @@ vi.mock("@/client/rpc/client", async () => ({
 beforeAll(resolveComputerFileBase);
 afterEach(closeMarkdownEditors);
 
-it("loads a picture again once its file is written", async () => {
+/** A picture the test server has. */
+const ICON = "/src/client/assets/app-icon-stylized.png";
+
+/** The picture shown in the editor, by its address. */
+const shown = (view: { dom: HTMLElement }) =>
+  view.dom.querySelector(".md-image img")?.getAttribute("src");
+
+it("loads a picture once its file is written", async () => {
   const view = await openMarkdownEditor("![shot](shot.png)\n", {
-    resolveSrc: () => getComputerFileUrl({ hostPath: "/notes/shot.png" }),
+    resolveSrc: () => getComputerFileUrl({ hostPath: "/no-such/shot.png" }),
   });
   await vi.waitFor(() => {
     expect(
@@ -62,11 +85,30 @@ it("loads a picture again once its file is written", async () => {
     ).toBe(true);
   });
 
-  fileEvents.push(null, { modifiedAt: 42 });
-  wake?.();
+  fileIs(null);
+  fileIs({ modifiedAt: 42 });
   await vi.waitFor(() => {
-    expect(view.dom.querySelector(".md-image img")?.getAttribute("src")).toBe(
-      getComputerFileUrl({ hostPath: "/notes/shot.png", version: 42 }),
+    expect(shown(view)).toBe(
+      getComputerFileUrl({ hostPath: "/no-such/shot.png", version: 42 }),
+    );
+  });
+});
+
+it("loads a picture again when its file is written over", async () => {
+  const view = await openMarkdownEditor("![icon](icon.png)\n", {
+    resolveSrc: () => getComputerFileUrl({ hostPath: ICON }),
+  });
+  fileIs({ modifiedAt: 42 });
+  await vi.waitFor(() => {
+    expect(
+      view.dom.querySelector<HTMLImageElement>(".md-image img")?.naturalWidth,
+    ).toBeGreaterThan(0);
+  });
+
+  fileIs({ modifiedAt: 43 });
+  await vi.waitFor(() => {
+    expect(shown(view)).toBe(
+      getComputerFileUrl({ hostPath: ICON, version: 43 }),
     );
   });
 });

@@ -16,6 +16,9 @@ const video: FileSystemFileItem = {
 };
 
 it("plays a video in the preview of one file only once its play button is pressed", async () => {
+  // The player loads on the first press; loaded here, so a cold run's
+  // transform of Video.js never outlasts the wait for the `<video>`.
+  await import("../media-player");
   const screen = await renderInBrowser(
     <div className="w-96">{renderFileStage(video, { playable: true })}</div>,
   );

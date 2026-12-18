@@ -19,9 +19,8 @@ import { type Project } from "./chats";
 import { type DraftSend } from "./use-drafts";
 
 /**
- * What the window keeps once and every app tab reads: its lists, the drafts,
- * and the ways back into the window's own state from
- * inside a tab.
+ * What the window keeps once and every app tab reads: its lists and the ways
+ * back into the window's own state from inside a tab.
  */
 export interface WindowShell {
   /** The chat a draft just became, marked in the inbox as it arrives. */
@@ -38,8 +37,6 @@ export interface WindowShell {
   defaultModelURI: AIGatewayModelURI.Type | undefined;
   /** Throws a draft away, with a moment to take it back. */
   discardDraft: (id: string) => void;
-  /** The drafts worth coming back to, for the inbox. */
-  drafts: Draft[];
   /** Takes the tab up to one of the rail's places, as a press on the rail does. */
   goToPlace: (place: AppPlace) => void;
   /** Makes a tab group, as Cmd+N does. */
@@ -113,6 +110,12 @@ export interface WindowShell {
 }
 
 export const ShellContext = createContext<null | WindowShell>(null);
+
+/**
+ * The drafts worth coming back to, for the inbox. A context of its own, since
+ * a draft changes whenever typing settles and only the inbox lists them.
+ */
+export const ListedDraftsContext = createContext<Draft[]>([]);
 
 export function useShell(): WindowShell {
   const value = useContext(ShellContext);

@@ -194,7 +194,7 @@ import { useWindowTabs } from "./window-tabs";
 import { panelPickBeside } from "@/shared/window/beside-chat";
 import { useProjectShift } from "./use-project-shift";
 import { NoSearchResults, SearchField } from "./search-field";
-import { useShell } from "./shell-context";
+import { ListedDraftsContext, useShell } from "./shell-context";
 import { useMinuteClock } from "./use-minute-clock";
 import { chatHref, newChatHref } from "@/shared/window/window-href";
 
@@ -1540,6 +1540,7 @@ export function AllChats({
   const density = useAtomValue(sidePanelRowDensityAtom);
   const sidePanel = useSidePanel(group);
   const shell = useShell();
+  const listedDrafts = useContext(ListedDraftsContext);
   const keepDraft = useSetAtom(applyDraftOpsAtom);
   const now = useMinuteClock();
   const { data } = useQuery(chatListOptions());
@@ -1578,7 +1579,7 @@ export function AllChats({
   const shownOutside = widenedIn === viewKey ? byLastUserMessage(outside) : [];
   const isDrafts = filters.place === "drafts";
   const drafts = isDrafts
-    ? shell.drafts.filter((draft) =>
+    ? listedDrafts.filter((draft) =>
         hasWords(filters.search, [
           draftTitle(draft.words),
           draft.words,

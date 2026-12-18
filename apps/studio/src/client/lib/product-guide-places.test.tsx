@@ -467,7 +467,6 @@ function standIn<T extends object>(known: Partial<T>): T {
 const shell = standIn<WindowShell>({
   chatTitles: new Map([[CHAT.id, CHAT.title]]),
   childTitles: new Map(),
-  drafts: [],
   projects: [PROJECT],
 });
 const appWindow = standIn<WindowContextValue>({

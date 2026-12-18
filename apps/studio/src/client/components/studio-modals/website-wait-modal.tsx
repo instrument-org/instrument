@@ -175,7 +175,8 @@ function WaitContent({
           </div>
         )}
       </div>
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+      {/* Two buttons share the width of the wider one. */}
+      <div className="mt-6 inline-grid auto-cols-fr grid-flow-col gap-2">
         <WaitActions
           onClose={onClose}
           onContinue={onContinue}
@@ -200,17 +201,15 @@ function WaitActions({
     case "plans": {
       return (
         <>
-          <Button className="h-9 px-4" onClick={openWebsiteAgain}>
-            Open the page again
-          </Button>
           <AlertDialogCancel
-            className={buttonVariants({
-              className: "h-9 border-transparent px-4",
-              variant: "ghost-muted",
-            })}
+            className={buttonVariants({ className: "h-9 px-4" })}
           >
             Cancel
           </AlertDialogCancel>
+          <Button className="h-9 px-4" onClick={openWebsiteAgain}>
+            {/* copy: neil */}
+            Reopen the page
+          </Button>
         </>
       );
     }
@@ -228,6 +227,15 @@ function WaitActions({
     case "no-plan": {
       return (
         <>
+          <Button
+            className="h-9 px-4"
+            onClick={() => {
+              openAddProvider();
+              onClose();
+            }}
+          >
+            Use my own AI
+          </Button>
           <AlertDialogAction
             className="h-9 px-4"
             onClick={(event) => {
@@ -239,15 +247,6 @@ function WaitActions({
           >
             See plans
           </AlertDialogAction>
-          <Button
-            className="h-9 px-4"
-            onClick={() => {
-              openAddProvider();
-              onClose();
-            }}
-          >
-            Use my own AI
-          </Button>
         </>
       );
     }

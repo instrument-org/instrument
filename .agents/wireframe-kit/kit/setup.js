@@ -194,9 +194,9 @@ const setupFolder = ({ path = ["mac-user", "Documents", "Instrument"], line = ""
     foot: setupFoot(),
   });
 
-/** A page's wait on the browser (SetupWebsiteWait), under its title: the spinner and what it waits for (`waiting`), then Open the page again and Cancel. */
+/** A page's wait on the browser (SetupWebsiteWait), under its title: the spinner and what it waits for (`waiting`), then Reopen the page as wide as the page's buttons, and Cancel as a quiet link under it. */
 const setupWebsiteWait = (waiting) =>
-  `<div class="mt-6 flex flex-col items-center gap-6">${waiting ? `<div class="flex items-center justify-center gap-2.5 text-sm text-muted-foreground">${spinner("text-[18px]")}<span>${waiting}</span></div>` : ""}<div class="flex gap-2">${button("Open the page again")}${button("Cancel", { tone: "ghost-muted" })}</div></div>`;
+  `<div class="mt-6 flex w-95 max-w-full flex-col items-center gap-1.5">${waiting ? `<div class="flex items-center justify-center gap-2.5 text-sm text-muted-foreground">${spinner("text-[18px]")}<span>${waiting}</span></div>` : ""}${setupButton("Reopen the page", { w: "mt-6 w-95" })}${button("Cancel", { tone: "ghost-muted" })}</div>`;
 
 /**
  * "Which AI should Instrument use?", the step a new person signs in on (choose-ai.tsx
@@ -217,10 +217,10 @@ const setupChooseAI = ({ waiting = false, signedIn = false, passedOnPlan = false
       title: waiting ? "Finish in your browser" : "Which AI should Instrument use?",
       sub: waiting
         ? signedIn
-          ? "Choose a plan on the Instrument website, then come back here."
+          ? "Choose a plan on the Instrument website, then return here."
           : "Sign in with Google to use Instrument’s AI models."
         : `Pick your AI provider to begin. An Instrument plan lets you pick models from OpenAI, Anthropic and more, at one affordable price.${signedIn || !trialDays ? "" : ` Try it free for ${trialDays} days.`}`,
-      body: `${waiting ? setupWebsiteWait(signedIn ? "Waiting for your plan" : "Waiting for Google") : ""}<div class="mt-10 flex w-95 max-w-full flex-col gap-3">
+      body: `${waiting ? setupWebsiteWait(signedIn ? "Choosing a plan in your browser" : "Signing in with Google in your browser") : ""}<div class="mt-10 flex w-95 max-w-full flex-col gap-3">
         ${waiting ? subscription : passedOnPlan ? subscription + instrument : instrument + subscription}
       </div>
       <span class="mt-3 flex h-9 items-center px-5 text-sm font-medium text-muted-foreground">Or add an API provider manually</span>`,
@@ -254,8 +254,8 @@ const setupFreeAccount = ({ plan = "ChatGPT", waiting = false } = {}) =>
           align: "center",
           hero: brandMark("size-16"),
           title: "Finish in your browser",
-          sub: "Sign in with Google, then come back here.",
-          body: setupWebsiteWait("Waiting for Google"),
+          sub: "Sign in with Google, then return here.",
+          body: setupWebsiteWait("Signing in with Google in your browser"),
         })
       : setupPage({
       align: "center",

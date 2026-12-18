@@ -237,8 +237,21 @@ export function refusalNotice({
   const availability = current?.features[blocked];
   const resetsAt = refusal.resetsAt ? new Date(refusal.resetsAt) : undefined;
   const isLimit = refusal.code === "usage-limit-exceeded";
+  // A feature can read available while the window that refused it is still
+  // open, when what is left fits a smaller request than the refused one
+  // (a short dictation upload, not a long take).
+  const refusingWindowOpen =
+    isLimit &&
+    resetsAt !== undefined &&
+    current?.windows.some(
+      (window) =>
+        (refusal.window === undefined || window.key === refusal.window) &&
+        window.resetsAt !== undefined &&
+        new Date(window.resetsAt).getTime() === resetsAt.getTime(),
+    ) === true;
   const lifted =
     (availability?.available === true &&
+      !refusingWindowOpen &&
       (refusal.outcome !== "trial-ended" ||
         current?.account.tier === "paid")) ||
     (isLimit && resetsAt !== undefined && resetsAt <= now);
@@ -489,7 +502,8 @@ export function nextStep(
         ...(blocked === "images"
           ? {
               line: "It works in any chat, whatever AI you use.",
-              title: `Make images with a free ${APP_NAME} account.`,
+              // copy: neil
+              title: `Get access to image generation with a free ${APP_NAME} account.`,
             }
           : { title: `Sign in to ${purpose}.` }),
       };

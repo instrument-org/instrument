@@ -103,15 +103,15 @@ describe("WebsiteWaitModal", () => {
     const dialog = await screen.findByRole("alertdialog", {
       name: "Finish in your browser",
     });
-    expect(screen.getByText("Waiting for your plan")).toBeDefined();
-    fireEvent.click(button("Open the page again"));
+    expect(screen.getByText("Choosing a plan in your browser")).toBeDefined();
+    fireEvent.click(button("Reopen the page"));
     expect(main.calls).toEqual(["openWebsiteAgain"]);
 
     await say({ wait: LANDED });
     expect(screen.getByRole("alertdialog", { name: "You’re subscribed" })).toBe(
       dialog,
     );
-    expect(screen.queryByText("Waiting for your plan")).toBeNull();
+    expect(screen.queryByText("Choosing a plan in your browser")).toBeNull();
     expect(button(/Continue/)).toBeDefined();
   });
 
@@ -121,11 +121,13 @@ describe("WebsiteWaitModal", () => {
     });
     expect(
       await screen.findByText(
-        "Sign in with Google to make images with a free Instrument account.",
+        "Sign in with Google to use image generation with a free Instrument account.",
       ),
     ).toBeDefined();
     await say({ wait: { id: 1, stage: "plans", wants: "trial" } });
-    expect(screen.getByText("Waiting for your free trial")).toBeDefined();
+    expect(
+      screen.getByText("Starting your free trial in your browser"),
+    ).toBeDefined();
     await say({ wait: { got: "trial", id: 1, stage: "landed" } });
     expect(screen.getByText("Your free trial has started")).toBeDefined();
   });
@@ -147,7 +149,7 @@ describe("WebsiteWaitModal", () => {
     const onContinue = vi.fn();
     openPlans(undefined, { onContinue });
     const say = renderModals({ wait: PLANS });
-    await screen.findByText("Waiting for your plan");
+    await screen.findByText("Choosing a plan in your browser");
     await say({ wait: LANDED });
     expect(onContinue).not.toHaveBeenCalled();
     fireEvent.click(button(/Continue/));
@@ -157,12 +159,14 @@ describe("WebsiteWaitModal", () => {
 
   it("offers the plans or their own AI with no plan yet, and no third answer", async () => {
     renderModals({ wait: { id: 1, stage: "no-plan" } });
-    await screen.findByRole("alertdialog", { name: "No plan yet" });
+    await screen.findByRole("alertdialog", {
+      name: "You don’t have a plan yet",
+    });
     expect(
       screen
         .getAllByRole("button")
         .map((one) => one.getAttribute("aria-label") ?? one.textContent),
-    ).toEqual(["Close", expect.stringMatching(/^See plans/), "Use my own AI"]);
+    ).toEqual(["Close", "Use my own AI", expect.stringMatching(/^See plans/)]);
 
     fireEvent.click(button(/See plans/));
     expect(main.calls).toEqual(["openWebsiteAgain"]);
@@ -175,7 +179,7 @@ describe("WebsiteWaitModal", () => {
 
   it("is hidden by a modal another flow opens, and is back once that closes", async () => {
     renderModals({ wait: PLANS });
-    await screen.findByText("Waiting for your plan");
+    await screen.findByText("Choosing a plan in your browser");
     act(() => {
       openReportDialog(
         feedbackReport({ surface: "usage-limit", tag: "other" }),
@@ -200,7 +204,7 @@ describe("WebsiteWaitModal", () => {
       });
       const page = await screen.findByText("log-in page");
       await say({ wait: PLANS });
-      await screen.findByText("Waiting for your plan");
+      await screen.findByText("Choosing a plan in your browser");
       return { onCompleted, page, say };
     };
     const isUnseen = (page: HTMLElement) =>
@@ -248,7 +252,7 @@ describe("a plan that landed late", () => {
       expect(toastSuccess).toHaveBeenCalledExactlyOnceWith(
         "You’re subscribed",
         {
-          description: "Auto is ready to use in your chats.",
+          description: "Instrument Auto is ready to use in your chats.",
         },
       );
     });

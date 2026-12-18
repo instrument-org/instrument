@@ -3,9 +3,11 @@ import { APP_NAME } from "@instrument-org/shared";
 
 /** What each Google sign-in is for, said while the browser has it. */
 const GOOGLE_LINES: Record<SignInPurpose, string> = {
-  account: "Sign in with Google, then come back here.",
+  // copy: neil
+  account: "Sign in with Google, then return here.",
   dictation: `Sign in with Google to use dictation with a free ${APP_NAME} account.`,
-  images: `Sign in with Google to make images with a free ${APP_NAME} account.`,
+  // copy: neil
+  images: `Sign in with Google to use image generation with a free ${APP_NAME} account.`,
   models: `Sign in with Google to use ${APP_NAME}’s AI models.`,
   search: `Sign in with Google to search the web with a free ${APP_NAME} account.`,
 };
@@ -31,12 +33,14 @@ export function websiteWaitCopy(wait: Stage): {
       return {
         line: GOOGLE_LINES[wait.purpose],
         title: "Finish in your browser",
-        waiting: "Waiting for Google",
+        // copy: neil
+        waiting: "Signing in with Google in your browser",
       };
     }
     case "landed": {
       return {
-        line: "Auto is ready to use in your chats.",
+        // copy: neil
+        line: `${APP_NAME} Auto is ready to use in your chats.`,
         title:
           wait.got === "trial"
             ? "Your free trial has started"
@@ -45,21 +49,27 @@ export function websiteWaitCopy(wait: Stage): {
     }
     case "no-plan": {
       return {
-        line: "Choose a plan, or use your own AI subscription or API key.",
-        title: "No plan yet",
+        // copy: neil
+        line: "Choose a plan or bring your own paid AI subscription.",
+        // copy: neil
+        title: "You don’t have a plan yet",
       };
     }
     case "plans": {
       return wait.wants === "trial"
         ? {
-            line: `Start your free trial on the ${APP_NAME} website, then come back here.`,
+            // copy: neil
+            line: `Start your free trial on the ${APP_NAME} website, then return here.`,
             title: "Finish in your browser",
-            waiting: "Waiting for your free trial",
+            // copy: neil
+            waiting: "Starting your free trial in your browser",
           }
         : {
-            line: `Choose a plan on the ${APP_NAME} website, then come back here.`,
+            // copy: neil
+            line: `Choose a plan on the ${APP_NAME} website, then return here.`,
             title: "Finish in your browser",
-            waiting: "Waiting for your plan",
+            // copy: neil
+            waiting: "Choosing a plan in your browser",
           };
     }
   }

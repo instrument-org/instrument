@@ -185,12 +185,14 @@ describe("ChooseAI", () => {
       instrument.signedIn = true;
       instrument.waiting = true;
       renderChoices();
-      expect(await screen.findByText("Waiting for your plan")).toBeTruthy();
+      expect(
+        await screen.findByText("Choosing a plan in your browser"),
+      ).toBeTruthy();
       expect(
         screen.getByRole("heading", { name: "Finish in your browser" }),
       ).toBeTruthy();
       expect(
-        screen.getByRole("button", { name: "Open the page again" }),
+        screen.getByRole("button", { name: "Reopen the page" }),
       ).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: choice }));
       expect(instrument.cancel).toHaveBeenCalledOnce();
@@ -199,10 +201,10 @@ describe("ChooseAI", () => {
   );
 
   it.each([
-    ["available", "Waiting for your free trial"],
-    ["ended", "Waiting for your plan"],
+    ["available", "Starting your free trial in your browser"],
+    ["ended", "Choosing a plan in your browser"],
     // Not read yet: the server's offer answers.
-    [undefined, "Waiting for your free trial"],
+    [undefined, "Starting your free trial in your browser"],
   ] as const)(
     "waits on the website for what it offers an account whose trial is %s",
     async (trial, waiting) => {

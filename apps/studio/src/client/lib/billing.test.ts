@@ -338,6 +338,44 @@ describe("refusalNotice", () => {
     ).toEqual({ after: "limit-reset", kind: "resumed" });
   });
 
+  it("keeps a limit while the window that refused it is still open", () => {
+    const refusal = {
+      code: "usage-limit-exceeded",
+      next: START_TRIAL,
+      outcome: "limit-reached",
+      resetsAt: RESET.toISOString(),
+      window: "free",
+    };
+    const openWindow = onFree();
+    const freeWindow = openWindow.windows[0];
+    if (!freeWindow) throw new Error("onFree has a free window");
+    const stillOpen: Status = {
+      ...openWindow,
+      windows: [{ ...freeWindow, resetsAt: RESET.toISOString() }],
+    };
+    expect(
+      refusalNotice({
+        blocked: "dictation",
+        now: NOW,
+        refusal,
+        refusedAt: NOW,
+        status: stillOpen,
+        statusReadAt: LATER,
+      })?.kind,
+    ).toBe("blocked");
+    // A plan bought since has other windows, so the limit is lifted.
+    expect(
+      refusalNotice({
+        blocked: "dictation",
+        now: NOW,
+        refusal,
+        refusedAt: NOW,
+        status: onPlan(),
+        statusReadAt: LATER,
+      }),
+    ).toEqual({ after: "limit-reset", kind: "resumed" });
+  });
+
   it("has nothing to say about a refusal that named no outcome", () => {
     expect(notice({ code: "concurrency-limit" }, undefined)).toBeUndefined();
     expect(
@@ -594,7 +632,7 @@ describe("nextStep", () => {
     });
     expect(table).toMatchInlineSnapshot(`
       [
-        "signed out, an image: Make images with a free Instrument account. It works in any chat, whatever AI you use. [Continue with Google→sign-in]",
+        "signed out, an image: Get access to image generation with a free Instrument account. It works in any chat, whatever AI you use. [Continue with Google→sign-in]",
         "signed out, dictation: Sign in to use dictation. [Continue with Google→sign-in]",
         "free, spent, trial to start: Images are paused until tomorrow at 9:12 AM. Your free Instrument usage ran out. [Start free trial→start-trial]",
         "free, spent, a plan: Images are paused for now. Your free Instrument usage ran out. [Choose a plan→choose-plan]",

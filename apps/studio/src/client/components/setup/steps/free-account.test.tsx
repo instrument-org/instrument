@@ -5,7 +5,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { type LastConnection, noteConnection } from "../last-connection";
-import { FreeAccountPage, FreeAccountStep } from "./free-account";
+import { FreeAccountStep } from "./free-account";
 
 const calls = vi.hoisted(() => [] as string[]);
 const google = vi.hoisted(() => ({ waiting: false }));
@@ -85,7 +85,9 @@ describe("FreeAccountStep", () => {
     expect(
       screen.getByRole("heading", { name: "Finish in your browser" }),
     ).toBeDefined();
-    expect(screen.getByText("Waiting for Google")).toBeDefined();
+    expect(
+      screen.getByText("Signing in with Google in your browser"),
+    ).toBeDefined();
     expect(screen.getByRole("button", { name: "Not now" })).toBeDefined();
     fireEvent.click(
       screen.getByRole("button", { hidden: true, name: "Google ready" }),
@@ -109,22 +111,5 @@ describe("FreeAccountStep", () => {
     noteConnection(connection);
     renderStep();
     expect(screen.getByText(line, { exact: false })).toBeDefined();
-  });
-});
-
-describe("FreeAccountPage", () => {
-  it("calls out the perk a feature opened it for, and only that one", () => {
-    renderWithDefaultStore(
-      <FreeAccountPage
-        calledOut="Dictation"
-        purpose="dictation"
-        footer={null}
-        onSignedIn={vi.fn()}
-      />,
-    );
-
-    const called = document.querySelectorAll("[data-called-out]");
-    expect(called).toHaveLength(1);
-    expect(called[0]?.textContent).toContain("Dictation");
   });
 });

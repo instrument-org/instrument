@@ -537,8 +537,11 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     expect(
+      await screen.findByText("Start a free trial of Instrument AI"),
+    ).toBeDefined();
+    expect(
       await screen.findByText(
-        "Includes web search, dictation and images. A 7-day free trial adds Instrument’s AI models, with no card needed.",
+        "Get access to Instrument’s AI models with a 7-day free trial, no card required.",
       ),
     ).toBeDefined();
     expect(screen.queryByText(/free web search/)).toBeNull();
@@ -564,10 +567,14 @@ describe("Settings > Account", () => {
   });
 
   it("names only what the platform gives the free account", async () => {
+    const used = onFree(
+      { resetsAt: NEXT_MONTH },
+      { next: CHOOSE_PLAN, outcome: "trial-ended" },
+    );
     platform.status = {
-      ...onFree({ resetsAt: NEXT_MONTH }),
+      ...used,
       features: {
-        ...onFree({ resetsAt: NEXT_MONTH }).features,
+        ...used.features,
         dictation: {
           available: false,
           code: "subscription-required",
@@ -681,8 +688,10 @@ describe("Settings > Account", () => {
     platform.status = onFree();
     renderWithProviders(<AccountSection />);
 
-    expect(await screen.findByText(/A 14-day free trial adds/)).toBeDefined();
-    expect(screen.queryByText(/no card needed/)).toBeNull();
+    expect(
+      await screen.findByText(/with a 14-day free trial\.$/),
+    ).toBeDefined();
+    expect(screen.queryByText(/no card required/)).toBeNull();
   });
 });
 

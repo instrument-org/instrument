@@ -381,13 +381,9 @@ function ChoicesPage({
   const trialDays = signedIn ? undefined : offerCopy.trialDays;
   const subscription = (
     <Button
-      className={cn(
-        "h-10 w-full text-base",
-        !passedOnPlan && "bg-white/30 text-foreground dark:bg-white/5",
-      )}
+      className="h-10 w-full text-base"
       key="subscription"
       onClick={onSubscription}
-      variant={passedOnPlan ? "default" : "outline"}
     >
       <span className="flex items-center gap-1.5">
         {PLAN_PROVIDERS.map((provider) => (
@@ -402,15 +398,7 @@ function ChoicesPage({
     </Button>
   );
   const instrument = (
-    <Button
-      className={cn(
-        "h-10 w-full text-base",
-        passedOnPlan && "bg-white/30 text-foreground dark:bg-white/5",
-      )}
-      key="google"
-      onClick={onGoogle}
-      variant={passedOnPlan ? "outline" : "default"}
-    >
+    <Button className="h-10 w-full text-base" key="google" onClick={onGoogle}>
       {!signedIn && <FcGoogle className="size-4" />}
       {signedIn
         ? "See plans"
@@ -430,8 +418,19 @@ function ChoicesPage({
       }
       title={wait?.title ?? `Which AI should ${APP_NAME} use?`}
     >
-      {wait && <SetupWebsiteWait onCancel={google.cancel} wait={wait} />}
-      <div className="mt-10 flex w-95 max-w-full flex-col gap-3">
+      {wait && (
+        <>
+          <SetupWebsiteWait onCancel={google.cancel} wait={wait} />
+          {/* Parts the wait's own buttons from the other choices. */}
+          <hr className="mt-5.5 w-95 max-w-full border-foreground/10" />
+        </>
+      )}
+      <div
+        className={cn(
+          "flex w-95 max-w-full flex-col gap-3",
+          wait ? "mt-5.5" : "mt-10",
+        )}
+      >
         {wait
           ? subscription
           : passedOnPlan

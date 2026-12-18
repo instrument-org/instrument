@@ -3,7 +3,6 @@ import {
   type LoginModalProps,
 } from "@/client/atoms/login-modal";
 import { behindWebsiteWaitAtom } from "@/client/atoms/website-wait";
-import { SetupFooter } from "@/client/components/setup/kit/setup-page";
 import { FreeAccountPage } from "@/client/components/setup/steps/free-account";
 import { AddProviderSheet } from "@/client/components/studio-modals/add-provider-sheet";
 import {
@@ -260,14 +259,8 @@ function SignInFromPage({
 }) {
   return freeAccount ? (
     <FreeAccountPage
-      calledOut="Dictation"
       fit="dialog"
-      footer={
-        <SetupFooter
-          next="none"
-          skip={{ label: "Not now", onClick: onDismiss }}
-        />
-      }
+      notNow={onDismiss}
       onSignedIn={(result) => {
         onSignedIn("log-in", result);
       }}

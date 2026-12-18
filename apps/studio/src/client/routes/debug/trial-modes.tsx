@@ -2,7 +2,6 @@ import { useChatNote } from "@/client/components/billing/chat-note";
 import { UnmadeImageCard } from "@/client/components/message-part/unmade-image-card";
 import { PlanNeeded } from "@/client/components/model-picker";
 import { AccountSection } from "@/client/components/settings/account-section";
-import { SetupFooter } from "@/client/components/setup/kit/setup-page";
 import { FreeAccountPage } from "@/client/components/setup/steps/free-account";
 import { ChooseAI } from "@/client/components/setup/steps/choose-ai";
 import { AddProviderSheet } from "@/client/components/studio-modals/add-provider-sheet";
@@ -141,15 +140,9 @@ const surfaces = [
     render: () => (
       <div className="flex w-190 flex-col rounded-2xl border border-border bg-background">
         <FreeAccountPage
-          calledOut="Dictation"
           purpose="dictation"
           fit="dialog"
-          footer={
-            <SetupFooter
-              next="none"
-              skip={{ label: "Not now", onClick: noop }}
-            />
-          }
+          notNow={noop}
           onSignedIn={noop}
         />
       </div>

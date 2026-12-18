@@ -6,7 +6,7 @@ import { type websiteWaitCopy } from "@/client/lib/website-wait-copy";
 /**
  * What a setup page shows under its title while the browser has Google's
  * sign-in or the website's plans: the app-wide dialog's wait and buttons, on
- * the page itself.
+ * the page itself, as wide as the page's own buttons.
  */
 export function SetupWebsiteWait({
   onCancel,
@@ -16,14 +16,19 @@ export function SetupWebsiteWait({
   wait: ReturnType<typeof websiteWaitCopy>;
 }) {
   return (
-    <div className="mt-6 flex flex-col items-center gap-6">
+    <div className="mt-6 flex w-95 max-w-full flex-col items-center">
       {wait.waiting && <WebsiteWaitRow>{wait.waiting}</WebsiteWaitRow>}
-      <div className="flex gap-2">
-        <Button onClick={openWebsiteAgain}>Open the page again</Button>
-        <Button onClick={onCancel} variant="ghost-muted">
-          Cancel
-        </Button>
-      </div>
+      <Button className="mt-6 h-10 w-full text-base" onClick={openWebsiteAgain}>
+        {/* copy: neil */}
+        Reopen the page
+      </Button>
+      <Button
+        className="mt-1.5 h-9 px-5"
+        onClick={onCancel}
+        variant="ghost-muted"
+      >
+        Cancel
+      </Button>
     </div>
   );
 }

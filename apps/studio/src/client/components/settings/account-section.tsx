@@ -46,6 +46,9 @@ type Status = RPCOutput["billing"]["status"];
  * with a subscription. A ChatGPT, Claude or Grok account is a provider, so it
  * lives in Providers, not here.
  */
+// copy: neil
+const PLAN_HEADING = "Your plan";
+
 export function AccountSection() {
   const { isSignedIn } = useBillingStatus();
   return (
@@ -62,7 +65,7 @@ function PlanAndLimits() {
 
   if (isLoading) {
     return (
-      <SettingsSection title="Plan">
+      <SettingsSection title={PLAN_HEADING}>
         <SettingsCard>
           <SettingsRow
             description={<Skeleton className="mt-1 h-3.5 w-64" />}
@@ -75,7 +78,7 @@ function PlanAndLimits() {
 
   if (!status) {
     return (
-      <SettingsSection title="Plan">
+      <SettingsSection title={PLAN_HEADING}>
         <SettingsCard>
           <SettingsRow
             {...settingAnchor("plan")}
@@ -117,7 +120,7 @@ function PlanGroup({ status }: { status: Status }) {
 
   if (account.state === "access-revoked") {
     return (
-      <SettingsSection title="Plan">
+      <SettingsSection title={PLAN_HEADING}>
         <StateArrival state={arrival}>
           <SettingsCard>
             <SettingsRow
@@ -160,7 +163,7 @@ function PlanGroup({ status }: { status: Status }) {
     const paymentFailed = account.state === "payment-failed";
     const paymentDue = paymentFailed || account.paymentDue === true;
     return (
-      <SettingsSection title="Plan">
+      <SettingsSection title={PLAN_HEADING}>
         <StateArrival state={arrival}>
           <SettingsCard>
             {paymentDue && (
@@ -223,12 +226,13 @@ function PlanGroup({ status }: { status: Status }) {
         openPlans(undefined, { isTrial: offerTrial });
       }}
       size="sm"
+      variant={offerTrial ? "brand" : "default"}
     >
       {offerTrial ? "Start free trial" : "Choose a plan"}
     </Button>
   );
   return (
-    <SettingsSection title="Plan">
+    <SettingsSection title={PLAN_HEADING}>
       <StateArrival state={arrival}>
         <SettingsCard>
           {freePause && (
@@ -262,9 +266,12 @@ function PlanGroup({ status }: { status: Status }) {
             title={
               isTrial
                 ? "Free trial"
-                : account.tier === "free"
-                  ? "Free account"
-                  : "No plan"
+                : offerTrial
+                  ? // copy: neil
+                    `Start a free trial of ${APP_NAME} AI`
+                  : account.tier === "free"
+                    ? "Free account"
+                    : "No plan"
             }
           >
             {isTrial ? (
@@ -300,19 +307,23 @@ const FEATURE_WORDS = {
 } satisfies Record<HostedFeature, string>;
 
 /**
- * What an account with no plan includes, as the platform answers for it, and
- * what would add Instrument's models: the trial while it can be started, or a
- * plan.
+ * What starting the trial adds while it can be started; otherwise what an
+ * account with no plan includes, as the platform answers for it, and that a
+ * plan adds Instrument's models.
  */
 function freeAccountLine(
   status: Status,
   trial: RPCOutput["billing"]["offer"]["trial"] | undefined,
 ) {
   const included = includedFeatures(status);
-  const adds = offersTrial(status)
-    ? trial &&
-      `A ${trial.days}-day free trial adds ${APP_NAME}’s AI models${trial.cardRequired ? "" : ", with no card needed"}.`
-    : `A plan adds ${APP_NAME}’s AI models.`;
+  if (offersTrial(status)) {
+    // Under a title that offers the trial, so it says what the trial adds.
+    return (
+      trial &&
+      `Get access to ${APP_NAME}’s AI models with a ${trial.days}-day free trial${trial.cardRequired ? "" : ", no card required"}.`
+    );
+  }
+  const adds = `A plan adds ${APP_NAME}’s AI models.`;
   return [
     included.length > 0 &&
       // British English lists take no comma before "and", as app copy does.

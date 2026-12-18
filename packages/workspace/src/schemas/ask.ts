@@ -22,7 +22,7 @@ export const AskerSchema = z.object({
   sessionId: StoreId.SessionSchema,
   /**
    * What the person is asked to do on a page the session waits on them in,
-   * in a few words ("Log in to Shopify"), for the card's title and the pill
+   * in a few words ("Sign in to Shopify"), for the card's title and the pill
    * on the page.
    */
   title: z.string().optional(),

@@ -742,7 +742,7 @@ function errorActions({
   chooseModel: (() => void) | undefined;
   /** Whether the account's own sign-in can be started again. */
   canSignIn: boolean;
-  /** Logs in to Instrument, when its model was refused for being logged out. */
+  /** Signs in to Instrument, when its model was refused for being signed out. */
   logIn: (() => void) | undefined;
   switchTo: AIGatewayModel.Type | undefined;
   classification: string | undefined;
@@ -793,7 +793,7 @@ function errorActions({
   if (classification === "auth" || kind === "api-key") {
     if (provider === OUR_MODELS.providerType) {
       return [
-        ...(logIn ? [{ label: "Log in", onClick: logIn }] : []),
+        ...(logIn ? [{ label: "Sign in", onClick: logIn }] : []),
         ...tryAgain,
         ...changeModel,
       ];

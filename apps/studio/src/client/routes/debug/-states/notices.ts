@@ -62,7 +62,7 @@ export const noticesStates = [
   },
   {
     id: "instrument-logged-out",
-    label: "Instrument logged out",
+    label: "Instrument signed out",
     tab: "model-notices",
   },
   {

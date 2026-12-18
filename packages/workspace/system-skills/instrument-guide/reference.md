@@ -26,9 +26,9 @@ How Instrument looks, notifications, suggested messages, and dictation: its micr
 
 ### Account (`account`)
 
-Who you’re logged in to Instrument as, your plan and its usage limits, and billing.
+Who you’re signed in to Instrument as, your plan and its usage limits, and billing.
 
-- **Instrument account** (`account`): Who you’re logged in to Instrument as. On it: Log out (`log-out`).
+- **Instrument account** (`account`): Who you’re signed in to Instrument as. On it: Sign out (`log-out`).
 - **Plan** (`plan`): Your free trial or subscription, and changing your plan. On it: Manage plan (`change-plan`), Payment method and invoices (`billing-portal`), Manage billing (`manage-billing`).
 - **Manage plan** (`change-plan`): Switch to another plan, or change your card or find invoices.
 - **Payment method and invoices** (`billing-portal`): Your card and invoices, and canceling your subscription, in Stripe.

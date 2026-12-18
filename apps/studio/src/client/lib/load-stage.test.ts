@@ -32,7 +32,7 @@ function stagesOf(events: LoadEvent[]) {
 }
 
 // Each sequence is the order Electron's <webview> fired the events in, as
-// logged in Studio.
+// signed in Studio.
 describe("nextLoad", () => {
   it.each([
     {

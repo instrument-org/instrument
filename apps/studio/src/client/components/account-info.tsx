@@ -47,7 +47,7 @@ export function AccountInfo() {
               {error.message}
             </ContactErrorAlert>
           )}
-          {/* Logged in with no account read yet, or none that will read: the
+          {/* Signed in with no account read yet, or none that will read: the
               row still has the way out. */}
           <SettingsCard>
             <SettingsRow
@@ -77,9 +77,10 @@ export function AccountInfo() {
           <div className="flex flex-col items-center px-6 pt-12 pb-8 text-center">
             <BrandMark className="size-16 drop-shadow-md" />
             <p className="mt-6 font-serif text-[22px] leading-7 font-medium">
-              Log in to {APP_NAME}
+              Sign in to {APP_NAME}
             </p>
             <p className="mt-1.5 max-w-88 text-sm text-pretty text-muted-foreground">
+              {/* copy: neil */}
               A free account adds web search, dictation and image generation to
               any AI you use.
             </p>

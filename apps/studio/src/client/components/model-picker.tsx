@@ -1769,7 +1769,7 @@ function NoModelsYet({ onAddProvider }: { onAddProvider: () => void }) {
       <p className="text-base font-medium">No AI provider yet</p>
       <p className="text-sm text-muted-foreground">
         {/* copy: neil */}
-        Log in to {APP_NAME} for a free trial, or bring your own paid ChatGPT,
+        Sign in to {APP_NAME} for a free trial, or bring your own paid ChatGPT,
         Claude or Grok subscription.
       </p>
       <Button autoFocus onClick={onAddProvider} variant="brand">

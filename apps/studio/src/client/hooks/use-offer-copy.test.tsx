@@ -114,7 +114,7 @@ describe("useOfferCopy", () => {
       expect(result.current.isTrial).toBe(false);
     });
     expect(result.current).toMatchObject({
-      action: "Log in",
+      action: "Sign in",
       line: "Sign in with Google and choose a plan.",
       title: "Instrument",
     });

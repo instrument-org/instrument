@@ -33,7 +33,7 @@ export function unavailableProviderConfigIds(): ReadonlySet<string> {
   ]);
 }
 
-// Helper to get stored configs and add our config if the user is logged in,
+// Helper to get stored configs and add our config if the user is signed in,
 // one for each ChatGPT account signed in with its plan, and the Claude account
 // while the Claude Code CLI is signed in to one, whether turned off or not.
 export function getAllAIProviderConfigs(): AIGatewayProviderConfig.Type[] {

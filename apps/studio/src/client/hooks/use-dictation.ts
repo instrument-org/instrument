@@ -369,7 +369,7 @@ export function useDictation({
         ? { label: "Try again", onClick: retry }
         : notice.action === "sign-in" && retry
           ? {
-              label: "Log in",
+              label: "Sign in",
               onClick: () => {
                 openLogin({ instrumentOnly: true, reason: "dictation" }, retry);
               },
@@ -744,7 +744,7 @@ export function useDictation({
         openLogin({ instrumentOnly: true, reason: "dictation" });
       } else {
         dismissToast();
-        shownToast.current = toast.info("Log in to dictate", {
+        shownToast.current = toast.info("Sign in to dictate", {
           description: `Dictation comes with an ${APP_NAME} account.`,
           id: nextToastId(),
         });

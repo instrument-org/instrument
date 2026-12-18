@@ -185,11 +185,11 @@ describe("InstrumentLogInPage", () => {
       <InstrumentLogInPage onDismiss={() => {}} onSignedIn={vi.fn()} />,
     );
     expect(screen.getByRole("heading").textContent).toBe(
-      "Log in to Instrument",
+      "Sign in to Instrument",
     );
     expect(
       screen.getByText(
-        "Continue with Google to log in, or to make an account if you don’t have one yet.",
+        "Continue with Google to sign in, or to make an account if you don’t have one yet.",
       ),
     ).toBeTruthy();
     expect(

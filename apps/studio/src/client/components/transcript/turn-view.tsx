@@ -397,6 +397,7 @@ function AssignmentBubble({
   return (
     <div className="group flex w-full flex-col items-end gap-1">
       <span className="pr-1 text-xs text-muted-foreground select-none">
+        {/* copy: neil */}
         {fromChat.kind === "assignment"
           ? "Assignment from the chat"
           : "From the chat"}

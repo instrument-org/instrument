@@ -47,7 +47,7 @@ export type SettingsEntry = {
  */
 export const SETTINGS_INDEX = [
   {
-    detail: `Who you’re logged in to ${APP_NAME} as`,
+    detail: `Who you’re signed in to ${APP_NAME} as`,
     id: "account",
     tab: "Account",
     title: `${APP_NAME} account`,
@@ -390,7 +390,7 @@ export const SETTINGS_INDEX = [
     title: "Send a test notification",
   },
   { id: "view-log", mark: "diagnostic-log", tab: "About", title: "View log" },
-  { id: "log-out", mark: "account", tab: "Account", title: "Log out" },
+  { id: "log-out", mark: "account", tab: "Account", title: "Sign out" },
 ] as const satisfies readonly SettingsEntry[];
 
 /** A row's mark: the id of an entry that isn't a label on another row. */
@@ -425,7 +425,7 @@ export const SETTINGS_PAGES: Record<
     detail: `How ${APP_NAME} looks, notifications, suggested messages, and dictation: its microphone, language and sounds.`,
   },
   Account: {
-    detail: `Who you’re logged in to ${APP_NAME} as, your plan and its usage limits, and billing.`,
+    detail: `Who you’re signed in to ${APP_NAME} as, your plan and its usage limits, and billing.`,
   },
   Providers: {
     detail: `The AI models ${APP_NAME} can use: your ChatGPT, Claude or Grok plan, or a provider you add with your own key.`,

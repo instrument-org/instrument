@@ -2068,6 +2068,7 @@ function BookmarksSection({
       ) : (
         <div className={EMPTY_SLOT}>
           <BookmarksIcon className="size-4 shrink-0" />
+          {/* copy: neil */}
           No bookmarks yet
         </div>
       )}

@@ -12,7 +12,7 @@ import { LogOutButton } from "@/client/components/log-out-button";
 import { useLiveUser } from "@/client/hooks/use-live-user";
 import { getInitials } from "@/client/lib/get-initials";
 
-/** Who is logged in, as the one row of Account's first card, with Log out. */
+/** Who is signed in, as the one row of Account's first card, with Sign out. */
 export function UserInfoCard() {
   const { data: user } = useLiveUser();
 

@@ -748,7 +748,7 @@ describe("useDictation", () => {
     });
   });
 
-  it("asks a signed-out person to log in instead of recording", async () => {
+  it("asks a signed-out person to sign in instead of recording", async () => {
     mocks.hasToken = false;
     const { client, result } = setup();
     // The press reads whether someone is signed in, so that has to be known.

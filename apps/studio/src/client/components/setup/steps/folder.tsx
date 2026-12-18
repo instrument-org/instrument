@@ -513,6 +513,7 @@ export function FolderStep({ hold, onBack, onContinue }: SetupStepProps) {
                       },
                     }}
                     line="Most users place their Instrument folder in Documents. If you don’t allow access, it goes in your home folder instead."
+                    // copy: neil
                     title={`${APP_NAME} was denied access to your Documents folder.`}
                   />
                 )}

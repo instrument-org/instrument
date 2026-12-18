@@ -153,7 +153,7 @@ function LoginModalContent({
       showCloseButton={false}
     >
       <DialogTitle className="sr-only">
-        {instrumentOnly ? "Log in" : "Add an AI provider"}
+        {instrumentOnly ? "Sign in" : "Add an AI provider"}
       </DialogTitle>
       <div className="absolute top-3 right-3 z-10">
         <DialogClose asChild>

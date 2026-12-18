@@ -1,4 +1,4 @@
-// Settings › Account while logged out: Continue with Google signs in from the
+// Settings › Account while signed out: Continue with Google signs in from the
 // card. The sign-in is the window's, so these render the card beside the
 // window's outcome (`ConnectAnswers`) and check that it says where
 // the sign-in goes whether or not the card is still up when it ends.
@@ -64,7 +64,7 @@ async function signInWith(status: unknown) {
 
 const afterPage = () => getDefaultStore().get(loginModalAtom)?.props?.after;
 
-describe("AccountInfo while logged out", () => {
+describe("AccountInfo while signed out", () => {
   it("shows the signed-in toast once for an account with a plan", async () => {
     await signInWith(PAID);
 

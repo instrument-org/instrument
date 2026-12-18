@@ -195,7 +195,7 @@ test("a document that shrinks under the pointer leaves the view on its text, not
     tr.replaceWith(
       0,
       view.state.doc.content.size,
-      schema.nodes.paragraph.create(null, schema.text("The new draft.")),
+      schema.node("paragraph", null, schema.text("The new draft.")),
     ),
   );
 

@@ -22,7 +22,7 @@ const WIDTHS = [
 const scenarioOf = {
   "claude-account-disconnected": "Claude account disconnected",
   "claude-account-only": "Claude account disconnected, nothing else listed",
-  "instrument-logged-out": "Instrument logged out",
+  "instrument-logged-out": "Instrument signed out",
   "claude-account-signed-out": "Claude account signed out",
   fine: "fine",
   "list-failed": "the list failed",

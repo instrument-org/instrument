@@ -72,7 +72,7 @@ export function ImageModelRow() {
                 label: offer.action,
                 line: offer.isTrial
                   ? "Start a free trial, or add a provider that makes images."
-                  : `Log in to ${APP_NAME}, or add a provider that makes images.`,
+                  : `Sign in to ${APP_NAME}, or add a provider that makes images.`,
                 onStart: () => {
                   openLogin({ instrumentOnly: true }, pickAdded());
                 },

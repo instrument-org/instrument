@@ -183,6 +183,7 @@ function readyLine(ready: ReadyService<unknown>[]): string {
     found.length > 1
       ? `${found.slice(0, -1).join(", ")} and ${found.at(-1) ?? ""}`
       : found.join("");
+  // copy: neil
   return `${named.charAt(0).toUpperCase()}${named.slice(1)}. Set them up to use them in your chats.`;
 }
 

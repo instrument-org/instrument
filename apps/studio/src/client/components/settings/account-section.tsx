@@ -38,7 +38,7 @@ import { useQuery } from "@tanstack/react-query";
 type Status = RPCOutput["billing"]["status"];
 
 /**
- * Settings > Account: who is logged in, then one card with the plan's name
+ * Settings > Account: who is signed in, then one card with the plan's name
  * over how much of its limits is used, as percentages and reset times. It
  * shows no price, and a date only when the plan is about to end or change.
  * Choosing, changing, keeping and paying for the plan all happen on the

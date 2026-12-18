@@ -433,7 +433,7 @@ async function* imageFrames({
     ) {
       waitForSignIn(chatId, sessionId);
       yield ok({
-        errorMessage: `Log in to ${APP_NAME} to make images with ${unmade.imageModel.name}.`,
+        errorMessage: `Sign in to ${APP_NAME} to make images with ${unmade.imageModel.name}.`,
         errorType: "no-image-model" as const,
         imageModel: unmade.imageModel,
         state: "failure" as const,
@@ -582,7 +582,7 @@ function failureForModel(
   switch (output.errorType) {
     case "no-image-model": {
       const what = model
-        ? `The image model, ${model.name} on ${model.connection}, needs the user logged in to ${APP_NAME}.`
+        ? `The image model, ${model.name} on ${model.connection}, needs the user signed in to ${APP_NAME}.`
         : "Nothing connected here makes images.";
       return surface === "tool"
         ? `${what} A card under your reply offers the person a free ${APP_NAME} account, which makes images in any chat, and stays there until they sign in. Say so in one plain sentence and leave the image for now: when they sign in from the card, you are woken to make it. ${model ? "They can also pick another image model" : "They can also add a provider that makes images"} at ${IMAGE_MODEL_SETTING_LINK}.`

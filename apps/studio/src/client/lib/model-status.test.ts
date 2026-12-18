@@ -42,8 +42,8 @@ describe("readModelStatus and noticeFor", () => {
           "notice": "[problem] Claude is turned off, so Claude Opus 4.5 isn’t available → Enable Claude | Switch to Claude",
           "status": "gone",
         },
-        "Instrument logged out": {
-          "notice": "[problem] Instrument isn’t connected anymore, so Auto isn’t available → Log in to Instrument | Choose a model",
+        "Instrument signed out": {
+          "notice": "[problem] Instrument isn’t connected anymore, so Auto isn’t available → Sign in to Instrument | Choose a model",
           "status": "gone",
         },
         "another computer’s connection, one of the kind here": {

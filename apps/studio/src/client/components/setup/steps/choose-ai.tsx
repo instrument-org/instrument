@@ -394,6 +394,7 @@ function ChoicesPage({
           />
         ))}
       </span>
+      {/* copy: neil */}
       Use an existing subscription
     </Button>
   );
@@ -412,6 +413,7 @@ function ChoicesPage({
       align="center"
       footer={<TermsFooter className="px-8 pt-5 pb-6" />}
       hero={wait && <BrandMark className="size-16" />}
+      // copy: neil
       subtitle={
         wait?.line ??
         `Pick your AI provider to begin. An ${APP_NAME} plan lets you pick models from OpenAI, Anthropic and more, at one affordable price.${trialDays === undefined ? "" : ` Try it free for ${String(trialDays)} days.`}`

@@ -131,7 +131,9 @@ export function LostFolderPage({
       <SetupPage
         footer={<SetupFooter back={false} next="off" />}
         hero={<PackedFolder />}
+        // copy: neil
         subtitle={`If you moved or renamed it, update the location so ${APP_NAME} can access it.`}
+        // copy: neil
         title="Your Instrument folder is missing"
       >
         <div className="mt-8 flex w-140 max-w-full flex-col">
@@ -236,6 +238,7 @@ export function LostFolderPage({
         <FolderLocation dim path={lost.path}>
           {reason === "cloud" && (
             <FolderNote
+              // copy: neil
               line={`Check that you’re online and that your ${computerKind} has free space.`}
               title={`${APP_NAME} couldn’t download the folder`}
             />

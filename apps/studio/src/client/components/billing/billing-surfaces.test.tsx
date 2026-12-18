@@ -447,7 +447,7 @@ beforeEach(() => {
 describe("Settings > Account", () => {
   it.each([
     {
-      expected: ["Dana Ortiz", "Log out", "Basic", "Manage plan", "30%"],
+      expected: ["Dana Ortiz", "Sign out", "Basic", "Manage plan", "30%"],
       name: "on a plan",
       status: onBasic(),
     },
@@ -603,11 +603,11 @@ describe("Settings > Account", () => {
     expect(screen.queryByText(/Includes/)).toBeNull();
   });
 
-  it("offers only a way to log in while logged out", async () => {
+  it("offers only a way to sign in while signed out", async () => {
     platform.signedIn = false;
     renderWithProviders(<AccountSection />);
 
-    expect(await screen.findByText("Log in to Instrument")).toBeDefined();
+    expect(await screen.findByText("Sign in to Instrument")).toBeDefined();
     expect(
       screen.getByRole("button", { name: "Continue with Google" }),
     ).toBeDefined();

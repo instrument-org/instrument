@@ -35,6 +35,7 @@ import { useWindowTabs } from "./window-tabs";
  */
 const OVER_PAGE = "pointer-events-none absolute inset-0 rounded-[inherit]";
 
+// copy: neil
 const USING_WORDS = "Instrument is using this page";
 /** The chip's X: what pressing it lets the person do. */
 const DISMISS_WORDS = "Use this page";

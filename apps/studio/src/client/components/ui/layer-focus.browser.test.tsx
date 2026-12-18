@@ -106,10 +106,10 @@ function Screen() {
       </Select>
       <AlertDialog>
         <AlertDialogTrigger asChild>
-          <button type="button">Log out</button>
+          <button type="button">Sign out</button>
         </AlertDialogTrigger>
         <AlertDialogContent>
-          <AlertDialogTitle>Log out?</AlertDialogTitle>
+          <AlertDialogTitle>Sign out?</AlertDialogTitle>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
         </AlertDialogContent>
       </AlertDialog>
@@ -164,7 +164,7 @@ it("gives the keyboard back to where it was before a menu, popover, select or di
   await settled();
   expect(focusedName()).toBe("Prompt");
 
-  await userEvent.click(page.getByRole("button", { name: "Log out" }));
+  await userEvent.click(page.getByRole("button", { name: "Sign out" }));
   await userEvent.keyboard("{Escape}");
   await settled();
   expect(focusedName()).toBe("Prompt");

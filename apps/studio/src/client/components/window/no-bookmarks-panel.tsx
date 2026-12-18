@@ -48,6 +48,7 @@ export function NoBookmarksPanel() {
           </svg>
         </span>
       </div>
+      {/* copy: neil */}
       <p className="text-sm font-medium text-foreground/80">No bookmarks yet</p>
       {/* Words with the key set in their line, so a narrow column wraps
           them as a sentence rather than as three pieces. */}

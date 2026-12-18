@@ -97,8 +97,8 @@ export function InstrumentLogInPage({
       fit="dialog"
       footer={<TermsFooter className="shrink-0 px-8 pt-3 pb-6" />}
       hero={<BrandMark className="size-16" />}
-      subtitle="Continue with Google to log in, or to make an account if you don’t have one yet."
-      title={`Log in to ${APP_NAME}`}
+      subtitle="Continue with Google to sign in, or to make an account if you don’t have one yet."
+      title={`Sign in to ${APP_NAME}`}
     >
       <div className="mt-8">
         <ConnectButton

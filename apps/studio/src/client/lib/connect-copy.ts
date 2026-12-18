@@ -421,7 +421,7 @@ export function offerCopy(offer: RPCOutput["billing"]["offer"] | undefined): {
     };
   }
   return {
-    action: "Log in",
+    action: "Sign in",
     isTrial: false,
     line: "Sign in with Google and choose a plan.",
     title: APP_NAME,

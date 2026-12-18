@@ -130,9 +130,11 @@ function TabGroupsIntro({
           </div>
           <div className="flex flex-col items-center px-12 pt-3 pb-9 text-center">
             <DialogTitle className="font-serif text-3xl leading-10 font-normal text-balance">
+              {/* copy: neil */}
               Instrument got a powerful upgrade
             </DialogTitle>
             <DialogDescription className="mt-3 max-w-105 text-[15px] leading-6 text-balance text-muted-foreground">
+              {/* copy: neil */}
               Work with chats, websites, apps and files side by side in flexible
               tab&nbsp;groups. Here’s a quick look at what’s changed.
             </DialogDescription>
@@ -154,6 +156,7 @@ function TabGroupsIntro({
           picture={<SidebarGroupsPicture />}
           side="right"
           step={{ at: 1, of: 2 }}
+          // copy: neil
           title="Introducing tab groups"
         >
           A tab group can show chats, websites and files side by side, in splits
@@ -168,8 +171,10 @@ function TabGroupsIntro({
           picture={<SidePanelChatsPicture />}
           side="left"
           step={{ at: 2, of: 2 }}
+          // copy: neil
           title="All your chats live here"
         >
+          {/* copy: neil */}
           The side panel lists all your chats, including ones in closed tab
           groups. Open any chat in a tab&nbsp;group, or click Chats to search
           and filter.

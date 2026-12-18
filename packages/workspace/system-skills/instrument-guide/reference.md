@@ -21,6 +21,7 @@ How Instrument looks, notifications, suggested messages, and dictation: its micr
 - **Dictation language** (`dictation-language`): Pick the language you speak, or let dictation detect it. You can change it.
 - **Dictation sounds** (`dictation-sounds`): A sound when dictation starts and stops. You can change it.
 - **Microphone access** (`microphone-access`): Whether your computer lets Instrument use the microphone.
+- **Instructions** (`instructions`): What every chat follows: a tone, a format, anything you’d say each time.
 - **Suggest a next message** (`suggest-next-message`): After a reply, show a few things you might say next. You can change it.
 
 ### Account (`account`)

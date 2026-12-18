@@ -4,7 +4,6 @@ import {
   type StartNaming,
 } from "./history-start-pages";
 
-import { bookmarkedUrls } from "@/electron-main/bookmarks/serve-bookmarks";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { keepsHistory } from "@/electron-main/stores/workspace/preferences";
 import { workspaceBrowserDir } from "@/electron-main/lib/get-workspace-folder";
@@ -1080,12 +1079,25 @@ const HISTORY_FILE_NAME = "history.db";
 
 let opened: HistoryStore | undefined;
 
+/**
+ * The bookmarked addresses the history keeps, none until the bookmarks' module
+ * has loaded. Loaded as the history opens rather than imported, since this
+ * module loads before the first window (`app-stored-paths.ts`) and the
+ * bookmarks bring the workspace's synced stores with them.
+ */
+let bookmarkedUrls: () => string[] = () => [];
+
 /** The history of the workspace this process runs, opened on first use. */
 export function getHistoryStore(): HistoryStore {
-  opened ??= createHistoryStore(
-    path.join(workspaceBrowserDir(), HISTORY_FILE_NAME),
-    { pinnedUrls: bookmarkedUrls },
-  );
+  if (!opened) {
+    opened = createHistoryStore(
+      path.join(workspaceBrowserDir(), HISTORY_FILE_NAME),
+      { pinnedUrls: () => bookmarkedUrls() },
+    );
+    void import("@/electron-main/bookmarks/serve-bookmarks").then((loaded) => {
+      bookmarkedUrls = loaded.bookmarkedUrls;
+    });
+  }
   return opened;
 }
 

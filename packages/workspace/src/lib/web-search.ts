@@ -184,6 +184,14 @@ export async function* webSearch({
       return;
     }
   }
+  // A model on our provider has no search of its own to fall back to, since
+  // the gateway forwards no search tool, so a busy or failed endpoint falls
+  // back to the keyless search, which reads real pages.
+  if (ours) {
+    yield await searchWithKeyless({ prompt, signal, workspaceConfig });
+    return;
+  }
+
   // A model of the person's own falls back on any failure, a refusal for the
   // plan included, since its provider's search needs nothing from the
   // account; the refusal goes along so the chat can say why.
@@ -191,20 +199,13 @@ export async function* webSearch({
     ? platformAttempt.error.refusal
     : undefined;
 
-  // Reached because the model runs on the person's own provider, or because
-  // our endpoint is rate limited, switched off, refused, or down. The user
+  // Reached because the model runs on the person's own provider. The user
   // asked for a search, so run one on the provider rather than hand back an
   // error; the result names its own kind, so nothing downstream is told it
   // got excerpts.
   for await (const result of searchWithProviderModel({
     callingModel,
     configs,
-    // On our provider the fallback meets the same limits that refused the
-    // search, so the SDK's own retries would only add to the load.
-    maxRetries:
-      ours && platformAttempt?.isErr() && platformAttempt.error.busy
-        ? 0
-        : undefined,
     prompt,
     sessionId,
     signal,
@@ -215,11 +216,7 @@ export async function* webSearch({
     // A provider with no search of its own (an OpenAI-compatible endpoint, say)
     // leaves ours as the only backend, which beats the agent's alternative of
     // minutes of fetching pages by hand.
-    if (
-      result.isErr() &&
-      result.error.errorType === "no-search-backend" &&
-      !ours
-    ) {
+    if (result.isErr() && result.error.errorType === "no-search-backend") {
       const platformResult =
         platformAttempt ??
         (await searchWithPlatform({
@@ -468,7 +465,6 @@ async function searchWithKeyless({
 async function* searchWithProviderModel({
   callingModel,
   configs,
-  maxRetries,
   prompt,
   sessionId,
   signal,
@@ -478,8 +474,6 @@ async function* searchWithProviderModel({
 }: {
   callingModel: AIGatewayModel.Type;
   configs: AIGatewayProviderConfig.Type[];
-  /** The SDK's retries of the search request; its default when undefined. */
-  maxRetries?: number;
   prompt: string;
   sessionId: StoreId.Session;
   signal: AbortSignal;
@@ -533,7 +527,6 @@ async function* searchWithProviderModel({
       // A search runs inside a turn, so it groups with the turn that asked for it.
       headers: { [CLIENT_SESSION_ID_HEADER]: sessionId },
       instructions: searchSystemPrompt(),
-      maxRetries,
       model,
       prompt,
       providerOptions,

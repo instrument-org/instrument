@@ -274,11 +274,15 @@
   {
     "id": 17,
     "question": "How do I import my bookmarks from Chrome?",
-    "answer": "There is no bookmark import. The Bookmarks page's ⋯ has only Sort by Name, Add New Bookmark…, Add New Folder…. You add pages yourself (star / ⌘D / ⇧⌘D).",
+    "answer": "From the browser's start page: its Import from <browser> row (the default browser when it's a Chromium-based one Instrument reads, otherwise Chrome or another installed one), with Import, or a menu of profiles where there are several. Imported bookmarks that aren't on the bar go in a “From <browser>” folder. Its × closes the row on every computer.",
     "readOff": [
       {
-        "file": "apps/studio/src/client/components/bookmarks/bookmarks-page.tsx",
-        "text": "Add New Folder…"
+        "file": "apps/studio/src/client/components/window/browser-import-row.tsx",
+        "text": "Import from {browser.name}"
+      },
+      {
+        "file": "apps/studio/src/electron-main/browser-import/bookmark-ops.ts",
+        "text": "`From ${browser.name}`"
       }
     ]
   },
@@ -453,7 +457,7 @@
   {
     "id": 30,
     "question": "If I switch the model in this chat, do my other chats change too?",
-    "answer": "No; a model is the chat's own. Picking one in a new chat becomes the default for new chats; existing chats keep theirs. Picked at the bottom right of the reply box. One exception: picking another model from a chat's stop note after an Instrument trial ended or access was revoked also makes it the default for new chats, when that default is an Instrument model; after an ended trial, new chats go back to the Instrument model once a plan starts.",
+    "answer": "No; each chat keeps its own model, so other chats don't change. But a model picked in any chat (the picker at the bottom right of the reply box, an effort level there, or a switch on an error card) also becomes the default new chats start with. One exception: a model picked from a chat's stop note after an Instrument trial ended or access was revoked becomes the default only when that default is an Instrument model, and after an ended trial new chats go back to the Instrument model once a plan starts.",
     "readOff": [
       {
         "file": "apps/studio/src/client/hooks/use-default-model-uri.ts",
@@ -466,6 +470,10 @@
       {
         "file": "apps/studio/src/client/components/billing/chat-note.tsx",
         "text": "standsInFor: defaultModelURI,"
+      },
+      {
+        "file": "apps/studio/src/client/components/task/chat.tsx",
+        "text": "A pick in a chat is also the model new chats start with"
       }
     ]
   },
@@ -630,11 +638,11 @@
   {
     "id": 41,
     "question": "A site I use has its own Cmd+K shortcut. How do I use it in Instrument, since Cmd+K opens Instrument's menu?",
-    "answer": "Press ⌘K again while the command menu is open over the page: the line at the menu's foot says so (Press ⌘K again for <site>'s shortcut), and the second press closes the menu and sends ⌘K to the page.",
+    "answer": "Press ⌘K over the page: the menu's first row, Use <site>’s Shortcut, hands ⌘K to the page. Pressing ⌘K again while the menu is open does the same.",
     "readOff": [
       {
         "file": "apps/studio/src/client/components/window/command-menu.tsx",
-        "text": "again for {page.host || \"the page\"}’s shortcut"
+        "text": "’s Shortcut"
       }
     ]
   },

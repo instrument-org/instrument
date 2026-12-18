@@ -18,6 +18,7 @@ Motion on `left`, `top`, `width`, `height` or `background-position` lays out or 
 
 - The capture's flight into the corner animated position and size: one 100 ms frame per flight. Moving only a transform, every frame was 16 to 18 ms (543247fec).
 - The working shimmer animated `background-position` on text clipped to its background: 145 paints a second across five shimmering places. A copy of the text masked to its glyphs with a bar sliding by `translate` took it to none (b40e530d8, whose body lists the rejected variants).
+- The composer's attachments row grew from height 0 when a file landed. Under a chat it shrank the transcript's scroller every frame: one layout of the whole transcript per frame plus its scroll pinning (`scroll-owner.ts` `onResize`, which forces layout), about 40 ms of layout and 37 ms of resize work over the 400 ms in a 300-turn chat, against 1 layout and under 1 ms of pinning with the row put in at full height. Longest frame in that window 34 against 18 ms at 1x, 117 against 83 ms at 4x, dev build. The row and the notes docked above the box now fade at full height. The larger stall on a first paste is the commit that makes the draft, which re-renders the window shell, the command menu and the transcript; not acted on.
 - `transform` on an SVG element did not run on the compositor: the planning dot cost 188 style passes over three seconds, 25 as a plain element with the same gradient (d4880ae3d).
 
 ### Selectors and properties that restyle far more than they look like

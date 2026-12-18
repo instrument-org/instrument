@@ -1408,14 +1408,15 @@ export const PromptInput = ({
       data-keyboard-home={keyboardHome ? "1" : undefined}
     >
       {/* Notes dock over the box, never inside it: the chat's note, then the
-          model's, nearest the words it holds back. */}
+          model's, nearest the words it holds back. They fade at their full
+          height, as the box's attachments row does (`composer-frame.tsx`). */}
       <AnimatePresence initial={false}>
         {(chatNote || noticeRow || choiceNote) && (
           <motion.div
-            animate={{ height: "auto", opacity: 1 }}
+            animate={{ opacity: 1 }}
             className="shrink-0 overflow-hidden"
-            exit={{ height: 0, opacity: 0, transition: BLOCK_CLOSE }}
-            initial={{ height: 0, opacity: 0 }}
+            exit={{ opacity: 0, transition: BLOCK_CLOSE }}
+            initial={{ opacity: 0 }}
             key="notes"
             transition={BLOCK_OPEN}
           >
@@ -1645,7 +1646,7 @@ export const PromptInput = ({
               // A file lands in the corner of a box the user is looking away
               // from, at the caret, so it grows into place rather than appearing
               // there. `initial={false}`: the first one is carried in by the row
-              // opening around it, and does not need a second motion of its own.
+              // fading in around it, and does not need a second motion of its own.
               // Every child here needs a key of its own: presence tells them
               // apart by key, and two keyless ones read as the same child.
               <AnimatePresence initial={false}>

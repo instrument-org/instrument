@@ -159,16 +159,26 @@ export function applyPageIdentity(
 // and the session's own UA becomes the `chrome` one, which is what a frame or
 // worker no override reaches reports. Without it (the app's own session) the UA
 // keeps the product token and the brands stay the engine's.
+//
+// `originOf` names an `Origin` a request sends in place of the network
+// stack's, for a load main starts on a page's behalf.
 export function applyStandardUserAgent(
   ses: Session,
   {
     identityOf,
+    originOf,
   }: {
     identityOf?: (details: {
       resourceType: string;
       url: string;
       webContentsId?: number;
     }) => BrowserIdentity;
+    originOf?: (details: {
+      method: string;
+      resourceType: string;
+      url: string;
+      webContentsId?: number;
+    }) => string | undefined;
   } = {},
 ): void {
   const engineUserAgent = electronDefaultUserAgent();
@@ -183,6 +193,10 @@ export function applyStandardUserAgent(
   }
   ses.webRequest.onBeforeSendHeaders((details, callback) => {
     const identity = identityOf?.(details);
+    const origin = originOf?.(details);
+    if (origin) {
+      details.requestHeaders.Origin = origin;
+    }
     callback({
       requestHeaders: standardUserAgentHeaders({
         acceptLanguage: preferredAcceptLanguage(),

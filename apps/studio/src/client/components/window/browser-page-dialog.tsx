@@ -57,7 +57,13 @@ function PageDialogSheet({
             accept: "Reload Page",
             message: "Are you sure you want to reload this page?",
           }
-        : undefined;
+        : dialog.kind === "resubmit"
+          ? {
+              accept: "Send",
+              message:
+                "Are you sure you want to send a form again? To reopen this page, the form you completed to open the page the first time will be sent again. This may cause the website to repeat actions it took the first time.",
+            }
+          : undefined;
   // The chord that asked to close or quit, pressed again, leaves (main
   // answers it), as the stop-before-closing dialog's does.
   const leaveKeys =
@@ -128,7 +134,7 @@ function PageDialogSheet({
               type="button"
               variant="secondary"
             >
-              {going ? "Stay on Page" : "Cancel"}
+              {going && dialog.kind !== "resubmit" ? "Stay on Page" : "Cancel"}
             </Button>
           )}
           <Button

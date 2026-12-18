@@ -19,7 +19,7 @@ import {
   listenForExtensionCommands,
   registerExtensionWindow,
 } from "./extensions";
-import { noteMainFrameRequest } from "./failed-load-retry";
+import { noteMainFrameRequest, resentFormOrigin } from "./form-resubmit";
 import { mayEnterFullScreen } from "./full-screen-policy";
 import { mayAskToShareScreen } from "./media-capture-policy";
 import { dropScreenSharesOnLeave, shareScreensFrom } from "./screen-share";
@@ -264,6 +264,7 @@ export function configureGuestSession(profileDir: string): Session {
   // its requests and in the page (`page-identity.ts`).
   applyStandardUserAgent(guestSession, {
     identityOf: (details) => pageIdentities.requestIdentity(details),
+    originOf: resentFormOrigin,
   });
   applySpellCheckerLanguages(guestSession);
   confineLocalPagesToTheirFolder(guestSession, (details) => {

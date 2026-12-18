@@ -154,6 +154,7 @@ import {
   logConnectionFailureDetail,
 } from "./load-failure-detail";
 import { createFailedLoadRetry } from "./failed-load-retry";
+import { askBeforeSendingFormAgain, notePageForm } from "./form-resubmit";
 import { log } from "./log";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
@@ -1024,6 +1025,7 @@ function createBrowserViewManager(): BrowserViewManager {
       ...pageDialogsOf,
       mayPageGoTo: mayOpenFromPage,
     });
+    askBeforeSendingFormAgain(guest, entry, pageDialogsOf);
     // Muted until a person uses the page or an agent unmutes it on purpose
     // (`tab-sound.ts`).
     startMuted(guest);
@@ -1157,6 +1159,7 @@ function createBrowserViewManager(): BrowserViewManager {
       httpsFallback.answered();
       pageHangs.forget(guest.id);
       failedLoadRetry.committed();
+      notePageForm(guest.id);
       if (!lastLoads.get(entry)?.errorCode) {
         lastLoads.set(entry, { httpResponseCode, url });
       }
@@ -1460,9 +1463,10 @@ function createBrowserViewManager(): BrowserViewManager {
           if (errorCode === -3) {
             failedLoadRetry.stopped();
           } else {
+            notePageForm(guest.id);
             failedLoadRetry.failed({
               errorCode,
-              method: guests.get(guest.id)?.mainFrameMethod ?? "GET",
+              method: guests.get(guest.id)?.mainFrameRequest?.method ?? "GET",
               url: validatedURL,
             });
           }

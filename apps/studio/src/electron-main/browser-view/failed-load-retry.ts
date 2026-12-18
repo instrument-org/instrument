@@ -1,5 +1,3 @@
-import { guests } from "./guest-registry";
-
 /**
  * A page that failed to load reloads by itself while its failure notice is in
  * view and the computer is online, as Chrome's `NetErrorAutoReloader` does:
@@ -23,24 +21,6 @@ const RETRY_DELAYS_MS = [
 export const ONLINE_CHECK_MS = 5000;
 
 type Timer = ReturnType<typeof setTimeout>;
-
-/** Notes a guest's main-frame request's method, from the session's `onBeforeRequest`. */
-export function noteMainFrameRequest(details: {
-  method: string;
-  resourceType: string;
-  webContentsId?: number;
-}): void {
-  if (
-    details.resourceType !== "mainFrame" ||
-    details.webContentsId === undefined
-  ) {
-    return;
-  }
-  const record = guests.get(details.webContentsId);
-  if (record) {
-    record.mainFrameMethod = details.method;
-  }
-}
 
 export interface FailedLoadRetryDeps {
   clearTimer: (timer: Timer) => void;
@@ -88,6 +68,9 @@ const UNRETRIED_ERRORS = new Set([
   -379, // ERR_HTTP_RESPONSE_CODE_FAILURE
   -385, // ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS
   -390, // ERR_BLOCKED_IN_INCOGNITO_BY_ADMINISTRATOR
+  // A page a form made, which a reload would ask to send again (Chromium skips
+  // every POST).
+  -400, // ERR_CACHE_MISS
 ]);
 
 export function retriesFailure({

@@ -85,6 +85,11 @@ const NET_ERRORS: Record<
     heading: PAGE_NOT_WORKING,
     summary: (host) => `${host} closed the connection unexpectedly.`,
   },
+  [-400]: {
+    heading: "Confirm Form Resubmission",
+    summary: () =>
+      "This webpage requires data that you entered earlier in order to be properly displayed. You can send this data again, but by doing so you will repeat any action this page previously performed.",
+  },
 };
 
 export function failedLoadCopy(failure: FailedLoad): FailedLoadCopy {

@@ -77,8 +77,12 @@ export interface PageDialog {
   /** What a `prompt` offers as the answer before anything is typed. */
   defaultValue?: string;
   id: string;
-  /** `leave` and `reload` are a page's `beforeunload` asking before it goes, for a navigation or close and for a reload. */
-  kind: "alert" | "confirm" | "leave" | "prompt" | "reload";
+  /**
+   * `leave` and `reload` are a page's `beforeunload` asking before it goes,
+   * for a navigation or close and for a reload. `resubmit` is the browser
+   * asking before a reload sends a form again (`form-resubmit.ts`).
+   */
+  kind: "alert" | "confirm" | "leave" | "prompt" | "reload" | "resubmit";
   message: string;
   /** The host of the page asking, with its port when not the default. */
   site: string;

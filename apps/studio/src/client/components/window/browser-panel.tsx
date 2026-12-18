@@ -1101,6 +1101,14 @@ export function BrowserPanel({
                 onRetry={() => {
                   if (loadError.typed) {
                     void openTypedPath(loadError.typed);
+                  } else if (
+                    loadError.load &&
+                    "errorCode" in loadError.load &&
+                    loadError.load.errorCode === -400
+                  ) {
+                    // A page a form made (ERR_CACHE_MISS) loads only by
+                    // sending the form again, which Reload asks about.
+                    guestNow()?.reload();
                   } else {
                     navigateTo(loadError.url);
                   }

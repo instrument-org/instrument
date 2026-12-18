@@ -16,6 +16,7 @@ import type { BrowserEntry } from "./entry";
 
 import { sendingAgentKeys, sendingAgentMouse } from "./agent-input";
 import { showAgentCommand, withoutAgentPointer } from "./agent-pointer";
+import { guests } from "./guest-registry";
 import { answerAgentDialog, noteAgentLeaving } from "./page-dialogs";
 import { captureFrame, FrameNotDrawnError } from "./capture-frame";
 import {
@@ -371,6 +372,13 @@ export const MAIN_OVERRIDES: {
     const guest = entry.webContents;
     if (!guest || guest.isDestroyed()) {
       throw new Error("webContents unavailable");
+    }
+    // A page a form made reloads only by sending the form again, which only
+    // the person decides (`form-resubmit.ts`).
+    if (guests.get(guest.id)?.pageForm) {
+      throw new Error(
+        "This page came from a form submission, and reloading it would send the form again. Navigate to its address to load it without the form, or ask the user to reload it.",
+      );
     }
     const p = (params ?? {}) as Protocol.Page.ReloadRequest;
     if (p.ignoreCache) {

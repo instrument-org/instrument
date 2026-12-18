@@ -82,6 +82,7 @@ function chat(slug: string, title: string, minutesAgo: number): Chat {
     holds: { apps: [], files: [], sites: [] },
     id: ChatIdSchema.parse(`2026-11-14-${slug}`),
     lastUserMessageAt: NOW - minutesAgo * 60_000,
+    messageCount: 0,
     sessionId: StoreId.newSessionId(),
     starred: false,
     status: "idle",
@@ -259,7 +260,7 @@ describe("one of the app's own pages", () => {
     await screen.findByRole("button", { name: "Bookmarks" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Pages",
+        "# Instrument",
         "Bookmarks",
         "# Commands",
         "Show Bookmarks Bar",
@@ -277,7 +278,7 @@ describe("a part of Settings", () => {
     await screen.findByRole("button", { name: "AI providers" });
     expect(listed()).toMatchInlineSnapshot(`
       [
-        "# Pages",
+        "# Instrument",
         "AI providers",
         "Search the web for “providers”",
       ]
@@ -293,7 +294,7 @@ describe("a part of Settings", () => {
       [
         "# Top result",
         "Apps",
-        "# Pages",
+        "# Instrument",
         "Apps Settings",
         "Search the web for “apps”",
       ]
@@ -309,7 +310,7 @@ describe("a part of Settings", () => {
       [
         "# Top result",
         "History",
-        "# Pages",
+        "# Instrument",
         "History Settings",
         "Search the web for “history”",
       ]

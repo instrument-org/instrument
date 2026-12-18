@@ -118,6 +118,7 @@ const CHAT: Chat = {
   holds: { apps: [], files: [], sites: [] },
   id: ROOFER,
   lastUserMessageAt: 0,
+  messageCount: 0,
   sessionId: StoreId.newSessionId(),
   starred: false,
   status: "idle",
@@ -364,38 +365,12 @@ describe("the command menu's actions for the tab in front", () => {
 });
 
 describe("the command menu's open tabs", () => {
-  const ELSEWHERE_TAB: WindowTab = {
-    group: "another-window",
-    href: fileHref("/Users/sam/Instrument/plans-elsewhere.md"),
-    id: "elsewhere-tab",
-    kind: "screen",
-  };
   const NEW_TAB: WindowTab = {
     group: "pricing",
     href: newChatHref(),
     id: "new-tab",
     kind: "screen",
   };
-
-  it("finds another group by the title of a tab in it, and brings up that tab", async () => {
-    front.tab = CHAT_TAB;
-    front.all = [CHAT_TAB, FILE_TAB, PAGE_TAB, ELSEWHERE_TAB, NEW_TAB];
-    renderWithProviders(<MenuRows words="plans" />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "quotes.csv" }));
-
-    expect(listed()).toMatchInlineSnapshot(`
-      [
-        "# Top result",
-        "quotes.csv",
-        "Search the web for “plans”",
-      ]
-    `);
-    expect(went.select.mock.calls).toEqual([[PAGE_TAB.id]]);
-    expect(went.showGroup.mock.calls).toEqual([
-      ["pricing", { from: "roofer" }],
-    ]);
-  });
 
   it("leaves a chat's tab, and the chat, to the group that goes by it", async () => {
     front.tab = PAGE_TAB;
@@ -412,25 +387,13 @@ describe("the command menu's open tabs", () => {
     `);
   });
 
-  it("lists a group once, by the best of its name and its tabs' titles", async () => {
+  it("finds another group by its name, never by the title of a tab in it", async () => {
     front.tab = CHAT_TAB;
     front.all = [CHAT_TAB, PAGE_TAB, FILE_TAB];
     renderWithProviders(<MenuRows words="quotes" />);
 
-    const group = await screen.findByRole("button", { name: "Suite plans" });
     await screen.findByRole("button", { name: "Roofer quotes" });
-    expect(listed()).toMatchInlineSnapshot(`
-      [
-        "# Top result",
-        "Suite plans",
-        "# Open tabs",
-        "Roofer quotes",
-        "Search the web for “quotes”",
-      ]
-    `);
-
-    fireEvent.click(group);
-    expect(went.select.mock.calls).toEqual([[FILE_TAB.id]]);
+    expect(screen.queryByRole("button", { name: "Suite plans" })).toBeNull();
   });
 
   it("lists a file in front as itself, with no tab to switch to", async () => {
@@ -512,29 +475,10 @@ describe("the command menu's open tab at one of the app's own pages", () => {
       [
         "# Top result",
         "Settings",
-        "# Pages",
+        "# Instrument",
         "Apps Settings · Settings",
         "History Settings · Settings",
         "Labs · Settings",
-        "Search the web for “settings”",
-      ]
-    `);
-  });
-
-  it("lists its group beside the page's row", async () => {
-    front.tab = PAGE_TAB;
-    front.all = [CHAT_TAB, PAGE_TAB, settingsIn("roofer")];
-    renderWithProviders(<MenuRows words="settings" />);
-
-    await screen.findByRole("button", { name: "Settings" });
-    expect(listed()).toMatchInlineSnapshot(`
-      [
-        "# Top result",
-        "Chat",
-        "# Pages",
-        "Settings",
-        "Apps Settings · Settings",
-        "History Settings · Settings",
         "Search the web for “settings”",
       ]
     `);

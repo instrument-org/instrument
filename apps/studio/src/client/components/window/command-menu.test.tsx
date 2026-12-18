@@ -265,7 +265,7 @@ describe("folders and bookmarks in the command menu", () => {
         [
           "Top result",
           "Weather Radar",
-          "Pages",
+          "Web",
           "Weather Today",
           "Search the web for “weather”",
         ]

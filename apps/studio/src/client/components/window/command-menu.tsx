@@ -758,7 +758,7 @@ export function useCommandMenuRows({
     tab.group === frontTab.group &&
     ownPageHrefs.some((href) => showsSame(tab.href, href));
   const openGroups = sources.named.groups.filter(
-    ({ value: { row, tab } }) => !isOwnPageHere(tab ?? row.lead),
+    ({ value: { row } }) => !isOwnPageHere(row.lead),
   );
 
   // The switches answer to their word alone, from three letters on, and
@@ -1001,6 +1001,7 @@ export function useCommandMenuRows({
   }[] = [
     {
       entries: thingsOf(openGroups),
+      // copy: neil
       label: "Open tabs",
     },
     // The sidebar's folders and the files opened lately.
@@ -1069,10 +1070,10 @@ export function useCommandMenuRows({
             value: (ranges) => ({ ...part, ranges, type: "item" }),
           }),
         ),
-        ...thingsOf(sources.named.pages),
       ],
-      label: "Pages",
+      label: "Instrument",
     },
+    { entries: thingsOf(sources.named.pages), label: "Web" },
     // An action for the tab in front is found among the commands, and says
     // what it acts on. A command found by what it acts on is one that only
     // contains the words.
@@ -1228,6 +1229,7 @@ export function useCommandMenuRows({
               .filter((row) => row.entry.group !== frontTab?.group)
               .slice(0, GROUPS_SHOWN)
               .map((row) => groupItem(row, `group:${row.entry.group}`)),
+            // copy: neil
             label: "Open tabs",
           },
           {
@@ -1369,10 +1371,7 @@ export function useCommandMenuRows({
         return fileItem(thing.file, ranges);
       }
       case "group": {
-        // Found by a tab's title, it draws nothing matched in its own.
-        return groupItem(thing.row, id, {
-          found: { ranges: thing.tab ? null : ranges, tab: thing.tab },
-        });
+        return groupItem(thing.row, id, { found: { ranges } });
       }
       case "folder": {
         return {
@@ -1496,15 +1495,14 @@ export function useCommandMenuRows({
 
   // A tab group's row is the sidebar's. Before anything is typed it brings
   // the group up as it was left, as a press in the sidebar does; found by
-  // words, it brings up the tab those words name: the one it goes by, or
-  // the tab whose title they found.
+  // its name, it brings up the tab it goes by.
   function groupItem(
     row: OpenGroupRow,
     id: string,
     {
       found,
     }: {
-      found?: { ranges: null | number[]; tab?: WindowTab | undefined };
+      found?: { ranges: null | number[] };
     } = {},
   ): Item {
     const { group } = row.entry;
@@ -1518,7 +1516,7 @@ export function useCommandMenuRows({
       ranges: row.name === row.title ? (found?.ranges ?? null) : null,
       run: () => {
         if (found) {
-          selectTab((found.tab ?? row.lead).id);
+          selectTab(row.lead.id);
         }
         shell.showGroup(group, here === undefined ? {} : { from: here });
       },

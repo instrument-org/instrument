@@ -592,8 +592,9 @@ describe("the folder changing under the app", () => {
 describe("the drafts folder behind every window", () => {
   // A file in a folder inside a draft's folder is deeper than the watchers
   // reach, as a sync event the system dropped is never heard: only a read
-  // of the folder finds it.
-  it.each([
+  // of the folder finds it. On macOS a folder's watch also hears a write
+  // two folders down, so nothing there is left for the timer to find.
+  it.skipIf(process.platform === "darwin").each([
     { found: 1, hasPhone: true },
     { found: 0, hasPhone: false },
   ])(

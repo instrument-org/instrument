@@ -10,7 +10,7 @@ import {
   commandMenuMovingTabAtom,
   commandMenuPageAtom,
 } from "@/client/atoms/command-menu";
-import { ShortcutKeys } from "@/client/components/shortcut-keys";
+import { safe } from "@orpc/client";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { SCREENS } from "@/shared/instrument-screens";
@@ -255,6 +255,8 @@ type Item = {
   groupRow?: OpenGroupRow;
   /** Whether the row is the group on screen. */
   isHere?: boolean;
+  /** Whether the row hands the Command Menu's chord to the page the menu was called up over, which Return never picks first. */
+  isPageChord?: true;
   /** Whether a chat's icon wears the unread dot, as in a tab. */
   isUnread?: boolean;
   /** Whether a chat's icon is the spinner, as a working group's row is. */
@@ -419,6 +421,7 @@ export function useCommandMenuRows({
     rpcClient.debug.toggleDevTools.mutationOptions(),
   );
   const isStripHidden = useAtomValue(developerStripHiddenAtom);
+  const page = useAtomValue(commandMenuPageAtom);
   const [isChatNotesOn, setIsChatNotesOn] = useAtom(chatNotesAtom);
   const setReleaseChannel = useMutation(
     rpcClient.preferences.setReleaseChannel.mutationOptions(),
@@ -1182,6 +1185,34 @@ export function useCommandMenuRows({
     chats.filter((chat) => !chat.archived && !openChats.has(chat.id)),
   ).slice(0, RECENT_CHATS_SHOWN);
 
+  // Called up over a page, the page's own use of the chord leads the rows, so
+  // a site with a menu on the same keys is a pick away.
+  const pageChordItems: Item[] = page
+    ? [
+        {
+          chord: WINDOW_SHORTCUTS.commandMenu.accelerator,
+          icon: (
+            <PageFavicon
+              hasTooltip={false}
+              url={page.host ? `https://${page.host}/` : undefined}
+            />
+          ),
+          id: "page-chord",
+          isPageChord: true,
+          label: `Use ${page.host || "the Page"}’s Shortcut`,
+          ranges: null,
+          run: () => {
+            void safe(
+              rpcClient.browser.page.passCommandMenuChord.call({
+                pageId: page.pageId,
+              }),
+            );
+          },
+          type: "item",
+        },
+      ]
+    : [];
+
   const sections: {
     /** Set apart from the sections over it by a line, in place of a heading. */
     divided?: boolean;
@@ -1191,6 +1222,7 @@ export function useCommandMenuRows({
     ? [{ items: bangRows, label: "Switches" }]
     : words === ""
       ? [
+          { items: pageChordItems, label: "" },
           {
             items: sources.groupRows
               .filter((row) => row.entry.group !== frontTab?.group)
@@ -1681,7 +1713,9 @@ function useSelection({
   const items = rows.filter((row) => row.type === "item");
   const ids = items.map((item) => item.id);
   const first =
-    words === "" ? (items.find((item) => !item.isHere)?.id ?? ids[0]) : ids[0];
+    words === ""
+      ? (items.find((item) => !item.isHere && !item.isPageChord)?.id ?? ids[0])
+      : ids[0];
   const id =
     picked?.words === words && ids.includes(picked.id) ? picked.id : first;
 
@@ -1972,7 +2006,6 @@ export function CommandMenu({
   const [open, setOpen] = useAtom(commandMenuOpenAtom);
   // Where a pick made now would go by the keys held, which the picked row says.
   const held = useHeldPickPlace(open);
-  const page = useAtomValue(commandMenuPageAtom);
   const movingTab = useAtomValue(commandMenuMovingTabAtom);
   const [search, setSearch] = useState("");
   const listId = useId();
@@ -2066,15 +2099,6 @@ export function CommandMenu({
             selection={selection}
             words={words}
           />
-          {page ? (
-            <p className="flex items-center gap-1.5 border-t px-4.5 py-2.5 text-xs text-muted-foreground">
-              Press
-              <ShortcutKeys
-                accelerator={WINDOW_SHORTCUTS.commandMenu.accelerator}
-              />
-              again for {page.host || "the page"}’s shortcut
-            </p>
-          ) : null}
         </div>
       </DialogContent>
     </Dialog>

@@ -1,6 +1,6 @@
 # Plan: diagnostics that work in the packaged app as they do in development
 
-Status: open. The first audit pass is done (below); none of its findings is fixed yet.
+Status: open. The first audit pass is done and its findings fixed (below), except a renderer hang's stack, which waits on a packaged build to hang on purpose; Windows is unread; step 2 is being measured.
 
 The slow-frame log ([slow-frames](../follow-ups/slow-frames.md)) was checked in a development run, where it named the scripts behind each slow frame. The packaged app never named one: its renderer is served from the app's own scheme, and Chromium's long animation frames name scripts only on an http(s) page, so every packaged line read `script=0ms` (ac9eb4d60 made the line say so). The logs and alarms have found many edge-case bugs, so a diagnostic that is blind only in the build people run costs us the bugs it would have found.
 
@@ -8,12 +8,12 @@ The slow-frame log ([slow-frames](../follow-ups/slow-frames.md)) was checked in 
 
 For each log line, counter, report and alarm, and each signal a [follow-up](../follow-ups/README.md) waits on: does it fire, and do its fields vary, in the installed app's own log on macOS and Windows? Look for what differs between the two builds: web APIs that need an http(s) page or a document policy, names minified in the bundle, branches on `app.isPackaged` or the build mode, fuses, the sandbox, sampling thresholds that never trip, and log rotation dropping a line before anyone reads it. Each finding is fixed or recorded in `docs/findings/`.
 
-A first pass read the code and the installed macOS app's own log (about 137,000 lines over eleven weeks); Windows is unread. What it found, each still to fix:
+A first pass read the code and the installed macOS app's own log (about 137,000 lines over eleven weeks); Windows is unread. What it found:
 
-- **The window's own warnings and errors never reach the log.** `forwardRendererLog` returns at once outside development (`client/lib/forward-renderer-logs.ts`), and main listens for `renderer-log` only in its development block (`electron-main/lib/electron-logger.ts`). No line from an explicit `logger.warn` or `logger.error` in the window is in the installed log, among them the signal [new-tab-stays-after-first-send](../follow-ups/new-tab-stays-after-first-send.md) waits on and the cause behind every error toast. Uncaught errors reach it by another route. Writing them needs the same care as any line a problem report carries: no words, paths or addresses the person was working with.
-- **`debug` lines are dropped.** The packaged file transport is at `info`, so a key sent without focus that the page did not report handling (`keyboard-without-focus.ts`) is never written, while 304 lines of the same feature at `info` are.
-- **Boot marks after a reload read as boot times.** `first render at` is logged for every page load in milliseconds since the process started: 10 of 69 such lines are over two minutes, one about 5.7 hours.
-- **Never seen firing, so unproven:** the sustained-CPU line (`process-cpu.ts`, none in the log) and a renderer hang's stack (`register-crash-diagnostics.ts`, no `unresponsive` line, and no packaged way to make a hang). Each needs one positive control in a packaged build.
+- **The window's own warnings and errors never reach the log.** `forwardRendererLog` returns at once outside development (`client/lib/forward-renderer-logs.ts`), and main listens for `renderer-log` only in its development block (`electron-main/lib/electron-logger.ts`). No line from an explicit `logger.warn` or `logger.error` in the window is in the installed log, among them the signal [new-tab-stays-after-first-send](../follow-ups/new-tab-stays-after-first-send.md) waits on and the cause behind every error toast. Uncaught errors reach it by another route. Fixed: a packaged build writes them under the `renderer` scope, through the redaction every main line gets.
+- **`debug` lines are dropped.** The packaged file transport is at `info`, so a key sent without focus that the page did not report handling (`keyboard-without-focus.ts`) is never written, while 304 lines of the same feature at `info` are. Fixed: that line is at `info`, naming a key like `Enter` but never a typed character.
+- **Boot marks after a reload read as boot times.** `first render at` is logged for every page load in milliseconds since the process started: 10 of 69 such lines are over two minutes, one about 5.7 hours. Fixed: each mark is logged once per window.
+- **Never seen firing, so unproven:** the sustained-CPU line (`process-cpu.ts`, none in the log) and a renderer hang's stack (`register-crash-diagnostics.ts`, no `unresponsive` line, and no packaged way to make a hang). Each needs one positive control in a packaged build. The CPU reads now log the hottest process once a day (`CPU read:`), so a log with no episode still shows whether they read above 0. The hang stack still needs a preview build made to hang.
 
 ## 2. Name the functions behind slow frames in a packaged build
 

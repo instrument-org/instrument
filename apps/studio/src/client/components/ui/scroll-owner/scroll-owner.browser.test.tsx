@@ -168,6 +168,29 @@ it("stops where it is when the reader scrolls, and is not pulled back", async ()
   expect(seen.at(-1)?.top).toBeCloseTo(before, 0);
 });
 
+it("keeps the room under a message whole while the reply under it grows by fractions of a pixel", async () => {
+  await renderInBrowser(<Harness />);
+  await frames(100);
+  send({ armed: false });
+  await frames(50);
+  const content = document.querySelector("[data-content]");
+  // A line of a reply's text is 22.5px tall, so the content's height is a
+  // whole pixel only at every other line. Room short of the viewport's
+  // bottom lets the browser pull the scroll position back by the shortfall,
+  // which on a 2x screen moves the whole transcript a device pixel.
+  const shortfalls: number[] = [];
+  for (let line = 0; line < 4; line++) {
+    grow(22.5);
+    await frames(50);
+    shortfalls.push(
+      viewport().getBoundingClientRect().bottom -
+        (content?.getBoundingClientRect().bottom ?? 0),
+    );
+  }
+  expect(Math.max(...shortfalls)).toBeLessThanOrEqual(0);
+  expect(sentTop()).toBeCloseTo(PADDING + PEEK, 0);
+});
+
 /** How far the content ends below the viewport's bottom edge. */
 function below() {
   const element = viewport();

@@ -724,9 +724,11 @@ export class ScrollOwner {
     if (!viewport || !content) {
       return null;
     }
-    const contentBottom =
-      scrollTopOf(content, viewport) + content.offsetHeight - this.spacerHeight;
     const style = getComputedStyle(content);
+    const contentBottom =
+      scrollTopOf(content, viewport) +
+      layoutHeight(content, style) -
+      this.spacerHeight;
     return {
       ...(anchor?.isConnected && {
         anchorTop: scrollTopOf(anchor, viewport),
@@ -832,6 +834,30 @@ export class ScrollOwner {
 /** An element's top in the viewport's scroll coordinates, in layout px. */
 export function scrollTopOf(element: HTMLElement, viewport: HTMLElement) {
   return layoutTop(element) - layoutTop(viewport) - viewport.clientTop;
+}
+
+/**
+ * An element's border-box height in layout px, fractions kept. `offsetHeight`
+ * rounds it, and a spacer sized from a content height rounded up leaves the
+ * scroll range up to half a pixel short of an anchored message's place, which
+ * the browser then clamps the position to: the transcript shifts a device
+ * pixel and back as each line of a reply lands.
+ */
+function layoutHeight(element: HTMLElement, style: CSSStyleDeclaration) {
+  const height = Number.parseFloat(style.height);
+  if (!Number.isFinite(height)) {
+    return element.offsetHeight;
+  }
+  if (style.boxSizing === "border-box") {
+    return height;
+  }
+  return (
+    height +
+    (Number.parseFloat(style.paddingTop) || 0) +
+    (Number.parseFloat(style.paddingBottom) || 0) +
+    (Number.parseFloat(style.borderTopWidth) || 0) +
+    (Number.parseFloat(style.borderBottomWidth) || 0)
+  );
 }
 
 function layoutTop(element: HTMLElement) {

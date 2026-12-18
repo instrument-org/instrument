@@ -41,7 +41,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 ### D. The updater starts only after the workspace opens, so a launch that dies earlier never reaches a fix
 
-- Status: open
+- Status: fixed (a launch that threw, two in a row that died or hung until quit, or one more since the recovery window was up, opens that window in a process of its own, with Check for updates and Download)
 - Impact: critical (no way out without reinstalling by hand)
 - Where: [index.ts](/apps/studio/src/electron-main/index.ts) (`await startWorkspace()` ahead of `createStudioAppUpdater` and `pollForUpdates`), [boot.ts](/apps/studio/src/electron-main/boot.ts), [handle-boot-failure.ts](/apps/studio/src/electron-main/lib/handle-boot-failure.ts)
 - What: before the first update check a launch must get through the Velopack hook, the keychain check, all of `setup-environment.ts` (a pending move, the settings and machine-data migrations), the single-instance lock, `setupBinDirectory` and the workspace actor's start. A crash, hang or throw in any of them repeats on every launch. The failure dialog offers no update or download, and on Windows a fix already downloaded is not applied at launch.
@@ -81,7 +81,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 ### I. A throw while the workspace opens lands before any handler
 
-- Status: open
+- Status: fixed (`boot.ts` catches a throw while `before-ready` and `setup-environment` load and hands it to `handleBootFailure`, which notes it so the next launch opens the recovery window)
 - Impact: medium (a raw JavaScript error dialog and a process with no window and no lock, on every launch while the file stays as it is)
 - Where: [setup-environment.ts](/apps/studio/src/electron-main/setup-environment.ts) (`openWorkspace()` at module scope), [before-ready.ts](/apps/studio/src/electron-main/before-ready.ts)
 - What: crash diagnostics and `handleBootFailure` are registered after the `setup-environment` import. Inside it, the machine preferences store rethrows any read error but a missing file, and `claimUnplacedMachineDir` renames and makes folders bare.

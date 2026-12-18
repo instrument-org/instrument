@@ -703,10 +703,11 @@ let isPointerDown = false;
 
 /**
  * Runs `focus` now, or, while the pointer is down, once the press has let go
- * and its click has landed. A field that takes the caret unfolds (a reply box
- * under a docked question), so a caret taken mid-press moves what was pressed
- * out from under the pointer and the click lands elsewhere. Returns a way to
- * give up.
+ * and its click has landed, and then only when the press left the keyboard
+ * nowhere and selected nothing. A field that takes the caret unfolds (a reply
+ * box under a docked question), so a caret taken mid-press moves what was
+ * pressed out from under the pointer and the click lands elsewhere. Returns a
+ * way to give up.
  */
 export function focusAfterPress(focus: () => void): () => void {
   if (!isPointerDown) {
@@ -718,7 +719,14 @@ export function focusAfterPress(focus: () => void): () => void {
   const after = () => {
     controller.abort();
     // After the click, which the browser sends once pointerup is done.
-    timer = setTimeout(focus);
+    timer = setTimeout(() => {
+      if (
+        isKeyboardNowhere() &&
+        (document.getSelection()?.isCollapsed ?? true)
+      ) {
+        focus();
+      }
+    });
   };
   for (const type of ["pointerup", "pointercancel"]) {
     window.addEventListener(type, after, {

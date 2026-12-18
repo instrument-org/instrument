@@ -6,6 +6,7 @@ import { atom } from "jotai";
 
 const defaultFeatures: Features = {
   context_ring: false,
+  frame_profiler: false,
   guides: false,
   other_computers: false,
   workspace_process: false,

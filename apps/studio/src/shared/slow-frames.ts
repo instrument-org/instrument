@@ -23,6 +23,14 @@ export const SlowFramesSchema = z.object({
   otherMs: Ms,
   /** Frames of 100 ms or longer. */
   over100: z.number().int().nonnegative(),
+  /**
+   * While the window profiles (`frame-profiler.ts`): the components and
+   * hooks the frames' sampled time fell under, the most first.
+   */
+  sampled: z
+    .array(z.object({ ms: Ms, name: z.string().max(200) }))
+    .max(3)
+    .optional(),
   scriptMs: Ms,
   /** The scripts that took the most time, longest first. */
   top: z

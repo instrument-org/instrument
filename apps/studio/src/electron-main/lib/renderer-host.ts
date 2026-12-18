@@ -9,12 +9,14 @@ export const RENDERER_HOST = "app";
 
 /**
  * Sent with the renderer's pages so that when a window stops responding, main
- * can read what its JavaScript was running (`collectJavaScriptCallStack`);
- * Chromium hands the stack only to a page that opted in. The dev server sends
- * the same header (`electron.vite.config.ts`).
+ * can read what its JavaScript was running (`collectJavaScriptCallStack`),
+ * and so a window can profile itself (`frame-profiler.ts`); Chromium allows
+ * either only for a page that opted in. With nothing profiling it cost no
+ * launch time measured in a production build. The dev server sends the same
+ * header (`electron.vite.config.ts`).
  */
 export const RENDERER_DOCUMENT_POLICY = {
-  "Document-Policy": "include-js-call-stacks-in-crash-reports",
+  "Document-Policy": "include-js-call-stacks-in-crash-reports, js-profiling",
 };
 
 /** The folder the built renderer is in, beside the main bundle. */

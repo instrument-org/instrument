@@ -50,6 +50,7 @@ describe("the feature flags in a workspace's preferences", () => {
   ])("keeps what it can read from %s", (_, features) => {
     expect(WorkspacePreferencesSchema.parse({ features }).features).toEqual({
       context_ring: true,
+      frame_profiler: false,
       guides: false,
       other_computers: false,
       workspace_process: false,
@@ -62,6 +63,7 @@ describe("the feature flags in a workspace's preferences", () => {
         .features,
     ).toEqual({
       context_ring: false,
+      frame_profiler: false,
       guides: false,
       other_computers: false,
       workspace_process: false,
@@ -71,6 +73,7 @@ describe("the feature flags in a workspace's preferences", () => {
   it("starts with every flag off", () => {
     expect(WorkspacePreferencesSchema.parse({}).features).toEqual({
       context_ring: false,
+      frame_profiler: false,
       guides: false,
       other_computers: false,
       workspace_process: false,

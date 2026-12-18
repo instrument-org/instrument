@@ -1,8 +1,10 @@
 import "./styles/globals.css";
 
 import ReactDOM, { type Root } from "react-dom/client";
+import { getDefaultStore } from "jotai";
 
 import { App } from "./app";
+import { featuresAtom } from "./atoms/features";
 import { FileSystemIconSpriteSheet } from "./components/extend/file-system-icons";
 import { AppWindow } from "./components/window/app-window";
 import { initBeforeLeaving } from "./lib/before-leaving";
@@ -74,7 +76,13 @@ function start() {
     initBrowserNavigationNotices();
     // The window's tabs, for driving scripts.
     initStudioDrive();
-    watchSlowFrames();
+    const frames = watchSlowFrames();
+    const store = getDefaultStore();
+    const profileWhenFlagged = () => {
+      frames.setProfiling(store.get(featuresAtom).frame_profiler === true);
+    };
+    store.sub(featuresAtom, profileWhenFlagged);
+    profileWhenFlagged();
     reportClosedRPCPort().catch(() => {
       // The main process logs a report that failed to send.
     });

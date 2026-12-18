@@ -95,7 +95,7 @@ it("adds up a stretch and leaves what was on screen out of its names", () => {
   `);
 });
 
-it("reports once a stretch, and not for a stretch with no slow frame", () => {
+it("reports once a stretch, and not for a stretch with no slow frame", async () => {
   vi.useFakeTimers();
   let deliver: (frames: LongFrame[]) => void = () => undefined;
   vi.stubGlobal(
@@ -115,14 +115,14 @@ it("reports once a stretch, and not for a stretch with no slow frame", () => {
   vi.stubGlobal("location", { protocol: "studio:" });
   watchSlowFrames();
   deliver([frame()]);
-  vi.advanceTimersByTime(STRETCH_MS / 2);
+  await vi.advanceTimersByTimeAsync(STRETCH_MS / 2);
   // The second was drawn after the computer slept.
   deliver([frame(), frame({ duration: 3_600_000 })]);
-  vi.advanceTimersByTime(STRETCH_MS * 3);
+  await vi.advanceTimersByTimeAsync(STRETCH_MS * 3);
   expect(report.mock.calls).toEqual([
     [expect.objectContaining({ frames: 2, maxMs: 70, namesScripts: false })],
   ]);
   deliver([frame()]);
-  vi.advanceTimersByTime(STRETCH_MS);
+  await vi.advanceTimersByTimeAsync(STRETCH_MS);
   expect(report).toHaveBeenCalledTimes(2);
 });

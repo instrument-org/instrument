@@ -1,6 +1,6 @@
 # Plan: diagnostics that work in the packaged app as they do in development
 
-Status: open. The first audit pass is done and its findings fixed (below), except a renderer hang's stack, which waits on a packaged build to hang on purpose; Windows is unread; step 2 is being measured.
+Status: open. The first audit pass is done and its findings fixed (below), except a renderer hang's stack, which waits on a packaged build to hang on purpose; Windows is unread; step 2 is built behind a developer flag and waits on a day of real use.
 
 The slow-frame log ([slow-frames](../follow-ups/slow-frames.md)) was checked in a development run, where it named the scripts behind each slow frame. The packaged app never named one: its renderer is served from the app's own scheme, and Chromium's long animation frames name scripts only on an http(s) page, so every packaged line read `script=0ms` (ac9eb4d60 made the line say so). The logs and alarms have found many edge-case bugs, so a diagnostic that is blind only in the build people run costs us the bugs it would have found.
 
@@ -19,7 +19,7 @@ A first pass read the code and the installed macOS app's own log (about 137,000 
 
 The JS Self-Profiling API samples the renderer's stacks and works on the app's scheme when the page is served with `Document-Policy: js-profiling`. In a bare Electron page, sampling every 10 ms left a 32 ms block of JavaScript within run-to-run noise (three alternating runs each way). Facebook reported under 1% on page loads; Sentry's browser profiling is built on it.
 
-Behind a developer setting or a flag first, not on for everyone: serve the renderer with the header, keep a rolling profile, and when a long animation frame arrives, name the functions its time was spent in. Before it ships:
+Built behind the developer flag Frame Profiler (`client/lib/frame-profiler.ts`), off for everyone else. In production builds, launch-ab over 20 paired runs put first paint about 20 ms later with the profiler sampling and no measurable change with the header alone; renderer CPU rose about 0.19 s per idle minute, off the main thread; scroll and typing frames showed no difference. What is left: serve the renderer with the header, keep a rolling profile, and when a long animation frame arrives, name the functions its time was spent in. Before it ships:
 
-- Measure the launch cost in the app itself, where the browser maps all of the bundle's code for the profiler on load.
-- Names in the packaged bundle are minified, so either the line carries what the source maps turn back into names, or a release's maps are kept to read it with.
+- Read a day of the line from real use and judge whether the names it gives point at fixes.
+- The packaged bundle keeps function names, so no source maps are needed to read them.

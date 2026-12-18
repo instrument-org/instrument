@@ -695,9 +695,10 @@ export default defineConfig(({ command }) => {
       server: {
         // The same policy the app scheme sends with the built renderer's
         // pages (`RENDERER_DOCUMENT_POLICY`), so a frozen dev window reports
-        // what its JavaScript was running.
+        // what its JavaScript was running and the window can profile itself.
         headers: {
-          "Document-Policy": "include-js-call-stacks-in-crash-reports",
+          "Document-Policy":
+            "include-js-call-stacks-in-crash-reports, js-profiling",
         },
         warmup: {
           clientFiles: ["./client/main.tsx"],

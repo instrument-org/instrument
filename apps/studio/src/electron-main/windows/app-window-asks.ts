@@ -56,6 +56,12 @@ export type AppWindowAsk =
    */
   | { shape: string; type: "linkNotOpened"; unknownNoun: boolean }
   | { fromOutside?: true; project?: string; type: "newChat"; words: string }
+  /**
+   * A check for updates a link asked for, which the window runs as the
+   * person's own (`preferences.checkForUpdates`) and follows in a toast.
+   * `version` is the release the link names.
+   */
+  | { type: "checkForUpdates"; version?: string }
   /** New Chat pressed with no window open, for the window it opens. */
   | { type: "openNewChat" }
   /**
@@ -85,6 +91,7 @@ export function tabHrefOfAsk(ask: AppWindowAsk): string | undefined {
     case "openScreen": {
       return ask.href;
     }
+    case "checkForUpdates":
     case "linkNotOpened":
     case "newChat":
     case "notOpened":
@@ -106,6 +113,7 @@ export function markedFromOutside(ask: AppWindowAsk): AppWindowAsk {
     case "openScreen": {
       return { ...ask, fromOutside: true };
     }
+    case "checkForUpdates":
     case "linkNotOpened":
     case "notOpened":
     case "openNewChat":

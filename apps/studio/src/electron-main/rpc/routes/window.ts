@@ -117,6 +117,10 @@ const AskSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("openNewChat") }),
   z.object({
+    type: z.literal("checkForUpdates"),
+    version: z.string().optional(),
+  }),
+  z.object({
     byAgent: z.literal(true).optional(),
     entry: z.string(),
     isOnScreen: z.boolean().optional(),

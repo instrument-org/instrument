@@ -25,8 +25,9 @@ Inside the window, a link to the website's open page carrying an address of a no
 | `instrument://open?path=<path>&group=<word>` | the same as `files`: `open` is the website's word (`instrument.work/open`), which agents guess for it |
 | `instrument://page/<id>/<token>` | a copy of the page hosted at `https://<id>.instrument.page/<token>/`, kept in Downloads |
 | `instrument://new?text=<words>&project=<id>` | a new chat's draft with the words in it |
+| `instrument://update?version=<version>` | a check for updates the person asked for, followed in a toast; a copy already on `version` or later checks nothing and says so ([auto-updater.md](auto-updater.md#checks-the-person-asks-for)) |
 
-A noun names one thing by one path segment and only takes the person to it. `new` is the one verb, and what it makes is written in query parameters, so a later verb has the same shape. A Windows path keeps its drive letter as the first segment (`instrument://file/C:/Users/windows-user/report.pdf`). A `~/` at the start of a file path means the person's home folder, on this computer whatever their user name on it (`instrument://file/~/wireframes/x.html`, `files?path=~/wireframes/x.html`), and nothing else is expanded: `~user/` is read as written.
+A noun names one thing by one path segment and only takes the person to it. `new` and `update` are the verbs, and what each does is written in query parameters. A Windows path keeps its drive letter as the first segment (`instrument://file/C:/Users/windows-user/report.pdf`). A `~/` at the start of a file path means the person's home folder, on this computer whatever their user name on it (`instrument://file/~/wireframes/x.html`, `files?path=~/wireframes/x.html`), and nothing else is expanded: `~user/` is read as written.
 
 ## Links sent from elsewhere
 

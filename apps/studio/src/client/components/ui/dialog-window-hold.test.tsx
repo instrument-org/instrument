@@ -51,6 +51,7 @@ function Commands({
       guideTakeOut: vi.fn(),
       notOpened: vi.fn(),
       pageNotOpened: vi.fn(),
+      checkForUpdates: vi.fn(),
       linkNotOpened: vi.fn(),
       newTab,
       openFile: vi.fn(),

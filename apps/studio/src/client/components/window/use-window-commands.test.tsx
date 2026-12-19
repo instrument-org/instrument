@@ -55,6 +55,7 @@ const handlers = {
   guideTakeOut: vi.fn(),
   notOpened: vi.fn(),
   pageNotOpened: vi.fn(),
+  checkForUpdates: vi.fn(),
   linkNotOpened: vi.fn(),
   newTab: vi.fn(),
   openFile: vi.fn(),

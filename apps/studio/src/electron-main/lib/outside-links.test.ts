@@ -52,6 +52,12 @@ describe("asksOfOutsideLink", () => {
     ).toEqual([{ type: "newChat", words: "Plan my week" }]);
   });
 
+  it("asks the window to check for updates with the version a link names", async () => {
+    expect(
+      await asksOfOutsideLink("instrument://update?version=3.1.8"),
+    ).toEqual([{ type: "checkForUpdates", version: "3.1.8" }]);
+  });
+
   it("opens a file, and a folder in Files", async () => {
     const url = (name: string) =>
       `instrument://file${encodeURI(path.join(folder, name))}`;

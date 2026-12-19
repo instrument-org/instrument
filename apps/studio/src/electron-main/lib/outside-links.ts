@@ -191,6 +191,14 @@ export async function asksOfOutsideLink(
     case "page": {
       return [await askOfPage(link, checks)];
     }
+    case "update": {
+      return [
+        {
+          type: "checkForUpdates",
+          ...(link.version === undefined ? {} : { version: link.version }),
+        },
+      ];
+    }
   }
 }
 

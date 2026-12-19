@@ -145,6 +145,12 @@ This is not an optimization. `MacUpdater.updateDownloaded` runs at the end of ev
 
 `autoDownload` is scoped to the individual check rather than set once, because electron-updater reads it synchronously inside `doCheckForUpdates` — so setting it around the awaited call is enough, and no other check inherits it.
 
+## Checks the person asks for
+
+Every check a person starts runs as `checkForUpdates({ notify: true })`: the app menu's and the command menu's Check for Updates, Settings, What's new, the update pill, Download, the Restart they press, and an `instrument://update` link (`preferences.checkForUpdates`). The port marks each of those to the feed with `ASKED_CHECK_HEADER`, an HTTP header on electron-updater's request and on Velopack's `HttpSource`, and the rollout Worker in front of the `latest` feeds answers a marked check with the newest release whatever its gradual rollout has reached. A person who asks for an update gets it; polls wait for the rollout. A staged build a later poll's held-back feed doesn't offer stays staged, since a check that finds nothing can't take a ready update away (`resolveStatus`), and an install goes ahead with a feed that says an older version (`resolveInstallDecision`).
+
+The window that asked follows the check in a toast, sidebar open or not; Settings, What's new and the pill show their own check, so they note no window (`inline`).
+
 ## Polling
 
 `pollForUpdates` reschedules itself rather than using a fixed interval: `POLL_INTERVAL_MS` normally, `STAGED_POLL_INTERVAL_MS` while an update is waiting to be installed, since that is exactly the window where a new release would otherwise go unnoticed for an hour and the user would be offered yesterday's build. The timer is also re-armed when a build becomes staged, because a check resolves when the _check_ completes — the poll that found a build schedules its successor before the download finishes, so without re-arming the tighter interval would almost never apply. Polling pauses while installing and resumes if the install fails.

@@ -159,6 +159,8 @@ export function useWindowCommands(
     pageNotOpened: (host: string, why: "noAnswer" | "notKept") => void;
     /** A link from outside that is not one this build knows: said, in fixed words. `unknownNoun`: it is in the app's scheme and leads with a noun this build has no reading of. `shape`: the link without its words, for a report. */
     linkNotOpened: (unknownNoun: boolean, shape: string) => void;
+    /** A check for updates a link asked for, run as the person's own; `version` is the release the link names. */
+    checkForUpdates: (version?: string) => void;
     /** A file handed to the app from outside it: a double click, Open With, or a launch naming it; or a link naming it, with the place in its page the link named. */
     openFile: (hostPath: string, place?: string) => void;
     /** A screen by its route, from outside the app, so in no tab yet. */
@@ -779,6 +781,7 @@ export type GroupAsk = Omit<
 >;
 
 type AskHandlers = {
+  checkForUpdates: (version?: string) => void;
   fromOutside: (put: () => void) => void;
   linkNotOpened: (unknownNoun: boolean, shape: string) => void;
   notOpened: (count: number) => void;
@@ -811,7 +814,7 @@ function answer(
   }
 }
 
-/** Puts up a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, or a close on its closed list reopened. */
+/** Puts up a file, a screen by its route, a new tab group of files, files left unopened, a page or a link not opened said, a new chat's words, a new chat, a close on its closed list reopened, or runs a check for updates a link asked for. */
 function put(
   handlers: AskHandlers,
   ask: RPCOutput["window"]["takePending"][number],
@@ -827,6 +830,10 @@ function put(
     }
     case "linkNotOpened": {
       handlers.linkNotOpened(ask.unknownNoun, ask.shape);
+      break;
+    }
+    case "checkForUpdates": {
+      handlers.checkForUpdates(ask.version);
       break;
     }
     case "newChat": {

@@ -1,6 +1,10 @@
 import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
 import { keyboardSide } from "@/client/lib/keyboard-place";
-import { isWebAddress, OUTSIDE_FILES_MAX } from "@instrument-org/shared";
+import {
+  APP_NAME,
+  isWebAddress,
+  OUTSIDE_FILES_MAX,
+} from "@instrument-org/shared";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { SCREENS } from "@/shared/instrument-screens";
@@ -356,6 +360,28 @@ export function useAppWindowCommands({
             description: "Check that your Downloads folder has room.",
           });
         }
+      },
+      // A link's check runs as the person's own, so the toast that follows
+      // every check they ask for follows it too. A copy already on the
+      // release the link names checks nothing and says so.
+      checkForUpdates: (version) => {
+        checkForUpdates.mutate(
+          version === undefined ? undefined : { version },
+          {
+            onSuccess: (result) => {
+              if (result === undefined || version === undefined) {
+                return;
+              }
+              if (result.installed === version) {
+                toast.success(`You already have version ${version}`);
+                return;
+              }
+              toast.success(`${APP_NAME} is up to date`, {
+                description: `You have version ${result.installed}, which includes everything in ${version}.`,
+              });
+            },
+          },
+        );
       },
       // Fixed words: the link's own are in no toast, since a site can send
       // one with no click at all. A newer version is named only where one is

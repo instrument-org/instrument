@@ -22,6 +22,7 @@ import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps";
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
+import { isNewerVersion } from "@/electron-main/lib/update-status";
 import {
   buildDefaultPlatformApiBaseUrl,
   platformApiBaseUrl,
@@ -332,12 +333,38 @@ const setPlatformApiServer = devOnly
     return { outcome: await relaunchApp({ beforeRestart: choose }) };
   });
 
-const checkForUpdates = base.handler(async ({ context }) => {
-  setLastUpdateCheck();
-  noteUpdateAsker(context.webContentsId);
-
-  return context.appUpdater.checkForUpdates({ notify: true });
-});
+/**
+ * A check for updates the person asked for: the app menu, the command menu,
+ * Settings, What's new, the update pill, or an `update` link. Every one runs
+ * as `checkForUpdates({ notify: true })`, the one path that marks a check as
+ * asked, which the release feed answers with the newest release whatever
+ * its gradual rollout says. `inline` is a check whose place shows it
+ * itself (Settings, What's new, the pill), so no window follows it in a
+ * toast. `version` is the release an `update` link names: a copy already on
+ * it or later checks nothing, and answers with the version it has.
+ */
+const checkForUpdates = base
+  .input(
+    z
+      .object({
+        inline: z.boolean().optional(),
+        version: z.string().optional(),
+      })
+      .optional(),
+  )
+  .handler(async ({ context, input }) => {
+    const installed = app.getVersion();
+    if (
+      input?.version !== undefined &&
+      !isNewerVersion({ baseline: installed, candidate: input.version })
+    ) {
+      return { installed };
+    }
+    setLastUpdateCheck();
+    noteUpdateAsker(input?.inline === true ? undefined : context.webContentsId);
+    await context.appUpdater.checkForUpdates({ notify: true });
+    return undefined;
+  });
 
 const quitAndInstall = base.handler(({ context }) => {
   return context.appUpdater.quitAndInstall();

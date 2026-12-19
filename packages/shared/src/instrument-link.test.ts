@@ -310,6 +310,12 @@ describe("outsideLinkOf", () => {
       { kind: "new", words: "Plan" },
     ],
     ["instrument://new", { kind: "new", words: "" }],
+    ["instrument://update?version=3.1.8", { kind: "update", version: "3.1.8" }],
+    [
+      "instrument://update?version=3.2.0-beta.4",
+      { kind: "update", version: "3.2.0-beta.4" },
+    ],
+    ["instrument://update", { kind: "update" }],
     [
       "instrument://NEW?text=%20%20spaced%20%20",
       { kind: "new", words: "spaced" },
@@ -338,6 +344,7 @@ describe("outsideLinkOf", () => {
     ["a web page", "instrument://browser?url=https://example.com"],
     ["another scheme", "https://new?text=Plan"],
     ["a noun with no name", "instrument://chat"],
+    ["an update to no version", "instrument://update?version=latest"],
   ])("opens nothing for %s", (_case, url) => {
     expect(outsideLinkOf(url)).toBeUndefined();
   });

@@ -1,3 +1,5 @@
+import { AIGatewayModel } from "@instrument-org/ai-gateway";
+import { applyServedModelDetails } from "@instrument-org/ai-gateway/model-details";
 import { type ModelMessage } from "ai";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -8,6 +10,7 @@ import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import {
+  contextLimit,
   nextToolResultClearing,
   projectedPromptTokens,
   saveClearedResults,
@@ -533,5 +536,50 @@ describe("saveClearedResults", () => {
     } finally {
       await fs.rm(root, { force: true, recursive: true });
     }
+  });
+});
+
+describe("contextLimit", () => {
+  function grok(provider: string) {
+    const params = { provider, providerConfigId: "pc_1" };
+    return AIGatewayModel.Schema.parse({
+      author: "x-ai",
+      canonicalId: "grok-4.7",
+      features: ["inputText", "outputText"],
+      name: "Grok 4.7",
+      params,
+      providerId: "grok-4.7",
+      providerName: "Grok",
+      tags: [],
+      uri: `x-ai/grok-4.7?provider=${provider}&providerConfigId=pc_1`,
+    });
+  }
+
+  it("makes room before a key's served price step, and an account's at its window", () => {
+    applyServedModelDetails({
+      details: {
+        "x-ai": {
+          "grok-4.7": {
+            contextLength: 500_000,
+            inputs: [],
+            pricing: {
+              higherPriceFromPromptTokens: 200_000,
+              input: 2,
+              output: 6,
+            },
+          },
+        },
+      },
+      detailsFor: { "grok-account": "x-ai" },
+    });
+
+    expect(contextLimit(grok("x-ai"))).toMatchObject({
+      reason: "priceStep",
+      tokens: 170_000,
+    });
+    expect(contextLimit(grok("grok-account"))).toMatchObject({
+      reason: "replyReserve",
+      window: 500_000,
+    });
   });
 });

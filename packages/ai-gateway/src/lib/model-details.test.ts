@@ -6,6 +6,7 @@ import {
   applyServedModelDetails,
   modelDetailsFor,
   servedContextLength,
+  servedPriceStep,
 } from "./model-details";
 
 function model(
@@ -109,6 +110,29 @@ describe("servedContextLength", () => {
     expect(servedContextLength(model("claude-account"))).toBe(
       SONNET.contextLength,
     );
+  });
+});
+
+describe("servedPriceStep", () => {
+  it("gives a key's model its served step, a subscription none", () => {
+    applyServedModelDetails({
+      details: {
+        anthropic: {
+          "claude-haiku-5-5": {
+            inputs: [],
+            pricing: {
+              higherPriceFromPromptTokens: 100_000,
+              input: 0.1,
+              output: 0.5,
+            },
+          },
+        },
+      },
+    });
+    const haiku = { providerId: "claude-haiku-5-5" };
+
+    expect(servedPriceStep(model("anthropic", haiku))).toBe(100_000);
+    expect(servedPriceStep(model("claude-account", haiku))).toBe(undefined);
   });
 });
 

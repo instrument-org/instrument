@@ -19,16 +19,15 @@ const ServedSchema = z.object({
         contextLength: true,
         description: true,
         inputs: true,
-        pricing: true,
         releasedAt: true,
-      }),
+      }).extend({ pricing: AIGatewayModel.PricingSchema.optional() }),
     ),
   ),
+  /** Whose entries a connection reads, where they are another's. */
+  detailsFor: z.record(z.string(), z.string()).optional(),
 });
 
-type Served = z.output<typeof ServedSchema>["details"];
-
-let served: Served = {};
+let served: z.output<typeof ServedSchema> = { details: {} };
 
 /**
  * Uses the details in the model settings our API serves, or keeps the last
@@ -37,19 +36,18 @@ let served: Served = {};
 export function applyServedModelDetails(document: unknown) {
   const parsed = ServedSchema.safeParse(document);
   if (parsed.success) {
-    served = parsed.data.details;
+    served = parsed.data;
   }
 }
 
-/** Whose entries a connection reads: an account reads its provider's. */
+/**
+ * Whose entries an account reads, its provider's, where the served settings
+ * predate `detailsFor`. Any other connection reads its own.
+ */
 const SERVED_FOR: Partial<Record<AIProviderType, string>> = {
-  anthropic: "anthropic",
   "chatgpt-account": "openai",
   "claude-account": "anthropic",
-  google: "google",
   "grok-account": "x-ai",
-  openai: "openai",
-  "x-ai": "x-ai",
 };
 
 /** Connections whose models run on the person's own paid subscription. */
@@ -64,8 +62,8 @@ const SNAPSHOT_DATE = /-20\d{2}(?:-\d{2}-\d{2}|\d{4})$/;
 
 /** The served entry for a provider's model id; a dated snapshot reads its model's. */
 function servedEntry(provider: AIProviderType, providerId: string) {
-  const source = SERVED_FOR[provider];
-  const models = source === undefined ? undefined : served[source];
+  const source = served.detailsFor?.[provider] ?? SERVED_FOR[provider];
+  const models = served.details[source ?? provider];
   if (!models) {
     return undefined;
   }
@@ -86,6 +84,21 @@ export function servedContextLength(
     return undefined;
   }
   return servedEntry(provider, model.providerId)?.contextLength;
+}
+
+/**
+ * The prompt size past which a key's model bills at a higher rate, as our API
+ * serves it, for the lists that carry no prices. None for a subscription,
+ * which is not billed per token.
+ */
+export function servedPriceStep(
+  model: Pick<AIGatewayModel.Type, "params" | "providerId">,
+): number | undefined {
+  const { provider } = model.params;
+  return SUBSCRIPTIONS.has(provider)
+    ? undefined
+    : servedEntry(provider, model.providerId)?.pricing
+        ?.higherPriceFromPromptTokens;
 }
 
 /** What the model reads beside text, from the features its own list gives. */

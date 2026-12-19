@@ -234,15 +234,16 @@ const create = base
           device: DeviceId;
           model?: ListedModelRef | undefined;
         }) => {
+          // What goes there is named by its place in the Instrument folder,
+          // or copied along; a place outside it means nothing there.
+          const outside = (at: string) =>
+            !pathIsWithin(at, context.workspaceConfig.rootDir);
           if (
             edits !== undefined ||
             picked !== undefined ||
-            (folders?.length ?? 0) > 0 ||
-            files?.some(
-              (file) =>
-                "path" in file &&
-                !pathIsWithin(file.path, context.workspaceConfig.rootDir),
-            )
+            folders?.some((folder) => outside(folder.path)) ||
+            asks?.asks.some((ask) => outside(ask.file.path)) ||
+            files?.some((file) => "path" in file && outside(file.path))
           ) {
             throw errors.INVALID_INPUT({
               message:
@@ -275,6 +276,7 @@ const create = base
             asks,
             elsewhere: true,
             files: sending.files,
+            folders: sending.folders,
             ...(fromDraft ? { fromDraft } : {}),
             ...(messageSend ? { messageSend } : {}),
             modelChoice,

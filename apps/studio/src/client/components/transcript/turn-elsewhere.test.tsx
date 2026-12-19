@@ -2,7 +2,11 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { StoreId } from "@instrument-org/workspace/client";
 import { afterEach, expect, it } from "vitest";
 
-import { type TurnElsewhere, turnElsewhereNote } from "./turn-elsewhere";
+import {
+  onlyHereName,
+  type TurnElsewhere,
+  turnElsewhereNote,
+} from "./turn-elsewhere";
 
 afterEach(cleanup);
 
@@ -10,8 +14,7 @@ const refused = (reason: string): NonNullable<TurnElsewhere> => ({
   askId: "ask-1",
   at: 0,
   device: "dev_MACB00K1",
-  message:
-    "msg_01MA87RS4AEGNACKKCEQDE1EM2" as NonNullable<TurnElsewhere>["message"],
+  message: StoreId.newMessageId(),
   model: {
     id: "claude-sonnet-5-5",
     name: "Claude Sonnet 5.5",
@@ -52,4 +55,40 @@ it("takes Run here away once pressed", () => {
   expect(buttons(refused("expired"), { isRunningHere: true })).toEqual([
     "Try again",
   ]);
+});
+
+it("names the first file, folder or marked file outside the Instrument folder", () => {
+  const folder = "/Users/mac-user/Instrument";
+  const file = (at: string) => ({
+    kind: "file" as const,
+    mediaType: "text/plain",
+    name: "a",
+    path: at,
+    size: 1,
+  });
+  expect(
+    onlyHereName({ attached: [file(`${folder}/Notes/a.txt`)] }, folder),
+  ).toBeUndefined();
+  expect(
+    onlyHereName(
+      { attached: [{ kind: "folder", path: "/Users/mac-user/Desktop/Trip" }] },
+      folder,
+    ),
+  ).toBe("Trip");
+  expect(
+    onlyHereName(
+      {
+        asks: [
+          {
+            createdAt: 0,
+            id: "a1",
+            instruction: "",
+            path: "/Users/mac-user/Desktop/plan.md",
+            target: "whole file",
+          },
+        ],
+      },
+      folder,
+    ),
+  ).toBe("plan.md");
 });

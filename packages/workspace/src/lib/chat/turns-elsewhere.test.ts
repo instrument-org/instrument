@@ -326,6 +326,44 @@ describe("a turn asked of this computer", () => {
     expect(ran).toEqual([chat.messageId]);
   });
 
+  it("waits for a folder sent from a draft, and runs once it arrives", async () => {
+    const chat = await chatWithMessage();
+    const copy = path.join(chatDir(chat.chatId), "attachments", "m2", "Photos");
+    const createdAt = new Date();
+    const messageId = StoreId.newMessageId();
+    const written = await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        metadata: { createdAt, sessionId: chat.sessionId },
+        parts: [
+          {
+            data: { files: [], folders: [{ path: copy }] },
+            metadata: {
+              createdAt,
+              id: StoreId.newPartId(),
+              messageId,
+              sessionId: chat.sessionId,
+            },
+            type: "data-attachments",
+          },
+        ],
+        role: "user",
+      },
+      chat.chatId,
+    );
+    if (written.isErr()) throw written.error;
+    await askedHere({ ...chat, messageId });
+    const { actions, ran } = actionsFor();
+
+    await answerAsksHere(chat.chatId, actions);
+    expect(ran).toEqual([]);
+
+    await fs.mkdir(copy, { recursive: true });
+    await answerAsksAgain(actions);
+
+    expect(ran).toEqual([messageId]);
+  });
+
   it("is refused once too old, with the file still missing", async () => {
     const chat = await chatWithMessage("attachments/m1/notes.txt");
     await askedHere(chat, new Date(Date.now() - TAKE_MS));

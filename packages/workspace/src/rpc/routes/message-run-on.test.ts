@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ChatReads } from "../../lib/chat-reads";
+import { makeDraftFolder } from "../../lib/drafts/draft-folder";
 import { chatDir, forgetChatFolders } from "../../lib/record-folders";
 import { DEVICE_B, DEVICE_C } from "../../lib/records/test-records";
 import {
@@ -191,4 +192,92 @@ it("refuses a turn here, or on a third computer, while the chat's turn is on ano
     await ChatReads.deviceAsks({ chatId, sessionId })
   )._unsafeUnwrap();
   expect(asks.map(({ ask }) => ask.device)).toEqual([DEVICE_B, DEVICE_B]);
+});
+
+it("carries folders in the Instrument folder and in the draft's folder, and refuses one outside", async () => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const recipes = path.join(rootDir, "Recipes");
+  await fs.mkdir(recipes, { recursive: true });
+  const created = new Date();
+  const { dir } = makeDraftFolder({
+    draft: { created, id: "d1", updated: created, words: "Sort these" },
+    rootDir,
+    timeZone: "UTC",
+  });
+  await fs.mkdir(path.join(dir, "Photos"));
+  await fs.writeFile(path.join(dir, "Photos", "a.jpg"), "jpg");
+  const carried: unknown[] = [];
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    draftSent: ({ carried: sent }) => carried.push(sent),
+  });
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "outside-"));
+  const send = (folder: string, fromDraft?: string) =>
+    call(
+      message.create,
+      {
+        folders: [{ path: AbsolutePathSchema.parse(folder) }],
+        ...(fromDraft ? { fromDraft } : {}),
+        id: chatId,
+        modelURI,
+        prompt: "Sort these.",
+        runOn: { device: DEVICE_B },
+      },
+      { context: context() },
+    );
+
+  await expect(send(outside)).rejects.toThrow(
+    "Only files in the Instrument folder",
+  );
+  await send(recipes, "d1");
+
+  const messages = (
+    await ChatReads.history({ chatId, sessionId })
+  )._unsafeUnwrap().messages;
+  const attachments = messages[0]?.parts.find(
+    (part) => part.type === "data-attachments",
+  );
+  const folders =
+    attachments?.type === "data-attachments"
+      ? (attachments.data.folders ?? []).map((folder) =>
+          path.basename(folder.path),
+        )
+      : [];
+  expect(folders.toSorted()).toEqual(["Photos", "Recipes"]);
+  expect(carried).toMatchObject([{ folders: [path.join(dir, "Photos")] }]);
+  await fs.rm(outside, { force: true, recursive: true });
+});
+
+it("refuses a place marked in a file outside the Instrument folder", async () => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "outside-"));
+  const ask = (file: string) => ({
+    asks: [
+      {
+        file: { name: "plan.md", path: file },
+        instruction: "Shorten this",
+        target: "lines 1-2",
+      },
+    ],
+  });
+  const send = (file: string) =>
+    call(
+      message.create,
+      {
+        asks: ask(file),
+        id: chatId,
+        modelURI,
+        prompt: "Edit it.",
+        runOn: { device: DEVICE_B },
+      },
+      { context: context() },
+    );
+
+  await expect(send(path.join(outside, "plan.md"))).rejects.toThrow(
+    "Only files in the Instrument folder",
+  );
+  await send(path.join(rootDir, "Notes", "plan.md"));
+  await fs.rm(outside, { force: true, recursive: true });
 });

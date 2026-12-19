@@ -7,9 +7,11 @@ import {
   useModelPickerThere,
 } from "@/client/components/computer-picker";
 import { ModelPicker } from "@/client/components/model-picker";
-import { onlyHereNote } from "@/client/components/transcript/turn-elsewhere";
+import {
+  onlyHereName,
+  onlyHereNote,
+} from "@/client/components/transcript/turn-elsewhere";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
-import { isInside } from "@/shared/window/host-path";
 import {
   noteHttpsByDefault,
   noteTypedPage,
@@ -206,15 +208,12 @@ export function NewChatView({
   });
   const modelThere = modelPickerThere.model;
   const workspaceFolder = useWorkspaceFolder();
-  // A file the box holds that is only on this computer, which another
-  // computer can't be sent.
+  // A file or folder the box takes that is only on this computer, which
+  // another computer can't be sent.
   const onlyHere =
     computerChoice.sendsOn === undefined || workspaceFolder === undefined
       ? undefined
-      : draft?.attached?.find(
-          (item) =>
-            item.kind === "file" && !isInside(item.path, workspaceFolder),
-        );
+      : onlyHereName(draft, workspaceFolder);
   const glints = useAtomValue(
     useMemo(
       () => selectAtom(glintingNewChatTabsAtom, (ids) => ids.get(tabId)),
@@ -1178,9 +1177,9 @@ export function NewChatView({
           }
           modelURI={shell.defaultModelURI}
           note={
-            onlyHere?.kind === "file"
+            onlyHere !== undefined
               ? onlyHereNote({
-                  fileName: onlyHere.name,
+                  fileName: onlyHere,
                   name:
                     computerChoice.nameOf(computerChoice.sendsOn ?? "") ??
                     "the other computer",

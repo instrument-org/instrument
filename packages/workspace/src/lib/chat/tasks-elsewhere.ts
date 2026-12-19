@@ -35,7 +35,7 @@ import {
 import { chatRecords } from "../records/chat-records";
 import { getWorkspaceConfig } from "../workspace-config";
 import { ownMessages } from "./activity";
-import { openOwnFileToRead } from "../own-file";
+import { openOwnFileToRead, ownFolder } from "../own-file";
 import { openAsksOf } from "./open-asks";
 
 /**
@@ -1000,9 +1000,21 @@ async function arrivedMessage(
   if (message?.role !== "user") {
     return undefined;
   }
+  const folder = chatDir(chatId);
   for (const part of message.parts) {
     if (part.type !== "data-attachments") {
       continue;
+    }
+    // A folder sent from a draft is a copy in the chat's own folder too.
+    for (const copied of part.data.folders ?? []) {
+      if (!isWithin(copied.path, folder)) {
+        continue;
+      }
+      try {
+        ownFolder({ dir: copied.path, folder });
+      } catch {
+        return undefined;
+      }
     }
     for (const file of part.data.files) {
       // A copy in the chat's `attachments/`; a place in the workspace or an
@@ -1013,7 +1025,6 @@ async function arrivedMessage(
       // Opened refusing a link, since the agent's programs can put one in
       // the chat's folders.
       try {
-        const folder = chatDir(chatId);
         const handle = await openOwnFileToRead({
           file: path.join(folder, file.filePath),
           folder,
@@ -1025,6 +1036,16 @@ async function arrivedMessage(
     }
   }
   return message;
+}
+
+/** Whether `at` is `folder` or inside it. */
+function isWithin(at: string, folder: string): boolean {
+  const inside = path.relative(folder, at);
+  return (
+    inside !== ".." &&
+    !inside.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(inside)
+  );
 }
 
 async function holdsMessage(

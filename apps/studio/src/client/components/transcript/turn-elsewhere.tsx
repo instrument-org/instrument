@@ -4,6 +4,8 @@ import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { type WorkspaceDevice } from "@/client/components/settings/computers-section";
 import { formatElapsed } from "@/client/lib/format-time";
 import { osConventions } from "@/client/lib/utils";
+import { type Draft } from "@/shared/drafts";
+import { isInside } from "@/shared/window/host-path";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { LaptopIcon } from "@phosphor-icons/react/Laptop";
@@ -242,8 +244,35 @@ export function turnElsewhereNote({
 }
 
 /**
- * The note over the reply box when a file the message takes is only on this
- * computer, which holds the send for another computer until it runs here.
+ * The name of the first thing a draft takes that is only on this computer,
+ * outside the Instrument folder, which another computer can't be sent: a
+ * file or folder given to it, or a file a place was marked in.
+ */
+export function onlyHereName(
+  draft: Pick<Draft, "asks" | "attached"> | undefined,
+  workspaceFolder: string,
+): string | undefined {
+  const outside = [
+    ...(draft?.attached ?? []).map((item) => item.path),
+    ...(draft?.asks ?? []).map((ask) => ask.path),
+  ].find((at) => !isInside(at, workspaceFolder));
+  return outside === undefined ? undefined : lastName(outside);
+}
+
+/** The last name of a path, whichever way it is written. */
+function lastName(at: string): string {
+  return (
+    at
+      .replace(/[/\\]+$/, "")
+      .split(/[/\\]/)
+      .at(-1) ?? at
+  );
+}
+
+/**
+ * The note over the reply box when a file or folder the message takes is
+ * only on this computer, which holds the send for another computer until it
+ * runs here.
  */
 export function onlyHereNote({
   fileName,

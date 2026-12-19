@@ -119,6 +119,7 @@ import {
 } from "../computer-picker";
 import {
   isAsleepAWhile,
+  onlyHereName,
   onlyHereNote,
   TurnElsewhereLine,
   turnElsewhereNote,
@@ -126,7 +127,6 @@ import {
 } from "../transcript/turn-elsewhere";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { getSharedNow } from "@/client/lib/relative-time";
-import { isInside } from "@/shared/window/host-path";
 import { ModelPicker } from "../model-picker";
 import { PromptInput, type PromptInputRef } from "../prompt-input";
 import { RepliesWaiting } from "../replies-waiting";
@@ -888,19 +888,16 @@ export function ChatConversation({
     (turnElsewhere && computerChoice.nameOf(turnElsewhere.device)) ??
     "the other computer";
   const isElsewhereAsleep = isAsleepAWhile(elsewhereComputer, getSharedNow());
-  // A file the box holds that is only on this computer, which another
-  // computer can't be sent.
+  // A file or folder the box takes that is only on this computer, which
+  // another computer can't be sent.
   const onlyHere =
     sendsOn === undefined || workspaceFolder === undefined
       ? undefined
-      : replyDraft?.attached?.find(
-          (item) =>
-            item.kind === "file" && !isInside(item.path, workspaceFolder),
-        );
+      : onlyHereName(replyDraft, workspaceFolder);
   const note =
-    (onlyHere?.kind === "file" &&
+    (onlyHere !== undefined &&
       onlyHereNote({
-        fileName: onlyHere.name,
+        fileName: onlyHere,
         name: computerChoice.nameOf(sendsOn ?? "") ?? "the other computer",
         onRunHere: () => {
           if (computerChoice.here !== undefined) {

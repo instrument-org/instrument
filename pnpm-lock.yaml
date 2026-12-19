@@ -78,7 +78,7 @@ overrides:
   neverthrow>@rollup/rollup-linux-x64-gnu: '-'
 
 patchedDependencies:
-  '@extend-ai/react-docx@0.15.0': e7a6a5a08d4a4e777d68fa74bd5f232beb75c8aa3e10a0acf1c51abcf4c9d04d
+  '@extend-ai/react-docx@0.15.5': 4fbe91bb0ad59611d9f59a1fce6927e8ad71b459917cbff2bac13bb529e99249
   '@milkdown/plugin-block@7.25.0': 62617eebc98b8f9da4722b5b94b22aba3dcd080a540a03c11cd0e1eb0c7b614f
   '@openrouter/ai-sdk-provider@3.1.0': 77b20f8d66122bc047bb8fcfbc842cb8fc154048b98d182417217f3b1e3ff60c
   conf@14.0.0: 56254a98f20461a96d6b30db95d31a459ca15443a73844e166da79dcb6392d02
@@ -339,11 +339,11 @@ importers:
         specifier: 0.18.1
         version: 0.18.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@extend-ai/react-docx':
-        specifier: 0.15.0
-        version: 0.15.0(patch_hash=e7a6a5a08d4a4e777d68fa74bd5f232beb75c8aa3e10a0acf1c51abcf4c9d04d)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: 0.15.5
+        version: 0.15.5(patch_hash=4fbe91bb0ad59611d9f59a1fce6927e8ad71b459917cbff2bac13bb529e99249)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@extend-ai/react-pptx':
-        specifier: 0.1.2
-        version: 0.1.2(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        specifier: 0.7.0
+        version: 0.7.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@extend-ai/react-xlsx':
         specifier: 0.26.1
         version: 0.26.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -2088,8 +2088,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@extend-ai/react-docx@0.15.0':
-    resolution: {integrity: sha512-R1khJ85YXpXR9WJxqsZrulEXCmvMsPa50qAicEOohSlz62Cz7Gw7VMoYjsSA98yL0dNdfhoHoKgSe+4lvqZ8gQ==}
+  '@extend-ai/react-docx@0.15.5':
+    resolution: {integrity: sha512-GKPuPbHxjQo+TEuCKdtmp9LK/RameUy7SLoCHJM2xPRS5Fo6OuuOMUJHNROaNVBMuwMa+wO3MMa8P2HN4bQMZg==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -2099,11 +2099,16 @@ packages:
       react-dom:
         optional: true
 
-  '@extend-ai/react-pptx@0.1.2':
-    resolution: {integrity: sha512-eT1whkI0BjjNOXgBiJlR2wiAWDydhNY1DL0+2xBFzu0O88XPR+COuqkY6ia1JeXHegA/jjhxyHvMgurdOttReg==}
+  '@extend-ai/react-pptx@0.7.0':
+    resolution: {integrity: sha512-QXzaTl4nmpGIfMQYC3itxPUgCoRlywQvi6BkvOAWKlCYIeXnnXV6OqwPAnafhHjDKeoh5uoJmOSHaIKySHx6yQ==}
     peerDependencies:
       react: '>=18.2 <20'
       react-dom: '>=18.2 <20'
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
 
   '@extend-ai/react-xlsx@0.26.1':
     resolution: {integrity: sha512-FNhZvx2V6923/4SYQgCQ4vNqqMahFIRvrNZlDHcCalpSeuDgikpXB2GHMOm5iQr5ugfYUwzJrNKsPJs3rNydLg==}
@@ -4729,9 +4734,6 @@ packages:
 
   '@tanstack/virtual-core@3.19.17':
     resolution: {integrity: sha512-oPqgWxdEaEVPdksi76yQ0IuLWA/mPv/ThES3pbTVicrnHOhDAYJMWOrigfPwgTZO0LrebMM/TEW8/VqZWpNCrw==}
-
-  '@tanstack/virtual-core@3.19.7':
-    resolution: {integrity: sha512-gxy5SvH0mFRJ0YujtrflB/1HAu9Wn1KGvL0bjZfQkYVVMsIpQiwcf1mR06/ViN4NjllUb4HNCjqE9FGwgTvMCQ==}
 
   '@tanstack/virtual-file-routes@1.162.0':
     resolution: {integrity: sha512-uhOeFyxLcU41HzvrxsGpiWdcMbScY1EDgbZ5K7DVRMYInbLYWAC0EA/kx9wXAoSM8q82bUG2hRl8+EAjE6XAbA==}
@@ -8771,9 +8773,6 @@ packages:
   regex@6.1.0:
     resolution: {integrity: sha512-6VwtthbV4o/7+OaAF9I5L5V3llLEsoPyq9P1JVXkedTP33c7MfCG0/5NOPcSJn0TzXcG9YUrR0gQSWioew3LDg==}
 
-  regl@2.1.1:
-    resolution: {integrity: sha512-+IOGrxl3FZ8ZM9ixCWQZzFRiRn7Rzn9bu3iFHwg/yz4tlOUQgbO4PHLgG+1ZT60zcIV8tief6Qrmyl8qcoJP0g==}
-
   rehype-katex@7.0.1:
     resolution: {integrity: sha512-OiM2wrZ/wuhKkigASodFoo8wimG3H12LWQaH8qSPVJn9apWKFSH3YOCtbKpBorTVw/eI7cuT21XBbvwEswbIOA==}
 
@@ -9328,10 +9327,6 @@ packages:
 
   tokenx@2.1.1:
     resolution: {integrity: sha512-bzQX+Exzr+wF6eFfGkN5G6VDUY3v7BbceMsmWG5q2QqHFsU7UKt7HGl4g63HQLHubdYeU+B1mlU/d6Wax0oJaQ==}
-    hasBin: true
-
-  topojson-client@3.1.0:
-    resolution: {integrity: sha512-605uxS6bcYxGXw9qi62XyrV6Q3xwbndjachmNxu8HWTtVPxZfEJN9fd/SZS1Q54Sn2y0TMyMxFj/cJINqGHrKw==}
     hasBin: true
 
   totalist@3.0.1:
@@ -11143,7 +11138,7 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.2.0
 
-  '@extend-ai/react-docx@0.15.0(patch_hash=e7a6a5a08d4a4e777d68fa74bd5f232beb75c8aa3e10a0acf1c51abcf4c9d04d)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+  '@extend-ai/react-docx@0.15.5(patch_hash=4fbe91bb0ad59611d9f59a1fce6927e8ad71b459917cbff2bac13bb529e99249)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@chenglou/pretext': 1.0.0
       csstype: 3.2.3
@@ -11153,18 +11148,10 @@ snapshots:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
 
-  '@extend-ai/react-pptx@0.1.2(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tanstack/react-virtual': 3.14.32(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@tanstack/virtual-core': 3.19.7
-      d3-geo: 3.1.1
-      d3-hierarchy: 3.1.2
-      d3-scale: 4.0.2
-      d3-shape: 3.2.0
+  '@extend-ai/react-pptx@0.7.0(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    optionalDependencies:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)
-      regl: 2.1.1
-      topojson-client: 3.1.0
 
   '@extend-ai/react-xlsx@0.26.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
@@ -13747,8 +13734,6 @@ snapshots:
 
   '@tanstack/virtual-core@3.19.17': {}
 
-  '@tanstack/virtual-core@3.19.7': {}
-
   '@tanstack/virtual-file-routes@1.162.0': {}
 
   '@testing-library/dom@10.4.1':
@@ -14885,7 +14870,8 @@ snapshots:
 
   commander@15.0.0: {}
 
-  commander@2.20.3: {}
+  commander@2.20.3:
+    optional: true
 
   commander@5.1.0: {}
 
@@ -18041,8 +18027,6 @@ snapshots:
       regex-utilities: 2.3.0
     optional: true
 
-  regl@2.1.1: {}
-
   rehype-katex@7.0.1:
     dependencies:
       '@types/hast': 3.0.4
@@ -18744,10 +18728,6 @@ snapshots:
       ieee754: 1.2.1
 
   tokenx@2.1.1: {}
-
-  topojson-client@3.1.0:
-    dependencies:
-      commander: 2.20.3
 
   totalist@3.0.1: {}
 

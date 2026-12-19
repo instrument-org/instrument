@@ -1,8 +1,8 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index d12d26c..3307ab3 100644
+index 9525f33..619fd7e 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -40653,7 +40653,11 @@ function useDocxEditor(options = {}) {
+@@ -40854,7 +40854,11 @@ function useDocxEditor(options = {}) {
      });
      setStatus("Redo");
    }, [applyCanonicalEditorStateAction]);
@@ -14,7 +14,7 @@ index d12d26c..3307ab3 100644
      const onKeyDown = (event) => {
        if (event.defaultPrevented) {
          return;
-@@ -40697,7 +40701,7 @@ function useDocxEditor(options = {}) {
+@@ -40898,7 +40902,7 @@ function useDocxEditor(options = {}) {
      return () => {
        window.removeEventListener("keydown", onKeyDown);
      };
@@ -24,7 +24,7 @@ index d12d26c..3307ab3 100644
      (mutate) => {
        applyModelChange((current) => {
 diff --git a/dist/index.d.cts b/dist/index.d.cts
-index 75130f8..2072178 100644
+index 9e24cbb..97c33bd 100644
 --- a/dist/index.d.cts
 +++ b/dist/index.d.cts
 @@ -1641,6 +1641,12 @@ type DocxBorderPresetState = Record<DocxBorderPreset, boolean>;
@@ -41,7 +41,7 @@ index 75130f8..2072178 100644
       * Parsed document to use as the initial editor state without reading or
       * parsing the source again.
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 75130f8..2072178 100644
+index 9e24cbb..97c33bd 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -1641,6 +1641,12 @@ type DocxBorderPresetState = Record<DocxBorderPreset, boolean>;
@@ -58,10 +58,10 @@ index 75130f8..2072178 100644
       * Parsed document to use as the initial editor state without reading or
       * parsing the source again.
 diff --git a/dist/index.js b/dist/index.js
-index 1e2bb49..f09c50a 100644
+index 4e0ab7c..d7717ad 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -39125,7 +39125,11 @@ function useDocxEditor(options = {}) {
+@@ -39326,7 +39326,11 @@ function useDocxEditor(options = {}) {
      });
      setStatus("Redo");
    }, [applyCanonicalEditorStateAction]);
@@ -73,7 +73,7 @@ index 1e2bb49..f09c50a 100644
      const onKeyDown = (event) => {
        if (event.defaultPrevented) {
          return;
-@@ -39169,7 +39173,7 @@ function useDocxEditor(options = {}) {
+@@ -39370,7 +39374,7 @@ function useDocxEditor(options = {}) {
      return () => {
        window.removeEventListener("keydown", onKeyDown);
      };

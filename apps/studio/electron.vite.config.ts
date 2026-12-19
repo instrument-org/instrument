@@ -616,8 +616,6 @@ export default defineConfig(({ command }) => {
         // converted to ESM, so those are pre-bundled on their own.
         include: [
           "@extend-ai/react-docx > utif",
-          "@extend-ai/react-pptx > regl",
-          "@extend-ai/react-xlsx > regl",
           "@xmldom/xmldom",
           "react-dom/server",
         ],

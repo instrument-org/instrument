@@ -272,7 +272,12 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: packageVersion,
   },
   {
-    files: ["LICENSE", "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES"],
+    files: [
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md",
+      "THIRD_PARTY_LICENSES",
+      { from: "dist/Office-Font-Licenses.txt", to: "Office-Font-Licenses.txt" },
+    ],
     id: "react-pptx",
     license: () => "MIT",
     name: "@extend-ai/react-pptx",

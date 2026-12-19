@@ -17,8 +17,25 @@ const FADE_IN_MS = 100;
  * move. Returns the teardown.
  */
 export function installBlockHandle(ctx: Ctx, root: HTMLElement): () => void {
-  holdBetweenBlocks(ctx.get(blockServiceInstance.key));
+  const service = ctx.get(blockServiceInstance.key);
+  holdBetweenBlocks(service);
+  hideWhenChangedAfterLeaving(service);
   return fadeOnLanding(root);
+}
+
+/**
+ * Hides the handle when the document changes after the pointer has left the
+ * text, onto the handle itself or out of the editor. The plugin places the
+ * handle again on a change only while it knows the pointer's height, so
+ * otherwise the handle stays beside a block that may be gone, and holds the
+ * scroll area at the old length (markdown-editor.css).
+ */
+function hideWhenChangedAfterLeaving(service: BlockService) {
+  const refresh = service.refresh;
+  service.refresh = () => {
+    refresh();
+    service.syncActive();
+  };
 }
 
 /**

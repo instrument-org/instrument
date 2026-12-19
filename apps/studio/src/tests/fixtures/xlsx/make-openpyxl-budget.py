@@ -10,7 +10,7 @@ ws.append(["Item","Q1","Q2","Total"])
 for i in range(2,12): ws.append([f"Line {i}", i*10, i*12, f"=B{i}+C{i}"])
 ws["A1"].font=Font(bold=True); ws["A1"].fill=PatternFill("solid",fgColor="DDEEFF")
 ws.freeze_panes="A2"; ws.column_dimensions["A"].width=20
-ws.add_table(Table(displayName="T1",ref="A1:D11"))
+ws.add_table(Table(displayName="Budget",ref="A1:D11"))
 ws.conditional_formatting.add("D2:D11",ColorScaleRule(start_type="min",start_color="FFFFFF",end_type="max",end_color="63BE7B"))
 ws.conditional_formatting.add("B2:B11",CellIsRule(operator="greaterThan",formula=["50"],font=Font(color="9C0006")))
 dv=DataValidation(type="list",formula1='"Yes,No"'); ws.add_data_validation(dv); dv.add("E2:E11")

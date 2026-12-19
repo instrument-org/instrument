@@ -135,6 +135,10 @@ const worker = await instrument.worker("decode-worker.js");
 
 A worker script runs from a `blob:` URL, so it imports other files by full URL: `importScripts(instrument.folder + "lib.js")` in the page's terms, passed to it in a message.
 
+### Zoom
+
+The app's zoom (CSS `zoom` on the window's root) reaches the frame as its page zoom: inside it, pointer coordinates, `getBoundingClientRect()` and layout sizes all stay in the page's own px, and `devicePixelRatio` rises with the zoom (2 at 1x on a Retina screen, 2.5 at 1.25x). So a viewer needs no zoom handling for layout or clicks, and the host never passes coordinates across the frame. A canvas sizes its buffer from the current `devicePixelRatio` and redraws when `matchMedia(`(resolution: ${devicePixelRatio}dppx)`)` changes, since a zoom change can arrive without a resize.
+
 ## Limits
 
 - The page runs in a sandboxed frame with an opaque origin: no cookies, storage of the app's, or other pages.

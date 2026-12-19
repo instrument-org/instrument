@@ -34,7 +34,7 @@ describe("requestDecision", () => {
   it.each([
     { models: ["instrument/decision"], type: OUR_MODELS.providerType },
     {
-      models: ["~typesafe/jev-latest", "typesafe/jev-1.13"],
+      models: ["~typesafe/jev-latest", "typesafe/jev-1.16"],
       type: "openrouter",
     },
   ])(

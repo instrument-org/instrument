@@ -166,6 +166,7 @@ async function loadFallbackIcon() {
   }
   try {
     const iconModule = await import("../../../resources/icon.png?asset");
+    // oxlint-disable-next-line studio/no-sync-content-read -- the app's own icon, in its bundle on local disk
     const image = nativeImage.createFromPath(iconModule.default);
     if (!image.isEmpty()) {
       fallbackIcon = image.resize({

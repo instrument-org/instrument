@@ -45,8 +45,38 @@
       "files": ["src/client/**"],
       "rules": {
         "studio/curly-apostrophes": "error",
+        "studio/missing-from-presence": [
+          "error",
+          {
+            // Screens from before the rule that call something missing on
+            // their own. A count only falls: take the words from the shared
+            // presence, then lower the file's count.
+            "src/client/components/agent-files-block.tsx": 1,
+            "src/client/components/file-preview-card.tsx": 2,
+            "src/client/components/file-preview-list-item.tsx": 2,
+            "src/client/components/markdown-editor/html-render.ts": 1,
+            "src/client/components/markdown-editor/images.ts": 1,
+            "src/client/components/path-chip.tsx": 1,
+            "src/client/components/picture-card.tsx": 1,
+            "src/client/components/settings/storage-section.tsx": 1,
+            "src/client/components/setup/steps/lost-folder.tsx": 1,
+            "src/client/components/video-card.tsx": 1,
+            "src/client/components/window/chat-screen.tsx": 1
+          }
+        ],
         "studio/float-outside-tab": "error",
         "studio/scroll-fade": "error"
+      }
+    },
+    {
+      // The shared presence, where a screen's words for something that
+      // isn't here come from.
+      "files": [
+        "src/client/components/window/not-found.tsx",
+        "src/client/hooks/use-file-presence.ts"
+      ],
+      "rules": {
+        "studio/missing-from-presence": "off"
       }
     },
     {
@@ -61,7 +91,8 @@
       // A test's strings are inputs and expectations, written as typed.
       "files": ["**/*.test.*"],
       "rules": {
-        "studio/curly-apostrophes": "off"
+        "studio/curly-apostrophes": "off",
+        "studio/missing-from-presence": "off"
       }
     },
     {
@@ -161,6 +192,7 @@
           }
         ],
         "studio/no-os-words": "error",
+        "studio/no-unbounded-workspace-read": "error",
         "studio/no-whole-query-result": "error",
         "studio/stage-reader-opts-out": "error"
       }
@@ -184,7 +216,8 @@
       "rules": {
         "studio/no-bare-windows-program": "off",
         "studio/no-junction-following-fs": "off",
-        "studio/no-read-error-as-missing": "off"
+        "studio/no-read-error-as-missing": "off",
+        "studio/no-unbounded-workspace-read": "off"
       }
     },
     {

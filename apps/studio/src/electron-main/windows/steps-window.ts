@@ -98,6 +98,7 @@ let appIcon: Promise<string> | undefined;
 function readAppIcon(): Promise<string> {
   appIcon ??= import("../../../resources/icon.png?asset")
     .then((icon) => {
+      // oxlint-disable-next-line studio/no-sync-content-read -- the app's own icon, in its bundle on local disk
       const image = nativeImage.createFromPath(icon.default);
       return image.isEmpty() ? "" : headIcon(image);
     })

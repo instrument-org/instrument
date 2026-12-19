@@ -305,6 +305,7 @@ async function draw(
   if (!/\.(?:jpe?g|png)$/i.test(hostPath)) {
     return null;
   }
+  // oxlint-disable-next-line studio/no-sync-content-read -- reads the picture where it is, a file kept by name only included
   const image = nativeImage.createFromPath(hostPath);
   if (image.isEmpty()) {
     return null;

@@ -144,6 +144,25 @@
       "files": ["src/**"],
       "rules": {
         "studio/no-bare-windows-program": "error",
+        "studio/no-unbounded-workspace-read": [
+          "error",
+          {
+            // Reads from before the rule with no time limit. A count only
+            // falls: read with readPromptly, or say in a disable comment
+            // why nothing waits on the read, then lower the file's count.
+            "src/lib/activity/store.ts": 1,
+            "src/lib/apps/icon.ts": 1,
+            "src/lib/chat/legacy-projects.ts": 4,
+            "src/lib/drafts/draft-folder.ts": 1,
+            "src/lib/folder-fingerprint.ts": 1,
+            "src/lib/instructions-file.ts": 1,
+            "src/lib/permissions/move-project-folders.ts": 1,
+            "src/lib/projects-move.ts": 1,
+            "src/lib/record-folders.ts": 2,
+            "src/lib/skill-runtime.ts": 1,
+            "src/lib/synced-store/synced-store.ts": 1
+          }
+        ],
         "studio/no-word-matching": [
           "error",
           {
@@ -281,7 +300,8 @@
       "rules": {
         "studio/no-bare-windows-program": "off",
         "studio/no-junction-following-fs": "off",
-        "studio/no-read-error-as-missing": "off"
+        "studio/no-read-error-as-missing": "off",
+        "studio/no-unbounded-workspace-read": "off"
       }
     },
     {

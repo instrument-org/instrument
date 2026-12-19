@@ -302,6 +302,7 @@ async function bootstrapPrimaryInstance() {
           app.dock?.setIcon(icon);
           return;
         }
+        // oxlint-disable-next-line studio/no-sync-content-read -- the app's own icon, in its bundle on local disk
         const image = nativeImage.createFromPath(icon);
         const { width, height } = image.getSize();
         const bitmap = image.toBitmap();

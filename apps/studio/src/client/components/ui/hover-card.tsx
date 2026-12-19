@@ -11,14 +11,22 @@ function HoverCard({
   return <HoverCardPrimitive.Root data-slot="hover-card" {...props} />;
 }
 
+/** As `PopoverContent`'s, in the layout px the content is laid out in. */
+const AVAILABLE_HEIGHT =
+  "calc(var(--radix-hover-card-content-available-height, 100vh) / var(--content-zoom))";
+
 function HoverCardContent({
   align = "center",
   className,
   collisionPadding,
+  maxHeight,
   sideOffset = 4,
   style,
   ...props
-}: React.ComponentProps<typeof HoverCardPrimitive.Content>) {
+}: React.ComponentProps<typeof HoverCardPrimitive.Content> & {
+  /** Intrinsic height the card wants, capped by the room it has (as `PopoverContent`'s). */
+  maxHeight?: string;
+}) {
   const container = usePortalContainer();
   const chromeCollisionPadding = useChromeCollisionPadding(collisionPadding);
 
@@ -36,7 +44,11 @@ function HoverCardContent({
         collisionPadding={chromeCollisionPadding}
         data-slot="hover-card-content"
         sideOffset={sideOffset}
-        style={useAppZoomStyle(style)}
+        style={useAppZoomStyle(
+          maxHeight
+            ? { ...style, maxHeight: `min(${maxHeight}, ${AVAILABLE_HEIGHT})` }
+            : style,
+        )}
         {...props}
       />
     </HoverCardPrimitive.Portal>

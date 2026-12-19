@@ -1,6 +1,14 @@
+import {
+  type CloudFileChecks,
+  type FilePresence,
+  filePresence,
+  filePresenceSync,
+  keptByNameOnly,
+} from "@instrument-org/workspace/workspace-files";
 import fs from "node:fs";
 
 import { isDataless as hasDatalessFlag } from "./mac-native";
+import { cloudServiceHere } from "./workspace-folder-check";
 
 /**
  * Whether a file is on this computer by name only, its contents kept by a
@@ -15,14 +23,37 @@ export function isDataless(file: string): boolean {
     return false;
   }
   try {
-    // A file with contents and no blocks on disk is the only kind that can
-    // be one, so most files are answered without reading its flags.
-    const stats = fs.statSync(file);
-    if (!stats.isFile() || stats.blocks !== 0 || stats.size === 0) {
-      return false;
-    }
-    return hasDatalessFlag(file);
+    return isDatalessWith(file, fs.statSync(file));
   } catch {
     return false;
   }
+}
+
+/**
+ * {@link isDataless} for a file already stat-ed: a file with contents and no
+ * blocks on disk is the only kind that can be one, so most files are
+ * answered without reading its flags.
+ */
+function isDatalessWith(file: string, stats: fs.Stats): boolean {
+  return keptByNameOnly(stats) && hasDatalessFlag(file);
+}
+
+/**
+ * This computer's way of telling where a file is (`filePresence`): the cloud
+ * service syncing its folder (`cloudServiceHere`) and its dataless flag.
+ * Handed to the workspace too, so the app and the agent answer alike.
+ */
+export const CLOUD_FILE_CHECKS: CloudFileChecks = {
+  cloudServiceOf: (file) => cloudServiceHere(file),
+  isDataless: isDatalessWith,
+};
+
+/** Where a file of the person's is (`FilePresence`), on this computer. */
+export function presenceOf(file: string): Promise<FilePresence> {
+  return filePresence(file, CLOUD_FILE_CHECKS);
+}
+
+/** {@link presenceOf} on the calling thread, for a launch step. */
+export function presenceOfSync(file: string): FilePresence {
+  return filePresenceSync(file, CLOUD_FILE_CHECKS);
 }

@@ -25,6 +25,7 @@ import { type DeviceId } from "./lib/records/device-id";
 import { type SkillFeature } from "./lib/skill-features";
 import { type MemoryLevel } from "./machines/page-lifetime";
 import { type BrowserSite } from "./schemas/browser-site";
+import { type CloudService } from "./schemas/cloud-service";
 import { type ChatId } from "./schemas/chat-id";
 import { type SessionMessageDataPart } from "./schemas/session/message-data-part";
 import { type AbsolutePath, type WorkspaceDir } from "./schemas/paths";
@@ -758,6 +759,18 @@ export interface WorkspaceConfig {
    * only, without reading it, and answers once asked. Absent, nothing asks.
    */
   requestDownload?: (file: string) => Promise<void>;
+  /**
+   * The cloud service syncing the folder a path is in (`cloudServiceOf` on
+   * this computer), which `filePresence` asks to tell a file not delivered
+   * yet from one that is gone. Absent, no folder is taken for a synced one.
+   */
+  cloudServiceOf?: (file: string) => CloudService | undefined;
+  /**
+   * Whether a file is on this computer by name only, read from its own flag
+   * (macOS's `SF_DATALESS`) without downloading it. Absent, its block count
+   * alone tells (`keptByNameOnly`).
+   */
+  isDataless?: (file: string) => boolean;
   trashItem: (path: AbsolutePath) => Promise<void>;
   /**
    * Moves a thing to the Trash where Undo can put it back, answering the id

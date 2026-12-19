@@ -57,8 +57,10 @@ import {
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
 import { getSignedInUser } from "@/electron-main/lib/get-signed-in-user";
+import { cloudServiceHere } from "@/electron-main/lib/workspace-folder-check";
 import {
   finderEntries,
+  isDataless,
   macAppAccess,
   macAppsServerPath,
   macHelperBinPath,
@@ -361,6 +363,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         ? path.join(process.resourcesPath, PACKAGED_RESOURCES.systemSkills)
         : UNPACKAGED_SYSTEM_SKILLS_DIR,
       requestDownload,
+      cloudServiceOf: (file) => cloudServiceHere(file),
+      isDataless,
       trashItem: (pathToTrash) => shell.trashItem(pathToTrash),
       trashItemUndoably: (at) => trashJournaled(at, { onlyById: true }),
       putBackFromTrash: putBackJournaled,

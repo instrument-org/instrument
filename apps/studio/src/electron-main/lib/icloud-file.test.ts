@@ -4,12 +4,17 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CLOUD_DOWNLOAD_MAX_BYTES } from "./cloud-download";
-import { isDataless } from "./dataless";
+import { filePresence } from "@instrument-org/workspace/workspace-files";
+
+import { isDataless, presenceOf } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
 import { getNetworkStatus } from "./network-status";
 import { cloudServiceHere } from "./workspace-folder-check";
 
-vi.mock("./dataless", () => ({ isDataless: vi.fn(() => false) }));
+vi.mock("./dataless", () => ({
+  isDataless: vi.fn(() => false),
+  presenceOf: vi.fn(),
+}));
 vi.mock("./network-status", () => ({
   getNetworkStatus: vi.fn(() => "online"),
 }));
@@ -22,6 +27,13 @@ let folder: string;
 beforeEach(async () => {
   folder = await fs.mkdtemp(path.join(os.tmpdir(), "icloud-file-"));
   vi.mocked(isDataless).mockReset().mockReturnValue(false);
+  // The real presence, told by the mocked flag and service.
+  vi.mocked(presenceOf).mockImplementation((file) =>
+    filePresence(file, {
+      cloudServiceOf: (at) => cloudServiceHere(at),
+      isDataless: (at) => isDataless(at),
+    }),
+  );
   vi.mocked(getNetworkStatus).mockReset().mockReturnValue("online");
   vi.mocked(cloudServiceHere).mockReset().mockReturnValue("icloud-drive");
 });

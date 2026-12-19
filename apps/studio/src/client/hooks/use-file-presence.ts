@@ -24,12 +24,33 @@ export const ICLOUD_RECHECK_MS = 3000;
 /** Where a card's file still on its way from iCloud Drive stands. */
 export type ICloudCardState = "downloading" | "not-synced" | "waiting";
 
+/**
+ * Why a card's file isn't here to show: on its way from iCloud Drive
+ * (`ICloudCardState`), or `missing`: nothing at its path, and nothing says
+ * it is on its way.
+ */
+export type FileAbsence = ICloudCardState | "missing";
+
+/**
+ * What a card says in place of a file's kind while it isn't here: the one
+ * place a card's words for an absent file come from.
+ */
+export function fileAbsenceLabel(absence: FileAbsence): string {
+  switch (absence) {
+    case "downloading":
+      return "Downloading…";
+    case "missing":
+      return FILE_MISSING_LABEL;
+    case "not-synced":
+      return "Not synced yet";
+    case "waiting":
+      return "Waiting for iCloud Drive";
+  }
+}
+
 /** What a card says in place of a file's kind while it is on its way from iCloud Drive. */
 export function iCloudCardLabel(state: ICloudCardState): string {
-  if (state === "downloading") {
-    return "Downloading…";
-  }
-  return state === "waiting" ? "Waiting for iCloud Drive" : "Not synced yet";
+  return fileAbsenceLabel(state);
 }
 
 /**
@@ -55,8 +76,11 @@ export function iCloudCardLabel(state: ICloudCardState): string {
 export function useFilePresence<T extends HTMLElement>(
   url: string | undefined,
 ): {
+  /** Why the file isn't here, while it isn't: what the card says, through `fileAbsenceLabel`. */
+  absence?: FileAbsence;
   /** Where the file stands while it is on its way from iCloud Drive. */
   iCloud?: ICloudCardState;
+  /** Whether the origin found nothing at the file's path. */
   isMissing: boolean;
   /** A picture's size in pixels, where the origin read it from the file's head. */
   pictureSize?: { height: number; width: number };
@@ -106,9 +130,12 @@ export function useFilePresence<T extends HTMLElement>(
   } else if (onItsWay !== undefined) {
     iCloud = onItsWay === "downloading" ? "downloading" : "waiting";
   }
+  const isMissing = isAnswered && found.isGone === true;
+  const absence = iCloud ?? (isMissing ? "missing" : undefined);
   return {
+    ...(absence === undefined ? {} : { absence }),
     ...(iCloud === undefined ? {} : { iCloud }),
-    isMissing: isAnswered && found.isGone === true,
+    isMissing,
     pictureSize: isAnswered ? found.pictureSize : undefined,
     ref,
     size: isAnswered ? found.size : undefined,

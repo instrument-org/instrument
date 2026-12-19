@@ -609,4 +609,30 @@ describe("a turn this computer asked of another", () => {
     expect(ids.at(-1)).toBe(sent[0]?.value.message.id);
     expect((sent[0]?.value.message.id ?? "") > chat.messageId).toBe(true);
   });
+
+  it("runs here once when Run here is pressed twice", async () => {
+    const chat = await askedThere();
+    const set = await setChatModel(
+      chat.chatId,
+      AIGatewayModelURI.Schema.parse(
+        "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here",
+      ),
+    );
+    if (set.isErr()) throw set.error;
+    const sent: unknown[] = [];
+    // Only `send` is read.
+    const workspaceRef = {
+      send: (event: unknown) => sent.push(event),
+    } as unknown as WorkspaceActorRef;
+
+    const ran = await Promise.all([
+      runAskedTurnHere({ chatId: chat.chatId, workspaceRef }),
+      runAskedTurnHere({ chatId: chat.chatId, workspaceRef }),
+    ]);
+
+    expect(ran).toEqual([true, false]);
+    expect(sent).toHaveLength(1);
+    // Its turn begun here, the note over the box goes before the reply comes.
+    expect(await turnElsewhere(chat.chatId)).toBeUndefined();
+  });
 });

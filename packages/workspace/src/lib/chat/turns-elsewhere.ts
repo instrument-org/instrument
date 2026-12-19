@@ -27,6 +27,7 @@ import {
 import { TypedError } from "../errors";
 import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { getCurrentDate } from "../get-current-date";
+import { createWriteQueue } from "../create-write-queue";
 import { computerNotesMessage } from "../new-message";
 import { sessionOfChat } from "../record-folders";
 import { updateSessionTitle } from "../update-session-title";
@@ -210,7 +211,12 @@ export async function turnElsewhere(
     return undefined;
   }
   const after = messages.slice(at);
-  const answered = after.some((message) => message.role === "assistant");
+  // A reply, or the notes Run here started its turn with.
+  const answered = after.some(
+    (message) =>
+      message.role === "assistant" ||
+      (message.role === "user" && message.metadata.turnAsk === ask.id),
+  );
   const fields = {
     askId: ask.id,
     at: ask.at,
@@ -439,13 +445,29 @@ export async function takeBackAskedTurn(
   return retracted.isOk() ? { draftIds: [draftId] } : undefined;
 }
 
+/** One Run here at a time per chat, so a second press finds the first one's turn begun. */
+const runsHereInOrder = createWriteQueue();
+
 /**
  * Run here: the newest turn this computer asked another one to run in a
  * chat, taken back and run on this computer instead, on the model it asked
  * for where this computer lists it, otherwise on the chat's model here.
- * False when there is none to run, or it was taken there.
+ * False when there is none to run, it was taken there, or its turn has
+ * begun.
  */
 export async function runAskedTurnHere({
+  chatId,
+  workspaceRef,
+}: {
+  chatId: ChatId;
+  workspaceRef: WorkspaceActorRef;
+}): Promise<boolean> {
+  return await runsHereInOrder(chatId, () =>
+    runAskedTurnHereNow({ chatId, workspaceRef }),
+  );
+}
+
+async function runAskedTurnHereNow({
   chatId,
   workspaceRef,
 }: {
@@ -469,10 +491,9 @@ export async function runAskedTurnHere({
   const messages = history.value.messages;
   const at = messages.findIndex(({ id }) => id === newest.ask.turn.message);
   const message = messages[at];
-  if (
-    message?.role !== "user" ||
-    messages.slice(at + 1).some((each) => each.role === "assistant")
-  ) {
+  // Anything after the message is its turn begun: the notes that start it
+  // here, or a reply.
+  if (message?.role !== "user" || messages.length > at + 1) {
     return false;
   }
   const model =
@@ -486,6 +507,7 @@ export async function runAskedTurnHere({
     ...(newest.ask.turn.choice ? { choice: newest.ask.turn.choice } : {}),
     message,
     model,
+    turnAsk: newest.ask.id,
     workspaceRef,
   });
   return true;

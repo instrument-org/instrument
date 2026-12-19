@@ -271,8 +271,9 @@ export namespace SessionMessage {
      */
     sentWith: StoreId.MessageSchema.optional(),
     /**
-     * On the notes a computer writes to run a turn another computer asked
-     * of it, that ask's id: the turn begun, so it runs once.
+     * On the notes that start a turn asked of another computer, on that
+     * computer or, with Run here, on the one that asked: that ask's id, the
+     * turn begun, so it runs once.
      */
     turnAsk: z.string().optional(),
   });

@@ -559,6 +559,7 @@ function PickerPanel({
   );
   const scrollRef = useRef<HTMLDivElement>(null);
   const engaged = usePanelEngaged();
+  const detailsCards = useDetailsCards();
 
   const { data: billingStatus } = useBillingStatus();
   const heldBack = modelsHeldBack(billingStatus, new Date());
@@ -607,6 +608,9 @@ function PickerPanel({
       {...engaged}
       label="Search models"
       onKeyDown={(event) => {
+        if (!movesHighlight(event.nativeEvent)) {
+          detailsCards.showForKeys(undefined);
+        }
         if (event.key !== "ArrowRight" || !rowChoices) {
           return;
         }
@@ -626,6 +630,18 @@ function PickerPanel({
           event.preventDefault();
           setLevelsFor(uri ?? undefined);
         }
+      }}
+      onKeyUp={(event) => {
+        if (movesHighlight(event.nativeEvent)) {
+          detailsCards.showForKeys(
+            event.currentTarget
+              .querySelector('[data-slot="command-item"][data-selected="true"]')
+              ?.getAttribute("data-value") ?? undefined,
+          );
+        }
+      }}
+      onPointerMove={() => {
+        detailsCards.showForKeys(undefined);
       }}
       shouldFilter={false}
     >
@@ -720,6 +736,7 @@ function PickerPanel({
                 />
               ) : (
                 <VirtualRows
+                  detailsCards={detailsCards}
                   offer={offer}
                   onAction={onAction}
                   onOpenLink={onOpenLink}
@@ -1130,6 +1147,7 @@ function OurModelsPrivacy({ onOpenLink }: { onOpenLink: () => void }) {
 }
 
 function VirtualRows({
+  detailsCards,
   offer,
   onAction,
   onOpenLink,
@@ -1140,6 +1158,7 @@ function VirtualRows({
   scrollRef,
   selectedModel,
 }: {
+  detailsCards: DetailsCards;
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
   onOpenLink: () => void;
@@ -1153,7 +1172,6 @@ function VirtualRows({
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
-  const detailsDelay = useDetailsDelay();
 
   // Where the rows start within the scroll, read after every render: what
   // moves them is the notice above them coming and going, and
@@ -1285,7 +1303,7 @@ function VirtualRows({
             ) : (
               <ModelRow
                 chosen={selectedModel?.uri === row.model.uri}
-                detailsDelay={detailsDelay}
+                detailsCards={detailsCards}
                 offer={selectedModel?.uri === row.model.uri ? offer : undefined}
                 onAction={onAction}
                 onOpenLink={onOpenLink}
@@ -1434,52 +1452,96 @@ function AutoOnly({
   );
 }
 
-/** How long the pointer rests on a row before its details card opens. */
+/** How long the pointer or the keys rest on a row before its details card opens. */
 const DETAILS_OPEN_DELAY_MS = 300;
 /** How long after a card closes the next row's opens at once. */
 const DETAILS_WARM_MS = 500;
 
-type DetailsDelay = ReturnType<typeof useDetailsDelay>;
+/** The keys that move the list's highlight, after which its row shows its card. */
+function movesHighlight(event: KeyboardEvent) {
+  const letter = event.ctrlKey ? event.key : undefined;
+  return (
+    ["ArrowDown", "ArrowUp", "End", "Home"].includes(event.key) ||
+    (letter !== undefined && ["j", "k", "n", "p"].includes(letter))
+  );
+}
+
+type DetailsCards = ReturnType<typeof useDetailsCards>;
 
 /**
- * The details cards' delay, shared by the list's rows: the first card waits
- * for the pointer to rest, and while one is open or just closed the next
- * opens at once, as tooltips do, so moving down the list keeps a card up.
+ * When the list's rows show their details cards: the row the pointer rests
+ * on, or the row the arrow keys stopped on. The first card waits, and while
+ * one is open or just closed the next opens at once, as tooltips do, so
+ * moving down the list keeps a card up.
  */
-function useDetailsDelay() {
+function useDetailsCards() {
   const [warm, setWarm] = useState(false);
-  const openFor = useRef<string>(undefined);
+  // The row the keys stopped on, once its wait is over.
+  const [keyedFor, setKeyedFor] = useState<string>();
+  const hoveredFor = useRef<string>(undefined);
   const cooling = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const keyWait = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(
     () => () => {
       clearTimeout(cooling.current);
+      clearTimeout(keyWait.current);
     },
     [],
   );
+  const cool = () => {
+    clearTimeout(cooling.current);
+    cooling.current = setTimeout(() => {
+      setWarm(false);
+    }, DETAILS_WARM_MS);
+  };
+  const open = () => {
+    clearTimeout(cooling.current);
+    setWarm(true);
+  };
   return {
-    onOpenChange: (uri: string, open: boolean) => {
-      if (open) {
-        clearTimeout(cooling.current);
-        openFor.current = uri;
-        setWarm(true);
+    keyedFor,
+    /** A row's card opened or closed under the pointer, or was dismissed. */
+    onOpenChange: (uri: string, isOpen: boolean) => {
+      if (isOpen) {
+        hoveredFor.current = uri;
+        open();
         return;
+      }
+      if (keyedFor === uri) {
+        setKeyedFor(undefined);
       }
       // The card left behind closes after the next one opened.
-      if (openFor.current !== uri) {
-        return;
+      if (hoveredFor.current === uri) {
+        hoveredFor.current = undefined;
+        cool();
       }
-      openFor.current = undefined;
-      cooling.current = setTimeout(() => {
-        setWarm(false);
-      }, DETAILS_WARM_MS);
     },
     openDelay: warm ? 0 : DETAILS_OPEN_DELAY_MS,
+    /** The row the keys stopped on, or none once the pointer or another key takes over. */
+    showForKeys: (uri: string | undefined) => {
+      clearTimeout(keyWait.current);
+      if (uri === undefined) {
+        if (keyedFor !== undefined) {
+          setKeyedFor(undefined);
+          cool();
+        }
+      } else if (warm) {
+        setKeyedFor(uri);
+        open();
+      } else {
+        setKeyedFor(undefined);
+        keyWait.current = setTimeout(() => {
+          setKeyedFor(uri);
+          open();
+        }, DETAILS_OPEN_DELAY_MS);
+      }
+    },
   };
 }
 
 function ModelRow({
   chosen,
-  detailsDelay,
+  detailsCards,
   offer,
   onAction,
   onOpenLink,
@@ -1488,7 +1550,7 @@ function ModelRow({
   rowLevels,
 }: {
   chosen: boolean;
-  detailsDelay: DetailsDelay;
+  detailsCards: DetailsCards;
   /** On the chosen row, the newer release to switch to, beside what replaced it. */
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
@@ -1503,13 +1565,16 @@ function ModelRow({
   // recommends says so on its row, as Auto does.
   const recommended =
     isOurOwnModel(model) && model.tags.includes("recommended");
+  const [hovered, setHovered] = useState(false);
   return (
     <HoverCard
       closeDelay={100}
       onOpenChange={(open) => {
-        detailsDelay.onOpenChange(model.uri, open);
+        setHovered(open);
+        detailsCards.onOpenChange(model.uri, open);
       }}
-      openDelay={detailsDelay.openDelay}
+      open={hovered || detailsCards.keyedFor === model.uri}
+      openDelay={detailsCards.openDelay}
     >
       <HoverCardTrigger asChild>
         <CommandItem

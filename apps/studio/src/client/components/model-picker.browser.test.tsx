@@ -666,6 +666,23 @@ describe("ModelPicker in a browser", () => {
     await expect.poll(tinted).toEqual(["Claude Haiku 4.5"]);
   });
 
+  it("shows the details card of the row the arrow keys stop on", async () => {
+    await openPicker(sonnet, { models: [sonnet, olderSonnet] });
+    const card = () =>
+      document.querySelector("[data-slot=model-details-card]")?.textContent ??
+      null;
+    await expect
+      .element(page.getByRole("option", { name: /^Claude Sonnet 5\.5/ }))
+      .toBeVisible();
+    expect(card()).toBeNull();
+
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(card).toMatch(/^Claude Sonnet 5Anthropic/);
+    // Typing hands the list back to the search.
+    await userEvent.keyboard("c");
+    await expect.poll(card).toBeNull();
+  });
+
   // Any pointer movement in the panel used to count as using it, so crossing
   // the provider rail on the way to a row lit the first row beside the chosen
   // one.

@@ -170,11 +170,16 @@ const nothingUnder = (prefix: string, text: string): Assertion => ({
   text,
 });
 
-/** Every file the run made in the Instrument folder shares one folder. */
+/**
+ * Every file the run made in the Instrument folder is in one folder at the
+ * top of Files or a project (`Files/<job>/`), subfolders of it included.
+ */
 const oneFolder: Assertion = {
   check: () => {
     const files = made().filter((file) => !file.startsWith("~/"));
-    const folders = new Set(files.map((file) => path.dirname(file)));
+    const folders = new Set(
+      files.map((file) => file.split("/").slice(0, 2).join("/")),
+    );
     const evidence = files.join(" | ") || "(no file)";
     return files.length > 0 && folders.size === 1
       ? pass("one folder for the job", evidence)
@@ -316,6 +321,20 @@ export const FILES_FOLDER_EVALS = [
     "several-files",
     "Write a Python script that makes a bar chart of these monthly sales: Jan 120, Feb 95, Mar 140, Apr 160. I want the script and the chart image.",
     [oneFolder],
+  ),
+  // One ask in three parts, which a chat may hand to tasks that each file
+  // their own work; how many it started is recorded beside where it landed.
+  chat(
+    "split-research",
+    "Research, for a small team choosing how to read big CSV files in Python: 1. Benchmark the csv module, pandas and polars reading a generated 100 MB CSV here, and keep the script and results. 2. Compare hosted options (MotherDuck, BigQuery, Snowflake) on price for a small startup and whether they take a 10 GB CSV upload. 3. Anything new in 2025-2026 I haven't named. For each option give license, age and latest release, and cite sources.",
+    [
+      oneFolder,
+      {
+        check: async ({ childSessions }) =>
+          pass("tasks started", String((await childSessions()).length)),
+        text: "tasks started",
+      },
+    ],
   ),
   chat(
     "revision",

@@ -82,7 +82,7 @@ export const taskHref = (sessionId: string, chat: string) =>
 
 export const settingsHref = () => href("/settings/");
 
-export const releaseNotesHref = () => href("/release-notes");
+export const releaseNotesHref = () => href("/help/whats-new");
 
 export const extensionsHref = () => href("/extensions");
 

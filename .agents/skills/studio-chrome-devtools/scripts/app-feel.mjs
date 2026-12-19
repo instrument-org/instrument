@@ -1,7 +1,7 @@
 // Times how the app window answers what a person does, one interaction at a
 // time, against the budgets in app-feel-budgets.json: a key typed into the
-// composer, a new tab, a tab switch, a tab group switch to a chat and to a
-// page hidden over 5 s, the side panel, the command menu opened and typed
+// composer, a new tab, a tab switch, a tab group switch to a chat, to a group
+// of a task beside its chat and to a page hidden over 5 s, the side panel, the command menu opened and typed
 // into, and a reply streaming in with keys typed while it does. Each step is
 // repeated (`reps`, 10, or APP_FEEL_REPS), once at full speed and once with
 // the app's renderers and helpers kept on the efficiency cores
@@ -9,7 +9,8 @@
 // instance's debugging port, put back with `-B` after; main keeps its
 // speed), and a third time under the perf probe for what each renders. It
 // boots nothing: it drives a running instance on a fixture, and finds or
-// builds its scene there (a chat with a second tab, a local page, Settings).
+// builds its scene there (a chat with a second tab, a task with its chat in a
+// second tab, a local page, Settings).
 //
 //   scripts/studio-drive boot --purpose "app feel" --workspace documents
 //   scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/app-feel.mjs --allow-reload --quiet --workspace documents
@@ -64,6 +65,7 @@ import {
   chatHref,
   releaseNotesHref,
   settingsHref,
+  taskHref,
 } from "../../../../apps/studio/scripts/drive-routes.ts";
 import { installProbe } from "./perf-screens.mjs";
 import { sleep } from "./studio-app.mjs";
@@ -307,6 +309,7 @@ const STEPS = [
   { budgets: ["switch"], name: "⌘T new tab" },
   { budgets: ["switch", "press"], name: "tab switch" },
   { budgets: ["switch", "press"], name: "group switch to a chat" },
+  { budgets: ["switch", "press"], name: "group switch to a task and its chat" },
   { budgets: ["switch", "press"], name: "group switch to a page hidden 5 s" },
   { budgets: ["transition"], name: "side panel open" },
   { budgets: ["switch", "transition"], name: "⌘K open" },
@@ -442,20 +445,40 @@ async function measure(app, args, pageUrl) {
     }));
   // A chat opens in the group it last had up, which need not be a new one,
   // so each group is found by what it shows. A second run in one instance
-  // finds the first's.
-  const holding = async (prefix) =>
-    (await sceneNow()).find((group) =>
-      group.tabs.some((tab) => tab.startsWith(prefix)),
+  // finds the first's. The fixture's window opens with the chat's group.
+  const holding = async (prefix, { without } = {}) =>
+    (await sceneNow()).find(
+      (group) =>
+        group.tabs.some((tab) => tab.startsWith(prefix)) &&
+        !(without && group.tabs.some((tab) => tab.startsWith(without))),
     )?.id;
   const groups = {};
-  groups.chat = await holding(chatHref(chat));
+  groups.chat = await holding(chatHref(chat), { without: "/tasks/" });
   if (!groups.chat) {
     await newGroup();
     await app.goto(chatHref(chat));
     await sleep(800);
+    groups.chat = await holding(chatHref(chat), { without: "/tasks/" });
+  }
+  if (groups.chat && !(await holding(releaseNotesHref()))) {
+    await openGroup(groups.chat);
     await w.goto(releaseNotesHref(), { newTab: true });
     await sleep(800);
-    groups.chat = await holding(chatHref(chat));
+  }
+  // The task first, since a chat already open in a group is shown there
+  // rather than opened again; its chat then goes in a second tab, and the
+  // task is put back up.
+  groups.task = await holding("/tasks/");
+  const task = (await app.rpc("workspace.chats.tasks", { id: chat }))[0]?.id;
+  if (!groups.task && task) {
+    await newGroup();
+    await app.goto(taskHref(task, chat));
+    await sleep(800);
+    await w.goto(chatHref(chat), { newTab: true });
+    await sleep(800);
+    await click("[data-group-up] [role=tab]", 0);
+    await sleep(500);
+    groups.task = await holding("/tasks/");
   }
   groups.page = await holding(pageUrl);
   if (!groups.page) {
@@ -475,7 +498,7 @@ async function measure(app, args, pageUrl) {
   }
   const scene = await sceneNow();
   say(`scene ${JSON.stringify(scene)}`);
-  if (!groups.chat || !groups.page || !groups.screens) {
+  if (!groups.chat || !groups.task || !groups.page || !groups.screens) {
     throw new Error(`The scene came out short: ${JSON.stringify(scene)}`);
   }
   // The drive words keep the accessibility tree; a person's window has none.
@@ -745,6 +768,14 @@ async function measure(app, args, pageUrl) {
     "group switch to a chat": {
       act: () => click(`[data-group-row="${groups.chat}"]`),
       before: showChatTab,
+      each: async () => {
+        await openGroup(groups.screens);
+        await sleep(800);
+      },
+      types: MOUSE,
+    },
+    "group switch to a task and its chat": {
+      act: () => click(`[data-group-row="${groups.task}"]`),
       each: async () => {
         await openGroup(groups.screens);
         await sleep(800);

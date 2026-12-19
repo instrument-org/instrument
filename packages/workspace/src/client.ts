@@ -202,6 +202,7 @@ export {
 } from "./lib/prompt-card";
 export {
   isAgentSendable,
+  messageCopiesIn,
   messageFenceOf,
   messageSentAt,
 } from "./lib/message-card-sends";

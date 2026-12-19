@@ -38,6 +38,7 @@ import {
   isSendablePrompt,
   type MessageDraft,
   type MessageKind,
+  messageCopiesIn,
   messageFenceOf,
   messageSentAt,
   parseMessage,
@@ -379,11 +380,14 @@ const OPEN_SENT: Record<MessageKind, string> = {
  * saying what it replaced; its ⋯ keeps the tint on and copies the original.
  */
 export function MessageCard({
+  copy = 0,
   edit,
   file,
   isStreaming = false,
   message: revised,
 }: {
+  /** How many cards that read the same come before this one in its reply. */
+  copy?: number;
   edit?: MessageEdit;
   /** The file the message lives in, when it has one, opened from the head. */
   file?: { name: string; open: () => void };
@@ -403,7 +407,7 @@ export function MessageCard({
     : isPrompt
       ? promptFenceOf(part.text, revised.body)
       : sends && isAgentSendable(revised)
-        ? messageFenceOf(part.text, revised.body)
+        ? messageFenceOf(part.text, revised, copy)
         : undefined;
   const card =
     part && fence !== undefined
@@ -1060,15 +1064,26 @@ function useCardDraft(
 export function MessageFence({
   code,
   isArriving,
+  textBefore,
 }: {
   code: string;
   isArriving: boolean;
+  /** The reply's rendered text in front of the fence. */
+  textBefore: () => string;
 }) {
   const sources = useContext(MessageEditSourcesContext);
   const message = parseMessage(code);
   const edit =
     sources && !isArriving ? findMessageEdit(message.body, sources) : undefined;
-  return <MessageCard edit={edit} isStreaming={isArriving} message={message} />;
+  const copy = isArriving ? 0 : messageCopiesIn(textBefore(), message);
+  return (
+    <MessageCard
+      copy={copy}
+      edit={edit}
+      isStreaming={isArriving}
+      message={message}
+    />
+  );
 }
 
 /**

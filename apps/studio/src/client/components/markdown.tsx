@@ -423,6 +423,13 @@ const readFence = (node: FenceNode | undefined): Fence | undefined => {
  */
 const ArrivingBlockContext = createContext<string | undefined>(undefined);
 
+/**
+ * A block's source and the message's text in front of it, which a message
+ * fence counts the cards like it ahead of itself from. `before` is empty for
+ * a whole document and for a block with no message fence.
+ */
+const BlockTextContext = createContext({ before: "", markdown: "" });
+
 // A fence's opening run, behind whatever indent or quote markers its container
 // puts in front of each of its lines.
 const FENCE_OPENER = /^[\s>]*(`{3,}|~{3,})/;
@@ -467,14 +474,22 @@ const isFenceOpenerArriving = (source: string, node: FenceNode | undefined) => {
 /** Draws each reply block from its fence's body, by the fence's name. */
 const REPLY_BLOCK_RENDERERS: ReadonlyMap<
   string,
-  (fence: { code: string; isArriving: boolean }) => ReactNode
+  (fence: {
+    code: string;
+    isArriving: boolean;
+    textBefore: () => string;
+  }) => ReactNode
 > = new Map(
   Object.entries({
     [AGENT_FILES_LANGUAGE]: ({ code, isArriving }) => (
       <AgentFilesBlock content={code} isArriving={isArriving} />
     ),
-    [AGENT_MESSAGE_LANGUAGE]: ({ code, isArriving }) => (
-      <MessageFence code={code} isArriving={isArriving} />
+    [AGENT_MESSAGE_LANGUAGE]: ({ code, isArriving, textBefore }) => (
+      <MessageFence
+        code={code}
+        isArriving={isArriving}
+        textBefore={textBefore}
+      />
     ),
     [AGENT_TIMELINE_LANGUAGE]: ({ code, isArriving }) => (
       <TimelineBlock content={code} isArriving={isArriving} />
@@ -493,7 +508,11 @@ const REPLY_BLOCK_RENDERERS: ReadonlyMap<
     ),
   } satisfies Record<
     ReplyBlockName,
-    (fence: { code: string; isArriving: boolean }) => ReactNode
+    (fence: {
+      code: string;
+      isArriving: boolean;
+      textBefore: () => string;
+    }) => ReactNode
   >),
 );
 
@@ -504,6 +523,7 @@ const REPLY_BLOCK_RENDERERS: ReadonlyMap<
 // inline branch, where a browser collapses its newlines into spaces.
 const MarkdownPre: Components["pre"] = ({ children, node }) => {
   const arrivingSource = useContext(ArrivingBlockContext);
+  const blockText = useContext(BlockTextContext);
   const fence = readFence(node);
 
   // Raw HTML can carry a `pre` that holds anything, and there is no fence to
@@ -527,7 +547,13 @@ const MarkdownPre: Components["pre"] = ({ children, node }) => {
       ? undefined
       : REPLY_BLOCK_RENDERERS.get(fence.language);
   if (replyBlock) {
-    return replyBlock({ code: fence.code, isArriving });
+    return replyBlock({
+      code: fence.code,
+      isArriving,
+      textBefore: () =>
+        blockText.before +
+        blockText.markdown.slice(0, node?.position?.start.offset ?? 0),
+    });
   }
 
   if (fence.language && isMermaidLanguage(fence.language)) {
@@ -1569,12 +1595,15 @@ const MarkdownShapedTable: Components["table"] = ({ children, node }) => {
  * tell React that the block three back is the one it already has.
  */
 const MarkdownBlock = memo(function MarkdownBlock({
+  before = "",
   components,
   isArriving,
   markdown,
   rehypePlugins,
   remarkPlugins,
 }: {
+  /** The message's text in front of this block; see `BlockTextContext`. */
+  before?: string;
   components: Components;
   /** The block of a message still arriving that is still growing; see `ArrivingBlockContext`. */
   isArriving: boolean;
@@ -1587,14 +1616,16 @@ const MarkdownBlock = memo(function MarkdownBlock({
   // whatever a reader had done to its code blocks.
   return (
     <ArrivingBlockContext value={isArriving ? markdown : undefined}>
-      <ReactMarkdown
-        components={components}
-        rehypePlugins={rehypePlugins}
-        remarkPlugins={remarkPlugins}
-        urlTransform={markdownUrlTransform}
-      >
-        {markdown}
-      </ReactMarkdown>
+      <BlockTextContext value={{ before, markdown }}>
+        <ReactMarkdown
+          components={components}
+          rehypePlugins={rehypePlugins}
+          remarkPlugins={remarkPlugins}
+          urlTransform={markdownUrlTransform}
+        >
+          {markdown}
+        </ReactMarkdown>
+      </BlockTextContext>
     </ArrivingBlockContext>
   );
 });
@@ -1990,6 +2021,13 @@ export const Markdown = memo(
             blocks.map((block, index) => (
               <MarkdownBlock
                 {...parser}
+                before={
+                  // Only a block with a message fence reads it, and a string
+                  // that stays equal keeps the block from being drawn again.
+                  block.includes(AGENT_MESSAGE_LANGUAGE)
+                    ? blocks.slice(0, index).join("\n\n")
+                    : undefined
+                }
                 isArriving={index === blocks.length - 1}
                 rehypePlugins={blockRehypePlugins(
                   rehypePlugins,

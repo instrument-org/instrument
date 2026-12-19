@@ -23,7 +23,7 @@ import { builtInFormat, formatNumber, general } from "./number-format";
  * missing), which leaves the file to the system's thumbnailer.
  */
 
-export type CellStyle = {
+type CellStyle = {
   align?: "center" | "left" | "right";
   bold?: boolean;
   /** `#rrggbb`. */
@@ -236,7 +236,7 @@ async function readDirectory(
  * the cap comes back cut there, which a crafted package that inflates to
  * gigabytes cannot get past. The inflating runs off the main thread.
  */
-export async function readPart(
+async function readPart(
   handle: fs.FileHandle,
   entry: Entry,
   cap: number,

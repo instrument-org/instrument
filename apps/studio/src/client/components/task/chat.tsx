@@ -112,6 +112,21 @@ import { toast } from "@/client/lib/toast";
 
 import { useChatNote } from "../billing/chat-note";
 import { ComposerDraftContext } from "../composer-draft-context";
+import {
+  ComputerModelPicker,
+  ComputerPicker,
+  useComputerChoice,
+} from "../computer-picker";
+import {
+  isAsleepAWhile,
+  onlyHereNote,
+  TurnElsewhereLine,
+  turnElsewhereNote,
+  useTurnElsewhere,
+} from "../transcript/turn-elsewhere";
+import { useWorkspaceFolder } from "@/client/lib/output-folder";
+import { getSharedNow } from "@/client/lib/relative-time";
+import { isInside } from "@/shared/window/host-path";
 import { PromptInput, type PromptInputRef } from "../prompt-input";
 import { RepliesWaiting } from "../replies-waiting";
 import { UnsentAskNote } from "../unsent-ask-note";
@@ -284,6 +299,29 @@ export function ChatConversation({
   // from the store as it runs, so the handlers, and every part of the chat
   // they are handed to, stay the same as the editor comes and goes.
   const promptEditor = useAtomValue(promptEditorAtom);
+  // The chat's own turn asked of another computer, while it has something
+  // to say at the chat's end or over the box.
+  const turnElsewhere = useTurnElsewhere(
+    draftKey.scope === "chat" ? draftKey.chatId : undefined,
+  );
+  // The picker stays on the computer the chat's turn was asked of.
+  const computerChoice = useComputerChoice(draftKey, turnElsewhere?.device);
+  const workspaceFolder = useWorkspaceFolder();
+  const [isComputerModelsOpen, setComputerModelsOpen] = useState(false);
+  const { mutate: runHere } = useMutation(
+    rpcClient.workspace.chats.runHere.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t run it here", { cause: error });
+      },
+    }),
+  );
+  const { mutate: askAgain } = useMutation(
+    rpcClient.workspace.chats.askAgain.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t send your message", { cause: error });
+      },
+    }),
+  );
   const messageKeysRef = useRef<MessageKeysHandle>(null);
   const quoteSelectionRef = useRef<QuoteSelectionRef>(null);
   // As text, so typing that leaves the quotes as they are draws nothing new.
@@ -741,7 +779,7 @@ export function ChatConversation({
     });
   };
 
-  const note = useChatNote({
+  const chatNote = useChatNote({
     chatId: id,
     isAgentRunning,
     messages,
@@ -805,6 +843,59 @@ export function ChatConversation({
     draftKey.scope === "chat"
       ? replyInBox(drafts, boxes, draftKey.chatId)
       : undefined;
+  const isRunningElsewhere =
+    turnElsewhere?.status === "running" || turnElsewhere?.status === "stopping";
+  // A message left for another computer while this one runs the chat would
+  // start a second turn there, so it runs here until the chat is at rest.
+  const sendsOn = isChatRunning ? undefined : computerChoice.sendsOn;
+  // The model it runs on there, out of what that computer lists.
+  const modelThere =
+    sendsOn === undefined
+      ? undefined
+      : computerChoice.modelFor(selectedModelURI);
+  const elsewhereComputer = computerChoice.computers.find(
+    (device) => device.device === turnElsewhere?.device,
+  );
+  const elsewhereName =
+    (turnElsewhere && computerChoice.nameOf(turnElsewhere.device)) ??
+    "the other computer";
+  const isElsewhereAsleep = isAsleepAWhile(elsewhereComputer, getSharedNow());
+  // A file the box holds that is only on this computer, which another
+  // computer can't be sent.
+  const onlyHere =
+    sendsOn === undefined || workspaceFolder === undefined
+      ? undefined
+      : replyDraft?.attached?.find(
+          (item) =>
+            item.kind === "file" && !isInside(item.path, workspaceFolder),
+        );
+  const note =
+    (onlyHere?.kind === "file" &&
+      onlyHereNote({
+        fileName: onlyHere.name,
+        name: computerChoice.nameOf(sendsOn ?? "") ?? "the other computer",
+        onRunHere: () => {
+          if (computerChoice.here !== undefined) {
+            computerChoice.pick(computerChoice.here);
+          }
+        },
+      })) ||
+    (turnElsewhere &&
+      turnElsewhereNote({
+        asleep: isElsewhereAsleep,
+        name: elsewhereName,
+        onChooseModel: () => {
+          setComputerModelsOpen(true);
+        },
+        onRunHere: () => {
+          runHere({ id: chatId });
+        },
+        onTryAgain: () => {
+          askAgain({ id: chatId });
+        },
+        turn: turnElsewhere,
+      })) ||
+    chatNote;
   const boxReplyId = replyDraft?.id;
   // What was pasted into a reply goes into that draft's own folder, so it
   // outlasts a relaunch and is the one copy the chat is sent.
@@ -1491,6 +1582,17 @@ export function ChatConversation({
         </>
       }
       autoFocus={takesCaret}
+      besidePlus={
+        draftKey.scope === "chat" && (
+          <ComputerPicker
+            choice={computerChoice}
+            disabled={isChatRunning}
+            onReturnFocus={() => {
+              promptEditor?.focus();
+            }}
+          />
+        )
+      }
       // `/project` opens the project picker in the head over the chat.
       commands={
         tabId === undefined
@@ -1518,6 +1620,29 @@ export function ChatConversation({
       isLoading={isSending}
       lead={composerLead}
       modelChoice={modelChoice}
+      modelElsewhere={
+        sendsOn !== undefined && draftKey.scope === "chat" ? (
+          <ComputerModelPicker
+            choice={computerChoice}
+            model={modelThere}
+            onOpenChange={setComputerModelsOpen}
+            onPick={(picked) => {
+              // Picked from a note saying the other computer lacks the
+              // model: the message goes to it again on this one.
+              if (
+                turnElsewhere?.status === "refused" &&
+                turnElsewhere.reason === "no-model"
+              ) {
+                askAgain({ id: chatId, model: picked });
+              }
+            }}
+            onReturnFocus={() => {
+              promptEditor?.focus();
+            }}
+            open={isComputerModelsOpen}
+          />
+        ) : undefined
+      }
       modelURI={selectedModelURI}
       note={note}
       onChatDropped={
@@ -1546,7 +1671,11 @@ export function ChatConversation({
       }}
       // Stop reaches the chat's own turn and every task it started, so it is
       // offered while any of them is working.
-      {...(isChatRunning && { onEscape: stop, onStop: stop })}
+      // and while its turn runs on another computer, which it stops there.
+      {...((isChatRunning || isRunningElsewhere) && {
+        onEscape: stop,
+        onStop: stop,
+      })}
       onUpFromEmpty={() => {
         messageKeysRef.current?.enterFromBox();
       }}
@@ -1615,6 +1744,18 @@ export function ChatConversation({
                 id,
                 ...(interrupt && { interrupt }),
                 ...(sendsWhenDone && { whenDone: sendsWhenDone }),
+                ...(sendsOn !== undefined && {
+                  runOn: {
+                    device: sendsOn,
+                    ...(modelThere && {
+                      model: {
+                        id: modelThere.id,
+                        name: modelThere.name,
+                        provider: modelThere.provider,
+                      },
+                    }),
+                  },
+                }),
                 ...(layout ? { layout } : {}),
                 modelChoice: chosen ?? null,
                 modelURI,
@@ -1786,6 +1927,23 @@ export function ChatConversation({
                                     isLookingBack ? undefined : { isWaiting }
                                   }
                                   chatId={chatId}
+                                  elsewhere={
+                                    turnElsewhere && !isLookingBack
+                                      ? {
+                                          line: (
+                                            <TurnElsewhereLine
+                                              asleep={isElsewhereAsleep}
+                                              name={elsewhereName}
+                                              turn={turnElsewhere}
+                                            />
+                                          ),
+                                          ...(turnElsewhere.status ===
+                                            "waiting" && {
+                                            waiting: turnElsewhere.message,
+                                          }),
+                                        }
+                                      : undefined
+                                  }
                                   hasOlder={
                                     messagesQuery.data?.hasOlder ?? false
                                   }

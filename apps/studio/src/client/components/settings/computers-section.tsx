@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { differenceInCalendarDays } from "date-fns/differenceInCalendarDays";
 import { format } from "date-fns/format";
 
-type WorkspaceDevice =
+export type WorkspaceDevice =
   RPCOutput["workspace"]["devices"]["live"] extends AsyncIterable<
     (infer Device)[]
   >
@@ -58,16 +58,22 @@ export function ComputersSection() {
   );
 }
 
-function DeviceIcon({ form }: { form: WorkspaceDevice["form"] }) {
+export function DeviceIcon({
+  className,
+  form,
+}: {
+  className?: string;
+  form: WorkspaceDevice["form"];
+}) {
   switch (form) {
     case "desktop": {
-      return <DesktopIcon />;
+      return <DesktopIcon className={className} />;
     }
     case "laptop": {
-      return <LaptopIcon />;
+      return <LaptopIcon className={className} />;
     }
     default: {
-      return <MonitorIcon />;
+      return <MonitorIcon className={className} />;
     }
   }
 }
@@ -77,7 +83,10 @@ function DeviceIcon({ form }: { form: WorkspaceDevice["form"] }) {
  * another computer's state from its status file, or when it last ran the app
  * where it writes none.
  */
-function deviceLine(device: WorkspaceDevice, now: number): string | undefined {
+export function deviceLine(
+  device: WorkspaceDevice,
+  now: number,
+): string | undefined {
   if (device.thisDevice) {
     return osConventions().computer;
   }

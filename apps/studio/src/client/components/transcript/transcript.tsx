@@ -81,6 +81,7 @@ const DeveloperNotesLayer = lazy(() => import("./developer-notes-layer"));
 export function Transcript({
   chatEnd,
   chatId,
+  elsewhere,
   hasOlder = false,
   isAccountNoted = false,
   isDeveloperMode = false,
@@ -107,6 +108,12 @@ export function Transcript({
    */
   chatEnd?: { isWaiting: boolean };
   chatId: ChatId;
+  /**
+   * The chat's turn asked of another computer: the line at the chat's end
+   * saying where it stands, and the message still waiting for it, which
+   * Undo send takes back.
+   */
+  elsewhere?: { line: React.ReactNode; waiting?: StoreId.Message };
   /** There are earlier turns than these, asked for as the reader nears them. */
   hasOlder?: boolean;
   /** The chat's note gives the way past what Instrument's account stopped; see `TranscriptActions`. */
@@ -175,6 +182,7 @@ export function Transcript({
     onRetry,
     onRunAgain,
     onUndoSend,
+    waitingElsewhere: elsewhere?.waiting,
   });
   const earlier = turns.filter((turn) => turn.inherited);
   const own = turns.filter((turn) => !turn.inherited);
@@ -266,6 +274,15 @@ export function Transcript({
               actions={whenDone.actions}
               messages={whenDone.messages}
             />
+          </MessageScrollerItem>
+        )}
+        {elsewhere?.line && (
+          <MessageScrollerItem
+            className="flex flex-col"
+            key="elsewhere"
+            style={{ marginTop: ROW_GAP - TURN_GAP }}
+          >
+            {elsewhere.line}
           </MessageScrollerItem>
         )}
         {drawsRunningLine && (
@@ -520,6 +537,7 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
       ...handlers,
       isAccountNoted: actions.isAccountNoted,
       isRunning: actions.isRunning,
+      waitingElsewhere: actions.waitingElsewhere,
       ...(canBranch && { onBranch }),
       ...(canChooseModel && { onChooseModel }),
       ...(canUndoSend && { onUndoSend }),
@@ -527,6 +545,7 @@ function useStableActions(actions: TranscriptActions): TranscriptActions {
     [
       actions.isAccountNoted,
       actions.isRunning,
+      actions.waitingElsewhere,
       canBranch,
       canChooseModel,
       canUndoSend,

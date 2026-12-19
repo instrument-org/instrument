@@ -2,6 +2,14 @@ import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { useChatNote } from "@/client/components/billing/chat-note";
 import {
+  ComputerModelPicker,
+  ComputerPicker,
+  useComputerChoice,
+} from "@/client/components/computer-picker";
+import { onlyHereNote } from "@/client/components/transcript/turn-elsewhere";
+import { useWorkspaceFolder } from "@/client/lib/output-folder";
+import { isInside } from "@/shared/window/host-path";
+import {
   noteHttpsByDefault,
   noteTypedPage,
 } from "@/client/hooks/use-browser-history";
@@ -189,6 +197,19 @@ export function NewChatView({
   }).length;
   const boundId = boxes[tabId]?.draftId ?? null;
   const key = { scope: "newChat" as const, tabId };
+  const computerChoice = useComputerChoice(key);
+  // The model a message for another computer runs on there.
+  const modelThere = computerChoice.modelFor(shell.defaultModelURI);
+  const workspaceFolder = useWorkspaceFolder();
+  // A file the box holds that is only on this computer, which another
+  // computer can't be sent.
+  const onlyHere =
+    computerChoice.sendsOn === undefined || workspaceFolder === undefined
+      ? undefined
+      : draft?.attached?.find(
+          (item) =>
+            item.kind === "file" && !isInside(item.path, workspaceFolder),
+        );
   const glints = useAtomValue(
     useMemo(
       () => selectAtom(glintingNewChatTabsAtom, (ids) => ids.get(tabId)),
@@ -1125,13 +1146,46 @@ export function NewChatView({
           hasAttachmentsLead={markedCount > 0 || draftLinksOf(draft).length > 0}
           isLoading={false}
           keyboardHome
-          besidePlus={projectButton}
+          besidePlus={
+            <>
+              <ComputerPicker
+                choice={computerChoice}
+                onReturnFocus={() => {
+                  inputRef.current?.focus();
+                }}
+              />
+              {projectButton}
+            </>
+          }
           modelChoice={shell.defaultModelChoice}
+          modelElsewhere={
+            computerChoice.sendsOn === undefined ? undefined : (
+              <ComputerModelPicker
+                choice={computerChoice}
+                model={modelThere}
+                onReturnFocus={() => {
+                  inputRef.current?.focus();
+                }}
+              />
+            )
+          }
           modelURI={shell.defaultModelURI}
           note={
-            chatNote?.rank === "stop" || chatNote?.showsInNewChat
-              ? chatNote
-              : undefined
+            onlyHere?.kind === "file"
+              ? onlyHereNote({
+                  fileName: onlyHere.name,
+                  name:
+                    computerChoice.nameOf(computerChoice.sendsOn ?? "") ??
+                    "the other computer",
+                  onRunHere: () => {
+                    if (computerChoice.here !== undefined) {
+                      computerChoice.pick(computerChoice.here);
+                    }
+                  },
+                })
+              : chatNote?.rank === "stop" || chatNote?.showsInNewChat
+                ? chatNote
+                : undefined
           }
           // Send does what the lit row does, and with no list what Return
           // does from the box.
@@ -1211,7 +1265,26 @@ export function NewChatView({
             // The screen stays as it was sent, the words and the project
             // with it, until the tab moves to the chat, which has them in
             // its place from its first frame.
-            shell.startChat(id, send, tabId);
+            const sendsOn = computerChoice.sendsOn;
+            shell.startChat(
+              id,
+              sendsOn === undefined
+                ? send
+                : {
+                    ...send,
+                    runOn: {
+                      device: sendsOn,
+                      ...(modelThere && {
+                        model: {
+                          id: modelThere.id,
+                          name: modelThere.name,
+                          provider: modelThere.provider,
+                        },
+                      }),
+                    },
+                  },
+              tabId,
+            );
           }}
           placeholder={
             pageOf ? `New chat in ${pageOf.name}` : `Talk to ${APP_NAME}`

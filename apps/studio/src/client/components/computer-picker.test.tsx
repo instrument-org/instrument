@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  type ListedModel,
+  modelOnComputer,
+  offeredComputers,
+} from "./computer-picker";
+import { type WorkspaceDevice } from "./settings/computers-section";
+
+const HERE: WorkspaceDevice = {
+  device: "dev_MACB00K1",
+  form: "laptop",
+  name: "MacBook",
+  platform: "darwin",
+  thisDevice: true,
+};
+
+/** Another computer, awake, saying whether it takes turns. */
+const other = (device: string, takesTurns: boolean): WorkspaceDevice => ({
+  device,
+  form: "desktop",
+  name: device,
+  platform: "darwin",
+  state: { since: 0, state: "awake", takesTasks: takesTurns, takesTurns },
+  thisDevice: false,
+});
+
+describe("the computers a message can run on", () => {
+  it.each([
+    ["this computer alone", [HERE], []],
+    [
+      "another computer that takes no turns",
+      [HERE, other("dev_ST0D10XX", false)],
+      [],
+    ],
+    [
+      "another computer that takes turns, this one first",
+      [other("dev_ST0D10XX", true), HERE, other("dev_W1NDOWSX", false)],
+      ["dev_MACB00K1", "dev_ST0D10XX"],
+    ],
+  ])("with %s", (_case, devices, offered) => {
+    expect(offeredComputers(devices).map(({ device }) => device)).toEqual(
+      offered,
+    );
+  });
+});
+
+describe("the model a message runs on at another computer", () => {
+  const sonnet: ListedModel = {
+    default: true,
+    id: "claude-sonnet-5-5",
+    name: "Claude Sonnet 5.5",
+    provider: "anthropic",
+  };
+  const gpt: ListedModel = {
+    id: "gpt-6.3",
+    name: "GPT 6.3",
+    provider: "openai",
+  };
+  const models = [gpt, sonnet];
+
+  it.each([
+    ["the one picked from its list", { picked: gpt, own: sonnet }, gpt],
+    ["this composer's own where it lists that", { own: gpt }, gpt],
+    [
+      "its default where it lists neither",
+      {
+        own: { id: "grok-5", provider: "xai" },
+        picked: { id: "gone", provider: "openai" },
+      },
+      sonnet,
+    ],
+    [
+      "its first where it marks no default",
+      { models: [gpt, { ...sonnet, default: undefined }] },
+      gpt,
+    ],
+    [
+      "none where it lists none this build reads",
+      { models: undefined, own: gpt },
+      undefined,
+    ],
+  ])("is %s", (_case, given, expected) => {
+    expect(
+      modelOnComputer({ models, own: undefined, picked: undefined, ...given }),
+    ).toEqual(expected);
+  });
+});

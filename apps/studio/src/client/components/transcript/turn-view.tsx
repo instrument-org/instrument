@@ -313,7 +313,7 @@ function OpenerView({
 }) {
   const { chips, files, folders, fromChat, notes, picked, text } = opener;
   const editing = use(MessageEditingContext);
-  const { onUndoSend } = use(TranscriptActionsContext);
+  const { onUndoSend, waitingElsewhere } = use(TranscriptActionsContext);
   const { message } = opener;
   if (editing?.editing === message.id) {
     return <EditMessageBox chatId={chatId} editing={editing} opener={opener} />;
@@ -341,7 +341,7 @@ function OpenerView({
     editing && !editing.isSending && !editing.shown && !isWaiting && !fromChat;
   // Only a message sent from a draft has one to give back.
   const canUndoSend =
-    isQueued &&
+    (isQueued || waitingElsewhere === message.id) &&
     onUndoSend !== undefined &&
     message.role === "user" &&
     message.metadata.fromDraft !== undefined;

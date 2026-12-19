@@ -55,6 +55,11 @@ export interface DraftSend {
   modelChoice?: ModelChoice | undefined;
   modelURI: AIGatewayModelURI.Type;
   prompt: string;
+  /** Another of the person's computers to run the chat's first turn, on the model it lists. */
+  runOn?: {
+    device: string;
+    model?: { id: string; name: string; provider: string };
+  };
 }
 
 /**
@@ -435,6 +440,7 @@ export function useDrafts({
         modelURI: send.modelURI,
         prompt: send.prompt,
         ...(draft.projectId ? { project: draft.projectId } : {}),
+        ...(send.runOn ? { runOn: send.runOn } : {}),
       };
       let failed: { error: unknown } | undefined;
       try {

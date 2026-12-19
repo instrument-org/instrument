@@ -248,6 +248,12 @@ interface PromptInputProps {
   addMenu?: boolean;
   /** What stands beside the plus along the box's foot: something offered to the message, such as the tabs it goes with. */
   besidePlus?: React.ReactNode;
+  /**
+   * What stands where the model picker is while the message goes to another
+   * computer: that computer's models. The send then waits on nothing about
+   * this computer's models.
+   */
+  modelElsewhere?: React.ReactNode;
   /** The host's own commands a slash offers, after the box's. */
   commands?: ComposerCommand[];
   /** The slash or @ menu coming up or going away, for a host whose own keys would reach the box ahead of it. */
@@ -370,6 +376,7 @@ export const PromptInput = ({
   actionsInto,
   addMenu = true,
   besidePlus,
+  modelElsewhere,
   commands: hostCommands = [],
   onMenuOpenChange,
   onNameProject,
@@ -706,10 +713,13 @@ export const PromptInput = ({
     signedOut,
   });
   const notice = noticeFor(modelStatus);
-  // While the sign-in it started waits on the browser, the action cancels it.
-  const modelNotice =
-    notice?.action?.kind === "sign-in" &&
-    signInAgain.waiting(notice.action.account)
+  const isElsewhere = modelElsewhere !== undefined && modelElsewhere !== null;
+  // While the sign-in it started waits on the browser, the action cancels it;
+  // this computer's model says nothing while the message goes to another.
+  const modelNotice = isElsewhere
+    ? undefined
+    : notice?.action?.kind === "sign-in" &&
+        signInAgain.waiting(notice.action.account)
       ? { ...notice, action: { ...notice.action, label: "Cancel" } }
       : notice;
   const addProvider = () => {
@@ -799,9 +809,8 @@ export const PromptInput = ({
   // Having no provider yet is a quiet note, yet a send has nothing to run on
   // until one is added, so it is held like a problem's.
   const holdsSend =
-    isModelProblem ||
-    modelStatus.kind === "no-models" ||
-    note?.holdsSend === true;
+    note?.holdsSend === true ||
+    (!isElsewhere && (isModelProblem || modelStatus.kind === "no-models"));
 
   useEffect(() => {
     const editor = promptEditorRef.current;
@@ -1173,13 +1182,16 @@ export const PromptInput = ({
     value.trim() || attachedItems.length > 0 || hasAttachmentsLead,
   );
   const canSubmit =
-    !isLoading && hasSomethingToSend && modelURI && selectedModel;
+    !isLoading &&
+    hasSomethingToSend &&
+    modelURI &&
+    (selectedModel || isElsewhere);
 
   const maxHeight =
     autoResizeMaxHeight === undefined ? 400 : autoResizeMaxHeight;
 
   const validateSubmission = () => {
-    if (modelStatus.kind === "loading") {
+    if (modelStatus.kind === "loading" && !isElsewhere) {
       toast.info("Models are still loading", {
         description: "Try sending again in a moment.",
         id: "models-loading",
@@ -1580,7 +1592,8 @@ export const PromptInput = ({
                     />
                   )}
 
-                {!dictating && (
+                {!dictating && isElsewhere && modelElsewhere}
+                {!dictating && !isElsewhere && (
                   <ModelPicker
                     align="end"
                     choice={modelChoice}

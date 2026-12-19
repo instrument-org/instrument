@@ -128,6 +128,7 @@ export { VERSIONS_FOLDERS } from "./lib/chat/versions-folder";
 export {
   applyFeedEvent,
   applyOlder,
+  lastPageOf,
   lastTurnsOf,
   type TranscriptFeed,
   type TranscriptFeedEvent,

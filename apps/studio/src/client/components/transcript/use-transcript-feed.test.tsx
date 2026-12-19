@@ -222,3 +222,39 @@ it("drops a page that arrives after the feed started over, and asks again from w
   expect(held()).toEqual(idsOf(messages.slice(4)));
   expect(holds()?.olderTurns).toBe(2);
 });
+
+it("keeps only the page a chat opens on once nothing shows its feed", async () => {
+  const messages = Array.from({ length: 25 }, (_, at) =>
+    typed(`Message ${at.toString()}`),
+  );
+  const input = { id: "chat" as ChatId, sessionId };
+  const { queryKey } = transcriptFeedOptions(input);
+  const client = new QueryClient();
+  client.setQueryData(queryKey, {
+    hasOlder: false,
+    messages,
+    olderTurns: 0,
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const shown = () =>
+    renderHook(() => useTranscriptFeed(input, { enabled: false }), {
+      wrapper,
+    });
+  const [one, other] = [shown(), shown()];
+
+  one.unmount();
+  await Promise.resolve();
+  // Another view of the chat still reads every page.
+  expect(client.getQueryData(queryKey)?.messages).toHaveLength(25);
+
+  other.unmount();
+  await vi.waitFor(() => {
+    expect(client.getQueryData(queryKey)).toEqual({
+      hasOlder: true,
+      messages: messages.slice(5),
+      olderTurns: 5,
+    });
+  });
+});

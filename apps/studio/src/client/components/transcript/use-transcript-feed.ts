@@ -2,6 +2,7 @@ import { rpcClient } from "@/client/rpc/client";
 import {
   applyFeedEvent,
   applyOlder,
+  lastPageOf,
   type ChatId,
   type StoreId,
   type TranscriptFeed,
@@ -14,7 +15,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface FeedInput {
   id: ChatId;
@@ -162,5 +163,26 @@ export function useTranscriptFeed(
     };
     return whileLoadingOlder(loadThrough());
   };
+  const { id: chatId, sessionId } = input;
+  useEffect(
+    () => () => {
+      // Once nothing shows the feed, it keeps only the page it opens on. A
+      // chat opens at its end, and coming back draws what the query holds
+      // before the feed's first event replaces it: every page read above
+      // while scrolling back, laid out whole before any of it is boxed (8.6 s
+      // for a 300-turn chat on a Windows PC).
+      queueMicrotask(() => {
+        const { queryKey } = transcriptFeedOptions({ id: chatId, sessionId });
+        const cached = client.getQueryCache().find({ exact: true, queryKey });
+        if (cached?.getObserversCount() === 0) {
+          client.setQueryData(
+            queryKey,
+            (feed) => feed && lastPageOf(feed, sessionId),
+          );
+        }
+      });
+    },
+    [chatId, client, sessionId],
+  );
   return { ...query, isLoadingOlder, loadOlder, loadOlderThrough };
 }

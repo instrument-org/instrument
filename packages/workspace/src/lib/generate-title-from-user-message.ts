@@ -102,7 +102,6 @@ export function generateTitleFromUserMessage({
   laterMessages = [],
   message,
   model,
-  now = new Date(),
   otherTitles = [],
   rejected,
   reply,
@@ -121,8 +120,6 @@ export function generateTitleFromUserMessage({
   laterMessages?: readonly string[];
   message: SessionMessage.UserWithParts;
   model: AIGatewayModel.Type;
-  /** When the call is made, whose date tells a chat apart from an earlier one about the same thing. */
-  now?: Date;
   /**
    * The titles of the person's other recent chats, newest first, which the
    * title has to be told apart from in a list.
@@ -153,7 +150,6 @@ export function generateTitleFromUserMessage({
         otherTitles.length > 0
           ? [
               `Other recent chats:\n${otherTitles.map((title) => `- ${title}`).join("\n")}`,
-              `Today: ${now.toLocaleDateString("en-US", { day: "numeric", month: "long", weekday: "long" })}`,
               opening,
             ]
           : [opening];
@@ -554,19 +550,21 @@ function buildSystemPrompt({
 
   // A list where every title names the same subject the same way is one
   // nobody can find anything in, and the titler cannot know what it would
-  // collide with unless it is shown. Today's date is there for the one case
-  // where nothing else tells two chats apart: the same question asked again.
+  // collide with unless it is shown. The same question asked again with
+  // nothing to set it apart keeps the plain title, which the collision path
+  // numbers ("Weather 2"): a date the model adds says only when it was asked,
+  // which the list already shows, and models garble it.
   const otherTitlesSection = withOtherTitles
     ? `${dedent`
         <other_chats>
-        The user's other recent chats are listed after "Other recent chats:", newest first, and today's date follows "Today:". The title sits beside them in a list, so it has to be told apart from them at a glance. When the work is about the same subject as one of them, keep the subject's words and add what makes this one different: what the message or the reply names (the day, the place, the file, the person), or failing that, today's date. "What's the weather?" beside an earlier "Weather" is "Weather for Friday" when the reply is about Friday, and "Weather on Wednesday, October 21" when nothing else sets it apart. When no title in the list shares the subject, the list changes nothing and the title gets no date. The list only tells titles apart and never says what the work is: a message with nothing to name, a greeting or a test, is still answered with nothing.
+        The user's other recent chats are listed after "Other recent chats:", newest first. The title sits beside them in a list, so it has to be told apart from them at a glance. When the work is about the same subject as one of them, keep the subject's words and add what makes this one different when the message or the reply names it (the day, the place, the file, the person): "What's the weather?" beside an earlier "Weather" is "Weather for Friday" when the reply is about Friday. When neither names anything that sets it apart, answer with the plain title, even one the list already has: never add today's date, the time it was asked, or a word like "second" or "again". When no title in the list shares the subject, the list changes nothing. The list only tells titles apart and never says what the work is: a message with nothing to name, a greeting or a test, is still answered with nothing.
         </other_chats>`}\n\n`
     : "";
 
   const rejectedSection = withRejected
     ? `${dedent`
         <taken>
-        Another chat is already called the name after "Taken:", which this call answered before, so it cannot be used again. Answer with a different title, one the user could tell apart from that chat in a list by what makes this work different.
+        Another chat is already called the name after "Taken:", which this call answered before, so it cannot be used again. Answer with a different title, one the user could tell apart from that chat in a list by what makes this work different. Take that difference from what the message or the reply says, a day it names included; never add today's date or a word like "second".
         </taken>`}\n\n`
     : "";
 
@@ -625,7 +623,7 @@ function buildSystemPrompt({
 
     ${laterSection}${replySection}${otherTitlesSection}${rejectedSection}<rules>
     - Specific over short. Prefer concrete nouns and the distinguishing detail -- the file, the folder, the site, the format, the number -- over a vague label that would fit a hundred other messages
-    - Specific enough to be recognized later: "Check the weather" could have been "Check the weather for Friday". A detail earns its place by telling the work apart, so a date or a time goes in only when the work is about one or another chat needs telling apart from it
+    - Specific enough to be recognized later: "Check the weather" could have been "Check the weather for Friday". A detail earns its place by telling the work apart, so a date or a time goes in only when the work is about one, or when the message or the reply names one and another chat needs telling apart from it
     - Only details the message or the reply states, and of those, none true of nearly every chat the user has, such as where they live or the current year: it tells nothing apart
     - Maximum ${MAX_TITLE_WORDS} words. It is a ceiling, not a target, but do not drop the distinguishing detail to come in under it
     - Rarely one word, and never a bare category noun ("Video", "Skill", "Data")

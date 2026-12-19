@@ -681,7 +681,6 @@ describe("generateTitleFromUserMessage beside other chats", () => {
       ...options,
       message: createMockMessage("What's the weather?"),
       model,
-      now: new Date(2026, 9, 21, 9),
       chatId: ChatIdSchema.parse("mock"),
       workspaceConfig: getWorkspaceConfig(),
     });
@@ -704,7 +703,7 @@ describe("generateTitleFromUserMessage beside other chats", () => {
 
   // The message comes after the list, so a greeting is still the last thing
   // the model reads before it answers.
-  it("lists the other chats and today's date ahead of the message, and the taken name after it", async () => {
+  it("lists the other chats ahead of the message, and the taken name after it", async () => {
     expect(
       await callWith({
         otherTitles: ["Weather", "Plant watering tracker app"],
@@ -720,8 +719,6 @@ describe("generateTitleFromUserMessage beside other chats", () => {
           "Other recent chats:
       - Weather
       - Plant watering tracker app
-
-      Today: Wednesday, October 21
 
       What's the weather?
 

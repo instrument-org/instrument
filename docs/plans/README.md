@@ -81,7 +81,6 @@ Each entry is the plan's title and the opening of its status.
 - [Sends to other computers as chat records](sends-to-other-computers-as-chat-records.md): Approved direction, not started.
 - [Sign in through the API, and run without one](sign-in-through-the-api.md): Sign-in through the API is built on both sides (`922527fee`), and the production build no longer requires any variable.
 - [Sign in with Apple](sign-in-with-apple.md): Planned, not started.
-- [Editing spreadsheets in their tab](spreadsheet-editing.md): Approved, being built.
 - [Structure after the chat rework](structure-after-the-chat-rework.md): In progress.
 - [Tasks on your other computers](tasks-on-other-computers.md): Step 1 is built: the flag, `device.json` `form`, `status.json` once a second computer uses the folder with `takesTasks`, and Settings › Computers.
 - [Testing the Instrument folder](testing-the-instrument-folder.md): Under way.
@@ -169,6 +168,7 @@ Each entry is the plan's title and the opening of its status.
 - [Skills from attached folders](skills-from-attached-folders.md): A chat lists, autocompletes and loads the skills in its project's folders and the folders attached to it, read from `<folder>/.agents/skills` and `<folder>/....
 - [Skills in Studio](skills-in-studio.md): Completed.
 - [Skills mount instead of copy, and a task installs once](skills-mount-instead-of-copy.md): Landed, with a different answer for Node dependencies.
+- [Editing spreadsheets in their tab](spreadsheet-editing.md): done
 - [Switchable workspaces](switchable-workspaces.md): Landed.
 - [Tab groups prototype](tab-groups-prototype.md): done
 - [A tab has an id of its own](tab-identity.md): done

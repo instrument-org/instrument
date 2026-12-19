@@ -1,6 +1,6 @@
 # Editing spreadsheets in their tab
 
-Status: open. Approved, being built.
+Status: done.
 
 Let a person edit an `.xlsx` in the viewer that shows it, and save it in place without losing anything Excel wrote. Today the viewer is read-only, so a workbook the agent made is a dead end the moment the person wants to change one cell, and an agent that assumes otherwise ("mark the row as done") promises something the app can't do ([give the agent the truth](../principles/give-the-agent-the-truth.md)).
 

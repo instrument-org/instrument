@@ -432,7 +432,9 @@ const config: Configuration = {
       NSDesktopFolderUsageDescription: `${APP_NAME} reads and writes files on your Desktop when you ask it to work there.`,
       NSDocumentsFolderUsageDescription: `${APP_NAME} reads and writes files in your Documents when you ask it to work there, and when your ${APP_NAME} folder is there.`,
       NSDownloadsFolderUsageDescription: `${APP_NAME} reads and writes files in your Downloads when you ask it to work there.`,
-      NSLocalNetworkUsageDescription: `${APP_NAME} uses your local network to connect to tools needed for your tasks.`,
+      // Asked the first time a page in the browser or a task reaches the local network, such as a page's video call.
+      NSLocalNetworkUsageDescription:
+        "Websites you open and tools for your tasks can use your local network to find and connect to devices.",
       // Asked the first time someone presses the mic to dictate, or a page in the browser asks for it.
       NSMicrophoneUsageDescription: `${APP_NAME} listens when you press the mic to dictate, and when a page you open asks for it, like a video call.`,
       // Asked the first time a page in the browser asks for the camera.

@@ -133,6 +133,9 @@ patchedDependencies:
   # Its stream wrapper returns the cancel it passes on, which rejects when a
   # stopped request's body has already failed (`llm-request-stop.test.ts`).
   "@openrouter/ai-sdk-provider@3.1.0": patches/@openrouter__ai-sdk-provider@3.1.0.patch
+  # Divides its scrollbar drag's pointer offsets by CSS zoom, so a thumb drag
+  # keeps up with the pointer under the app's zoom.
+  "@radix-ui/react-scroll-area@1.4.0": patches/@radix-ui__react-scroll-area@1.4.0.patch
   conf@14.0.0: patches/conf@14.0.0.patch
   # Generated, never hand-edited: `pnpm scripts:rebuild-just-bash-patch` builds it
   # from patches/just-bash-sources/ (docs/architecture/just-bash-upstream.md).

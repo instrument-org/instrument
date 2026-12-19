@@ -1,0 +1,76 @@
+diff --git a/dist/index.js b/dist/index.js
+index 26fefcd9eafb2d7da77f633c4f56b95065d78c0f..d3f9d380a94128351dfd22aab8eabdcff6d87f73 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -590,8 +590,9 @@ var ScrollAreaScrollbarImpl = /* @__PURE__ */ React2.forwardRef(/* @__PURE__ */
+   const handleResize = useDebounceCallback(onResize, 10);
+   function handleDragScroll(event) {
+     if (rectRef.current) {
+-      const x = event.clientX - rectRef.current.left;
+-      const y = event.clientY - rectRef.current.top;
++      const zoom = cssZoomOf(scrollbar);
++      const x = (event.clientX - rectRef.current.left) / zoom;
++      const y = (event.clientY - rectRef.current.top) / zoom;
+       onDragScroll({ x, y });
+     }
+   }
+@@ -705,8 +706,9 @@ var ScrollAreaThumbImpl = /* @__PURE__ */ React2.forwardRef(
+         onPointerDownCapture: (0, import_primitive.composeEventHandlers)(props.onPointerDownCapture, (event) => {
+           const thumb = event.target;
+           const thumbRect = thumb.getBoundingClientRect();
+-          const x = event.clientX - thumbRect.left;
+-          const y = event.clientY - thumbRect.top;
++          const zoom = cssZoomOf(thumb);
++          const x = (event.clientX - thumbRect.left) / zoom;
++          const y = (event.clientY - thumbRect.top) / zoom;
+           scrollbarContext.onThumbPointerDown({ x, y });
+         }),
+         onPointerUp: (0, import_primitive.composeEventHandlers)(props.onPointerUp, scrollbarContext.onThumbPointerUp)
+@@ -773,6 +775,9 @@ function getThumbRatio(viewportSize, contentSize) {
+   return isNaN(ratio) ? 0 : ratio;
+ }
+ __name(getThumbRatio, "getThumbRatio");
++function cssZoomOf(element) {
++  return element && typeof element.currentCSSZoom === "number" ? element.currentCSSZoom : 1;
++}
+ function getThumbSize(sizes) {
+   const ratio = getThumbRatio(sizes.viewport, sizes.content);
+   const scrollbarPadding = sizes.scrollbar.paddingStart + sizes.scrollbar.paddingEnd;
+diff --git a/dist/index.mjs b/dist/index.mjs
+index ff19cad38c3750388aa58a275101805c36475b9e..22730d17310d02147c536b3a75bb2f4abcf2b33b 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -544,8 +544,9 @@ var ScrollAreaScrollbarImpl = /* @__PURE__ */ React2.forwardRef(/* @__PURE__ */
+   const handleResize = useDebounceCallback(onResize, 10);
+   function handleDragScroll(event) {
+     if (rectRef.current) {
+-      const x = event.clientX - rectRef.current.left;
+-      const y = event.clientY - rectRef.current.top;
++      const zoom = cssZoomOf(scrollbar);
++      const x = (event.clientX - rectRef.current.left) / zoom;
++      const y = (event.clientY - rectRef.current.top) / zoom;
+       onDragScroll({ x, y });
+     }
+   }
+@@ -659,8 +660,9 @@ var ScrollAreaThumbImpl = /* @__PURE__ */ React2.forwardRef(
+         onPointerDownCapture: composeEventHandlers(props.onPointerDownCapture, (event) => {
+           const thumb = event.target;
+           const thumbRect = thumb.getBoundingClientRect();
+-          const x = event.clientX - thumbRect.left;
+-          const y = event.clientY - thumbRect.top;
++          const zoom = cssZoomOf(thumb);
++          const x = (event.clientX - thumbRect.left) / zoom;
++          const y = (event.clientY - thumbRect.top) / zoom;
+           scrollbarContext.onThumbPointerDown({ x, y });
+         }),
+         onPointerUp: composeEventHandlers(props.onPointerUp, scrollbarContext.onThumbPointerUp)
+@@ -727,6 +729,9 @@ function getThumbRatio(viewportSize, contentSize) {
+   return isNaN(ratio) ? 0 : ratio;
+ }
+ __name(getThumbRatio, "getThumbRatio");
++function cssZoomOf(element) {
++  return element && typeof element.currentCSSZoom === "number" ? element.currentCSSZoom : 1;
++}
+ function getThumbSize(sizes) {
+   const ratio = getThumbRatio(sizes.viewport, sizes.content);
+   const scrollbarPadding = sizes.scrollbar.paddingStart + sizes.scrollbar.paddingEnd;

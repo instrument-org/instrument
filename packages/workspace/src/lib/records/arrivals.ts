@@ -67,6 +67,12 @@ interface RecordArrivalsOptions {
   onGone?: (chat: string) => Promise<void> | void;
   /** Told of a look or a watch that failed. */
   onError?: (error: unknown) => void;
+  /**
+   * Whether a chat's folder is one the app has not read: `start` leaves it
+   * out of what it takes as seen and looks at it at once, so it arrives as
+   * new. None are, where it is not given.
+   */
+  unread?: (chat: string) => boolean;
   platform?: NodeJS.Platform;
   /** How long a burst of watch events is gathered before a look. */
   settleMs?: number;
@@ -118,6 +124,7 @@ export class RecordArrivals {
   readonly #watch: boolean;
   readonly #watchFs: WatchFs;
   #stopWatch: (() => void) | undefined;
+  readonly #unread: (chat: string) => boolean;
 
   constructor({
     chatsDir,
@@ -127,6 +134,7 @@ export class RecordArrivals {
     onGone = () => undefined,
     platform = process.platform,
     settleMs = SETTLE_MS,
+    unread = () => false,
     watch = true,
     watchFs = fs.watch,
   }: RecordArrivalsOptions) {
@@ -137,6 +145,7 @@ export class RecordArrivals {
     this.#onGone = onGone;
     this.#platform = platform;
     this.#settleMs = settleMs;
+    this.#unread = unread;
     this.#watch = watch;
     this.#watchFs = watchFs;
   }
@@ -144,10 +153,17 @@ export class RecordArrivals {
   /**
    * Takes what every chat's folder has now as seen, without reading it,
    * since the app folds a chat from its folder when it first reads it, and
-   * starts watching.
+   * starts watching. A folder the app has not read (`unread`), as one the
+   * copier brought in after the chat index was read, is looked at instead,
+   * and arrives as new.
    */
   async start(): Promise<void> {
+    const unread: string[] = [];
     for (const chat of await this.#chatNames()) {
+      if (this.#unread(chat)) {
+        unread.push(chat);
+        continue;
+      }
       const files = new Map<string, Seen>();
       for (const name of await namesIn(path.join(this.#chatsDir, chat))) {
         const stat = await this.#stat(chat, name);
@@ -164,6 +180,9 @@ export class RecordArrivals {
     if (this.#watch && !this.#stopped) {
       this.#startWatch();
       this.#stopLooking = lookWhileInFront(() => void this.look());
+    }
+    if (unread.length > 0) {
+      void this.look(unread);
     }
   }
 

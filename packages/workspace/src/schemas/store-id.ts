@@ -1,7 +1,13 @@
-import { monotonicFactory } from "ulid";
+import { decodeTime, monotonicFactory } from "ulid";
 import { z } from "zod";
 
 const ulid = monotonicFactory();
+
+/**
+ * The time of the newest message id read from another device that a new
+ * message has to sort after (`StoreId.noteMessageRead`), in milliseconds.
+ */
+let messageFloor = 0;
 
 const PREFIXES = {
   message: "msg_",
@@ -57,8 +63,24 @@ export namespace StoreId {
   export const ToolCallSchema = z.string().brand("ToolCallId");
   export type ToolCall = z.output<typeof ToolCallSchema>;
 
+  /**
+   * A message id minted here sorts after every one `noteMessageRead` was
+   * given, whatever this clock says: messages are ordered by id, and a
+   * computer whose clock is behind would otherwise put its reply above the
+   * message another computer wrote for it to answer.
+   */
   export function newMessageId() {
-    return StoreId.MessageSchema.parse(`${PREFIXES.message}${ulid()}`);
+    return StoreId.MessageSchema.parse(
+      `${PREFIXES.message}${ulid(Math.max(Date.now(), messageFloor + 1))}`,
+    );
+  }
+
+  /** Has every message id minted from now on sort after `id`. */
+  export function noteMessageRead(id: Message) {
+    messageFloor = Math.max(
+      messageFloor,
+      decodeTime(id.slice(PREFIXES.message.length)),
+    );
   }
 
   export function newPartId() {

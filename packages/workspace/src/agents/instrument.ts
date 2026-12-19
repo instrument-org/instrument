@@ -60,6 +60,7 @@ import {
   networkText,
   NO_FOLDERS_TEXT,
 } from "../model-text/context/context-message";
+import { buildProjectsContextText } from "../model-text/context/projects-context";
 import { pythonBaseText, systemPrompt } from "../model-text/system-prompt";
 import { setupAgent } from "./create-agent";
 import {
@@ -137,6 +138,7 @@ export const instrumentAgent = setupAgent({
         foldersText,
         await buildAppsContextText(),
         await buildAvailableSkillsContext(),
+        await buildProjectsContextText(),
       ],
     });
 

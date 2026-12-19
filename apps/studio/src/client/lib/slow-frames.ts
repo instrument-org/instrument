@@ -44,11 +44,14 @@ export function watchSlowFrames() {
   let slow: LongFrame[] = [];
   let sampled: Map<string, number> | undefined;
   let profile: ReturnType<typeof startRollingProfile>;
-  const readProfile = (trace: Parameters<typeof timeInSpans>[0]) => {
+  const readProfile = (
+    trace: Parameters<typeof timeInSpans>[0],
+    intervalMs: number,
+  ) => {
     if (sampled === undefined) {
       return;
     }
-    for (const [name, ms] of timeInSpans(trace, slow)) {
+    for (const [name, ms] of timeInSpans(trace, slow, intervalMs)) {
       sampled.set(name, (sampled.get(name) ?? 0) + ms);
     }
   };
@@ -142,7 +145,10 @@ export function summarizeSlowFrames(
       sampled: [...sampled]
         .sort(([, a], [, b]) => b - a)
         .slice(0, 3)
-        .map(([name, ms]) => ({ ms, name: name.slice(0, MAX_NAME_LENGTH) })),
+        .map(([name, ms]) => ({
+          ms: Math.round(ms),
+          name: name.slice(0, MAX_NAME_LENGTH),
+        })),
     }),
     scriptMs: Math.round(scriptMs),
     top: [...scripts]

@@ -275,7 +275,7 @@ function descendants(root) {
   return [...found];
 }
 
-function serve() {
+async function serve() {
   const server = http.createServer((request, response) => {
     response.writeHead(200, {
       "cache-control": "no-store",
@@ -295,12 +295,14 @@ function serve() {
         resolve(server);
       });
     });
-  return listen(SERVER_PORT).catch((error) => {
-    if (error.code !== "EADDRINUSE") {
+  try {
+    return await listen(SERVER_PORT);
+  } catch (error) {
+    if (error?.code !== "EADDRINUSE") {
       throw error;
     }
-    return listen(0);
-  });
+    return await listen(0);
+  }
 }
 
 /** Which budgets a step is held to. */

@@ -431,6 +431,10 @@ export function useDictation({
     return true;
   };
 
+  // Only from rest: a retry while another take records or lands would set
+  // the phase under it.
+  const busy = useRef(false);
+
   const transcribe = async (
     audio: Blob,
     deliver: (text: string) => void,
@@ -502,9 +506,6 @@ export function useDictation({
     );
   };
 
-  // Only from rest: a retry while another take records or lands would set
-  // the phase under it.
-  const busy = useRef(false);
   function retryKept() {
     const take = kept.current;
     if (!take || session.current || busy.current) {

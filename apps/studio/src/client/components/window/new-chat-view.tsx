@@ -1096,7 +1096,10 @@ export function NewChatView({
             draft ? (
               <>
                 <MarkedPills draftId={draft.id} />
-                <DraftLinkChips draft={draft} />
+                <DraftLinkChips
+                  draftId={draft.id}
+                  links={draftLinksOf(draft)}
+                />
               </>
             ) : undefined
           }

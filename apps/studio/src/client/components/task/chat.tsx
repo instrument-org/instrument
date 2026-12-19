@@ -35,6 +35,7 @@ import {
   failReplySendAtom,
   makeReplyAtom,
   replyInBox,
+  replyLinksAtom,
   swapInReplyAtom,
   takeBackReplyAtom,
   takeUpArrivedReplyAtom,
@@ -94,7 +95,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useAtomValue, useSetAtom, useStore } from "jotai";
+import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { isEqual, noop } from "radashi";
 import {
   type ComponentProps,
@@ -175,6 +176,9 @@ import { ScrollToEndBridge } from "./scroll-to-end-bridge";
 const SUBMIT_FOLLOW_TIMEOUT_MS = 5000;
 
 const NO_NEXT_STEPS: readonly string[] = [];
+
+/** What a box that writes into no chat's reply reads for its reply. */
+const noReplyLinksAtom = atom(undefined);
 
 /** The person's words when they press Send on a message card for the agent to send it. */
 const SEND_THIS: Record<
@@ -773,6 +777,11 @@ export function ChatConversation({
   const { moveTo: moveAsks } = useStagedAskActions();
   const takeUpBox = useSetAtom(takeUpBoxAtom);
   const boxChat = draftKey.scope === "chat" ? draftKey.chatId : undefined;
+  // What the box's handlers read of its reply: its id and what it names,
+  // which a write of its words leaves as they were.
+  const replyLinks = useAtomValue(
+    boxChat === undefined ? noReplyLinksAtom : replyLinksAtom(boxChat),
+  );
   // The box writes into the reply it first shows, whatever arrives after.
   useLayoutEffect(() => {
     if (boxChat !== undefined) {
@@ -783,6 +792,7 @@ export function ChatConversation({
     draftKey.scope === "chat"
       ? replyInBox(drafts, boxes, draftKey.chatId)
       : undefined;
+  const boxReplyId = replyDraft?.id;
   // What was pasted into a reply goes into that draft's own folder, so it
   // outlasts a relaunch and is the one copy the chat is sent.
   const staging = useDraftStaging({
@@ -793,8 +803,8 @@ export function ChatConversation({
       if (draftKey.scope !== "chat") {
         return undefined;
       }
-      if (replyDraft) {
-        return replyDraft.id;
+      if (boxReplyId !== undefined) {
+        return boxReplyId;
       }
       // A paste can arrive before any words have settled into a reply, and
       // it is on disk the moment it arrives, so the reply is made for it.
@@ -1000,6 +1010,38 @@ export function ChatConversation({
       }
     : undefined;
 
+  // Ahead of the handlers that read them: with this state hook between
+  // them and `lastSends`, the compiler keeps none of those handlers.
+  // A card's Send, from the press until the message it sent is stored: the
+  // card, and how many messages the transcript had then.
+  const [pressedCard, setPressedCard] = useState<{
+    after: number;
+    key: string;
+  }>();
+  // The card the person's newest message asked the agent to send, which
+  // stays being sent while that turn runs.
+  const askedCard = messages
+    .findLast((message) => message.role === "user")
+    ?.parts.find(
+      (
+        part,
+      ): part is Extract<
+        SessionMessagePart.Type,
+        { type: "data-messageSend" }
+      > => part.type === "data-messageSend",
+    )?.data.card;
+  // What the person pressed Send on, by card, the newest of each.
+  const lastSends = new Map(
+    messages.flatMap((message) =>
+      message.role === "user"
+        ? message.parts.flatMap((part) =>
+            part.type === "data-messageSend"
+              ? [[messageCardKey(part.data.card), part.data] as const]
+              : [],
+          )
+        : [],
+    ),
+  );
   /**
    * What goes with a message as on screen, with the question up on the card
    * over the box, which the message may answer by a choice's number, and the
@@ -1109,36 +1151,6 @@ export function ChatConversation({
     });
   };
 
-  // A card's Send, from the press until the message it sent is stored: the
-  // card, and how many messages the transcript had then.
-  const [pressedCard, setPressedCard] = useState<{
-    after: number;
-    key: string;
-  }>();
-  // The card the person's newest message asked the agent to send, which
-  // stays being sent while that turn runs.
-  const askedCard = messages
-    .findLast((message) => message.role === "user")
-    ?.parts.find(
-      (
-        part,
-      ): part is Extract<
-        SessionMessagePart.Type,
-        { type: "data-messageSend" }
-      > => part.type === "data-messageSend",
-    )?.data.card;
-  // What the person pressed Send on, by card, the newest of each.
-  const lastSends = new Map(
-    messages.flatMap((message) =>
-      message.role === "user"
-        ? message.parts.flatMap((part) =>
-            part.type === "data-messageSend"
-              ? [[messageCardKey(part.data.card), part.data] as const]
-              : [],
-          )
-        : [],
-    ),
-  );
   // Through the send too, so the turn does not read as finished between its
   // message being stored and its session starting.
   const isTranscriptRunning =
@@ -1455,7 +1467,12 @@ export function ChatConversation({
       attachmentsLead={
         <>
           {asks?.pills}
-          {replyDraft && <DraftLinkChips draft={replyDraft} />}
+          {replyLinks && (
+            <DraftLinkChips
+              draftId={replyLinks.draftId}
+              links={replyLinks.links}
+            />
+          )}
         </>
       }
       autoFocus={takesCaret}
@@ -1562,7 +1579,7 @@ export function ChatConversation({
           slideToSentRef.current();
         }
         const taken = asks?.take();
-        const links = outgoing === undefined ? [] : draftLinksOf(replyDraft);
+        const links = outgoing === undefined ? [] : (replyLinks?.links ?? []);
         // Drawn before what goes with it is read: reading a page can take a
         // moment, and the send is only stored once that is in.
         const dropPending = sendsWhenDone

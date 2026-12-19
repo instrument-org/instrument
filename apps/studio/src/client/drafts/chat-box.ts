@@ -1,7 +1,10 @@
 import { type Draft, holdsSomething, repliesOf } from "@/shared/drafts";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { atom } from "jotai";
+import { atomFamily, selectAtom } from "jotai/utils";
 import { ulid } from "ulid";
+
+import { type DraftLink, draftLinksOf } from "@/shared/window/draft-links";
 
 import { cancelWords, flushWords } from "./settle-words";
 import { applyDraftOpsAtom, draftsAtom, releaseDraftAtom } from "./store";
@@ -45,6 +48,20 @@ export function replyInBox(
     ? newestOf(replies)
     : replies.find((draft) => draft.id === writingInto);
 }
+
+/**
+ * The reply a chat's box is writing into, by its id, with the pages, apps
+ * and chats it names: one value until either changes, so a write of the
+ * reply's words leaves what reads it as it was.
+ */
+export const replyLinksAtom = atomFamily((chatId: ChatId) =>
+  selectAtom(
+    atom((get) => replyInBox(get(draftsAtom), get(chatBoxesAtom), chatId)),
+    (draft): { draftId: string; links: DraftLink[] } | undefined =>
+      draft && { draftId: draft.id, links: draftLinksOf(draft) },
+    (one, other) => JSON.stringify(one) === JSON.stringify(other),
+  ),
+);
 
 /**
  * A chat's replies waiting that its box is not writing into, newest first:

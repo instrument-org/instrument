@@ -518,7 +518,11 @@ export const PromptInput = ({
     isLoading: modelsIsLoading,
     refetch: modelsRefetch,
   } = useQuery(rpcClient.gateway.models.live.list.experimental_liveOptions());
-  const { errors: modelsErrors, models } = modelsData ?? {};
+  // Read one by one: `?? {}` would be an object the compiler counts as
+  // changed by the calls it is handed to below, past the hooks between,
+  // and it would keep none of what is worked out from the models.
+  const modelsErrors = modelsData?.errors;
+  const models = modelsData?.models;
   // Choose Model's chord opens this composer's picker as a press on it does.
   const openPickerEvent = useEffectEvent(() => {
     setPickerOpen(true);
@@ -648,6 +652,17 @@ export const PromptInput = ({
   const { data: signedOutAccounts } = useQuery(
     rpcClient.notices.live.signedOut.experimental_liveOptions(),
   );
+  // The hooks the model's state is worked out from go ahead of it, so the
+  // compiler keeps what it works out rather than making it on each render.
+  const { dismiss, dismissals } = useDismissals();
+  // Read on every render rather than at pick time: a selection made before a
+  // policy change, a withdrawn model or a newer release can change underneath
+  // the user without anything here being touched.
+  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
+  const providerSwitch = useProviderSwitch();
+  const signInAgain = useSignInAgain();
+  // Counts the sends the notice refused, for the row to flash at each one.
+  const [noticeNudge, setNoticeNudge] = useState(0);
   const disabled = new Set(disabledProviders);
   const signedOut = new Set(signedOutAccounts?.map((account) => account.id));
   // The chosen model as this computer reaches it. The send still names the
@@ -671,12 +686,6 @@ export const PromptInput = ({
     }
     onModelChange(uri);
   };
-  const { dismiss, dismissals } = useDismissals();
-  // Read on every render rather than at pick time: a selection made before a
-  // policy change, a withdrawn model or a newer release can change underneath
-  // the user without anything here being touched.
-  const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
-  const providerSwitch = useProviderSwitch();
   const modelStatus = readModelStatus({
     connections: modelsData?.connections,
     disabled,
@@ -692,7 +701,6 @@ export const PromptInput = ({
     routes: modelsData?.routes,
     signedOut,
   });
-  const signInAgain = useSignInAgain();
   const notice = noticeFor(modelStatus);
   // While the sign-in it started waits on the browser, the action cancels it.
   const modelNotice =
@@ -700,8 +708,6 @@ export const PromptInput = ({
     signInAgain.waiting(notice.action.account)
       ? { ...notice, action: { ...notice.action, label: "Cancel" } }
       : notice;
-  // Counts the sends the notice refused, for the row to flash at each one.
-  const [noticeNudge, setNoticeNudge] = useState(0);
   const addProvider = () => {
     openLogin();
   };

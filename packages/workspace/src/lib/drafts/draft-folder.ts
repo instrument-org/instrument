@@ -6,7 +6,7 @@ import { ulid } from "ulid";
 import { DRAFT_FILE_NAME } from "../../constants";
 import { claimFolderNamedSync, safeName } from "../folder-name";
 import { isSystemClutter, removeFolderLeftEmpty } from "../system-clutter";
-import { CachedReads } from "../workspace-files";
+import { CachedReads, nameBehindPlaceholder } from "../workspace-files";
 import { workspaceLayout } from "../workspace-layout";
 import { pastedPathOf } from "./context-line";
 import {
@@ -64,12 +64,14 @@ export function draftsFolderDir(rootDir: string): string {
  * the two is a copy of the other and choosing between them is nobody's to do
  * here. A draft written with no `id` is given one, written into its file.
  *
- * Read off the main thread, waiting for a file a sync service keeps by name
- * only: nothing else downloads a draft's file. A file is read again only once
- * its size or modification time changes, or a write here forgets it.
+ * Listed and read off the main thread. A file a sync service keeps by name
+ * only, or one not read within `DRAFT_READ_MS`, is passed over this time,
+ * its download asked for, which changes the folder and so reads it again.
+ * A file is read again only once its size or modification time changes, or
+ * a write here forgets it.
  */
 export async function readDrafts(rootDir: string): Promise<DraftOnDisk[]> {
-  const files = draftFilesIn(rootDir);
+  const files = await draftFilesListed(rootDir);
   draftFiles.prune(files.map(({ file }) => file));
   const found = await Promise.all(
     files.map(async ({ dir, file }) => {
@@ -94,7 +96,10 @@ export function readDraftsSync(rootDir: string): DraftOnDisk[] {
   );
 }
 
-/** Every `DRAFT*.md` in a folder under the drafts folder, by listing alone. */
+/**
+ * Every `DRAFT*.md` in a folder under the drafts folder, by listing alone,
+ * listed synchronously for {@link readDraftsSync}.
+ */
 function draftFilesIn(rootDir: string): { dir: string; file: string }[] {
   const drafts = draftsFolderDir(rootDir);
   let folders: string[];
@@ -110,14 +115,57 @@ function draftFilesIn(rootDir: string): { dir: string; file: string }[] {
     const dir = path.join(drafts, folder);
     let names: string[];
     try {
-      names = fs.readdirSync(dir).filter((name) => isDraftFileName(name));
+      names = fs.readdirSync(dir);
     } catch {
       return [];
     }
-    return names
-      .toSorted()
-      .map((name) => ({ dir, file: path.join(dir, name) }));
+    return draftFileNames(names).map((name) => ({
+      dir,
+      file: path.join(dir, name),
+    }));
   });
+}
+
+/** {@link draftFilesIn}, listed off the main thread. */
+async function draftFilesListed(
+  rootDir: string,
+): Promise<{ dir: string; file: string }[]> {
+  const drafts = draftsFolderDir(rootDir);
+  const folders = await fs.promises
+    .readdir(drafts, { withFileTypes: true })
+    .then(
+      (entries) =>
+        entries
+          .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+          .map((entry) => entry.name),
+      () => [],
+    );
+  const listed = await Promise.all(
+    folders.toSorted().map(async (folder) => {
+      const dir = path.join(drafts, folder);
+      const names = await fs.promises.readdir(dir).catch(() => []);
+      return draftFileNames(names).map((name) => ({
+        dir,
+        file: path.join(dir, name),
+      }));
+    }),
+  );
+  return listed.flat();
+}
+
+/**
+ * The draft files among a folder's names, sorted: a `DRAFT*.md`, or the
+ * placeholder iCloud Drive before macOS 14 keeps in place of one, by the
+ * name it stands for.
+ */
+function draftFileNames(names: string[]): string[] {
+  return [
+    ...new Set(
+      names
+        .map((name) => nameBehindPlaceholder(name) ?? name)
+        .filter((name) => isDraftFileName(name)),
+    ),
+  ].toSorted();
 }
 
 // Oldest first, and for two started in the same moment by id, which is a
@@ -133,15 +181,26 @@ function oldestFirst(found: DraftOnDisk[]): DraftOnDisk[] {
 }
 
 /**
+ * How long a draft's file is given to read: the drafts a window shows wait
+ * on the whole folder's read, so one a cloud service hasn't brought down is
+ * passed over until it is here (its download asked for, which changes the
+ * folder and reads it again).
+ */
+const DRAFT_READ_MS = 2000;
+
+/**
  * What each draft's file says, kept until its size or modification time
  * changes, and whether the read gave it its `id`: the draft store reads the
  * whole folder on every change in it, its own writes included.
  */
-const draftFiles = new CachedReads((text, _file, stats) => {
-  const newId = ulid();
-  const draft = parseDraftFile(text, { at: stats.mtime, newId });
-  return { draft, minted: draft?.id === newId };
-});
+const draftFiles = new CachedReads(
+  (text, _file, stats) => {
+    const newId = ulid();
+    const draft = parseDraftFile(text, { at: stats.mtime, newId });
+    return { draft, minted: draft?.id === newId };
+  },
+  { withinMs: DRAFT_READ_MS },
+);
 
 /**
  * One draft by its file, or nothing where the file is gone or cannot be read
@@ -349,12 +408,20 @@ export function draftFolderItems({
   } catch {
     return [];
   }
-  return names
-    .filter((name) => !isDraftFileName(name) && !isSystemClutter(name))
+  // A file iCloud Drive before macOS 14 keeps as a `.<name>.icloud`
+  // placeholder is attached by the name it stands for, though a dotfile.
+  const kept = new Set(
+    names.flatMap((name) => nameBehindPlaceholder(name) ?? []),
+  );
+  return [...new Set([...names, ...kept])]
+    .filter(
+      (name) =>
+        !isDraftFileName(name) && (kept.has(name) || !isSystemClutter(name)),
+    )
     .toSorted()
     .flatMap((name) => {
       const target = path.join(dir, name);
-      const kind = kindOf(target);
+      const kind = kept.has(name) ? "file" : kindOf(target);
       return kind === undefined ? [] : [{ kind, path: target }];
     });
 }

@@ -1768,7 +1768,8 @@ const noReadErrorAsMissing = defineRule({
 /**
  * The readers `workspace-files.ts` gives that wait as long as the file takes:
  * on a file a cloud service keeps by name only, or one a stuck sync engine
- * never brings down, that can be hours. `CachedReads` is one of them.
+ * never brings down, that can be hours. `CachedReads` is one of them unless
+ * made with a time limit (`withinMs`).
  */
 const UNBOUNDED_WORKSPACE_READS = new Set([
   "CachedReads",
@@ -1819,7 +1820,10 @@ const noUnboundedWorkspaceRead = defineRule({
         }
       },
       NewExpression(node) {
-        check(node, node.callee);
+        // `CachedReads` given its options reads with a time limit (`withinMs`).
+        if (node.arguments.length < 2) {
+          check(node, node.callee);
+        }
       },
       "Program:exit": found.report,
     };

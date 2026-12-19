@@ -341,7 +341,7 @@ export async function readPromptly(
     askForDownload(file);
     throw new FileNotAtHand(`${file} is kept in the cloud only`, "in-cloud");
   }
-  const reading = fs.promises.readFile(file);
+  const reading = withHandle(file, {}, (handle) => handle.readFile());
   try {
     return await readWithin(
       reading,
@@ -462,9 +462,20 @@ export class CachedReads<T> {
     { mtimeMs: number; size: number; value: T }
   >();
   readonly #parse: (text: string, file: string, stats: fs.Stats) => T;
+  readonly #withinMs: number | undefined;
 
-  constructor(parse: (text: string, file: string, stats: fs.Stats) => T) {
+  /**
+   * `withinMs`, for reads something the person waits on depends on: each
+   * file is read with {@link readPromptly}, so one still in the cloud, or
+   * not read in that time, is refused with {@link FileNotAtHand} rather
+   * than waited for.
+   */
+  constructor(
+    parse: (text: string, file: string, stats: fs.Stats) => T,
+    { withinMs }: { withinMs?: number } = {},
+  ) {
     this.#parse = parse;
+    this.#withinMs = withinMs;
   }
 
   /**
@@ -494,7 +505,11 @@ export class CachedReads<T> {
     }
     // Stat-ed before the read, so a change that lands during it is read
     // again next time.
-    const value = this.#parse(await readText(file, options), file, stats);
+    const text =
+      this.#withinMs === undefined
+        ? await readText(file, options)
+        : await readTextPromptly(file, this.#withinMs);
+    const value = this.#parse(text, file, stats);
     this.#cache.set(file, { mtimeMs: stats.mtimeMs, size: stats.size, value });
     return value;
   }

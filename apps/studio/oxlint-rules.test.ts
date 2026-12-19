@@ -1011,6 +1011,7 @@ new RuleTester({
   valid: [
     `import { readTextPromptly } from "./workspace-files"; await readTextPromptly(file, 500);`,
     `import { readText } from "./text-files"; await readText(file);`,
+    `import { CachedReads } from "./workspace-files"; const reads = new CachedReads(parse, { withinMs: 2000 });`,
     `async function readText(file) { return file; } await readText(file);`,
     {
       code: `import { readText } from "./workspace-files"; await readText(file);`,

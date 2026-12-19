@@ -260,7 +260,7 @@ describe("filePresence", () => {
 describe("readPromptly", () => {
   it("refuses a file kept by name only without reading it", async () => {
     const file = await write("kept.md", "words");
-    const open = vi.spyOn(fsSync.promises, "readFile");
+    const open = vi.spyOn(fsSync.promises, "open");
     const read = readPromptly(file, 1000, checksOf("dropbox", [file]));
     await expect(read).rejects.toBeInstanceOf(FileNotAtHand);
     await expect(read).rejects.toMatchObject({ reason: "in-cloud" });
@@ -282,19 +282,23 @@ describe("readPromptly", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       let finish = () => {};
-      const readFile = vi.spyOn(fsSync.promises, "readFile").mockReturnValue(
-        new Promise((resolve) => {
-          finish = () => resolve(Buffer.from("words"));
-        }),
-      );
+      const hanging = new Promise<Buffer>((resolve) => {
+        finish = () => resolve(Buffer.from("words"));
+      });
+      const readFile = vi.fn(() => hanging);
+      // `as`: a handle with only what the read uses.
+      vi.spyOn(fsSync.promises, "open").mockResolvedValue({
+        close: () => Promise.resolve(),
+        readFile,
+      } as unknown as fs.FileHandle);
       const read = readPromptly(file, 500, checksOf("icloud-drive"));
-      const settled = expect(read).rejects.toMatchObject({ reason: "late" });
+      const settled = read.catch((error: unknown) => error);
       // Past the look at where the file is, which is real disk work.
       await vi.waitFor(() => {
         expect(readFile).toHaveBeenCalled();
       });
       await vi.advanceTimersByTimeAsync(500);
-      await settled;
+      expect(await settled).toMatchObject({ reason: "late" });
       await expect(
         readPromptly(file, 500, checksOf("icloud-drive")),
       ).rejects.toMatchObject({ reason: "late" });

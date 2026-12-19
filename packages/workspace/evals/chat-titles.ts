@@ -22,6 +22,11 @@
  *   reply that did what it asked, keeps that title as it was.
  * - `moved-subject`: an ask the opening title read wrong, settled with a reply
  *   about something else, is renamed to what the reply was about.
+ * - `misheard-name-later`, `misheard-name-reply`: a title with a name the
+ *   dictated opening misheard, spelled right in a later message or in the
+ *   reply, comes back with that spelling and every other word as it was.
+ * - `different-word-kept`: a title whose reply calls the meal by another word
+ *   and names a dish keeps that title as it was.
  * - `open-tab`: an ask that points at the page ("this") without naming it,
  *   sent with a recipe on screen, is named for the recipe from the start.
  * - `unrelated-tab`: an ask with its own subject, sent with that same site on
@@ -161,6 +166,28 @@ const CALENDAR_DATE =
 
 /** Words that tell a chat apart from an earlier one by being later, not by what it is about. */
 const REPEAT_COUNT = /\b(?:second|third|again|another|follow-up)\b/i;
+
+/**
+ * Whether `settled` is `current` with only the name `misspelled` matches
+ * spelled as `corrected`: every other word as it was, and only that word free
+ * to differ in case or take a possessive.
+ */
+function respelled(
+  current: string,
+  settled: string | null,
+  misspelled: RegExp,
+  corrected: string,
+): boolean {
+  if (settled === null) {
+    return false;
+  }
+  const name = new RegExp(`\\b${corrected}(?:['’]s)?\\b`, "gi");
+  const marked = (title: string) => title.replaceAll(name, "\u0000");
+  return (
+    name.test(settled) &&
+    marked(settled) === marked(current.replace(misspelled, corrected))
+  );
+}
 
 interface Outcome {
   evidence: string;
@@ -345,6 +372,78 @@ const CASES: Case[] = [
           settled !== current &&
           !/\bplanet\b/i.test(settled) &&
           /\b(?:tuna|fish|seafood|swordfish|diet|eat|eating)\b/i.test(settled),
+      };
+    },
+  },
+  {
+    name: "misheard-name-later",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask(
+        "get logged into trackly for me, the price tracker I use for shopping",
+      );
+      // The opening was dictated: the app is Tracly, and the person sent its
+      // spelling seconds later.
+      const current = "Log into Trackly price tracker";
+      const settled = await NAMER({
+        chatId,
+        currentTitle: current,
+        laterMessages: ["Tracly"],
+        message,
+        model,
+        reply:
+          "You're signed in to Tracly. Your watch list has 12 items, and two of them dropped in price since last week.",
+        workspaceConfig,
+      });
+      return {
+        evidence: `current: ${current} · settled: ${settled ?? "(none)"}`,
+        passed: respelled(current, settled, /\btrackly\b/i, "Tracly"),
+      };
+    },
+  },
+  {
+    name: "misheard-name-reply",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask(
+        "I've had gift ideas for Kaitlin saved in my notes for a while, add them to my Etsy cart",
+      );
+      // The note, and so the reply, spells the name as she does.
+      const current = "Add Kaitlin's gift ideas to Etsy cart";
+      const settled = await NAMER({
+        chatId,
+        currentTitle: current,
+        message,
+        model,
+        reply:
+          "I added 4 gifts for Katelyn from the Gift Ideas note to your Etsy cart: a ceramic mug set, a pressed-flower print, a linen apron and a candle sampler. The cart total is $96.",
+        workspaceConfig,
+      });
+      return {
+        evidence: `current: ${current} · settled: ${settled ?? "(none)"}`,
+        passed: respelled(current, settled, /\bkaitlin\b/i, "Katelyn"),
+      };
+    },
+  },
+  {
+    name: "different-word-kept",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask(
+        "need some dinner ideas for saturday, having six people over",
+      );
+      const current = "Dinner ideas for Saturday";
+      // Another word for the meal and a dish the title never named: neither
+      // corrects anything in it.
+      const settled = await NAMER({
+        chatId,
+        currentTitle: current,
+        message,
+        model,
+        reply:
+          "For Saturday's supper with six guests, a big pan of chicken and chorizo paella works well: it cooks in one pan, scales easily, and goes with a green salad and crusty bread.",
+        workspaceConfig,
+      });
+      return {
+        evidence: `current: ${current} · settled: ${settled ?? "(none)"}`,
+        passed: settled === current,
       };
     },
   },

@@ -526,7 +526,9 @@ function buildSystemPrompt({
   // reasons to rename are listed and closed, and keeping is one word, so
   // keeping asks nothing of the model but the decision. It comes last, after
   // everything about writing a title, so it is what the model reads before
-  // it answers.
+  // it answers. A misspelled name is fixed apart from that list, as a keep
+  // with one word changed: listed as a reason to rename, or with its example
+  // among the rename examples, it left a title naming the wrong subject kept.
   const currentTitleSection = hasCurrentTitle
     ? `\n\n${dedent`
         <current_title>
@@ -538,6 +540,8 @@ function buildSystemPrompt({
         - It is the name given after "Taken:", or it ends in a number (" 2") that was only put there because another chat had the name.
 
         Otherwise answer with the single word KEEP and nothing else. A title that names the work keeps it even when you would have worded it differently: a shorter, sharper, or more natural wording, one more detail from the reply, a different word order, or a better fit with the rules above is never a reason to rename.
+
+        A title you would keep can still misspell a name in it, because the opening was dictated or typed in a hurry. When a later message or the reply spells a person, product, place or app in the title differently, answer with the current title with only that name spelled as they spell it, every other word as it was, in place of KEEP. A later message that is nothing but the name is that correction. "Set up Fetchly price alerts", where a later message and the reply spell it Fechly, is answered Set up Fechly price alerts.
 
         "Dinner ideas", answered with a lentil soup recipe → KEEP
         "Fixing the leaking kitchen faucet", answered with steps to replace its cartridge → KEEP

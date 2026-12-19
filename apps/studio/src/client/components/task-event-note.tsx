@@ -1,6 +1,7 @@
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { HourglassIcon } from "@phosphor-icons/react/Hourglass";
+import { LaptopIcon } from "@phosphor-icons/react/Laptop";
 import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 
 /**
@@ -20,6 +21,7 @@ export function TaskEventNote({
       {data.events.map((event) => {
         // Read as the model-facing note reads it: a turn that ended on
         // something only the person can give is waiting, not finished.
+        const elsewhere = elsewhereLabel(event.elsewhere);
         const waiting =
           !event.stoppedBy &&
           event.status === "done" &&
@@ -29,8 +31,10 @@ export function TaskEventNote({
             className="flex items-center gap-1.5 text-xs text-muted-foreground"
             key={event.sessionId}
           >
-            {event.stoppedBy ? (
+            {event.stoppedBy || event.elsewhere?.outcome === "stopped" ? (
               <StopCircleIcon className="size-3.5 shrink-0" />
+            ) : event.elsewhere?.outcome === "running" ? (
+              <LaptopIcon className="size-3.5 shrink-0" />
             ) : waiting || event.status === "unstarted" ? (
               <HourglassIcon className="size-3.5 shrink-0" />
             ) : (
@@ -41,15 +45,17 @@ export function TaskEventNote({
                 ? "Interrupted when the app closed: "
                 : event.stoppedBy === "person"
                   ? "You stopped: "
-                  : event.status === "error"
-                    ? "Stopped: "
-                    : event.status === "overdue"
-                      ? "Still working: "
-                      : event.status === "unstarted"
-                        ? "Not started: "
-                        : waiting
-                          ? "Waiting on you: "
-                          : "Finished: "}
+                  : elsewhere !== undefined
+                    ? elsewhere
+                    : event.status === "error"
+                      ? "Stopped: "
+                      : event.status === "overdue"
+                        ? "Still working: "
+                        : event.status === "unstarted"
+                          ? "Not started: "
+                          : waiting
+                            ? "Waiting on you: "
+                            : "Finished: "}
               {event.title}
               {/* Past tense on purpose: the note is written once, and what was
                 left running then may have been stopped since. */}
@@ -64,4 +70,33 @@ export function TaskEventNote({
       })}
     </div>
   );
+}
+
+/**
+ * The label of a task another computer was asked to run, from what came of
+ * it there, in the words the chat's end line uses for that computer; none
+ * for an outcome this build does not know, which takes the usual label.
+ */
+function elsewhereLabel(
+  elsewhere:
+    | SessionMessageDataPart.TaskEventDataPart["events"][number]["elsewhere"]
+    | undefined,
+): string | undefined {
+  switch (elsewhere?.outcome) {
+    case "running": {
+      return `Running on ${elsewhere.computer}: `;
+    }
+    case "stopped": {
+      return `Stopped on ${elsewhere.computer}: `;
+    }
+    case "finished": {
+      return `Finished on ${elsewhere.computer}: `;
+    }
+    case "notStopped": {
+      return `Not stopped on ${elsewhere.computer}: `;
+    }
+    default: {
+      return undefined;
+    }
+  }
 }

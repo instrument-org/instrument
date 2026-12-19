@@ -25,6 +25,21 @@ describe("TaskEventNote", () => {
       event: { status: "done" as const, stoppedBy: "app" as const },
       text: "Interrupted when the app closed: Audit the vault",
     },
+    {
+      event: {
+        elsewhere: { computer: "MacBook", outcome: "running" },
+        status: "unstarted" as const,
+        taken: true as const,
+      },
+      text: "Running on MacBook: Audit the vault",
+    },
+    {
+      event: {
+        elsewhere: { computer: "MacBook", outcome: "finished" },
+        status: "done" as const,
+      },
+      text: "Finished on MacBook: Audit the vault",
+    },
   ])("says $text", ({ event, text }) => {
     renderWithProviders(
       <TaskEventNote

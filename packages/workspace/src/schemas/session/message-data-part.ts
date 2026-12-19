@@ -1364,6 +1364,19 @@ export namespace SessionMessageDataPart {
            */
           taken: z.literal(true).optional(),
           /**
+           * For a task another computer was asked to run, what came of it
+           * there that the note's line names, with that computer's name:
+           * it runs there after the ask was taken back here, a stop asked
+           * of it stopped it before it started, found it already finished,
+           * or was not carried out. Kept whatever a newer build writes.
+           */
+          elsewhere: z
+            .object({
+              computer: z.string(),
+              outcome: z.string(),
+            })
+            .optional(),
+          /**
            * Set when the turn did not finish because something stopped it.
            * `person`: the person stopped the task, from its page or the
            * chat's task list, and it is not the chat's to start again unless

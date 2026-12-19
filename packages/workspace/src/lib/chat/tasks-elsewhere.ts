@@ -441,6 +441,9 @@ async function stopEvent(
     status: "done" as const,
     title: task.title,
   };
+  const outcome = (kind: "finished" | "notStopped" | "stopped") => ({
+    elsewhere: { computer: name, outcome: kind },
+  });
   if (state.status === "taken") {
     if (state.answer.reason !== "unstarted") {
       return undefined;
@@ -451,7 +454,11 @@ async function stopEvent(
           ended: `Stopped by the user before it started on ${name}`,
           stoppedBy: "person",
         }
-      : { ...fields, ended: `Stopped by you before it started on ${name}` };
+      : {
+          ...fields,
+          ended: `Stopped by you before it started on ${name}`,
+          ...outcome("stopped"),
+        };
   }
   if (
     task.withdrawn &&
@@ -464,12 +471,14 @@ async function stopEvent(
     return {
       ...fields,
       ended: `Already finished on ${name} when the stop reached it`,
+      ...outcome("finished"),
     };
   }
   const because = refusedBecause(state.reason);
   return {
     ...fields,
     ended: `Not stopped on ${name}${because ? `, since ${because}` : ""}`,
+    ...outcome("notStopped"),
   };
 }
 
@@ -525,6 +534,12 @@ async function unstartedEvent(
 ): Promise<TaskEvent> {
   const taken = step.kind === "taken" || step.kind === "takenAfterAll";
   return {
+    ...(step.kind === "takenAfterAll" && {
+      elsewhere: {
+        computer: await computerName(ask.device),
+        outcome: "running",
+      },
+    }),
     ended: await unstartedLine(ask, step),
     handle: ask.handle,
     sessionId: ask.id,

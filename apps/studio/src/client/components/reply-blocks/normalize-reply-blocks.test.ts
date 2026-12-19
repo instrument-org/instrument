@@ -28,6 +28,16 @@ describe("normalizeReplyBlocks", () => {
       `);
   });
 
+  // Every header field a message reads, cc and bcc included, is one an
+  // attribute can set.
+  it("moves a message tag's cc and bcc into its header", () => {
+    expect(
+      normalizeReplyBlocks(
+        '<message to="Dana" cc="Lee" bcc="Ash">\nHi Dana,\n</message>',
+      ),
+    ).toBe("```message\nto: Dana\ncc: Lee\nbcc: Ash\nHi Dana,\n```");
+  });
+
   it("leaves a diff fence as code", () => {
     const text = "```diff\n- a\n+ b\n```";
     expect(normalizeReplyBlocks(text)).toBe(text);

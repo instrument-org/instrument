@@ -1,4 +1,6 @@
-import { HEADER_KEYS, type ReplyBlockName } from "./names";
+import { replyBlockSettingKeys } from "@instrument-org/workspace/client";
+
+import { type ReplyBlockName } from "./names";
 
 /**
  * A block's body as its renderer reads it: the `key: value` header lines at
@@ -8,7 +10,7 @@ export function readBlockHeader(
   code: string,
   name: ReplyBlockName,
 ): { body: string; header: Record<string, string> } {
-  const keys = HEADER_KEYS[name];
+  const keys = replyBlockSettingKeys(name);
   const lines = code.split("\n");
   const header: Record<string, string> = {};
   let index = 0;

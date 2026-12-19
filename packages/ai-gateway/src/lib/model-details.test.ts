@@ -2,7 +2,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { AIGatewayModel } from "../schemas/model";
 import { firstSentence } from "./fetch-models/map-openrouter-shaped-model";
-import { applyServedModelDetails, modelDetailsFor } from "./model-details";
+import {
+  applyServedModelDetails,
+  modelDetailsFor,
+  servedContextLength,
+} from "./model-details";
 
 function model(
   provider: string,
@@ -93,6 +97,17 @@ describe("modelDetailsFor", () => {
 
     expect(modelDetailsFor(model("anthropic")).description).toBe(
       SONNET.description,
+    );
+  });
+});
+
+describe("servedContextLength", () => {
+  it("reads the window our API serves for an account's model", () => {
+    expect(
+      servedContextLength(model("grok-account", { providerId: "x" })),
+    ).toBe(undefined);
+    expect(servedContextLength(model("claude-account"))).toBe(
+      SONNET.contextLength,
     );
   });
 });

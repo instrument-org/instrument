@@ -73,6 +73,21 @@ function servedEntry(provider: AIProviderType, providerId: string) {
   return models[id] ?? models[id.replace(SNAPSHOT_DATE, "")];
 }
 
+/**
+ * The context window our API serves for a key's or an account's model, for
+ * the lists that give none (xAI's, Anthropic's, OpenAI's). Undefined for our
+ * own models and OpenRouter's, whose lists give their own.
+ */
+export function servedContextLength(
+  model: Pick<AIGatewayModel.Type, "params" | "providerId">,
+): number | undefined {
+  const { provider } = model.params;
+  if (provider === OUR_MODELS.providerType || provider === "openrouter") {
+    return undefined;
+  }
+  return servedEntry(provider, model.providerId)?.contextLength;
+}
+
 /** What the model reads beside text, from the features its own list gives. */
 function listedInputs(features: AIGatewayModel.ModelFeatures[]) {
   return [

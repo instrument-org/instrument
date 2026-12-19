@@ -25,7 +25,9 @@ export async function bytesVersion(bytes: Uint8Array) {
 export type XlsxSaveState =
   | { status: SaveStatus }
   /** The last edit needs the engine's rebuild, which would lose these. */
-  | { loses: string[]; status: "refused" };
+  | { loses: string[]; status: "refused" }
+  /** The last edit changes this protected sheet where Excel would not allow it. */
+  | { sheet: string; status: "protected" };
 
 /**
  * One open workbook's saves: each edit (a new revision of the viewer's
@@ -79,6 +81,10 @@ export function createXlsxEditSession({
     const result = await saveWorkbook(engine, await baseline, edited);
     if (result.kind === "refused") {
       onState({ loses: result.loses, status: "refused" });
+      return;
+    }
+    if (result.kind === "protected") {
+      onState({ sheet: result.sheet, status: "protected" });
       return;
     }
     const next = await bytesVersion(result.bytes);

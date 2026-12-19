@@ -1,6 +1,6 @@
 # Which work makes the app's own window drop frames
 
-**Status:** open · **Check after:** 2027-01-06, after two weeks on a beta that logs the line · **Last checked:** never
+**Status:** open · **Check after:** 2026-12-23 for the `sampled:` names from a developer's few days with Frame Profiler on, and 2027-01-06 for the rest after two weeks on a beta that logs the line · **Last checked:** never
 
 ## What we're waiting to learn
 
@@ -29,5 +29,6 @@ The installed app's main log on the primary Mac, the laptop and the test hosts, 
 - **A few `over100` frames an hour or fewer:** the window keeps up. Close this and keep the line for reports.
 - **Many, mostly `script` under React's entry:** renders are the cost. Profile the screen that was up at those times, the laptop first, before choosing a fix.
 - **Many, mostly `layout`, or a `forced` that is a large part of a script's time:** something on screen is costly to lay out, or a script reads layout after writing it. The script's name says where to start.
+- **`sampled:` names the same component or hook across many lines:** that render is the cost to cut. `ChatConversation`, `Transcript`, `CommandMenu` or `WindowShell` leading is the window re-rendering when a draft is written; cut what still reads drafts high in the tree.
 - **A script that is not React's leads:** it is one of the app's own timers or listeners, named by the line. Fix it directly.
 - **Slow only in the minutes whose delay line is late too:** the whole computer was short of CPU or memory. Read the load line before blaming the window.

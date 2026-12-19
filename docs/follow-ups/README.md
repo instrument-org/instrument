@@ -68,7 +68,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether the bundled 7-Zip needs a newer release](seven-zip-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-14
 - [How many skills the agent saves on its own, and how many get used](skills-the-agent-saves.md): closed 2026-12-11, the note removed (finding) · Check after: 2026-12-12 · Last checked: 2026-12-11
 - [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: the first lapse of a sign-in made with the Marketplace-approved Slack app · Last checked: 2026-12-11
-- [Which work makes the app's own window drop frames](slow-frames.md): open · Check after: 2027-01-06, after two weeks on a beta that logs the line · Last checked: never
+- [Which work makes the app's own window drop frames](slow-frames.md): open · Check after: 2026-12-23 for the `sampled:` names from a developer's few days with Frame Profiler on, and 2027-01-06 for the rest after two weeks on a...
 - [Whether the stacking guardrails help agents or get in their way](stacking-guardrails.md): open · Check after: 2026-12-24, two weeks after the guardrails reach main · Last checked: never
 - [Whether the unattended-step and output-limit caps ever trip](step-and-output-caps.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Why the stopped-reply test fails on Linux CI](stopped-reply-words-on-disk.md): closed 2026-10-26 · Check after: 2026-11-08, or the next CI failure of the test · Last checked: 2026-10-26

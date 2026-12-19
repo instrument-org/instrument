@@ -30,6 +30,7 @@ import {
   backToOpenerOf,
   besideOf,
   chatUpIn,
+  draftOfTab,
   groupLayoutOf,
   type GroupLayout,
   everyTabId,
@@ -43,6 +44,8 @@ import {
   selectedTabIn,
   type WindowTabs,
 } from "@/shared/window/tab-model";
+import { draftsAtom } from "@/client/drafts/store";
+import { type Draft } from "@/shared/drafts";
 import {
   NO_OPENERS,
   type Opening,
@@ -407,6 +410,30 @@ export function useChatsUpIn(groups: string): readonly (ChatId | undefined)[] {
     [groups, tabs],
   );
   return useAtomValue(chats);
+}
+
+/**
+ * The drafts a tab names in its address (`draftOfTab`), the words typed in a
+ * new tab: the same array until one of them changes. A reply typed in a
+ * chat's box is a draft no tab names, so a key typed there leaves what reads
+ * these be, where the whole list is new on every draft write.
+ */
+export function useTabDrafts(): readonly Draft[] {
+  const tabs = useTabsAtom();
+  const named = useMemo(
+    () =>
+      selectAtom(
+        atom((get) => {
+          const ids = new Set(get(tabs).tabs.map(draftOfTab));
+          return get(draftsAtom).filter((draft) => ids.has(draft.id));
+        }),
+        (drafts) => drafts,
+        (a, b) =>
+          a.length === b.length && a.every((draft, at) => draft === b[at]),
+      ),
+    [tabs],
+  );
+  return useAtomValue(named);
 }
 
 /** No group's own record, one object for every render. */

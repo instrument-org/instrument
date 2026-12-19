@@ -1,5 +1,6 @@
 import { defineCommand, latin1FromBytes } from "just-bash";
 
+import fs from "node:fs/promises";
 import path from "node:path";
 
 import { FOLDER_VARIABLES } from "../../constants";
@@ -14,22 +15,26 @@ import {
   linkPythonRuntime,
 } from "../capabilities/python-runtime";
 import { scriptSurfaceOpen } from "../capabilities/script-surface";
+import { ensureDarkline, linkDarkline } from "../darkline/install";
 import {
   ensureAgentBrowserStub,
   ensureInstrumentStub,
 } from "../capabilities/stub";
 import { filterShellOutput } from "../filter-shell-output";
+import { DARKLINE_COMMAND } from "../../model-text/commands/darkline-command";
 import { pythonBaseDir } from "../python-base";
 import {
   environmentBinDir,
   pythonLayerEnv,
   skillPythonToRun,
+  trustedSkillFolder,
 } from "../skill-environments";
 import { venvPython } from "../uv";
 import { pythonToRun } from "../venv";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
+import { currentShellOutputSink } from "./output-sink";
 import { runNative } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext } from "./utils";
 
@@ -117,11 +122,13 @@ async function runNativePython(
   const stdin = latin1FromBytes(ctx.stdin);
 
   const script = pythonScript(finalArgs);
+  const hostScript =
+    script === undefined ? undefined : path.resolve(hostCwd, script);
   const skill = await skillPythonToRun({
     chatId,
     cwd: hostCwd,
     loadedSkillDir: env[FOLDER_VARIABLES.skill],
-    script: script === undefined ? undefined : path.resolve(hostCwd, script),
+    script: hostScript,
     signal: ctx.signal,
   });
   if ("error" in skill) {
@@ -172,6 +179,9 @@ async function runNativePython(
       .filter(Boolean)
       .join(path.delimiter) || undefined;
 
+  if (hostScript !== undefined) {
+    await installDarklineForSkillScript(hostScript);
+  }
   await ensureAgentBrowserStub();
   const answer = scriptSurfaceOpen() ? answerScript : undefined;
   if (answer) {
@@ -232,6 +242,29 @@ async function runNativePython(
   } catch (error) {
     scriptChannel?.close();
     throw error;
+  }
+}
+
+/**
+ * Darkline installed and on the PATH before a skill's script that names it
+ * runs, as the `darkline` command would have it, so the script finds the
+ * program on its first call. A failed install is left to the script, which
+ * says to run `darkline` in the shell, where the reason shows.
+ */
+async function installDarklineForSkillScript(script: string): Promise<void> {
+  if (trustedSkillFolder(script) === undefined) {
+    return;
+  }
+  const text = await fs.readFile(script, "utf8").catch(() => "");
+  if (!text.includes(DARKLINE_COMMAND.name)) {
+    return;
+  }
+  const sink = currentShellOutputSink();
+  const install = await ensureDarkline((line) => {
+    void sink?.(`${line}\n`);
+  });
+  if (!("reason" in install)) {
+    await linkDarkline(install).catch(() => undefined);
   }
 }
 

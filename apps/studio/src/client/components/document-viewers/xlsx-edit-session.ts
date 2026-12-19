@@ -58,6 +58,10 @@ export function createXlsxEditSession({
   let baseline: null | Promise<SaveBaseline> = null;
   let destroyed = false;
   let changedOnDisk = false;
+  // The workbook as of the latest edit, read as the edit is made: the
+  // viewer reads it through its worker, which is gone once the viewer
+  // unmounts, and reading after that starts a worker nothing stops.
+  let latest: null | Promise<null | Uint8Array> = null;
 
   const saves = createSaveQueue({
     label: "xlsx editor",
@@ -71,7 +75,7 @@ export function createXlsxEditSession({
     if (changedOnDisk) {
       return;
     }
-    const edited = await readEdited();
+    const edited = await (latest ?? readEdited()).catch(() => readEdited());
     if (!edited) {
       onState({ status: "saved" });
       return;
@@ -138,6 +142,8 @@ export function createXlsxEditSession({
     /** The workbook was edited: save it once editing rests. */
     edited: () => {
       if (!destroyed && !changedOnDisk) {
+        latest = readEdited();
+        latest.catch(() => undefined);
         saves.schedule();
       }
     },

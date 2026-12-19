@@ -269,6 +269,62 @@ describe("saveWorkbook cell by cell", () => {
     );
   });
 
+  it("compares only the cells there are when one sits far from the rest", async () => {
+    // A used range of 10,000 rows by 16,384 columns, nearly all of it empty.
+    const original = fixture("comments.xlsx");
+    const bytes = await edited(original, (workbook) => {
+      workbook.getSheet(0).setCell("XFD10000", 1);
+    });
+    const result = await save(original, bytes);
+    if (result.kind !== "cells") {
+      throw new Error(`saved as ${result.kind}`);
+    }
+    expect(await partText(result.bytes, sheet1)).toContain(
+      '<row r="10000"><c r="XFD10000"><v>1</v></c></row>',
+    );
+  }, 5000);
+
+  it("writes a new last cell of a row before the row's own extension list", async () => {
+    const original = await withPart(fixture("comments.xlsx"), sheet1, (xml) =>
+      xml.replace(
+        '<c r="B4" t="s"><v>2</v></c></row>',
+        '<c r="B4" t="s"><v>2</v></c><extLst><ext uri="{00000000-0000-0000-0000-000000000000}"/></extLst></row>',
+      ),
+    );
+    const bytes = await edited(original, (workbook) => {
+      workbook.getSheet(0).setCell("C4", 9);
+    });
+    const result = await save(original, bytes);
+    if (result.kind !== "cells") {
+      throw new Error(`saved as ${result.kind}`);
+    }
+    expect(await partText(result.bytes, sheet1)).toContain(
+      '<c r="B4" t="s"><v>2</v></c><c r="C4"><v>9</v></c><extLst>',
+    );
+  });
+
+  it("sets calculation on open over a setting written in single quotes", async () => {
+    const original = await withPart(
+      fixture("WithThreeCharts.xlsx"),
+      "xl/workbook.xml",
+      (xml) =>
+        xml.replace(
+          /<calcPr\b[^>]*\/>/,
+          "<calcPr calcId='145621' fullCalcOnLoad='0'/>",
+        ),
+    );
+    const bytes = await edited(original, (workbook) => {
+      workbook.getSheet(0).setCell("D2", 21);
+    });
+    const result = await save(original, bytes);
+    if (result.kind !== "cells") {
+      throw new Error(`saved as ${result.kind}`);
+    }
+    expect(await partText(result.bytes, "xl/workbook.xml")).toContain(
+      "<calcPr calcId='145621' fullCalcOnLoad=\"1\"/>",
+    );
+  });
+
   it("writes plain text over a cell with formatted runs of text", async () => {
     const original = await withPart(fixture("comments.xlsx"), sheet1, (xml) =>
       xml.replace(
@@ -391,6 +447,25 @@ describe("saveWorkbook cell by cell", () => {
         kind: "protected",
         sheet: "Sheet1",
       });
+    });
+
+    it("lets a rebuild through when a protected sheet only recalculates", async () => {
+      // DataTableCities' first sheet reads the Table sheet's cities.
+      const original = await withPart(
+        fixture("DataTableCities.xlsx"),
+        sheet1,
+        (xml) =>
+          xml.replace(
+            "</sheetData>",
+            '</sheetData><sheetProtection sheet="1" objects="1" scenarios="1"/>',
+          ),
+      );
+      const bytes = await edited(original, (workbook) => {
+        const table = workbook.getSheet(workbook.sheetNames.indexOf("Table"));
+        table.setCell("D3", 819_237);
+        table.mergeCells("K1:L2");
+      });
+      expect((await save(original, bytes)).kind).not.toBe("protected");
     });
 
     it("writes an edit to a cell left unlocked", async () => {

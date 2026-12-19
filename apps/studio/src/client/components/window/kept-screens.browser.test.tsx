@@ -1,0 +1,102 @@
+// First: React reads the counter's hook as it loads.
+import { settled } from "@/tests/render-count";
+import { renderAppWindow } from "@/tests/app-window";
+import { sharedQueryClient } from "@/client/lib/tab-router";
+import { rpcClient } from "@/client/rpc/client";
+import { undo } from "@codemirror/commands";
+import { matchQuery, type QueryKey } from "@tanstack/react-query";
+import { userEvent } from "vitest/browser";
+import { expect, it, onTestFinished, vi } from "vitest";
+
+import { runWindowCommand } from "./use-window-commands";
+
+// A group kept drawn behind the one up for a screen it shows
+// (`kept-screens.ts`) comes back as it was left: the same screen, never torn
+// down, so a file's editor keeps its caret, its scroll and its undo.
+
+const FILE = "/Users/sam/notes.js";
+const LINES = Array.from(
+  { length: 400 },
+  (_, at) => `const line${at} = ${at};`,
+);
+
+/**
+ * Answers each query under `key` as main would, a task after a reader
+ * subscribes to it: the code editor waits for a read of its own mount
+ * (`isFetchedAfterMount`), so an answer already there is not enough.
+ */
+function answer(key: QueryKey, data: unknown) {
+  onTestFinished(
+    sharedQueryClient.getQueryCache().subscribe((event) => {
+      const { query } = event;
+      if (
+        event.type !== "observerAdded" ||
+        !matchQuery({ queryKey: key }, query)
+      ) {
+        return;
+      }
+      setTimeout(() => {
+        sharedQueryClient.setQueryData(query.queryKey, data);
+      });
+    }),
+  );
+}
+
+/** Over to a new group and back to the one up, checking each switch landed. */
+async function awayAndBack() {
+  const group = window.__studioDrive?.windowTabs().group;
+  runWindowCommand("newChat");
+  await settled();
+  expect(window.__studioDrive?.windowTabs().group).not.toBe(group);
+  runWindowCommand("nextChat");
+  await settled();
+  expect(window.__studioDrive?.windowTabs().group).toBe(group);
+}
+
+/** Scrolls an element and waits for its scroll event, which is what a screen hears of it. */
+async function scrollTo(element: Element, top: number) {
+  const heard = new Promise((resolve) => {
+    element.addEventListener("scroll", resolve, { once: true });
+  });
+  element.scrollTop = top;
+  await heard;
+}
+
+it("keeps a file's editor, caret, scroll and undo across a switch to another group and back", async () => {
+  await renderAppWindow();
+  answer(rpcClient.files.read.key(), {
+    content: LINES.join("\n"),
+    saveable: true,
+    version: "1",
+  });
+  window.__studioDrive?.goto(`/files?file=${encodeURIComponent(FILE)}`);
+  await settled();
+  const session = await vi.waitFor(
+    () => {
+      const open = window.__codeEditors?.get(FILE);
+      if (!open) {
+        throw new Error(`no editor on ${FILE}`);
+      }
+      return open;
+    },
+    { timeout: 15_000 },
+  );
+  const { view } = session;
+  view.focus();
+  view.dispatch({ selection: { anchor: view.state.doc.line(3).to } });
+  await userEvent.keyboard("typed{ArrowLeft}{ArrowLeft}");
+  expect(view.state.doc.line(3).text).toBe("const line2 = 2;typed");
+  const caret = view.state.selection.main.head;
+  await scrollTo(view.scrollDOM, 1200);
+
+  await awayAndBack();
+
+  const back = window.__codeEditors?.get(FILE);
+  expect.soft(back).toBe(session);
+  expect.soft(view.dom.isConnected).toBe(true);
+  const shown = back?.view ?? view;
+  expect.soft(shown.state.selection.main.head).toBe(caret);
+  expect.soft(shown.scrollDOM.scrollTop).toBe(1200);
+  expect.soft(undo(shown)).toBe(true);
+  expect.soft(shown.state.doc.line(3).text).toBe("const line2 = 2;");
+}, 30_000);

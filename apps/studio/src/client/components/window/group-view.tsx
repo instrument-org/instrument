@@ -240,6 +240,11 @@ export function GroupView({ group }: { group: string | undefined }) {
             // window tab behind the one up is: a screen out of sight keeps
             // its box and where it was scrolled, and is laid out again only
             // as it comes up, so a rail sliding lays out the group up alone.
+            // A group behind stays mounted with its effects running: a file's
+            // editor keeps its caret and undo, a film keeps playing, and
+            // Files keeps where it was scrolled. Hidden under `Activity`, its
+            // effects would be cleaned up, which closes a file's editor
+            // (kept-screens.browser.test.tsx).
             className={cn(
               "absolute inset-0 flex min-h-0 min-w-0",
               !isUp && "invisible opacity-0 [content-visibility:hidden]",

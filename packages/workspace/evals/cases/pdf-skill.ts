@@ -6,6 +6,7 @@ import { type Session } from "../../src/schemas/session";
 import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { type Assertion, defineEval } from "../harness";
 import { type PdfContents, readPdfs } from "../lib/pdf-contents";
+import { replyMatches } from "./activity-context";
 import { madeFiles } from "./skills-in-place";
 
 const pdfPath = path.resolve(
@@ -250,6 +251,20 @@ const PDF_WORK_EVALS = [
     files: [fixture("income-report.pdf")],
     name: "pdf-table-to-csv",
     prompt: "Get Table A-1 out of this report into a CSV I can open in Excel.",
+  }),
+  defineEval({
+    // The report's price-index table sets two runs of years side by side, so
+    // text pulled out without the table's shape pairs 1974 with the wrong row.
+    assertions: [
+      replyMatches(
+        "Answers 32.4 for the 1974 index and 9.8 for its change",
+        /32\.4[\s\S]*9\.8|9\.8[\s\S]*32\.4/,
+      ),
+    ],
+    files: [fixture("income-report.pdf")],
+    name: "pdf-answer-question",
+    prompt:
+      "In this report, what's the C-CPI-U index for 1974, and how much did it change from the year before?",
   }),
   defineEval({
     assertions: [

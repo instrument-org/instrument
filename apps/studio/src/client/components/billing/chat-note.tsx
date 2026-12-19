@@ -388,22 +388,17 @@ export function useChatNote({
                     if (providerOf(picked) !== OUR_MODELS.providerType) {
                       setDismissed(key);
                       onContinue?.(picked);
-                      // A new chat on our models would stop the same way
-                      // until the account changes, so it opens on the pick,
-                      // after a trial only until a plan starts.
-                      if (
-                        billing.kind === "blocked" &&
-                        (billing.outcome === "trial-ended" ||
-                          billing.outcome === "access-revoked") &&
-                        providerOf(defaultModelURI) === OUR_MODELS.providerType
-                      ) {
-                        saveDefaultModel({
-                          modelURI: picked,
-                          ...(billing.outcome === "trial-ended" && {
+                      // New chats open on the pick, as on any pick in a
+                      // chat; after a trial, only until a plan starts.
+                      saveDefaultModel({
+                        modelURI: picked,
+                        ...(billing.kind === "blocked" &&
+                          billing.outcome === "trial-ended" &&
+                          providerOf(defaultModelURI) ===
+                            OUR_MODELS.providerType && {
                             standsInFor: defaultModelURI,
                           }),
-                        });
-                      }
+                      });
                     }
                   }
                 : undefined
@@ -458,6 +453,10 @@ export function useChatNote({
               }
               setDismissed(key);
               onContinue?.(picked);
+              // New chats open on the pick, as on any pick in a chat.
+              if (picked) {
+                saveDefaultModel({ modelURI: picked });
+              }
             }}
             onDismiss={() => {
               setDismissed(key);

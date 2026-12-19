@@ -6,7 +6,7 @@ import { createInflateRaw } from "node:zlib";
 import { builtInFormat, formatNumber, general } from "./number-format";
 
 /**
- * The top left of a workbook's first visible sheet, read for its thumbnail:
+ * The top left of the sheet a workbook opens on, read for its thumbnail:
  * each cell's cached value as the sheet shows it, with the cell's bold,
  * italic, text color, fill and alignment. Nothing is calculated; a formula
  * shows the result the workbook was saved with, and one saved with none (as
@@ -99,7 +99,7 @@ export async function readWorkbookHead(
     const targets = workbookRels
       ? relationships(workbookRels, workbookPath)
       : new Map<string, { target: string; type: string }>();
-    const sheetPath = firstVisibleSheet(workbook, targets);
+    const sheetPath = openingSheet(workbook, targets);
     if (sheetPath === undefined) {
       throw new Error("no visible sheet");
     }
@@ -417,24 +417,32 @@ function officeDocument(rels: string) {
   return;
 }
 
-function firstVisibleSheet(
+/**
+ * The worksheet Excel opens the workbook on: the first window's `activeTab`,
+ * counted over every sheet, hidden ones included. Where that sheet is hidden
+ * or has no cells, the first visible sheet, as Excel then shows.
+ */
+function openingSheet(
   workbook: string,
   targets: Map<string, { target: string; type: string }>,
 ) {
-  for (const { attributes } of elements(workbook, "sheet")) {
+  const [view] = elements(workbook, "workbookView");
+  const active = Number(attribute(view?.attributes ?? "", "activeTab") ?? 0);
+  const sheets = [...elements(workbook, "sheet")].map(({ attributes }) => {
     const state = attribute(attributes, "state");
-    if (state === "hidden" || state === "veryHidden") {
-      continue;
-    }
     const id = /\s\w+:id="([^"]*)"/.exec(attributes)?.[1];
     const found = id === undefined ? undefined : targets.get(id);
-    // A chart sheet or a dialog sheet has no cells to show.
-    if (found?.type.endsWith("/worksheet")) {
-      return found.target;
-    }
-    return;
+    return {
+      // A chart sheet or a dialog sheet has no cells to show.
+      target: found?.type.endsWith("/worksheet") ? found.target : undefined,
+      visible: state !== "hidden" && state !== "veryHidden",
+    };
+  });
+  const opening = sheets[active];
+  if (opening?.visible && opening.target !== undefined) {
+    return opening.target;
   }
-  return;
+  return sheets.find((sheet) => sheet.visible)?.target;
 }
 
 function sharedStrings(xml: string) {

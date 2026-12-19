@@ -49,8 +49,15 @@ const NS = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xm
 const REL =
   "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
-/** A workbook whose first sheet is hidden, so what shows is the second. */
-function workbook(sheet: string, sharedStrings: string[]) {
+/**
+ * A workbook whose first sheet is hidden, so what shows is the second, unless
+ * `activeTab` names the third, a Summary, as the sheet it opens on.
+ */
+function workbook(
+  sheet: string,
+  sharedStrings: string[],
+  { activeTab }: { activeTab?: number } = {},
+) {
   return zipOf({
     "_rels/.rels": `<Relationships><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     "xl/_rels/workbook.xml.rels": `<Relationships>
@@ -58,6 +65,7 @@ function workbook(sheet: string, sharedStrings: string[]) {
       <Relationship Id="rId2" Type="${REL}/worksheet" Target="/xl/worksheets/sheet2.xml"/>
       <Relationship Id="rId3" Type="${REL}/sharedStrings" Target="sharedStrings.xml"/>
       <Relationship Id="rId4" Type="${REL}/styles" Target="styles.xml"/>
+      <Relationship Id="rId5" Type="${REL}/worksheet" Target="worksheets/sheet3.xml"/>
     </Relationships>`,
     "xl/sharedStrings.xml": `<sst ${NS}>${sharedStrings.map((text) => `<si><t>${text}</t></si>`).join("")}</sst>`,
     "xl/styles.xml": `<styleSheet ${NS}>
@@ -72,12 +80,14 @@ function workbook(sheet: string, sharedStrings: string[]) {
         <xf numFmtId="14" fontId="0" fillId="0"/>
       </cellXfs>
     </styleSheet>`,
-    "xl/workbook.xml": `<workbook ${NS}><sheets>
+    "xl/workbook.xml": `<workbook ${NS}>${activeTab === undefined ? "" : `<bookViews><workbookView activeTab="${activeTab}"/></bookViews>`}<sheets>
       <sheet name="Notes" sheetId="1" state="hidden" r:id="rId1"/>
       <sheet name="Budget" sheetId="2" r:id="rId2"/>
+      <sheet name="Summary" sheetId="3" r:id="rId5"/>
     </sheets></workbook>`,
     "xl/worksheets/sheet1.xml": `<worksheet ${NS}><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>hidden sheet</t></is></c></row></sheetData></worksheet>`,
     "xl/worksheets/sheet2.xml": `<worksheet ${NS}>${sheet}</worksheet>`,
+    "xl/worksheets/sheet3.xml": `<worksheet ${NS}><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>summary sheet</t></is></c></row></sheetData></worksheet>`,
   });
 }
 
@@ -124,6 +134,16 @@ describe("readWorkbookHead", () => {
         " | 12 | TRUE | #DIV/0!",
       ]
     `);
+  });
+
+  it("reads the sheet the workbook opens on, over the first visible one", async () => {
+    const sheet = `<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>budget sheet</t></is></c></row></sheetData>`;
+    expect(await headOf(workbook(sheet, [], { activeTab: 2 }))).toEqual([
+      "summary sheet",
+    ]);
+    expect(await headOf(workbook(sheet, [], { activeTab: 0 }))).toEqual([
+      "budget sheet",
+    ]);
   });
 
   it("refuses a file that is not a ZIP package, leaving it to the system", async () => {

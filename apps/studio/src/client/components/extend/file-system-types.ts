@@ -141,6 +141,12 @@ export type FileSystemProps = {
    */
   isBookmarked?: (item: FileSystemItem) => boolean;
   /**
+   * Asks for the download of a file kept on this computer by name only, from
+   * the cloud drawn after its name in every view. Left out, the cloud is only
+   * a mark.
+   */
+  download?: (item: FileSystemItem) => void;
+  /**
    * What the rows are grouped by, when the caller holds it; null for none.
    * Left out, the browser keeps its own, ungrouped at first.
    */

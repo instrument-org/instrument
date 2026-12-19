@@ -9,6 +9,8 @@ import { shownName } from "./file-system-index";
 import { FileSystemRowGlyph } from "./file-system-row-glyph";
 import {
   BookmarkedMark,
+  NotDownloadedMark,
+  isNotDownloaded,
   type FileSystemViewProps,
   isMacContextClick,
   MENU_TARGET_CLASSNAME,
@@ -53,6 +55,7 @@ export function FileSystemTableView({
   grouping,
   index,
   isBookmarked,
+  download,
   listColumnWidths,
   loadingFolders,
   marquee,
@@ -612,6 +615,14 @@ export function FileSystemTableView({
                                 text={shownName(entry)}
                               />
                             </span>
+                            {isNotDownloaded(entry) && (
+                              <NotDownloadedMark
+                                className="ml-1 size-3.5 self-center"
+                                {...(download === undefined
+                                  ? {}
+                                  : { download: () => download(entry) })}
+                              />
+                            )}
                           </span>
                         )}
                       </div>

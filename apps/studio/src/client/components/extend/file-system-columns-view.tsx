@@ -28,6 +28,7 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
     grouping,
     index,
     isBookmarked,
+    download,
     loadingFolders,
     menuTargetPath,
     moveFocusWithSelection,
@@ -222,6 +223,7 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
                 isDropTarget={dropColumnPath === columnPath}
                 index={index}
                 {...(isBookmarked === undefined ? {} : { isBookmarked })}
+                {...(download === undefined ? {} : { download })}
                 isLoading={loadingFolders.has(columnPath)}
                 key={columnPath || "(root)"}
                 menuTargetChildPath={

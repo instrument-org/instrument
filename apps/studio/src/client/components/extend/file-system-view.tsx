@@ -1,4 +1,5 @@
 import { cn, commandKeyHeld, isMacOS } from "@/client/lib/utils";
+import { CloudArrowDownIcon } from "@phosphor-icons/react/CloudArrowDown";
 import { StarIcon } from "@phosphor-icons/react/Star";
 import * as React from "react";
 import type { ListingDirection } from "./file-system-keys";
@@ -50,6 +51,58 @@ export function BookmarkedMark({ className }: { className?: string }) {
   );
 }
 
+/**
+ * The cloud after the name of a file kept on this computer by name only, where
+ * the Finder draws it, and like the Finder's a control that downloads it. It
+ * sits inside the row's own button, so it takes the pointer only and stops
+ * the press from reaching the row; the keyboard opens the file, which
+ * downloads it too.
+ */
+export function NotDownloadedMark({
+  className,
+  download,
+}: {
+  className?: string;
+  download?: () => void;
+}) {
+  const icon = (
+    <CloudArrowDownIcon
+      aria-label="Not downloaded"
+      className={cn("shrink-0 text-muted-foreground", className)}
+      role="img"
+    />
+  );
+  if (download === undefined) {
+    return icon;
+  }
+  return (
+    <span
+      aria-label="Download"
+      className="inline-flex shrink-0 self-center hover:[&>svg]:text-foreground"
+      onClick={(event) => {
+        event.stopPropagation();
+        download();
+      }}
+      onDoubleClick={(event) => {
+        event.stopPropagation();
+      }}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+      }}
+      role="button"
+      tabIndex={-1}
+      title="Download"
+    >
+      {icon}
+    </span>
+  );
+}
+
+/** Whether an entry is a file kept on this computer by name only. */
+export function isNotDownloaded(entry: { inCloud?: boolean; kind: string }) {
+  return entry.kind === "file" && entry.inCloud === true;
+}
+
 /** The folders open in the list, by the folder on screen they were open in. */
 export type TreeExpansion = {
   get: (path: string) => readonly string[] | undefined;
@@ -76,6 +129,8 @@ export type FileSystemViewProps = {
   index: FileSystemIndex;
   /** Whether an entry wears the bookmark star before its name (`BookmarkedMark`). */
   isBookmarked?: (entry: FileSystemEntry) => boolean;
+  /** Asks for the download of a file kept by name only, from the cloud after its name (`NotDownloadedMark`). */
+  download?: (entry: FileSystemEntry) => void;
   listColumnWidths: Partial<Record<FileSystemListColumn, number>>;
   loadingFolders: Set<string>;
   /** The row a context menu is open on, outlined rather than selected. */

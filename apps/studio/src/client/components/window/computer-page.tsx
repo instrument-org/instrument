@@ -33,6 +33,7 @@ import { isTypingTarget } from "@/client/lib/is-typing-target";
 import { cn, osConventions } from "@/client/lib/utils";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { rpcClient } from "@/client/rpc/client";
+import { safe } from "@orpc/client";
 import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
 import { folderNameFromPath } from "@instrument-org/shared";
@@ -984,6 +985,16 @@ export function ComputerPage({
                             isBookmarked: (item: FileSystemItem) =>
                               keptPaths.has(hostPathOfItem(item)),
                           })}
+                      download={(item) => {
+                        const hostPath = hostPathOfItem(item);
+                        if (hostPath) {
+                          void safe(
+                            rpcClient.files.downloadFromCloud.call({
+                              path: hostPath,
+                            }),
+                          );
+                        }
+                      }}
                       items={
                         zipExtractions.extractingRows.length === 0
                           ? titledItems

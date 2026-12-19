@@ -13,6 +13,8 @@ import { FittedFileVisual } from "./file-system-file-visual";
 import { WithProgressRing } from "./file-system-progress-ring";
 import {
   BookmarkedMark,
+  NotDownloadedMark,
+  isNotDownloaded,
   type FileSystemViewProps,
   MENU_TARGET_CLASSNAME,
   SELECTED_ROW_CLASSNAME,
@@ -48,6 +50,7 @@ export function FileSystemListView({
   entries,
   grouping,
   isBookmarked,
+  download,
   listingNavRef,
   menuTargetPath,
   moveFocusWithSelection,
@@ -273,6 +276,14 @@ export function FileSystemListView({
                   <BookmarkedMark className="mr-1 size-3.5 self-center" />
                 )}
                 <MiddleTruncate text={shownName(entry)} />
+                {isNotDownloaded(entry) && (
+                  <NotDownloadedMark
+                    className="ml-1 size-3.5 self-center"
+                    {...(download === undefined
+                      ? {}
+                      : { download: () => download(entry) })}
+                  />
+                )}
               </span>
             )}
             <span className={cn("shrink-0 text-xs tabular-nums", secondary)}>
@@ -295,6 +306,14 @@ export function FileSystemListView({
                   extension={!entry.title}
                   text={titledName(entry)}
                 />
+                {isNotDownloaded(entry) && (
+                  <NotDownloadedMark
+                    className="ml-1 size-3.5 self-center"
+                    {...(download === undefined
+                      ? {}
+                      : { download: () => download(entry) })}
+                  />
+                )}
               </span>
             )}
             <span

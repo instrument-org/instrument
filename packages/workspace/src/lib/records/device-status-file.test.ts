@@ -59,6 +59,7 @@ describe("deviceStatusFile", () => {
         "since": "2026-11-12T17:40:00.000Z",
         "state": "awake",
         "takesTasks": undefined,
+        "takesTurns": undefined,
         "writtenAt": "2026-11-12T18:04:00.000Z",
       }
     `);
@@ -191,13 +192,14 @@ describe("readDeviceState", () => {
     await writeDeviceStatusFile({
       device,
       devicesDir,
-      status: { ...awake, takesTasks: true },
+      status: { ...awake, takesTasks: true, takesTurns: true },
       writtenAt,
     });
     expect(await readAt(writtenAt.getTime() + minute)).toEqual({
       since: awake.since,
       state: "awake",
       takesTasks: true,
+      takesTurns: true,
     });
   });
 
@@ -210,6 +212,7 @@ describe("readDeviceState", () => {
     });
     expect(await readAt(writtenAt.getTime())).toMatchObject({
       takesTasks: false,
+      takesTurns: false,
     });
   });
 
@@ -224,6 +227,7 @@ describe("readDeviceState", () => {
       since: writtenAt,
       state: "asleep",
       takesTasks: false,
+      takesTurns: false,
     });
   });
 

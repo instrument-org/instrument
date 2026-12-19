@@ -34,6 +34,7 @@ const WorkspaceDeviceSchema = z.object({
       since: z.number(),
       state: z.enum(["asleep", "awake", "closed"]),
       takesTasks: z.boolean(),
+      takesTurns: z.boolean(),
     })
     .optional(),
   thisDevice: z.boolean(),
@@ -122,6 +123,7 @@ const live = base
                     since: each.state.since.getTime(),
                     state: each.state.state,
                     takesTasks: each.state.takesTasks,
+                    takesTurns: each.state.takesTurns,
                   },
                 }),
             thisDevice: each.thisDevice,

@@ -55,6 +55,12 @@ export type DeviceStatus = {
    * true, so a file without it reads as no.
    */
   takesTasks?: boolean;
+  /**
+   * Whether it runs the chat turns other devices ask of it (`deviceAsk` of
+   * kind `turn`), which every build that answers them does. Written only
+   * when true, so a file without it reads as no.
+   */
+  takesTurns?: boolean;
 };
 
 /** The file's contents for a status written at `writtenAt`. */
@@ -75,6 +81,7 @@ export function deviceStatusFile(
     busy: status.busy,
     app: status.app,
     takesTasks: status.takesTasks === true ? true : undefined,
+    takesTurns: status.takesTurns === true ? true : undefined,
   };
 }
 
@@ -88,7 +95,8 @@ export function isSameDeviceStatus(a: DeviceStatus, b: DeviceStatus): boolean {
     a.power === b.power &&
     a.since.getTime() === b.since.getTime() &&
     a.state === b.state &&
-    (a.takesTasks === true) === (b.takesTasks === true)
+    (a.takesTasks === true) === (b.takesTasks === true) &&
+    (a.takesTurns === true) === (b.takesTurns === true)
   );
 }
 
@@ -107,6 +115,7 @@ export type DeviceState = {
   since: Date;
   state: DeviceStatus["state"];
   takesTasks: boolean;
+  takesTurns: boolean;
 };
 
 /**
@@ -128,7 +137,7 @@ export async function readDeviceState({
   if (read.kind !== "read" || read.record.format !== DEVICE_STATUS_FORMAT) {
     return undefined;
   }
-  const { since, state, takesTasks, writtenAt } = read.record;
+  const { since, state, takesTasks, takesTurns, writtenAt } = read.record;
   const sinceAt = typeof since === "string" ? Date.parse(since) : NaN;
   const writtenTime =
     typeof writtenAt === "string" ? Date.parse(writtenAt) : NaN;
@@ -144,6 +153,7 @@ export async function readDeviceState({
     since: new Date(stale ? writtenTime : sinceAt),
     state: stale ? "asleep" : state,
     takesTasks: takesTasks === true,
+    takesTurns: takesTurns === true,
   };
 }
 

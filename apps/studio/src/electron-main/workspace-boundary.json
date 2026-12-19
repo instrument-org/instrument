@@ -109,6 +109,7 @@
     "isOfferedOn",
     "isPageWork",
     "isSameDeviceStatus",
+    "isSameModelList",
     "isServicesOnlyApp",
     "isSyncedFileName",
     "isSystemClutter",
@@ -145,6 +146,7 @@
     "readComputerName",
     "readDarkWake",
     "readDeviceFile",
+    "readDeviceModels",
     "readDirectoryIcons",
     "readDrafts",
     "readLocalNetworkAccess",
@@ -188,6 +190,7 @@
     "withoutTrailingDots",
     "workspaceLayout",
     "writeDeviceFile",
+    "writeDeviceModelsFile",
     "writeDeviceStatusFile",
     "writeDeviceStatusFileSync",
     "writeDraftFile"

@@ -12,6 +12,7 @@ import {
 } from "@instrument-org/workspace/electron";
 import { app, powerMonitor } from "electron";
 
+import { startDeviceModels } from "./device-models";
 import { createScopedLogger } from "./electron-logger";
 
 const log = createScopedLogger("deviceStatus");
@@ -132,6 +133,7 @@ export function startDeviceStatus({
       update("other device", {}, { always: true });
     }
   });
+  startDeviceModels({ deviceId, devicesDir });
 
   const heartbeat = setInterval(() => {
     update(

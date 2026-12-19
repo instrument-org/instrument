@@ -1,6 +1,6 @@
 ---
 name: problem-reports
-description: Read problem reports people send from the app (feedback, crashes, hangs, errors) and tie fixes to them. Use when reading a report or a #customers card, writing back to the person who sent one, recording what you learned about one, or tying a commit to a report or a Slack thread, including one that went out without its line.
+description: Read problem reports people send from the app (feedback, crashes, hangs, errors) and tie fixes to them. Use when reading a report or a #customers card, writing back to the person who sent one, recording what you learned about one, tying a commit to a report or a Slack thread, including one that went out without its line, or when the person pastes or relays an ask from someone outside the app (a text, an email, a DM), which can be filed as a report.
 ---
 
 # Problem reports
@@ -15,6 +15,18 @@ A fix is tied to its report by the commit alone:
 - Once the commit is on `main`, the reports worker ties it to the issue within seconds of the push (within ten minutes when GitHub's webhook delivery fails), resolves it, and tells its Slack card; when a published release contains it, the issue records the version, and only a report from that version or later reopens it. Nothing is resolved by hand for a fix.
 - What you learned that no commit records goes into the issue's history with `reports note <fingerprint> "<text>" --finding`: a cause, a report artifact that is not a bug, a complaint the fix leaves open. A commit that went out without its line is tied with `reports link <fingerprint> instrument <sha>`.
 - A fingerprint pasted from someone's local `main.log` may never have reached the reports database. Run `reports show <fingerprint>` first, and leave the `Report:` line off when no issue comes back.
+
+## Asks from outside the app
+
+When the person pastes or relays an ask from someone outside the app (a text, an email, a DM, a screenshot of a thread, something said in person), offer to file it as a report so it is tracked until the fix ships. Once they agree:
+
+```sh
+pnpm --filter @instrument/reports reports file-for "<name>" --via text|email|slack|other --contact "<number, address or thread>" --summary "<short summary>" [--tag idea|bug|...] [--filed-by <their work email>] "<their words, as written>"
+```
+
+- It gets an ordinary `feedback:<id>`; the fix carries `Report: <fingerprint>` like any report. Who asked and how to reach them stay in the reports store: never put a name, number or "tell X" in a commit, comment or doc.
+- Its card goes to the same channel as app reports. Once a release ships the fix, the card's thread mentions whoever filed it: "<summary> shipped in <version>. Tell <name> (<channel>)." The mention finds them by `--filed-by`, or git's `user.email` when that is the work address Slack knows.
+- `--contact` is needed for all but `other`. `reports reply` refuses these; the person who filed it answers them the way they asked.
 
 ## Writing back
 

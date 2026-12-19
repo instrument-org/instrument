@@ -16,6 +16,7 @@ import { changedMessageBatches } from "../../lib/changed-message-batches";
 import { isWorking } from "../../lib/chat/activity";
 import { stopChat } from "../../lib/chat/stop-chat";
 import { takeBackQueued, type TakenBack } from "../../lib/chat/take-back";
+import { takeBackAskedTurn } from "../../lib/chat/turns-elsewhere";
 import { enqueueWake, saveNote } from "../../lib/chat/wake-queue";
 import { askWindow } from "../../lib/chat/window-tab";
 import {
@@ -151,18 +152,21 @@ const stop = base
   });
 
 /**
- * Undo Send on a queued message (`takeBackQueued`): what it was sent with, for the
- * reply box, or `sent` once the agent has read it.
+ * Undo Send on a queued message (`takeBackQueued`), or one waiting for
+ * another computer to answer (`takeBackAskedTurn`): what it was sent with,
+ * for the reply box, or `sent` once the agent has read it or that computer
+ * took it.
  */
 const undoSend = base
   .input(z.object({ id: ChatIdSchema, messageId: StoreId.MessageSchema }))
   .output(type<{ sent?: true; takenBack?: TakenBack }>())
   .handler(async ({ context, input }) => {
-    const taken = await takeBackQueued({
-      chatId: input.id,
-      messageId: input.messageId,
-      workspaceRef: context.workspaceRef,
-    });
+    const taken =
+      (await takeBackQueued({
+        chatId: input.id,
+        messageId: input.messageId,
+        workspaceRef: context.workspaceRef,
+      })) ?? (await takeBackAskedTurn(input.id, input.messageId));
     return taken === "sent"
       ? { sent: true }
       : taken === undefined

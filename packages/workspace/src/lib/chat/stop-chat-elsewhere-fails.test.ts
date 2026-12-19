@@ -29,6 +29,11 @@ vi.mock(import("./tasks-elsewhere"), async (importOriginal) => ({
   taskAsks: () => Promise.reject(new Error("unreadable records")),
 }));
 
+vi.mock(import("./turns-elsewhere"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  askTurnStopElsewhere: () => Promise.reject(new Error("unreadable records")),
+}));
+
 describe("stopChat when tasks on other computers can't be read", () => {
   it("still stops the chat", async () => {
     const rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "stop-chat-"));
@@ -47,7 +52,8 @@ describe("stopChat when tasks on other computers can't be read", () => {
           workspaceRef,
         }),
       ).resolves.not.toThrow();
-      expect(captured).toHaveLength(1);
+      // The task asks and the chat's own turn asked elsewhere.
+      expect(captured).toHaveLength(2);
     } finally {
       forgetChatFolders();
       await removeChatsDir(rootDir);

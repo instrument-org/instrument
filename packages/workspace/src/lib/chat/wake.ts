@@ -66,6 +66,7 @@ import {
   watchedAsks,
 } from "./tasks-elsewhere";
 import {
+  askedTurnEnded,
   giveUpTurnAsks,
   modelForListed,
   runTurnForMessage,
@@ -199,6 +200,10 @@ export function startChatWake(
         }
         await answerAsksHere(chatId, actions);
         await tellOfAsks(chatId, workspaceRef);
+        const sessionId = sessionOfChat(chatId);
+        if (sessionId && (await askedTurnEnded(chatId))) {
+          publisher.publish("turn.endedElsewhere", { id: chatId, sessionId });
+        }
       })
       .catch((error: unknown) => {
         getWorkspaceConfig().captureException(error);

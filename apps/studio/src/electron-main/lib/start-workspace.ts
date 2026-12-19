@@ -10,6 +10,7 @@ import {
   settleSentDrafts,
   StoreId,
   turnEnds,
+  turnEndsElsewhere,
   workspaceRouter,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
@@ -194,6 +195,16 @@ export function startWorkspace(): Promise<void> {
         deviceId,
         messagesIn: draftMessagesIn,
         turnEnds,
+        watch: watchDrafts,
+      }),
+    );
+    // A message sent to another computer settles when its turn there ends.
+    timeBootStepSync("startFinishingDraftsAnsweredElsewhere", () =>
+      startFinishingAnsweredDrafts({
+        apply: applyDraftOpsInMain,
+        deviceId,
+        messagesIn: draftMessagesIn,
+        turnEnds: turnEndsElsewhere,
         watch: watchDrafts,
       }),
     );

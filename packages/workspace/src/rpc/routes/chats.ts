@@ -84,6 +84,7 @@ import { chatRoutes } from "./chat";
 import { message } from "./message";
 import { base, toORPCError } from "../base";
 import { atMoment, distinct, liveRead, where } from "../live-read";
+import { turnElsewhereRoutes } from "./turn-elsewhere";
 import { publisher } from "../publisher";
 import {
   chatNextMessages,
@@ -1247,6 +1248,7 @@ const settleRatingCardRoute = base
 
 export const chats = {
   ...chatRoutes,
+  askAgain: turnElsewhereRoutes.askAgain,
   answerQuestion: answerQuestionRoute,
   declineSignIn: declineSignInRoute,
   feedbackPicture: feedbackPictureRoute,
@@ -1268,10 +1270,12 @@ export const chats = {
     tasks: liveChildTasksRoute,
     taskTitles: liveTaskTitlesRoute,
     ticks: liveTicksRoute,
+    turnElsewhere: turnElsewhereRoutes.liveTurnElsewhere,
   },
   ofSession: chatOfSessionRoute,
   read: readChatRoute,
   rename: renameChatRoute,
+  runHere: turnElsewhereRoutes.runHere,
   sendPrompt: sendPromptRoute,
   restoreFileVersion: restoreFileVersionRoute,
   retitle: retitleChatRoute,

@@ -390,6 +390,7 @@
     "switchWayIn": ["rpc/routes/apps.ts"],
     "taskAskOpens": ["lib/agent-completion-notifications.ts"],
     "turnEnds": ["lib/start-workspace.ts"],
+    "turnEndsElsewhere": ["lib/start-workspace.ts"],
     "updateProject": ["getting-started/make-getting-started.ts"],
     "waitInChat": ["rpc/routes/apps.ts", "rpc/routes/grok-account.ts"],
     "warmBashWorker": ["lib/create-workspace-actor.ts"],

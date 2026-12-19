@@ -12,6 +12,7 @@ import { listChildTasks } from "./children";
 import { openAsks, openAsksOf, openQuestions } from "./open-asks";
 import { type TakenBack, takeBackUnanswered } from "./take-back";
 import { askStopElsewhere, runsElsewhere, taskAsks } from "./tasks-elsewhere";
+import { askTurnStopElsewhere } from "./turns-elsewhere";
 import { noteTaskStoppedOnCard } from "./wake";
 import { takeWhenDone } from "./when-done-sends";
 
@@ -119,15 +120,23 @@ export async function stopChat(
       ),
     )
   ).filter((task) => task !== undefined);
-  await Promise.all(
-    [...elsewhere].map((task) =>
+  await Promise.all([
+    ...[...elsewhere].map((task) =>
       elsewhereRead(
         askStopElsewhere(chatId, task, "person"),
         undefined,
         captureException,
       ),
     ),
-  );
+    // The chat's own turn running on another computer stops there.
+    reachesChat
+      ? elsewhereRead(
+          askTurnStopElsewhere(chatId, "person"),
+          false,
+          captureException,
+        )
+      : undefined,
+  ]);
   // A task the person stops ends what it runs in the background too, as
   // the agent's `instrument task stop --all` does. A job handed to the task is the
   // task's, so this reaches it. A process can take seconds to go, so the

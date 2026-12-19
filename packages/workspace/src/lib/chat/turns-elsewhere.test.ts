@@ -1,8 +1,11 @@
-import { type AIGatewayModel } from "@instrument-org/ai-gateway";
+import {
+  type AIGatewayModel,
+  AIGatewayModelURI,
+} from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   AbsolutePathSchema,
@@ -16,6 +19,8 @@ import { writtenIn } from "../../test/helpers/chat-task";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { setChatModel } from "../chat-settings";
+import { type WorkspaceActorRef } from "../../machines/workspace";
 import { chatDir, forgetChatFolders } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
@@ -27,9 +32,13 @@ import {
   TAKE_MS,
 } from "./tasks-elsewhere";
 import {
+  askedTurnEnded,
+  askTurnAgain,
   askTurnElsewhere,
   askTurnStopElsewhere,
   giveUpTurnAsks,
+  runAskedTurnHere,
+  takeBackAskedTurn,
   turnElsewhere,
   withdrawTurnAsk,
 } from "./turns-elsewhere";
@@ -44,6 +53,12 @@ const SONNET = {
 const RUNNABLE = {
   uri: "anthropic/claude-sonnet-5-5",
 } as unknown as AIGatewayModel.Type;
+
+// The chat's model here, which Run here falls back to.
+vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchModel: () => Promise.resolve({ ok: true, value: RUNNABLE }) as never,
+}));
 
 let rootDir: string;
 
@@ -63,7 +78,7 @@ afterEach(async () => {
 });
 
 /** A chat with the person's message in it, and the message. */
-async function chatWithMessage(attachment?: string) {
+async function chatWithMessage(attachment?: string, fromDraft?: string) {
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
   await writtenIn(chatId);
@@ -72,7 +87,7 @@ async function chatWithMessage(attachment?: string) {
   const written = await ChatWrites.saveMessageWithParts(
     {
       id: messageId,
-      metadata: { createdAt, sessionId },
+      metadata: { createdAt, sessionId, ...(fromDraft ? { fromDraft } : {}) },
       parts: [
         {
           metadata: {
@@ -279,8 +294,8 @@ describe("a turn asked of this computer", () => {
 
 describe("a turn this computer asked of another", () => {
   /** Asked by the workspace's device of the one the records are written as. */
-  async function askedThere(at?: Date) {
-    const chat = await chatWithMessage();
+  async function askedThere(at?: Date, fromDraft?: string) {
+    const chat = await chatWithMessage(undefined, fromDraft);
     const id = await askTurnElsewhere({
       chatId: chat.chatId,
       device: chatRecords().device,
@@ -340,5 +355,105 @@ describe("a turn this computer asked of another", () => {
     await answerAsksHere(chat.chatId, actions);
 
     expect(ran).toEqual([]);
+  });
+
+  it("is taken back with Undo send, giving the draft back", async () => {
+    const chat = await askedThere(undefined, "draft-1");
+
+    expect(await takeBackAskedTurn(chat.chatId, chat.messageId)).toEqual({
+      draftIds: ["draft-1"],
+    });
+
+    expect(await answers(chat)).toMatchObject([{ status: "withdrawn" }]);
+    const ids = (await ChatReads.messageIds(chat))._unsafeUnwrap();
+    expect(ids).not.toContain(chat.messageId);
+    expect(await turnElsewhere(chat.chatId)).toBeUndefined();
+  });
+
+  it("stays sent once the other computer took it", async () => {
+    const chat = await askedThere(undefined, "draft-1");
+    await answerAsksHere(chat.chatId, actionsFor().actions);
+
+    expect(await takeBackAskedTurn(chat.chatId, chat.messageId)).toBe("sent");
+    // Nothing taken back that the other computer runs.
+    const asks = (await ChatReads.deviceAsks(chat))._unsafeUnwrap();
+    expect(asks.map(({ ask }) => ask.withdrawn)).toEqual([undefined]);
+    expect((await ChatReads.messageIds(chat))._unsafeUnwrap()).toContain(
+      chat.messageId,
+    );
+  });
+
+  it("asks the same computer again with Try again, on the model chosen", async () => {
+    const chat = await askedThere();
+    await answerAsksHere(chat.chatId, actionsFor({ runs: false }).actions);
+    const haiku = {
+      id: "claude-haiku-5-5",
+      name: "Claude Haiku 5.5",
+      provider: "anthropic",
+    };
+
+    expect(await askTurnAgain({ chatId: chat.chatId, model: haiku })).toBe(
+      true,
+    );
+
+    expect(await turnElsewhere(chat.chatId)).toMatchObject({
+      message: chat.messageId,
+      model: haiku,
+      status: "waiting",
+    });
+  });
+
+  it("says once that the turn ended there", async () => {
+    const chat = await askedThere();
+    await answerAsksHere(chat.chatId, actionsFor().actions);
+    expect(await askedTurnEnded(chat.chatId)).toBe(false);
+
+    const createdAt = new Date();
+    const saved = await ChatWrites.saveMessageWithParts(
+      {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt,
+          finishReason: "stop",
+          finishedAt: createdAt,
+          modelId: "claude-sonnet-5-5",
+          providerId: "anthropic",
+          sessionId: chat.sessionId,
+        },
+        parts: [],
+        role: "assistant",
+      },
+      chat.chatId,
+    );
+    if (saved.isErr()) throw saved.error;
+
+    expect(await askedTurnEnded(chat.chatId)).toBe(true);
+    expect(await askedTurnEnded(chat.chatId)).toBe(false);
+  });
+
+  it("runs here with Run here, after the message, taking the ask back", async () => {
+    const chat = await askedThere();
+    const set = await setChatModel(
+      chat.chatId,
+      AIGatewayModelURI.Schema.parse(
+        "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here",
+      ),
+    );
+    if (set.isErr()) throw set.error;
+    const sent: { type: string; value: { message: { id: string } } }[] = [];
+    // Only `send` is read.
+    const workspaceRef = {
+      send: (event: (typeof sent)[number]) => sent.push(event),
+    } as unknown as WorkspaceActorRef;
+
+    expect(await runAskedTurnHere({ chatId: chat.chatId, workspaceRef })).toBe(
+      true,
+    );
+
+    expect(await answers(chat)).toMatchObject([{ status: "withdrawn" }]);
+    expect(sent.map(({ type }) => type)).toEqual(["addMessage"]);
+    const ids = (await ChatReads.messageIds(chat))._unsafeUnwrap();
+    expect(ids.at(-1)).toBe(sent[0]?.value.message.id);
+    expect((sent[0]?.value.message.id ?? "") > chat.messageId).toBe(true);
   });
 });

@@ -41,6 +41,9 @@ import {
 } from "../../lib/transcript/feed";
 import { withDraftFolder } from "../../lib/drafts/send-from-folder";
 import { newMessage } from "../../lib/new-message";
+import { askTurnElsewhere } from "../../lib/chat/turns-elsewhere";
+import { type ListedModelRef } from "../../lib/chat/tasks-elsewhere";
+import { pathIsWithin } from "../../lib/path-is-within";
 import { attendChatArrivals } from "../../lib/records/take-arrivals";
 import { setChatProject } from "../../lib/chat/chats";
 import { noteWindowSend } from "../../lib/chat/window-sends";
@@ -55,6 +58,7 @@ import { SessionMessage } from "../../schemas/session/message";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
+import { type DeviceId, DeviceIdSchema } from "../../schemas/device-id";
 import { base, toORPCError } from "../base";
 
 /** How often a session's notes are worked out again while it moves. */
@@ -131,6 +135,19 @@ const create = base
       sessionId: StoreId.SessionSchema.optional(),
       /** The project id for the chat this message opens, when it opens one. */
       project: z.string().optional(),
+      /**
+       * Another of the person's computers to run the turn: the message is
+       * written here with only what the person chose, and that computer is
+       * asked to answer it (`askTurnElsewhere`), on `model` as it lists it.
+       */
+      runOn: z
+        .object({
+          device: DeviceIdSchema,
+          model: z
+            .object({ id: z.string(), name: z.string(), provider: z.string() })
+            .optional(),
+        })
+        .optional(),
       /** The next messages suggested under the reply at the send, and the one pressed. */
       suggestions: SessionMessageDataPart.SuggestionsDataPartSchema.optional(),
       viewing: SessionMessageDataPart.ViewContextDataPartSchema.optional(),
@@ -169,6 +186,7 @@ const create = base
         prompt,
         sessionId,
         project,
+        runOn,
         suggestions,
         viewing,
         whenDone,
@@ -176,6 +194,100 @@ const create = base
     }) =>
       sendsInOrder(id, async () => {
         const chatId = id;
+
+        /**
+         * The send for another computer: the chat and the message written
+         * here, with nothing of this computer's, and that computer asked to
+         * run the turn. No model is reached and no title made here, since
+         * this computer may have no connection that runs the model.
+         */
+        const sendElsewhere = async (
+          device: DeviceId,
+          listed?: ListedModelRef,
+        ) => {
+          if (
+            edits !== undefined ||
+            picked !== undefined ||
+            (folders?.length ?? 0) > 0 ||
+            files?.some(
+              (file) =>
+                "path" in file &&
+                !pathIsWithin(file.path, context.workspaceConfig.rootDir),
+            )
+          ) {
+            throw errors.INVALID_INPUT({
+              message:
+                "Only files in the Instrument folder go to another computer",
+            });
+          }
+          const chatSession = await ensureChatSession(
+            chatId,
+            sessionId ? undefined : prompt,
+          );
+          if (chatSession.isErr()) {
+            throw toORPCError(chatSession.error, errors);
+          }
+          if (sessionId !== undefined && sessionId !== chatSession.value.id) {
+            throw errors.INVALID_INPUT({
+              message:
+                "Only a chat's own conversation runs on another computer",
+            });
+          }
+          if (project) {
+            await setChatProject(chatId, project);
+          }
+          const sending = await withDraftFolder({
+            files,
+            folders,
+            fromDraft,
+            rootDir: context.workspaceConfig.rootDir,
+          });
+          const made = await newMessage({
+            asks,
+            elsewhere: true,
+            files: sending.files,
+            ...(fromDraft ? { fromDraft } : {}),
+            ...(messageSend ? { messageSend } : {}),
+            modelChoice,
+            modelURI,
+            prompt,
+            sessionId: chatSession.value.id,
+            chatId,
+            suggestions,
+            viewing,
+          });
+          if (made.isErr()) {
+            throw toORPCError(made.error, errors);
+          }
+          const message = made.value;
+          const saved = await ChatWrites.saveMessageWithParts(message, chatId);
+          if (saved.isErr()) {
+            throw toORPCError(saved.error, errors);
+          }
+          if (fromDraft !== undefined) {
+            try {
+              context.workspaceConfig.draftSent?.({
+                carried: sending.sent,
+                draftId: fromDraft,
+                messageId: message.id,
+              });
+            } catch (error) {
+              context.workspaceConfig.captureException(error);
+            }
+          }
+          await askTurnElsewhere({
+            chatId,
+            ...(modelChoice ? { choice: modelChoice } : {}),
+            device,
+            message: message.id,
+            ...(listed ? { model: listed } : {}),
+          });
+          return { sessionId: chatSession.value.id };
+        };
+
+        if (runOn) {
+          return await sendElsewhere(runOn.device, runOn.model);
+        }
 
         const modelResult = await fetchModel({
           captureException: context.workspaceConfig.captureException,

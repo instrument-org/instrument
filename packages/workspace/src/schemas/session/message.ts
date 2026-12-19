@@ -995,6 +995,7 @@ const USER_TURN_NOTES = [
   noted("asks", ({ data }) => asksModelNote(data)),
   noted("workspaceInstructions", stated),
   noted("project", stated),
+  noted("projects", stated),
   noted("folderSkills", stated),
   memoryNote,
   noted("setupNews", ({ data }) => setupNewsModelNote(data)),

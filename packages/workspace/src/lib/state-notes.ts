@@ -7,6 +7,7 @@ import {
 } from "../model-text/notes/browser-status-model-text";
 import { folderSkillsModelNote } from "../model-text/notes/folder-skills-model-text";
 import { projectModelNote } from "../model-text/notes/project-model-text";
+import { projectsModelNote } from "../model-text/notes/projects-model-text";
 import { viewContextModelNote } from "../model-text/notes/view-context-model-text";
 import { workspaceInstructionsModelNote } from "../model-text/notes/workspace-instructions-model-text";
 
@@ -45,6 +46,10 @@ const STATE_NOTES: { [K in StateName]: StateNote<K> } = {
   project: {
     isEmpty: (data) => data.project === null,
     note: projectModelNote,
+  },
+  projects: {
+    isEmpty: (data) => data.names.length === 0,
+    note: projectsModelNote,
   },
   viewContext: {
     isEmpty: () => false,
@@ -171,6 +176,9 @@ function stateOf(part: SessionMessagePart.Type):
     }
     case "data-project": {
       return entry("project", part.data);
+    }
+    case "data-projects": {
+      return entry("projects", part.data);
     }
     case "data-viewContext": {
       // What was on screen is told whole each time it changes, but an edited

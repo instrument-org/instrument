@@ -151,6 +151,7 @@ const MAX_TEXT_CHARACTERS = 200_000;
 const MEMORY_NOTES = new Set([
   "data-memory",
   "data-project",
+  "data-projects",
   "data-workspaceInstructions",
 ]);
 

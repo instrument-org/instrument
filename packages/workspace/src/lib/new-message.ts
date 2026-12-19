@@ -441,6 +441,18 @@ export async function newMessage({
       parts.push(projectPart);
     }
 
+    // The user's projects by name ride on every message too, so one added,
+    // renamed or removed since the last note is told on this one.
+    parts.push({
+      data: {
+        names: (await listProjects())
+          .filter((project) => project.retired !== true)
+          .map((project) => project.name),
+      },
+      metadata: { createdAt, id: StoreId.newPartId(), messageId, sessionId },
+      type: "data-projects",
+    });
+
     // What the agent remembers about the user, told once and again only when
     // it changed since: another chat saved something, or the user forgot one.
     const memoryPart = await createMemoryPart({

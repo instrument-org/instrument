@@ -77,6 +77,7 @@ export namespace SessionMessageDataPart {
     "toolResultsCleared",
     "chatContext",
     "project",
+    "projects",
     "projectMentions",
     "ratingCard",
     "requestFailure",
@@ -252,6 +253,7 @@ export namespace SessionMessageDataPart {
     // The line the print card folds to once it is answered.
     printAnswer: { author: "app", cadence: "event", shown: "always" },
     project: { author: "any", cadence: "state", shown: "dev" },
+    projects: { author: "any", cadence: "state", shown: "dev" },
     // The card the question was asked on shows the answer.
     questionAnswer: { author: "app", cadence: "event", shown: "hidden" },
     // The card asking how the chat went, for the person alone.
@@ -2357,6 +2359,17 @@ export namespace SessionMessageDataPart {
   export type MemoryDataPart = z.output<typeof MemoryDataPartSchema>;
 
   /**
+   * The names of the user's projects, retired ones left out, on every user
+   * message sent in a chat. State cadence, so the list is told once and
+   * again whenever a project is added, renamed or removed.
+   */
+  const ProjectsDataPartSchema = z.object({
+    names: z.array(z.string()),
+  });
+
+  export type ProjectsDataPart = z.output<typeof ProjectsDataPartSchema>;
+
+  /**
    * The project the chat is filed under, on every user message sent in a chat:
    * its name, mark, and the line saying what goes there, or `null` for none.
    * State cadence, so a chat filed once is told once.
@@ -2545,6 +2558,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.chatChanges]: ChatChangesDataPartSchema,
     [NameSchema.enum.chatContext]: ChatContextDataPartSchema,
     [NameSchema.enum.project]: ProjectDataPartSchema,
+    [NameSchema.enum.projects]: ProjectsDataPartSchema,
     [NameSchema.enum.ratingCard]: RatingCardDataPartSchema,
     [NameSchema.enum.requestFailure]: RequestFailureDataPartSchema,
     [NameSchema.enum.requestNote]: RequestNoteDataPartSchema,

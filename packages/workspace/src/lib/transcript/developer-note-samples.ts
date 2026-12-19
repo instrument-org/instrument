@@ -110,6 +110,7 @@ export const DATA_PART_SAMPLES = {
     settings: "Office Laser · Letter · 1 copy · one-sided · true size",
   },
   project: { project: { instructions: "Sample words.", name: "Pricing" } },
+  projects: { names: ["Pricing", "Garden"] },
   questionAnswer: {
     answer: { replies: [{ picked: ["Friday"] }] },
     partId: "prt_01M0000000000000000000000T",

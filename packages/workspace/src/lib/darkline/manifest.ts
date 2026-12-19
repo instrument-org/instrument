@@ -20,7 +20,7 @@ export type DarklineArtifact = {
  * By `${platform}-${arch}`. Linux takes the static musl build, which runs
  * on any distribution and is a third the size of the glibc one.
  */
-const ARTIFACTS: Record<string, DarklineArtifact> = {
+export const DARKLINE_ARTIFACTS: Record<string, DarklineArtifact> = {
   "darwin-arm64": {
     bytes: 19_656_724,
     file: "darkline-1.1.1-darwin-arm64.tar.gz",
@@ -64,7 +64,7 @@ export function darklineArtifact(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,
 ): DarklineArtifact | undefined {
-  return ARTIFACTS[`${platform}-${arch}`];
+  return DARKLINE_ARTIFACTS[`${platform}-${arch}`];
 }
 
 /** Instrument's mirror of the artifact, then the release it was published in. */

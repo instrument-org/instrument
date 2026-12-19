@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DatabaseSync } from "node:sqlite";
+import ms from "ms";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { openWorkspaceDb } from "../workspace-db";
@@ -18,6 +19,7 @@ import {
   ToCopierSchema,
 } from "./copier-protocol";
 import { chatKinds, chatsLayout } from "./chat-files";
+import { FolderHeldUpError } from "./folder-gate";
 import { kindOfDomain } from "./device-files";
 import { openCopierDatabase, rowsInMemory } from "./sent-positions";
 import { RecordsCopy, rewriteOwnFile } from "./records-copy";
@@ -1254,4 +1256,90 @@ describe("the copier, through main's client", () => {
     await expect.poll(connects).toBe(2);
     expect(await client.takeIn([])).toEqual({ behind: false });
   });
+});
+
+describe("another device's lines while no window is in front", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const theirLog = () =>
+    dataDir("chats", CHAT, `${sessionId(1)}.${DEVICE_B}.jsonl`);
+  const theirLine = (seq: number) => logLine(seq).replace(DEVICE_A, DEVICE_B);
+  const localLog = () =>
+    path.join(local().chatsDir, CHAT, path.basename(theirLog()));
+
+  it("takes in a grown log whose bytes came down after its download was given up on, with nothing more said", async () => {
+    // The copier's looks run on intervals and the clock; its file work on real timers.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    write(theirLog(), theirLine(0));
+    let asked = 0;
+    const { client, copier, evicted } = copierAndClient({
+      // The first ask outlives the launcher's wait, as one did while the
+      // service took minutes to bring the bytes down.
+      download: (file) => {
+        asked += 1;
+        return asked === 1
+          ? Promise.reject(new FolderHeldUpError(file))
+          : Promise.resolve();
+      },
+    });
+    await client.lookedOnce();
+
+    fs.appendFileSync(theirLog(), theirLine(1));
+    evicted.add(theirLog());
+    // The watch on the workspace folder names the chat.
+    await copier()?.chats.takeInGroup(CHAT);
+    await copier()?.chats.fetched();
+    expect(read(localLog())).toBe(theirLine(0));
+    // The bytes come down; nothing watched says so.
+    evicted.delete(theirLog());
+
+    await vi.advanceTimersByTimeAsync(ms("15 seconds"));
+    await copier()?.chats.settled();
+
+    expect(read(localLog())).toBe(theirLine(0) + theirLine(1));
+  });
+
+  it.each([
+    { other: true, takenInAfterAMinute: true },
+    { other: false, takenInAfterAMinute: false },
+  ])(
+    "looks at the workspace folder every minute while another computer uses it, every five while none does (another: $other)",
+    async ({ other, takenInAfterAMinute }) => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+      write(theirLog(), theirLine(0));
+      if (other) {
+        write(
+          dataDir("devices", DEVICE_B, "device.json"),
+          JSON.stringify({
+            name: "Other Mac",
+            platform: "darwin",
+            seenAt: new Date().toISOString(),
+          }),
+        );
+      }
+      const { client, copier } = copierAndClient();
+      await client.lookedOnce();
+      // A watch that never says so.
+      fs.appendFileSync(theirLog(), theirLine(1));
+
+      // A look reads the folder before it queues a chat, so the queue alone
+      // can be settled before the look has started.
+      const takenIn = () =>
+        vi.waitFor(() => {
+          expect(read(localLog())).toBe(theirLine(0) + theirLine(1));
+        });
+      await vi.advanceTimersByTimeAsync(ms("1 minute"));
+      if (takenInAfterAMinute) {
+        await takenIn();
+      } else {
+        await copier()?.chats.settled();
+        expect(read(localLog())).toBe(theirLine(0));
+      }
+
+      await vi.advanceTimersByTimeAsync(ms("4 minutes"));
+      await takenIn();
+    },
+  );
 });

@@ -73,6 +73,14 @@ describe("withRelativeTargets", () => {
     expect(await withRelativeTargets(bytes)).toBe(bytes);
   });
 
+  it("hands back a legacy workbook, which is no zip, as it is", async () => {
+    // The OLE compound file signature `.xls` and `.xlt` start with.
+    const bytes = new Uint8Array([
+      0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0,
+    ]);
+    expect(await withRelativeTargets(bytes)).toBe(bytes);
+  });
+
   it("rewrites absolute targets and keeps every other part", async () => {
     const bytes = await zip({
       "xl/drawings/drawing1.xml": "<drawing/>",

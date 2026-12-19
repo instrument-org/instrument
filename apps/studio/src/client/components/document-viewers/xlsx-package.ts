@@ -21,9 +21,13 @@ configure({ useWebWorkers: false });
  * are what openpyxl, and so pandas, writes; the engine resolves only relative
  * ones and silently drops the chart, image, comment or table an absolute one
  * points at. A workbook with none comes back as it was, unread past its
- * `.rels` parts.
+ * `.rels` parts, and so does one that is not a zip at all: a legacy `.xls`
+ * or `.xlt` is an OLE compound file, which the engine reads as it is.
  */
 export async function withRelativeTargets(bytes: Uint8Array) {
+  if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
+    return bytes;
+  }
   const reader = new ZipReader(new Uint8ArrayReader(bytes));
   try {
     const entries = (await reader.getEntries()).filter(

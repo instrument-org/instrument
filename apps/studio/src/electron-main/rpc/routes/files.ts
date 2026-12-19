@@ -76,6 +76,7 @@ import {
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { pictureSize } from "@/electron-main/lib/picture-size";
 import { downloadFromCloud } from "@/electron-main/lib/cloud-download";
+import { isDataless } from "@/electron-main/lib/dataless";
 import { iCloudFileState } from "@/electron-main/lib/icloud-file";
 import { findImage } from "@/electron-main/lib/vault-images";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
@@ -1267,7 +1268,8 @@ const storyboard = base
   .output(StoryboardSchema.nullable())
   .handler(async ({ input, signal }) => {
     const filePath = await followAliases(input.path);
-    if (await isClosed(input.path, filePath)) {
+    // A video kept by name only would be downloaded whole to draw it.
+    if ((await isClosed(input.path, filePath)) || isDataless(filePath)) {
       return null;
     }
     return videoStoryboard(filePath, videoStoryboardDeps(), signal);
@@ -1325,7 +1327,9 @@ const probeMediaRoute = base
   )
   .handler(async ({ input, signal }) => {
     const filePath = await followAliases(input.path);
-    if (await isClosed(input.path, filePath)) {
+    // A file kept by name only would be downloaded, the whole of a video,
+    // to read its length and shape.
+    if ((await isClosed(input.path, filePath)) || isDataless(filePath)) {
       return null;
     }
     return probeMedia(filePath, signal).catch(() => null);

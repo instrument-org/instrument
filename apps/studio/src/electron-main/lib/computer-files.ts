@@ -14,6 +14,7 @@ import { ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
 import { PICTURE_SIZE_HEADER } from "@/shared/picture-size-header";
 
 import { downloadFromCloud } from "./cloud-download";
+import { isDataless } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
 import { resolveAlias } from "./mac-native";
 import { pictureSize } from "./picture-size";
@@ -270,7 +271,10 @@ app.all("/*", async (c) => {
     if (cloud === "downloading") {
       void downloadFromCloud(hostPath);
     }
-  } else if (c.req.method === "HEAD") {
+  } else if (c.req.method === "HEAD" && !isDataless(hostPath)) {
+    // A file kept by name only too large to download before it is opened
+    // (`CLOUD_DOWNLOAD_MAX_BYTES`) has its head left unread, which would
+    // wait on the download.
     const size = await pictureSize(hostPath);
     if (size) {
       c.header(PICTURE_SIZE_HEADER, `${size.width}x${size.height}`);

@@ -13,8 +13,15 @@ import {
   hostPathOfComputerFileUrl,
 } from "./computer-files";
 import { fileThumbnail } from "./file-thumbnails";
+import { isDataless } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
+import { pictureSize } from "./picture-size";
 
+vi.mock("./dataless", () => ({ isDataless: vi.fn(() => false) }));
+vi.mock(import("./picture-size"), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, pictureSize: vi.fn(original.pictureSize) };
+});
 vi.mock("./icloud-file", () => ({
   iCloudFileState: vi.fn(() => Promise.resolve(undefined)),
 }));
@@ -190,6 +197,17 @@ describe("handleComputerFileRequest", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get(ICLOUD_FILE_HEADER)).toBe("downloading");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("leaves the head of a file kept by name only unread, however large", async () => {
+    vi.mocked(isDataless).mockReturnValue(true);
+    vi.mocked(pictureSize).mockClear();
+    const response = await request(urlFor(file), { method: "HEAD" });
+    expect(response.status).toBe(200);
+    expect(pictureSize).not.toHaveBeenCalled();
+    vi.mocked(isDataless).mockReturnValue(false);
+    await request(urlFor(file), { method: "HEAD" });
+    expect(pictureSize).toHaveBeenCalled();
   });
 
   it("answers a folder named like a file as there, not gone", async () => {

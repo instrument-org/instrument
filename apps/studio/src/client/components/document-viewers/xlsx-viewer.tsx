@@ -60,15 +60,13 @@ export function XlsxViewer({
   const edits = editable && hostPath !== undefined && extension === "xlsx";
   // An edited workbook is read again only when something else writes it,
   // never on its own saves, which also move the URL's version.
-  const latestUrl = useRef(url);
-  latestUrl.current = url;
   const [reads, setReads] = useState(0);
   // The engine is handed bytes rather than the URL so the package can be
   // read first: its relationship targets are made relative (`xlsx-package.ts`)
   // or the engine drops the charts, images, comments and tables they name.
   const { data, error } = useQuery({
     queryFn: async () => {
-      const response = await fetch(latestUrl.current, { cache: "no-store" });
+      const response = await fetch(url, { cache: "no-store" });
       if (!response.ok) {
         throw new Error(`Failed to load file: ${response.statusText}`);
       }
@@ -89,17 +87,13 @@ export function XlsxViewer({
     data.original.byteLength <= MAX_EDITABLE_BYTES;
   // With no saves of its own to tell apart, a workbook too large to edit is
   // read again whenever the file's version moves, as a viewer is.
-  const followsUrl = useRef(!saves);
-  followsUrl.current = !saves;
-  const shownUrl = useRef(url);
-  useEffect(() => {
-    if (shownUrl.current !== url) {
-      shownUrl.current = url;
-      if (edits && followsUrl.current) {
-        setReads((count) => count + 1);
-      }
+  const [shownUrl, setShownUrl] = useState(url);
+  if (shownUrl !== url) {
+    setShownUrl(url);
+    if (edits && !saves) {
+      setReads((count) => count + 1);
     }
-  }, [edits, url]);
+  }
   // Thrown rather than rendered so it reaches the surface's `CatchBoundary`.
   if (error) {
     throw error;

@@ -13,7 +13,13 @@
     "settledP95Ms": 200
   },
   "transition": {
-    "what": "the side panel and any other motion: frames Chromium dropped while something on screen was changing",
-    "droppedPct": 2
+    "what": "the side panel and any other motion: frames Chromium dropped while something on screen was changing, and the most dropped in a row",
+    "droppedPct": 2,
+    "droppedRun": 1
+  },
+  "drag": {
+    "what": "dragging a tab, a split's divider or the sidebar's edge: each pointer move to the frame that shows it",
+    "latencyP50Ms": 35,
+    "latencyP95Ms": 65
   }
 }

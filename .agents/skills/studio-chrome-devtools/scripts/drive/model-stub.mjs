@@ -69,7 +69,8 @@ export function streamOf(reply, id = "stand-in") {
 }
 
 /**
- * Starts the server. `close()` ends it; `requests` lists what it was asked.
+ * Starts the server. `close()` ends it; `requests` lists what it was asked,
+ * each with `at`, when it arrived in epoch ms.
  * With `paceMs`, a turn's reply arrives a piece at a time that far apart, as
  * a model's does; without, in one write.
  */
@@ -77,6 +78,8 @@ export async function startModelStub(replies = [], { paceMs = 0 } = {}) {
   const queue = [...replies];
   const requests = [];
   const server = createServer((request, response) => {
+    // When the request reached the stand-in, in epoch ms, before its body.
+    const at = Date.now();
     let body = "";
     request.on("data", (data) => {
       body += data;
@@ -112,6 +115,7 @@ export async function startModelStub(replies = [], { paceMs = 0 } = {}) {
           .find((message) => message.role === "user");
         const reply = isTurn ? (queue.shift() ?? "Done.") : sideReply(replies);
         requests.push({
+          at,
           kind: isTurn ? "turn" : "side",
           prompt:
             typeof lastUser?.content === "string"

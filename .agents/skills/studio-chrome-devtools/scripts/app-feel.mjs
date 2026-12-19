@@ -1,8 +1,11 @@
 // Times how the app window answers what a person does, one interaction at a
 // time, against the budgets in app-feel-budgets.json: a key typed into the
-// composer, a new tab, a tab switch, a tab group switch to a chat, to a group
-// of a task beside its chat and to a page hidden over 5 s, the side panel, the command menu opened and typed
-// into, and a reply streaming in with keys typed while it does. Each step is
+// composer, a new tab, ⌘W, ⌘1 and ⌘2, a tab switch, a tab group switch to a
+// chat, to a group of a task beside its chat and to a page hidden over 5 s,
+// the side panel, the command menu opened and typed into, a reply streaming
+// in with keys typed while it does, a send to its reply's first word with
+// the chat alone and with a page beside it, and dragging a tab, the split's
+// divider and the sidebar's edge. Each step is
 // repeated (`reps`, 10, or APP_FEEL_REPS), once at full speed and once with
 // the app's renderers and helpers kept on the efficiency cores
 // (`taskpolicy -b` on each process under the one listening on this
@@ -36,23 +39,42 @@
 //   dropped      frames Chromium dropped out of those it began with
 //                something to draw, in the app window's renderer from the
 //                input to `settled` (PipelineReporter states, measured).
+//                `droppedRun` is the most dropped in a row, frames with
+//                nothing to draw passed over.
 //   components   components rendered, from the third pass under
 //                perf-probe-page.js (the same count as render-count.ts).
 //
-// A chord the window takes in main (⌘T, the side panel) never reaches the
-// page, so nothing in the trace marks its input: those rows are timed from a
-// mark put down just before main is asked to press it, and have no latency.
+// A chord the window takes in main (⌘T, ⌘W, ⌘1, the side panel) never
+// reaches the page, so nothing in the trace marks its input: those rows are
+// timed from a mark the page puts down in the same evaluation that asks main
+// to press it (`debug.drive.pressKey`, the window's sendInputEvent), so the
+// key goes through main's `before-input-event` chords as a person's does, and
+// have no latency. The row fails when main did not take the chord there.
+//
+// A drag row's latency is every pointer move's, pooled over the reps: from
+// the move to the frame that showed it (EventLatency), with frames dropped
+// from the press to the release.
+//
+// A send row times one prompt sent with Return, from the key's own timestamp:
+// `request` to the stand-in model receiving the turn's request, `word` to
+// the reply's first word in the page, `drawn` to the animation frame after
+// it, and `out` to each RPC request the page sent on the way (by procedure,
+// first of each), which is where reading the page beside it shows: the
+// request for its words leaves first and the message's own after the read.
+// The stand-in streams a piece every 15 ms, so about 30 ms of `word` after
+// `request` is its pace.
 //
 // Input goes the way the drive words send it: keys and clicks over CDP's
-// Input domain, chords through the window's own sendInputEvent from main
-// (`press`). Neither passes through the system's event queue, so a stall in
-// the OS or in main before the key reaches Chromium is not in any number here.
+// Input domain, chords through the window's own sendInputEvent from main.
+// Neither passes through the system's event queue, so a stall in the OS or
+// in main before the key reaches Chromium is not in any number here.
 //
 // Args: `reps`, `countReps` (3), `cores` (["full", "efficiency"]), `counts`
 // (true; needs --allow-reload), `only` (step names), `out` (a folder for
 // rows.jsonl, with each rep's times, table.md and the traces), `pictureWidth` (320), `changeShare`
 // (0.001), `windowMs` (1500), `chat` (the fixture's red-and-blue-squares),
-// `keepTraces` (false).
+// `keepTraces` (false), `keepPictures` (step names whose first rep's
+// pictures, input to settled, go in `out` as PNG files).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -67,6 +89,7 @@ import {
   settingsHref,
   taskHref,
 } from "../../../../apps/studio/scripts/drive-routes.ts";
+import { parseChord } from "./drive/keys.mjs";
 import { installProbe } from "./perf-screens.mjs";
 import { sleep } from "./studio-app.mjs";
 import { decodePng } from "./tab-feel.mjs";
@@ -87,11 +110,13 @@ const CATEGORIES = [
   // dropped or had nothing to draw.
   "disabled-by-default-devtools.timeline.frame",
 ];
-const REPLY = Array.from(
+const PARAGRAPHS = Array.from(
   { length: 12 },
   (_, index) =>
     `Paragraph ${index + 1}: lighthouses stood on headlands and reefs, each with its own pattern of light, so a sailor could tell one coast from another by night and steer clear of the rocks below.`,
 ).join("\n\n");
+/** The stand-in's nth reply, opening on a word that says which it is, so the page can tell its first word from an older reply's. */
+const replyOf = (index) => `Turn${index + 1}reply ${PARAGRAPHS}`;
 
 const round = (value) => Math.round(value * 10) / 10;
 
@@ -181,8 +206,24 @@ export function framesBetween(trace, pid, from, to) {
   const presented =
     (states.STATE_PRESENTED_ALL ?? 0) + (states.STATE_PRESENTED_PARTIAL ?? 0);
   const dropped = states.STATE_DROPPED ?? 0;
+  // The most dropped in a row, passing over frames with nothing to draw.
+  let droppedRun = 0;
+  let run = 0;
+  for (const frame of trace.frames) {
+    if (frame.pid !== pid || frame.start < from || frame.start > to) {
+      continue;
+    }
+    const state = frame.args?.frame_reporter?.state;
+    if (state === "STATE_DROPPED") {
+      run += 1;
+      droppedRun = Math.max(droppedRun, run);
+    } else if (state === "STATE_PRESENTED_ALL" || state === "STATE_PRESENTED_PARTIAL") {
+      run = 0;
+    }
+  }
   return {
     dropped,
+    droppedRun,
     droppedPct:
       presented + dropped === 0 ? undefined : (100 * dropped) / (presented + dropped),
     presented,
@@ -275,17 +316,29 @@ function descendants(root) {
   return [...found];
 }
 
+/** A long article's worth of words, about 100 KB of text, for the page a send reads. */
+const ARTICLE = Array.from(
+  { length: 300 },
+  (_, index) =>
+    `<h2>Section ${index + 1}</h2><p>${PARAGRAPHS.split("\n\n")[index % 12]} The keepers wrote the weather, the ships that passed and the oil burned each night into a log that the next keeper read before the lamp was lit again.</p>`,
+).join("");
+
 async function serve() {
   const server = http.createServer((request, response) => {
     response.writeHead(200, {
       "cache-control": "no-store",
       "content-type": "text/html",
     });
-    response.end(`<!doctype html><meta charset="utf-8"><title>Feel page</title>
-<body style="margin:0;font:16px system-ui;background:#f4efe6"><main style="padding:32px;max-width:640px">${Array.from(
-      { length: 30 },
-      (_, index) => `<p>Line ${index + 1} of a plain page.</p>`,
-    ).join("")}</main></body>`);
+    const isArticle = request.url?.startsWith("/article");
+    response.end(`<!doctype html><meta charset="utf-8"><title>${isArticle ? "Feel article" : "Feel page"}</title>
+<body style="margin:0;font:16px system-ui;background:#f4efe6"><main style="padding:32px;max-width:640px">${
+      isArticle
+        ? ARTICLE
+        : Array.from(
+            { length: 30 },
+            (_, index) => `<p>Line ${index + 1} of a plain page.</p>`,
+          ).join("")
+    }</main></body>`);
   });
   const listen = (port) =>
     new Promise((resolve, reject) => {
@@ -305,10 +358,12 @@ async function serve() {
   }
 }
 
-/** Which budgets a step is held to. */
+/** Which budgets a step is held to, and how it is read when not as a switch or a key is (`kind`). */
 const STEPS = [
   { budgets: ["keystroke"], name: "composer keystroke" },
   { budgets: ["switch"], name: "⌘T new tab" },
+  { budgets: ["switch"], name: "⌘W close tab" },
+  { budgets: ["switch"], name: "⌘1 and ⌘2 tab switch" },
   { budgets: ["switch", "press"], name: "tab switch" },
   { budgets: ["switch", "press"], name: "group switch to a chat" },
   { budgets: ["switch", "press"], name: "group switch to a task and its chat" },
@@ -318,19 +373,25 @@ const STEPS = [
   { budgets: ["keystroke"], name: "⌘K keystroke" },
   { budgets: ["transition"], name: "reply streaming" },
   { budgets: ["keystroke"], name: "keystroke while a reply streams" },
+  { budgets: [], kind: "send", name: "send to first word, chat alone" },
+  { budgets: [], kind: "send", name: "send to first word, a page beside" },
+  { budgets: ["drag", "transition"], kind: "drag", name: "drag a tab" },
+  { budgets: ["drag", "transition"], kind: "drag", name: "drag the split's divider" },
+  { budgets: ["drag", "transition"], kind: "drag", name: "drag the sidebar's edge" },
 ];
 
 export default async (app, args = {}) => {
   const server = await serve();
   try {
-    return await measure(app, args, `http://127.0.0.1:${server.address().port}/feel`);
+    return await measure(app, args, `http://127.0.0.1:${server.address().port}`);
   } finally {
     server.close();
     server.closeAllConnections();
   }
 };
 
-async function measure(app, args, pageUrl) {
+async function measure(app, args, origin) {
+  const pageUrl = `${origin}/feel`;
   const { cdp, words: w } = app;
   const reps = Number(args.reps ?? process.env.APP_FEEL_REPS ?? 10);
   const countReps = args.countReps ?? 3;
@@ -505,9 +566,13 @@ async function measure(app, args, pageUrl) {
   }
   // The drive words keep the accessibility tree; a person's window has none.
   await cdp.send("Accessibility.disable").catch(() => undefined);
-  await w.model.replies(Array.from({ length: 40 }, () => REPLY), {
-    paceMs: 15,
-  });
+  const stub = await w.model.replies(
+    Array.from({ length: 400 }, (_, index) => replyOf(index)),
+    { paceMs: 15 },
+  );
+  // The stand-in is the default model from here, but a chat an earlier run
+  // sent in keeps that run's model, which is gone.
+  await app.rpc("workspace.chats.setModel", { id: chat, modelURI: stub.uri });
 
   // --- tracing, pictures and marks ---
   const trace = async (body) => {
@@ -599,6 +664,26 @@ async function measure(app, args, pageUrl) {
     );
     return { epoch, name, now };
   };
+  /**
+   * A chord pressed through main as a person's reaches it, with the mark put
+   * down in the same evaluation that asks main to press it.
+   */
+  const pressChord = async (chord) => {
+    markCount += 1;
+    const name = `app-feel-${markCount}`;
+    const { keyCode, modifiers } = parseChord(chord);
+    const { epoch, now, taken } = await app.eval(`(async () => {
+      const now = performance.now();
+      performance.mark(${JSON.stringify(name)});
+      const epoch = Date.now();
+      const { taken } = await window.__studioDebug.rpc("debug.drive.pressKey", ${JSON.stringify({ keyCode, modifiers })});
+      return { epoch, now, taken };
+    })()`);
+    if (!taken) {
+      throw new Error(`${chord} was not taken by the window's chords in main.`);
+    }
+    return { epoch, name, now };
+  };
 
   // --- pinning to the efficiency cores ---
   const pinned = new Set();
@@ -638,6 +723,9 @@ async function measure(app, args, pageUrl) {
     const traced = await trace(async () => {
       if (pictured) {
         await setPictures(true);
+        // The screencast's first picture, the window before the first rep's
+        // input, which would otherwise read as that rep's first change.
+        await sleep(300);
       }
       for (let rep = 0; rep < reps; rep += 1) {
         if (cores === "efficiency") {
@@ -645,8 +733,13 @@ async function measure(app, args, pageUrl) {
         }
         await plan.each?.(rep);
         const picturesBefore = pictures.all.length;
-        const mark = await putMark();
-        await plan.act(rep);
+        let mark;
+        if (plan.chord) {
+          mark = await pressChord(plan.chord(rep));
+        } else {
+          mark = await putMark();
+          await plan.act(rep);
+        }
         await sleep(plan.watchMs ?? (pictured ? windowMs : 200));
         marks.push({ ...mark, picturesBefore });
         await plan.after?.(rep);
@@ -699,6 +792,20 @@ async function measure(app, args, pageUrl) {
         const before = pictures.all.findLast((frame) => frame.at < at);
         const after = pictures.all.slice(mark.picturesBefore);
         Object.assign(result, visibleChanges(before, after, { at, changeShare, windowMs }));
+        if (index === 0 && args.keepPictures?.includes(step.name)) {
+          const folder = path.join(out, `${step.name.replace(/\W+/g, "-")}-${cores}-pictures`);
+          mkdirSync(folder, { recursive: true });
+          for (const frame of [before, ...after]) {
+            if (frame && frame.at <= at + (result.settled ?? windowMs) + 100) {
+              const name =
+                frame === before ? "before" : `${String(Math.round(frame.at - at)).padStart(4, "0")}ms`;
+              writeFileSync(
+                path.join(folder, `${name}.png`),
+                Buffer.from(frame.data, "base64"),
+              );
+            }
+          }
+        }
       }
       if (reading.inputTs !== undefined) {
         const to =
@@ -753,12 +860,34 @@ async function measure(app, args, pageUrl) {
     },
     "⌘T new tab": {
       act: () => w.press("Meta+t"),
+      chord: () => "Meta+t",
       fromMark: true,
       after: async () => {
         await w.press("Meta+w");
         await sleep(400);
       },
       before: () => openGroup(groups.screens),
+      types: KEY,
+    },
+    "⌘W close tab": {
+      act: () => w.press("Meta+w"),
+      before: () => openGroup(groups.screens),
+      chord: () => "Meta+w",
+      // A new tab to close, over the Settings tab.
+      each: async () => {
+        await w.press("Meta+t");
+        await sleep(600);
+      },
+      fromMark: true,
+      types: KEY,
+    },
+    "⌘1 and ⌘2 tab switch": {
+      act: (rep) => w.press(rep % 2 === 0 ? "Meta+2" : "Meta+1"),
+      after: () => sleep(300),
+      // The chat's tab up, so the first press shows the release notes.
+      before: showChatTab,
+      chord: (rep) => (rep % 2 === 0 ? "Meta+2" : "Meta+1"),
+      fromMark: true,
       types: KEY,
     },
     "tab switch": {
@@ -794,6 +923,7 @@ async function measure(app, args, pageUrl) {
     },
     "side panel open": {
       act: () => w.press("Shift+Meta+b"),
+      chord: () => "Shift+Meta+b",
       fromMark: true,
       after: async () => {
         await w.press("Shift+Meta+b");
@@ -875,6 +1005,261 @@ async function measure(app, args, pageUrl) {
     watchMs: 400,
   };
 
+  // --- sends: a chat alone, and with an article up in a split beside it ---
+  /** The chat's group split, the article up on the right and a small page behind it. */
+  const ensureSplit = async () => {
+    await showChatTab();
+    if ((await groupUp()).sides.length > 1) {
+      return;
+    }
+    await w.menu("New Tab in Split");
+    await sleep(500);
+    await w.omnibar.go(`${origin}/feel?behind`);
+    await sleep(1200);
+    await w.press("Meta+t");
+    await sleep(500);
+    await w.omnibar.go(`${origin}/article`);
+    await sleep(1500);
+    const up = await groupUp();
+    if (!up.sides[1]?.tabs.some((tab) => tab.address.startsWith(`${origin}/article`))) {
+      throw new Error(`The split came out short: ${JSON.stringify(up.sides)}`);
+    }
+  };
+  const dropSplit = async () => {
+    await showChatTab();
+    if ((await groupUp()).sides.length < 2) {
+      return;
+    }
+    await w.menu("Focus Right Side");
+    await w.menu("Close Split");
+    await sleep(500);
+  };
+  // In the page: when Return went down, the first RPC request of each
+  // procedure after it, and when each stand-in reply's first word showed.
+  const SEND_WATCH = `(() => {
+    window.__appFeelSend?.stop();
+    const origin = performance.timeOrigin;
+    const state = { enterAt: undefined, outs: new Map(), raf: new Map(), seen: new Map() };
+    const onKey = (event) => {
+      if (event.key === "Enter" && state.enterAt === undefined) state.enterAt = origin + event.timeStamp;
+    };
+    addEventListener("keydown", onKey, true);
+    const post = MessagePort.prototype.postMessage;
+    MessagePort.prototype.postMessage = function (data, ...rest) {
+      if (state.enterAt !== undefined && typeof data === "string") {
+        const path = /"u":"([^"]+)"/.exec(data)?.[1]?.replace(/^orpc:\\/+/, "/");
+        if (path && !state.outs.has(path)) state.outs.set(path, origin + performance.now());
+      }
+      return post.call(this, data, ...rest);
+    };
+    const observer = new MutationObserver((list) => {
+      const at = origin + performance.now();
+      for (const mutation of list) {
+        const nodes = mutation.type === "characterData" ? [mutation.target] : mutation.addedNodes;
+        for (const node of nodes) {
+          const text = node.textContent;
+          if (!text || !text.includes("reply")) continue;
+          for (const match of text.matchAll(/Turn(\\d+)reply/g)) {
+            const turn = Number(match[1]);
+            if (state.seen.has(turn)) continue;
+            state.seen.set(turn, at);
+            requestAnimationFrame(() => state.raf.set(turn, origin + performance.now()));
+          }
+        }
+      }
+    });
+    observer.observe(document.body, { characterData: true, childList: true, subtree: true });
+    window.__appFeelSend = {
+      arm: () => { state.enterAt = undefined; state.outs = new Map(); },
+      read: (turn) => ({
+        drawn: state.raf.get(turn),
+        enterAt: state.enterAt,
+        outs: [...state.outs].map(([path, at]) => ({ at, path })),
+        word: state.seen.get(turn),
+      }),
+      stop: () => {
+        observer.disconnect();
+        removeEventListener("keydown", onKey, true);
+        MessagePort.prototype.postMessage = post;
+      },
+    };
+  })()`;
+  let sends = 0;
+  const sendPrompt = async () => {
+    sends += 1;
+    await cdp.send("Input.insertText", { text: `Feel send ${sends}: one more thing about lighthouses.` });
+    for (const type of ["rawKeyDown", "char", "keyUp"]) {
+      await cdp.send("Input.dispatchKeyEvent", {
+        code: "Enter",
+        key: "Enter",
+        type,
+        windowsVirtualKeyCode: 13,
+        ...(type === "char" && { text: "\r" }),
+      });
+    }
+  };
+  const until = async (check, what, timeout = 20_000) => {
+    for (const deadline = Date.now() + timeout; Date.now() < deadline; ) {
+      const value = await check();
+      if (value) {
+        return value;
+      }
+      await sleep(25);
+    }
+    throw new Error(`Timed out waiting for ${what}`);
+  };
+  const sendPlan = (setup) => ({
+    act: sendPrompt,
+    after: async () => {
+      await waitIdle();
+      await sleep(500);
+    },
+    before: async () => {
+      await setup();
+      await showChatTab();
+      await focusComposer();
+    },
+    each: async () => {
+      await waitIdle();
+      await focusComposer();
+    },
+    watchMs: 3000,
+  });
+  PLANS["send to first word, chat alone"] = sendPlan(dropSplit);
+  PLANS["send to first word, a page beside"] = sendPlan(ensureSplit);
+  const runSend = async (step) => {
+    const plan = PLANS[step.name];
+    await plan.before();
+    await app.eval(SEND_WATCH);
+    const list = [];
+    try {
+      for (let rep = 0; rep < reps; rep += 1) {
+        await plan.each();
+        await app.eval("window.__appFeelSend.arm()");
+        const asked = stub.requests.length;
+        await plan.act();
+        const request = await until(
+          () => stub.requests.slice(asked).find((each) => each.kind === "turn"),
+          "the stand-in to be asked",
+        );
+        const turn = Number(/Turn(\d+)reply/.exec(request.reply)?.[1]);
+        const seen = await until(async () => {
+          const read = await app.eval(`window.__appFeelSend.read(${turn})`);
+          return read.drawn ? read : undefined;
+        }, `reply ${turn}'s first word`);
+        const from = seen.enterAt;
+        list.push({
+          drawn: seen.drawn - from,
+          outs: Object.fromEntries(seen.outs.map(({ at, path: procedure }) => [procedure, at - from])),
+          request: request.at - from,
+          word: seen.word - from,
+        });
+        await plan.after();
+      }
+    } finally {
+      await app.eval("window.__appFeelSend?.stop()");
+    }
+    return list;
+  };
+
+  // --- drags: a tab along its strip, the split's divider, the sidebar's edge ---
+  /** Presses the nth match of `selector`, moves `dx` px in `steps` moves a frame apart, comes back the same way and lets go. */
+  const dragAlong = async (selector, index, dx, steps) => {
+    const from = await pointOf(selector, index);
+    const held = { button: "left", buttons: 1 };
+    await mouse("mouseMoved", from);
+    await sleep(150);
+    await mouse("mousePressed", from, { ...held, clickCount: 1 });
+    const moves = [
+      ...Array.from({ length: steps }, (_, at) => (dx * (at + 1)) / steps),
+      ...Array.from({ length: steps }, (_, at) => dx - (dx * (at + 1)) / steps),
+    ];
+    for (const offset of moves) {
+      await mouse("mouseMoved", { x: from.x + offset, y: from.y }, held);
+      await sleep(16);
+    }
+    await mouse("mouseReleased", from, { button: "left", buttons: 0, clickCount: 1 });
+  };
+  PLANS["drag a tab"] = {
+    // The release notes' tab, after the chat's in the left side's strip,
+    // carried past the chat's and back.
+    act: () => dragAlong("[data-group-up] [data-group-side] [role=tab]", 1, -160, 30),
+    after: () => sleep(400),
+    before: ensureSplit,
+  };
+  PLANS["drag the split's divider"] = {
+    act: () => dragAlong('[data-group-up] [role=separator][aria-label="Resize sides"]', 0, -120, 30),
+    after: () => sleep(400),
+    before: ensureSplit,
+  };
+  PLANS["drag the sidebar's edge"] = {
+    // Narrower first: a fixture's sidebar opens at its widest.
+    act: () => dragAlong('[role=separator][aria-label="Resize the sidebar"]', 0, -120, 30),
+    after: () => sleep(400),
+    before: ensureSplit,
+    done: dropSplit,
+  };
+  const PRESS_TYPES = new Set(["MOUSE_PRESSED", "MOUSE_RELEASED"]);
+  const runDrag = async (step, cores) => {
+    const plan = PLANS[step.name];
+    await plan.before?.();
+    const marks = [];
+    const traced = await trace(async () => {
+      for (let rep = 0; rep < reps; rep += 1) {
+        if (cores === "efficiency") {
+          pin();
+        }
+        marks.push(await putMark());
+        await plan.act(rep);
+        await plan.after?.(rep);
+      }
+    });
+    await plan.done?.();
+    const traceMarks = new Map(
+      traced.events
+        .filter((event) => event.name.startsWith("app-feel-") && event.ph !== "e")
+        .map((event) => [event.name, event]),
+    );
+    return marks.map((mark, index) => {
+      const inTrace = traceMarks.get(mark.name);
+      const next = traceMarks.get(marks[index + 1]?.name);
+      const own = traced.latencies.filter(
+        (each) =>
+          each.pid === inTrace?.pid &&
+          each.start > inTrace.ts &&
+          (next === undefined || each.start < next.ts),
+      );
+      const typeOf = (each) => each.args?.event_latency?.event_type;
+      const press = own.find((each) => typeOf(each) === "MOUSE_PRESSED");
+      const release = own.find(
+        (each) => typeOf(each) === "MOUSE_RELEASED" && each.start > (press?.start ?? 0),
+      );
+      if (!press || !release) {
+        return { source: "none" };
+      }
+      const moves = own.filter(
+        (each) =>
+          each.start > press.start && each.start < release.start && !PRESS_TYPES.has(typeOf(each)),
+      );
+      return {
+        // When each dropped frame began, in ms from the press: where in the drag the drops were.
+        droppedAt: traced.frames
+          .filter(
+            (frame) =>
+              frame.pid === inTrace.pid &&
+              frame.start >= press.start &&
+              frame.start <= release.end &&
+              frame.args?.frame_reporter?.state === "STATE_DROPPED",
+          )
+          .map((frame) => Math.round((frame.start - press.start) / 1000)),
+        moveTypes: [...new Set(moves.map(typeOf))],
+        moves: moves.map((each) => (each.end - each.start) / 1000),
+        source: "EventLatency",
+        ...framesBetween(traced, inTrace.pid, press.start, release.end),
+      };
+    });
+  };
+
   // The browser process, whose children the efficiency pass pins: the one
   // listening on this instance's debugging port.
   browserPid = Number(
@@ -892,7 +1277,12 @@ async function measure(app, args, pageUrl) {
           continue;
         }
         say(`${cores}: ${step.name}`);
-        readings[`${step.name}|${cores}`] = await runStep(step, cores);
+        readings[`${step.name}|${cores}`] =
+          step.kind === "send"
+            ? await runSend(step)
+            : step.kind === "drag"
+              ? await runDrag(step, cores)
+              : await runStep(step, cores);
         if (cores === "efficiency") {
           unpin();
         }
@@ -939,12 +1329,65 @@ async function measure(app, args, pageUrl) {
   for (const [stepAndCores, list] of Object.entries(readings)) {
     const [name, cores] = stepAndCores.split("|");
     const step = STEPS.find((each) => each.name === name);
+    const components = counts[name] && {
+      components: counts[name].components,
+      topComponents: counts[name].top,
+    };
+    if (step.kind === "send") {
+      const procedures = [...new Set(list.flatMap((each) => Object.keys(each.outs)))];
+      rows.push({
+        cores,
+        drawn: spread(list.map((each) => each.drawn)),
+        // The first request of each procedure the page sent after Return, in
+        // the order the first rep sent them.
+        outs: Object.fromEntries(
+          procedures.map((procedure) => [procedure, spread(list.map((each) => each.outs[procedure]))]),
+        ),
+        over: [],
+        readings: list,
+        reps: list.length,
+        request: spread(list.map((each) => each.request)),
+        step: name,
+        word: spread(list.map((each) => each.word)),
+        ...components,
+      });
+      continue;
+    }
+    if (step.kind === "drag") {
+      const row = {
+        cores,
+        dropped: spread(list.map((each) => each.droppedPct)),
+        droppedRun: spread(list.map((each) => each.droppedRun)),
+        frames: {
+          dropped: list.reduce((sum, each) => sum + (each.dropped ?? 0), 0),
+          presented: list.reduce((sum, each) => sum + (each.presented ?? 0), 0),
+        },
+        // Every move's, pooled over the reps.
+        latency: spread(list.flatMap((each) => each.moves ?? [])),
+        latencySource: [...new Set(list.map((each) => each.source))].join("+"),
+        moveTypes: [...new Set(list.flatMap((each) => each.moveTypes ?? []))],
+        readings: list.map(({ dropped, droppedAt, droppedRun, moves, presented }) => ({
+          dropped,
+          droppedAt,
+          droppedRun,
+          moves,
+          presented,
+        })),
+        reps: list.length,
+        step: name,
+        ...components,
+      };
+      row.over = judge(step.budgets, row);
+      rows.push(row);
+      continue;
+    }
     const sources = [
       ...new Set(list.map((each) => (each.latency === undefined && each.source !== "mark" ? "none" : each.source))),
     ];
     const row = {
       cores,
       dropped: spread(list.map((each) => each.droppedPct)),
+      droppedRun: spread(list.map((each) => each.droppedRun)),
       // Over every rep: frames begun with something to draw, and dropped.
       frames: {
         dropped: list.reduce((sum, each) => sum + (each.dropped ?? 0), 0),
@@ -961,7 +1404,7 @@ async function measure(app, args, pageUrl) {
       // Each rep's own times, so runs taken apart can be pooled.
       readings: list.map(({ first, latency, press, settled }) => ({ first, latency, press, settled })),
       step: name,
-      ...(counts[name] && { components: counts[name].components, topComponents: counts[name].top }),
+      ...components,
     };
     row.over = judge(step.budgets, row);
     rows.push(row);
@@ -994,6 +1437,17 @@ export function judge(budgets, row) {
     if (name === "transition" && row.dropped && row.dropped.p50 > budget.droppedPct) {
       over.push(`dropped p50 ${row.dropped.p50}% > ${budget.droppedPct}%`);
     }
+    if (name === "transition" && row.droppedRun && row.droppedRun.p95 > budget.droppedRun) {
+      over.push(`dropped in a row p95 ${row.droppedRun.p95} > ${budget.droppedRun}`);
+    }
+    if (name === "drag" && row.latency) {
+      if (row.latency.p50 > budget.latencyP50Ms) {
+        over.push(`move latency p50 ${row.latency.p50} > ${budget.latencyP50Ms}`);
+      }
+      if (row.latency.p95 > budget.latencyP95Ms) {
+        over.push(`move latency p95 ${row.latency.p95} > ${budget.latencyP95Ms}`);
+      }
+    }
   }
   return over;
 }
@@ -1004,13 +1458,31 @@ function markdown(rows) {
   const lines = [
     "Times in ms from the input, p50 / p95 / max over the reps. latency: EventLatency (trace) unless marked; first and settled: screencast; dropped: PipelineReporter (trace); components: perf probe, full speed.",
     "",
-    "| step | cores | latency | press | first change | settled | dropped % | components | over budget |",
-    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+    "| step | cores | latency | press | first change | settled | dropped % | dropped in a row | components | over budget |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
   ];
-  for (const row of rows) {
+  const sendRows = rows.filter((row) => row.word);
+  for (const row of rows.filter((each) => !each.word)) {
     lines.push(
-      `| ${row.step} | ${row.cores} | ${row.latencySource === "mark" ? "not in page" : `${cell(row.latency)}${row.latencySource === "EventLatency" ? "" : ` (${row.latencySource})`}`} | ${cell(row.press)} | ${cell(row.first)} | ${cell(row.settled)} | ${cell(row.dropped)} | ${row.components ? `${row.components.p50}` : "-"} | ${row.over.join("; ") || "within"} |`,
+      `| ${row.step} | ${row.cores} | ${row.latencySource === "mark" ? "not in page" : `${cell(row.latency)}${row.latencySource === "EventLatency" ? "" : ` (${row.latencySource})`}`} | ${cell(row.press)} | ${cell(row.first)} | ${cell(row.settled)} | ${cell(row.dropped)} | ${cell(row.droppedRun)} | ${row.components ? `${row.components.p50}` : "-"} | ${row.over.join("; ") || "within"} |`,
     );
+  }
+  if (sendRows.length > 0) {
+    lines.push(
+      "",
+      "Sends, in ms from Return: to the stand-in receiving the request, the reply's first word in the page and the frame after; then to the first request of each procedure the page sent.",
+      "",
+      "| step | cores | request | first word | drawn | requests on the way |",
+      "| --- | --- | ---: | ---: | ---: | --- |",
+    );
+    for (const row of sendRows) {
+      const outs = Object.entries(row.outs)
+        .map(([procedure, at]) => `${procedure} ${at.p50}/${at.p95}`)
+        .join("; ");
+      lines.push(
+        `| ${row.step} | ${row.cores} | ${cell(row.request)} | ${cell(row.word)} | ${cell(row.drawn)} | ${outs} |`,
+      );
+    }
   }
   return lines.join("\n");
 }

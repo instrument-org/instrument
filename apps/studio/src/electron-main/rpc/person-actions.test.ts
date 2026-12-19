@@ -55,6 +55,12 @@ describe("actionsOfCall", () => {
       [{ kind: "edit", path: "/Users/sam/a.md" }],
     ],
     [
+      "files.writeBytes",
+      { baseVersion: "v1", path: "/Users/sam/budget.xlsx" },
+      { ok: true, version: "v2" },
+      [{ kind: "edit", path: "/Users/sam/budget.xlsx" }],
+    ],
+    [
       "preferences.setTheme",
       { theme: "dark" },
       undefined,

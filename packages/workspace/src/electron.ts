@@ -18,6 +18,11 @@ export {
 } from "./lib/actions/schema";
 export { ActivityFilterSchema } from "./lib/activity/schema";
 export { noteConnection } from "./lib/connection-drops";
+export {
+  LOCAL_NETWORK_RULES_PATH,
+  type LocalNetworkAccess,
+  readLocalNetworkAccess,
+} from "./lib/mac-local-network";
 export { recordChanges } from "./lib/record-changes";
 export {
   activityCsv,

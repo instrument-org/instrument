@@ -211,6 +211,7 @@ const ENVIRONMENT_NAMES: Record<string, string> = {
   computer: "Computer",
   homeFolder: "Home folder",
   imageOptions: "Image options",
+  localNetwork: "Local network",
   outputFolder: "Output folder",
   platform: "Platform",
   timeZone: "Time zone",

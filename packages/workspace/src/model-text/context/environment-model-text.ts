@@ -1,4 +1,9 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { FOLDER_VARIABLES } from "../../constants";
+import {
+  type LocalNetworkAccess,
+  LOCAL_NETWORK_SETTINGS_URL,
+} from "../../lib/mac-local-network";
 import { MAC_APPS } from "../../lib/mac-apps/apps";
 import { APP_COMMAND } from "../commands/app-command";
 import {
@@ -61,6 +66,18 @@ export function unreachableImageModelText(why: string): string {
 
 /** The image options while nothing connected makes images. */
 export const NO_IMAGE_MODEL_TEXT = `Nothing connected makes images, so no image model is set. The user adds one at ${IMAGE_MODEL_SETTING_LINK}.`;
+
+/**
+ * What the model is told about macOS's Local Network setting: a line while
+ * the app is turned off there, since then nothing the chat runs reaches a
+ * device on the user's network and the failure reads as an ordinary network
+ * error. Empty for any other answer.
+ */
+export function localNetworkText(access: LocalNetworkAccess): string {
+  return access === "denied"
+    ? `Local Network access is off for ${APP_NAME} in macOS's Privacy & Security, so nothing you run reaches a device on the user's network (a private or \`.local\` address): \`${TOOL_NAMES.bash}\`, \`${TOOL_NAMES.webFetch}\` and the browser fail to connect. The user switches it on at [Local Network settings](${LOCAL_NETWORK_SETTINGS_URL}).`
+    : "";
+}
 
 /** The folders the system prompt names by variable, and what each is called. */
 const VARIABLE_FOLDERS = [
@@ -152,6 +169,7 @@ export function folderVariablesText(environment: Environment): string {
 export function computerToolsText(environment: Environment): string {
   return [
     environment.commands,
+    environment.localNetwork,
     environment.imageOptions !== undefined &&
       `For \`${TOOL_NAMES.generateImage}\`: ${environment.imageOptions}`,
   ]
@@ -184,6 +202,10 @@ export function environmentChangeModelNote(
         : `- Commands beyond the bash tool's list:\n${change.commands}`),
     change.imageOptions !== undefined &&
       `- For \`${TOOL_NAMES.generateImage}\`: ${change.imageOptions}`,
+    change.localNetwork !== undefined &&
+      (change.localNetwork === ""
+        ? "- Local Network access is no longer off: devices on the user's network can be reached."
+        : `- ${change.localNetwork}`),
   ].filter((fact) => typeof fact === "string");
   if (facts.length === 0) {
     return null;

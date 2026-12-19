@@ -24,6 +24,13 @@ export const EnvironmentSchema = z.object({
    * it was told.
    */
   imageOptions: z.string().optional(),
+  /**
+   * What the model is told about macOS's Local Network setting, as
+   * `localNetworkText` words it: a line while the app is turned off there,
+   * empty otherwise. Absent on a baseline written before it was told, which
+   * counts as empty.
+   */
+  localNetwork: z.string().optional(),
   /** The user's Files folder, where finished work goes, behind `$INSTRUMENT_FILES`. */
   outputFolder: z.string(),
   /** `process.platform`, which decides the shell guidance a computer gets. */

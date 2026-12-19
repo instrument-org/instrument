@@ -1610,6 +1610,12 @@ A repository in a folder is read in place: \`git -C '<folder>' log\`, or \`cd\` 
 Some packages were not built during installation.
 If you encounter "Cannot find module" errors or the package doesn't work, run \`pnpm approve-builds <package-name>...\` with the package names from the warning, in the folder you installed them in. It allows their install scripts in that folder's pnpm-workspace.yaml and runs them.
 </instrument-system-note>",
+  "localNetwork": "Local Network access is off for Instrument in macOS's Privacy & Security, so nothing you run reaches a device on the user's network (a private or \`.local\` address): \`bash\`, \`web_fetch\` and the browser fail to connect. The user switches it on at [Local Network settings](x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork).",
+  "localNetworkNoLongerOff": "
+<instrument-system-note>
+These facts about the computer changed since the system information above was written, which they supersede:
+- Local Network access is no longer off: devices on the user's network can be reached.
+</instrument-system-note>",
   "macAppGuides": [
     "Calendar on this Mac, with every calendar added to it, Google and Exchange ones included.
 

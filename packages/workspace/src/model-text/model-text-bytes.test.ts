@@ -565,6 +565,10 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       ignoredBuilds: ignoredBuildsNote.ignoredBuildsNote(
         "Ignored build scripts: esbuild",
       ),
+      localNetwork: environmentModelText.localNetworkText("denied"),
+      localNetworkNoLongerOff: environmentModelText.environmentChangeModelNote({
+        localNetwork: "",
+      }),
       macAppGuides: MAC_APPS.map((app) =>
         macAppGuide.macAppGuide(app, app.server),
       ),

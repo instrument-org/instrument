@@ -46,6 +46,7 @@ import {
   withdrawTurnAsk,
 } from "./turns-elsewhere";
 import { askActionsFor } from "./wake";
+import { chatTurnElsewhere } from "./chats";
 
 const SONNET = {
   id: "claude-sonnet-5-5",
@@ -62,6 +63,12 @@ const RUNNABLE = {
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchModel: () => Promise.resolve({ ok: true, value: RUNNABLE }) as never,
+}));
+
+// No agent runs here: the chat's turn is never this process's own.
+vi.mock(import("./activity"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  isWorking: () => false,
 }));
 
 let rootDir: string;
@@ -557,6 +564,20 @@ describe("a turn this computer asked of another", () => {
     expect(await askTurnStopElsewhere(chat.chatId, "person")).toBe(true);
     expect(await turnElsewhere(chat.chatId)).toMatchObject({
       status: "stopping",
+    });
+  });
+
+  it("is the chat's open turn on that computer while it waits there", async () => {
+    const chat = await chatWithMessage();
+    await askTurnElsewhere({
+      chatId: chat.chatId,
+      device: DEVICE_B,
+      message: chat.messageId,
+      model: SONNET,
+    });
+
+    expect(await chatTurnElsewhere(chat.chatId)).toMatchObject({
+      device: DEVICE_B,
     });
   });
 

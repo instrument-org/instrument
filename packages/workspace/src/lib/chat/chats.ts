@@ -22,6 +22,7 @@ import { pathsNamedInMessage } from "../paths-named-in-message";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
 import { cardLine, sortAsks } from "./asks";
 import { sessionOfChat } from "../record-folders";
+import { askOfKind } from "../../schemas/device-ask";
 import { getWorkspaceConfig } from "../workspace-config";
 import { indexedByRecords, kept, unkept } from "../workspace-index";
 import {
@@ -32,7 +33,7 @@ import {
 } from "./activity";
 import { listChatIds } from "./chat-records";
 import { listChildTasks } from "./children";
-import { turnEndedAt } from "./tasks-elsewhere";
+import { deviceAskStates, turnEndedAt } from "./tasks-elsewhere";
 import { joinedMidTurn } from "./mid-turn";
 import { latestStepIn } from "./step-label";
 import { shownTitleFrom } from "./shown-title";
@@ -1015,8 +1016,23 @@ async function openTurnOf(
   ) {
     return undefined;
   }
+  // A turn asked of another computer is that computer's from the ask,
+  // before anything it writes arrives.
+  const started = messages.findLast(startsTurn);
+  const sessionId = sessionOfChat(chatId);
+  const asked =
+    started === undefined || sessionId === undefined
+      ? undefined
+      : (await deviceAskStates(chatId, sessionId)).findLast(
+          (state) =>
+            askOfKind(state.ask, "turn")?.turn.message === started.id &&
+            (state.status === "taken" ||
+              (state.status === "pending" && !state.ask.withdrawn)),
+        );
   const writers = await ChatReads.writers({ chatId });
-  const device = writers.isOk() ? writers.value.get(last.id) : undefined;
+  const device =
+    asked?.ask.device ??
+    (writers.isOk() ? writers.value.get(last.id) : undefined);
   if (device === undefined) {
     return undefined;
   }

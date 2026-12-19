@@ -94,13 +94,14 @@ export async function readLocalNetworkAccess(
     );
     cached = { access, key };
     return access;
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- read only to show; any failure is "unknown", never a default written back
   } catch {
     return "unknown";
   }
 }
 
 /** A reference to another object in a keyed archive (`CF$UID`). */
-export class PlistUid {
+class PlistUid {
   readonly index: number;
   constructor(index: number) {
     this.index = index;
@@ -115,7 +116,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Reads a binary property list (`bplist00`), the form macOS writes its
  * preferences in. Throws on anything malformed.
  */
-export function readBinaryPlist(bytes: Uint8Array): unknown {
+function readBinaryPlist(bytes: Uint8Array): unknown {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const header = new TextDecoder("latin1").decode(bytes.subarray(0, 8));
   if (header !== "bplist00" || bytes.length < 40) {

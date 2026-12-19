@@ -161,8 +161,8 @@ const DATED =
 
 /** Words that put a calendar date on a title: a month, or a day of one. */
 const CALENDAR_DATE =
-  // cspell:disable-next-line
-  /\b(?:january|february|march|april|may|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2}|\d{1,2}(?:st|nd|rd|th))\b/i;
+  // `[n]d`: the spelling fixer reads a bare `nd` as a typo for `and`, past any cspell comment.
+  /\b(?:january|february|march|april|may|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2}|\d{1,2}(?:st|[n]d|rd|th))\b/i;
 
 /** Words that tell a chat apart from an earlier one by being later, not by what it is about. */
 const REPEAT_COUNT = /\b(?:second|third|again|another|follow-up)\b/i;

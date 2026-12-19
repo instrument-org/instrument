@@ -99,17 +99,26 @@ const connectAppCapability = defineCapability({
       description: dedent`
     Ask the user to connect apps you have set up with \`${APP_COMMAND.name} new\`. One card appears in the conversation with a row for each app: sign-in buttons for an OAuth app, a secure field for a key, for an app whose server runs on this machine, what would run and a button to allow it, and for a web app, a ${SITE_SIGN_IN_WORDS.signIn} button that opens its sign-in in the window's browser, where the user presses ${SITE_SIGN_IN_WORDS.done} once signed in. A web app may already be signed in on this computer, and a row for it asks for a sign-in the user has done: open its site in a tab first, and put one that loads signed in in \`signedIn\`, which gets no row. A web app whose site this chat has not opened is not asked for, unless the browser has no cookies or site data for its site, where it cannot be signed in. Name every app the work needs in one call: several calls make several cards. Your turn ends on a call that puts up a card, so do what does not depend on the connection first. You are woken once, with a note, when the user has answered every row: signed in, saved a key, or declined. Never ask for a key in prose instead.
   `,
-      execute: async ({ input, messageId, partId, sessionId, chatId }) => {
+      execute: async ({
+        input,
+        messageId,
+        partId,
+        sessionId,
+        chatId,
+        signal,
+      }) => {
         const signedIn = new Set(input.signedIn);
         const slugs = [...new Set([...input.slugs, ...signedIn])];
         const visited = (await ChatReads.chatSites({ chatId })).unwrapOr([]);
         const apps: ConnectAppResult[] = [];
         // One at a time: each ask writes the app's connection record.
         for (const slug of slugs) {
+          signal.throwIfAborted();
           apps.push(
             await askFor(slug, {
               chatId,
               seenSignedIn: signedIn.has(slug),
+              signal,
               visited,
             }),
           );
@@ -119,6 +128,9 @@ const connectAppCapability = defineCapability({
             ? [{ reason: result.message, slug: result.slug }]
             : [],
         );
+        // A call stopped by now has already told the model it failed, so a
+        // card put up after it would be one the model never waits on.
+        signal.throwIfAborted();
         await recordSignIn(
           { chatId, messageId, partId, sessionId },
           askedOnCard({ apps }).map(({ name, plan, slug }) => ({
@@ -131,7 +143,9 @@ const connectAppCapability = defineCapability({
         return ok({ apps });
       },
       readOnly: false,
-      timeoutMs: () => ms("10 seconds"),
+      // Above one app's slowest check (`runAppTest`'s 30 seconds below), so
+      // one slow app is not the whole card's failure.
+      timeoutMs: () => ms("1 minute"),
       toModelOutput: ({ output }) => {
         const results = connectAppResults(output);
         const [only] = results;
@@ -158,12 +172,15 @@ async function askFor(
   {
     chatId,
     seenSignedIn,
+    signal,
     visited,
   }: {
     /** The chat asking. */
     chatId: ChatId;
     /** Whether the agent saw the app's site load signed in. */
     seenSignedIn: boolean;
+    /** The call's own, aborted when it is stopped. */
+    signal: AbortSignal;
     /** The hosts the chat's browser has been on, its tasks' included. */
     visited: string[];
   },
@@ -198,7 +215,12 @@ async function askFor(
   const connected =
     isConnected(connection, manifestHash) ||
     (hasSteps &&
-      (await runAppTest({ signal: AbortSignal.timeout(30_000), slug })).passed);
+      (
+        await runAppTest({
+          signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+          slug,
+        })
+      ).passed);
   const waitsOnSteps =
     hasSteps && (await readConnection(slug))?.status === "needs-steps";
   // X's search runs on the Grok plan, which X asked for with none signed in

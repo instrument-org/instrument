@@ -3,6 +3,7 @@ import {
   useNaturalAspectRatio,
 } from "@/client/components/extend/file-thumbnail";
 import { cn } from "@/client/lib/utils";
+import { CloudArrowDownIcon } from "@phosphor-icons/react/CloudArrowDown";
 import { ArrowRight, ChevronLeft } from "lucide-react";
 import * as React from "react";
 
@@ -25,6 +26,13 @@ function FileGenericPreview({ file }: { file: FileEntry }) {
         <span className="text-[min(0.625rem,18cqw)] font-semibold tracking-wide uppercase">
           {extension}
         </span>
+      ) : null}
+      {file.inCloud ? (
+        <CloudArrowDownIcon
+          aria-label="Not downloaded"
+          className="size-1/6 min-h-3 min-w-3 text-muted-foreground"
+          role="img"
+        />
       ) : null}
     </div>
   );

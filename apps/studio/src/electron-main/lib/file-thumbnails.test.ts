@@ -26,6 +26,8 @@ vi.mock("electron", () => ({
 }));
 
 vi.mock("./rendered-pictures", () => ({ renderPicture }));
+const isDataless = vi.fn((_file: string) => false);
+vi.mock("./dataless", () => ({ isDataless }));
 vi.mock("./electron-logger", () => ({
   createScopedLogger: () => ({ info: vi.fn(), warn: vi.fn() }),
 }));
@@ -72,6 +74,7 @@ beforeEach(async () => {
   createFromPath.mockReset();
   createFromPath.mockReturnValue({ isEmpty: () => true });
   renderPicture.mockReset();
+  isDataless.mockReset().mockReturnValue(false);
   vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
 });
 
@@ -405,5 +408,24 @@ describe("pruneThumbnails", () => {
     await expect(
       pruneThumbnails(path.join(root, "never-drawn"), KEEP),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("a file a cloud service keeps by name only", () => {
+  it("is never drawn or marked as having no picture, so it is drawn once it is here", async () => {
+    const video = path.join(root, "film.mov");
+    await fs.writeFile(video, "frames");
+    isDataless.mockReturnValue(true);
+    expect(
+      await fileThumbnail(video, 64, { dir, ffmpeg: "ffmpeg" }),
+    ).toBeNull();
+    expect(createThumbnailFromPath).not.toHaveBeenCalled();
+    expect(await fs.readdir(dir).catch(() => [])).toEqual([]);
+
+    isDataless.mockReturnValue(false);
+    createThumbnailFromPath.mockResolvedValue(picture("frame", SQUARE, true));
+    expect(
+      await fileThumbnail(video, 64, { dir, ffmpeg: "ffmpeg" }),
+    ).not.toBeNull();
   });
 });

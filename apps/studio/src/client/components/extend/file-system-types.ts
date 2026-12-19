@@ -10,6 +10,11 @@ export type FileSystemFileItem = {
    */
   displayName?: string;
   etag?: string;
+  /**
+   * Kept on this computer by name only, its contents in the cloud until it is
+   * opened: drawn with a cloud and no picture, which would download it.
+   */
+  inCloud?: boolean;
   /** Original object key (S3/R2). Defaults to `path`. */
   key?: string;
   kind: "file";

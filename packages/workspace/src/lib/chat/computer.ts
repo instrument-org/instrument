@@ -1,4 +1,4 @@
-import { type Dirent } from "node:fs";
+import { type Dirent, type Stats } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -11,6 +11,7 @@ import { pathIsWithin } from "../path-is-within";
 import { type ReadRefusal, readRefusalOf } from "../read-refusal";
 import { compareEntries } from "./computer-entry-order";
 import { getWorkspaceConfig } from "../workspace-config";
+import { cloudFileChecksHere } from "../workspace-files";
 import { effectiveFolderAccess, shellPath } from "../workspace-fs-layout";
 import {
   type FinderEntry,
@@ -53,6 +54,12 @@ const ComputerEntrySchema = z.object({
    * browser is the one holding the switch.
    */
   hidden: z.boolean().optional(),
+  /**
+   * A file a cloud service keeps on this computer by name only, its contents
+   * downloaded when something reads it: told by its flag, never by reading
+   * it, so a listing never downloads anything.
+   */
+  inCloud: z.literal(true).optional(),
   /**
    * A file, or a folder the system shows and opens as one item (a package:
    * an app, a Photos library), which is listed as a file with `package` set.
@@ -543,6 +550,7 @@ async function describeEntry(
     ...displayName,
     createdAt: stats.birthtimeMs,
     kind: "file",
+    ...inCloudOf(target, stats),
     mimeType: getMimeType(target === entryPath ? name : path.basename(target)),
     modifiedAt: stats.mtimeMs,
     name,
@@ -567,6 +575,7 @@ async function describeFile(
   const name = path.basename(hostPath);
   return {
     createdAt: stats.birthtimeMs,
+    ...inCloudOf(hostPath, stats),
     kind: "file",
     mimeType: getMimeType(name),
     modifiedAt: stats.mtimeMs,
@@ -574,6 +583,11 @@ async function describeFile(
     path: hostPath,
     size: stats.size,
   };
+}
+
+/** `inCloud` for a file whose stats were just read (`cloudFileChecksHere`). */
+function inCloudOf(file: string, stats: Stats): { inCloud?: true } {
+  return cloudFileChecksHere().isDataless(file, stats) ? { inCloud: true } : {};
 }
 
 /**

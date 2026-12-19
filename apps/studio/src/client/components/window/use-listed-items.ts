@@ -250,10 +250,12 @@ const THUMBNAIL_EXTENSIONS = new Set([
 /**
  * A listed file's own URL, and the system's picture of it where there is one,
  * named by when the file was written so a new write is a new picture. A
- * package's picture is the system's icon for it, square.
+ * package's picture is the system's icon for it, square. A file kept in the
+ * cloud has none until it is here.
  */
 export function previewOf(
   entry: {
+    inCloud?: true;
     mimeType?: string;
     modifiedAt?: number;
     name: string;
@@ -263,10 +265,14 @@ export function previewOf(
   theme: "dark" | "light",
 ): Pick<
   FileSystemFileItem,
-  "previewAspectRatio" | "previewImageUrl" | "previewIsIcon" | "url"
+  "inCloud" | "previewAspectRatio" | "previewImageUrl" | "previewIsIcon" | "url"
 > {
   const version = entry.modifiedAt;
   const url = getComputerFileUrl({ hostPath: entry.path, version });
+  // Its picture would download it; the listing says when it is here.
+  if (entry.inCloud) {
+    return { inCloud: true, url };
+  }
   const extension = entry.name.split(".").at(-1)?.toLowerCase() ?? "";
   if (entry.package) {
     return {

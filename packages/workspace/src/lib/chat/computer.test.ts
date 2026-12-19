@@ -448,4 +448,26 @@ describe("describeComputerFiles", () => {
       ["earlier.md", "file"],
     ]);
   });
+
+  it("marks a file kept in the cloud by its flag", async () => {
+    folder = await fs.mkdtemp(path.join(os.tmpdir(), "computer-describe-"));
+    const kept = path.join(folder, "kept.pdf");
+    const here = path.join(folder, "here.pdf");
+    await fs.writeFile(kept, "a");
+    await fs.writeFile(here, "b");
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({ ...config, isDataless: (file) => file === kept });
+    try {
+      const files = await describeComputerFiles({
+        chatId,
+        paths: [kept, here],
+      });
+      expect(files.map((file) => [file.name, file.inCloud])).toEqual([
+        ["kept.pdf", true],
+        ["here.pdf", undefined],
+      ]);
+    } finally {
+      setWorkspaceConfig(config);
+    }
+  });
 });

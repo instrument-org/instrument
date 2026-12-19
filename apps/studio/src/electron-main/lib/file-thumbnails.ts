@@ -7,6 +7,7 @@ import path from "node:path";
 
 import { getFileType } from "@/shared/get-file-type";
 import { createScopedLogger } from "./electron-logger";
+import { isDataless } from "./dataless";
 import { fileIcon } from "./mac-native";
 import { isInMacosAppContainer } from "@/shared/macos-guarded-folders";
 import { renderedKindOf } from "@/shared/rendered-kinds";
@@ -66,7 +67,7 @@ const PAGE_SHAPED = /\.(?:csv|htm|html|json|markdown|md|rtf|txt)$/i;
 /** A page's width over its height, as the renderer draws a page. */
 const PAGE_ASPECT = 0.78;
 /** Part of the key, so pictures drawn before a change to how they are drawn are drawn again. */
-const DRAWING = "16";
+const DRAWING = "17";
 
 /** How many are kept on disk; past it the least recently drawn go. */
 const KEPT = 4000;
@@ -127,6 +128,13 @@ export async function fileThumbnail(
   const stats = await fs.stat(hostPath);
   const isFolder = stats.isDirectory();
   if (!stats.isFile() && !isFolder) {
+    return null;
+  }
+  // A file a cloud service keeps by name only would be downloaded to draw it
+  // (the whole of a video, for its frame), and a picture read on this
+  // thread would hold it until then. None is drawn and nothing is kept, so
+  // it is drawn once it is here.
+  if (isDataless(hostPath)) {
     return null;
   }
   const isRendered = !isFolder && renderedKindOf(hostPath) !== undefined;
@@ -305,7 +313,7 @@ async function draw(
   if (!/\.(?:jpe?g|png)$/i.test(hostPath)) {
     return null;
   }
-  // oxlint-disable-next-line studio/no-sync-content-read -- reads the picture where it is, a file kept by name only included
+  // oxlint-disable-next-line studio/no-sync-content-read -- a picture fileThumbnail found here, contents and all (`isDataless`)
   const image = nativeImage.createFromPath(hostPath);
   if (image.isEmpty()) {
     return null;

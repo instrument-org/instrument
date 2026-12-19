@@ -154,6 +154,8 @@ export function nativeReachFor(
       runtime.pythonBase,
       // LibreOffice, which the app downloads and every chat runs.
       runtime.office,
+      // Darkline, which the app downloads and every chat runs.
+      runtime.darkline,
       // The store the install step outside the sandbox fills, which a
       // project's build in the sandbox reads: a link one chat planted there
       // would lead that unsandboxed install anywhere.

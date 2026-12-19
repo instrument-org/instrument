@@ -65,7 +65,7 @@ describe("runningAppBundle", () => {
 });
 
 describe("nativeReachFor", () => {
-  it("opens the runtime caches and config, and the managed Pythons, skill environments, preload, LibreOffice and bin links only for reading", () => {
+  it("opens the runtime caches and config, and the managed Pythons, skill environments, preload, LibreOffice, Darkline and bin links only for reading", () => {
     expect({
       readOnly: inRuntime(reach.readOnly),
       readWrite: inRuntime(reach.readWrite),
@@ -80,6 +80,7 @@ describe("nativeReachFor", () => {
           "preload",
           "python-base",
           "office",
+          "darkline",
           "install/caches",
         ],
         "readWrite": [

@@ -342,6 +342,7 @@ export {
 export { runtimeLayout } from "./lib/runtime-dir";
 export { ensurePythonBase } from "./lib/python-base";
 export { linkOfficeIfInstalled } from "./lib/office/run";
+export { linkDarklineIfInstalled } from "./lib/darkline/install";
 export { lastBrowserAgentActivity } from "./lib/browser-agent-activity";
 export { notePageOpenedTab } from "./lib/chat/popup-tabs";
 export {

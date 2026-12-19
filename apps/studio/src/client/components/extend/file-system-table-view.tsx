@@ -522,6 +522,12 @@ export function FileSystemTableView({
                             "[data-file-system-name-text], [data-file-system-glyph], input",
                           );
                         if (runFromRowRef.current) {
+                          // Selected on the way down, as a press on its
+                          // name is; a run that begins starts over from
+                          // nothing.
+                          if (!isSelected && selectionModeOf(event) === null) {
+                            onSelect(entry);
+                          }
                           marqueeDrag.start(event, {
                             onBegin: () => {
                               if (selectionModeOf(event) === null) {

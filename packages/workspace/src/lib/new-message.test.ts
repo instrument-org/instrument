@@ -15,7 +15,7 @@ import { closeAsksOf, recordAsk } from "./chat/asks";
 import { chatGrants } from "./chat/grants";
 import { ChatWrites } from "./chat-writes";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
-import { newMessage } from "./new-message";
+import { computerNotesMessage, newMessage } from "./new-message";
 import { isTypedByUser } from "./typed-by-user";
 
 const modelURI = AIGatewayModelURI.Schema.parse(
@@ -369,4 +369,57 @@ it("writes a local send's parts in the same order with the same data", async () 
       },
     ]
   `);
+});
+
+it("writes only what the person chose for another computer, which adds its own notes after", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-elsewhere"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), "elsewhere-"));
+  const notes = path.join(outside, "notes.txt");
+  await fs.writeFile(notes, "the notes");
+  await saveMemory(memoryDir(), {
+    name: "replies",
+    text: "Prefers short replies.",
+  });
+
+  const message = (
+    await newMessage({
+      chatId,
+      elsewhere: true,
+      files: [
+        {
+          filename: "notes.txt",
+          mimeType: "text/plain",
+          path: AbsolutePathSchema.parse(notes),
+          size: 9,
+        },
+      ],
+      modelURI,
+      prompt: "Summarize these",
+      sessionId,
+      viewing: { file: { name: "notes.txt", path: notes }, screen: "file" },
+    })
+  )._unsafeUnwrap();
+  if (!message || !("role" in message)) throw new Error("expected a message");
+
+  expect(message.parts.map(({ type }) => type)).toEqual([
+    "text",
+    "data-attachments",
+  ]);
+  expect(
+    message.parts.find((part) => part.type === "data-attachments")?.data,
+  ).toMatchObject({
+    files: [{ filePath: `attachments/${message.id}/notes.txt` }],
+  });
+  expect(await chatGrants(chatId)).toEqual([]);
+
+  await ChatWrites.saveMessageWithParts(message, chatId);
+  const after = await computerNotesMessage({
+    chatId,
+    prompt: "Summarize these",
+    sessionId,
+  });
+  expect(after.parts.map(({ type }) => type)).toContain("data-memory");
+  expect(after.parts.map(({ type }) => type)).not.toContain("text");
 });

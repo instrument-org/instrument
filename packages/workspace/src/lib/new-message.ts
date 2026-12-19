@@ -27,7 +27,7 @@ import { detectDateChange } from "./date-change";
 import { detectDiskSpaceChange } from "./chat-disk-space";
 import { detectEnvironmentChange } from "./environment";
 import { ChatReads } from "./chat-reads";
-import { mapHistory, ownHistory } from "./records/fold";
+import { mapHistory, ownHistory, type SessionHistory } from "./records/fold";
 import { detectMessageGap } from "./message-gap";
 import { createActionsPart } from "./actions/actions-part";
 import { pathExists } from "./path-exists";
@@ -50,6 +50,7 @@ import {
 
 export async function newMessage({
   asks,
+  elsewhere = false,
   files,
   folders,
   fromChat,
@@ -69,6 +70,13 @@ export async function newMessage({
 }: {
   /** Places in files the user marked, with what to change at each; see the asks part. */
   asks?: SessionMessageDataPart.AsksDataPart;
+  /**
+   * The message runs on another computer, which writes what it says about
+   * itself in a message of its own (`computerNotesMessage`): this one writes
+   * only what the person chose, with copies of their files, and grants and
+   * sets nothing.
+   */
+  elsewhere?: boolean;
   /** Files the user sent with the message, each from the disk granted to the chat where it is. */
   files?: FileUpload.Type[];
   /** Folders the user sent with the message, each granted to the chat. */
@@ -121,18 +129,9 @@ export async function newMessage({
   const history = mapHistory(stored.unwrapOr(ownHistory([])), (message) =>
     without?.has(message.id) === true ? undefined : message,
   );
-  const workspaceInstructions = await readWorkspaceInstructions();
-  if (workspaceInstructions) {
-    parts.push({
-      data: workspaceInstructions,
-      metadata: {
-        createdAt,
-        id: StoreId.newPartId(),
-        messageId,
-        sessionId,
-      },
-      type: "data-workspaceInstructions",
-    });
+  const at = { createdAt, messageId, sessionId };
+  if (!elsewhere) {
+    parts.push(...(await instructionsParts(at)));
   }
   if (prompt.trim()) {
     parts.push({
@@ -213,18 +212,22 @@ export async function newMessage({
     });
   }
 
-  const projectMentionsPart = await createProjectMentionsPart({
-    chatId,
-    createdAt,
-    messageId,
-    prompt,
-    sessionId,
-  });
+  const projectMentionsPart = elsewhere
+    ? undefined
+    : await createProjectMentionsPart({
+        chatId,
+        createdAt,
+        messageId,
+        prompt,
+        sessionId,
+      });
   if (projectMentionsPart) {
     parts.push(projectMentionsPart);
   }
 
-  if (viewing) {
+  // What was on screen names places on this computer, which another one
+  // would read as its own.
+  if (viewing && !elsewhere) {
     parts.push({
       data: withAgentPaths(await withTabHolders(chatId, viewing)),
       metadata: {
@@ -238,14 +241,16 @@ export async function newMessage({
   }
 
   parts.push(
-    ...layoutParts({
-      chatId,
-      createdAt,
-      history: history.messages,
-      messageId,
-      read: layout,
-      sessionId,
-    }),
+    ...(elsewhere
+      ? []
+      : layoutParts({
+          chatId,
+          createdAt,
+          history: history.messages,
+          messageId,
+          read: layout,
+          sessionId,
+        })),
   );
 
   if (asks) {
@@ -262,8 +267,10 @@ export async function newMessage({
   }
 
   if ((files && files.length > 0) || (folders && folders.length > 0)) {
+    // A message another computer runs takes copies of its files along, as
+    // the files themselves are on this one.
     const uploadResult = await writeUploadedAttachments({
-      copied: picked !== undefined,
+      copied: picked !== undefined || elsewhere,
       files,
       messageId,
       recordDir: chatDir(chatId),
@@ -291,12 +298,12 @@ export async function newMessage({
 
     // A picked file is a copy in the chat's own folder: the file it came
     // from stays closed.
-    for (const file of picked ? [] : (files ?? [])) {
+    for (const file of picked || elsewhere ? [] : (files ?? [])) {
       if ("path" in file) {
         await grantFile({ chatId, path: file.path });
       }
     }
-    for (const folder of sentFolders.value) {
+    for (const folder of elsewhere ? [] : sentFolders.value) {
       await grantAttachedFolder(chatId, folder.path);
     }
 
@@ -318,13 +325,120 @@ export async function newMessage({
         : part,
     );
   }
-  for (const item of chippedPaths(viewing)) {
-    await grantChipped(chatId, item);
-  }
-  for (const path of viewing?.groupFiles ?? []) {
-    await grantChipped(chatId, { kind: "file", path });
+  if (!elsewhere) {
+    for (const item of chippedPaths(viewing)) {
+      await grantChipped(chatId, item);
+    }
+    for (const path of viewing?.groupFiles ?? []) {
+      await grantChipped(chatId, { kind: "file", path });
+    }
   }
 
+  const isChat = sessionRole(chatId, sessionId) === "chat";
+  if (!elsewhere) {
+    parts.push(
+      ...(await computerNoteParts({ chatId, fromChat, history, ...at })),
+    );
+  }
+
+  // An empty picture the session never had anything in says nothing to any
+  // reader, so it is not stored; one that cannot be checked is.
+  const message: SessionMessage.UserWithParts = {
+    id: messageId,
+    metadata: {
+      createdAt,
+      ...(fromDraft ? { fromDraft } : {}),
+      sessionId,
+    },
+    parts: stored.isOk()
+      ? parts.filter((part) => !goesUnsaid(part, history.messages))
+      : parts,
+    role: "user",
+  };
+
+  // The composer sending is what picks the chat's model; a task's message
+  // runs on the chat's and picks nothing. A message another computer runs
+  // has its model set there, from that computer's own connections.
+  if (isChat && !elsewhere) {
+    const modelSet = await setChatModel(chatId, modelURI);
+    if (modelSet.isErr()) {
+      return modelSet;
+    }
+    if (modelChoice !== undefined) {
+      const chosen = await setChatModelChoice(chatId, modelChoice);
+      if (chosen.isErr()) {
+        return chosen;
+      }
+    }
+  }
+
+  return ok(message);
+}
+
+/**
+ * The notes about this computer for a turn it runs on a message another
+ * computer wrote (`newMessage` with `elsewhere`): a text-less user message
+ * after it, with the workspace's instructions, the projects its words name
+ * and what `computerNoteParts` says, worked out from what the session has
+ * been told, that message included. Not written.
+ */
+export async function computerNotesMessage({
+  chatId,
+  prompt,
+  sessionId,
+}: {
+  chatId: ChatId;
+  /** The words of the message the turn answers. */
+  prompt: string;
+  sessionId: StoreId.Session;
+}): Promise<SessionMessage.UserWithParts> {
+  const messageId = StoreId.newMessageId();
+  const createdAt = new Date();
+  const at = { createdAt, messageId, sessionId };
+  const stored = await ChatReads.history({ chatId, sessionId });
+  if (stored.isErr()) {
+    getWorkspaceConfig().captureException(stored.error);
+  }
+  const history = stored.unwrapOr(ownHistory([]));
+  const mentions = await createProjectMentionsPart({ chatId, prompt, ...at });
+  const parts = [
+    ...(await instructionsParts(at)),
+    ...(mentions ? [mentions] : []),
+    ...(await computerNoteParts({ chatId, history, ...at })),
+  ];
+  return {
+    id: messageId,
+    metadata: { createdAt, sessionId },
+    parts: stored.isOk()
+      ? parts.filter((part) => !goesUnsaid(part, history.messages))
+      : parts,
+    role: "user",
+  };
+}
+
+/**
+ * What a message says about the computer that runs its turn, after what the
+ * person chose: its background processes and tabs, the date, disk space and
+ * environment when they changed, and, on a chat's own message, the gap since
+ * the last one, open admin cards, the person's actions, the project, memory,
+ * skills and apps. Worked out from what the session has been told.
+ */
+async function computerNoteParts({
+  chatId,
+  createdAt,
+  fromChat,
+  history,
+  messageId,
+  sessionId,
+}: {
+  chatId: ChatId;
+  createdAt: Date;
+  fromChat?: SessionMessageDataPart.FromChatDataPart;
+  history: SessionHistory;
+  messageId: StoreId.Message;
+  sessionId: StoreId.Session;
+}): Promise<SessionMessagePart.Type[]> {
+  const parts: SessionMessagePart.Type[] = [];
   const backgroundProcessesPart = await createBackgroundProcessesPart({
     createdAt,
     history,
@@ -517,38 +631,34 @@ export async function newMessage({
   if (folderSkills) {
     parts.push(folderSkills);
   }
+  return parts;
+}
 
-  // An empty picture the session never had anything in says nothing to any
-  // reader, so it is not stored; one that cannot be checked is.
-  const message: SessionMessage.UserWithParts = {
-    id: messageId,
-    metadata: {
-      createdAt,
-      ...(fromDraft ? { fromDraft } : {}),
-      sessionId,
-    },
-    parts: stored.isOk()
-      ? parts.filter((part) => !goesUnsaid(part, history.messages))
-      : parts,
-    role: "user",
-  };
-
-  // The composer sending is what picks the chat's model; a task's message
-  // runs on the chat's and picks nothing.
-  if (isChat) {
-    const modelSet = await setChatModel(chatId, modelURI);
-    if (modelSet.isErr()) {
-      return modelSet;
-    }
-    if (modelChoice !== undefined) {
-      const chosen = await setChatModelChoice(chatId, modelChoice);
-      if (chosen.isErr()) {
-        return chosen;
-      }
-    }
-  }
-
-  return ok(message);
+/** The workspace's own instructions, leading a message, when it has any. */
+async function instructionsParts({
+  createdAt,
+  messageId,
+  sessionId,
+}: {
+  createdAt: Date;
+  messageId: StoreId.Message;
+  sessionId: StoreId.Session;
+}): Promise<SessionMessagePart.Type[]> {
+  const workspaceInstructions = await readWorkspaceInstructions();
+  return workspaceInstructions
+    ? [
+        {
+          data: workspaceInstructions,
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId,
+            sessionId,
+          },
+          type: "data-workspaceInstructions",
+        },
+      ]
+    : [];
 }
 
 /**

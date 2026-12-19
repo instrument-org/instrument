@@ -115,6 +115,17 @@
 //
 //   node studio-drive.mjs boot --purpose "setup" --scenario beta-tester
 //
+// `--built <out folder>` boots a production build (`pnpm --filter
+// @instrument-org/studio build` with INSTRUMENT_PREVIEW_NAME set, which keeps
+// `window.__studioDrive` in it) instead of the dev server: Electron runs the
+// folder unpackaged, with this checkout's dependencies and resources beside
+// it, so it counts as development to the app and stays off screen. Copy the
+// `out` folder somewhere first, since a dev boot of the checkout writes over
+// its main and preload. Main and the renderer are fixed at the build's bytes,
+// and nothing restarts it when the app asks to (a workspace switch).
+//
+//   node studio-drive.mjs boot --purpose "release feel" --workspace documents --as release --built <out folder>
+//
 // The app window's tabs are each a router of their own: `goto` sends the tab
 // up (or, with --new-tab, a new tab) to the route, and `state` reports the tab
 // up's route, the tabs and a dialog.
@@ -140,6 +151,7 @@ import {
   rmSync,
   statfsSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -236,6 +248,7 @@ const FLAGS = new Set([
   "--allow-reload",
   "--args",
   "--as",
+  "--built",
   "--chat",
   "--clean-room",
   "--close",
@@ -1351,7 +1364,7 @@ function liveInstanceDirs() {
   }
   const prefix = `${CHECKOUT_KEY}-`;
   const keepWithSiblings = (dir) => {
-    for (const suffix of ["", "-home"]) {
+    for (const suffix of ["", "-home", "-built"]) {
       live.add(`${dir}${suffix}`);
     }
   };
@@ -1627,6 +1640,7 @@ async function cmdBoot(
   explicitPort,
   {
     account: accountFile,
+    built,
     fresh,
     hot,
     inspect,
@@ -1680,7 +1694,13 @@ async function cmdBoot(
     // The port comes from a hash with a few hundred values, so a live one
     // may be another checkout's instance that took it after this one's
     // stopped. Reused only once it is seen to run this checkout's code.
-    if (!(await servesThisCheckout(existing.port))) {
+    // A built instance serves files, not this checkout's dev server, so it
+    // is known by the process this checkout started still holding the port.
+    if (
+      !(existing.built
+        ? isAlive(existing.pid)
+        : await servesThisCheckout(existing.port))
+    ) {
       fail(
         `Port ${existing.port} answers, but not with this checkout's app, so the instance recorded for it is gone.\n` +
           `Delete its record, ${sessionFile(INSTANCE)}, rather than running stop, which signals the recorded process. Then boot with --port to pick another port.`,
@@ -1858,16 +1878,25 @@ async function cmdBoot(
   // Through the dev supervisor, which starts electron-vite again when the app
   // restarts itself (a workspace switch), so this pid stays the instance's
   // across one and the CDP port comes back on the same number.
+  const builtDir = built
+    ? assembleBuilt(built, path.join(WORKSPACE_CACHE_ROOT, `${INSTANCE ?? "dev"}-built`))
+    : undefined;
   const child = spawn(
-    process.execPath,
-    [
-      path.join(STUDIO_DIR, "scripts/dev-supervisor.ts"),
-      "dev",
-      "--sourcemap",
-      ...(inspect ? ["--inspect", inspect] : []),
-    ],
+    builtDir ? electronBinary() : process.execPath,
+    builtDir
+      ? [
+          builtDir,
+          `--remote-debugging-port=${port}`,
+          ...(inspect ? [`--inspect=${inspect}`] : []),
+        ]
+      : [
+          path.join(STUDIO_DIR, "scripts/dev-supervisor.ts"),
+          "dev",
+          "--sourcemap",
+          ...(inspect ? ["--inspect", inspect] : []),
+        ],
     {
-      cwd: STUDIO_DIR,
+      cwd: builtDir ?? STUDIO_DIR,
       detached: true,
       env: {
         ...process.env,
@@ -1944,6 +1973,7 @@ async function cmdBoot(
   child.unref();
 
   const session = {
+    ...(built && { built: path.resolve(built) }),
     color,
     hot: Boolean(hot),
     ...(inspect && { inspectPort: Number(inspect) }),
@@ -2023,6 +2053,54 @@ async function cmdBoot(
     // measurement anyone takes through this script.
     await sleep(100);
   }
+}
+
+/**
+ * The folder Electron runs a built `out` from: a clone of it with this
+ * checkout's package.json, dependencies and resources beside it, as in
+ * apps/studio. Refused for a build without a preview name, which has no
+ * `window.__studioDrive` and would take the installed app's links.
+ */
+function assembleBuilt(out, dir) {
+  const main = path.join(out, "main");
+  if (!existsSync(path.join(main, "index.js"))) {
+    fail(`${out} has no built main process (main/index.js).`);
+  }
+  const named = readdirSync(main).some(
+    (file) =>
+      file.endsWith(".js") &&
+      /previewName: "[^"]+"/.test(readFileSync(path.join(main, file), "utf8")),
+  );
+  if (!named) {
+    fail(
+      `${out} was built without INSTRUMENT_PREVIEW_NAME, so it has no window.__studioDrive and would answer the installed app's links. Build with INSTRUMENT_PREVIEW_NAME=<name>.`,
+    );
+  }
+  rmSync(dir, { force: true, recursive: true });
+  mkdirSync(dir, { recursive: true });
+  execFileSync("cp", [
+    process.platform === "darwin" ? "-cR" : "-R",
+    path.resolve(out),
+    path.join(dir, "out"),
+  ]);
+  copyFileSync(path.join(STUDIO_DIR, "package.json"), path.join(dir, "package.json"));
+  for (const name of ["node_modules", "resources", "build"]) {
+    symlinkSync(path.join(STUDIO_DIR, name), path.join(dir, name));
+  }
+  return dir;
+}
+
+/** This checkout's Electron executable. */
+function electronBinary() {
+  return path.join(
+    STUDIO_DIR,
+    "node_modules",
+    "electron",
+    "dist",
+    ...(process.platform === "darwin"
+      ? ["Electron.app", "Contents", "MacOS", "Electron"]
+      : [process.platform === "win32" ? "electron.exe" : "electron"]),
+  );
 }
 
 /**
@@ -2499,6 +2577,7 @@ try {
       report(
         await cmdBoot(flag(argv, "--port"), {
           account: flag(argv, "--account"),
+          built: flag(argv, "--built"),
           fresh: argv.includes("--fresh"),
           hot: argv.includes("--hot"),
           inspect: flag(argv, "--inspect"),

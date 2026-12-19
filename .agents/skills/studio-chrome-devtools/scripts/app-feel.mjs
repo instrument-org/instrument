@@ -49,7 +49,7 @@
 //
 // Args: `reps`, `countReps` (3), `cores` (["full", "efficiency"]), `counts`
 // (true; needs --allow-reload), `only` (step names), `out` (a folder for
-// rows.jsonl, table.md and the traces), `pictureWidth` (320), `changeShare`
+// rows.jsonl, with each rep's times, table.md and the traces), `pictureWidth` (320), `changeShare`
 // (0.001), `windowMs` (1500), `chat` (the fixture's red-and-blue-squares),
 // `keepTraces` (false).
 import { execFileSync } from "node:child_process";
@@ -73,8 +73,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BUDGETS = JSON.parse(
   readFileSync(path.join(HERE, "app-feel-budgets.json"), "utf8"),
 );
+// The local page's port, or a free one when another run holds it.
 const SERVER_PORT = 48_913;
-const PAGE = `http://127.0.0.1:${SERVER_PORT}/feel`;
 const CATEGORIES = [
   "__metadata",
   "blink.user_timing",
@@ -285,9 +285,19 @@ function serve() {
       (_, index) => `<p>Line ${index + 1} of a plain page.</p>`,
     ).join("")}</main></body>`);
   });
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(SERVER_PORT, "127.0.0.1", () => resolve(server));
+  const listen = (port) =>
+    new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", () => {
+        server.off("error", reject);
+        resolve(server);
+      });
+    });
+  return listen(SERVER_PORT).catch((error) => {
+    if (error.code !== "EADDRINUSE") {
+      throw error;
+    }
+    return listen(0);
   });
 }
 
@@ -308,14 +318,14 @@ const STEPS = [
 export default async (app, args = {}) => {
   const server = await serve();
   try {
-    return await measure(app, args);
+    return await measure(app, args, `http://127.0.0.1:${server.address().port}/feel`);
   } finally {
     server.close();
     server.closeAllConnections();
   }
 };
 
-async function measure(app, args) {
+async function measure(app, args, pageUrl) {
   const { cdp, words: w } = app;
   const reps = Number(args.reps ?? process.env.APP_FEEL_REPS ?? 10);
   const countReps = args.countReps ?? 3;
@@ -447,14 +457,14 @@ async function measure(app, args) {
     await sleep(800);
     groups.chat = await holding(chatHref(chat));
   }
-  groups.page = await holding(PAGE);
+  groups.page = await holding(pageUrl);
   if (!groups.page) {
     await newGroup();
     await app.goto(browserHref());
     await sleep(500);
-    await w.omnibar.go(PAGE);
+    await w.omnibar.go(pageUrl);
     await sleep(1500);
-    groups.page = await holding(PAGE);
+    groups.page = await holding(pageUrl);
   }
   groups.screens = await holding("/settings");
   if (!groups.screens) {
@@ -915,6 +925,8 @@ async function measure(app, args) {
       settled: spread(list.map((each) => each.settled)),
       // Where on screen each rep's last change was, as shares of the window.
       settledBoxes: list.map((each) => each.settledBox ?? null),
+      // Each rep's own times, so runs taken apart can be pooled.
+      readings: list.map(({ first, latency, press, settled }) => ({ first, latency, press, settled })),
       step: name,
       ...(counts[name] && { components: counts[name].components, topComponents: counts[name].top }),
     };

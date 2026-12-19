@@ -300,6 +300,19 @@ Build in a worktree of your own, since a build replaces the `out/` every dev ins
 
 It prints, per mark, each build's median, quartiles and range in ms from spawning Electron, and the paired difference of launches taken side by side, with how many pairs B won. The marks: `main entry` (the main bundle starts), `app ready`, `bootstrapPrimaryInstance`, `restoreAppWindows`, a window's `on screen` (when it comes up, or would, since the launch holds it off screen), `ready-to-show` (its first layout), `first render` and `chat list read` from its page, and `first contentful paint`. A new `logBootMark` shows up on its own. The paired quartiles of an A/A run on a busy machine sit within about 20 ms, so a paired difference inside that is noise; `--json <file>` keeps every launch's readings. A build without a preview name would register the installed app's link scheme with the system, so the script refuses one. It measures timings only: counts are what a check can gate on, never these.
 
+## Driving a production build
+
+A time a person would feel (app-feel, tab-feel, browser-feel, a frame) is read on a production build: a dev run's renderer is unminified React with the dev server's modules, and a tab group switch has read about 1.6 times as slow as on the same build (85 vs 54 ms to its first visible change, p50). A count (commits, components, RPC) comes out the same in both, so a dev run answers those. `boot --built <out folder>` runs a build in place of the dev server, with everything else a boot does: the fixture, the stand-in model, off screen, `stop` and every other command.
+
+```bash
+INSTRUMENT_PREVIEW_NAME=feel pnpm --filter @instrument-org/studio build      # in a worktree of your own
+cp -cR apps/studio/out .tmp/release-out                                      # a dev boot writes over out/main and out/preload
+scripts/studio-drive boot --purpose "feel release" --workspace documents --as release --built .tmp/release-out
+scripts/studio-drive run .agents/skills/studio-chrome-devtools/scripts/app-feel.mjs --allow-reload --quiet --workspace documents --as release --args '{"out":"<folder>"}'
+```
+
+Build in a worktree of your own, since a build replaces the `out/` every dev instance of the checkout runs from, and with a preview name, which keeps `window.__studioDrive` in the build and a scheme of its own (boot refuses a build without one). Electron runs the folder unpackaged, with this checkout's dependencies and resources beside it, so the app counts it as development and keeps it off screen; never launch a packaged `.app` for this, which asks for the keychain on the person's screen. Main and the renderer are the build's bytes, and nothing restarts it when the app asks to (a workspace switch). Boot it beside a dev instance (`--as`) and alternate the runs (A B B A), so load on the machine falls on both; app-feel's `rows.jsonl` keeps each rep's times for pooling the runs.
+
 ## Measuring a web page against Chrome
 
 How a page feels in the in-app browser is timed from what a person does in it, and against Chrome on the same computer: `browser-feel.mjs` drives one tab of either over its debugging port, on test pages it serves itself and three sites.

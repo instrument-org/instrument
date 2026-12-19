@@ -97,6 +97,11 @@ it("keeps a file's editor, caret, scroll and undo across a switch to another gro
   const shown = back?.view ?? view;
   expect.soft(shown.state.selection.main.head).toBe(caret);
   expect.soft(shown.scrollDOM.scrollTop).toBe(1200);
+  // A slow runner can split the typing into more than one undo step, since
+  // CodeMirror groups keys only while they come close together.
   expect.soft(undo(shown)).toBe(true);
+  while (undo(shown)) {
+    // Undo whatever steps the typing was split into.
+  }
   expect.soft(shown.state.doc.line(3).text).toBe("const line2 = 2;");
 }, 30_000);

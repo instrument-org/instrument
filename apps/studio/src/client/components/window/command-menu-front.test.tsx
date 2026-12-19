@@ -29,6 +29,7 @@ const went = vi.hoisted(() => ({ select: vi.fn(), showGroup: vi.fn() }));
 
 /** The screens a row opened, with where the pick went. */
 const openScreen = vi.hoisted(() => vi.fn());
+const openPage = vi.fn();
 
 /** Groups this window lists past the two every test has. */
 const moreGroups = vi.hoisted((): { names: string[] } => ({ names: [] }));
@@ -170,7 +171,7 @@ function MenuRows({ words }: { words: string }) {
     active: true,
     closeGroups: () => undefined,
     done: (run) => run,
-    openPage: () => undefined,
+    openPage,
     openScreen,
     showTab: shown,
     words,
@@ -212,6 +213,7 @@ afterEach(() => {
   opened.files = [];
   shown.mockClear();
   openScreen.mockClear();
+  openPage.mockClear();
   went.select.mockClear();
   went.showGroup.mockClear();
   installWindowStubs();
@@ -322,6 +324,18 @@ describe("the command menu's actions for the tab in front", () => {
     expect(
       await screen.findByRole("button", { name: "Print… · This page" }),
     ).toBeTruthy();
+  });
+
+  it("opens a page's copy in a tab of its own from Duplicate Tab", async () => {
+    front.tab = PAGE_TAB;
+    front.all = [PAGE_TAB];
+    renderWithProviders(<MenuRows words="duplicate tab" />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Duplicate Tab · This tab" }),
+    );
+
+    expect(openPage).toHaveBeenCalledExactlyOnceWith(PAGE_TAB.url, "newTab");
   });
 
   it("lists a file's", async () => {

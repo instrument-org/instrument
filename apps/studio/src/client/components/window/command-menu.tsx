@@ -462,7 +462,9 @@ export function useCommandMenuRows({
     chats,
     closeGroups,
     developerMode,
-    openPage,
+    openPage: (url) => {
+      openPage(url, "newTab");
+    },
     tab: frontTab,
   });
   // A tab alone in its group draws no strip, so splitting it leads its actions.

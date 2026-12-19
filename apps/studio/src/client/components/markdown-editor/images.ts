@@ -1,3 +1,4 @@
+import { pictureAbsenceLabel } from "@/client/hooks/use-file-presence";
 import { isWebImageSource } from "@/client/lib/blocked-image";
 import { remarkObsidianEmbeds } from "@/client/lib/remark-obsidian-embeds";
 import { toast } from "@/client/lib/toast";
@@ -387,6 +388,8 @@ export function imageView(
       frame.classList.remove("md-image-blocked");
     };
 
+    // The name of the file the picture shows, for saying it isn't here.
+    let name: string | undefined;
     // The file of a picture on this computer, followed while it is shown.
     let watch: { hostPath: string; stop: () => void } | undefined;
     const stopWatching = () => {
@@ -419,7 +422,14 @@ export function imageView(
           hideChip();
         }
         if (hostPath !== undefined) {
-          watch = { hostPath, stop: followPictureFile(img, hostPath) };
+          watch = {
+            hostPath,
+            stop: followPictureFile(img, hostPath, (absence) => {
+              if (absence !== undefined) {
+                missing.textContent = pictureAbsenceLabel(absence, name ?? "");
+              }
+            }),
+          };
         }
       };
       const src = resolveSrc(raw);
@@ -437,13 +447,17 @@ export function imageView(
       img.title = String(n.attrs.title ?? "");
       const width = n.attrs.width as null | number;
       img.style.width = width === null ? "" : `${String(width)}px`;
-      let name = raw.split(/[/\\]/).at(-1) ?? raw;
+      let shownName = raw.split(/[/\\]/).at(-1) ?? raw;
       try {
-        name = decodeURIComponent(name);
+        shownName = decodeURIComponent(shownName);
       } catch {
         // Written unescaped, as it is.
       }
-      missing.textContent = `Couldn’t find “${name}”`;
+      // Kept while the picture is the same, which may say it is on its way.
+      if (shownName !== name) {
+        name = shownName;
+        missing.textContent = pictureAbsenceLabel("missing", name);
+      }
       if (src === "" && isWebImageSource(raw)) {
         showChip(raw, false);
       }

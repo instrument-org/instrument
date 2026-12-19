@@ -51,8 +51,6 @@
             // Screens from before the rule that call something missing on
             // their own. A count only falls: take the words from the shared
             // presence, then lower the file's count.
-            "src/client/components/markdown-editor/html-render.ts": 1,
-            "src/client/components/markdown-editor/images.ts": 1,
             "src/client/components/settings/storage-section.tsx": 1,
             "src/client/components/setup/steps/lost-folder.tsx": 1
           }

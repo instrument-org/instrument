@@ -76,7 +76,7 @@ import {
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { pictureSize } from "@/electron-main/lib/picture-size";
 import { downloadFromCloud } from "@/electron-main/lib/cloud-download";
-import { isDataless } from "@/electron-main/lib/dataless";
+import { isDataless, presenceOf } from "@/electron-main/lib/dataless";
 import { iCloudFileState } from "@/electron-main/lib/icloud-file";
 import { findImage } from "@/electron-main/lib/vault-images";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
@@ -755,13 +755,24 @@ const addFile = base
     return { path: added.value };
   });
 
-/** Which of `paths` name nothing on this computer, for an editor to mark the links to them. */
+/**
+ * Which of `paths` name nothing on this computer, for an editor to mark the
+ * links to them: a path a cloud service syncs is never missing while it may
+ * still bring the file (`presenceOf`).
+ */
 const missing = base
   .input(z.object({ paths: z.array(HostPathSchema).max(1000) }))
   .output(z.object({ missing: z.array(z.string()) }))
   .handler(async ({ input }) => {
-    const there = await Promise.all(input.paths.map((at) => exists(at)));
-    return { missing: input.paths.filter((_, index) => !there[index]) };
+    const gone = await Promise.all(
+      input.paths.map((at) =>
+        presenceOf(at).then(
+          (presence) => presence.kind === "gone",
+          () => true,
+        ),
+      ),
+    );
+    return { missing: input.paths.filter((_, index) => gone[index]) };
   });
 
 /**

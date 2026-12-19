@@ -129,6 +129,23 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...real, default: { ...real, homedir }, homedir };
 });
 
+// The folder iCloud Drive syncs, which a test sets.
+const synced = vi.hoisted(() => ({ folder: "/nowhere/synced" }));
+vi.mock(import("@/electron-main/lib/dataless"), async (importOriginal) => {
+  const real = await importOriginal();
+  const { filePresence } =
+    await import("@instrument-org/workspace/workspace-files");
+  return {
+    ...real,
+    presenceOf: (file: string) =>
+      filePresence(file, {
+        cloudServiceOf: (at) =>
+          at.startsWith(synced.folder) ? "icloud-drive" : undefined,
+        isDataless: () => false,
+      }),
+  };
+});
+
 // The folder the workspace is kept in, which a test sets.
 const workspace = vi.hoisted(() => ({ folder: "/nowhere/workspace" }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
@@ -146,11 +163,27 @@ beforeEach(async () => {
 afterEach(async () => {
   closedFolders.length = 0;
   workspace.folder = "/nowhere/workspace";
+  synced.folder = "/nowhere/synced";
   fakeHome.path = "/nowhere/home";
   protection.block = undefined;
   protection.letThrough.length = 0;
   listed.projects = [];
   await fs.rm(dir, { force: true, recursive: true });
+});
+
+it("calls a linked file missing only where no cloud service may still bring it", async () => {
+  synced.folder = path.join(dir, "iCloud");
+  const here = path.join(dir, "here.md");
+  await fs.writeFile(here, "");
+  const paths = [
+    here,
+    path.join(dir, "gone.md"),
+    path.join(synced.folder, "coming.md"),
+  ];
+
+  expect(await call(files.missing, { paths }, options)).toEqual({
+    missing: [path.join(dir, "gone.md")],
+  });
 });
 
 it("neither reads nor writes the app's own data", async () => {

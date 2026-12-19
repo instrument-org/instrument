@@ -49,6 +49,38 @@ export function fileAbsenceLabel(absence: FileAbsence): string {
 }
 
 /**
+ * What a picture in a document says in its place while its file isn't here:
+ * the file it was looking for when nothing says it is on its way, else where
+ * it stands (`fileAbsenceLabel`).
+ */
+export function pictureAbsenceLabel(
+  absence: FileAbsence,
+  name: string,
+): string {
+  return absence === "missing"
+    ? `Couldn’t find “${name}”`
+    : fileAbsenceLabel(absence);
+}
+
+/**
+ * Why the file at a computer file url isn't here, asked once, as
+ * `useFilePresence` tells it: on its way from iCloud Drive (`downloading`, or
+ * `waiting` for one with nothing at its path yet), `missing`, or nothing when
+ * it is here or the origin could not be asked. Saying a file has not synced
+ * once it has waited long enough is the caller's.
+ */
+export async function fileAbsenceAt(
+  url: string,
+  signal: AbortSignal,
+): Promise<FileAbsence | undefined> {
+  const found = await findFile(url, signal, true);
+  if (found.iCloud !== undefined) {
+    return found.iCloud === "downloading" ? "downloading" : "waiting";
+  }
+  return found.isGone === true ? "missing" : undefined;
+}
+
+/**
  * Whether the file a card stands for is still where the card says, and how
  * big it is (and a picture's size in pixels) once the origin has said.
  *

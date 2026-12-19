@@ -6,6 +6,7 @@ import {
   closeMarkdownEditors,
   openMarkdownEditor,
 } from "@/tests/markdown-editor";
+import { ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 /** Each watch of a picture's file still open, by the function that tells it what the file is now. */
@@ -64,7 +65,10 @@ vi.mock("@/client/rpc/client", async () => ({
 }));
 
 beforeAll(resolveComputerFileBase);
-afterEach(closeMarkdownEditors);
+afterEach(async () => {
+  await closeMarkdownEditors();
+  vi.restoreAllMocks();
+});
 
 /** A picture the test server has. */
 const ICON = "/src/client/assets/app-icon-stylized.png";
@@ -129,5 +133,27 @@ it("says which file an <img> in HTML is missing, and loads it once written", asy
     expect(
       view.dom.querySelector(".md-html-rendered img")?.getAttribute("src"),
     ).toBe(getComputerFileUrl({ hostPath: "/no-such/shot.png", version: 42 }));
+  });
+});
+
+it("says a picture whose file iCloud Drive hasn't delivered is waiting for it", async () => {
+  const fetch = window.fetch.bind(window);
+  vi.spyOn(window, "fetch").mockImplementation((input, init) =>
+    init?.method === "HEAD"
+      ? Promise.resolve(
+          new Response(null, {
+            headers: { [ICLOUD_FILE_HEADER]: "waiting" },
+            status: 404,
+          }),
+        )
+      : fetch(input, init),
+  );
+  const view = await openMarkdownEditor("![shot](shot.png)\n", {
+    resolveSrc: () => getComputerFileUrl({ hostPath: "/no-such/shot.png" }),
+  });
+  await vi.waitFor(() => {
+    expect(view.dom.querySelector(".md-image-missing")?.textContent).toBe(
+      "Waiting for iCloud Drive",
+    );
   });
 });

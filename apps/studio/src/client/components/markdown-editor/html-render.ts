@@ -53,6 +53,7 @@ import { toDom } from "hast-util-to-dom";
 
 import { childrenOf, mapPos } from "./doc-sync";
 import { icon } from "./icons";
+import { pictureAbsenceLabel } from "@/client/hooks/use-file-presence";
 import { followPictureFile, pictureFileOf } from "./picture-file";
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -831,10 +832,11 @@ export function createHtmlView({
       if (hostPath === undefined) {
         continue;
       }
+      const name = hostPath.split(/[/\\]/).at(-1) ?? hostPath;
       const missing = el(
         "span",
         "md-html-image-missing",
-        `Couldn’t find “${hostPath.split(/[/\\]/).at(-1) ?? hostPath}”`,
+        pictureAbsenceLabel("missing", name),
       );
       img.addEventListener("error", () => {
         img.hidden = true;
@@ -844,7 +846,13 @@ export function createHtmlView({
         img.hidden = false;
         missing.remove();
       });
-      following.push(followPictureFile(img, hostPath));
+      following.push(
+        followPictureFile(img, hostPath, (absence) => {
+          if (absence !== undefined) {
+            missing.textContent = pictureAbsenceLabel(absence, name);
+          }
+        }),
+      );
     }
   };
 

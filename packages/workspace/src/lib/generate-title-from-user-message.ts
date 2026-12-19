@@ -65,6 +65,27 @@ class CommentaryAnswer extends Error {
 const KEEP_ANSWER = /^keep\.?$/i;
 
 /**
+ * Whether `title` is no title: a word for nothing ("None", "(empty)",
+ * "Untitled") or a greeting ("heyo"), which a model answers in place of the
+ * empty answer the prompt asks for when the message has nothing to name.
+ */
+export function namesNothing(title: string): boolean {
+  const bare = title
+    .replaceAll(/^[\s([{<]+|[\s)\]}>.!?…]+$/g, "")
+    .toLowerCase();
+  return (
+    // oxlint-disable-next-line studio/no-word-matching -- the title model's own answer, whose code for nothing to name is the empty answer this catches a model missing
+    /^(?:nothing(?: to name)?|none|empty(?: response| answer)?|blank|null|n\/?a|untitled(?: chat)?|no (?:title|subject|name))$/.test(
+      bare,
+    ) ||
+    // oxlint-disable-next-line studio/no-word-matching -- the title model's own answer, whose code for nothing to name is the empty answer this catches a model missing
+    /^(?:h+e+y+o*|h+i+y*a*|hello+|hallo|hola|yo+|sup|howdy|test(?:ing)?|ping|good (?:morning|afternoon|evening)|what'?s up)(?:[\s,]+there)?$/.test(
+      bare,
+    )
+  );
+}
+
+/**
  * Whether `title` has a shape seen in remarks about the message: talk of
  * "the message", "the user" or the current title, or a quote opened and
  * never closed, left by a sentence that quoted the title it meant.
@@ -234,6 +255,9 @@ export function generateTitleFromUserMessage({
       );
       cleanedTitle = cleanedTitle.trim();
       cleanedTitle = cleanedTitle.split("\n")[0]?.trim() ?? "";
+      if (namesNothing(cleanedTitle)) {
+        throw new UnnameableMessage(`Answered nothing: ${cleanedTitle}`);
+      }
       // The keep answer the prompt asks for, and a sentence that quotes the
       // current title ("Current title is "…"."), are both the model keeping it.
       if (

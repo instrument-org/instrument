@@ -12,6 +12,7 @@ import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import {
   generateTitleFromUserMessage,
   looksLikeCommentary,
+  namesNothing,
   withoutUnaskedYears,
 } from "./generate-title-from-user-message";
 import { TASK_NAME_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
@@ -210,6 +211,20 @@ describe("generateTitleFromUserMessage", () => {
       `"Failed to generate title: No title generated"`,
     );
   });
+
+  // Answers models gave for "hey" and "heyo" in place of answering nothing.
+  it.each(["Nothing", "(empty)", "heyo"])(
+    "fails without reporting for an answer of %j, as for an empty one",
+    async (answer) => {
+      const captureException = vi.fn();
+      const { generate } = setupTest(answer, { captureException });
+
+      const result = await generate(createMockMessage("heyo"));
+
+      expect(result._unsafeUnwrapErr().message).toContain("Answered nothing");
+      expect(captureException).not.toHaveBeenCalled();
+    },
+  );
 
   // Reasoning shares the output budget with the title, and a model that spends
   // all of it thinking returns nothing at all. That reads identically to the
@@ -597,6 +612,29 @@ describe("looksLikeCommentary", () => {
     ["Fix the live chat", false],
   ])("%s", (title, expected) => {
     expect(looksLikeCommentary(title)).toBe(expected);
+  });
+});
+
+describe("namesNothing", () => {
+  it.each([
+    ["Nothing", true],
+    ["(empty)", true],
+    ["empty", true],
+    ["None.", true],
+    ["N/A", true],
+    ["Untitled", true],
+    ["No title", true],
+    ["heyo", true],
+    ["Hey there!", true],
+    ["Hiii", true],
+    ["Test", true],
+    ["Nothing Phone 3 review", false],
+    ["Empty the trash on a schedule", false],
+    ["Hey Jude chords", false],
+    ["Test plan for checkout", false],
+    ["Untitled folder cleanup", false],
+  ])("%s", (title, expected) => {
+    expect(namesNothing(title)).toBe(expected);
   });
 });
 

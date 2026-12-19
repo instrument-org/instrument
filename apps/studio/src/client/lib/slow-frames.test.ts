@@ -28,6 +28,7 @@ function frame(over: Partial<LongFrame> = {}): LongFrame {
   return {
     blockingDuration: 20,
     duration: 70,
+    firstUIEventTimestamp: 0,
     scripts: [],
     startTime: 1_000,
     styleAndLayoutStart: 0,
@@ -101,13 +102,16 @@ it("reports once a stretch, and not for a stretch with no slow frame", async () 
   vi.stubGlobal(
     "PerformanceObserver",
     class {
+      callback: (list: { getEntries: () => LongFrame[] }) => void;
       constructor(callback: (list: { getEntries: () => LongFrame[] }) => void) {
-        deliver = (frames) => {
-          callback({ getEntries: () => frames });
-        };
+        this.callback = callback;
       }
-      observe() {
-        return undefined;
+      observe({ type }: { type: string }) {
+        if (type === "long-animation-frame") {
+          deliver = (frames) => {
+            this.callback({ getEntries: () => frames });
+          };
+        }
       }
     },
   );

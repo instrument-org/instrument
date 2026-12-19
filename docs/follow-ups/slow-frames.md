@@ -1,4 +1,4 @@
-# Which work makes the app's own window drop frames
+# Which work makes the app's own window drop frames or answer input late
 
 **Status:** open · **Check after:** 2026-12-23 for the `sampled:` names from a developer's few days with Frame Profiler on, and 2027-01-06 for the rest after two weeks on a beta that logs the line · **Last checked:** never
 
@@ -19,6 +19,8 @@ Whether the app's window drops frames in real use, and which work is behind them
 A frame between 16 and 50 ms is dropped too and is not counted. Pages in the in-app browser are processes of their own and are not measured. The delay lines of the same minutes, at about 7,500 samples a minute, say how long the app was in front.
 
 The line is about 270 bytes and a window writes 12 an hour at most, so a window slow without a break for a whole day writes 80 KB, a hundredth of one log file. The log volume warning covers it like any other scope.
+
+The same stretch also carries `Slow interactions: n=… of=… over100=… max=…ms; worst: <event> <control> <N>ms (delay=… run=… paint=…; frame …ms layout=…ms <script>), …`, from `client/lib/slow-interactions.ts`, when an interaction was slow: a key in a text field that took over 33 ms from the input to the frame showing it, or any other click, press or key over 50 ms (Chromium's Event Timing, which reports nothing under 16 ms). `n` counts interactions, not events, so a click's pointerdown, pointerup and click are one; `of` is every interaction from the first slow one to the line, where Chromium counts them. Each of the two slowest is split into `delay` (input to its handler starting, the window busy with something else), `run` (its handlers) and `paint` (handlers done to the frame on screen: rendering, style, layout and the compositor). `frame` is the long animation frame that handled it, when it was 50 ms or longer, with the script that took the most of it where Chromium names scripts. A control is named by its role or tag and the `data-` attributes the app's code puts on it or an element just above it (the value only of `data-slot`, `data-sidebar` and `data-testid`), never by a label, a title or what was typed. The line is 540 bytes at most (about 580 with the log's own prefix) and goes out once a stretch, so it adds at most 170 KB a day per window beside the frames line, inside the log's fixed 16 MB (the file and one archive): it never grows the disk the log takes, only shortens how far back the log reaches.
 
 ## Where to look
 

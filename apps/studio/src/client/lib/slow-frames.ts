@@ -2,12 +2,24 @@ import { rpcClient } from "@/client/rpc/client";
 import { type SlowFrames } from "@/shared/slow-frames";
 
 import { startRollingProfile, timeInSpans } from "./frame-profiler";
+import {
+  createInteractionTally,
+  EVENT_THRESHOLD_MS,
+  type EventEntry,
+  type FrameOf,
+} from "./slow-interactions";
 
 /** How long a stretch lasts, from its first slow frame to its report. */
 export const STRETCH_MS = 5 * 60_000;
 
 /** A frame this long is the computer asleep or the process held. */
 const HELD_MS = 10_000;
+
+/** Event Timing's entries of 16 ms or longer; TypeScript's DOM types leave the threshold out. */
+const EVENTS: PerformanceObserverInit & { durationThreshold: number } = {
+  durationThreshold: EVENT_THRESHOLD_MS,
+  type: "event",
+};
 
 /** How long one part of a script's name may be. */
 const MAX_NAME_LENGTH = 48;
@@ -16,6 +28,8 @@ const MAX_NAME_LENGTH = 48;
 export type LongFrame = {
   blockingDuration: number;
   duration: number;
+  /** When the first click, press or key the frame handled came in; 0 for none. */
+  firstUIEventTimestamp: number;
   scripts: readonly {
     duration: number;
     forcedStyleAndLayoutDuration: number;
@@ -30,10 +44,11 @@ export type LongFrame = {
 };
 
 /**
- * Tells main about the frames this window took 50 ms or longer to draw, once
- * every five minutes at most and never for a stretch without one. Chromium
- * finds the frames itself, so a window that keeps up runs nothing here. A
- * page in the in-app browser is a process of its own, whose frames are not
+ * Tells main about the frames this window took 50 ms or longer to draw, and
+ * the interactions it was slow to answer (`slow-interactions.ts`), once every
+ * five minutes at most and never for a stretch without either. Chromium finds
+ * both itself, so a window that keeps up runs nothing here. A page in the
+ * in-app browser is a process of its own, whose frames and input are not
  * among them.
  *
  * While profiling is on (the `frame_profiler` flag), a sampling profile runs
@@ -55,33 +70,57 @@ export function watchSlowFrames() {
       sampled.set(name, (sampled.get(name) ?? 0) + ms);
     }
   };
+  const interactions = createInteractionTally();
+  let isStretching = false;
+  const startStretch = () => {
+    if (isStretching) {
+      return;
+    }
+    isStretching = true;
+    // oxlint-disable-next-line studio/no-loose-timers -- the window reports for as long as it lives, and a stretch's frames go out whatever comes after
+    setTimeout(() => {
+      void (async () => {
+        // The profile running now has the stretch's last samples.
+        await profile?.flush();
+        const namesScripts = /^https?:$/.test(location.protocol);
+        const frames = slow;
+        const stretch =
+          frames.length > 0
+            ? summarizeSlowFrames(frames, namesScripts, sampled)
+            : undefined;
+        const answered = interactions.isEmpty()
+          ? undefined
+          : interactions.take(frameOfInput(frames, namesScripts));
+        slow = [];
+        isStretching = false;
+        if (sampled !== undefined) {
+          sampled = new Map();
+        }
+        if (stretch) {
+          await rpcClient.window.noteSlowFrames.call(stretch);
+        }
+        if (answered) {
+          await rpcClient.window.noteSlowInteractions.call(answered);
+        }
+      })().catch(() => {
+        // A line for the log alone; the next stretch sends its own.
+      });
+    }, STRETCH_MS);
+  };
   new PerformanceObserver((list) => {
     // The type asked for below is the only one the observer is given.
     const frames = list.getEntries() as unknown as LongFrame[];
-    const wasEmpty = slow.length === 0;
     slow.push(...frames.filter((frame) => frame.duration < HELD_MS));
-    if (wasEmpty && slow.length > 0) {
-      // oxlint-disable-next-line studio/no-loose-timers -- the window reports for as long as it lives, and a stretch's frames go out whatever comes after
-      setTimeout(() => {
-        void (async () => {
-          // The profile running now has the stretch's last samples.
-          await profile?.flush();
-          const stretch = summarizeSlowFrames(
-            slow,
-            /^https?:$/.test(location.protocol),
-            sampled,
-          );
-          slow = [];
-          if (sampled !== undefined) {
-            sampled = new Map();
-          }
-          await rpcClient.window.noteSlowFrames.call(stretch);
-        })().catch(() => {
-          // A line for the log alone; the next stretch sends its own.
-        });
-      }, STRETCH_MS);
+    if (slow.length > 0) {
+      startStretch();
     }
   }).observe({ type: "long-animation-frame" });
+  new PerformanceObserver((list) => {
+    // The type asked for below is the only one the observer is given.
+    if (interactions.add(list.getEntries() as unknown as EventEntry[])) {
+      startStretch();
+    }
+  }).observe(EVENTS);
   return {
     /** Starts or stops the sampling profile beside the frames. */
     setProfiling: (on: boolean) => {
@@ -161,6 +200,49 @@ export function summarizeSlowFrames(
         runs,
       })),
     totalMs,
+  };
+}
+
+/**
+ * Finds the long frame that handled an input: the one whose first input it
+ * is, or failing that the one its handlers ran in.
+ */
+function frameOfInput(
+  frames: readonly LongFrame[],
+  namesScripts: boolean,
+): FrameOf {
+  return (entry) => {
+    const frame =
+      frames.find(
+        (each) =>
+          each.firstUIEventTimestamp > 0 &&
+          Math.abs(each.firstUIEventTimestamp - entry.startTime) < 1,
+      ) ??
+      frames.find(
+        (each) =>
+          each.startTime <= entry.processingStart &&
+          entry.processingStart <= each.startTime + each.duration,
+      );
+    if (!frame) {
+      return undefined;
+    }
+    const top = frame.scripts.reduce<LongFrame["scripts"][number] | undefined>(
+      (longest, script) =>
+        longest === undefined || script.duration > longest.duration
+          ? script
+          : longest,
+      undefined,
+    );
+    return {
+      layoutMs:
+        frame.styleAndLayoutStart > 0
+          ? Math.round(
+              frame.startTime + frame.duration - frame.styleAndLayoutStart,
+            )
+          : 0,
+      ms: Math.round(frame.duration),
+      ...(namesScripts && top && { script: nameOf(top).slice(0, 80) }),
+    };
   };
 }
 

@@ -81,7 +81,7 @@ const REPLY = [
 ].join("\n");
 
 describe("text on colored fills", () => {
-  itInEachTheme("reads in a reply's markdown", async (theme) => {
+  itInEachTheme("reads in a reply's markdown", async () => {
     const screen = await renderInBrowser(
       <div className="bg-background p-4" style={{ width: 720 }}>
         <SessionMarkdown markdown={REPLY} />
@@ -145,7 +145,7 @@ describe("text on colored fills", () => {
 
   // Every button, badge, tab and field variant the app draws, from the debug
   // page's gallery of them.
-  itInEachTheme("reads on the form controls", async (theme) => {
+  itInEachTheme("reads on the form controls", async () => {
     const screen = await renderInBrowser(<FormElementsTab />);
 
     expectReadable(screen.container);
@@ -172,7 +172,7 @@ describe("text on colored fills", () => {
     expectReadable(screen.container);
   });
 
-  itInEachTheme("reads on an alert and the selection bar", async (theme) => {
+  itInEachTheme("reads on an alert and the selection bar", async () => {
     const screen = await renderInBrowser(
       <div className="flex flex-col gap-4 bg-background p-4">
         <ContactErrorAlert onRetry={() => {}} title="Connection error">

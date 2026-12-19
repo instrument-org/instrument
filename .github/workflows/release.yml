@@ -462,9 +462,10 @@ jobs:
           for feed in replaced/velopack/releases.*.json; do
             [ -e "$feed" ] || continue
             channel="${feed##*/releases.}"
+            # R2 has no object tags, which the copy's default --copy-props reads.
             aws s3 cp s3://instrument-releases/velopack/ "s3://instrument-releases/feeds/before-$version/velopack/" \
               --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" \
-              --no-progress --recursive \
+              --no-progress --recursive --copy-props metadata-directive \
               --exclude "*" --include "*-${channel%.json}-Setup.exe"
           done
           aws s3 cp replaced/ "s3://instrument-releases/feeds/before-$version/" \

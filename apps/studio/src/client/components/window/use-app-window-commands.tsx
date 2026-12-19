@@ -16,9 +16,6 @@ import { TabIdSchema } from "@/shared/tabs";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref } from "@/shared/computer-href";
-import { PushPinIcon } from "@phosphor-icons/react/PushPin";
-import { formatAcceleratorText } from "@/client/lib/format-accelerator";
-import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useStore } from "jotai";
 import { useRef, useState } from "react";
@@ -34,7 +31,7 @@ import {
   tabShowing,
   tabsIn,
 } from "@/shared/window/tab-model";
-import { PINNED_GROUP_CLOSE_MS, pinnedGroupCloses } from "./pinned-group-close";
+import { askForSecondClose, pinnedGroupCloses } from "./pinned-group-close";
 import { sidebarRowOrderAtom, tabAtChord } from "./held-chord-hints";
 import { type useDrafts } from "./use-drafts";
 import { type useOpeners } from "./use-openers";
@@ -256,14 +253,7 @@ export function useAppWindowCommands({
           others.length === 0 &&
           !pinnedCloses(group, Date.now())
         ) {
-          toast(
-            `Press ${formatAcceleratorText(WINDOW_SHORTCUTS.closeTab.accelerator)} again to close the pinned tab group`,
-            {
-              duration: PINNED_GROUP_CLOSE_MS,
-              icon: <PushPinIcon className="size-4" />,
-              id: "pinned-group-close",
-            },
-          );
+          askForSecondClose();
           return undefined;
         }
         if (up === undefined) {

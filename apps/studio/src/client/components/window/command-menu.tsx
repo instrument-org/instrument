@@ -5,6 +5,7 @@ import { TabGroupIcon } from "@/client/components/icons/tab-group-icon";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
+import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import {
   commandMenuAllTabsAtom,
   commandMenuOpenAtom,
@@ -2042,8 +2043,8 @@ export function CommandMenu({
   openScreen,
   showTab,
 }: {
-  /** Closes the tab groups named, asking first when that stops a chat in them. */
-  closeGroups: (groups: string[], keep?: string) => void;
+  /** Closes the tab groups named, asking first when that stops a chat in them; `chord` is the close chord pressed. */
+  closeGroups: (groups: string[], keep?: string, chord?: CloseChord) => void;
   /** Opens a page where a pick goes (`PickPlace`). */
   openPage: (url: string, place: PickPlace) => void;
   /** Opens a screen of the app's own where a pick goes (`ScreenPlace`). */
@@ -2135,6 +2136,7 @@ export function CommandMenu({
                 setAllTabs(false);
               }}
               close={close}
+              closeGroups={closeGroups}
               field={(field) => (
                 <CommandMenuField
                   containerClassName="h-13"

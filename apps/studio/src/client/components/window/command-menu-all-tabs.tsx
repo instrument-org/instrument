@@ -1,5 +1,8 @@
+import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
+import { DialogWindowContext } from "@/client/components/ui/dialog-window-hold";
+import { useHoldWindow } from "@/client/hooks/use-hold-window";
 import { noResultsFor } from "@/client/lib/no-results";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -7,11 +10,13 @@ import { foldWords, matchName } from "@/shared/name-match";
 import { sideShare } from "@/shared/window/side-widths";
 import { groupLayoutOf, projectsGroupIn } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
+import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { useAtomValue } from "jotai";
 import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  useContext,
   useDeferredValue,
   useEffect,
   useRef,
@@ -24,6 +29,7 @@ import { GroupRowLines } from "./group-row-lines";
 import { useTabPictureRatios, useTabPictures } from "./hover-pictures";
 import { type OpenGroupRow, useOpenGroupRows } from "./open-group-rows";
 import { windowTabGroupsAtom } from "./open-groups";
+import { askForSecondClose, pinnedGroupCloses } from "./pinned-group-close";
 import { ProjectMark } from "./project-mark";
 import {
   projectWellsAtom,
@@ -50,6 +56,12 @@ const KEY_HINTS = [
   { keys: ["Up", "Down"], label: "Tab groups" },
   { keys: ["Left", "Right"], label: "Tabs" },
   { keys: ["Enter"], label: "Switch to tab" },
+];
+
+/** The window's close chords, which close what is picked, said at the far end of the hints. */
+const CLOSE_HINTS = [
+  { keys: [WINDOW_SHORTCUTS.closeTab.accelerator], label: "Close tab" },
+  { keys: [WINDOW_SHORTCUTS.closeGroup.accelerator], label: "Close tab group" },
 ];
 
 /** A tab group in the list: its sidebar row, and what the words typed found in it. */
@@ -181,10 +193,14 @@ function shapeOnScreen() {
  * and Return brings up the group with the tab picked showing. Words typed
  * keep the groups that have a tab they find, each coming up with that tab
  * picked. Backspace in the empty field goes back to the menu's own rows.
+ * The window's close chords close the tab picked and its group, as they
+ * close the ones on screen, and the menu stays up with the pick on what
+ * took their place; Reopen Closed Tab's brings the last one back.
  */
 export function AllTabsMenu({
   back,
   close,
+  closeGroups,
   field,
   listId,
   showTab,
@@ -192,6 +208,8 @@ export function AllTabsMenu({
   /** Goes back to the menu's own rows. */
   back: () => void;
   close: () => void;
+  /** Closes the tab groups named, asking first when that stops a chat in them; `chord` is the close chord pressed. */
+  closeGroups: (groups: string[], keep?: string, chord?: CloseChord) => void;
   /** The menu's field, drawn over the list. */
   field: (field: {
     activeId: string | undefined;
@@ -208,22 +226,26 @@ export function AllTabsMenu({
   const words = useDeferredValue(search.trim());
   const sections = useSections(words, true);
   const listed = sections.flatMap((section) => section.groups);
-  const here = useWindowTabs().active?.group;
+  const { active, groupOwn } = useWindowTabs();
+  const here = active?.group;
   const windowTabs = useAtomValue(windowTabsAtom);
 
   // The group and the tab picked for these words. With no tab picked by
   // hand it is the one the words found, else the one that has the keyboard
   // in its group. `isStepping` while the arrows are walking the tabs.
+  // `next` is the group the pick goes to once a close takes its own.
   const [picked, setPicked] = useState<{
     group: string;
     isKeyed: boolean;
     isStepping?: true;
     tab?: string;
+    next?: string;
     words: string;
   }>();
   const kept =
     picked?.words === words
-      ? listed.find((each) => each.group === picked.group)
+      ? (listed.find((each) => each.group === picked.group) ??
+        listed.find((each) => each.group === picked.next))
       : undefined;
   const current = kept ?? listed[0];
   const tabs = current?.row.sides.flatMap((side) => side.tabs) ?? [];
@@ -287,6 +309,59 @@ export function AllTabsMenu({
       shell.showGroup(group.group, here === undefined ? {} : { from: here });
     }
   };
+
+  // A close chord closes what is picked, and the pick stays on its group
+  // while that has a tab left, else goes to the row after it, or the one
+  // before the last.
+  const [pinnedCloses] = useState(pinnedGroupCloses);
+  const closePicked = (chord: CloseChord) => {
+    if (current === undefined) {
+      return;
+    }
+    const at = listed.indexOf(current);
+    setPicked({
+      group: current.group,
+      isKeyed: true,
+      ...(tab === undefined ? {} : { tab: tab.id }),
+      next: (listed[at + 1] ?? listed[at - 1])?.group,
+      words,
+    });
+    if (chord === "closeGroup" || tab === undefined) {
+      closeGroups([current.group], undefined, chord);
+      return;
+    }
+    // A pinned group closes on a second press, as it does on screen.
+    if (
+      tabs.length === 1 &&
+      groupOwn[current.group]?.pinned === true &&
+      !pinnedCloses(current.group)
+    ) {
+      askForSecondClose();
+      return;
+    }
+    shell.requestClose(tab.id, { chord });
+  };
+  const dialog = useContext(DialogWindowContext);
+  useHoldWindow(true, {
+    ancestors: dialog ? [...dialog.ancestors, dialog.key] : undefined,
+    answers: [
+      {
+        chord: "closeTab",
+        run: () => {
+          closePicked("closeTab");
+        },
+      },
+      {
+        chord: "closeGroup",
+        run: () => {
+          closePicked("closeGroup");
+        },
+      },
+      { chord: "reopenTab", run: shell.reopenTab },
+    ],
+    back: false,
+    onClose: close,
+  });
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) {
@@ -446,10 +521,18 @@ export function AllTabsMenu({
       {current !== undefined && (
         <div
           aria-hidden
-          className="flex h-9 shrink-0 items-center gap-4 border-t-[0.5px] px-4.5 text-xs text-muted-foreground"
+          className="@container flex h-9 shrink-0 items-center gap-4 overflow-hidden border-t-[0.5px] px-4.5 text-xs whitespace-nowrap text-muted-foreground"
         >
-          {KEY_HINTS.map(({ keys, label }) => (
-            <span className="flex items-center gap-1.5" key={label}>
+          {[...KEY_HINTS, ...CLOSE_HINTS].map(({ keys, label }, at) => (
+            <span
+              className={cn(
+                "flex shrink-0 items-center gap-1.5",
+                at === KEY_HINTS.length && "ml-auto",
+                // The last hint goes where the row has no room for it.
+                at === KEY_HINTS.length + 1 && "@max-[44rem]:hidden",
+              )}
+              key={label}
+            >
               <span className="flex gap-0.5">
                 {keys.map((key) => (
                   <ShortcutKeys accelerator={key} key={key} />

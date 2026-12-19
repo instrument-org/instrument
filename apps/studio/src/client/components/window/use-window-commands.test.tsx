@@ -326,7 +326,7 @@ describe("useWindowCommands", () => {
     const close = vi.fn();
     const run = vi.fn();
     getDefaultStore().set(windowHoldsAtom, [
-      { answer: { chord: "closeGroup", run }, close },
+      { answers: [{ chord: "closeGroup", run }], close },
     ]);
     renderWithDefaultStore(<Window />);
     stream.push("closeGroup");

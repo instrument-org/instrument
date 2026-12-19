@@ -12,8 +12,8 @@ import { useEffect, useRef } from "react";
  * the row): the tab chords and history cannot move the tab behind, and back
  * and Cmd+W run `onClose`, the same way out the surface's own Escape and
  * close button take. Leave `onClose` out while the surface cannot be left
- * (a delete under way), and the chords simply wait. `answer` runs on its
- * close chord in place of closing.
+ * (a delete under way), and the chords simply wait. Each of `answers` runs
+ * on its chord, a close chord's in place of closing.
  *
  * Pass `active` when the caller stays mounted while closed (a controlled
  * `<Dialog open={open}>`); components that mount only while open can take
@@ -23,13 +23,13 @@ export function useHoldWindow(
   active = true,
   {
     ancestors,
-    answer,
+    answers,
     back = true,
     key,
     onClose,
   }: {
     ancestors?: readonly object[];
-    answer?: ChordAnswer;
+    answers?: readonly ChordAnswer[];
     back?: boolean;
     key?: object;
     onClose?: () => boolean | void;
@@ -37,15 +37,15 @@ export function useHoldWindow(
 ) {
   const store = useStore();
   const latest = useRef(onClose);
-  const latestAnswer = useRef(answer);
+  const latestAnswers = useRef(answers);
   const latestAncestors = useRef(ancestors);
   useEffect(() => {
     latest.current = onClose;
-    latestAnswer.current = answer;
+    latestAnswers.current = answers;
     latestAncestors.current = ancestors;
   });
   const canClose = onClose !== undefined;
-  const answersChord = answer?.chord;
+  const chords = answers?.map((each) => each.chord).join(" ") ?? "";
   useEffect(() => {
     if (!active) {
       return;
@@ -53,16 +53,18 @@ export function useHoldWindow(
     const hold = {
       key,
       ancestors: latestAncestors.current,
-      ...(answersChord
-        ? {
-            answer: {
-              chord: answersChord,
+      ...(chords === ""
+        ? {}
+        : {
+            answers: chords.split(" ").map((chord) => ({
+              chord: chord as ChordAnswer["chord"],
               run: () => {
-                latestAnswer.current?.run();
+                latestAnswers.current
+                  ?.find((each) => each.chord === chord)
+                  ?.run();
               },
-            },
-          }
-        : {}),
+            })),
+          }),
       ...(canClose
         ? {
             close: () => {
@@ -86,7 +88,7 @@ export function useHoldWindow(
         holds.filter((other) => other !== hold),
       );
     };
-  }, [active, answersChord, canClose, key, store]);
+  }, [active, chords, canClose, key, store]);
   useModalBack(
     () => {
       latest.current?.();

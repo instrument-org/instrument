@@ -51,7 +51,7 @@ export function useDialogWindowHold(
     back: false,
     key: dialog?.key,
     ancestors: dialog?.ancestors,
-    ...(answer && { answer }),
+    ...(answer && { answers: [answer] }),
     onClose: () => {
       const event = new KeyboardEvent("keydown", {
         key: "Escape",

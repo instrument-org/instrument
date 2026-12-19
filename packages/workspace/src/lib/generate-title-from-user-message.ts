@@ -630,7 +630,9 @@ function buildSystemPrompt({
     - Every word earns its place: no filler, no throat-clearing
     - Single line only
     - Write it in the language the user wrote in
-    - Use sentence case. Never Start Case or Title Case
+    - Use sentence case: capitalize only the first word and proper names. Never Start Case or Title Case ("Rental search in Tucson", never "Tucson Rental Search Plan")
+    - Name what was asked, never how it turned out: the reply can say it failed or went differently, so "Set the time zone to Pacific", never "Time zone set to Pacific"
+    - Name the subject, never the skill or the steps the user asked for it to go through: a /skill-name in the message, "show me the first one", "ask me before" or "then approve" are how the work is done, not what it is about
     - No words like "task", "chat", "conversation", "inquiry", "request", or "help"
     - Return ONLY the title text in plain text format
     - No markdown, quotes, code fences, or formatting

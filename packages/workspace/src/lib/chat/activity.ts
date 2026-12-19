@@ -58,6 +58,28 @@ export function isWorking(chatId: ChatId, sessionId?: StoreId.Session) {
 }
 
 /**
+ * Whether an agent of the record other than `sessionId`'s is alive: the chat
+ * while a task works, or another task, any of which may write in the work
+ * folder they share.
+ */
+export function isOtherSessionWorking(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+) {
+  const status = getChatAgentStatus({
+    id: chatId,
+    workspaceRef: getWorkspaceActorRef(),
+  });
+  return (
+    status.isOk() &&
+    status.value.sessionActors.some(
+      (actor) =>
+        actor.sessionId !== sessionId && actor.tags.includes("agent.alive"),
+    )
+  );
+}
+
+/**
  * A session's own messages, without what a task carries on from its chat,
  * the parts its running turn holds over them included; empty when the read
  * fails.

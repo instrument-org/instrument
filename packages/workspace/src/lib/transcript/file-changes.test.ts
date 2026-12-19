@@ -281,6 +281,28 @@ describe("fileTouches", () => {
     ]);
   });
 
+  it("credits only what a command names in a work folder another session works in", async () => {
+    await fs.mkdir(path.join(work, "commercial"));
+    await fs.mkdir(path.join(work, "engines"));
+    const command = "cd commercial && python fetch.py";
+    const watching = await watchCall({
+      command,
+      filesFolder,
+      home: root,
+      isWorkFolderShared: true,
+      projectFolder: project,
+      workFolder: work,
+    });
+    await write(path.join(work, "commercial", "report.md"));
+    await write(path.join(work, "engines", "Cargo.lock"));
+    const { files } = await fileTouches(watching, { command, output: "" });
+    expect(brief(files)).toMatchInlineSnapshot(`
+      [
+        "created work/commercial/report.md",
+      ]
+    `);
+  });
+
   it("credits a file a command named and removed in Files", async () => {
     await write(path.join(filesFolder, "Old.pdf"));
     const { files } = await touchedBy(

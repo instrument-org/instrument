@@ -452,8 +452,10 @@ jobs:
 
       # What withdraw-release.yml puts back: each feed this release is about
       # to write, as it is served now, and the Windows Setup of each channel
-      # it packs, which has one name per channel. A failure here never holds
-      # up a release; it leaves this one with nothing to go back to.
+      # it packs, which has one name per channel. A failure here leaves the
+      # release with nothing to go back to, and holds up only a stable release
+      # that rolls out, which "Start the rollout" stops when a feed it gates
+      # was not kept.
       - name: Keep the feeds this release replaces
         continue-on-error: true
         run: |
@@ -489,13 +491,16 @@ jobs:
       # ROLLOUT_HOURS (24 when unset; 0 is every copy at once), as the rollout
       # Worker in the internal repo (apps/rollout) serves those feeds by this
       # record. It goes up before the feeds do, and while it names a version
-      # they do not offer yet the Worker passes them through. Without a record
-      # every copy gets the release at once, so a failure here never holds the
-      # release up.
+      # they do not offer yet the Worker passes them through. The Worker holds
+      # a copy back by serving it the feed kept under feeds/before-<version>/,
+      # and passes the new one through when there is none, so a rollout with a
+      # gated feed missing there, or a record that did not go up, would reach
+      # every copy at once: the step fails then, before anything is uploaded.
+      # Fix it and run the job again, or set ROLLOUT_HOURS to 0 to send the
+      # release to every copy.
       - name: Start the rollout
         id: rollout
         if: ${{ !contains(github.ref_name, '-') }}
-        continue-on-error: true
         run: |
           version="${GITHUB_REF_NAME#v}"
           if [ ! -e artifacts/mac/latest-mac.yml ] && [ ! -e artifacts/velopack/releases.latest.json ]; then
@@ -522,6 +527,16 @@ jobs:
           else
             end=$(( $(date -u -d "$(jq -r .start rollout.json)" +%s) + hours * 3600 ))
             line="Rollout: growing, every copy by $(date -u -d "@$end" '+%a %H:%M') UTC"
+          fi
+          if [ "$line" != "Rollout: every copy" ]; then
+            for feed in latest.yml latest-linux.yml latest-linux-arm64.yml mac/latest-mac.yml velopack/releases.latest.json; do
+              [ -e "artifacts/$feed" ] || continue
+              if ! aws s3api head-object --bucket instrument-releases --key "feeds/before-$version/$feed" \
+                --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" > /dev/null; then
+                echo "::error::No earlier $feed was kept, so the rollout could hold no copy back. Fix \"Keep the feeds this release replaces\" and run the job again, or set ROLLOUT_HOURS to 0 to send the release to every copy."
+                exit 1
+              fi
+            done
           fi
           aws s3 cp rollout.json s3://instrument-releases/rollout/latest.json \
             --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}" --no-progress \

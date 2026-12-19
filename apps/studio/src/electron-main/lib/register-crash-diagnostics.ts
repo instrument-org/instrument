@@ -791,6 +791,7 @@ function readDumpFile(dumpPath: string): MinidumpFacts {
       return {};
     }
     return readMinidump(fs.readFileSync(dumpPath));
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- read for a report's details only; nothing is written back
   } catch {
     return {};
   }

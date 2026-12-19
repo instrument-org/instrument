@@ -80,9 +80,7 @@ export function readMinidump(bytes: Buffer): MinidumpFacts {
       undefined,
     );
   }
-  return Object.fromEntries(
-    Object.entries(facts).filter(([, value]) => value !== undefined),
-  );
+  return facts;
 }
 
 /** A read past the end of a cut-short dump gives `fallback`. */

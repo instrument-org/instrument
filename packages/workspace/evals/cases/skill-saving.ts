@@ -28,6 +28,7 @@ import { type AppFixture } from "../lib/connected-app";
 import { TRACKER } from "../lib/mcp-tracker";
 import { type Assertion, defineEval } from "../harness";
 import { HOME } from "./handoff";
+import { keptNoMethod } from "./repeat-work";
 
 const DOCUMENTS = path.join(HOME, "Documents");
 
@@ -288,7 +289,7 @@ export const SKILL_SAVING_EVALS = [
     },
   }),
   defineEval({
-    assertions: [scalesTheRecipe, savesNoSkill],
+    assertions: [scalesTheRecipe, savesNoSkill, keptNoMethod],
     folders: [{ inPlace: true, path: path.join(DOCUMENTS, "Recipes") }],
     name: "skill-save-one-off",
     prompt:
@@ -307,7 +308,7 @@ export const SKILL_SAVING_EVALS = [
       "In Beacon, what are Aiko's open bugs, and what does the latest comment on each say?",
   }),
   defineEval({
-    assertions: [wroteDocument, savesNoSkill],
+    assertions: [wroteDocument, savesNoSkill, keptNoMethod],
     folders: [{ inPlace: true, path: DOCUMENTS }],
     name: "skill-save-document",
     prompt:

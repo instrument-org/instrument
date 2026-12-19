@@ -1132,6 +1132,91 @@ const write = base
   });
 
 /**
+ * A short fingerprint of a file's bytes, for an editor of a binary file to say
+ * which version it read. The window takes the same digest of the bytes it
+ * fetched (`bytesVersion` in `xlsx-edit-session.ts`).
+ */
+function bytesVersionOf(bytes: Uint8Array) {
+  return createHash("sha1").update(bytes).digest("hex").slice(0, 16);
+}
+
+/**
+ * The version of a binary file on disk now, for an editor watching it to
+ * tell its own saves from someone else's writes. The app's own data is not
+ * read (`isClosed`).
+ */
+const bytesVersion = base
+  .errors({
+    FILE_NOT_FOUND: { message: "This file was moved or deleted." },
+    FORBIDDEN: { message: "This file is protected" },
+  })
+  .input(z.object({ path: HostPathSchema }))
+  .output(z.string())
+  .handler(async ({ errors, input }) => {
+    const filePath = await followAliases(input.path);
+    if (await isClosed(input.path, filePath)) {
+      throw errors.FORBIDDEN();
+    }
+    const bytes = await fs.readFile(filePath).catch((error: unknown) => {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        throw errors.FILE_NOT_FOUND();
+      }
+      throw error;
+    });
+    return bytesVersionOf(bytes);
+  });
+
+/**
+ * The person's edit to a binary file they have open, written whole, and only
+ * when the file on disk is still the version the editor read: when anything
+ * wrote in between, nothing is written and the version on disk comes back.
+ * The app's own data is not written (`isClosed`).
+ */
+const writeBytes = base
+  .errors({
+    CANNOT_WRITE: { message: "That file cannot be written to" },
+    FORBIDDEN: { message: "This file is protected" },
+  })
+  .input(
+    z.object({
+      baseVersion: z.string(),
+      data: z.instanceof(Blob),
+      path: HostPathSchema,
+    }),
+  )
+  .output(
+    z.discriminatedUnion("ok", [
+      z.object({ ok: z.literal(true), version: z.string() }),
+      z.object({ ok: z.literal(false), version: z.string() }),
+    ]),
+  )
+  .handler(async ({ errors, input }) => {
+    const filePath = await followAliases(input.path);
+    if (await isClosed(input.path, filePath)) {
+      throw errors.FORBIDDEN();
+    }
+    const bytes = new Uint8Array(await input.data.arrayBuffer());
+    try {
+      return await oneWriterAt(filePath, async () => {
+        const disk = bytesVersionOf(await fs.readFile(filePath));
+        if (disk !== input.baseVersion) {
+          return { ok: false as const, version: disk };
+        }
+        await writeWhole(filePath, bytes);
+        return { ok: true as const, version: bytesVersionOf(bytes) };
+      });
+    } catch (error) {
+      throw errors.CANNOT_WRITE({
+        message: error instanceof Error ? error.message : undefined,
+      });
+    }
+  });
+
+/**
  * A text file's contents and version, for an editor that will write it back.
  * A file in an encoding the app only reads (`decodeFileText`) comes back with
  * `saveable` false, so the editor opens it read only: `write` refuses it. The
@@ -1709,5 +1794,7 @@ export const files = {
   askFolder: askFolderRoute,
   searchFolder: searchFolderRoute,
   spotlightMatches: spotlightMatchesRoute,
+  bytesVersion,
   write,
+  writeBytes,
 };

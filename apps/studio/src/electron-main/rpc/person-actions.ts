@@ -194,6 +194,11 @@ const ROUTES = {
   "files.write": mapper(OnePath, z.object({ ok: z.literal(true) }), (input) => [
     { kind: "edit", path: input.path },
   ]),
+  "files.writeBytes": mapper(
+    OnePath,
+    z.object({ ok: z.literal(true) }),
+    (input) => [{ kind: "edit", path: input.path }],
+  ),
   "grokAccount.signIn": signIn("Grok"),
   "grokAccount.signOut": signOut("Grok"),
   "preferences.setAppIconBadge": setting(

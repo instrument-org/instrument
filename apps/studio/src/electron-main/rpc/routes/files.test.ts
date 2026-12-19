@@ -371,6 +371,36 @@ it("lets only one of two writers holding the same version write", async () => {
   expect(await fs.readFile(file, "utf8")).toBe(winner);
 });
 
+it("writes a binary edit only over the version it read", async () => {
+  const file = path.join(dir, "budget.xlsx");
+  await fs.writeFile(file, Buffer.from([1, 2, 3]));
+  const version = await call(files.bytesVersion, { path: file }, options);
+  await fs.writeFile(file, Buffer.from([1, 2, 4]));
+
+  const refused = await call(
+    files.writeBytes,
+    { baseVersion: version, data: new Blob([new Uint8Array([9])]), path: file },
+    options,
+  );
+  expect(refused).toEqual({
+    ok: false,
+    version: await call(files.bytesVersion, { path: file }, options),
+  });
+  expect([...(await fs.readFile(file))]).toEqual([1, 2, 4]);
+
+  const written = await call(
+    files.writeBytes,
+    {
+      baseVersion: refused.version,
+      data: new Blob([new Uint8Array([9])]),
+      path: file,
+    },
+    options,
+  );
+  expect(written.ok).toBe(true);
+  expect([...(await fs.readFile(file))]).toEqual([9]);
+});
+
 // "café" in Windows-1252: the é is one byte, 0xE9, which is not UTF-8.
 const LATIN_1 = Buffer.from([0x63, 0x61, 0x66, 0xe9]);
 

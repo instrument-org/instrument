@@ -1,6 +1,7 @@
 import { isSetupUp } from "@/electron-main/lib/setup-state";
 import { matchesAccelerator } from "@/electron-main/menus/match-accelerator";
 import { runShortcutAheadOfPage } from "@/electron-main/menus/shortcuts";
+import { quitFromAppMenu } from "@/electron-main/tray/tray-up";
 import { commandWindow } from "@/electron-main/windows/window-command";
 import {
   isDeveloperMode,
@@ -27,7 +28,6 @@ import {
   type WindowShortcutId,
 } from "@/shared/window-shortcuts";
 import {
-  app,
   BrowserWindow,
   type Input,
   type MenuItemConstructorOptions,
@@ -489,9 +489,7 @@ const GUEST_CHORDS: WindowChord[] = [
     : [
         {
           ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.quit),
-          run: () => {
-            app.quit();
-          },
+          run: quitFromAppMenu,
         },
       ]),
 ];
@@ -612,6 +610,8 @@ type OpenWindowRow = {
 export interface WindowMenuActions {
   canMerge: boolean;
   canReopenClosed: boolean;
+  /** Whether scheduled chats are on, which adds New Scheduled Chat… under New Tab Group. */
+  hasScheduledChats: boolean;
   /** Whether the focused window has something to act on for a chord's item (`isMenuItemAnswered`); the rest are gray. */
   isAnswered: (id: WindowShortcutId | undefined) => boolean;
   mergeAll: () => void;
@@ -628,6 +628,8 @@ export interface WindowMenuActions {
   openNew: () => void;
   /** A new window, with a new tab group up in it. */
   openNewWithChat: () => void;
+  /** A new tab group with the start of a schedule in its box. */
+  openNewScheduledChat: () => void;
   /** ⇧⌘T with no window focused: whatever closed last over every window. */
   reopenClosed: () => void;
   /** File › Reopen Closed Window: the window closed last. */
@@ -648,6 +650,16 @@ export function createAppWindowMenu(
     // keep them.
     submenu: [
       ...menuItems(FILE_CHORDS.slice(0, 1), windows),
+      ...(windows.hasScheduledChats
+        ? [
+            {
+              click: () => {
+                windows.openNewScheduledChat();
+              },
+              label: "New Scheduled Chat…",
+            },
+          ]
+        : []),
       ...menuItems(TAB_CHORDS.slice(0, 1), windows),
       {
         ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),

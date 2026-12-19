@@ -1,0 +1,126 @@
+import { z } from "zod";
+
+import { type ChatId } from "../../schemas/chat-id";
+import { type Schedule, ScheduleSchema } from "../../schemas/schedule";
+import { StoreId } from "../../schemas/store-id";
+import { ChatReads } from "../chat-reads";
+import { chatSchedule, setChatSchedule } from "../chat-settings";
+import { ChatWrites } from "../chat-writes";
+import { sessionOfChat } from "../record-folders";
+import { overrideKeyOf } from "./run-times";
+
+/**
+ * What the person does to a chat's schedule from its line or its row:
+ * pause, resume, stop, skip one run time (an excluded override, as
+ * JSCalendar keeps one), or put back the schedule a Stop took off.
+ */
+export const ScheduleChangeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("pause") }),
+  z.object({ kind: z.literal("resume") }),
+  z.object({ kind: z.literal("stop") }),
+  z.object({ at: z.number(), kind: z.literal("skip") }),
+  z.object({ kind: z.literal("restore"), schedule: ScheduleSchema }),
+]);
+export type ScheduleChange = z.output<typeof ScheduleChangeSchema>;
+
+/** The schedule `change` leaves, from the one the chat has. */
+export function changedSchedule(
+  had: null | Schedule,
+  change: ScheduleChange,
+): null | Schedule {
+  switch (change.kind) {
+    case "restore": {
+      // Undo puts back only what the Stop took off: a schedule set since stands.
+      return had ?? change.schedule;
+    }
+    case "stop": {
+      return null;
+    }
+    case "pause":
+    case "resume": {
+      return had && { ...had, paused: change.kind === "pause" };
+    }
+    case "skip": {
+      if (!had) {
+        return null;
+      }
+      const key = overrideKeyOf(change.at, had.rule.timeZone);
+      return {
+        ...had,
+        rule: {
+          ...had.rule,
+          recurrenceOverrides: {
+            ...had.rule.recurrenceOverrides,
+            [key]: { excluded: true },
+          },
+        },
+      };
+    }
+  }
+}
+
+/**
+ * Changes the chat's schedule as the person asked, and says what it was
+ * before, which a Stop's Undo puts back.
+ */
+export async function changeChatSchedule(
+  chatId: ChatId,
+  change: ScheduleChange,
+): Promise<{ before: null | Schedule }> {
+  const before = (await chatSchedule(chatId))?.schedule ?? null;
+  const after = changedSchedule(before, change);
+  if (after !== before) {
+    const written = await setChatSchedule(chatId, after);
+    if (written.isErr()) {
+      throw written.error;
+    }
+  }
+  return { before };
+}
+
+/**
+ * Keeps the person's Stop in the chat: a changes part by the person on the
+ * chat's newest message, which shows as "Schedule stopped" with Undo while
+ * it is the last turn, and stays as history after. Nothing for a chat with
+ * no message yet.
+ */
+export async function keepScheduleStop(
+  chatId: ChatId,
+  before: Schedule,
+): Promise<void> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return;
+  }
+  const messages = await ChatReads.transcript({
+    chatId,
+    inherited: false,
+    sessionId,
+  });
+  if (messages.isErr()) {
+    throw messages.error;
+  }
+  const newest = messages.value.at(-1);
+  if (!newest) {
+    return;
+  }
+  const saved = await ChatWrites.savePart(
+    {
+      data: {
+        by: "person",
+        changes: [{ after: null, before, chat: chatId, field: "schedule" }],
+      },
+      metadata: {
+        createdAt: new Date(),
+        id: StoreId.newPartId(),
+        messageId: newest.id,
+        sessionId,
+      },
+      type: "data-chatChanges",
+    },
+    chatId,
+  );
+  if (saved.isErr()) {
+    throw saved.error;
+  }
+}

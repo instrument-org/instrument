@@ -69,6 +69,7 @@ import {
 } from "@/electron-main/lib/mac-native";
 import {
   isQuitApproving,
+  isQuitByPerson,
   isQuitGuardForcedInDev,
   requestQuit,
   startQuit,
@@ -83,6 +84,7 @@ import {
   finishBeforeLeaving,
 } from "@/electron-main/windows/finish-before-leaving";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
+import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedules";
 import { is } from "@electron-toolkit/utils";
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import createBashWorker from "@instrument-org/workspace/bash-worker?nodeWorker";
@@ -334,6 +336,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       maySuggestNextMessage: () =>
         getWorkspacePreferences().get("suggestNextMessage"),
       approximateLocation,
+      mayScheduleChats: () => getWorkspaceFeatures().scheduled_chats,
       readBrowserSites: browserSites,
       browserHasSiteData,
       readPersonHistory: personHistory,
@@ -439,6 +442,14 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     logger.warn("Could not link soffice", error);
   });
 
+  // The window a quit's question hangs from: none while the app runs behind
+  // its menu bar icon with its windows put away, where a sheet on one would
+  // never be seen.
+  const visibleForegroundWindow = () => {
+    const window = getForegroundWindow();
+    return window?.isVisible() ? window : null;
+  };
+
   // Quitting mid-dictation throws away what was said, which the person likely
   // forgot was still recording, so it asks before anything else.
   const confirmQuitWhileDictating = async (): Promise<boolean> => {
@@ -454,7 +465,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       noLink: true,
       type: "warning",
     };
-    const parentWindow = getForegroundWindow();
+    const parentWindow = visibleForegroundWindow();
     const { response } = await (parentWindow
       ? dialog.showMessageBox(parentWindow, options)
       : dialog.showMessageBox(options));
@@ -470,7 +481,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     return count;
   };
 
-  // Warn before stopping the chats at work and the jobs chats left running.
+  // Warn before stopping the chats at work and the jobs chats left running,
+  // and, for a quit a person started, before scheduled chats stop running
+  // here.
   // Fails open so a count error never blocks quitting. A chat waiting on the
   // person is not counted: its question is still there at the next launch.
   const confirmQuitWithRunningWork = async (): Promise<boolean> => {
@@ -490,6 +503,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       chatCount,
       downloadNames: runningDownloadNames(),
       jobNames: runningJobNames(),
+      scheduledCount: isQuitByPerson() ? await scheduledChatsQuitStops() : 0,
     });
     if (!prompt) {
       return true;
@@ -508,7 +522,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     // Parent the dialog on the window that is being closed so it is
     // window-modal, rather than a detached app-modal box that can end up behind
     // the window it is asking about.
-    const parentWindow = getForegroundWindow();
+    const parentWindow = visibleForegroundWindow();
     const { response } = await (parentWindow
       ? dialog.showMessageBox(parentWindow, options)
       : dialog.showMessageBox(options));

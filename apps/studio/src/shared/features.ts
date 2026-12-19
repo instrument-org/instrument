@@ -6,6 +6,7 @@ export const FeatureNameSchema = z.enum([
   "guides",
   "other_computers",
   "workspace_process",
+  "scheduled_chats",
 ]);
 export type FeatureName = z.output<typeof FeatureNameSchema>;
 
@@ -59,6 +60,11 @@ export const FEATURE_METADATA: Record<
     description:
       "Start a background process for the workspace at launch. It does no work yet. Takes effect after a restart.",
     title: "Workspace Process",
+  },
+  scheduled_chats: {
+    description:
+      "Let a chat's agent put the chat on a schedule, and run scheduled chats on this computer.",
+    title: "Scheduled Chats",
   },
 };
 

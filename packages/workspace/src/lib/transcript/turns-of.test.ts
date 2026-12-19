@@ -1345,6 +1345,44 @@ describe("the work card", () => {
     expect(working).toHaveLength(1);
   });
 
+  it("gives a scheduled run a reply of its own, and keeps a nudge in the run it nudges", () => {
+    const run = (nudge?: number) =>
+      message("user", (id) => [
+        {
+          data: {
+            by: "schedule",
+            name: "Morning news",
+            timeZone: "America/Chicago",
+            ...(nudge === undefined ? {} : { nudge }),
+          },
+          metadata: meta(id),
+          type: "data-scheduledRun",
+        } as SessionMessagePart.Type,
+      ]);
+    const turns = turnsOf(
+      [
+        typed("Get me the news every morning"),
+        message("assistant", (id) => [said(id, "Scheduled.")]),
+        run(),
+        message("assistant", (id) => [
+          call(id, "bash", { activity: "Reading" }),
+        ]),
+        run(1),
+        message("assistant", (id) => [said(id, "Here's the news.")]),
+        message("assistant", (id) => [
+          call(id, "bash", { activity: "Saving" }, { exitCode: 0 }),
+        ]),
+        run(),
+        message("assistant", (id) => [said(id, "Today's news.")]),
+      ],
+      { isRunning: false },
+    );
+    expect(turns.map((turn) => turn.replies.length)).toEqual([1, 3, 1]);
+    const { carriedOn, ends } = repliesOf(turns);
+    expect(carriedOn.size).toBe(0);
+    expect([...ends.keys()]).toEqual(turns.map((turn) => turn.id));
+  });
+
   it("gives each task a call started its own row", () => {
     const [one, two] = [StoreId.newSessionId(), StoreId.newSessionId()];
     const [turn] = turnsOf(

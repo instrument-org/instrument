@@ -6,6 +6,7 @@ import { applyNativeThemeFromPreferences } from "@/electron-main/lib/theme-utils
 import { isSetupSettled } from "@/electron-main/lib/setup-state";
 import { getWorkspaceRefusal } from "@/electron-main/lib/workspace-refusal";
 import { peekRelaunchMarker } from "@/electron-main/stores/machine/state";
+import { wasOpenedAtLogin } from "@/electron-main/tray/login-item";
 import {
   getAppZoom,
   rememberedWindowIds,
@@ -107,7 +108,9 @@ function opensAsUsual() {
       marker: peekRelaunchMarker(),
       now: Date.now(),
       platform: process.platform,
-    }) === undefined
+    }) === undefined &&
+    // A launch at login puts no window up (`viewAtLogin`).
+    !wasOpenedAtLogin()
   );
 }
 

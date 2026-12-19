@@ -155,6 +155,23 @@ describe("task send", () => {
     expect(sentAddMessage()).toEqual([{ interrupt: false }]);
   });
 
+  it("refuses a task's 31st message within 5 minutes, and takes one again once they age out", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (let sends = 0; sends < 30; sends += 1) {
+        expect((await send([])).exitCode).toBe(0);
+      }
+      await expect(send([])).rejects.toThrow(
+        "send: t1 has had 30 messages in the last 5 minutes. Wait for its report, or stop it with `instrument task stop t1`.",
+      );
+      expect(sentAddMessage()).toHaveLength(30);
+      vi.advanceTimersByTime(5 * 60 * 1000 + 1);
+      expect((await send([])).exitCode).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stops the step in flight with --now", async () => {
     const result = await send(["--now"]);
     expect(result.stdout.replaceAll("t1", "<id>")).toMatchInlineSnapshot(`

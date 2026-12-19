@@ -10,6 +10,7 @@ const defaultFeatures: Features = {
   guides: false,
   other_computers: false,
   workspace_process: false,
+  scheduled_chats: false,
 };
 
 async function listen(

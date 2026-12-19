@@ -13,6 +13,7 @@ import {
   InWorkspacePathSchema,
   RelativePathSchema,
 } from "../paths";
+import { ScheduleSchema } from "../schedule";
 import { StopperSchema } from "../stop-notice";
 import { StoreId } from "../store-id";
 import { ToldAppsSchema, ToldDigestsSchema, ToldFoldersSchema } from "../told";
@@ -81,6 +82,7 @@ export namespace SessionMessageDataPart {
     "ratingCard",
     "requestFailure",
     "requestNote",
+    "scheduledRun",
     "unknown",
     "viewContext",
     "workSummary",
@@ -261,6 +263,9 @@ export namespace SessionMessageDataPart {
     // What one request went out with, kept for the margins and said again just
     // before its reply on every later request; nobody reads it in the column.
     requestNote: { author: "any", cadence: "event", shown: "hidden" },
+    // A run of a scheduled chat: the line that opens the turn in place of a
+    // message, saying when it was due or that the person started it.
+    scheduledRun: { author: "app", cadence: "event", shown: "always" },
     // What the turn's `settings` commands set in the app, with Undo.
     settingChanges: { author: "any", cadence: "event", shown: "always" },
     // What the turn did to the person's skills, apps and memories, from its own
@@ -850,6 +855,12 @@ export namespace SessionMessageDataPart {
       chat: ChatIdSchema,
       field: z.literal("project"),
     }),
+    z.object({
+      after: ScheduleSchema.nullable(),
+      before: ScheduleSchema.nullable(),
+      chat: ChatIdSchema,
+      field: z.literal("schedule"),
+    }),
   ]);
 
   export type ChatChange = z.output<typeof ChatChangeSchema>;
@@ -861,6 +872,8 @@ export namespace SessionMessageDataPart {
    * chat tells the person and offers to undo it.
    */
   export const ChatChangesDataPartSchema = z.object({
+    /** Set when the person made the change in the app, not the agent: a schedule's Stop. */
+    by: z.literal("person").optional(),
     changes: z.array(ChatChangeSchema).min(1),
     /** Set once the person took the changes back with the card's Undo. */
     undone: CardUndoneSchema.optional(),
@@ -1800,6 +1813,30 @@ export namespace SessionMessageDataPart {
   >;
 
   /**
+   * What starts a run of a scheduled chat, as a turn with no message from
+   * the person: which run it is, from the schedule as it was then. A nudge
+   * is the app starting a run again that stopped before it finished.
+   */
+  export const ScheduledRunDataPartSchema = z.object({
+    /** Who started it: the schedule's own time, or the person's Run Now. */
+    by: z.enum(["schedule", "person"]),
+    /** The run time it was for, in epoch ms; absent for one the person started. */
+    due: z.number().optional(),
+    /** The name it ran under: its date's own title, else the schedule's name. */
+    name: z.string(),
+    /** Which nudge of a run that stopped this is, from 1; absent on the run itself. */
+    nudge: z.number().int().positive().optional(),
+    /** Run times passed by since the last run because that run was still going, in epoch ms. */
+    skipped: z.array(z.number()).optional(),
+    /** The schedule's time zone, which its times read in. */
+    timeZone: z.string(),
+  });
+
+  export type ScheduledRunDataPart = z.output<
+    typeof ScheduledRunDataPartSchema
+  >;
+
+  /**
    * The person signed in to Instrument while the session waited on it: an
    * image nothing connected could make, which their account makes. Like a
    * permission answer, it wakes the session that asked.
@@ -2537,6 +2574,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.ratingCard]: RatingCardDataPartSchema,
     [NameSchema.enum.requestFailure]: RequestFailureDataPartSchema,
     [NameSchema.enum.requestNote]: RequestNoteDataPartSchema,
+    [NameSchema.enum.scheduledRun]: ScheduledRunDataPartSchema,
     [NameSchema.enum.contextRollover]: ContextRolloverDataPartSchema,
     [NameSchema.enum.dateChange]: DateChangeDataPartSchema,
     [NameSchema.enum.diskSpace]: DiskSpaceDataPartSchema,

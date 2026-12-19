@@ -335,7 +335,8 @@ const replyEndCache = new WeakMap<Turn, { chain: Turn[]; end: ReplyEnd }>();
 /**
  * The replies a session's turns make. A turn a wake opens carries on the turn
  * before it, so the turns from one message to the next read as one reply: one
- * footer and one card of each kind, under the last of them once it has stopped working.
+ * footer and one card of each kind, under the last of them once it has stopped
+ * working. A scheduled run's turn starts a reply of its own, as a message would.
  * `ends` is keyed by that last turn, and a turn absent from it draws neither;
  * `carriedOn` names each turn that continues the one above it. An end keeps
  * its object while its turns do, so the turn it ends redraws only when one of
@@ -351,7 +352,17 @@ export function repliesOf(turns: readonly Turn[]): {
   turns.forEach((turn, index) => {
     chain.push(turn);
     const next = turns[index + 1];
-    if (next && !next.opener && next.inherited === turn.inherited) {
+    if (
+      next &&
+      !next.opener &&
+      next.inherited === turn.inherited &&
+      !next.rows.some(
+        (row) =>
+          row.kind === "note" &&
+          row.part.type === "data-scheduledRun" &&
+          row.part.data.nudge === undefined,
+      )
+    ) {
       carriedOn.add(next.id);
       return;
     }
@@ -474,7 +485,8 @@ function turnSlices<T extends TranscriptMessage>(
     } else if (
       !current ||
       opensTurn(message) ||
-      (isWake(message) && endedInWords(current))
+      (isWake(message) &&
+        (endedInWords(current) || startsScheduledRun(message)))
     ) {
       slices.push([message]);
     } else {
@@ -543,6 +555,18 @@ function isWake(message: TranscriptMessage): boolean {
     message.role === "user" &&
     (message.parts.length === 0 ||
       message.parts.some((part) => part.type !== "data-branchedFrom"))
+  );
+}
+
+/**
+ * Whether a wake starts a scheduled run, the schedule's or the person's Run
+ * Now: a reply of its own, under its gray bubble. A nudge carries on the run
+ * it nudges.
+ */
+function startsScheduledRun(message: TranscriptMessage): boolean {
+  return message.parts.some(
+    (part) =>
+      part.type === "data-scheduledRun" && part.data.nudge === undefined,
   );
 }
 

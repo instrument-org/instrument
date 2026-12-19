@@ -1,4 +1,5 @@
 import { microphones } from "@/electron-main/lib/list-microphones";
+import { opensAtLogin } from "@/electron-main/tray/login-item";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import {
   changeKeptState,
@@ -208,6 +209,7 @@ const ACCESS: Record<AgentSettingId, Access> = {
     },
   ),
   "keep-history": onOff(() => getWorkspacePreferences().get("keepHistory")),
+  "keep-running": onOff(() => getMachinePreferences().get("keepRunning")),
   notifications: {
     choices: () => NOTIFICATIONS,
     read: () =>
@@ -222,6 +224,7 @@ const ACCESS: Record<AgentSettingId, Access> = {
       );
     },
   },
+  "open-at-login": onOff(opensAtLogin),
   "offer-feedback": onOff(
     () => getMachinePreferences().get("offerFeedback"),
     (on) => {

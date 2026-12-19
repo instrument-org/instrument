@@ -40,6 +40,7 @@
     "MESSAGE_FENCE",
     "PERSON_FOLDERS_IN_DATA_DIR",
     "REPEAT_WINDOW_MS",
+    "SCHEDULED_RUN_NUDGES",
     "SEVEN_ZIP_PATH",
     "StoreId",
     "TASKS_DIR_NAME",
@@ -111,6 +112,7 @@
     "isSystemClutter",
     "isXApp",
     "lastKnownProxyFor",
+    "lastRunTimeBetween",
     "listMemories",
     "liveRead",
     "localRecordsLayout",
@@ -122,6 +124,7 @@
     "namedByOtherDrafts",
     "newDeviceId",
     "newestActionIn",
+    "nextRunTimes",
     "offersAnotherAccount",
     "oneDriveDirsHere",
     "openSyncedStore",
@@ -156,6 +159,8 @@
     "rewriteStoredPaths",
     "routeLookupFromPac",
     "runProgram",
+    "runTimes",
+    "runTitle",
     "runningScriptAskedFor",
     "runtimeLayout",
     "scriptStillRunningMessage",
@@ -225,20 +230,27 @@
     "chatDir": ["lib/problem-reports.ts"],
     "chatForAgentText": ["rpc/routes/chat-location.ts"],
     "chatIds": ["lib/problem-reports.ts"],
+    "chatIsWorking": ["schedules/start-schedules.ts"],
     "chatModelURI": ["lib/problem-reports.ts", "lib/start-workspace.ts"],
     "chatPlaces": ["rpc/routes/chat-location.ts"],
     "chatRecords": ["lib/create-workspace-actor.ts"],
+    "chatSchedule": ["schedules/start-schedules.ts"],
     "chatSessions": ["lib/problem-reports.ts"],
-    "chatSettles": ["lib/agent-completion-notifications.ts"],
+    "chatSettles": [
+      "lib/agent-completion-notifications.ts",
+      "schedules/start-schedules.ts"
+    ],
     "chatStartedWithApp": [
       "lib/problem-reports.ts",
       "rpc/routes/chat-location.ts"
     ],
+    "chatTitle": ["lib/agent-completion-notifications.ts"],
     "checkAppSignIns": ["lib/app-sign-in-check.ts"],
     "clearOwnActivity": ["rpc/routes/activity.ts"],
     "closeAgentBrowserSessionsOfEndedApps": ["index.ts"],
     "closeAllAgentBrowserSessions": ["lib/create-workspace-actor.ts"],
     "completeMcpOAuth": ["lib/apps.ts"],
+    "computerName": ["tray/tray.ts"],
     "computerPlaces": ["lib/system-sidebar.ts"],
     "confirmedBlock": ["rpc/routes/files.ts"],
     "connectedElsewhere": ["rpc/routes/apps.ts"],
@@ -252,6 +264,7 @@
     "draftMessagesIn": ["lib/start-workspace.ts"],
     "dropServiceToSetUp": ["rpc/routes/apps.ts"],
     "endedAppUpdate": ["rpc/routes/apps.ts"],
+    "enqueueWake": ["schedules/start-schedules.ts"],
     "ensurePythonBase": ["lib/create-workspace-actor.ts"],
     "findAppIcon": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "getBrowserSessionDir": [
@@ -276,6 +289,7 @@
       "browser-view/manager.ts",
       "browser-view/page-edits.ts"
     ],
+    "lastScheduledRunDue": ["schedules/start-schedules.ts"],
     "linkOfficeIfInstalled": ["lib/create-workspace-actor.ts"],
     "listApps": [
       "browser-view/browser-sites.ts",
@@ -283,6 +297,7 @@
       "rpc/routes/apps.ts",
       "rpc/routes/browsing-data.ts"
     ],
+    "listChats": ["schedules/start-schedules.ts"],
     "listMcpTools": ["rpc/routes/apps.ts"],
     "listProjects": [
       "getting-started/make-getting-started.ts",
@@ -295,6 +310,7 @@
       "getting-started/make-getting-started.ts",
       "rpc/routes/apps.ts"
     ],
+    "liveChatList": ["tray/tray.ts"],
     "loadApp": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "loadChatIndex": ["lib/create-workspace-actor.ts"],
     "lookAgainAtBundledMacApps": ["lib/create-workspace-actor.ts"],
@@ -339,7 +355,11 @@
     ],
     "readConnection": ["rpc/routes/apps.ts", "rpc/routes/browsing-data.ts"],
     "recordAction": ["lib/actions.ts"],
-    "recordChanges": ["index.ts", "lib/app-icon-attention.ts"],
+    "recordChanges": [
+      "index.ts",
+      "lib/app-icon-attention.ts",
+      "schedules/start-schedules.ts"
+    ],
     "recordConnection": [
       "lib/app-connection.ts",
       "rpc/routes/browsing-data.ts"
@@ -365,6 +385,7 @@
       "lib/problem-reports.ts",
       "windows/tab-groups-file.ts"
     ],
+    "scheduledRunVerdict": ["schedules/start-schedules.ts"],
     "searchAppCatalogByMeaning": ["rpc/routes/apps.ts"],
     "setBashWorkerFactory": ["lib/create-workspace-actor.ts"],
     "setHtmlToMarkdownWorkerFactory": ["lib/create-workspace-actor.ts"],
@@ -412,6 +433,7 @@
     "rpc/routes/apps.ts",
     "rpc/routes/debug.ts",
     "rpc/routes/gateway.ts",
+    "schedules/start-schedules.ts",
     "stores/workspace/tab-guests.ts"
   ]
 }

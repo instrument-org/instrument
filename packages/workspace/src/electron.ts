@@ -82,7 +82,7 @@ export {
   commandSignInFor,
   isServicesOnlyApp,
 } from "./lib/apps/command-sign-ins";
-export { waitInChat } from "./lib/chat/asks";
+export { computerName, waitInChat } from "./lib/chat/asks";
 export { computerPlaces } from "./lib/chat/computer-places";
 export {
   type AppManifest,
@@ -247,7 +247,22 @@ export {
   type WorkspaceConversion,
 } from "./lib/records/convert/convert-chat";
 export { convertChatSettingsFiles } from "./lib/records/convert/convert-chat-settings";
-export { chatModelURI } from "./lib/chat-settings";
+export { chatModelURI, chatSchedule } from "./lib/chat-settings";
+export { lastScheduledRunDue } from "./lib/schedule/last-run";
+export {
+  lastRunTimeBetween,
+  nextRunTimes,
+  runTimes,
+} from "./lib/schedule/run-times";
+export {
+  type RunVerdict,
+  scheduledRunVerdict,
+} from "./lib/schedule/run-verdict";
+export { runTitle } from "./lib/schedule/schedule-words";
+export { type Schedule, ScheduleSchema } from "./schemas/schedule";
+export { type Stopper } from "./schemas/stop-notice";
+export { SCHEDULED_RUN_NUDGES } from "./model-text/notes/scheduled-run-model-text";
+export { enqueueWake } from "./lib/chat/wake-queue";
 export { moveChatFoldersToFiles } from "./lib/chats-folder/move-chat-folders-to-files";
 export { recordHeldChatFolderMoves } from "./lib/chats-folder/folder-moves";
 export { type DraftsSettled, settleDrafts } from "./lib/drafts/boot";
@@ -362,7 +377,14 @@ export {
   taskAskOpens,
   turnEnds,
 } from "./lib/host-events";
-export { chatAskStatesOf, listChats, settleIsNews } from "./lib/chat/chats";
+export {
+  type Chat,
+  chatAskStatesOf,
+  chatIsWorking,
+  listChats,
+  settleIsNews,
+} from "./lib/chat/chats";
+export { liveChatList } from "./lib/chat/live-chat-list";
 export { FILES_FENCE } from "./lib/parse-files-block";
 export { MESSAGE_FENCE, parseMessage } from "./lib/parse-message";
 

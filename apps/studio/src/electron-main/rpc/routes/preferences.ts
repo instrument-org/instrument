@@ -22,6 +22,8 @@ import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps";
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
+import { opensAtLogin, setOpensAtLogin } from "@/electron-main/tray/login-item";
+import { trayHostPresent } from "@/electron-main/tray/tray-host";
 import {
   buildDefaultPlatformApiBaseUrl,
   platformApiBaseUrl,
@@ -200,6 +202,36 @@ const setShowBookmarksBar = base
   .handler(({ input }) => {
     getWorkspacePreferences().set("showBookmarksBar", input.enabled);
   });
+
+/** Keeps the app running behind its menu bar or tray icon once its windows are gone, or stops doing so. */
+const setKeepRunning = base
+  .input(z.object({ enabled: z.boolean() }))
+  .handler(({ input }) => {
+    getMachinePreferences().set("keepRunning", input.enabled);
+  });
+
+/**
+ * Whether the desktop has a tray to show the app's icon in, asked as
+ * Settings shows Keep running: always off Linux.
+ */
+const trayHost = base.output(z.boolean()).handler(() => trayHostPresent());
+
+/** Whether the system opens the app at login, as the system itself has it. */
+const openAtLogin = base.output(z.boolean()).handler(() => opensAtLogin());
+
+/** Has the system open the app at login, or stop doing so. */
+const setOpenAtLogin = base
+  .input(z.object({ enabled: z.boolean() }))
+  .output(z.boolean())
+  .handler(async ({ input }) => {
+    await setOpensAtLogin(input.enabled);
+    return opensAtLogin();
+  });
+
+/** Marks the offer to open the app at login as answered, so it shows no more. */
+const setOpenAtLoginOffered = base.handler(() => {
+  getMachinePreferences().set("openAtLoginOffered", true);
+});
 
 const setSuggestNextMessage = base
   .input(z.object({ enabled: z.boolean() }))
@@ -473,6 +505,7 @@ export const preferences = {
   get,
   getAppVersion,
   live,
+  openAtLogin,
   openNotificationSettings,
   addFavoritePlace,
   platformApiServer,
@@ -490,6 +523,9 @@ export const preferences = {
   setDeveloperMode,
   setImageModelURI,
   setDownloadUpdatesAutomatically,
+  setKeepRunning,
+  setOpenAtLogin,
+  setOpenAtLoginOffered,
   setPlatformApiServer,
   setReleaseChannel,
   setKeepHistory,
@@ -501,4 +537,5 @@ export const preferences = {
   setSuggestSearches,
   setTheme,
   removeFavoritePlace,
+  trayHost,
 };

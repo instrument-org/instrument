@@ -1,6 +1,7 @@
 import { DEFAULT_MODEL_SETTING, IMAGE_MODEL_SETTING } from "@/shared/actions";
 import { DICTATION_LANGUAGES } from "@/shared/dictation";
 import { FEATURE_METADATA, FeatureNameSchema } from "@/shared/features";
+import { osConventionsFor } from "@/shared/os-conventions";
 import { SEARCH_ENGINES, SearchEngineIdSchema } from "@/shared/search-engines";
 import { APP_NAME } from "@instrument-org/shared";
 import {
@@ -118,9 +119,13 @@ const RELEASE_CHANNELS: Record<string, string> = {
 
 /**
  * The preference setters the log does not keep: a toolbar's arrangement,
- * and where a development build finds the API.
+ * where a development build finds the API, and that the Open at login offer
+ * was shown.
  */
-type UnrecordedSetter = "setAdBlockingPinned" | "setPlatformApiServer";
+type UnrecordedSetter =
+  | "setAdBlockingPinned"
+  | "setOpenAtLoginOffered"
+  | "setPlatformApiServer";
 
 /**
  * Every other preference setter, by its route. `ROUTES` has to name each,
@@ -215,6 +220,16 @@ const ROUTES = {
     "Download updates automatically",
     z.object({ on: z.boolean() }),
     ({ on }) => onOff(on),
+  ),
+  "preferences.setKeepRunning": setting(
+    `Keep running in ${osConventionsFor(process.platform).trayPlace}`,
+    Enabled,
+    ({ enabled }) => onOff(enabled),
+  ),
+  "preferences.setOpenAtLogin": setting(
+    "Open at login",
+    Enabled,
+    ({ enabled }) => onOff(enabled),
   ),
   // Turned off, the log stops before the call is through, so only an On is
   // kept: the gap before it reads as the history being off.

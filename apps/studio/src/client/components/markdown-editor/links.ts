@@ -76,7 +76,7 @@ export function linksPlugin({
     if (paths.length === 0) {
       return;
     }
-    void rpcClient.files.missing.call({ paths }).then(
+    void rpcClient.files.missing.call({ onItsWayIsThere: true, paths }).then(
       ({ missing }) => {
         const gone = new Set(missing);
         let changed = false;

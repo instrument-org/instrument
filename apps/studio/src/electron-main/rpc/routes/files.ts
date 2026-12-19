@@ -760,20 +760,28 @@ const addFile = base
   });
 
 /**
- * Which of `paths` name nothing on this computer, for an editor to mark the
- * links to them: a path a cloud service syncs is never missing while it may
- * still bring the file (`presenceOf`).
+ * Which of `paths` name nothing on this computer. With `onItsWayIsThere`,
+ * for an editor marking the links to them, a path a cloud service syncs is
+ * not missing while the service may still bring its file (`presenceOf`);
+ * without it, a path is missing whenever nothing is at it.
  */
 const missing = base
-  .input(z.object({ paths: z.array(HostPathSchema).max(1000) }))
+  .input(
+    z.object({
+      onItsWayIsThere: z.boolean().optional(),
+      paths: z.array(HostPathSchema).max(1000),
+    }),
+  )
   .output(z.object({ missing: z.array(z.string()) }))
   .handler(async ({ input }) => {
     const gone = await Promise.all(
       input.paths.map((at) =>
-        presenceOf(at).then(
-          (presence) => presence.kind === "gone",
-          () => true,
-        ),
+        input.onItsWayIsThere === true
+          ? presenceOf(at).then(
+              (presence) => presence.kind === "gone",
+              () => true,
+            )
+          : exists(at).then((there) => !there),
       ),
     );
     return { missing: input.paths.filter((_, index) => gone[index]) };

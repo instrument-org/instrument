@@ -171,7 +171,7 @@ afterEach(async () => {
   await fs.rm(dir, { force: true, recursive: true });
 });
 
-it("calls a linked file missing only where no cloud service may still bring it", async () => {
+it("calls a linked file missing only where no cloud service may still bring it, when asked to", async () => {
   synced.folder = path.join(dir, "iCloud");
   const here = path.join(dir, "here.md");
   await fs.writeFile(here, "");
@@ -181,8 +181,12 @@ it("calls a linked file missing only where no cloud service may still bring it",
     path.join(synced.folder, "coming.md"),
   ];
 
+  expect(
+    await call(files.missing, { onItsWayIsThere: true, paths }, options),
+  ).toEqual({ missing: [path.join(dir, "gone.md")] });
+  // Asked whether something is there now, one on its way is not.
   expect(await call(files.missing, { paths }, options)).toEqual({
-    missing: [path.join(dir, "gone.md")],
+    missing: [path.join(dir, "gone.md"), path.join(synced.folder, "coming.md")],
   });
 });
 

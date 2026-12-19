@@ -38,6 +38,7 @@ vi.mock("@/client/rpc/client", async () => ({
                 memory("c", 3),
                 memory("d", 4),
               ],
+              notAtHand: ["e"],
             }
           : null,
     },
@@ -84,6 +85,12 @@ describe("Memories", () => {
     expect(screen.getByText("1 selected")).toBeTruthy();
     fireEvent.change(search, { target: { value: "" } });
     expect(boxes()).toEqual([false, false, true, false]);
+  });
+
+  it("lists a memory whose file is still downloading by its name", async () => {
+    renderWithProviders(<MemorySection />);
+    const name = await screen.findByText("e");
+    expect(name.nextElementSibling?.textContent).toBe("Downloading…");
   });
 
   it("deletes the picked memories without asking, and says so with Undo", async () => {

@@ -37,6 +37,8 @@ const SkillSummarySchema = z.object({
   id: z.string(),
   modelInvocable: z.boolean(),
   name: z.string(),
+  /** True when its `SKILL.md` is not on this computer to read yet, so it has no description. */
+  notDownloaded: z.boolean(),
   path: z.string(),
   /**
    * Compatibility alias for manually typed invocations. Persisted routes and
@@ -64,6 +66,7 @@ const list = base
       id: skill.id,
       modelInvocable: skill.modelInvocable,
       name: skill.name,
+      notDownloaded: skill.notDownloaded === true,
       path: skill.skillDir,
       qualifiedName: skill.qualifiedName,
       source: skill.source,
@@ -87,6 +90,7 @@ const broken = base
           "no-description",
           "no-frontmatter",
           "no-skill-file",
+          "not-synced",
           "unparsable",
           "unterminated",
         ]),

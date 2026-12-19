@@ -7,7 +7,7 @@ import {
 } from "../../lib/memory/sources";
 import {
   forgetMemories,
-  listMemories,
+  listMemoriesAtHand,
   memoryDir,
   MemorySchema,
   putBackMemories,
@@ -31,16 +31,18 @@ const MemoryFolderSchema = z.object({
   /** Where the files are, for a viewer that opens the folder. */
   dir: z.string(),
   memories: MemorySchema.array(),
+  /** Memories whose files are not on this computer to read yet, by name. */
+  notAtHand: z.string().array(),
 });
 
 /** What the conversation remembers about the user: the folder, and every memory in it newest first. */
 async function readMemoryFolder() {
   const dir = memoryDir();
-  const [memories, cleanUpSince] = await Promise.all([
-    listMemories(dir),
+  const [{ memories, notAtHand }, cleanUpSince] = await Promise.all([
+    listMemoriesAtHand(dir),
     readMemoryCleanUpSince(dir),
   ]);
-  return { cleanUpSince, dir, memories };
+  return { cleanUpSince, dir, memories, notAtHand };
 }
 
 /** The memory folder, re-read whenever a memory is saved, corrected, or forgotten. */

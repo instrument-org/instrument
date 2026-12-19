@@ -25,7 +25,11 @@ import {
   type SkippedSkillFolder,
 } from "./guarded-skill-folders";
 import { macosGuardedRoot, watchMacosPrompt } from "./permissions/macos";
-import { FileNotAtHand, readTextPromptly } from "./workspace-files";
+import {
+  FileNotAtHand,
+  filePresence,
+  readTextPromptly,
+} from "./workspace-files";
 
 export const FILE_LIST_LIMIT = 50;
 
@@ -853,7 +857,8 @@ async function findSkillsInDir(
 /** Why a folder in the workspace's `Skills/` is not a skill a chat can load. */
 export type BrokenSkillProblem =
   | Exclude<FrontmatterResult, { ok: true }>["reason"]
-  | "no-skill-file";
+  | "no-skill-file"
+  | "not-synced";
 
 export interface BrokenSkill {
   folder: AbsolutePath;
@@ -883,17 +888,23 @@ export async function findBrokenSkills(
     ) {
       continue;
     }
+    const skillFile = path.join(folder, "SKILL.md");
     let raw: string;
     try {
-      raw = await readTextPromptly(
-        path.join(folder, "SKILL.md"),
-        SKILL_READ_MS,
-      );
+      raw = await readTextPromptly(skillFile, SKILL_READ_MS);
     } catch (error) {
       // One not on this computer to read yet may well be whole.
-      if (!(error instanceof FileNotAtHand)) {
-        broken.push({ folder, name: entry.name, problem: "no-skill-file" });
+      if (error instanceof FileNotAtHand) {
+        continue;
       }
+      // In a synced folder, one missing may be one not synced here yet.
+      const presence = await filePresence(skillFile).catch(() => undefined);
+      broken.push({
+        folder,
+        name: entry.name,
+        problem:
+          presence?.kind === "not-arrived" ? "not-synced" : "no-skill-file",
+      });
       continue;
     }
     const parsed = parseFrontmatter(raw);

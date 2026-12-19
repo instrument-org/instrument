@@ -44,6 +44,26 @@ vi.mock("./permissions/macos", async (importOriginal) => ({
   },
 }));
 
+// The folder iCloud Drive syncs, for the tests that need one; none unless a test says so.
+const syncedFolder = vi.hoisted(() => ({
+  value: undefined as string | undefined,
+}));
+
+vi.mock("./workspace-files", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./workspace-files")>();
+  return {
+    ...original,
+    filePresence: (file: string) =>
+      original.filePresence(file, {
+        cloudServiceOf: (at) =>
+          syncedFolder.value !== undefined && at.startsWith(syncedFolder.value)
+            ? "icloud-drive"
+            : undefined,
+        isDataless: () => false,
+      }),
+  };
+});
+
 describe("a source whose listing waits", () => {
   async function heldSource() {
     const dir = AbsolutePathSchema.parse(await tempDir("skills-held-"));
@@ -666,6 +686,26 @@ describe("findBrokenSkills", () => {
       `);
     const found = await findSkills(sourcesIn(root));
     expect(found.map((skill) => skill.name)).toEqual(["works"]);
+  });
+});
+
+describe("a skill folder in a synced folder with no SKILL.md", () => {
+  afterEach(() => {
+    syncedFolder.value = undefined;
+  });
+
+  it("says its SKILL.md may not have synced yet", async () => {
+    const root = await tempDir("skills-not-synced-");
+    const workspace = path.join(root, "workspace");
+    await fs.mkdir(path.join(workspace, SKILLS_FOLDER_NAME, "tidy-notes"), {
+      recursive: true,
+    });
+    syncedFolder.value = workspace;
+
+    const broken = await findBrokenSkills(WorkspaceDirSchema.parse(workspace));
+    expect(broken.map(({ name, problem }) => `${name}: ${problem}`)).toEqual([
+      "tidy-notes: not-synced",
+    ]);
   });
 });
 

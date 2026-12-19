@@ -21,6 +21,7 @@ import {
 } from "@/client/components/ui/dropdown-menu";
 import { NoSearchResults } from "@/client/components/window/search-field";
 import { joinHostPath } from "@/shared/window/host-path";
+import { fileAbsenceLabel } from "@/client/hooks/use-file-presence";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { displayPath } from "@/client/lib/path-utils";
 import { matchSkills, type SkillMatch } from "@/client/lib/skill-search";
@@ -363,10 +364,14 @@ function SkillRow({
         )}
       </span>
       <span className="mt-0.5 block truncate text-caption text-muted-foreground @max-sm/app-content:line-clamp-2 @max-sm/app-content:whitespace-normal">
-        <FuzzyHighlight
-          ranges={ranges?.descriptionRanges ?? null}
-          text={skill.description}
-        />
+        {skill.notDownloaded ? (
+          fileAbsenceLabel("downloading")
+        ) : (
+          <FuzzyHighlight
+            ranges={ranges?.descriptionRanges ?? null}
+            text={skill.description}
+          />
+        )}
       </span>
     </>
   );

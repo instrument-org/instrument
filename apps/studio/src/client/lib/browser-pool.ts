@@ -940,6 +940,19 @@ export function isGuestShown(targetId: BrowserTargetId): boolean {
   );
 }
 
+/**
+ * Whether a slot shows a guest still out of sight there (`blankStart`): the
+ * app is all there is to see where its first page will be.
+ */
+export function isShownPageBlank(): boolean {
+  for (const pooled of pool.values()) {
+    if (pooled.lastReportedShown === true && pooled.blankStart) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** useSyncExternalStore glue for {@link isGuestShown}. */
 export function subscribeGuestShown(listener: () => void): () => void {
   shownListeners.add(listener);

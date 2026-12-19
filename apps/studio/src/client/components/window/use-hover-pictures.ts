@@ -1,5 +1,5 @@
 import { coveringOverlayCountAtom } from "@/client/atoms/guest-coverage";
-import { onShownPageLoaded } from "@/client/lib/browser-pool";
+import { isShownPageBlank, onShownPageLoaded } from "@/client/lib/browser-pool";
 import { isPointerHeld } from "@/client/lib/page-pointer";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
@@ -64,9 +64,10 @@ interface Up {
  * A frame asked for as something is left can come back showing what came up
  * instead, so one is kept only when what is up never changed between asking
  * for it and getting it, and none is taken of what has only just come up.
- * Nothing is taken while something stands over the group, which keeps the
- * picture it had. The pictures other windows took, and those of an earlier
- * run, are read in as the pointer arrives, so a card has its picture at once.
+ * Nothing is taken while something stands over the group, or while a page in
+ * it has yet to draw its first page, which keeps the picture it had. The
+ * pictures other windows took, and those of an earlier run, are read in as
+ * the pointer arrives, so a card has its picture at once.
  */
 export function useHoverPictures() {
   const store = useStore();
@@ -110,7 +111,7 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
     });
   };
   let isTaking = false;
-  /** Takes what is up, unless something is over it; answers whether it could. */
+  /** Takes what is up, unless something is over it or a page in it has drawn nothing; answers whether it could. */
   const take = (): boolean => {
     if (
       isTaking ||
@@ -118,6 +119,7 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
       document.visibilityState === "hidden" ||
       store.get(coveringOverlayCountAtom) > 0 ||
       isPointerHeld("tab-held") ||
+      isShownPageBlank() ||
       document.querySelector(OVER)
     ) {
       return false;

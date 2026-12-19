@@ -67,6 +67,8 @@ function loadsSkill(names: string[]): Assertion {
  *   JPEG with no text layer.
  * - `alpha.pdf`, `beta.pdf`: generated with ReportLab, each page saying
  *   "Alpha page N" or "Beta page N".
+ * - `lease-printed.pdf`: `fixtures/pdf-forms/lease.pdf` flattened with
+ *   `darkline form flatten`, so its three boxes are drawn and not fields.
  */
 const PDF_WORK = path.resolve(import.meta.dirname, "../fixtures/pdf-darkline");
 
@@ -372,6 +374,26 @@ const PDF_WORK_EVALS = [
     name: "pdf-merge-split",
     prompt:
       "Merge these into one PDF with beta first, then alpha. Then split alpha.pdf into one file per page.",
+  }),
+  defineEval({
+    assertions: [
+      aMadePdf(
+        "Makes a one-page copy of the lease with the tenant, start date and rent printed on it",
+        ({ pages }) => {
+          const text = pages.join("\n");
+          return (
+            pages.length === 1 &&
+            text.includes("Jordan Alvarez") &&
+            /2,?340/.test(text) &&
+            /March 1|3\/1\/2027|2027-03-01/i.test(text)
+          );
+        },
+      ),
+    ],
+    files: [fixture("lease-printed.pdf")],
+    name: "pdf-fill-printed-form",
+    prompt:
+      "Fill in this lease for me: the tenant is Jordan Alvarez, the lease starts March 1, 2027, and the rent is $2,340 a month.",
   }),
 ];
 

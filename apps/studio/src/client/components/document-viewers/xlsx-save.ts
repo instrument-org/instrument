@@ -80,7 +80,40 @@ export type SaveBaseline = {
   defaultStyle: CellStyle;
   original: Uint8Array;
   rebuilt: Workbook;
+  /** Where the original's rebuild has cells, by sheet. */
+  sites: CellSites;
 };
+
+type Site = { col: number; row: number };
+
+/** The cells a rebuild writes, by sheet name; undefined for a sheet whose cells can't all be placed. */
+type CellSites = Map<string, Site[] | undefined>;
+
+/**
+ * Where a rebuild has a `<c>` (a value, a formula or a format), read from
+ * its worksheet XML, so a comparison visits those cells rather than every
+ * cell of the used range, which one far formatted cell makes millions.
+ */
+async function cellSites(bytes: Uint8Array): Promise<CellSites> {
+  const archive = await readArchive(bytes);
+  const sites: CellSites = new Map();
+  for (const [sheet, path] of sheetPaths(archive)) {
+    const xml = text(archive.parts.get(path)) ?? "";
+    const found: Site[] = [];
+    let elements = 0;
+    for (const match of xml.matchAll(/<c\b([^>]*)>/g)) {
+      elements++;
+      const at = parseCellName(
+        /\sr="([A-Z]+\d+)"/.exec(match[1] ?? "")?.[1] ?? "",
+      );
+      if (at) {
+        found.push(at);
+      }
+    }
+    sites.set(sheet, found.length === elements ? found : undefined);
+  }
+  return sites;
+}
 
 /**
  * Reads the original once, for every save of the session: its rebuild through
@@ -95,7 +128,12 @@ export async function readBaseline(
     const bytes = read.saveXlsxBytes();
     const rebuilt = engine.Workbook.fromBytes(bytes);
     rebuilt.calculate();
-    return { defaultStyle: defaultStyle(engine, bytes), original, rebuilt };
+    return {
+      defaultStyle: defaultStyle(engine, bytes),
+      original,
+      rebuilt,
+      sites: await cellSites(bytes),
+    };
   } finally {
     read.free();
   }
@@ -142,17 +180,18 @@ export async function saveWorkbook(
   baseline: SaveBaseline,
   edited: Uint8Array,
 ): Promise<WorkbookSave> {
+  const sites = await cellSites(edited);
   const workbook = engine.Workbook.fromBytes(edited);
   try {
     workbook.calculate();
     let changes: Map<number, CellChange[]>;
     try {
-      changes = workbookChanges(baseline, workbook);
+      changes = workbookChanges(baseline, workbook, sites);
     } catch (error) {
       if (!(error instanceof NeedsRebuild)) {
         throw error;
       }
-      const locked = editedProtectedSheet(baseline, workbook);
+      const locked = editedProtectedSheet(baseline, workbook, sites);
       return locked === undefined
         ? await wholeSave(baseline.original, edited)
         : { kind: "protected", sheet: locked };
@@ -288,7 +327,11 @@ function lockedChange(workbook: Workbook, changes: Map<number, CellChange[]>) {
 }
 
 /** The name of a protected sheet that differs at all, for an edit only the rebuild can save. */
-function editedProtectedSheet(baseline: SaveBaseline, after: Workbook) {
+function editedProtectedSheet(
+  baseline: SaveBaseline,
+  after: Workbook,
+  sites: CellSites,
+) {
   const count = Math.min(baseline.rebuilt.sheetCount, after.sheetCount);
   for (let index = 0; index < count; index++) {
     const a = baseline.rebuilt.getSheet(index);
@@ -301,7 +344,13 @@ function editedProtectedSheet(baseline: SaveBaseline, after: Workbook) {
       try {
         differs =
           sheetShape(a) !== sheetShape(b) ||
-          sheetChanges(a, b, baseline.defaultStyle).length > 0;
+          // A formula's refreshed result is no edit, as in `lockedChange`.
+          sheetChanges(
+            a,
+            b,
+            baseline.defaultStyle,
+            sitesOf(baseline.sites, sites, b.name),
+          ).some((cell) => cell.content || cell.fill || cell.numberFormat);
       } catch (error) {
         if (!(error instanceof NeedsRebuild)) {
           throw error;
@@ -325,7 +374,11 @@ function editedProtectedSheet(baseline: SaveBaseline, after: Workbook) {
  * The cells that differ between two rebuilds, by sheet index, each by what
  * differs. Throws `NeedsRebuild` for any difference a cell rewrite can't carry.
  */
-function workbookChanges(baseline: SaveBaseline, after: Workbook) {
+function workbookChanges(
+  baseline: SaveBaseline,
+  after: Workbook,
+  sites: CellSites,
+) {
   const before = baseline.rebuilt;
   if (
     JSON.stringify(before.sheetNames) !== JSON.stringify(after.sheetNames) ||
@@ -342,7 +395,12 @@ function workbookChanges(baseline: SaveBaseline, after: Workbook) {
       if (sheetShape(a) !== sheetShape(b)) {
         throw new NeedsRebuild();
       }
-      const found = sheetChanges(a, b, baseline.defaultStyle);
+      const found = sheetChanges(
+        a,
+        b,
+        baseline.defaultStyle,
+        sitesOf(baseline.sites, sites, b.name),
+      );
       if (found.length > 0) {
         changes.set(index, found);
       }
@@ -424,18 +482,32 @@ function readCell(
   };
 }
 
-/** Each cell in either sheet's used range that differs, by what differs. */
-function sheetChanges(
-  before: Worksheet,
-  after: Worksheet,
-  fallback: CellStyle,
-) {
+/**
+ * Both rebuilds' cells of one sheet, each once and in reading order, the
+ * original's included so a cleared cell is compared; undefined when either
+ * can't be read.
+ */
+function sitesOf(before: CellSites, after: CellSites, sheet: string) {
+  const a = before.get(sheet);
+  const b = after.get(sheet);
+  if (!a || !b) {
+    return undefined;
+  }
+  const unique = new Map(
+    [...a, ...b].map((site) => [`${site.row}:${site.col}`, site]),
+  );
+  return [...unique.values()].sort((x, y) => x.row - y.row || x.col - y.col);
+}
+
+/** Every cell in either sheet's used range, for a sheet whose cells aren't known. */
+function usedSites(before: Worksheet, after: Worksheet) {
   const extent = (sheet: Worksheet) =>
     sheet.usedRange() as [number, number, number, number] | null | undefined;
   const a = extent(before);
   const b = extent(after);
+  const sites: Site[] = [];
   if (!a && !b) {
-    return [];
+    return sites;
   }
   const [r0, c0, r1, c1] = [
     Math.min(a?.[0] ?? Infinity, b?.[0] ?? Infinity),
@@ -443,38 +515,46 @@ function sheetChanges(
     Math.max(a?.[2] ?? -1, b?.[2] ?? -1),
     Math.max(a?.[3] ?? -1, b?.[3] ?? -1),
   ];
-  const changes: CellChange[] = [];
   for (let row = r0; row <= r1; row++) {
     for (let col = c0; col <= c1; col++) {
-      const was = readCell(before, row, col, fallback);
-      const now = readCell(after, row, col, fallback);
-      if (now.rest !== was.rest) {
-        throw new NeedsRebuild();
-      }
-      const change: CellChange = { col, row };
-      if (now.formula !== was.formula) {
+      sites.push({ col, row });
+    }
+  }
+  return sites;
+}
+
+/** Each cell at `sites` (or, when those aren't known, in either sheet's used range) that differs, by what differs. */
+function sheetChanges(
+  before: Worksheet,
+  after: Worksheet,
+  fallback: CellStyle,
+  sites: Site[] | undefined,
+) {
+  const changes: CellChange[] = [];
+  for (const { col, row } of sites ?? usedSites(before, after)) {
+    const was = readCell(before, row, col, fallback);
+    const now = readCell(after, row, col, fallback);
+    if (now.rest !== was.rest) {
+      throw new NeedsRebuild();
+    }
+    const change: CellChange = { col, row };
+    if (now.formula !== was.formula) {
+      change.content = true;
+    } else if (now.value !== was.value) {
+      if (now.formula) {
+        change.cache = true;
+      } else {
         change.content = true;
-      } else if (now.value !== was.value) {
-        if (now.formula) {
-          change.cache = true;
-        } else {
-          change.content = true;
-        }
       }
-      if (now.fill !== was.fill) {
-        change.fill = true;
-      }
-      if (now.numberFormat !== was.numberFormat) {
-        change.numberFormat = true;
-      }
-      if (
-        change.cache ||
-        change.content ||
-        change.fill ||
-        change.numberFormat
-      ) {
-        changes.push(change);
-      }
+    }
+    if (now.fill !== was.fill) {
+      change.fill = true;
+    }
+    if (now.numberFormat !== was.numberFormat) {
+      change.numberFormat = true;
+    }
+    if (change.cache || change.content || change.fill || change.numberFormat) {
+      changes.push(change);
     }
   }
   return changes;
@@ -987,8 +1067,9 @@ function calculateOnLoad(source: string) {
   const settings = /<calcPr\b([^>]*?)(\/?)>/.exec(source);
   if (settings) {
     const attributes = settings[1] ?? "";
-    const set = /\sfullCalcOnLoad="[^"]*"/.test(attributes)
-      ? attributes.replace(/\sfullCalcOnLoad="[^"]*"/, ' fullCalcOnLoad="1"')
+    const existing = /\sfullCalcOnLoad=(?:"[^"]*"|'[^']*')/;
+    const set = existing.test(attributes)
+      ? attributes.replace(existing, ' fullCalcOnLoad="1"')
       : `${attributes} fullCalcOnLoad="1"`;
     return new TextEncoder().encode(
       source.slice(0, settings.index) +
@@ -1185,6 +1266,8 @@ type RawRow = Span & {
   cells: { col: number; name: string; span: Span }[];
   /** Where its closing tag starts, or none for a row written as `<row/>`. */
   close: number | undefined;
+  /** Where the row's own `extLst`, after its cells, starts, or none. */
+  extension: number | undefined;
   number: number;
   /** Where its start tag ends. */
   openEnd: number;
@@ -1222,6 +1305,7 @@ function scanSheetData(source: string) {
         cells: [],
         close: undefined,
         end: openEnd,
+        extension: undefined,
         number,
         openEnd,
         start: match.index,
@@ -1251,10 +1335,13 @@ function scanSheetData(source: string) {
         span: { end: cell.index + cell[0].length, start: cell.index },
       });
     }
+    const afterCells = cells.at(-1)?.span.end ?? openEnd;
+    const extension = source.indexOf("<extLst", afterCells);
     rows.push({
       cells,
       close: rowClose,
       end: rowClose + "</row>".length,
+      extension: extension >= 0 && extension < rowClose ? extension : undefined,
       number,
       openEnd,
       start: match.index,
@@ -1333,7 +1420,9 @@ function sheetDataSplices(
     )) {
       const col = parseCellName(element.getAttribute("r") ?? "")?.col ?? 0;
       const at =
-        row.cells.find((cell) => cell.col > col)?.span.start ?? row.close;
+        row.cells.find((cell) => cell.col > col)?.span.start ??
+        row.extension ??
+        row.close;
       edits.push({ end: at, start: at, text: write(element) });
     }
   }

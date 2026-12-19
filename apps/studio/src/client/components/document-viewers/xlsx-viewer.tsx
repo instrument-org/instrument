@@ -79,6 +79,11 @@ export function XlsxViewer({
       };
     },
     queryKey: edits ? ["xlsx-file", hostPath, reads] : ["xlsx-file", url],
+    // A read again would open the workbook anew, taking the person's undo
+    // history and an unsaved edit's note with it; writes from elsewhere
+    // arrive through the session and the URL's version.
+    refetchOnReconnect: !edits,
+    refetchOnWindowFocus: !edits,
     retry: false,
   });
   const saves =
@@ -94,6 +99,16 @@ export function XlsxViewer({
       setReads((count) => count + 1);
     }
   }
+  // The parent leaves the "Updated" note to a workbook that saves, so one
+  // too large to edit shows it itself when a write from elsewhere comes in.
+  const markUpdated = useMarkUpdated();
+  const fromElsewhere = edits && !saves && reads > 0;
+  useEffect(() => {
+    if (fromElsewhere && data) {
+      markUpdated();
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per workbook read
+  }, [data]);
   // Thrown rather than rendered so it reaches the surface's `CatchBoundary`.
   if (error) {
     throw error;

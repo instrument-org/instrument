@@ -193,11 +193,9 @@ export type CloudFileChecks = {
 /** The workspace's checks where a config is set, else none of a synced folder and the block count. */
 export function cloudFileChecksHere(): CloudFileChecks {
   const config = hasWorkspaceConfig() ? getWorkspaceConfig() : undefined;
-  const flag = config?.isDataless;
   return {
     cloudServiceOf: config?.cloudServiceOf ?? (() => undefined),
-    isDataless: (file, stats) =>
-      keptByNameOnly(stats) && (flag === undefined || flag(file)),
+    isDataless: config?.isDataless ?? ((_file, stats) => keptByNameOnly(stats)),
   };
 }
 
@@ -378,7 +376,7 @@ const ASK_AGAIN_MS = 60_000;
 const askedAt = new Map<string, number>();
 
 /** Asks the service syncing the workspace for a file kept by name only, at most once a minute. */
-function askForDownload(file: string): void {
+export function askForDownload(file: string): void {
   const requestDownload = hasWorkspaceConfig()
     ? getWorkspaceConfig().requestDownload
     : undefined;

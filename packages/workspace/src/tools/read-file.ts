@@ -9,6 +9,12 @@ import { z } from "zod";
 
 import { addLineNumbers } from "../lib/add-line-numbers";
 import { executeError } from "../lib/execute-error";
+import { askForDownload, filePresence } from "../lib/workspace-files";
+import { hostPathOf } from "../lib/workspace-fs-layout";
+import {
+  CLOUD_SERVICE_NAMES,
+  type CloudService,
+} from "../schemas/cloud-service";
 import { formatBytes } from "../lib/format-bytes";
 import { getMimeType } from "../lib/get-mime-type";
 import {
@@ -521,6 +527,13 @@ async function readOpenedFile({
   });
 }
 
+/** A cloud service by the name people know it by, as the start of a sentence. */
+function serviceName(service: CloudService | undefined): string {
+  return service === undefined || service === "other"
+    ? "Its cloud service"
+    : CLOUD_SERVICE_NAMES[service];
+}
+
 const readFileCapability = defineCapability({
   input: z.object({
     [INPUT_PARAMS.filePath]: z.string().meta({
@@ -594,6 +607,29 @@ const readFileCapability = defineCapability({
           }
         }
 
+        // A file a cloud service keeps by name only is never read here, which
+        // would hold the tool until the download ends: once the rules allow
+        // the read (an open reads nothing), its download is asked for and the
+        // agent told to come back. Nothing at a path in a synced folder may
+        // only not have arrived yet.
+        const hostPath = await files
+          .hostPath(target)
+          .catch(() => hostPathOf(target));
+        const presence = stats?.isDirectory
+          ? undefined
+          : await filePresence(hostPath).catch(() => undefined);
+        if (presence?.kind === "in-cloud") {
+          const handle = await files.open(target);
+          if (handle.isErr()) {
+            return err(handle.error);
+          }
+          await handle.value.close();
+          askForDownload(hostPath);
+          return executeError(
+            `File \`${displayPath}\` isn't downloaded to this computer yet. ${serviceName(presence.service)} is downloading it now. Try again shortly.`,
+          );
+        }
+
         // A file past what is read whole is opened, once the rules have
         // allowed the read, and its text read a chunk at a time: read_file
         // runs on the main process, where a large file read, decoded and
@@ -609,6 +645,11 @@ const readFileCapability = defineCapability({
             ),
           };
         } catch (error) {
+          if (isMissing(error) && presence?.kind === "not-arrived") {
+            return executeError(
+              `File \`${displayPath}\` isn't on this computer. It's in a folder ${serviceName(presence.service)} syncs, and may not have synced yet.`,
+            );
+          }
           if (isMissing(error)) {
             return ok({
               filePath: displayPath,

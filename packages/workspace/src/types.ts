@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { type ApproximateLocation } from "./schemas/approximate-location";
 import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 
@@ -767,10 +768,10 @@ export interface WorkspaceConfig {
   cloudServiceOf?: (file: string) => CloudService | undefined;
   /**
    * Whether a file is on this computer by name only, read from its own flag
-   * (macOS's `SF_DATALESS`) without downloading it. Absent, its block count
-   * alone tells (`keptByNameOnly`).
+   * (macOS's `SF_DATALESS`) without downloading it, given the stats a look
+   * just read. Absent, its block count alone tells (`keptByNameOnly`).
    */
-  isDataless?: (file: string) => boolean;
+  isDataless?: (file: string, stats: Stats) => boolean;
   trashItem: (path: AbsolutePath) => Promise<void>;
   /**
    * Moves a thing to the Trash where Undo can put it back, answering the id

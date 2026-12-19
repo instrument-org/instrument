@@ -147,7 +147,7 @@ export function inspectWorkspaceFolder({
  * tell what it hasn't delivered yet from what doesn't exist
  * (`filePresence`). A failure to look says nothing either way.
  */
-export function notArrived(at: string): boolean {
+function notArrived(at: string): boolean {
   try {
     return presenceOfSync(at).kind === "not-arrived";
   } catch {

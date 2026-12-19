@@ -13,7 +13,7 @@ import {
  * every message sent wait on it, so a file a cloud service hasn't brought
  * down yet is passed over rather than waited for.
  */
-export const INSTRUCTIONS_READ_MS = 2000;
+const INSTRUCTIONS_READ_MS = 2000;
 
 /**
  * A folder's instructions file as read: its `AGENTS.md`, or its `CLAUDE.md`

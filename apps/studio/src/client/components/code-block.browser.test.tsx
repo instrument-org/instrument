@@ -241,6 +241,28 @@ describe("markdown code block", () => {
       </div>,
     );
 
+  // The tokens take the light theme's colors, which are dark, so the block
+  // under them has to be light too. Typography's own dark fill wins over the
+  // app's unless the app's is set at more weight.
+  it("draws the block in the theme's muted fill and text color in light", async () => {
+    document.documentElement.classList.remove("dark");
+    const screen = await renderInBrowser(
+      <>
+        <div className="bg-muted text-foreground" data-testid="probe" />
+        <div className={PROSE_CLASS} style={{ width: 480 }}>
+          <MarkdownCodeBlock code="const answer = 42;" language="ts" />
+        </div>
+      </>,
+    );
+    const probe = globalThis.getComputedStyle(
+      screen.getByTestId("probe").element(),
+    );
+    const pre = globalThis.getComputedStyle(preIn(screen.container));
+
+    expect(pre.backgroundColor).toBe(probe.backgroundColor);
+    expect(pre.color).toBe(probe.color);
+  });
+
   it("wraps a long line rather than running it off the block", async () => {
     const screen = await renderBlock(LONG_LINE);
     const pre = preIn(screen.container);

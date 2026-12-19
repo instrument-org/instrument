@@ -955,8 +955,14 @@ body {
 }
 
 @utility prose-custom {
-  --tw-prose-pre-bg: var(--muted);
-  --tw-prose-pre-code: var(--foreground);
+  /* A code block's fill and text, set on both classes because Typography's
+     own `.prose` comes later in the sheet and would win at one class's
+     weight, leaving its dark fill under the light theme's token colors.
+     `dark:prose-invert` comes later still and sets them for the dark theme. */
+  &.prose {
+    --tw-prose-pre-bg: var(--muted);
+    --tw-prose-pre-code: var(--foreground);
+  }
 
   /* Inline code is a quiet pill in the text's own color and weight.
      Typography draws it bold between literal backticks, which reads as markup

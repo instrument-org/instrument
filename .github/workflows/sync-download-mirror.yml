@@ -1,0 +1,66 @@
+name: Sync download mirror
+
+# Copies each pinned Darkline and LibreOffice build the mirror lacks from its
+# original host into `mirror/` in the release bucket, after checking it
+# against the SHA-256 the app pins. A key under `mirror/` is written once and
+# never replaced: older builds pin it, so every upload is conditional on the
+# key not existing yet. Run it after bumping either pin. The Python builds
+# uv downloads are synced from the internal repo.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-download-mirror
+
+jobs:
+  sync:
+    name: Sync download mirror
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: ./.github/actions/prepare
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: List the pinned builds the mirror lacks
+        run: pnpm --silent --filter @instrument-org/workspace script:check-download-mirror --json > "$RUNNER_TEMP/missing.json"
+      - name: Upload them
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          ENDPOINT: ${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}
+        run: |
+          set -euo pipefail
+          count=$(jq length "$RUNNER_TEMP/missing.json")
+          echo "$count pinned builds to mirror"
+          jq -c '.[]' "$RUNNER_TEMP/missing.json" | while read -r build; do
+            key=$(jq -r .key <<<"$build")
+            origin=$(jq -r .origin <<<"$build")
+            sha256=$(jq -r .sha256 <<<"$build")
+            case "$key" in
+              mirror/*) ;;
+              *) echo "::error::Refusing to write outside mirror/: $key"; exit 1 ;;
+            esac
+            file="$RUNNER_TEMP/download"
+            curl -fsSL --retry 3 -o "$file" "$origin"
+            echo "$sha256  $file" | sha256sum -c --quiet
+            # --if-none-match makes the bucket refuse the write when the key
+            # exists, so nothing under mirror/ is ever replaced.
+            if out=$(aws s3api put-object --bucket instrument-releases --key "$key" \
+              --body "$file" --if-none-match '*' --endpoint-url "$ENDPOINT" 2>&1); then
+              echo "Uploaded $key"
+            elif grep -q PreconditionFailed <<<"$out"; then
+              echo "Already there: $key"
+            else
+              echo "$out"
+              exit 1
+            fi
+            rm -f "$file"
+          done
+      - name: Check the mirror
+        run: pnpm --silent --filter @instrument-org/workspace script:check-download-mirror

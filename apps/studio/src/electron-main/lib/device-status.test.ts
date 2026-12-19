@@ -27,6 +27,9 @@ vi.mock(
     runningDevicesFolder: () => ({ devicesDir: folder.devicesDir }) as never,
   }),
 );
+// The model listing is its own test; here it would load the key store.
+vi.mock(import("./device-models"), () => ({ startDeviceModels: vi.fn() }));
+
 vi.mock(import("./electron-logger"), () => ({
   createScopedLogger: () =>
     ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }) as never,

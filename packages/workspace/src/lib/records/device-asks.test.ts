@@ -205,4 +205,45 @@ describe("an ask as a sync engine delivers it", () => {
   it("reads an answer with no ask yet as nothing", () => {
     expect(states([answered])).toEqual([]);
   });
+
+  it("reads an ask whose payload holds a value a newer build added", () => {
+    const newer = {
+      bytes: new TextEncoder().encode(
+        [
+          header(0, { device: DEVICE_A, id: CHAT_SESSION }),
+          {
+            ask: {
+              ...ASK,
+              id: "ask-stop",
+              kind: "stop",
+              stop: { by: "schedule", session: TASK },
+              task: undefined,
+            },
+            at: at(2),
+            seq: 1,
+            t: "deviceAsk",
+          },
+          {
+            ask: {
+              ...ASK,
+              id: "ask-turn",
+              kind: "turn",
+              task: undefined,
+              turn: { choice: { kind: "fastest" }, message: messageId(1) },
+            },
+            at: at(2),
+            seq: 2,
+            t: "deviceAsk",
+          },
+        ]
+          .map((line) => `${JSON.stringify(line)}\n`)
+          .join(""),
+      ),
+      name: logFileName(CHAT_SESSION, DEVICE_A),
+    };
+    expect(states([newer])).toEqual([
+      { id: "ask-stop", reason: undefined, status: "pending" },
+      { id: "ask-turn", reason: undefined, status: "pending" },
+    ]);
+  });
 });

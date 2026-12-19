@@ -1,5 +1,6 @@
 import { type DeviceId } from "./records/device-id";
 import { localRecordsLayout } from "./local-records/local-layout";
+import { workspaceHasOtherDevice } from "./records/device-file";
 import { listWorkspaceDevices } from "./records/workspace-devices";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
 
@@ -100,10 +101,32 @@ function defaultDevicesDir(): string {
     .devicesDir;
 }
 
+/** Set once another device is seen using the workspace, which stays so. */
+let otherDeviceSeen = false;
+
+/**
+ * Whether a device other than this computer uses the workspace
+ * (`workspaceHasOtherDevice`, which decides whether it writes
+ * `status.json`): until one does, nothing asks this computer anything.
+ */
+export async function otherDeviceUsesWorkspace({
+  devicesDir = defaultDevicesDir(),
+  thisDevice = getWorkspaceConfig().deviceId,
+}: {
+  devicesDir?: string;
+  thisDevice?: DeviceId;
+} = {}): Promise<boolean> {
+  otherDeviceSeen ||= await workspaceHasOtherDevice({
+    device: thisDevice,
+    devicesDir,
+  });
+  return otherDeviceSeen;
+}
+
 /**
  * Whether this computer's flag for tasks on other computers is on: the
- * person's say that it asks tasks of their other computers and runs the
- * ones they ask of it.
+ * person's say that it offers to start tasks on their other computers.
+ * It answers what they ask of it either way.
  */
 export function otherComputersOn(): boolean {
   // The bash worker's config has no functions; the command runs on the

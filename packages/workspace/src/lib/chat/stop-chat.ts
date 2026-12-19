@@ -11,7 +11,7 @@ import { markChatStopped } from "./chats";
 import { listChildTasks } from "./children";
 import { openAsks, openAsksOf, openQuestions } from "./open-asks";
 import { type TakenBack, takeBackUnanswered } from "./take-back";
-import { askStopElsewhere, workingElsewhere } from "./tasks-elsewhere";
+import { askStopElsewhere, runsElsewhere, taskAsks } from "./tasks-elsewhere";
 import { noteTaskStoppedOnCard } from "./wake";
 import { takeWhenDone } from "./when-done-sends";
 
@@ -74,32 +74,45 @@ export async function stopChat(
   // so a chat waiting on one is marked stopped even with no turn to end.
   const closesQuestions =
     reachesChat && (await openQuestions(chatId)).length > 0;
-  // A task whose turn ended with a card still up has no turn for the stop
-  // to end, so nothing would say it stopped; read before its cards go.
-  // The whole chat's Stop reaches every task of it.
+  // The whole chat's Stop reaches every task of it, those asked of another
+  // computer that have not started there included.
   const stopsTasks =
     sessionId === undefined
-      ? (await listChildTasks(chatId)).map((task) => task.id)
+      ? [
+          ...new Set([
+            ...(await listChildTasks(chatId)).map((task) => task.id),
+            ...(await taskAsks(chatId)).map((ask) => ask.id),
+          ]),
+        ]
       : sessionId === chatSessionId
         ? []
         : [sessionId];
+  // A task on another computer stops there: that computer is asked to, and
+  // its log or its answer says when it has. Its cards are that computer's.
+  const elsewhere = new Set(
+    (
+      await Promise.all(
+        stopsTasks.map(async (task) =>
+          (await runsElsewhere(chatId, task)) ? [task] : [],
+        ),
+      )
+    ).flat(),
+  );
+  // A task whose turn ended with a card still up has no turn for the stop
+  // to end, so nothing would say it stopped; read before its cards go.
   const waitingOnCard = (
     await Promise.all(
       stopsTasks.map(async (task) =>
-        !isWorking(chatId, task) && (await openAsksOf(chatId, task)).length > 0
+        !elsewhere.has(task) &&
+        !isWorking(chatId, task) &&
+        (await openAsksOf(chatId, task)).length > 0
           ? task
           : undefined,
       ),
     )
   ).filter((task) => task !== undefined);
-  // A task at work on another computer stops there: that computer is asked
-  // to, and its log says when it has.
   await Promise.all(
-    stopsTasks.map(async (task) => {
-      if (await workingElsewhere(chatId, task)) {
-        await askStopElsewhere(chatId, task, "person");
-      }
-    }),
+    [...elsewhere].map((task) => askStopElsewhere(chatId, task, "person")),
   );
   // A task the person stops ends what it runs in the background too, as
   // the agent's `instrument task stop --all` does. A job handed to the task is the

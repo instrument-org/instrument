@@ -16,7 +16,10 @@ import { ChatReads } from "../chat-reads";
 import { noteTabCommand } from "../tab-activity";
 import { browserTargetOf } from "../../types";
 import { setChatModel } from "../chat-settings";
-import { listChildTasks } from "../chat/children";
+import { addChildTask, askTask, listChildTasks } from "../chat/children";
+import { ChatWrites } from "../chat-writes";
+import { chatRecords } from "../records/chat-records";
+import { DEVICE_A } from "../records/test-records";
 import { changeAsk, recordAsk, recordQuestion } from "../chat/asks";
 import { sessionOfChat } from "../record-folders";
 import { openAsks } from "../chat/open-asks";
@@ -540,5 +543,96 @@ describe("task stop", () => {
     );
     await runStop(["t1"], context);
     expect(await openAsks(CHAT_ID)).toEqual([]);
+  });
+});
+
+describe("task stop of a task asked of another computer", () => {
+  /** A task this computer asks the device the records are written as to run. */
+  async function asked() {
+    const chatSessionId = sessionOfChat(CHAT_ID)!;
+    const task = await askTask(CHAT_ID, {
+      at: new Date(),
+      brief: "Sort the photos.",
+      device: chatRecords().device,
+      forkedAt: StoreId.newMessageId(),
+      from: DEVICE_A,
+      id: StoreId.newSessionId(),
+      title: "Sort the photos",
+    });
+    return { chatSessionId, task };
+  }
+
+  async function asksOf(chatSessionId: StoreId.Session) {
+    return (
+      await ChatReads.deviceAsks({ chatId: CHAT_ID, sessionId: chatSessionId })
+    )
+      ._unsafeUnwrap()
+      .map(({ ask, status }) => [ask.kind, status]);
+  }
+
+  it("takes back an ask not answered yet", async () => {
+    const { chatSessionId } = await asked();
+
+    const result = await runStop(["t2"], context);
+
+    expect(result.stdout).toBe(
+      "t2 had not started on the other computer, and the ask is taken back, so it will not start there.\n",
+    );
+    expect(await asksOf(chatSessionId)).toEqual([
+      ["task", "withdrawn"],
+      ["stop", "pending"],
+    ]);
+  });
+
+  it("asks the computer that took it to stop it before it starts", async () => {
+    const { chatSessionId, task } = await asked();
+    await ChatWrites.deviceAnswer(CHAT_ID, chatSessionId, {
+      ask: task.ask,
+      result: "taken",
+    });
+
+    const result = await runStop(["t2"], context);
+
+    expect(result.stdout).toBe(
+      "Asked the other computer to stop t2 before it starts. You will be told when it has stopped.\n",
+    );
+    expect(await asksOf(chatSessionId)).toEqual([
+      ["task", "taken"],
+      ["stop", "pending"],
+    ]);
+  });
+
+  it("asks the computer it runs on to stop its turn", async () => {
+    const { chatSessionId, task } = await asked();
+    await ChatWrites.deviceAnswer(CHAT_ID, chatSessionId, {
+      ask: task.ask,
+      result: "taken",
+    });
+    const now = new Date();
+    await addChildTask(CHAT_ID, {
+      createdAt: now,
+      handle: task.handle,
+      id: task.id,
+      title: task.title,
+      updatedAt: now,
+    });
+    await writeMessage(CHAT_ID, task.id, "user", [
+      { text: "Sort the photos.", type: "text" },
+    ]);
+
+    const result = await runStop(["t2"], context);
+
+    expect(result.stdout).toBe(
+      "Asked the other computer to stop t2. You will be told when it has stopped.\n",
+    );
+    expect(sent.events).toEqual([]);
+  });
+
+  it("refuses to stop what it left running there", async () => {
+    await asked();
+
+    await expect(runStop(["t2", "--all"], context)).rejects.toThrow(
+      "stop: t2 runs on another computer, so only another computer can stop it.",
+    );
   });
 });

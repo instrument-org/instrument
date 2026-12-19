@@ -31,7 +31,10 @@ export function taskEventModelNote(
             : event.status === "overdue"
               ? "has made no progress"
               : event.status === "unstarted"
-                ? `has not started: ${asClause(event.ended ?? "The other computer has not started it")}`
+                ? // The line opens on the computer's name, kept as written.
+                  event.taken
+                  ? `is on another computer: ${event.ended ?? "It took it"}`
+                  : `has not started: ${event.ended ?? "The other computer has not started it"}`
                 : event.needs && event.needs.length > 0
                   ? "is waiting on you"
                   : event.ended
@@ -140,13 +143,23 @@ export function taskEventModelNote(
     `;
   }
 
+  // A task another computer took, and has not started or took after the
+  // ask was taken back here.
+  if (data.events.every((event) => event.taken)) {
+    return systemNote`
+      ${data.events.length === 1 ? "Another computer took a task you asked it to run:" : "Other computers took tasks you asked them to run:"}
+      ${lines.join("\n")}
+      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only what is above. You will be told when it finishes.
+    `;
+  }
+
   // A task asked of another computer that has not started there: asleep,
-  // closed, or its flag off.
+  // closed, or not answering.
   if (data.events.every((event) => event.status === "unstarted")) {
     return systemNote`
       ${data.events.length === 1 ? "A task you asked another computer to run has not started:" : "Tasks you asked other computers to run have not started:"}
       ${lines.join("\n")}
-      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only the reason above, and offer to run it here instead with \`${TASK_COMMAND.name} new\` without --on when it does not need that computer. You will be told if it starts and finishes later, unless the ask was taken back.
+      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only the reason above, and offer to run it here instead with \`${TASK_COMMAND.name} new\` without --on when it does not need that computer and that computer did not take it. You will be told if it starts and finishes later.
     `;
   }
 

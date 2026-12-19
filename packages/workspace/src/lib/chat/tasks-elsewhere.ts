@@ -29,6 +29,7 @@ import {
 import { chatRecords } from "../records/chat-records";
 import { getWorkspaceConfig } from "../workspace-config";
 import { ownMessages } from "./activity";
+import { openAsksOf } from "./open-asks";
 
 /**
  * What a chat's devices ask one another to do (`deviceAsk` records in the
@@ -48,8 +49,9 @@ export const UNSTARTED_WAKE_MS = ms("2 minutes");
 /**
  * How long after an ask, by its own clock, the named device still takes
  * it; older, it refuses it. Shorter than `GIVE_UP_MS` by more than the
- * clocks of two computers drift apart, so it never takes an ask the asking
- * device has just given up on.
+ * clocks of two computers drift apart, so by the clocks it never takes an
+ * ask the asking device has given up on. A take that syncs to the asking
+ * device only after it gave up is told to the chat as taken after all.
  */
 export const TAKE_MS = ms("8 minutes");
 
@@ -139,10 +141,12 @@ export function turnEndedAt(
 
 /**
  * What the chat has been told of a task through its notes: when it was last
- * told of a turn's end, and whether it was told the task had not started.
+ * told of a turn's end, whether it was told the task had not started, and
+ * whether it was told the other computer took it.
  */
 export interface Told {
   lastAt?: Date;
+  taken: boolean;
   unstarted: boolean;
 }
 
@@ -151,7 +155,7 @@ function toldOf(
   chatMessages: readonly SessionMessage.WithParts[],
   sessionId: StoreId.Session,
 ): Told {
-  const told: Told = { unstarted: false };
+  const told: Told = { taken: false, unstarted: false };
   for (const message of chatMessages) {
     for (const part of message.parts) {
       if (part.type !== "data-taskEvent") {
@@ -163,6 +167,7 @@ function toldOf(
         }
         if (event.status === "unstarted") {
           told.unstarted = true;
+          told.taken ||= event.taken === true;
         } else {
           told.lastAt = message.metadata.createdAt;
         }
@@ -176,29 +181,43 @@ function toldOf(
 export type AskStep =
   | { kind: "none" }
   | { kind: "unstarted" }
+  | { kind: "taken" }
+  | { kind: "takenAfterAll" }
   | { kind: "expired" }
   | { kind: "refused"; reason?: string }
   | { kind: "ended"; at: Date };
 
 /**
  * What the asking computer does about an ask: tell the chat the task ended
- * a turn it has not heard of, that it has not started a few minutes on, or
- * take it back once the computer refused it or it went unanswered past the
- * give-up time.
+ * a turn it has not heard of, that it has not started a few minutes on
+ * (taken there or not), that it was taken after all once the ask had been
+ * taken back here, or take it back once the computer refused it or it went
+ * unanswered past the give-up time. A task stopped from here before it
+ * started (`stopped`) is the stop's news, not this.
  */
 export function askStep({
   ask,
   endedAt,
   now,
   started,
+  stopped = false,
   told,
 }: {
   ask: TaskAsk;
   endedAt: Date | undefined;
   now: Date;
   started: boolean;
+  stopped?: boolean;
   told: Told;
 }): AskStep {
+  if (
+    ask.withdrawn &&
+    !stopped &&
+    !told.taken &&
+    (ask.status === "taken" || started)
+  ) {
+    return { kind: "takenAfterAll" };
+  }
   if (started) {
     return endedAt !== undefined &&
       (told.lastAt === undefined || told.lastAt < endedAt)
@@ -215,12 +234,14 @@ export function askStep({
     };
   }
   const waited = now.getTime() - ask.at.getTime();
+  // Taken, the task is the other computer's to start, however long that takes.
   if (ask.status !== "taken" && waited >= GIVE_UP_MS) {
     return { kind: "expired" };
   }
-  return waited >= UNSTARTED_WAKE_MS && !told.unstarted
-    ? { kind: "unstarted" }
-    : { kind: "none" };
+  if (waited < UNSTARTED_WAKE_MS || told.unstarted) {
+    return { kind: "none" };
+  }
+  return ask.status === "taken" ? { kind: "taken" } : { kind: "unstarted" };
 }
 
 /** Whether a task's own log is in the chat's records yet. */
@@ -266,10 +287,14 @@ export function unwatchAsks(chatId: ChatId): void {
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
-/** What a chat is to be told of a task this computer asked another to run. */
+/**
+ * What a chat is to be told of a task this computer asked another to run:
+ * a turn of it ended, or a note on the ask or on a stop of it, which wakes
+ * the chat unless `quiet`, when it is read with the chat's next turn.
+ */
 export type AskNews =
   | { kind: "ended"; sessionId: StoreId.Session; stoppedBy?: Stopper }
-  | { event: TaskEvent; kind: "unstarted" };
+  | { event: TaskEvent; kind: "note"; quiet?: true };
 
 /**
  * The end of each asked task's latest turn this process has told its chat
@@ -279,11 +304,19 @@ export type AskNews =
 const reportedEnds = new Map<StoreId.Session, number>();
 
 /**
+ * The stop asks whose answer this process has told the chat of, so one
+ * whose note is still waiting to be written is not told again.
+ */
+const reportedStops = new Set<string>();
+
+/**
  * What a chat is to be told of the tasks this computer asked others to run,
- * from their logs as they have arrived: a turn ended that the chat has not
- * heard of, an ask not started a few minutes on, and one not started within
- * the hour, which this takes back. Has the clock check the chat while any
- * of its asks is open, and stops once none is.
+ * from their logs and answers as they have arrived: a turn ended that the
+ * chat has not heard of, an ask not started a few minutes on, one taken
+ * after it was taken back, one refused or not answered by the give-up time,
+ * which this takes back, and what came of a stop asked of one. Has the
+ * clock check the chat while any of its asks waits on time, and stops once
+ * none does.
  */
 export async function newsOfAsks(
   id: ChatId,
@@ -294,55 +327,83 @@ export async function newsOfAsks(
   if (!chatId || chatSessionId === undefined) {
     return [];
   }
-  const ours = await asksMadeHere(chatId);
+  const here = getWorkspaceConfig().deviceId;
+  const states = (await deviceAskStates(chatId, chatSessionId)).filter(
+    ({ ask }) => ask.from === here,
+  );
+  const ours = states.flatMap((state) => {
+    const task = taskAskOf(state);
+    return task ? [task] : [];
+  });
   if (ours.length === 0) {
     unwatchAsks(chatId);
     return [];
   }
   watchAsks(chatId);
+  const stops = states.flatMap((state) => {
+    const stop = askOfKind(state.ask, "stop");
+    return stop ? [{ state, stop: stop.stop }] : [];
+  });
   const chatMessages = await ownMessages({ chatId, sessionId: chatSessionId });
   const news: AskNews[] = [];
   let open = false;
   for (const ask of ours) {
-    const started =
-      ask.status === "taken" || (await hasStarted(chatId, ask.id));
+    const started = await hasStarted(chatId, ask.id);
     const ended = started ? await taskTurnEnd(chatId, ask.id) : undefined;
     const endedAt = ended?.at;
-    const step = askStep({
+    const told = toldOf(chatMessages, ask.id);
+    const facts = {
       ask,
       endedAt,
       now,
       started,
-      told: toldOf(chatMessages, ask.id),
-    });
+      stopped: stops.some(({ stop }) => stop.session === ask.id),
+    };
+    let step = askStep({ ...facts, told });
+    if (step.kind === "takenAfterAll") {
+      news.push({ event: await unstartedEvent(ask, step), kind: "note" });
+      step = askStep({ ...facts, told: { ...told, taken: true } });
+    }
     open ||=
       !ask.withdrawn &&
       step.kind !== "refused" &&
       step.kind !== "expired" &&
       (!started || endedAt === undefined);
-    if (
-      step.kind === "ended" &&
-      reportedEnds.get(ask.id) !== step.at.getTime()
-    ) {
-      reportedEnds.set(ask.id, step.at.getTime());
-      news.push({
-        kind: "ended",
-        sessionId: ask.id,
-        ...(ended?.stoppedBy && { stoppedBy: ended.stoppedBy }),
-      });
-    } else if (step.kind !== "ended" && step.kind !== "none") {
-      if (step.kind !== "unstarted") {
+    if (step.kind === "ended") {
+      if (reportedEnds.get(ask.id) !== step.at.getTime()) {
+        reportedEnds.set(ask.id, step.at.getTime());
+        news.push({
+          kind: "ended",
+          sessionId: ask.id,
+          ...(ended?.stoppedBy && { stoppedBy: ended.stoppedBy }),
+        });
+      }
+    } else if (step.kind !== "none" && step.kind !== "takenAfterAll") {
+      if (step.kind === "refused" || step.kind === "expired") {
         await withdrawAsk(chatId, chatSessionId, ask);
       }
+      news.push({ event: await unstartedEvent(ask, step), kind: "note" });
+    }
+  }
+  for (const { state, stop } of stops) {
+    const task = ours.find(({ id: taskId }) => taskId === stop.session);
+    if (state.status === "pending" || state.status === "withdrawn" || !task) {
+      continue;
+    }
+    if (reportedStops.has(state.ask.id)) {
+      continue;
+    }
+    const told = toldOf(chatMessages, task.id);
+    if (told.lastAt !== undefined && told.lastAt >= state.ask.at) {
+      continue;
+    }
+    const event = await stopEvent(chatId, task, state, stop.by);
+    if (event) {
+      reportedStops.add(state.ask.id);
       news.push({
-        event: {
-          ended: await unstartedLine(ask, step),
-          handle: ask.handle,
-          sessionId: ask.id,
-          status: "unstarted",
-          title: ask.title,
-        },
-        kind: "unstarted",
+        event,
+        kind: "note",
+        ...(stop.by === "person" ? { quiet: true } : {}),
       });
     }
   }
@@ -352,10 +413,57 @@ export async function newsOfAsks(
   return news;
 }
 
-/** The asks of a chat this computer made. */
-async function asksMadeHere(chatId: ChatId): Promise<TaskAsk[]> {
-  const here = getWorkspaceConfig().deviceId;
-  return (await taskAsks(chatId)).filter(({ from }) => from === here);
+/**
+ * What the chat is told of a stop asked of another computer once it is
+ * answered, when the task's own log does not tell it: the task was stopped
+ * before it started there, it had already ended, or the stop was refused.
+ * None for a stop that ended a turn (that turn's end says so), or for a
+ * task this computer took back before it was answered, which `task stop`
+ * already said.
+ */
+async function stopEvent(
+  chatId: ChatId,
+  task: TaskAsk,
+  state: Extract<DeviceAskState, { status: "refused" | "taken" }>,
+  by: Stopper,
+): Promise<TaskEvent | undefined> {
+  const name = await computerName(task.device);
+  const fields = {
+    handle: task.handle,
+    sessionId: task.id,
+    status: "done" as const,
+    title: task.title,
+  };
+  if (state.status === "taken") {
+    if (state.answer.reason !== "unstarted") {
+      return undefined;
+    }
+    return by === "person"
+      ? {
+          ...fields,
+          ended: `Stopped by the user before it started on ${name}`,
+          stoppedBy: "person",
+        }
+      : { ...fields, ended: `Stopped by you before it started on ${name}` };
+  }
+  if (
+    task.withdrawn &&
+    task.status !== "taken" &&
+    !(await hasStarted(chatId, task.id))
+  ) {
+    return undefined;
+  }
+  if (state.reason === "ended") {
+    return {
+      ...fields,
+      ended: `Already finished on ${name} when the stop reached it`,
+    };
+  }
+  const because = refusedBecause(state.reason);
+  return {
+    ...fields,
+    ended: `Not stopped on ${name}${because ? `, since ${because}` : ""}`,
+  };
 }
 
 /**
@@ -380,15 +488,43 @@ async function taskTurnEnd(
   return stop && at === stop.at ? { at, stoppedBy } : { at };
 }
 
-/** What each refusal reason says in the note on an ask refused. */
+/** What each refusal reason says in a note on an ask refused. */
 const REFUSED_BECAUSE: Record<DeviceRefusal, string> = {
   ended: "it had already ended there",
   expired: "the ask reached it too late",
   future: "the clocks of the two computers disagree",
   "missing-file": "what the task carries on from never reached it",
   "unknown-kind": "its Instrument is older than this one",
-  withdrawn: "the ask was taken back",
 };
+
+function refusedBecause(reason: string | undefined): string | undefined {
+  return reason !== undefined && reason in REFUSED_BECAUSE
+    ? REFUSED_BECAUSE[reason as DeviceRefusal] // checked just above
+    : undefined;
+}
+
+async function computerName(device: string): Promise<string> {
+  return (
+    (await listComputers()).find((computer) => computer.device === device)
+      ?.name ?? "the other computer"
+  );
+}
+
+/** The note on an asked task that has not started here, or was taken after all. */
+async function unstartedEvent(
+  ask: TaskAsk,
+  step: Exclude<AskStep, { kind: "ended" } | { kind: "none" }>,
+): Promise<TaskEvent> {
+  const taken = step.kind === "taken" || step.kind === "takenAfterAll";
+  return {
+    ended: await unstartedLine(ask, step),
+    handle: ask.handle,
+    sessionId: ask.id,
+    status: "unstarted",
+    ...(taken ? { taken: true } : {}),
+    title: ask.title,
+  };
+}
 
 /** Why an asked task has not started, in the line its note gives. */
 async function unstartedLine(
@@ -400,26 +536,30 @@ async function unstartedLine(
   );
   const name = computer?.name ?? "The other computer";
   if (step.kind === "expired") {
-    return `${name} did not answer within ${ms(GIVE_UP_MS, { long: true })}, so the ask was taken back`;
+    return `${name} has not answered in ${ms(GIVE_UP_MS, { long: true })}, so the ask was taken back, though it may still start there`;
   }
   if (step.kind === "refused") {
-    const because =
-      step.reason !== undefined && step.reason in REFUSED_BECAUSE
-        ? REFUSED_BECAUSE[step.reason as DeviceRefusal] // checked just above
-        : undefined;
+    const because = refusedBecause(step.reason);
     return `${name} did not take it${because ? ` (${because})` : ""}, so the ask was taken back`;
+  }
+  if (step.kind === "takenAfterAll") {
+    return `${name} took it after the ask was taken back, so it runs there after all`;
   }
   const state =
     computer?.state.kind === "asleep" || computer?.state.kind === "closed"
       ? `, and has been ${computer.state.kind === "asleep" ? "asleep" : "closed"} since ${computer.state.since.toISOString()}`
       : "";
-  return `${name} has not started it yet${state}`;
+  return step.kind === "taken"
+    ? `${name} took it and has not started it yet${state}`
+    : `${name} has not started it yet${state}`;
 }
 
 /**
- * How far back a chat this computer wrote to is looked through for asks
- * left open when the app last closed: an ask taken back or refused, or
- * whose task ended, while the app was closed is still news for a day.
+ * How far back a chat this computer wrote to is looked through at launch:
+ * for its own asks left open, since an ask taken back or refused, or whose
+ * task ended, while the app was closed is still news for a day; and for
+ * tasks it took and has not started, since it starts one it took however
+ * long ago.
  */
 const OPEN_ASKS_LOOK_BACK_MS = ms("1 day");
 
@@ -450,6 +590,12 @@ export async function watchAsksLeftOpen(now = getCurrentDate()): Promise<void> {
   }
 }
 
+/** The asks of a chat this computer made. */
+async function asksMadeHere(chatId: ChatId): Promise<TaskAsk[]> {
+  const here = getWorkspaceConfig().deviceId;
+  return (await taskAsks(chatId)).filter(({ from }) => from === here);
+}
+
 /** What this computer does for an ask it takes. */
 export interface AskActions {
   /** Starts a task another computer asked this one to run. */
@@ -458,9 +604,12 @@ export interface AskActions {
     chatSessionId: StoreId.Session,
     ask: TaskAsk,
   ) => Promise<unknown>;
-  /** Whether a session of the chat has a turn running here. */
-  isRunning: (chatId: ChatId, sessionId: StoreId.Session) => boolean;
-  /** Ends a session's turn here, writing the stop as `by`. */
+  /**
+   * Whether a session of the chat has something here a stop ends: a turn
+   * at work, or one that ended on a card still waiting for the person.
+   */
+  stoppable: (chatId: ChatId, sessionId: StoreId.Session) => Promise<boolean>;
+  /** Ends a session's turn here, or takes it off its cards, writing the stop as `by`. */
   stop: (
     chatId: ChatId,
     sessionId: StoreId.Session,
@@ -470,27 +619,49 @@ export interface AskActions {
 
 /**
  * Answers the asks of this computer in the chats any computer wrote to
- * within `TAKE_MS`, for asks that reached it while the app was closed,
- * which no arrival brings again.
+ * within `GIVE_UP_MS`, and starts the tasks it took and has not started in
+ * the chats it wrote to within `OPEN_ASKS_LOOK_BACK_MS`: what reached it
+ * or was left while the app was closed, which no arrival brings again.
  */
 export async function answerAsksLeftHere(
   actions: AskActions,
   now = getCurrentDate(),
 ): Promise<void> {
+  const writer = chatRecords().device;
   for (const chatId of chatIds()) {
-    if (await chatLoggedSince(chatId, undefined, now.getTime() - TAKE_MS)) {
+    if (
+      (await chatLoggedSince(chatId, undefined, now.getTime() - GIVE_UP_MS)) ||
+      (await chatLoggedSince(
+        chatId,
+        writer,
+        now.getTime() - OPEN_ASKS_LOOK_BACK_MS,
+      ))
+    ) {
       await answerAsksHere(chatId, actions, now);
     }
   }
 }
 
+/** The chats a task this computer took failed to start in, looked at again on the clock. */
+const startsToRetry = new Set<ChatId>();
+
+/** The chats whose taken tasks failed to start, each handed out once. */
+export function takeStartsToRetry(): ChatId[] {
+  const chats = [...startsToRetry];
+  startsToRetry.clear();
+  return chats;
+}
+
 /**
  * Answers each ask of a chat that names this computer and that it has not
  * answered: refused with the first reason that holds, otherwise taken, then
- * carried out. A task waits for what it carries on from to arrive, until
- * the ask is too old to take. A task taken here and not yet started (the
- * app quit between the two) is started. Callers run it one call at a time,
- * so one ask is answered once.
+ * carried out. An ask taken back, or older than the asking computer waits
+ * for an answer, gets none: that computer has stopped listening, and an
+ * answer would only wake an old chat. A task waits for what it carries on
+ * from to arrive, until the ask is too old to take. A task taken here is
+ * this computer's to start, however long ago it was taken, unless a stop
+ * was asked for it first; one whose start failed is tried again on the next
+ * look. Callers run it one call at a time, so one ask is answered once.
  */
 export async function answerAsksHere(
   chatId: ChatId,
@@ -504,92 +675,162 @@ export async function answerAsksHere(
   // The device this computer's answers are written as, the only one an
   // ask naming it counts an answer from.
   const here = chatRecords().device;
-  for (const state of await deviceAskStates(chatId, chatSessionId)) {
+  const states = await deviceAskStates(chatId, chatSessionId);
+  // The tasks a stop was asked of this computer for, which it never starts.
+  const stopsAsked = new Set(
+    states.flatMap((state) => {
+      const stop = askOfKind(state.ask, "stop");
+      return stop && stop.device === here && state.status !== "refused"
+        ? [stop.stop.session]
+        : [];
+    }),
+  );
+  const start = async (task: TaskAsk) => {
+    if (
+      stopsAsked.has(task.id) ||
+      (await hasStarted(chatId, task.id)) ||
+      !(await holdsMessage(chatId, chatSessionId, task.forkedAt))
+    ) {
+      return;
+    }
+    try {
+      await actions.startTask(chatId, chatSessionId, task);
+    } catch (error) {
+      getWorkspaceConfig().captureException(error);
+      startsToRetry.add(chatId);
+    }
+  };
+  for (const state of states) {
     if (state.ask.device !== here || state.status === "refused") {
       continue;
     }
     const task = taskAskOf(state);
     if (state.status === "taken") {
-      if (
-        task &&
-        now.getTime() - task.at.getTime() < TAKE_MS &&
-        !(await hasStarted(chatId, task.id)) &&
-        (await holdsMessage(chatId, chatSessionId, task.forkedAt))
-      ) {
-        await actions.startTask(chatId, chatSessionId, task);
+      if (task) {
+        await start(task);
       }
       continue;
     }
-    const answer = async (refused?: DeviceRefusal) => {
+    const age = now.getTime() - state.ask.at.getTime();
+    if (state.ask.withdrawn || age >= GIVE_UP_MS) {
+      continue;
+    }
+    const answer = async (
+      answered:
+        | { reason: DeviceRefusal; result: "refused" }
+        | { reason?: "unstarted"; result: "taken" },
+    ) => {
       const written = await ChatWrites.deviceAnswer(chatId, chatSessionId, {
         ask: state.ask.id,
-        ...(refused
-          ? { reason: refused, result: "refused" }
-          : { result: "taken" }),
+        ...answered,
       });
       if (written.isErr()) {
         throw written.error;
       }
     };
-    const age = now.getTime() - state.ask.at.getTime();
+    const refuse = (reason: DeviceRefusal) =>
+      answer({ reason, result: "refused" });
     const stop = askOfKind(state.ask, "stop");
-    if (state.ask.withdrawn) {
-      await answer("withdrawn");
-    } else if (!task && !stop) {
-      await answer("unknown-kind");
+    if (!task && !stop) {
+      await refuse("unknown-kind");
     } else if (-age > TAKE_MS) {
-      await answer("future");
+      await refuse("future");
     } else if (task) {
       const ready = await holdsMessage(chatId, chatSessionId, task.forkedAt);
       if (age >= TAKE_MS) {
-        await answer(ready ? "expired" : "missing-file");
+        await refuse(ready ? "expired" : "missing-file");
       } else if (ready) {
-        await answer();
-        if (!(await hasStarted(chatId, task.id))) {
-          await actions.startTask(chatId, chatSessionId, task);
-        }
+        await answer({ result: "taken" });
+        await start(task);
       }
     } else if (stop) {
       if (age >= TAKE_MS) {
-        await answer("expired");
-      } else if (actions.isRunning(chatId, stop.stop.session)) {
-        await answer();
-        await actions.stop(chatId, stop.stop.session, stop.stop.by);
+        await refuse("expired");
+        continue;
+      }
+      // The run it stops: the task ask it names, taken here, of its session.
+      const target = states.find((each) =>
+        stop.stop.ask === undefined
+          ? taskAskOf(each)?.id === stop.stop.session
+          : each.ask.id === stop.stop.ask,
+      );
+      const run =
+        target?.ask.device === here && target.status === "taken"
+          ? taskAskOf(target)
+          : undefined;
+      if (run?.id !== stop.stop.session) {
+        await refuse("ended");
+      } else if (!(await hasStarted(chatId, run.id))) {
+        await answer({ reason: "unstarted", result: "taken" });
+      } else if (await actions.stoppable(chatId, run.id)) {
+        await answer({ result: "taken" });
+        await actions.stop(chatId, run.id, stop.stop.by);
       } else {
-        await answer("ended");
+        await refuse("ended");
       }
     }
   }
 }
 
+/** What asking another computer to stop a task of the chat came to. */
+export type StopAsked =
+  /** The task does not run elsewhere, or has nothing there a stop ends. */
+  | { kind: "none" }
+  /** Its ask had no answer yet: taken back, and a stop asked in case it was taken meanwhile. */
+  | { device: string; kind: "withdrawn" }
+  /** A stop asked of the computer that took it; `unstarted` when it has not started there yet. */
+  | { device: string; kind: "asked"; unstarted: boolean };
+
 /**
- * Asks the computer running a task of the chat to stop its turn: a
- * `deviceAsk` of kind `stop`, which that computer answers by ending the
- * turn and writing the stop as `by`. Returns the computer asked, or
- * nothing when the task does not run on another computer.
+ * Asks the computer a task of the chat runs on to stop it: a `deviceAsk`
+ * of kind `stop`, naming the task's ask, which that computer answers by
+ * ending the turn (or taking the task off its cards) and writing the stop
+ * as `by`, or, for a task it took and has not started, by never starting
+ * it. An ask not answered yet is taken back as well.
  */
 export async function askStopElsewhere(
   chatId: ChatId,
   sessionId: StoreId.Session,
   by: Stopper,
-): Promise<TaskAsk | undefined> {
+): Promise<StopAsked> {
   const chatSessionId = sessionOfChat(chatId);
-  const running = await runsElsewhere(chatId, sessionId);
-  if (chatSessionId === undefined || !running) {
-    return undefined;
+  const task = await runsElsewhere(chatId, sessionId);
+  if (
+    chatSessionId === undefined ||
+    !task ||
+    task.status === "refused" ||
+    (task.withdrawn && task.status !== "taken")
+  ) {
+    return { kind: "none" };
   }
-  const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
-    at: getCurrentDate(),
-    device: running.device,
-    from: getWorkspaceConfig().deviceId,
-    id: ulid(),
-    kind: "stop",
-    stop: { by, session: sessionId },
-  });
-  if (written.isErr()) {
-    throw written.error;
+  const started = await hasStarted(chatId, sessionId);
+  const askStop = async () => {
+    const written = await ChatWrites.deviceAsk(chatId, chatSessionId, {
+      at: getCurrentDate(),
+      device: task.device,
+      from: getWorkspaceConfig().deviceId,
+      id: ulid(),
+      kind: "stop",
+      stop: { ask: task.ask, by, session: sessionId },
+    });
+    if (written.isErr()) {
+      throw written.error;
+    }
+  };
+  if (!started && task.status === "pending") {
+    await withdrawAsk(chatId, chatSessionId, task);
+    await askStop();
+    return { device: task.device, kind: "withdrawn" };
   }
-  return running;
+  if (
+    started &&
+    !(await workingElsewhere(chatId, sessionId)) &&
+    (await openAsksOf(chatId, sessionId)).length === 0
+  ) {
+    return { kind: "none" };
+  }
+  await askStop();
+  return { device: task.device, kind: "asked", unstarted: !started };
 }
 
 async function holdsMessage(

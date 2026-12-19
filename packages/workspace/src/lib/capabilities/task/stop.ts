@@ -8,9 +8,9 @@ import { isWorking, leftRunning } from "../../chat/activity";
 import {
   askStopElsewhere,
   runsElsewhere,
-  workingElsewhere,
+  taskAsks,
 } from "../../chat/tasks-elsewhere";
-import { type ChatTask } from "../../chat/children";
+import { type ChatTask, listChildTasks } from "../../chat/children";
 import { describeLeftRunning } from "../../chat/left-running";
 import { cutForNote, lastAssistantText } from "../../chat/latest-session";
 import {
@@ -87,7 +87,7 @@ async function runStop(
       "stop: a process id or --all, not both. --all already stops every process.",
     );
   }
-  const task = await requireChild(first, context);
+  const task = await requireStoppable(first, context);
   // Another computer's task can be asked to end its turn; what it runs
   // in the background there is that computer's alone to stop.
   if (processId !== undefined || all) {
@@ -97,7 +97,7 @@ async function runStop(
     return await stopBackground(task, processId);
   }
   const others = await Promise.all(
-    more.map((raw) => requireChild(raw, context)),
+    more.map((raw) => requireStoppable(raw, context)),
   );
   if (all) {
     for (const each of others) {
@@ -109,6 +109,34 @@ async function runStop(
     said.push(await stopOne(each, { all, context }));
   }
   return said.join("");
+}
+
+/**
+ * The task a stop names: one of the chat's, or one asked of another
+ * computer that has not started there, which a stop reaches too.
+ */
+async function requireStoppable(
+  raw: string | undefined,
+  context: CapabilityContext,
+): Promise<ChatTask> {
+  const named = raw?.trim().toLowerCase();
+  const asked = (await taskAsks(context.chatId)).find(
+    (ask) => ask.handle === named && (!ask.withdrawn || ask.status === "taken"),
+  );
+  if (
+    !asked ||
+    (await listChildTasks(context.chatId)).some(({ id }) => id === asked.id)
+  ) {
+    return await requireChild(raw, context);
+  }
+  return {
+    chatId: context.chatId,
+    createdAt: asked.at,
+    handle: asked.handle,
+    id: asked.id,
+    title: asked.title,
+    updatedAt: asked.at,
+  };
 }
 
 /** Whether an argument reads as a task's handle or session rather than a process. */
@@ -140,19 +168,24 @@ async function stopOne(
 }
 
 /**
- * Asks the computer a task runs on to end its turn. Its log says when it
- * has, and the chat is told as of any task that computer runs.
+ * Asks the computer a task runs on to stop it: to end its turn, or, when
+ * it has not started there, never to start it. Its log or its answer says
+ * when it has, and the chat is told as of any task that computer runs.
  */
 async function stopElsewhere(task: ChatTask) {
-  if (!(await workingElsewhere(task.chatId, task.id))) {
+  const asked = await askStopElsewhere(task.chatId, task.id, "agent");
+  if (asked.kind === "none") {
     return `${task.handle} is not running.\n`;
   }
-  const asked = await askStopElsewhere(task.chatId, task.id, "agent");
-  const name = asked
-    ? ((await listComputers()).find(({ device }) => device === asked.device)
-        ?.name ?? "the other computer")
-    : "the other computer";
-  return `Asked ${name} to stop ${task.handle}. You will be told when it has stopped.\n`;
+  const name =
+    (await listComputers()).find(({ device }) => device === asked.device)
+      ?.name ?? "the other computer";
+  if (asked.kind === "withdrawn") {
+    return `${task.handle} had not started on ${name}, and the ask is taken back, so it will not start there.\n`;
+  }
+  return asked.unstarted
+    ? `Asked ${name} to stop ${task.handle} before it starts. You will be told when it has stopped.\n`
+    : `Asked ${name} to stop ${task.handle}. You will be told when it has stopped.\n`;
 }
 
 /**

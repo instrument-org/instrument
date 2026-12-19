@@ -37,15 +37,24 @@ const DeviceAskTurnSchema = z.object({
   message: StoreId.MessageSchema,
   /** The model the turn runs on, as the send wrote it to the chat's settings. */
   model: z.string().optional(),
-  choice: ModelChoiceSchema.optional(),
+  /** Read as none when it is not one this build knows, so the ask still reads and is refused. */
+  choice: ModelChoiceSchema.optional().catch(undefined),
 });
 
 /** A turn or task the named device runs, for it to stop. */
 const DeviceAskStopSchema = z.object({
   /** The session whose turn to stop: the chat's own, or a task's. */
   session: StoreId.SessionSchema,
-  /** Who stopped it, which the running device's `stop` record says. */
-  by: StopperSchema,
+  /**
+   * The ask that started the run it stops (a task's, or a turn's), so a
+   * stop that comes after that run ended stops nothing it did not mean to.
+   */
+  ask: z.string().optional(),
+  /**
+   * Who stopped it, which the running device's `stop` record says; one
+   * this build does not know reads as the person.
+   */
+  by: StopperSchema.catch("person"),
 });
 
 type DeviceAskKind = "stop" | "task" | "turn";
@@ -93,8 +102,6 @@ export type DeviceRefusal =
   | "expired"
   /** Stamped further ahead of the device's clock than it takes asks. */
   | "future"
-  /** Taken back before the device answered. */
-  | "withdrawn"
   /** A kind this build does not carry out. */
   | "unknown-kind"
   /** A stop for a turn or task that is not running there. */
@@ -107,7 +114,10 @@ export const DeviceAnswerSchema = z.object({
   ask: z.string(),
   /** `taken` or `refused`; any other is one a newer build gave. */
   result: z.string(),
-  /** Why it was refused. */
+  /**
+   * Why it was refused. On a stop taken, `unstarted` when the task it
+   * stops had not started there, which it then never does.
+   */
   reason: z.string().optional(),
 });
 

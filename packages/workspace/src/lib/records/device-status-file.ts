@@ -49,8 +49,10 @@ export type DeviceStatus = {
   state: "asleep" | "awake" | "closed";
   /**
    * Whether it runs tasks other computers ask of it, which every build that
-   * answers `deviceAsk` does. Written only when true, so a file without it,
-   * from an older build, reads as no.
+   * answers `deviceAsk` does. Older development builds wrote it too, with
+   * the Other Computers flag on, and answer only `taskAsk`, so a task asked
+   * of one goes unanswered until the asker gives up. Written only when
+   * true, so a file without it reads as no.
    */
   takesTasks?: boolean;
 };

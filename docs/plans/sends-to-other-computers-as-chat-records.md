@@ -41,7 +41,7 @@ A kind an older build does not know is refused by a build that knows the record 
 
 ### `deviceAnswer`, written by the device the ask names
 
-In `<chat session>.<answering device>.jsonl`: `{ ask, result, reason?, at }`, `result` being `taken` or `refused`. Written once, before acting, and never rewritten. Readers count it only when its log's device is the one the ask names. Reasons for a refusal: `expired`, `future` (stamped more than the take window ahead of this clock), `withdrawn`, `not-taking` (flag off), `no-model` (the ask's model isn't on this computer), `missing-file` (an attachment that never arrived within the take window), `ended` (a stop for a turn already over), `unknown-kind`.
+In `<chat session>.<answering device>.jsonl`: `{ ask, result, reason?, at }`, `result` being `taken` or `refused`. Written once, before acting, and never rewritten. Readers count it only when its log's device is the one the ask names. An ask withdrawn, or older than `GIVE_UP_MS`, gets no answer: the asker has stopped listening, and an answer would only wake an old chat. A stop taken for a task taken and not started carries the reason `unstarted`, and that task never starts. Reasons for a refusal: `expired`, `future` (stamped more than the take window ahead of this clock), `not-taking` (flag off), `no-model` (the ask's model isn't on this computer), `missing-file` (an attachment that never arrived within the take window), `ended` (a stop for a turn already over), `unknown-kind`.
 
 The chat's own session has many writers, so "a reply from that computer exists" is no proof the ask was taken; the answer is what lets the asking device show "Running on MacBook" before the first step, and say why when it wasn't.
 
@@ -58,7 +58,7 @@ Every computer in the Instrument folder answers asks from the devices in it, fla
 - `TAKE_MS`, 8 minutes: an ask older than this by the answering device's clock is refused `expired`.
 - `GIVE_UP_MS`, 10 minutes: past this with no answer the asking device writes the ask again `withdrawn` and shows the message as not run, with Run here.
 
-The two-minute margin covers clock skew between the computers, so one never takes an ask the other has just given up on. Run here before then follows [Run here accepts a rare double reply](../decisions/2026-12-19-run-here-accepts-a-rare-double-reply.md): offered at once after a refusal, from two minutes when the other computer's `status.json` says asleep or closed, never while its `taken` is already read here; pressing it withdraws the ask first.
+The two-minute margin covers clock skew between the computers, so by their clocks one never takes an ask the other has given up on. A take can still sync to the asker after it gave up, a delay no margin covers: the asker's give-up note says the work may still start there, and it tells the chat when that take arrives, the same rare double run Run here accepts. Run here before then follows [Run here accepts a rare double reply](../decisions/2026-12-19-run-here-accepts-a-rare-double-reply.md): offered at once after a refusal, from two minutes when the other computer's `status.json` says asleep or closed, never while its `taken` is already read here; pressing it withdraws the ask first.
 
 Once taken, a turn is never moved. A computer that quits, sleeps or crashes mid-turn leaves the turn open in its records; its own next launch settles it as it does any cut-off turn, and the asking device shows the age the chat list already uses for a turn open elsewhere (`ChatDigest.openTurn`).
 

@@ -1356,6 +1356,12 @@ export namespace SessionMessageDataPart {
            */
           status: z.enum(["done", "error", "overdue", "unstarted"]),
           /**
+           * On an unstarted event, that the other computer took the ask and
+           * so starts the task there, even when the ask was taken back here
+           * before its answer arrived.
+           */
+          taken: z.literal(true).optional(),
+          /**
            * Set when the turn did not finish because something stopped it.
            * `person`: the person stopped the task, from its page or the
            * chat's task list, and it is not the chat's to start again unless

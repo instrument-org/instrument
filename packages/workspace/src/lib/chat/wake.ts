@@ -19,6 +19,8 @@ import { filesNamedIn } from "../parse-files-block";
 import { needsNamedIn, withoutNeedsFences } from "../parse-needs-block";
 import { chatPageTabs, pageTabNamed } from "./chat-tabs";
 import { openAsksOf } from "./open-asks";
+import { closeAsksOf } from "./asks";
+import { otherDeviceUsesWorkspace } from "../computers";
 import { takeRoleRefusals } from "../capabilities/role-refusals";
 import { resolveChat, sessionOfChat } from "../record-folders";
 import { shellPath } from "../workspace-fs-layout";
@@ -58,6 +60,7 @@ import {
   answerAsksLeftHere,
   askedFromElsewhere,
   newsOfAsks,
+  takeStartsToRetry,
   runsElsewhere,
   watchAsksLeftOpen,
   watchedAsks,
@@ -136,28 +139,45 @@ export function startChatWake(
   // What this computer does for an ask another of the person's devices
   // made of it, once it has answered it taken.
   const actions: AskActions = {
-    isRunning: (chatId, sessionId) => isWorking(chatId, sessionId),
     startTask: startAskedTask,
     stop: async (chatId, sessionId, by) => {
       // The computer that asked tells the chat of the stop, from the log.
-      workspaceRef.send({
-        type: "stopSessions",
-        value: {
-          id: chatId,
-          notice: { by, wakesChat: false },
-          ...(by === "agent" ? { reason: "chat" } : {}),
-          sessionId,
-        },
-      });
+      if (isWorking(chatId, sessionId)) {
+        workspaceRef.send({
+          type: "stopSessions",
+          value: {
+            id: chatId,
+            notice: { by, wakesChat: false },
+            ...(by === "agent" ? { reason: "chat" } : {}),
+            sessionId,
+          },
+        });
+        return;
+      }
+      // A turn that ended on a card: off its cards, and marked stopped.
+      await closeAsksOf(chatId, sessionId);
+      await noteTaskStoppedOnCard(
+        chatId,
+        sessionId,
+        workspaceRef,
+        by === "person" ? "person" : "agent",
+      );
     },
+    stoppable: async (chatId, sessionId) =>
+      isWorking(chatId, sessionId) ||
+      (await openAsksOf(chatId, sessionId)).length > 0,
   };
   // Another computer's files bring news of the tasks this one asked it to
   // run, and the asks other devices made of this one. Every computer
-  // answers its own devices' asks, whichever features are on. All of it
-  // runs one step at a time on `previous`, so an ask is answered once.
+  // answers its own devices' asks, whichever features are on, once another
+  // device uses the workspace. All of it runs one step at a time on
+  // `previous`, so an ask is answered once.
   onChatArrival((chatId) => {
     previous = previous
       .then(async () => {
+        if (!(await otherDeviceUsesWorkspace())) {
+          return;
+        }
         await answerAsksHere(chatId, actions);
         await tellOfAsks(chatId, workspaceRef);
       })
@@ -167,9 +187,12 @@ export function startChatWake(
   });
   // What no arrival brings again is looked for at launch: this computer's
   // asks left open, and asks of this computer that reached it while it was
-  // closed.
+  // closed or that it took and has not started.
   previous = previous
     .then(async () => {
+      if (!(await otherDeviceUsesWorkspace())) {
+        return;
+      }
       await watchAsksLeftOpen();
       await answerAsksLeftHere(actions);
     })
@@ -188,6 +211,14 @@ export function startChatWake(
     for (const chatId of watchedAsks()) {
       previous = previous
         .then(() => tellOfAsks(chatId, workspaceRef))
+        .catch((error: unknown) => {
+          getWorkspaceConfig().captureException(error);
+        });
+    }
+    // A task this computer took and failed to start is tried again.
+    for (const chatId of takeStartsToRetry()) {
+      previous = previous
+        .then(() => answerAsksHere(chatId, actions))
         .catch((error: unknown) => {
           getWorkspaceConfig().captureException(error);
         });
@@ -499,6 +530,14 @@ async function tellOfAsks(
         { id: chatId, sessionId: news.sessionId, ...(notice && { notice }) },
         workspaceRef,
       );
+    } else if (news.quiet) {
+      const chatSessionId = sessionOfChat(chatId);
+      if (chatSessionId !== undefined) {
+        await saveNote(chatId, chatSessionId, {
+          data: { events: [news.event] },
+          type: "data-taskEvent",
+        });
+      }
     } else {
       schedule(chatId, news.event, workspaceRef);
     }

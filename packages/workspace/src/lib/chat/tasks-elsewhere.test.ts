@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -25,6 +26,7 @@ import {
   GIVE_UP_MS,
   newsOfAsks,
   TAKE_MS,
+  takeStartsToRetry,
   UNSTARTED_WAKE_MS,
   unwatchAsks,
   watchAsksLeftOpen,
@@ -46,7 +48,7 @@ const ask: TaskAsk = {
   title: "Turn off Slack sounds",
 };
 
-const after = (ms: number) => new Date(ASKED_AT.getTime() + ms);
+const after = (waited: number) => new Date(ASKED_AT.getTime() + waited);
 
 describe("askStep", () => {
   it.each([
@@ -71,7 +73,7 @@ describe("askStep", () => {
         endedAt: undefined,
         now: after(waited),
         started: false,
-        told: { unstarted: toldUnstarted },
+        told: { taken: false, unstarted: toldUnstarted },
       }).kind,
     ).toBe(kind);
   });
@@ -83,7 +85,7 @@ describe("askStep", () => {
         endedAt: undefined,
         now: after(1000),
         started: false,
-        told: { unstarted: false },
+        told: { taken: false, unstarted: false },
       });
     expect(step("refused")).toEqual({ kind: "refused", reason: "expired" });
     expect(
@@ -92,7 +94,7 @@ describe("askStep", () => {
         endedAt: undefined,
         now: after(GIVE_UP_MS * 2),
         started: false,
-        told: { unstarted: true },
+        told: { taken: false, unstarted: true },
       }).kind,
     ).toBe("none");
   });
@@ -104,7 +106,7 @@ describe("askStep", () => {
         endedAt: undefined,
         now: after(GIVE_UP_MS * 2),
         started: false,
-        told: { unstarted: true },
+        told: { taken: false, unstarted: true },
       }).kind,
     ).toBe("none");
   });
@@ -117,7 +119,7 @@ describe("askStep", () => {
         endedAt,
         now: after(GIVE_UP_MS * 2),
         started: true,
-        told: { lastAt: told, unstarted: false },
+        told: { lastAt: told, taken: false, unstarted: false },
       }).kind;
     expect(step(undefined)).toBe("ended");
     expect(step(after(61_000))).toBe("none");
@@ -199,7 +201,7 @@ describe("asks this computer made", () => {
           ended: "The other computer has not started it yet",
           status: "unstarted",
         },
-        kind: "unstarted",
+        kind: "note",
       },
     ]);
     expect(watchedAsks()).toEqual([chatId]);
@@ -237,16 +239,20 @@ describe("asks this computer made", () => {
     expect(await newsOfAsks(chatId)).toEqual([]);
   });
 
-  /** Actions that start a task by writing its log, as starting one does, and stop nothing. */
-  function actionsFor(running: string[] = []) {
+  /**
+   * Actions that start a task by writing its log, as starting one does, and
+   * record each stop; `stoppable` are the sessions a stop ends here.
+   */
+  function actionsFor(stoppable: string[] = []) {
     const started: string[] = [];
     const stopped: { by: string; sessionId: string }[] = [];
     const actions: AskActions = {
-      isRunning: (_chatId, sessionId) => running.includes(sessionId),
       startTask: async (chatId, _chatSessionId, task) => {
         started.push(task.id);
         await chatTaskFor(chatId, { sessionId: task.id });
       },
+      stoppable: (_chatId, sessionId) =>
+        Promise.resolve(stoppable.includes(sessionId)),
       stop: (_chatId, sessionId, by) => {
         stopped.push({ by, sessionId });
         return Promise.resolve();
@@ -267,12 +273,12 @@ describe("asks this computer made", () => {
     }));
   }
 
-  it("starts, at launch, a task asked of this computer within the take time", async () => {
+  it("starts, at launch, a task asked of this computer in a chat written to lately", async () => {
     const here = chatRecords().device;
     const asked = { at: new Date(), device: here, from: DEVICE_B };
     const recent = await chatAsking(asked);
     const old = await chatAsking(asked);
-    const longAgo = new Date(Date.now() - 2 * TAKE_MS);
+    const longAgo = new Date(Date.now() - ms("2 days"));
     const dir = chatDir(old.chatId);
     for (const name of await fs.readdir(dir)) {
       await fs.utimes(path.join(dir, name), longAgo, longAgo);
@@ -316,7 +322,6 @@ describe("asks this computer made", () => {
       { at: new Date(Date.now() + TAKE_MS + 60_000) },
       "future",
     ],
-    ["one taken back", { at: new Date(), withdrawn: true }, "withdrawn"],
     [
       "one whose message never came",
       { at: new Date(Date.now() - TAKE_MS), forkedAt: StoreId.newMessageId() },
@@ -387,31 +392,6 @@ describe("asks this computer made", () => {
     ]);
   });
 
-  it("stops a turn running here when asked, and refuses one that is not", async () => {
-    const task = StoreId.newSessionId();
-    const { chatId, sessionId } = await chatAskingRaw({
-      kind: "stop",
-      stop: { by: "person", session: task },
-    });
-    const idle = actionsFor();
-    await answerAsksHere(chatId, idle.actions);
-    expect(idle.stopped).toEqual([]);
-    expect(await statuses(chatId, sessionId)).toEqual([
-      { kind: "stop", reason: "ended", status: "refused" },
-    ]);
-
-    const again = await chatAskingRaw({
-      kind: "stop",
-      stop: { by: "person", session: task },
-    });
-    const busy = actionsFor([task]);
-    await answerAsksHere(again.chatId, busy.actions);
-    expect(busy.stopped).toEqual([{ by: "person", sessionId: task }]);
-    expect(await statuses(again.chatId, again.sessionId)).toMatchObject([
-      { status: "taken" },
-    ]);
-  });
-
   it("tells the chat a refused ask did not start, and takes it back", async () => {
     // Asked by the workspace's device of the device its records are
     // written as, which in a test are two, so one process reads both sides.
@@ -429,27 +409,333 @@ describe("asks this computer made", () => {
             "The other computer did not take it (the ask reached it too late), so the ask was taken back",
           status: "unstarted",
         },
-        kind: "unstarted",
+        kind: "note",
       },
     ]);
     expect(await newsOfAsks(chatId)).toEqual([]);
   });
 
-  it("asks the computer a task runs on to stop it", async () => {
+  /** Writes the answer of the device the records are written as. */
+  async function answered(
+    chatId: Awaited<ReturnType<typeof chatFor>>,
+    sessionId: StoreId.Session,
+    askId: string,
+    result: "refused" | "taken",
+    reason?: string,
+  ) {
+    const written = await ChatWrites.deviceAnswer(chatId, sessionId, {
+      ask: askId,
+      result,
+      ...(reason === undefined ? {} : { reason }),
+    });
+    expect(written.isOk()).toBe(true);
+  }
+
+  /** A task asked of this computer, taken here `ago` milliseconds after it was asked. */
+  async function takenHere(ago: number, fields: Partial<TaskAsk> = {}) {
+    const id = StoreId.newSessionId();
+    const asked = await chatAsking({
+      at: new Date(Date.now() - ago),
+      device: chatRecords().device,
+      from: DEVICE_B,
+      id,
+      ...fields,
+    });
+    await answered(asked.chatId, asked.sessionId, ask.ask, "taken");
+    return { ...asked, id };
+  }
+
+  it("starts a task it took however long ago, until it has started", async () => {
+    const { chatId, id } = await takenHere(GIVE_UP_MS * 3);
+    const { actions, started } = actionsFor();
+
+    await answerAsksHere(chatId, actions);
+    await answerAsksHere(chatId, actions);
+
+    expect(started).toEqual([id]);
+  });
+
+  it("tries a task whose start failed again on the next look", async () => {
+    const { chatId, id } = await takenHere(1000);
+    const { actions, started } = actionsFor();
+    let fails = true;
+    const failing: AskActions = {
+      ...actions,
+      startTask: async (...args) => {
+        if (fails) {
+          fails = false;
+          throw new Error("no model");
+        }
+        return await actions.startTask(...args);
+      },
+    };
+    setWorkspaceConfig({ ...getWorkspaceConfig(), captureException: () => {} });
+
+    await answerAsksHere(chatId, failing);
+    expect(takeStartsToRetry()).toEqual([chatId]);
+    await answerAsksHere(chatId, failing);
+
+    expect(started).toEqual([id]);
+    expect(takeStartsToRetry()).toEqual([]);
+  });
+
+  it("starts, at launch, a task it took in a chat quiet for longer than the give-up time", async () => {
+    const { chatId, id } = await takenHere(ms("1 hour"));
+    const anHourAgo = new Date(Date.now() - ms("1 hour"));
+    const dir = chatDir(chatId);
+    for (const name of await fs.readdir(dir)) {
+      await fs.utimes(path.join(dir, name), anHourAgo, anHourAgo);
+    }
+    const { actions, started } = actionsFor();
+
+    await answerAsksLeftHere(actions);
+
+    expect(started).toEqual([id]);
+  });
+
+  it.each([
+    ["one taken back", { at: new Date(), withdrawn: true }],
+    [
+      "one older than the asker waits",
+      { at: new Date(Date.now() - GIVE_UP_MS) },
+    ],
+  ] as const)("leaves %s unanswered", async (_, fields) => {
+    const { chatId, sessionId } = await chatAsking({
+      device: chatRecords().device,
+      from: DEVICE_B,
+      ...fields,
+    });
+    const { actions, started } = actionsFor();
+
+    await answerAsksHere(chatId, actions);
+
+    expect(started).toEqual([]);
+    expect((await statuses(chatId, sessionId))[0]?.status).not.toBe("refused");
+  });
+
+  /** A stop asked of this computer for a task of the chat, by its ask. */
+  async function stopAsked(
+    chatId: Awaited<ReturnType<typeof chatFor>>,
+    sessionId: StoreId.Session,
+    session: StoreId.Session,
+    target = ask.ask,
+  ) {
+    const written = await ChatWrites.deviceAsk(chatId, sessionId, {
+      at: new Date(),
+      device: chatRecords().device,
+      from: DEVICE_B,
+      id: "stop-1",
+      kind: "stop",
+      stop: { ask: target, by: "person", session },
+    });
+    expect(written.isOk()).toBe(true);
+  }
+
+  it("never starts a task it took once a stop is asked for it, and says it stopped", async () => {
+    const id = StoreId.newSessionId();
+    const { chatId, sessionId } = await chatAsking({
+      at: new Date(),
+      device: chatRecords().device,
+      from: DEVICE_B,
+      id,
+    });
+    await answered(chatId, sessionId, ask.ask, "taken");
+    await stopAsked(chatId, sessionId, id);
+    const { actions, started, stopped } = actionsFor();
+
+    await answerAsksHere(chatId, actions);
+
+    expect(started).toEqual([]);
+    expect(stopped).toEqual([]);
+    const stop = (await ChatReads.deviceAsks({ chatId, sessionId }))
+      ._unsafeUnwrap()
+      .find((state) => state.ask.id === "stop-1");
+    expect(stop).toMatchObject({
+      answer: { reason: "unstarted" },
+      status: "taken",
+    });
+  });
+
+  it("stops a task it runs, and refuses a stop of a run it does not have", async () => {
+    const { chatId, id, sessionId } = await takenHere(1000);
+    const { actions } = actionsFor();
+    await answerAsksHere(chatId, actions);
+    await stopAsked(chatId, sessionId, id);
+    // A stop naming an ask that is not this computer's run of the session.
+    const written = await ChatWrites.deviceAsk(chatId, sessionId, {
+      at: new Date(),
+      device: chatRecords().device,
+      from: DEVICE_B,
+      id: "stop-2",
+      kind: "stop",
+      stop: { ask: "ask-gone", by: "agent", session: id },
+    });
+    expect(written.isOk()).toBe(true);
+    // Running, or waiting on a card: either is something a stop ends.
+    const running = actionsFor([id]);
+
+    await answerAsksHere(chatId, running.actions);
+
+    expect(running.stopped).toEqual([{ by: "person", sessionId: id }]);
+    expect(
+      (await statuses(chatId, sessionId)).filter(({ kind }) => kind === "stop"),
+    ).toEqual([
+      { kind: "stop", reason: undefined, status: "taken" },
+      { kind: "stop", reason: "ended", status: "refused" },
+    ]);
+  });
+
+  it("refuses a stop of a task it took whose turn has ended", async () => {
+    const { chatId, id, sessionId } = await takenHere(1000);
+    await answerAsksHere(chatId, actionsFor().actions);
+    await stopAsked(chatId, sessionId, id);
+    const idle = actionsFor();
+
+    await answerAsksHere(chatId, idle.actions);
+
+    expect(idle.stopped).toEqual([]);
+    expect(
+      (await statuses(chatId, sessionId)).find(({ kind }) => kind === "stop"),
+    ).toEqual({ kind: "stop", reason: "ended", status: "refused" });
+  });
+
+  /** A task this computer asked of the device the records are written as. */
+  function askedOfOther(fields: Partial<TaskAsk> = {}) {
+    return chatAsking({
+      device: chatRecords().device,
+      from: getWorkspaceConfig().deviceId,
+      ...fields,
+    });
+  }
+
+  it("says a task taken and not started has not started yet, and never gives up on it", async () => {
+    const { chatId, sessionId } = await askedOfOther({ at: new Date() });
+    await answered(chatId, sessionId, ask.ask, "taken");
+
+    expect(await newsOfAsks(chatId, new Date(Date.now() + 1000))).toEqual([]);
+    expect(
+      await newsOfAsks(chatId, new Date(Date.now() + GIVE_UP_MS * 2)),
+    ).toMatchObject([
+      {
+        event: {
+          ended: "The other computer took it and has not started it yet",
+          status: "unstarted",
+          taken: true,
+        },
+        kind: "note",
+      },
+    ]);
+    expect(await statuses(chatId, sessionId)).toMatchObject([
+      { status: "taken" },
+    ]);
+  });
+
+  it("gives up on an unanswered ask saying it may still start, and says when it was taken after all", async () => {
+    const { chatId, sessionId } = await askedOfOther({
+      at: new Date(Date.now() - GIVE_UP_MS),
+    });
+
+    expect(await newsOfAsks(chatId)).toMatchObject([
+      {
+        event: {
+          ended:
+            "The other computer has not answered in 10 minutes, so the ask was taken back, though it may still start there",
+        },
+      },
+    ]);
+    // Taken there before the withdrawal reached it.
+    await answered(chatId, sessionId, ask.ask, "taken");
+
+    expect(await newsOfAsks(chatId)).toMatchObject([
+      {
+        event: {
+          ended:
+            "The other computer took it after the ask was taken back, so it runs there after all",
+          taken: true,
+        },
+        kind: "note",
+      },
+    ]);
+  });
+
+  it("tells the chat a stop came before the task started there, once", async () => {
+    const id = StoreId.newSessionId();
+    const { chatId, sessionId } = await askedOfOther({ at: new Date(), id });
+    await answered(chatId, sessionId, ask.ask, "taken");
+
+    expect(await askStopElsewhere(chatId, id, "agent")).toEqual({
+      device: chatRecords().device,
+      kind: "asked",
+      unstarted: true,
+    });
+    const stop = (await ChatReads.deviceAsks({ chatId, sessionId }))
+      ._unsafeUnwrap()
+      .at(-1)!;
+    expect(stop.ask.stop).toEqual({ ask: ask.ask, by: "agent", session: id });
+    await answered(chatId, sessionId, stop.ask.id, "taken", "unstarted");
+
+    const news = await newsOfAsks(chatId);
+    expect(news).toMatchObject([
+      {
+        event: {
+          ended: "Stopped by you before it started on the other computer",
+          status: "done",
+        },
+        kind: "note",
+      },
+    ]);
+    expect(news[0]).not.toHaveProperty("quiet");
+    expect(await newsOfAsks(chatId)).toEqual([]);
+  });
+
+  it("tells the chat the task had already finished when its stop arrived", async () => {
+    const id = StoreId.newSessionId();
+    const { chatId, sessionId } = await askedOfOther({ at: new Date(), id });
+    await answered(chatId, sessionId, ask.ask, "taken");
+    await chatTaskFor(chatId, { sessionId: id });
+    const written = await ChatWrites.deviceAsk(chatId, sessionId, {
+      at: new Date(),
+      device: chatRecords().device,
+      from: getWorkspaceConfig().deviceId,
+      id: "stop-1",
+      kind: "stop",
+      stop: { ask: ask.ask, by: "person", session: id },
+    });
+    expect(written.isOk()).toBe(true);
+    await answered(chatId, sessionId, "stop-1", "refused", "ended");
+
+    expect(
+      (await newsOfAsks(chatId)).filter(({ kind }) => kind === "note"),
+    ).toMatchObject([
+      {
+        event: {
+          ended:
+            "Already finished on the other computer when the stop reached it",
+        },
+        quiet: true,
+      },
+    ]);
+  });
+
+  it("takes back an ask not answered yet when its task is stopped, and asks the stop as well", async () => {
     const id = StoreId.newSessionId();
     const { chatId, sessionId } = await chatAsking({ device: DEVICE_B, id });
 
-    expect(await askStopElsewhere(chatId, id, "agent")).toMatchObject({
+    expect(await askStopElsewhere(chatId, id, "agent")).toEqual({
       device: DEVICE_B,
+      kind: "withdrawn",
     });
 
-    const asks = (await ChatReads.deviceAsks({ chatId, sessionId }))
-      ._unsafeUnwrap()
-      .map((state) => state.ask);
-    expect(asks.at(-1)).toMatchObject({
-      device: DEVICE_B,
-      kind: "stop",
-      stop: { by: "agent", session: id },
+    const states = (
+      await ChatReads.deviceAsks({ chatId, sessionId })
+    )._unsafeUnwrap();
+    expect(states.map(({ ask: each, status }) => [each.kind, status])).toEqual([
+      ["task", "withdrawn"],
+      ["stop", "pending"],
+    ]);
+    // Nothing more to stop: the ask is taken back and nothing took it.
+    expect(await askStopElsewhere(chatId, id, "agent")).toEqual({
+      kind: "none",
     });
   });
 });

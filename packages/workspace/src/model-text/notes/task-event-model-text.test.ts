@@ -365,4 +365,50 @@ describe("taskEventModelNote", () => {
       </instrument-system-note>"
     `);
   });
+  // Snapshots so review shows a change to the text the chat's model reads.
+  it("says a task asked of another computer has not started, keeping the computer's name as written", () => {
+    const note = taskEventModelNote({
+      events: [
+        {
+          ended: "MacBook has not started it yet",
+          handle: "t1",
+          sessionId: TASK_ID,
+          status: "unstarted",
+          title: "Sort the photos",
+        },
+      ],
+    });
+    expect(note).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      A task you asked another computer to run has not started:
+      - t1 ("Sort the photos") has not started: MacBook has not started it yet.
+      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only the reason above, and offer to run it here instead with \`instrument task new\` without --on when it does not need that computer and that computer did not take it. You will be told if it starts and finishes later.
+      </instrument-system-note>"
+    `);
+  });
+
+  it("says another computer took a task, with no offer to run it here", () => {
+    const note = taskEventModelNote({
+      events: [
+        {
+          ended:
+            "MacBook took it after the ask was taken back, so it runs there after all",
+          handle: "t1",
+          sessionId: TASK_ID,
+          status: "unstarted",
+          taken: true,
+          title: "Sort the photos",
+        },
+      ],
+    });
+    expect(note).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      Another computer took a task you asked it to run:
+      - t1 ("Sort the photos") is on another computer: MacBook took it after the ask was taken back, so it runs there after all.
+      Nobody typed anything; this note is why you are awake. Tell the user in a line, giving only what is above. You will be told when it finishes.
+      </instrument-system-note>"
+    `);
+  });
 });

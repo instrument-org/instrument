@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 
 import { isDataless } from "./dataless";
+import { requestDownload } from "./mac-native";
 
 /**
  * The largest file downloaded before anyone looks at it. A picture or a
@@ -35,6 +36,43 @@ export function downloadFromCloud(filePath: string): Promise<boolean> {
   });
   asked.set(filePath, download);
   return download;
+}
+
+/**
+ * Files past {@link CLOUD_DOWNLOAD_MAX_BYTES} whose download someone asked
+ * for by opening them (`downloadOpened`), until they are here.
+ */
+const openedPastCap = new Set<string>();
+
+/**
+ * Asks for a file kept by name only that someone opened, as
+ * `downloadFromCloud` does, and for one past
+ * {@link CLOUD_DOWNLOAD_MAX_BYTES} too: that one through the service
+ * (`requestDownload`), so the screen waiting on it can say it is
+ * downloading, without a read holding one of the turns until it is here.
+ */
+export async function downloadOpened(filePath: string): Promise<boolean> {
+  const stats = await fs.stat(filePath).catch(() => null);
+  if (
+    stats?.isFile() !== true ||
+    stats.size <= CLOUD_DOWNLOAD_MAX_BYTES ||
+    !isDataless(filePath)
+  ) {
+    return downloadFromCloud(filePath);
+  }
+  openedPastCap.add(filePath);
+  await requestDownload(filePath).catch(() => undefined);
+  return true;
+}
+
+/** Whether a file past the cap was opened and asked for (`downloadOpened`), while it is still not here. */
+export function isOpenedPastCap(filePath: string): boolean {
+  return openedPastCap.has(filePath);
+}
+
+/** Forgets that a file past the cap was asked for, once it is here or gone. */
+export function forgetOpenedPastCap(filePath: string): void {
+  openedPastCap.delete(filePath);
 }
 
 async function downloadIfDataless(filePath: string): Promise<boolean> {

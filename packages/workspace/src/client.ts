@@ -48,6 +48,7 @@ export { UNTIMED_LIMIT_MS } from "./lib/chat/usage-limit-lifts";
 export {
   CLOUD_SERVICE_NAMES,
   type CloudService,
+  CloudServiceSchema,
 } from "./schemas/cloud-service";
 export { type LayoutMoves, layoutChanges } from "./lib/group-layout";
 export {

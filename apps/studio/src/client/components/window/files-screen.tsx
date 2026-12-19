@@ -587,6 +587,7 @@ export function FilesScreen({
           iCloudWait.tryAgain();
           setAskedAgain((count) => count + 1);
         }}
+        service={iCloudWait.service}
         stage={iCloudWait.stage}
       />
     ) : isMissing ? (

@@ -10,7 +10,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
-import { ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
+import { CLOUD_SERVICE_HEADER, ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
 import { PICTURE_SIZE_HEADER } from "@/shared/picture-size-header";
 
 import { downloadFromCloud } from "./cloud-download";
@@ -163,7 +163,7 @@ app.all("/*", async (c) => {
   c.header("Access-Control-Allow-Origin", "*");
   c.header(
     "Access-Control-Expose-Headers",
-    `Accept-Ranges, Content-Range, ${COMPUTER_FILE_REFUSAL_HEADER}, ${ICLOUD_FILE_HEADER}, ${PICTURE_SIZE_HEADER}`,
+    `Accept-Ranges, Content-Range, ${COMPUTER_FILE_REFUSAL_HEADER}, ${ICLOUD_FILE_HEADER}, ${CLOUD_SERVICE_HEADER}, ${PICTURE_SIZE_HEADER}`,
   );
   // Forbidden rather than not found, and readable by the renderer, so the
   // file tab that asked can say the file is kept closed rather than gone.
@@ -262,13 +262,14 @@ app.all("/*", async (c) => {
   }
   // A HEAD asks whether the file is there before its card draws it, which
   // is when a picture's size lets the card take its shape at once. A file
-  // iCloud Drive keeps by name only is said to be downloading, and its
+  // a cloud service keeps by name only is said to be downloading, and its
   // download started, rather than its head read, which would wait on it.
   const cloud =
     c.req.method === "HEAD" ? await iCloudFileState(hostPath) : undefined;
   if (cloud !== undefined) {
-    c.header(ICLOUD_FILE_HEADER, cloud);
-    if (cloud === "downloading") {
+    c.header(ICLOUD_FILE_HEADER, cloud.state);
+    c.header(CLOUD_SERVICE_HEADER, cloud.service);
+    if (cloud.state === "downloading") {
       void downloadFromCloud(hostPath);
     }
   } else if (c.req.method === "HEAD" && !isDataless(hostPath)) {
@@ -299,11 +300,12 @@ app.all("/*", async (c) => {
   if (result) {
     return result;
   }
-  // A file in iCloud Drive that isn't here yet may still be on its way,
-  // which the 404 says so the card asking keeps looking.
+  // A file a cloud service syncs that isn't here yet may still be on its
+  // way, which the 404 says so the card asking keeps looking.
   const waiting = cloud ?? (await iCloudFileState(hostPath));
   if (waiting !== undefined) {
-    c.header(ICLOUD_FILE_HEADER, waiting);
+    c.header(ICLOUD_FILE_HEADER, waiting.state);
+    c.header(CLOUD_SERVICE_HEADER, waiting.service);
   }
   return c.body(null, 404);
 });

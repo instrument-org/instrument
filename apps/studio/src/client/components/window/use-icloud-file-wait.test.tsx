@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** What main says of the file, asked afresh each time. */
 const main = vi.hoisted(() => ({
+  service: "icloud-drive",
   state: null as ICloudFileState | null,
 }));
 vi.mock("@/client/rpc/client", async () => ({
@@ -14,7 +15,9 @@ vi.mock("@/client/rpc/client", async () => ({
     {},
     {
       query: (route) =>
-        route === "files.iCloudFileState" ? main.state : undefined,
+        route === "files.iCloudFileState"
+          ? main.state && { service: main.service, state: main.state }
+          : undefined,
     },
   ),
 }));
@@ -50,6 +53,7 @@ async function wait(ms: number) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  main.service = "icloud-drive";
   main.state = null;
 });
 afterEach(() => {
@@ -81,6 +85,17 @@ describe("useICloudFileWait", () => {
     main.state = null;
     await wait(1000);
     expect(result.current.stage).toBeUndefined();
+  });
+
+  it("says a file too large to download unasked is downloading once its tab asks for it, from its own service", async () => {
+    main.state = "in-cloud";
+    main.service = "dropbox";
+    const { result } = renderWait({ isMissing: false });
+    await wait(SPINNER_DELAY_MS);
+    expect(result.current).toMatchObject({
+      service: "dropbox",
+      stage: "downloading",
+    });
   });
 
   it("says it hasn't synced at once while offline", async () => {

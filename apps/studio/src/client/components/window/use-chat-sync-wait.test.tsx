@@ -78,6 +78,11 @@ describe("useChatSyncWait", () => {
     expect((await renderWait()).current).toBe("waiting");
   });
 
+  it("waits for one coming from another service the app names", async () => {
+    main.cloudService = "dropbox";
+    expect((await renderWait()).current).toBe("waiting");
+  });
+
   it("never lets a chat be called gone before main has answered", async () => {
     main.answers = false;
     expect((await renderWait()).current).toBe("asking");
@@ -91,6 +96,10 @@ describe("useChatSyncWait", () => {
   it.each([
     ["one the copier doesn't list", () => (main.arriving = [])],
     ["a workspace outside iCloud Drive", () => (main.cloudService = undefined)],
+    [
+      "a workspace in a service the app has no name for",
+      () => (main.cloudService = "other"),
+    ],
   ])("leaves %s to be called gone", async (_name, arrange) => {
     arrange();
     expect((await renderWait()).current).toBeUndefined();

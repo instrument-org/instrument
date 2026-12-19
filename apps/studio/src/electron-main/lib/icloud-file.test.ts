@@ -3,17 +3,21 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CLOUD_DOWNLOAD_MAX_BYTES } from "./cloud-download";
+import { CLOUD_DOWNLOAD_MAX_BYTES, downloadOpened } from "./cloud-download";
 import { filePresence } from "@instrument-org/workspace/workspace-files";
 
 import { isDataless, presenceOf } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
+import { requestDownload } from "./mac-native";
 import { getNetworkStatus } from "./network-status";
 import { cloudServiceHere } from "./workspace-folder-check";
 
 vi.mock("./dataless", () => ({
   isDataless: vi.fn(() => false),
   presenceOf: vi.fn(),
+}));
+vi.mock("./mac-native", () => ({
+  requestDownload: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("./network-status", () => ({
   getNetworkStatus: vi.fn(() => "online"),
@@ -51,41 +55,57 @@ async function fileOf(name: string, size = 10) {
 
 describe("iCloudFileState", () => {
   it("waits for a file that isn't there, and for one kept by name only", async () => {
-    expect(await iCloudFileState(path.join(folder, "coming.txt"))).toBe(
-      "waiting",
-    );
+    expect(await iCloudFileState(path.join(folder, "coming.txt"))).toEqual({
+      service: "icloud-drive",
+      state: "waiting",
+    });
     const evicted = await fileOf("evicted.txt");
     vi.mocked(isDataless).mockReturnValue(true);
-    expect(await iCloudFileState(evicted)).toBe("downloading");
+    expect(await iCloudFileState(evicted)).toEqual({
+      service: "icloud-drive",
+      state: "downloading",
+    });
   });
 
   it("says offline for either while this computer has no connection", async () => {
     vi.mocked(getNetworkStatus).mockReturnValue("offline");
-    expect(await iCloudFileState(path.join(folder, "coming.txt"))).toBe(
-      "offline",
-    );
+    expect(
+      (await iCloudFileState(path.join(folder, "coming.txt")))?.state,
+    ).toBe("offline");
     const evicted = await fileOf("evicted.txt");
     vi.mocked(isDataless).mockReturnValue(true);
-    expect(await iCloudFileState(evicted)).toBe("offline");
+    expect((await iCloudFileState(evicted))?.state).toBe("offline");
   });
 
   it("has nothing to say of a file that is here", async () => {
     expect(await iCloudFileState(await fileOf("here.txt"))).toBeUndefined();
   });
 
-  it("has nothing to say outside iCloud Drive", async () => {
+  it("names the service of a file another service syncs", async () => {
+    vi.mocked(cloudServiceHere).mockReturnValue("dropbox");
+    vi.mocked(isDataless).mockReturnValue(true);
+    expect(await iCloudFileState(await fileOf("evicted.txt"))).toEqual({
+      service: "dropbox",
+      state: "downloading",
+    });
+  });
+
+  it("has nothing to say outside a folder a service the app names syncs", async () => {
     vi.mocked(cloudServiceHere).mockReturnValue(undefined);
     expect(
       await iCloudFileState(path.join(folder, "coming.txt")),
     ).toBeUndefined();
-    vi.mocked(cloudServiceHere).mockReturnValue("dropbox");
+    vi.mocked(cloudServiceHere).mockReturnValue("other");
     vi.mocked(isDataless).mockReturnValue(true);
     expect(await iCloudFileState(await fileOf("evicted.txt"))).toBeUndefined();
   });
 
-  it("leaves a file too large to download before it is read", async () => {
+  it("says a file too large to download unasked is in the cloud until it is opened", async () => {
     vi.mocked(isDataless).mockReturnValue(true);
     const large = await fileOf("film.mov", CLOUD_DOWNLOAD_MAX_BYTES + 1);
-    expect(await iCloudFileState(large)).toBeUndefined();
+    expect((await iCloudFileState(large))?.state).toBe("in-cloud");
+    expect(await downloadOpened(large)).toBe(true);
+    expect(requestDownload).toHaveBeenCalledWith(large);
+    expect((await iCloudFileState(large))?.state).toBe("downloading");
   });
 });

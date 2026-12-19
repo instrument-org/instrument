@@ -9,6 +9,7 @@ import {
   fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
+import { type NamedCloudService } from "@/shared/icloud-file";
 import { downloadFile } from "@/client/lib/file-actions";
 import { getFileKindLabel, getFileType } from "@/shared/get-file-type";
 import { displayPath } from "@/client/lib/path-utils";
@@ -104,7 +105,9 @@ function PresentFileCard({
   onClick: () => void;
   shape?: MediaCardShape;
 }) {
-  const { absence, ref, size } = useFilePresence<HTMLDivElement>(file.url);
+  const { absence, ref, service, size } = useFilePresence<HTMLDivElement>(
+    file.url,
+  );
   return (
     <div ref={ref}>
       {isDrawing ? (
@@ -112,6 +115,7 @@ function PresentFileCard({
           absence={absence}
           file={file}
           onClick={onClick}
+          service={service}
           shape={shape}
         />
       ) : (
@@ -120,6 +124,7 @@ function PresentFileCard({
           file={file}
           keepsActionsRoom={keepsActionsRoom}
           onClick={onClick}
+          service={service}
           size={size}
         />
       )}
@@ -301,6 +306,7 @@ function FileRowCard({
   keepsActionsRoom,
   file,
   onClick,
+  service,
   size,
 }: {
   /** Why the file isn't here, said in place of its kind; a file on its way still opens. */
@@ -308,6 +314,8 @@ function FileRowCard({
   keepsActionsRoom?: boolean;
   file: ViewerFile;
   onClick: () => void;
+  /** The service the file is on its way from (`fileAbsenceLabel`). */
+  service: NamedCloudService;
   /** In bytes, once it is known. */
   size?: number;
 }) {
@@ -374,7 +382,7 @@ function FileRowCard({
             <span className="truncate">
               {absence === undefined
                 ? getFileKindLabel(file)
-                : fileAbsenceLabel(absence)}
+                : fileAbsenceLabel(absence, service)}
             </span>
           </span>
           {size !== undefined && absence === undefined && (
@@ -436,12 +444,15 @@ function DrawingPreviewCard({
   absence,
   file,
   onClick,
+  service,
   shape,
 }: {
   /** Why the file isn't here, said over the tile; a file on its way still opens. */
   absence?: FileAbsence;
   file: ViewerFile;
   onClick: () => void;
+  /** The service the file is on its way from (`fileAbsenceLabel`). */
+  service: NamedCloudService;
   shape?: MediaCardShape;
 }) {
   const isMissing = absence === "missing";
@@ -453,7 +464,9 @@ function DrawingPreviewCard({
   return (
     <MediaCardShell
       bottomBar={
-        absence === undefined ? undefined : <AbsenceBadge absence={absence} />
+        absence === undefined ? undefined : (
+          <AbsenceBadge absence={absence} service={service} />
+        )
       }
       canCopy={false}
       className={cn(absence !== undefined && "opacity-60")}
@@ -508,10 +521,16 @@ function DrawingPreviewCard({
  * over whatever the thumbnail fell back to. Always on, unlike the tile's
  * hover chrome: it is the state, not a control.
  */
-function AbsenceBadge({ absence }: { absence: FileAbsence }) {
+function AbsenceBadge({
+  absence,
+  service,
+}: {
+  absence: FileAbsence;
+  service: NamedCloudService;
+}) {
   return (
     <div className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-medium text-white">
-      {fileAbsenceLabel(absence)}
+      {fileAbsenceLabel(absence, service)}
     </div>
   );
 }

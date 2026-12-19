@@ -101,6 +101,7 @@ export function LookedAtFile({
         hostPath={file.hostPath}
         key={file.hostPath}
         onTryAgain={iCloudWait.tryAgain}
+        service={iCloudWait.service}
         stage={iCloudWait.stage}
       />
     );

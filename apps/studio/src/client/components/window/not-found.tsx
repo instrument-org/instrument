@@ -2,6 +2,9 @@ import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
 import { rpcClient } from "@/client/rpc/client";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
+import { type NamedCloudService } from "@/shared/icloud-file";
+import { CLOUD_SERVICE_NAMES } from "@instrument-org/workspace/client";
+import { useQuery } from "@tanstack/react-query";
 import { CloudArrowDownIcon } from "@phosphor-icons/react/CloudArrowDown";
 import { CloudSlashIcon } from "@phosphor-icons/react/CloudSlash";
 import { FileDashedIcon } from "@phosphor-icons/react/FileDashed";
@@ -65,6 +68,7 @@ export function ICloudFileWait({
   kind = "file",
   onShowFolder,
   onTryAgain,
+  service,
   stage,
 }: {
   hostPath: string;
@@ -72,6 +76,8 @@ export function ICloudFileWait({
   /** Opens the nearest folder above it that is still there, where a surface has one to open. */
   onShowFolder?: () => void;
   onTryAgain: () => void;
+  /** The service it is on its way from. */
+  service: NamedCloudService;
   stage: "downloading" | "not-synced" | "waiting";
 }) {
   const name = segmentsOf(hostPath).at(-1) ?? hostPath;
@@ -84,7 +90,7 @@ export function ICloudFileWait({
             <p className="text-sm font-medium break-all">{`“${name}” hasn’t synced yet`}</p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               {/* oxlint-disable-next-line studio/no-os-words -- shown only for a file in iCloud Drive, on a Mac */}
-              {`Check that this Mac is online and signed in to iCloud. The ${kind} opens here when it’s ready.`}
+              {`Check that this Mac is online and signed in to ${signInNameOf(service)}. The ${kind} opens here when it’s ready.`}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -117,8 +123,7 @@ export function ICloudFileWait({
           </p>
           {stage === "waiting" && (
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              It’s still syncing from iCloud Drive and opens here when it’s
-              ready.
+              {`It’s still syncing from ${CLOUD_SERVICE_NAMES[service]} and opens here when it’s ready.`}
             </p>
           )}
         </div>
@@ -130,8 +135,9 @@ export function ICloudFileWait({
 
 /**
  * A chat a tab shows that has no record here: `waiting` while it is on its
- * way from iCloud Drive (`useChatSyncWait`), `not-synced` once it has been
- * waited for long enough, and `gone` for one nothing says is coming.
+ * way from the cloud service syncing the workspace (`useChatSyncWait`),
+ * `not-synced` once it has been waited for long enough, and `gone` for one
+ * nothing says is coming.
  */
 export function ChatAbsence({
   onClose,
@@ -140,11 +146,19 @@ export function ChatAbsence({
   onClose: () => void;
   stage: "gone" | "not-synced" | "waiting";
 }) {
+  const { data: folder } = useQuery({
+    ...rpcClient.workspaces.folder.queryOptions(),
+    enabled: stage !== "gone",
+  });
+  const service =
+    folder?.cloudService === undefined || folder.cloudService === "other"
+      ? "icloud-drive"
+      : folder.cloudService;
   if (stage === "waiting") {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
         <Spinner className="size-5" />
-        <p className="select-text">Syncing this chat from iCloud Drive</p>
+        <p className="select-text">{`Syncing this chat from ${CLOUD_SERVICE_NAMES[service]}`}</p>
       </div>
     );
   }
@@ -156,9 +170,8 @@ export function ChatAbsence({
             This chat hasn’t synced yet
           </p>
           <p className="text-xs leading-5 text-muted-foreground select-text">
-            {/* oxlint-disable-next-line studio/no-os-words -- shown only for a workspace in iCloud Drive, on a Mac */}
-            Check that this Mac is online and signed in to iCloud. The chat
-            opens here when it’s ready.
+            {/* oxlint-disable-next-line studio/no-os-words -- shown only for a workspace a cloud service syncs, on a Mac */}
+            {`Check that this Mac is online and signed in to ${signInNameOf(service)}. The chat opens here when it’s ready.`}
           </p>
           <Button onClick={onClose} size="sm" variant="outline">
             Close
@@ -175,6 +188,11 @@ export function ChatAbsence({
       </Button>
     </div>
   );
+}
+
+/** What a person signs in to for a service's files to sync: iCloud for iCloud Drive, else the service itself. */
+function signInNameOf(service: NamedCloudService): string {
+  return service === "icloud-drive" ? "iCloud" : CLOUD_SERVICE_NAMES[service];
 }
 
 /**

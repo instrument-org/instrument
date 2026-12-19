@@ -79,7 +79,7 @@ export function VideoCard({
   onOpen: (at?: number) => void;
 }) {
   const { filename, hostPath, url } = file;
-  const { absence, isMissing, ref, size } =
+  const { absence, isMissing, ref, service, size } =
     useFilePresence<HTMLSpanElement>(url);
   // A file still on its way from iCloud Drive takes the missing card's room
   // and says where it stands; nothing reads it until it is here.
@@ -154,6 +154,7 @@ export function VideoCard({
     return (
       <AbsentFileCard
         absence={absence}
+        service={service}
         box={box}
         filename={filename}
         missingGlyph={VideoCameraSlashIcon}

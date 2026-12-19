@@ -75,7 +75,11 @@ import {
 } from "@/electron-main/lib/folder-asks";
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { pictureSize } from "@/electron-main/lib/picture-size";
-import { downloadFromCloud } from "@/electron-main/lib/cloud-download";
+import {
+  downloadFromCloud,
+  downloadOpened,
+} from "@/electron-main/lib/cloud-download";
+import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import { isDataless, presenceOf } from "@/electron-main/lib/dataless";
 import { iCloudFileState } from "@/electron-main/lib/icloud-file";
 import { findImage } from "@/electron-main/lib/vault-images";
@@ -1363,23 +1367,39 @@ const findImageRoute = base
  * downloaded.
  */
 const downloadFromCloudRoute = base
-  .input(z.object({ path: HostPathSchema }))
+  .input(
+    z.object({
+      /** Whether someone opened it, which downloads a file past the cap too (`downloadOpened`). */
+      opened: z.boolean().optional(),
+      path: HostPathSchema,
+    }),
+  )
   .output(z.boolean())
   .handler(async ({ input }) => {
     const filePath = await followAliases(input.path);
     if (await isClosed(input.path, filePath)) {
       return false;
     }
-    return downloadFromCloud(filePath);
+    return input.opened === true
+      ? downloadOpened(filePath)
+      : downloadFromCloud(filePath);
   });
 
 /**
- * Where a file in iCloud Drive that is not on this computer yet stands
- * (`icloud-file.ts`), or null for one that is here or outside iCloud Drive.
+ * Where a file a named cloud service syncs that is not on this computer yet
+ * stands, and the service (`icloud-file.ts`), or null for one that is here
+ * or outside such a folder.
  */
 const iCloudFileStateRoute = base
   .input(z.object({ path: HostPathSchema }))
-  .output(z.enum(["downloading", "offline", "waiting"]).nullable())
+  .output(
+    z
+      .object({
+        service: CloudServiceSchema.exclude(["other"]),
+        state: z.enum(["downloading", "in-cloud", "offline", "waiting"]),
+      })
+      .nullable(),
+  )
   .handler(async ({ input }) => {
     const filePath = await followAliases(input.path);
     if (await isClosed(input.path, filePath)) {

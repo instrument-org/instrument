@@ -1,8 +1,12 @@
 import {
+  CLOUD_SERVICE_HEADER,
   ICLOUD_FILE_HEADER,
   type ICloudFileState,
+  type NamedCloudService,
+  readCloudServiceHeader,
   readICloudFileHeader,
 } from "@/shared/icloud-file";
+import { CLOUD_SERVICE_NAMES } from "@instrument-org/workspace/client";
 import {
   PICTURE_SIZE_HEADER,
   readPictureSizeHeader,
@@ -18,14 +22,22 @@ import { useSyncWait } from "./use-sync-wait";
  */
 const FILE_MISSING_LABEL = "Missing";
 
-/** How often a card asks again after a file still on its way from iCloud Drive. */
+/** How often a card asks again after a file still on its way from a cloud service. */
 export const ICLOUD_RECHECK_MS = 3000;
 
-/** Where a card's file still on its way from iCloud Drive stands. */
-export type ICloudCardState = "downloading" | "not-synced" | "waiting";
+/**
+ * Where a card's file still on its way from a cloud service stands, or
+ * `in-cloud` for one kept by name only too large to download before it is
+ * opened, which nothing has opened yet.
+ */
+export type ICloudCardState =
+  | "downloading"
+  | "in-cloud"
+  | "not-synced"
+  | "waiting";
 
 /**
- * Why a card's file isn't here to show: on its way from iCloud Drive
+ * Why a card's file isn't here to show: on its way from a cloud service
  * (`ICloudCardState`), or `missing`: nothing at its path, and nothing says
  * it is on its way.
  */
@@ -33,18 +45,24 @@ export type FileAbsence = ICloudCardState | "missing";
 
 /**
  * What a card says in place of a file's kind while it isn't here: the one
- * place a card's words for an absent file come from.
+ * place a card's words for an absent file come from. `service` is the one
+ * the file is on its way from, which only `waiting` names.
  */
-export function fileAbsenceLabel(absence: FileAbsence): string {
+export function fileAbsenceLabel(
+  absence: FileAbsence,
+  service: NamedCloudService = "icloud-drive",
+): string {
   switch (absence) {
     case "downloading":
       return "Downloading…";
+    case "in-cloud":
+      return "Not downloaded";
     case "missing":
       return FILE_MISSING_LABEL;
     case "not-synced":
       return "Not synced yet";
     case "waiting":
-      return "Waiting for iCloud Drive";
+      return `Waiting for ${CLOUD_SERVICE_NAMES[service]}`;
   }
 }
 
@@ -56,28 +74,39 @@ export function fileAbsenceLabel(absence: FileAbsence): string {
 export function pictureAbsenceLabel(
   absence: FileAbsence,
   name: string,
+  service?: NamedCloudService,
 ): string {
   return absence === "missing"
     ? `Couldn’t find “${name}”`
-    : fileAbsenceLabel(absence);
+    : fileAbsenceLabel(absence, service);
 }
 
 /**
  * Why the file at a computer file url isn't here, asked once, as
- * `useFilePresence` tells it: on its way from iCloud Drive (`downloading`, or
- * `waiting` for one with nothing at its path yet), `missing`, or nothing when
- * it is here or the origin could not be asked. Saying a file has not synced
- * once it has waited long enough is the caller's.
+ * `useFilePresence` tells it, with the service it is on its way from:
+ * `downloading`, `in-cloud` or `waiting` (for one with nothing at its path
+ * yet), `missing`, or nothing when it is here or the origin could not be
+ * asked. Saying a file has not synced once it has waited long enough is the
+ * caller's.
  */
 export async function fileAbsenceAt(
   url: string,
   signal: AbortSignal,
-): Promise<FileAbsence | undefined> {
+): Promise<{ absence: FileAbsence; service: NamedCloudService } | undefined> {
   const found = await findFile(url, signal, true);
   if (found.iCloud !== undefined) {
-    return found.iCloud === "downloading" ? "downloading" : "waiting";
+    return { absence: cardStateOf(found.iCloud), service: found.service };
   }
-  return found.isGone === true ? "missing" : undefined;
+  return found.isGone === true
+    ? { absence: "missing", service: found.service }
+    : undefined;
+}
+
+/** What a card says of a file in each state the origin tells, short of having waited too long. */
+function cardStateOf(
+  state: ICloudFileState,
+): Exclude<ICloudCardState, "not-synced"> {
+  return state === "downloading" || state === "in-cloud" ? state : "waiting";
 }
 
 /**
@@ -105,8 +134,10 @@ export function useFilePresence<T extends HTMLElement>(
 ): {
   /** Why the file isn't here, while it isn't: what the card says, through `fileAbsenceLabel`. */
   absence?: FileAbsence;
-  /** Where the file stands while it is on its way from iCloud Drive. */
+  /** Where the file stands while it is on its way from a cloud service. */
   iCloud?: ICloudCardState;
+  /** The service the file is on its way from, for `fileAbsenceLabel`. */
+  service: NamedCloudService;
   /**
    * Whether the file is gone: nothing at its path and nothing says it is on
    * its way. A card stops being a control only then.
@@ -118,7 +149,9 @@ export function useFilePresence<T extends HTMLElement>(
   size?: number;
 } {
   const { isNear, ref } = useNearViewport<T>();
-  const [found, setFound] = useState<FoundFile & { url?: string }>({});
+  const [found, setFound] = useState<FoundFile & { url?: string }>({
+    service: "icloud-drive",
+  });
   // How many times the file has been asked after again.
   const [asked, setAsked] = useState(0);
 
@@ -150,15 +183,17 @@ export function useFilePresence<T extends HTMLElement>(
       clearInterval(timer);
     };
   }, [isNear, onItsWay]);
+  // A file nothing has opened waits on no one, so it never stops syncing.
   const wait = useSyncWait({
     isOffline: onItsWay === "offline",
-    waitingFor: onItsWay === undefined ? undefined : url,
+    waitingFor:
+      onItsWay === undefined || onItsWay === "in-cloud" ? undefined : url,
   });
   let iCloud: ICloudCardState | undefined;
   if (wait === "not-synced") {
     iCloud = "not-synced";
   } else if (onItsWay !== undefined) {
-    iCloud = onItsWay === "downloading" ? "downloading" : "waiting";
+    iCloud = cardStateOf(onItsWay);
   }
   const absence =
     iCloud ?? (isAnswered && found.isGone === true ? "missing" : undefined);
@@ -169,6 +204,7 @@ export function useFilePresence<T extends HTMLElement>(
     isMissing,
     pictureSize: isAnswered ? found.pictureSize : undefined,
     ref,
+    service: isAnswered ? found.service : "icloud-drive",
     size: isAnswered ? found.size : undefined,
   };
 }
@@ -176,6 +212,7 @@ export function useFilePresence<T extends HTMLElement>(
 /** What the origin says of a file: nothing, when it could not be asked. */
 interface FoundFile {
   iCloud?: ICloudFileState;
+  service: NamedCloudService;
   isGone?: boolean;
   pictureSize?: { height: number; width: number };
   size?: number;
@@ -200,6 +237,9 @@ async function findFile(
     );
     return {
       ...(iCloud === undefined ? {} : { iCloud }),
+      service: readCloudServiceHeader(
+        response.headers.get(CLOUD_SERVICE_HEADER),
+      ),
       isGone: response.status === 404,
       pictureSize: readPictureSizeHeader(
         response.headers.get(PICTURE_SIZE_HEADER),
@@ -208,6 +248,6 @@ async function findFile(
     };
   } catch {
     // Not the file's absence.
-    return {};
+    return { service: "icloud-drive" };
   }
 }

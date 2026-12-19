@@ -112,6 +112,7 @@ export function useRootNotFound({
           iCloudWait.tryAgain();
           rereadRoot();
         }}
+        service={iCloudWait.service}
         stage={iCloudWait.stage}
       />
     ) : isRootNotFound && rootHostPath ? (

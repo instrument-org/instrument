@@ -847,9 +847,13 @@ export function createHtmlView({
         missing.remove();
       });
       following.push(
-        followPictureFile(img, hostPath, (absence) => {
-          if (absence !== undefined) {
-            missing.textContent = pictureAbsenceLabel(absence, name);
+        followPictureFile(img, hostPath, (absent) => {
+          if (absent !== undefined) {
+            missing.textContent = pictureAbsenceLabel(
+              absent.absence,
+              name,
+              absent.service,
+            );
           }
         }),
       );

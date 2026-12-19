@@ -424,9 +424,13 @@ export function imageView(
         if (hostPath !== undefined) {
           watch = {
             hostPath,
-            stop: followPictureFile(img, hostPath, (absence) => {
-              if (absence !== undefined) {
-                missing.textContent = pictureAbsenceLabel(absence, name ?? "");
+            stop: followPictureFile(img, hostPath, (absent) => {
+              if (absent !== undefined) {
+                missing.textContent = pictureAbsenceLabel(
+                  absent.absence,
+                  name ?? "",
+                  absent.service,
+                );
               }
             }),
           };

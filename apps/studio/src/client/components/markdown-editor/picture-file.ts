@@ -8,7 +8,7 @@ import {
   ICLOUD_RECHECK_MS,
 } from "@/client/hooks/use-file-presence";
 import { rpcClient } from "@/client/rpc/client";
-import { SYNC_WAIT_MS } from "@/shared/icloud-file";
+import { type NamedCloudService, SYNC_WAIT_MS } from "@/shared/icloud-file";
 
 // A picture on this computer that the editor shows, Markdown's or an <img>
 // in raw HTML: watched while shown and loaded at each version of its file, so
@@ -28,14 +28,17 @@ export function pictureFileOf(src: string): string | undefined {
 /**
  * Loads `img` at each version of the file at `hostPath` until the returned
  * function is called. When it doesn't load, `onAbsence` hears why the file
- * isn't here (`fileAbsenceAt`), and again as that changes while the file is
- * on its way from iCloud Drive, which is asked after every few seconds and
- * loaded once it lands; it hears nothing once the picture loads.
+ * isn't here (`fileAbsenceAt`) and the service it is on its way from, and
+ * again as that changes while it is on its way, which is asked after every
+ * few seconds and loaded once it lands; it hears nothing once the picture
+ * loads.
  */
 export function followPictureFile(
   img: HTMLImageElement,
   hostPath: string,
-  onAbsence: (absence: FileAbsence | undefined) => void,
+  onAbsence: (
+    absent: { absence: FileAbsence; service?: NamedCloudService } | undefined,
+  ) => void,
 ): () => void {
   const controller = new AbortController();
   let recheck: ReturnType<typeof setTimeout> | undefined;
@@ -44,27 +47,29 @@ export function followPictureFile(
   const lookAgain = () => {
     clearTimeout(recheck);
     void fileAbsenceAt(getComputerFileUrl({ hostPath }), controller.signal)
-      .then((absence) => {
+      .then((found) => {
         if (controller.signal.aborted) {
           return;
         }
-        if (absence === undefined && waitingSince !== undefined) {
+        if (found === undefined && waitingSince !== undefined) {
           // Landed: loaded afresh, since the window keeps the failed load.
           waitingSince = undefined;
           img.src = getComputerFileUrl({ hostPath, version: Date.now() });
           return;
         }
-        const onItsWay = absence === "downloading" || absence === "waiting";
-        if (!onItsWay) {
-          onAbsence(absence ?? "missing");
+        if (found === undefined || found.absence === "missing") {
+          onAbsence({ absence: "missing" });
           return;
         }
+        const { absence, service } = found;
         waitingSince ??= Date.now();
-        onAbsence(
-          absence === "waiting" && Date.now() - waitingSince >= SYNC_WAIT_MS
-            ? "not-synced"
-            : absence,
-        );
+        onAbsence({
+          absence:
+            absence === "waiting" && Date.now() - waitingSince >= SYNC_WAIT_MS
+              ? "not-synced"
+              : absence,
+          service,
+        });
         recheck = setTimeout(lookAgain, ICLOUD_RECHECK_MS);
       })
       .catch(() => {

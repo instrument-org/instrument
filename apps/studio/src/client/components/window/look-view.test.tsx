@@ -9,7 +9,7 @@ vi.mock("@/client/rpc/client", async () => ({
       // A file iCloud Drive hasn't delivered: nothing at its path, and on its way.
       query: (route) =>
         route === "files.iCloudFileState"
-          ? "waiting"
+          ? { service: "dropbox", state: "waiting" }
           : route === "files.live.info"
             ? null
             : undefined,
@@ -20,16 +20,20 @@ vi.mock("@/client/rpc/client", async () => ({
 import { LookedAtFile } from "./look-view";
 
 describe("LookedAtFile", () => {
-  it("waits for a file still syncing from iCloud Drive in place of its viewer", async () => {
+  it("waits for a file still syncing from its cloud service in place of its viewer", async () => {
     renderWithProviders(
       <LookedAtFile
         file={{
-          hostPath:
-            "/Users/mac-user/Library/Mobile Documents/com~apple~CloudDocs/notes.md",
+          hostPath: "/Users/mac-user/Library/CloudStorage/Dropbox/notes.md",
           name: "notes.md",
         }}
       />,
     );
     expect(await screen.findByText("Waiting for “notes.md”")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "It’s still syncing from Dropbox and opens here when it’s ready.",
+      ),
+    ).toBeTruthy();
   });
 });

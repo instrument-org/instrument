@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
-import { ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
+import { CLOUD_SERVICE_HEADER, ICLOUD_FILE_HEADER } from "@/shared/icloud-file";
 
 import {
   computerFileBase,
@@ -180,17 +180,24 @@ describe("handleComputerFileRequest", () => {
     expect(await response.text()).toBe("");
   });
 
-  it("says a missing file in iCloud Drive may still be on its way", async () => {
-    vi.mocked(iCloudFileState).mockResolvedValueOnce("waiting");
+  it("says a missing file a cloud service syncs may still be on its way, and from which", async () => {
+    vi.mocked(iCloudFileState).mockResolvedValueOnce({
+      service: "dropbox",
+      state: "waiting",
+    });
     const response = await request(urlFor(path.join(folder, "coming.txt")), {
       method: "HEAD",
     });
     expect(response.status).toBe(404);
     expect(response.headers.get(ICLOUD_FILE_HEADER)).toBe("waiting");
+    expect(response.headers.get(CLOUD_SERVICE_HEADER)).toBe("dropbox");
   });
 
   it("says a file kept by name only is downloading, and lets no one keep that", async () => {
-    vi.mocked(iCloudFileState).mockResolvedValueOnce("downloading");
+    vi.mocked(iCloudFileState).mockResolvedValueOnce({
+      service: "icloud-drive",
+      state: "downloading",
+    });
     const response = await request(urlFor(file, `?version=${mtimeMs}`), {
       method: "HEAD",
     });

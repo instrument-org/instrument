@@ -4,12 +4,13 @@ import { rpcClient } from "@/client/rpc/client";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 
-/** How often a tab asks again after its file while it is on its way from iCloud Drive. */
+/** How often a tab asks again after its file while it is on its way from a cloud service. */
 const ICLOUD_RECHECK_MS = 1000;
 
 /**
- * What a file tab shows in place of its file while the file is in iCloud
- * Drive and not on this computer yet (`ICloudFileWait`), or undefined while
+ * What a file tab shows in place of its file while the file is in a folder
+ * a named cloud service syncs and not on this computer yet
+ * (`ICloudFileWait`), and the service, or undefined while
  * the tab shows the file, or says it can't find it, as it does anywhere
  * else.
  *
@@ -37,9 +38,13 @@ export function useICloudFileWait({
         query.state.data ? ICLOUD_RECHECK_MS : false,
     }),
   );
-  // The download the route started as the file opened (`files.tsx`).
+  // The download asked for as the file opened, past the size a file is
+  // downloaded at unasked too (`downloadOpened`).
   const download = useQuery(
-    rpcClient.files.downloadFromCloud.queryOptions({ input }),
+    rpcClient.files.downloadFromCloud.queryOptions({
+      input:
+        hostPath === undefined ? skipToken : { opened: true, path: hostPath },
+    }),
   );
   const askAgain = useEffectEvent(() => {
     void state.refetch();
@@ -48,8 +53,9 @@ export function useICloudFileWait({
     askAgain();
   }, [isMissing, download.dataUpdatedAt]);
   const [tries, setTries] = useState(0);
-  const onItsWay =
-    hostPath === undefined ? undefined : (state.data ?? undefined);
+  const answer = hostPath === undefined ? undefined : (state.data ?? undefined);
+  // One too large to download unasked is asked for here, by opening it.
+  const onItsWay = answer?.state === "in-cloud" ? "downloading" : answer?.state;
   // A file here by name only is said to be downloading only past the delay.
   const downloadingHere =
     onItsWay !== undefined && !isMissing ? hostPath : undefined;
@@ -81,6 +87,8 @@ export function useICloudFileWait({
     }
   }
   return {
+    /** The service the file is on its way from. */
+    service: answer?.service ?? "icloud-drive",
     stage,
     tryAgain: () => {
       setTries((count) => count + 1);

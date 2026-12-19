@@ -282,7 +282,7 @@ export function PictureCard({
   onOpen: () => void;
 }) {
   const { filename, hostPath, url } = file;
-  const { absence, isMissing, pictureSize, ref, size } =
+  const { absence, isMissing, pictureSize, ref, service, size } =
     useFilePresence<HTMLSpanElement>(url);
   // A file still on its way from iCloud Drive takes the missing card's room
   // and says where it stands, until it is here to draw.
@@ -324,6 +324,7 @@ export function PictureCard({
     return (
       <AbsentFileCard
         absence={absence}
+        service={service}
         box={box}
         filename={filename}
         missingGlyph={ImageBrokenIcon}

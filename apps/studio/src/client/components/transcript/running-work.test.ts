@@ -77,6 +77,18 @@ describe("runningWorkOf", () => {
     expect(items[0]?.startedAt).toEqual(minutesAgo(5));
   });
 
+  it("leaves out a working task's commands until the task finishes", () => {
+    const researching = task("Research", true, 3);
+    const build = command("Build", 1, { sessionId: researching.id });
+    expect(
+      runningWorkOf([researching], [build]).map((item) => item.title),
+    ).toEqual(["Research"]);
+    const finished = { ...task("Research", false, 3), id: researching.id };
+    expect(
+      runningWorkOf([finished], [build]).map((item) => item.title),
+    ).toEqual(["Build"]);
+  });
+
   it("says when a timer command is due", () => {
     const [timer] = runningWorkOf(
       [],

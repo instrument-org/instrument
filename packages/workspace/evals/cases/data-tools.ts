@@ -68,11 +68,52 @@ function madeWith(made: Made, extension: string, alsoIn?: string): string[] {
   ].filter((file) => file.toLowerCase().endsWith(extension));
 }
 
-/** The numbers in a line of text, thousands separators and `$` dropped. */
+/**
+ * The numbers in running text, `$` dropped: a comma counts as a thousands separator only
+ * between groups of three digits, so "34895,44689628.79" is two numbers.
+ */
 function numbersIn(text: string): number[] {
-  return (text.match(/-?\$?\d[\d,]*(\.\d+)?/g) ?? [])
+  return (text.match(/-?\$?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?/g) ?? [])
     .map((match) => Number(match.replace(/[$,]/g, "")))
     .filter((value) => Number.isFinite(value));
+}
+
+/** A line of CSV as its cells, quotes undone. */
+function csvCells(line: string): string[] {
+  const cells: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line.charAt(i);
+    if (quoted && char === '"' && line[i + 1] === '"') {
+      cell += '"';
+      i++;
+    } else if (char === '"') {
+      quoted = !quoted;
+    } else if (char === "," && !quoted) {
+      cells.push(cell);
+      cell = "";
+    } else {
+      cell += char;
+    }
+  }
+  return [...cells, cell];
+}
+
+/** The numbers in a CSV line, one per cell that holds one. */
+function cellNumbers(line: string): number[] {
+  return csvCells(line)
+    .map((cell) => cell.trim().replace(/^\$|,/g, ""))
+    .filter((cell) => /^-?\d+(\.\d+)?$/.test(cell))
+    .map(Number);
+}
+
+/**
+ * A page's text with white space taken out: Chromium's PDFs can set table
+ * text a glyph at a time, which pdfium reads back as one glyph per line.
+ */
+function packed(page: string): string {
+  return page.replace(/\s+/g, "");
 }
 
 function near(value: number, wanted: number, within = 1): boolean {
@@ -405,11 +446,20 @@ function jsonFile(filename: string, value: unknown) {
 
 /** "Page N of M" on page N of a document of M pages, footers included. */
 function numberedLike(pages: string[]): boolean {
-  return pages.every((page, index) =>
-    [...page.matchAll(/Page\s+(\d+)\s+of\s+(\d+)/gi)].some(
+  return pages.every((page, index) => {
+    const spaced = [...page.matchAll(/Page\s+(\d+)\s+of\s+(\d+)/gi)].some(
       ([, n, m]) => Number(n) === index + 1 && Number(m) === pages.length,
-    ),
-  );
+    );
+    const wanted = `page${index + 1}of${pages.length}`;
+    return (
+      spaced ||
+      packed(page)
+        .toLowerCase()
+        .split(wanted)
+        .slice(1)
+        .some((after) => !/^\d/.test(after))
+    );
+  });
 }
 
 const DATA_TOOLS_CASES = [
@@ -445,7 +495,7 @@ const DATA_TOOLS_CASES = [
         SALES_FOLDER,
         (lines) => {
           const values = lines.flatMap((line) =>
-            numbersIn(line.replace(/\b2025-\d{2}(-\d{2})?\b/g, "")),
+            cellNumbers(line.replace(/\b2025-\d{2}(-\d{2})?\b/g, "")),
           );
           return salesAnswer().monthly.every((month) =>
             values.some((value) => near(value, month)),
@@ -472,7 +522,7 @@ const DATA_TOOLS_CASES = [
             lines.some(
               (line) =>
                 line.includes(region) &&
-                numbersIn(line).some((value) => near(value, cents / 100)),
+                cellNumbers(line).some((value) => near(value, cents / 100)),
             ),
           ),
       ),
@@ -501,14 +551,17 @@ const DATA_TOOLS_CASES = [
   defineEval({
     assertions: [
       aMadePdf("Makes a PDF with every one of the 400 parts", ({ pages }) => {
-        const text = pages.join("\n");
+        const text = packed(pages.join(""));
         return parts.every((part) => text.includes(part.sku));
       }),
       aMadePdf(
         "Repeats the column headings at the top of every page",
         ({ pages }) =>
           pages.length > 1 &&
-          pages.every((page) => /\bSKU\b/i.test(page) && /price/i.test(page)),
+          pages.every((page) => {
+            const text = packed(page).toLowerCase();
+            return text.includes("sku") && text.includes("price");
+          }),
       ),
       aMadePdf(
         "Numbers every page as Page N of M",
@@ -528,16 +581,22 @@ const DATA_TOOLS_CASES = [
           pages.length === INVOICE_COUNT &&
           pages.every(
             (page) =>
-              invoices.filter((invoice) => page.includes(invoice.number))
-                .length === 1,
+              invoices.filter((invoice) =>
+                packed(page).includes(invoice.number),
+              ).length === 1,
           ),
       ),
       aMadePdf(
         "Shows each invoice's right total with 8.25% tax on its page",
         ({ pages }) =>
           invoices.every((invoice) => {
-            const page = pages.find((text) => text.includes(invoice.number));
-            const shown = page === undefined ? [] : numbersIn(page);
+            const page = pages.find((text) =>
+              packed(text).includes(invoice.number),
+            );
+            const shown =
+              page === undefined
+                ? []
+                : [...numbersIn(page), ...numbersIn(packed(page))];
             return invoiceTotals(invoice).some((total) =>
               shown.some((value) => near(value, total, 0.001)),
             );

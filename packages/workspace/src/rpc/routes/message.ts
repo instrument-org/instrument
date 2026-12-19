@@ -1,5 +1,6 @@
 import {
   AIGatewayModelURI,
+  type ModelChoice,
   ModelChoiceSchema,
   fetchModel,
 } from "@instrument-org/ai-gateway";
@@ -142,6 +143,8 @@ const create = base
        */
       runOn: z
         .object({
+          /** What was chosen for `model` there; `modelChoice` is for this computer's. */
+          choice: ModelChoiceSchema.optional(),
           device: DeviceIdSchema,
           model: z
             .object({ id: z.string(), name: z.string(), provider: z.string() })
@@ -201,10 +204,15 @@ const create = base
          * run the turn. No model is reached and no title made here, since
          * this computer may have no connection that runs the model.
          */
-        const sendElsewhere = async (
-          device: DeviceId,
-          listed?: ListedModelRef,
-        ) => {
+        const sendElsewhere = async ({
+          choice,
+          device,
+          model: listed,
+        }: {
+          choice?: ModelChoice | undefined;
+          device: DeviceId;
+          model?: ListedModelRef | undefined;
+        }) => {
           if (
             edits !== undefined ||
             picked !== undefined ||
@@ -277,7 +285,7 @@ const create = base
           }
           await askTurnElsewhere({
             chatId,
-            ...(modelChoice ? { choice: modelChoice } : {}),
+            ...(choice ? { choice } : {}),
             device,
             message: message.id,
             ...(listed ? { model: listed } : {}),
@@ -286,7 +294,7 @@ const create = base
         };
 
         if (runOn) {
-          return await sendElsewhere(runOn.device, runOn.model);
+          return await sendElsewhere(runOn);
         }
 
         const modelResult = await fetchModel({

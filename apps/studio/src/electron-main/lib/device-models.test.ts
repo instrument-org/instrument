@@ -113,7 +113,7 @@ describe("this computer's models.json", () => {
     await vi.waitFor(() => {
       expect(fs.existsSync(file())).toBe(true);
     });
-    expect(await readDeviceModels({ device: HERE, devicesDir })).toEqual([
+    expect(await readDeviceModels({ device: HERE, devicesDir })).toMatchObject([
       {
         default: true,
         id: "sonnet",
@@ -135,7 +135,9 @@ describe("this computer's models.json", () => {
     for (const listener of kept.cacheWritten) listener();
 
     await vi.waitFor(async () => {
-      expect(await readDeviceModels({ device: HERE, devicesDir })).toEqual([
+      expect(
+        await readDeviceModels({ device: HERE, devicesDir }),
+      ).toMatchObject([
         {
           default: true,
           id: "sonnet",

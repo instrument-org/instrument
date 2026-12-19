@@ -4,6 +4,7 @@ import {
   type ListedModel,
   modelOnComputer,
   offeredComputers,
+  pickerModelsOf,
 } from "./computer-picker";
 import { type WorkspaceDevice } from "./settings/computers-section";
 
@@ -84,5 +85,48 @@ describe("the model a message runs on at another computer", () => {
     expect(
       modelOnComputer({ models, own: undefined, picked: undefined, ...given }),
     ).toEqual(expected);
+  });
+});
+
+describe("another computer's models as the model picker takes them", () => {
+  it("lists each under one connection per kind there, named as this computer names the kind, leaving out a kind it does not know", () => {
+    const models = pickerModelsOf({
+      device: "dev_ST0D10XX",
+      models: [
+        {
+          author: "anthropic",
+          contextLength: 1_000_000,
+          default: true,
+          id: "claude-sonnet-5-5",
+          name: "Claude Sonnet 5.5",
+          provider: "anthropic",
+          tags: ["recommended"],
+        },
+        { id: "gpt-6.3", name: "GPT 6.3", provider: "openai" },
+        { id: "hologram-1", name: "Hologram", provider: "holograms" },
+      ],
+      providerNames: new Map([["anthropic", "Anthropic"]]),
+    });
+    expect(
+      models.map(({ contextLength, providerName, tags, uri }) => ({
+        contextLength,
+        providerName,
+        tags,
+        uri,
+      })),
+    ).toEqual([
+      {
+        contextLength: 1_000_000,
+        providerName: "Anthropic",
+        tags: ["recommended"],
+        uri: "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=dev_ST0D10XX%3Aanthropic",
+      },
+      {
+        contextLength: undefined,
+        providerName: "openai",
+        tags: [],
+        uri: "openai/gpt-6.3?provider=openai&providerConfigId=dev_ST0D10XX%3Aopenai",
+      },
+    ]);
   });
 });

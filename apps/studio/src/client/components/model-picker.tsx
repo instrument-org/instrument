@@ -141,6 +141,7 @@ export function ModelPicker({
   hasShortcut = false,
   isError = false,
   isLoading = false,
+  isOtherComputer = false,
   look = "composer",
   models,
   modelURI,
@@ -166,6 +167,11 @@ export function ModelPicker({
   hasShortcut?: boolean;
   isError?: boolean;
   isLoading?: boolean;
+  /**
+   * Lists another computer's models, through that computer's connections:
+   * no Add a provider and no account's usage, which are this computer's.
+   */
+  isOtherComputer?: boolean;
   /** How the button looks: a quiet word in a chat's composer, or a select, as Settings' dropdowns are. */
   look?: "composer" | "select";
   models?: AIGatewayModel.Type[];
@@ -215,6 +221,7 @@ export function ModelPicker({
   // Nothing connected yet: the panel is only a way to connect something, with
   // no search or provider rail around an empty list.
   const isEmpty =
+    !isOtherComputer &&
     !isLoading &&
     !isError &&
     !models?.length &&
@@ -376,6 +383,7 @@ export function ModelPicker({
           <PickerPanel
             errors={errors ?? []}
             isError={isError}
+            isOtherComputer={isOtherComputer}
             models={models ?? []}
             modelURI={modelURI}
             notice={notice}
@@ -483,6 +491,7 @@ type RowLevels = RowChoices & {
 function PickerPanel({
   errors,
   isError,
+  isOtherComputer,
   models,
   modelURI,
   notice,
@@ -495,6 +504,7 @@ function PickerPanel({
 }: {
   errors: ListError[];
   isError: boolean;
+  isOtherComputer: boolean;
   models: AIGatewayModel.Type[];
   modelURI?: AIGatewayModelURI.Type;
   notice?: ModelNotice | null;
@@ -656,7 +666,7 @@ function PickerPanel({
           chosenConnection={chosenConnection}
           chosenName={chosenName}
           groups={groups}
-          onAddProvider={onAddProvider}
+          onAddProvider={isOtherComputer ? undefined : onAddProvider}
           onOpen={(id) => {
             setOpenId(id);
             setQuery("");
@@ -715,7 +725,9 @@ function PickerPanel({
                       : "This provider lists no models"
                   }
                 >
-                  <AddProviderButton onClick={onAddProvider} />
+                  {!isOtherComputer && (
+                    <AddProviderButton onClick={onAddProvider} />
+                  )}
                 </EmptyMessage>
               ) : heldBack &&
                 !searching &&
@@ -762,7 +774,8 @@ function PickerPanel({
             </CommandList>
           </div>
           {listsOurModels && <OurModelsPrivacy onOpenLink={onOpenLink} />}
-          {!searching &&
+          {!isOtherComputer &&
+            !searching &&
             opened &&
             !opened.failed &&
             !opened.missing &&
@@ -793,7 +806,8 @@ export function ProviderRail({
   chosenConnection: string | undefined;
   chosenName: null | string | undefined;
   groups: RailGroup<RailEntry>[];
-  onAddProvider: () => void;
+  /** Ends the rail with Add a provider, where given. */
+  onAddProvider?: () => void;
   /** Opens a connection's list, by its id. */
   onOpen: (id: string | undefined) => void;
   /** The entry whose list shows, none while a search does. */
@@ -869,14 +883,16 @@ export function ProviderRail({
           );
         })}
         <span className="flex-1" />
-        <button
-          className="flex min-h-8 items-center gap-2.5 rounded-xl px-2 text-left text-sm text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06]"
-          onClick={onAddProvider}
-          type="button"
-        >
-          <PlusIcon className="size-4 shrink-0" />
-          Add a provider
-        </button>
+        {onAddProvider && (
+          <button
+            className="flex min-h-8 items-center gap-2.5 rounded-xl px-2 text-left text-sm text-muted-foreground hover:bg-black/[0.04] hover:text-foreground dark:hover:bg-white/[0.06]"
+            onClick={onAddProvider}
+            type="button"
+          >
+            <PlusIcon className="size-4 shrink-0" />
+            Add a provider
+          </button>
+        )}
       </nav>
     </div>
   );

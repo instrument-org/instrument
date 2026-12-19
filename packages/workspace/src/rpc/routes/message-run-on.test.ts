@@ -33,6 +33,11 @@ const SONNET = {
   name: "Claude Sonnet 5.5",
   provider: "anthropic",
 };
+const THERE_CHOICE = {
+  effort: "high",
+  model: AIGatewayModelURI.CanonicalIdSchema.parse("claude-sonnet-5-5"),
+  provider: "anthropic",
+};
 const modelURI = AIGatewayModelURI.Schema.parse(
   "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here",
 );
@@ -86,9 +91,14 @@ it("writes the message and asks the other computer, running nothing here", async
         },
       ],
       id: chatId,
+      modelChoice: {
+        effort: "low",
+        model: AIGatewayModelURI.CanonicalIdSchema.parse("claude-sonnet-5-5"),
+        provider: "anthropic",
+      },
       modelURI,
       prompt: "Read my plan.",
-      runOn: { device: DEVICE_B, model: SONNET },
+      runOn: { choice: THERE_CHOICE, device: DEVICE_B, model: SONNET },
     },
     { context: context() },
   );
@@ -105,7 +115,13 @@ it("writes the message and asks the other computer, running nothing here", async
     await ChatReads.deviceAsks({ chatId, sessionId })
   )._unsafeUnwrap();
   expect(asks.map(({ ask, status }) => ({ ...ask.turn, status }))).toEqual([
-    { message: messages[0]?.id, model: SONNET, status: "pending" },
+    {
+      // What was chosen for the model there, not this computer's own.
+      choice: THERE_CHOICE,
+      message: messages[0]?.id,
+      model: SONNET,
+      status: "pending",
+    },
   ]);
   // The copy goes with the chat.
   const copied = messages[0]?.parts.find(

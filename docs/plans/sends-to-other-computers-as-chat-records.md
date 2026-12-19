@@ -101,7 +101,7 @@ Its messages must sort after the person's: messages are ordered by id (`fold.ts`
 
 ## The model listing
 
-Each computer lists the models it can run in `devices/<device>/models.json`, written whole by that computer through `json-record-file.ts` only when its list changes, and read when the picker opens, as `status.json` is: `format`, `writtenAt`, and each model's `provider`, canonical `id`, `name` and `default`. Names and ids only: no keys, no account details, no `providerConfigId`. The composer's model picker lists the picked computer's models and keeps the person's pick when it is among them, otherwise that computer's default; with this computer picked nothing changes. A computer with no file (an older build) offers only its default. That listing is its own change, landed before step 3 needs it.
+Each computer lists the models it can run in `devices/<device>/models.json`, written whole by that computer through `json-record-file.ts` only when its list changes, and read when the picker opens, as `status.json` is: `format`, `writtenAt`, and each model's `provider`, canonical `id`, `name`, `default` and the fields the model picker shows. No keys, no account details, no `providerConfigId`. The composer's model picker, the same one as for this computer's models, lists the picked computer's models and keeps the person's pick when it is among them, otherwise that computer's default; with this computer picked nothing changes. A computer with no file (an older build) offers only its default. That listing is its own change, landed before step 3 needs it.
 
 ## The phone
 

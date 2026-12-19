@@ -2,10 +2,11 @@ import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { useChatNote } from "@/client/components/billing/chat-note";
 import {
-  ComputerModelPicker,
   ComputerPicker,
   useComputerChoice,
+  useModelPickerThere,
 } from "@/client/components/computer-picker";
+import { ModelPicker } from "@/client/components/model-picker";
 import { onlyHereNote } from "@/client/components/transcript/turn-elsewhere";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { isInside } from "@/shared/window/host-path";
@@ -199,7 +200,11 @@ export function NewChatView({
   const key = { scope: "newChat" as const, tabId };
   const computerChoice = useComputerChoice(key);
   // The model a message for another computer runs on there.
-  const modelThere = computerChoice.modelFor(shell.defaultModelURI);
+  const modelPickerThere = useModelPickerThere({
+    choice: computerChoice,
+    ownURI: shell.defaultModelURI,
+  });
+  const modelThere = modelPickerThere.model;
   const workspaceFolder = useWorkspaceFolder();
   // A file the box holds that is only on this computer, which another
   // computer can't be sent.
@@ -1160,10 +1165,12 @@ export function NewChatView({
           modelChoice={shell.defaultModelChoice}
           modelElsewhere={
             computerChoice.sendsOn === undefined ? undefined : (
-              <ComputerModelPicker
-                choice={computerChoice}
-                model={modelThere}
-                onReturnFocus={() => {
+              <ModelPicker
+                {...modelPickerThere.pickerProps}
+                align="end"
+                className="min-w-0 shrink"
+                hasShortcut
+                onClose={() => {
                   inputRef.current?.focus();
                 }}
               />
@@ -1273,6 +1280,9 @@ export function NewChatView({
                 : {
                     ...send,
                     runOn: {
+                      ...(computerChoice.modelChoice && {
+                        choice: computerChoice.modelChoice,
+                      }),
                       device: sendsOn,
                       ...(modelThere && {
                         model: {

@@ -204,6 +204,16 @@ async function openPicker(
 }
 
 describe("ModelPicker in a browser", () => {
+  it("offers no way to add a provider for another computer's models", async () => {
+    await openPicker(sonnet, { isOtherComputer: true, onAddProvider: vi.fn() });
+    await expect
+      .element(page.getByRole("navigation", { name: "AI providers" }))
+      .toBeVisible();
+    expect(
+      page.getByRole("button", { name: "Add a provider" }).elements(),
+    ).toEqual([]);
+  });
+
   it("opens with nothing connected to one way to add a provider, with no search or rail", async () => {
     const onAddProvider = vi.fn();
     await renderInBrowser(

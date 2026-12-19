@@ -43,7 +43,7 @@ describe("listedModelsOf", () => {
         ],
         uriOf("sonnet", "anthropic", "key-b"),
       ),
-    ).toEqual([
+    ).toMatchObject([
       {
         default: true,
         id: "sonnet",
@@ -52,5 +52,20 @@ describe("listedModelsOf", () => {
       },
       { id: "haiku", name: "haiku name", provider: "anthropic" },
     ]);
+  });
+
+  it("carries what the picker shows of a model, and nothing naming its connection", () => {
+    const [listed] = listedModelsOf(
+      [{ ...model("sonnet", "anthropic", "key-a"), contextLength: 200_000 }],
+      undefined,
+    );
+    expect(listed).toMatchObject({
+      author: "anthropic",
+      contextLength: 200_000,
+      details: expect.any(Object),
+      features: ["inputText", "outputText", "tools"],
+      tags: [],
+    });
+    expect(JSON.stringify(listed)).not.toMatch(/key-a|providerName|params|uri/);
   });
 });

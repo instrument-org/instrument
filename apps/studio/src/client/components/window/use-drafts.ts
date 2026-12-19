@@ -57,6 +57,8 @@ export interface DraftSend {
   prompt: string;
   /** Another of the person's computers to run the chat's first turn, on the model it lists. */
   runOn?: {
+    /** What was chosen for `model` there. */
+    choice?: ModelChoice;
     device: string;
     model?: { id: string; name: string; provider: string };
   };

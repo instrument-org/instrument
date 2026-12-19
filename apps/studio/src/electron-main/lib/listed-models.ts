@@ -1,16 +1,20 @@
 import {
   type AIGatewayModel,
   AIGatewayModelURI,
+  modelChoicesFor,
+  modelDetailsFor,
   routeKeyOf,
 } from "@instrument-org/ai-gateway";
 import type { ListedModel } from "@instrument-org/workspace/electron";
+import { pick, shake } from "radashi";
 
 /**
  * The models this computer lists for the others, from its own: one row per
  * kind of provider and model, whichever connection lists it, leaving out
- * the ones the account may not run. The one new chats start on is the
- * default, by its kind and model, since another connection of its kind may
- * list it first.
+ * the ones the account may not run, each with what the model picker shows
+ * of it, its choices and details card as the picker's list adds them. The
+ * one new chats start on is the default, by its kind and model, since
+ * another connection of its kind may list it first.
  */
 export function listedModelsOf(
   models: readonly AIGatewayModel.Type[],
@@ -34,7 +38,38 @@ export function listedModelsOf(
       id: model.canonicalId,
       name: model.name,
       provider: model.params.provider,
+      ...shake({
+        ...pick(model, PICKER_FIELDS),
+        choices: modelChoicesFor(model),
+        details: modelDetailsFor(model),
+      }),
     });
   }
   return [...listed.values()];
 }
+
+/**
+ * What another computer's picker shows of a model, as the gateway gives it.
+ * Nothing that names a connection here (`params`, `uri`, `providerName`) or
+ * that only this account says (`restricted`).
+ */
+const PICKER_FIELDS = [
+  "aboutUrl",
+  "author",
+  "autoCompactTokenLimit",
+  "contextLength",
+  "description",
+  "family",
+  "fast",
+  "features",
+  "maker",
+  "note",
+  "offeredEfforts",
+  "pricing",
+  "providerId",
+  "reasoning",
+  "releasedAt",
+  "replacedBy",
+  "sourceModelId",
+  "tags",
+] as const satisfies readonly (keyof AIGatewayModel.Type)[];

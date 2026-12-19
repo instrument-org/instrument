@@ -1,11 +1,12 @@
+import { AIGatewayModel } from "@instrument-org/ai-gateway";
 import path from "node:path";
+import { z } from "zod";
 
 import {
   type JsonRecord,
   readJsonRecord,
   updateJsonRecord,
 } from "../json-record-file";
-import { isRecord } from "../is-record";
 import { type DeviceId } from "./device-id";
 
 /**
@@ -15,9 +16,11 @@ import { type DeviceId } from "./device-id";
  * (`workspace.devices.live`). A listing: nothing happens when it arrives or
  * changes.
  *
- * Names and ids only. A model is named by its provider's kind and its
- * canonical id, which the computer running it matches to a sign-in of its
- * own: no keys, no account details, and no connection id, which is made per
+ * Each model is named by its provider's kind and its canonical id, which
+ * the computer running it matches to a sign-in of its own, with what the
+ * model picker shows of it (its tags, levels, details card) so another
+ * computer's list reads as this one's does: no keys, no account details,
+ * no connection's own name, and no connection id, which is made per
  * computer.
  */
 export const DEVICE_MODELS_FILE_NAME = "models.json";
@@ -29,16 +32,50 @@ export const DEVICE_MODELS_FILE_NAME = "models.json";
  */
 const DEVICE_MODELS_FORMAT = 1;
 
-/** One model a computer lists. */
-export type ListedModel = {
+/**
+ * What the model picker shows of a model, out of the gateway's own, leaving
+ * out what names a connection on the computer that lists it (`params`,
+ * `uri`, `providerName`) and what only that account says (`restricted`).
+ */
+const PickerFieldsSchema = AIGatewayModel.Schema.pick({
+  aboutUrl: true,
+  author: true,
+  autoCompactTokenLimit: true,
+  choices: true,
+  contextLength: true,
+  description: true,
+  details: true,
+  family: true,
+  fast: true,
+  features: true,
+  maker: true,
+  note: true,
+  offeredEfforts: true,
+  pricing: true,
+  providerId: true,
+  reasoning: true,
+  releasedAt: true,
+  replacedBy: true,
+  sourceModelId: true,
+  tags: true,
+}).partial();
+
+const NamedModelSchema = z.object({
   /** Whether it is the model that computer starts a new chat on. */
-  default?: boolean;
+  default: z.boolean().optional(),
   /** Its canonical id. */
-  id: string;
-  name: string;
+  id: z.string(),
+  name: z.string(),
   /** The kind of provider it runs through (`anthropic`, `openai`). */
-  provider: string;
-};
+  provider: z.string(),
+});
+
+export const ListedModelSchema = PickerFieldsSchema.extend(
+  NamedModelSchema.shape,
+);
+
+/** One model a computer lists. */
+export type ListedModel = z.output<typeof ListedModelSchema>;
 
 /** The file's contents for a list written at `writtenAt`. */
 function deviceModelsFile(
@@ -48,12 +85,15 @@ function deviceModelsFile(
   return {
     format: DEVICE_MODELS_FORMAT,
     writtenAt: writtenAt.toISOString(),
-    models: models.map((model) => ({
-      provider: model.provider,
-      id: model.id,
-      name: model.name,
-      ...(model.default === true ? { default: true } : {}),
-    })),
+    models: models.map(
+      ({ default: isDefault, id, name, provider, ...rest }) => ({
+        provider,
+        id,
+        name,
+        ...(isDefault === true ? { default: true } : {}),
+        ...rest,
+      }),
+    ),
   };
 }
 
@@ -76,7 +116,8 @@ function modelsFilePath(devicesDir: string, device: DeviceId): string {
  * The models a computer's file lists, or none when there is no file (a build
  * from before it), it cannot be read, or it is a format this build does not
  * know. Fields this build does not know, on the file or on a model, are
- * passed over, and a model missing one it needs is left out.
+ * passed over, a model whose picker fields it cannot read keeps only its
+ * name, and a model missing one it needs is left out.
  */
 export async function readDeviceModels({
   device,
@@ -94,23 +135,23 @@ export async function readDeviceModels({
     return undefined;
   }
   return read.record.models.flatMap((model: unknown): ListedModel[] => {
-    if (
-      !isRecord(model) ||
-      typeof model.provider !== "string" ||
-      typeof model.id !== "string" ||
-      typeof model.name !== "string"
-    ) {
-      return [];
+    const whole = ListedModelSchema.safeParse(model);
+    if (whole.success) {
+      return [withoutDefaultFalse(whole.data)];
     }
-    return [
-      {
-        ...(model.default === true ? { default: true } : {}),
-        id: model.id,
-        name: model.name,
-        provider: model.provider,
-      },
-    ];
+    // A picker field this build cannot read costs the model its details,
+    // not its place in the list.
+    const named = NamedModelSchema.safeParse(model);
+    return named.success ? [withoutDefaultFalse(named.data)] : [];
   });
+}
+
+/** A model as read, marked default only where its file says so. */
+function withoutDefaultFalse({
+  default: isDefault,
+  ...rest
+}: ListedModel): ListedModel {
+  return isDefault === true ? { ...rest, default: true } : rest;
 }
 
 /**

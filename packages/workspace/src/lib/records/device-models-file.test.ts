@@ -15,10 +15,14 @@ import {
 const device = DeviceIdSchema.parse("dev_7Q2M4K9X");
 
 const sonnet: ListedModel = {
+  author: "anthropic",
+  contextLength: 1_000_000,
   default: true,
+  features: ["inputImage", "inputText", "outputText", "tools"],
   id: "claude-sonnet-5-5",
   name: "Claude Sonnet 5.5",
   provider: "anthropic",
+  tags: ["recommended"],
 };
 const gpt: ListedModel = { id: "gpt-6.3", name: "GPT 6.3", provider: "openai" };
 const models = [sonnet, gpt];
@@ -63,13 +67,21 @@ describe("a computer's models file", () => {
     place({
       format: 1,
       models: [
-        { ...sonnet, effort: "high", maker: "anthropic" },
+        { ...sonnet, effort: "high", connection: "work" },
         { id: "no-name", provider: "openai" },
       ],
       writtenAt: "2026-12-17T18:02:11.000Z",
       zone: "eu",
     });
     expect(await readDeviceModels({ device, devicesDir })).toEqual([models[0]]);
+  });
+
+  it("keeps a model's name where it cannot read what the picker shows of it", async () => {
+    place({
+      format: 1,
+      models: [{ ...gpt, features: ["inputHologram"], tags: ["new"] }],
+    });
+    expect(await readDeviceModels({ device, devicesDir })).toEqual([gpt]);
   });
 
   it.each([

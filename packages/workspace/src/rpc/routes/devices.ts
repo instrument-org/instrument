@@ -3,7 +3,10 @@ import { z } from "zod";
 
 import { runningDevicesFolder } from "../../lib/local-records/held-copies";
 import { DEVICE_FILE_NAME } from "../../lib/records/device-file";
-import { DEVICE_MODELS_FILE_NAME } from "../../lib/records/device-models-file";
+import {
+  DEVICE_MODELS_FILE_NAME,
+  ListedModelSchema,
+} from "../../lib/records/device-models-file";
 import { DEVICE_STATUS_FILE_NAME } from "../../lib/records/device-status-file";
 import { listWorkspaceDevices } from "../../lib/records/workspace-devices";
 import { watchDevices } from "../../lib/synced-store/watch-devices";
@@ -14,16 +17,7 @@ const WorkspaceDeviceSchema = z.object({
   device: z.string(),
   form: z.enum(["desktop", "laptop"]).optional(),
   /** The models it lists; absent where it lists none this build can read. */
-  models: z
-    .array(
-      z.object({
-        default: z.boolean().optional(),
-        id: z.string(),
-        name: z.string(),
-        provider: z.string(),
-      }),
-    )
-    .optional(),
+  models: z.array(ListedModelSchema).optional(),
   name: z.string(),
   platform: z.string(),
   /** Epoch milliseconds. */

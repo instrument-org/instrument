@@ -12,23 +12,26 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { getSharedNow } from "@/client/lib/relative-time";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { readModelURI } from "@instrument-org/ai-gateway/client";
+import {
+  AIGatewayModel,
+  AIGatewayModelURI,
+  type ModelChoice,
+  readModelURI,
+} from "@instrument-org/ai-gateway/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { atom, useAtom, useAtomValue } from "jotai";
-import { group } from "radashi";
 
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
-import { AIProviderTypeSchema } from "@instrument-org/shared";
-
-import { AIProviderIcon } from "./ai-provider-icon";
+import {
+  AIProviderConfigIdSchema,
+  AIProviderTypeSchema,
+} from "@instrument-org/shared";
 
 /**
  * The computer each composer's next message runs on, by its device id,
@@ -45,9 +48,12 @@ type ModelKind = { id: string; provider: string };
 
 /**
  * The model each composer's next message runs on when it goes to another
- * computer, as picked from that computer's list, keyed by `draftKeyString`.
+ * computer, as picked from that computer's list, with what was chosen for
+ * it, keyed by `draftKeyString`.
  */
-const pickedModelsAtom = atom<Partial<Record<string, ModelKind>>>({});
+const pickedModelsAtom = atom<
+  Partial<Record<string, ModelKind & { choice?: ModelChoice }>>
+>({});
 
 /** The computers a composer offers, and the one its next message runs on. */
 export interface ComputerChoice {
@@ -63,10 +69,15 @@ export interface ComputerChoice {
   modelFor: (ownURI: string | undefined) => ListedModel | undefined;
   /** The models the picked other computer lists; none while it runs here, or where that computer lists none this build reads. */
   models: ListedModel[] | undefined;
+  /** What was chosen for the model picked there: how hard it thinks, and Fast. */
+  modelChoice: ModelChoice | undefined;
   /** A computer's name by its device id, whether it takes turns or not. */
   nameOf: (device: string) => string | undefined;
   pick: (device: string) => void;
-  pickModel: (model: ListedModel) => void;
+  /** Picks a model from that computer's list, with what was chosen for it. */
+  pickModel: (model: ListedModel, choice?: ModelChoice) => void;
+  /** Changes what was chosen for the model picked there. */
+  pickModelChoice: (choice: ModelChoice | undefined) => void;
   /** The computer the next message runs on, while there is a choice. */
   picked: WorkspaceDevice | undefined;
   /** The other computer the next message is left for, or nothing where it runs here. */
@@ -100,6 +111,7 @@ export function useComputerChoice(
       (device) => device.device === (picks[keyString] ?? preferred),
     ) ?? computers[0];
   const models = picked && !picked.thisDevice ? picked.models : undefined;
+  const modelPick = modelPicks[keyString];
   return {
     computers,
     here: shown.find((device) => device.thisDevice)?.device,
@@ -111,16 +123,36 @@ export function useComputerChoice(
             picked: modelPicks[keyString],
           })
         : undefined,
+    modelChoice: modelPick?.choice,
     models,
     nameOf: (device) => shown.find((each) => each.device === device)?.name,
     pick: (device) => {
       setPicks((current) => ({ ...current, [keyString]: device }));
     },
-    pickModel: (model) => {
+    pickModel: (model, choice) => {
       setModelPicks((current) => ({
         ...current,
-        [keyString]: { id: model.id, provider: model.provider },
+        [keyString]: {
+          id: model.id,
+          provider: model.provider,
+          ...(choice && { choice }),
+        },
       }));
+    },
+    pickModelChoice: (choice) => {
+      setModelPicks((current) => {
+        const was = current[keyString];
+        return was === undefined
+          ? current
+          : {
+              ...current,
+              [keyString]: {
+                id: was.id,
+                provider: was.provider,
+                ...(choice && { choice }),
+              },
+            };
+      });
     },
     picked,
     sendsOn: picked && !picked.thisDevice ? picked.device : undefined,
@@ -182,95 +214,115 @@ function kindOfURI(uri: string | undefined): ModelKind | undefined {
 }
 
 /**
- * The model picker while the message goes to another computer: that
- * computer's models, one checked, or that computer's default alone where it
- * lists none this build reads.
+ * Another computer's models as the model picker takes them, each under one
+ * connection per kind of provider (that computer's own are its to tell
+ * apart), named as this computer names that kind. A model of a kind this
+ * build does not know is left out.
  */
-export function ComputerModelPicker({
-  choice,
-  model,
-  onOpenChange,
-  onPick,
-  onReturnFocus,
-  open,
+export function pickerModelsOf({
+  device,
+  models,
+  providerNames,
 }: {
-  choice: ComputerChoice;
-  /** The model the message runs on (`ComputerChoice.modelFor`). */
-  model: ListedModel | undefined;
-  onOpenChange?: (open: boolean) => void;
-  /** Hears a model picked, after it is the composer's. */
-  onPick?: (model: ListedModel) => void;
-  onReturnFocus: () => void;
-  /** Open from outside, as a note's Choose model opens it. */
-  open?: boolean;
-}) {
-  const label = model?.name ?? "Default model";
-  return (
-    <DropdownMenu onOpenChange={onOpenChange} open={open}>
-      <DropdownMenuTrigger asChild>
-        <button
-          aria-label={`Model: ${label}`}
-          className="flex h-auto max-w-full min-w-0 shrink items-center gap-2 rounded-lg px-1.5 py-1 text-xs leading-4 font-medium text-gray-400 dark:text-gray-500"
-          role="combobox"
-          type="button"
-        >
-          <span className="min-w-0 truncate @max-[16rem]/composer:hidden">
-            {label}
-          </span>
-          <CaretDownIcon className="size-3 shrink-0 @max-[12rem]/composer:hidden" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="max-h-80 w-64 overflow-y-auto scroll-fade-y"
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          onReturnFocus();
-        }}
-        side="top"
-      >
-        {choice.models === undefined ? (
-          <DropdownMenuCheckboxItem checked>
-            Default model
-          </DropdownMenuCheckboxItem>
-        ) : (
-          Object.entries(group(choice.models, (each) => each.provider)).map(
-            ([provider, listed]) => (
-              <DropdownMenuGroup key={provider}>
-                <ProviderHead provider={provider} />
-                {(listed ?? []).map((each) => (
-                  <DropdownMenuCheckboxItem
-                    checked={
-                      each.provider === model?.provider && each.id === model.id
-                    }
-                    key={`${each.provider}:${each.id}`}
-                    onSelect={() => {
-                      choice.pickModel(each);
-                      onPick?.(each);
-                    }}
-                  >
-                    <span className="truncate">{each.name}</span>
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuGroup>
-            ),
-          )
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+  device: string;
+  models: readonly ListedModel[];
+  providerNames: ReadonlyMap<string, string>;
+}): AIGatewayModel.Type[] {
+  return models.flatMap((model) => {
+    const provider = AIProviderTypeSchema.safeParse(model.provider);
+    if (!provider.success) {
+      return [];
+    }
+    const { default: _default, id, provider: _kind, ...shown } = model;
+    const author = shown.author ?? provider.data;
+    const params = {
+      provider: provider.data,
+      providerConfigId: AIProviderConfigIdSchema.parse(
+        `${device}:${provider.data}`,
+      ),
+    };
+    const canonicalId = AIGatewayModelURI.CanonicalIdSchema.parse(id);
+    return [
+      {
+        ...shown,
+        author,
+        canonicalId,
+        features: shown.features ?? [],
+        params,
+        providerId:
+          shown.providerId ?? AIGatewayModel.ProviderIdSchema.parse(id),
+        providerName: providerNames.get(provider.data) ?? provider.data,
+        tags: shown.tags ?? [],
+        uri: AIGatewayModelURI.fromModel({ author, canonicalId, params }),
+      },
+    ];
+  });
 }
 
-/** A provider's mark and name over the models another computer lists through it. */
-function ProviderHead({ provider }: { provider: string }) {
+/**
+ * The model a message going to another computer runs on, and the model
+ * picker's props for it: that computer's models in the picker this
+ * computer's use, with that one chosen, and a pick kept as that computer's.
+ */
+export function useModelPickerThere({
+  choice,
+  onPick,
+  ownURI,
+}: {
+  choice: ComputerChoice;
+  /** Hears a model picked, after it is the composer's. */
+  onPick?: (model: ListedModel) => void;
+  /** The composer's own model, which runs there where that computer lists it. */
+  ownURI: string | undefined;
+}) {
+  const model = choice.modelFor(ownURI);
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
-  const type = AIProviderTypeSchema.safeParse(provider);
-  return (
-    <DropdownMenuLabel className="flex items-center gap-2">
-      {type.success && <AIProviderIcon className="size-4" type={type.data} />}
-      {(type.success && providerMetadataMap.get(type.data)?.name) || provider}
-    </DropdownMenuLabel>
+  const providerNames = new Map(
+    [...providerMetadataMap].map(([type, metadata]) => [type, metadata.name]),
   );
+  const listed = choice.models;
+  const models =
+    listed && choice.sendsOn !== undefined
+      ? pickerModelsOf({
+          device: choice.sendsOn,
+          models: listed,
+          providerNames,
+        })
+      : undefined;
+  const selectedModel = models?.find(
+    (each) =>
+      model !== undefined &&
+      each.params.provider === model.provider &&
+      each.canonicalId === model.id,
+  );
+  const pickerProps = {
+    choice: choice.modelChoice,
+    isLoading: models === undefined,
+    isOtherComputer: true,
+    models,
+    modelURI: selectedModel?.uri,
+    onChoiceChange: choice.pickModelChoice,
+    onValueChange: (
+      uri: AIGatewayModelURI.Type,
+      picked?: { choice: ModelChoice | undefined },
+    ) => {
+      const read = readModelURI(uri);
+      const pickedModel =
+        read === null
+          ? undefined
+          : listed?.find(
+              (each) =>
+                each.provider === read.provider && each.id === read.canonicalId,
+            );
+      if (pickedModel === undefined) {
+        return;
+      }
+      choice.pickModel(pickedModel, picked?.choice);
+      onPick?.(pickedModel);
+    },
+    selectedModel,
+  };
+  return { model, pickerProps };
 }
 
 /**

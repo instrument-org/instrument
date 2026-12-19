@@ -113,9 +113,9 @@ import { toast } from "@/client/lib/toast";
 import { useChatNote } from "../billing/chat-note";
 import { ComposerDraftContext } from "../composer-draft-context";
 import {
-  ComputerModelPicker,
   ComputerPicker,
   useComputerChoice,
+  useModelPickerThere,
 } from "../computer-picker";
 import {
   isAsleepAWhile,
@@ -127,6 +127,7 @@ import {
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { getSharedNow } from "@/client/lib/relative-time";
 import { isInside } from "@/shared/window/host-path";
+import { ModelPicker } from "../model-picker";
 import { PromptInput, type PromptInputRef } from "../prompt-input";
 import { RepliesWaiting } from "../replies-waiting";
 import { UnsentAskNote } from "../unsent-ask-note";
@@ -397,6 +398,27 @@ export function ChatConversation({
   >(initialSelectedModelURI);
   const [lastInitialSelectedModelURI, setLastInitialSelectedModelURI] =
     useState(initialSelectedModelURI);
+  const modelPickerThere = useModelPickerThere({
+    choice: computerChoice,
+    onPick: (picked) => {
+      // Picked from a note saying the other computer lacks the model: the
+      // message goes to it again on this one.
+      if (
+        turnElsewhere?.status === "refused" &&
+        turnElsewhere.reason === "no-model"
+      ) {
+        askAgain({
+          id: chatId,
+          model: {
+            id: picked.id,
+            name: picked.name,
+            provider: picked.provider,
+          },
+        });
+      }
+    },
+    ownURI: selectedModelURI,
+  });
 
   if (initialSelectedModelURI !== lastInitialSelectedModelURI) {
     setLastInitialSelectedModelURI(initialSelectedModelURI);
@@ -849,10 +871,7 @@ export function ChatConversation({
   // start a second turn there, so it runs here until the chat is at rest.
   const sendsOn = isChatRunning ? undefined : computerChoice.sendsOn;
   // The model it runs on there, out of what that computer lists.
-  const modelThere =
-    sendsOn === undefined
-      ? undefined
-      : computerChoice.modelFor(selectedModelURI);
+  const modelThere = sendsOn === undefined ? undefined : modelPickerThere.model;
   const elsewhereComputer = computerChoice.computers.find(
     (device) => device.device === turnElsewhere?.device,
   );
@@ -1622,23 +1641,17 @@ export function ChatConversation({
       modelChoice={modelChoice}
       modelElsewhere={
         sendsOn !== undefined && draftKey.scope === "chat" ? (
-          <ComputerModelPicker
-            choice={computerChoice}
-            model={modelThere}
-            onOpenChange={setComputerModelsOpen}
-            onPick={(picked) => {
-              // Picked from a note saying the other computer lacks the
-              // model: the message goes to it again on this one.
-              if (
-                turnElsewhere?.status === "refused" &&
-                turnElsewhere.reason === "no-model"
-              ) {
-                askAgain({ id: chatId, model: picked });
-              }
-            }}
-            onReturnFocus={() => {
+          <ModelPicker
+            {...modelPickerThere.pickerProps}
+            align="end"
+            className="min-w-0 shrink"
+            disabled={isSending}
+            hasShortcut
+            onClose={() => {
+              setComputerModelsOpen(false);
               promptEditor?.focus();
             }}
+            onOpenChange={setComputerModelsOpen}
             open={isComputerModelsOpen}
           />
         ) : undefined
@@ -1746,6 +1759,9 @@ export function ChatConversation({
                 ...(sendsWhenDone && { whenDone: sendsWhenDone }),
                 ...(sendsOn !== undefined && {
                   runOn: {
+                    ...(computerChoice.modelChoice && {
+                      choice: computerChoice.modelChoice,
+                    }),
                     device: sendsOn,
                     ...(modelThere && {
                       model: {

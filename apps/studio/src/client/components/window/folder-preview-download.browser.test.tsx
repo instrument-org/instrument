@@ -39,18 +39,22 @@ function answer() {
 
 /** The files a cloud download was asked for, by path. */
 function downloadsAsked() {
-  return sharedQueryClient
-    .getQueryCache()
-    .findAll({ queryKey: rpcClient.files.downloadFromCloud.key() })
-    .map((query) => {
-      // An oRPC key: the route's path, then what it was called with.
-      const [, options] = query.queryKey as [
-        unknown,
-        { input?: { path?: string } },
-      ];
-      return options.input?.path;
-    })
-    .toSorted();
+  return (
+    sharedQueryClient
+      .getQueryCache()
+      .findAll({ queryKey: rpcClient.files.downloadFromCloud.key() })
+      .map((query) => {
+        // An oRPC key: the route's path, then what it was called with.
+        const [, options] = query.queryKey as [
+          unknown,
+          { input?: { path?: string } },
+        ];
+        return options.input?.path;
+      })
+      // A tab with no file to show keeps a disabled download query, never asked.
+      .filter((path) => path !== undefined)
+      .toSorted()
+  );
 }
 
 const row = (path: string) =>

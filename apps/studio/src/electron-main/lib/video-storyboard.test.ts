@@ -202,8 +202,27 @@ describe.skipIf(process.platform === "win32")("videoStoryboard", () => {
     expect(await videoStoryboard(video, deps)).not.toBeNull();
   });
 
-  it("kills a run under way when its only asker goes", async () => {
-    const deps = await freshDeps("killed");
+  it("finishes a run under way when its only asker goes for a moment", async () => {
+    const deps = await freshDeps("left-for-a-moment");
+    const controller = new AbortController();
+    const asked = videoStoryboard(video, deps, controller.signal);
+    await vi.waitFor(
+      async () => {
+        expect(await runCount()).toBe(1);
+      },
+      { interval: 1 },
+    );
+    controller.abort();
+    expect(await asked).toBeNull();
+    await vi.waitFor(async () => {
+      expect(await storyboardSheet(video, deps)).not.toBeNull();
+    });
+    expect(await videoStoryboard(video, deps)).not.toBeNull();
+    expect(await runCount()).toBe(1);
+  });
+
+  it("kills a run under way once its askers have been gone a while", async () => {
+    const deps = { ...(await freshDeps("killed")), leftGraceMs: 0 };
     // An ffmpeg that takes its time, so the run is under way when it is left.
     const slow = path.join(root, "slow-ffmpeg.sh");
     await fs.writeFile(
@@ -211,10 +230,13 @@ describe.skipIf(process.platform === "win32")("videoStoryboard", () => {
       `#!/bin/sh\necho run >> "${path.join(root, "runs.log")}"\nexec sleep 30\n`,
       { mode: 0o755 },
     );
+    // A video of its own, so no later test joins this run while it stops.
+    const held = path.join(root, "held.mp4");
+    await fs.copyFile(video, held);
     const controller = new AbortController();
     const started = Date.now();
     const asked = videoStoryboard(
-      video,
+      held,
       { ...deps, ffmpeg: slow },
       controller.signal,
     );
@@ -231,7 +253,10 @@ describe.skipIf(process.platform === "win32")("videoStoryboard", () => {
   });
 
   it("never runs ffmpeg for an ask given up while it waits its turn", async () => {
-    const deps = await freshDeps("dropped-from-queue");
+    const deps = {
+      ...(await freshDeps("dropped-from-queue")),
+      leftGraceMs: 0,
+    };
     // An ffmpeg that takes its time, so the first run holds the queue.
     const slow = path.join(root, "slow-ffmpeg.sh");
     await fs.writeFile(
@@ -241,10 +266,12 @@ describe.skipIf(process.platform === "win32")("videoStoryboard", () => {
     );
     const waiting = path.join(root, "waiting.mp4");
     await fs.copyFile(video, waiting);
+    const holding = path.join(root, "holding.mp4");
+    await fs.copyFile(video, holding);
     const running = new AbortController();
     const queued = new AbortController();
     const first = videoStoryboard(
-      video,
+      holding,
       { ...deps, ffmpeg: slow },
       running.signal,
     );

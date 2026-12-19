@@ -3,7 +3,10 @@ import { type Stopper } from "../../schemas/stop-notice";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type AskAnswer, type AskRecord } from "../../schemas/ask";
-import { type TaskAsk } from "../../schemas/task-ask";
+import {
+  type DeviceAnswerGiven,
+  type DeviceAsk,
+} from "../../schemas/device-ask";
 import { type FoldedTick, tickKey } from "../../schemas/checklist-tick";
 import {
   cardEditKey,
@@ -110,8 +113,10 @@ export interface FoldedSession {
   sites?: string[];
   /** What the chat waits on the person for, each as its newest `ask` record has it. */
   asks?: AskRecord[];
-  /** The tasks the chat asked other computers to run, each as its newest `taskAsk` record has it. */
-  taskAsks?: TaskAsk[];
+  /** What one device asked another to do in the chat, each as its newest `deviceAsk` record has it. */
+  deviceAsks?: DeviceAsk[];
+  /** Every `deviceAnswer` record, from every device, in log order. */
+  deviceAnswers?: DeviceAnswerGiven[];
   /** Every `answer` record to an ask, from every device, in log order. */
   answers?: AskAnswer[];
   /** Each task list item ticked or unticked in a reply, its newest `tick` standing. */
@@ -165,7 +170,8 @@ interface SessionState {
   sites?: Newest<string[]>;
   stopped?: Newest<NonNullable<FoldedSession["stopped"]>>;
   asks: Map<string, Newest<AskRecord>>;
-  taskAsks: Map<string, Newest<TaskAsk>>;
+  deviceAsks: Map<string, Newest<DeviceAsk>>;
+  deviceAnswers: Newest<DeviceAnswerGiven>[];
   answers: Newest<AskAnswer>[];
   ticks: Map<string, Newest<FoldedTick>>;
   cardEdits: Map<string, Newest<FoldedCardEdit>>;
@@ -444,8 +450,20 @@ export class ChatFold {
       case "ask":
         keepNewest(session.asks, record.ask.id, record.ask, place);
         break;
-      case "taskAsk":
-        keepNewest(session.taskAsks, record.task.id, record.task, place);
+      case "deviceAsk":
+        keepNewest(session.deviceAsks, record.ask.id, record.ask, place);
+        break;
+      case "deviceAnswer":
+        session.deviceAnswers.push({
+          place,
+          value: {
+            ask: record.ask,
+            at: record.at,
+            device: header.device,
+            result: record.result,
+            ...(record.reason === undefined ? {} : { reason: record.reason }),
+          },
+        });
         break;
       case "answer":
         session.answers.push({
@@ -537,7 +555,8 @@ export class ChatFold {
     const session: SessionState = {
       answers: [],
       asks: new Map(),
-      taskAsks: new Map(),
+      deviceAnswers: [],
+      deviceAsks: new Map(),
       cardEdits: new Map(),
       edits: new Map(),
       headers: new Map(),
@@ -803,8 +822,13 @@ function folded(
     ...(session.asks.size > 0 && {
       asks: [...session.asks.values()].map(({ value }) => value),
     }),
-    ...(session.taskAsks.size > 0 && {
-      taskAsks: [...session.taskAsks.values()].map(({ value }) => value),
+    ...(session.deviceAsks.size > 0 && {
+      deviceAsks: [...session.deviceAsks.values()].map(({ value }) => value),
+    }),
+    ...(session.deviceAnswers.length > 0 && {
+      deviceAnswers: session.deviceAnswers
+        .toSorted((a, b) => compare(a.place, b.place))
+        .map(({ value }) => value),
     }),
     ...(session.answers.length > 0 && {
       answers: session.answers

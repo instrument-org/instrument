@@ -30,8 +30,10 @@ const LOG_RECORDS = {
   tick: "the user ticked (`checked`) or unticked an item of a task list in a reply: the reply's text part in `part`, the item's words in `item`, and `written`, how the reply wrote it; the newest record of a `part` and `item` stands",
   cardEdit:
     "the user edited a message card in a reply before sending it: the card in `card` (the reply's text part in `partId`, its place among that part's message fences in `fence`), and its words and recipients as edited in `words`, or no `words` when they put it back as written; the newest record of a card stands",
-  taskAsk:
-    "a task the chat asked another of the user's computers to run, whole in `task`: its session `id`, the computer's `device`, its `handle`, `title` and `brief`, and the chat's message it carries on from in `forkedAt`, written by the asking computer; that computer alone writes the task's own log, and `withdrawn` takes the ask back before it started; the newest record of a task's `id` stands",
+  deviceAsk:
+    "something one of the user's devices asked another to do in the chat, whole in `ask`: its `id`, its `kind` (`task`: start the task in `task`, its session, `handle`, `title`, `brief` and the chat's message it carries on from in `forkedAt`; `stop`: stop the turn of the session in `stop`; `turn`: run the chat's turn for the message in `turn`), the device it names in `device`, the one that asked in `from`, and `withdrawn` when taken back before an answer; the newest record of an ask's `id` stands",
+  deviceAnswer:
+    "the answer of the device a `deviceAsk` names, the device being the log's: `ask` is the ask's id, `result` `taken` or `refused`, with the refusal's `reason` (`expired`, `future`, `withdrawn`, `unknown-kind`, `ended`, `missing-file`); written once before acting, the first from that device standing, and one from any other device counting for nothing",
 } satisfies Record<LogRecord["t"], string>;
 
 /** Every role a message record has. */

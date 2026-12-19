@@ -5,6 +5,11 @@ import {
   stopRunningProcesses,
 } from "../../background-processes";
 import { isWorking, leftRunning } from "../../chat/activity";
+import {
+  askStopElsewhere,
+  runsElsewhere,
+  workingElsewhere,
+} from "../../chat/tasks-elsewhere";
 import { type ChatTask } from "../../chat/children";
 import { describeLeftRunning } from "../../chat/left-running";
 import { cutForNote, lastAssistantText } from "../../chat/latest-session";
@@ -16,6 +21,7 @@ import {
 import { closeAsksOf } from "../../chat/asks";
 import { openAsksOf } from "../../chat/open-asks";
 import { getWorkspaceActorRef } from "../../workspace-actor-ref";
+import { listComputers } from "../../computers";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { type CapabilityContext, defineCapability } from "../define";
 import { requireChild, requireHere } from "./children";
@@ -82,15 +88,21 @@ async function runStop(
     );
   }
   const task = await requireChild(first, context);
-  await requireHere(task, "stop");
+  // Another computer's task can be asked to end its turn; what it runs
+  // in the background there is that computer's alone to stop.
+  if (processId !== undefined || all) {
+    await requireHere(task, "stop");
+  }
   if (processId !== undefined) {
     return await stopBackground(task, processId);
   }
   const others = await Promise.all(
     more.map((raw) => requireChild(raw, context)),
   );
-  for (const each of others) {
-    await requireHere(each, "stop");
+  if (all) {
+    for (const each of others) {
+      await requireHere(each, "stop");
+    }
   }
   const said: string[] = [];
   for (const each of [task, ...others]) {
@@ -109,6 +121,9 @@ async function stopOne(
   task: ChatTask,
   { all, context }: { all: boolean; context: CapabilityContext },
 ) {
+  if (await runsElsewhere(task.chatId, task.id)) {
+    return await stopElsewhere(task);
+  }
   const turn = isWorking(task.chatId, task.id)
     ? await stopTurn(task, context)
     : (await openAsksOf(task.chatId, task.id)).length > 0
@@ -122,6 +137,22 @@ async function stopOne(
     return turn;
   }
   return `${turn}It left running in the background: ${background.map((process) => describeLeftRunning(process)).join(", ")}. \`${TASK_COMMAND.name} stop ${task.handle} <bg id>\` stops one, \`${TASK_COMMAND.name} stop ${task.handle} --all\` every one.\n`;
+}
+
+/**
+ * Asks the computer a task runs on to end its turn. Its log says when it
+ * has, and the chat is told as of any task that computer runs.
+ */
+async function stopElsewhere(task: ChatTask) {
+  if (!(await workingElsewhere(task.chatId, task.id))) {
+    return `${task.handle} is not running.\n`;
+  }
+  const asked = await askStopElsewhere(task.chatId, task.id, "agent");
+  const name = asked
+    ? ((await listComputers()).find(({ device }) => device === asked.device)
+        ?.name ?? "the other computer")
+    : "the other computer";
+  return `Asked ${name} to stop ${task.handle}. You will be told when it has stopped.\n`;
 }
 
 /**

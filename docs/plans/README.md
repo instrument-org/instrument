@@ -78,7 +78,7 @@ Each entry is the plan's title and the opening of its status.
 - [Seeded, disposable workspaces for driving and testing Studio](seeded-test-workspaces.md): Corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` wiring landed, on the 2.0 chat layout.
 - [Seeded workspaces on the Windows test host](seeded-workspaces-on-windows.md): The helper side has landed;
 - [Semantic prompt composer](semantic-prompt-composer.md): Landed for skills and apps, deferred for the rest.
-- [Sends to other computers as chat records](sends-to-other-computers-as-chat-records.md): Approved, not started.
+- [Sends to other computers as chat records](sends-to-other-computers-as-chat-records.md): Approved;
 - [Sign in through the API, and run without one](sign-in-through-the-api.md): Sign-in through the API is built on both sides (`922527fee`), and the production build no longer requires any variable.
 - [Sign in with Apple](sign-in-with-apple.md): Planned, not started.
 - [Structure after the chat rework](structure-after-the-chat-rework.md): In progress.

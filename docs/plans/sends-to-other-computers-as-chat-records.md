@@ -1,6 +1,6 @@
 # Sends to other computers as chat records
 
-Status: open. Approved, not started. Replaces asked drafts, for the computers and the phone alike, with one ask and answer record for every action one device asks of another: running a message's turn, starting a task, stopping either.
+Status: open. Approved; steps 1, 2 and 5 built, the message id floor moved to step 3. Replaces asked drafts, for the computers and the phone alike, with one ask and answer record for every action one device asks of another: running a message's turn, starting a task, stopping either.
 
 ## Why
 
@@ -128,9 +128,9 @@ Checked across the app; each named with what it does now:
 
 The records, answering them and Stop are not flagged: nothing reaches a computer unless one of the person's devices asks. `other_computers` hides only what offers to send work elsewhere, the composer's computer picker and the agent's `task new --on`, so a person never meets another computer they didn't choose.
 
-1. **Records.** `deviceAsk` and `deviceAnswer` in `records/record.ts`, folded into one state per ask (pending, taken, refused with its reason, withdrawn) by `ChatReads.deviceAsks`, `ChatWrites.deviceAsk` and `ChatWrites.deviceAnswer`, the records guide entry the agent reads, and the message id floor. No behavior.
+1. **Records.** `deviceAsk` and `deviceAnswer` in `records/record.ts`, folded into one state per ask (pending, taken, refused with its reason, withdrawn) by `ChatReads.deviceAsks`, `ChatWrites.deviceAsk` and `ChatWrites.deviceAnswer`, and the records guide entry the agent reads. No behavior.
 2. **Answering, and tasks onto it.** The one taker per computer, on arrival and launch; the refusal reasons; `TAKE_MS` and `GIVE_UP_MS`. `taskAsk` moves to `kind: "task"`.
-3. **Running a turn.** The readiness check; the computer's note split out of `newMessage`; the grant; `addMessage` with `saved: true`; the model check and `routeModel`; naming the chat; `takesTurns` in `status.json`.
+3. **Running a turn.** The message id floor; the readiness check; the computer's note split out of `newMessage`; the grant; `addMessage` with `saved: true`; the model check and `routeModel`; naming the chat; `takesTurns` in `status.json`.
 4. **Asking from the composer.** Wireframed and approved before it is built. The message route's `runOn`; the draft claimed and settled here; the new chat made here; the model and choice settings; refusal of places that cannot go; the computer picker and the per-computer model lists; the end line's states; Undo send, the give-up time and Run here; `openTurn` and `chats list` naming the ask's computer.
 5. **Stop elsewhere.** The `stop` kind, for turns and tasks; then the side panel shows a chat working on another computer, with a Stop that works.
 6. **Retire asked drafts for computers.** The picker's `ask` draft op and the "Waiting for"/"Sent to" bubble go.

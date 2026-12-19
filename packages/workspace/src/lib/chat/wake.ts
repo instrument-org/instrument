@@ -52,13 +52,13 @@ import { type ChatId } from "../../schemas/chat-id";
 import { sleepsBetween } from "../awake-clock";
 import { startAskedTask } from "../capabilities/task/fork";
 import { onChatArrival } from "../records/take-arrivals";
-import { otherComputersOn } from "../computers";
 import {
+  type AskActions,
+  answerAsksHere,
+  answerAsksLeftHere,
   askedFromElsewhere,
   newsOfAsks,
   runsElsewhere,
-  startTasksAskedHere,
-  startTasksLeftAskedHere,
   watchAsksLeftOpen,
   watchedAsks,
 } from "./tasks-elsewhere";
@@ -133,44 +133,49 @@ export function startChatWake(
         getWorkspaceConfig().captureException(error);
       });
   });
-  // Another computer's files bring the tasks this one asked it to run, and
-  // the asks other computers made of this one.
+  // What this computer does for an ask another of the person's devices
+  // made of it, once it has answered it taken.
+  const actions: AskActions = {
+    isRunning: (chatId, sessionId) => isWorking(chatId, sessionId),
+    startTask: startAskedTask,
+    stop: async (chatId, sessionId, by) => {
+      // The computer that asked tells the chat of the stop, from the log.
+      workspaceRef.send({
+        type: "stopSessions",
+        value: {
+          id: chatId,
+          notice: { by, wakesChat: false },
+          ...(by === "agent" ? { reason: "chat" } : {}),
+          sessionId,
+        },
+      });
+    },
+  };
+  // Another computer's files bring news of the tasks this one asked it to
+  // run, and the asks other devices made of this one. Every computer
+  // answers its own devices' asks, whichever features are on. All of it
+  // runs one step at a time on `previous`, so an ask is answered once.
   onChatArrival((chatId) => {
-    if (!otherComputersOn()) {
-      return;
-    }
     previous = previous
       .then(async () => {
-        await startTasksAskedHere(chatId, startAskedTask);
+        await answerAsksHere(chatId, actions);
         await tellOfAsks(chatId, workspaceRef);
       })
       .catch((error: unknown) => {
         getWorkspaceConfig().captureException(error);
       });
   });
-  // What no arrival brings again is looked for once the flag is on, at
-  // launch or when it is turned on: this computer's asks left open, and
-  // asks of this computer that reached it while it was closed or off.
-  let lookedWhileOn = false;
-  const lookOnceOn = () => {
-    if (!otherComputersOn()) {
-      lookedWhileOn = false;
-      return;
-    }
-    if (lookedWhileOn) {
-      return;
-    }
-    lookedWhileOn = true;
-    previous = previous
-      .then(async () => {
-        await watchAsksLeftOpen();
-        await startTasksLeftAskedHere(startAskedTask);
-      })
-      .catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error);
-      });
-  };
-  lookOnceOn();
+  // What no arrival brings again is looked for at launch: this computer's
+  // asks left open, and asks of this computer that reached it while it was
+  // closed.
+  previous = previous
+    .then(async () => {
+      await watchAsksLeftOpen();
+      await answerAsksLeftHere(actions);
+    })
+    .catch((error: unknown) => {
+      getWorkspaceConfig().captureException(error);
+    });
   // A task that stops making progress wakes its chat with where it is, so
   // a hung model call or a task lost in the weeds is found by the agent
   // rather than by the person. One still calling tools never does.
@@ -178,7 +183,6 @@ export function startChatWake(
     checkStalls(workspaceRef, callWaitMs).catch((error: unknown) => {
       getWorkspaceConfig().captureException(error);
     });
-    lookOnceOn();
     // An ask another computer has not started is news only with time, so
     // the clock checks the asks this process has seen.
     for (const chatId of watchedAsks()) {

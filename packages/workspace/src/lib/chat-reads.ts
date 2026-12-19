@@ -6,7 +6,7 @@ import { type FoldedCardEdit } from "../schemas/message-card-edit";
 import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
-import { type TaskAsk } from "../schemas/task-ask";
+import { type DeviceAskState, deviceAskStates } from "../schemas/device-ask";
 import { TypedError } from "./errors";
 import { readWithin } from "./workspace-files";
 import { type ChatRead, writingChatRecords } from "./records/chat-records";
@@ -370,18 +370,23 @@ export namespace ChatReads {
     });
   }
 
-  /** The tasks the chat asked other computers to run, each as it was last written. */
-  export function taskAsks({
+  /**
+   * What the chat's devices asked one another to do, each as last written,
+   * with where it stands: the first answer of the device it names decides.
+   */
+  export function deviceAsks({
     chatId,
     sessionId,
   }: {
     chatId: ChatId;
     sessionId: StoreId.Session;
-  }): ResultAsync<TaskAsk[], Failure> {
+  }): ResultAsync<DeviceAskState[], Failure> {
     return read(chatId).andThen((chat) => {
       const found = chat.chat.sessions.find(({ id }) => id === sessionId);
       return found
-        ? okAsync(found.taskAsks ?? [])
+        ? okAsync(
+            deviceAskStates(found.deviceAsks ?? [], found.deviceAnswers ?? []),
+          )
         : errAsync(missingSession(chatId, sessionId));
     });
   }

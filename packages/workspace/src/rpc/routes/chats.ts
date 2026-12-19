@@ -115,8 +115,9 @@ const ChildTaskSchema = ChatTaskSchema.extend({
   /** The label of its newest step of its own, when it gave one. */
   step: z.string().optional(),
   /**
-   * Whether a stop has something to end: an agent at work, or a wait on a
-   * card it ran into, which the stop takes it off.
+   * Whether a stop has something to end: an agent at work, here or on
+   * another computer, or a wait on a card it ran into, which the stop
+   * takes it off.
    */
   stoppable: z.boolean(),
   /** Whether an agent of its is at work. */
@@ -135,7 +136,8 @@ async function childTasks(id: ChatId): Promise<ChildTask[]> {
 async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
   const ref = { sessionId: task.id, chatId: id };
   const running = isWorking(id, task.id);
-  // Another computer's task is at work there and stops only there.
+  // Another computer's task is at work there, and its Stop asks that
+  // computer to stop it.
   const working = running || (await workingElsewhere(id, task.id));
   const messages = await ownMessages(ref);
   const step = latestStepIn(messages);
@@ -144,7 +146,7 @@ async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
     slices: taskSlices(messages),
     status: await taskStatus({ ...ref, isRunning: working }),
     ...(step ? { step } : {}),
-    stoppable: running || (await openAsksOf(id, task.id)).length > 0,
+    stoppable: working || (await openAsksOf(id, task.id)).length > 0,
     working,
   };
 }

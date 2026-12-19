@@ -11,6 +11,7 @@ import { markChatStopped } from "./chats";
 import { listChildTasks } from "./children";
 import { openAsks, openAsksOf, openQuestions } from "./open-asks";
 import { type TakenBack, takeBackUnanswered } from "./take-back";
+import { askStopElsewhere, workingElsewhere } from "./tasks-elsewhere";
 import { noteTaskStoppedOnCard } from "./wake";
 import { takeWhenDone } from "./when-done-sends";
 
@@ -91,6 +92,15 @@ export async function stopChat(
       ),
     )
   ).filter((task) => task !== undefined);
+  // A task at work on another computer stops there: that computer is asked
+  // to, and its log says when it has.
+  await Promise.all(
+    stopsTasks.map(async (task) => {
+      if (await workingElsewhere(chatId, task)) {
+        await askStopElsewhere(chatId, task, "person");
+      }
+    }),
+  );
   // A task the person stops ends what it runs in the background too, as
   // the agent's `instrument task stop --all` does. A job handed to the task is the
   // task's, so this reaches it. A process can take seconds to go, so the

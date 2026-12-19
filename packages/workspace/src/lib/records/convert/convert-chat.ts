@@ -380,7 +380,8 @@ const RESTATES = {
   stop: true,
   tick: false,
   cardEdit: false,
-  taskAsk: false,
+  deviceAsk: false,
+  deviceAnswer: false,
 } satisfies Record<LogRecord["t"] | SettingRecord["t"], boolean>;
 
 /**

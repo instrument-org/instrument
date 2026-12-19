@@ -103,23 +103,27 @@ describe("a task started on another device", () => {
     );
     const ask = {
       at: at(2),
-      brief: "Turn off Slack sounds.",
       device: DEVICE_B,
       from: DEVICE_A,
-      forkedAt: messageId(1),
-      handle: "t1",
-      id: TASK,
-      title: "Turn off Slack sounds",
+      id: "ask-1",
+      kind: "task",
+      task: {
+        brief: "Turn off Slack sounds.",
+        forkedAt: messageId(1),
+        handle: "t1",
+        session: TASK,
+        title: "Turn off Slack sounds",
+      },
     };
-    await asker.taskAsk(CHAT, CHAT_SESSION, ask);
-    await asker.taskAsk(CHAT, CHAT_SESSION, { ...ask, withdrawn: true });
+    await asker.deviceAsk(CHAT, CHAT_SESSION, ask);
+    await asker.deviceAsk(CHAT, CHAT_SESSION, { ...ask, withdrawn: true });
 
     // Unheld on this device until something reads it.
     await runner.read(CHAT);
     await runner.catchUp(CHAT);
     const { chat } = await runner.read(CHAT);
     expect(
-      chat.sessions.find(({ id }) => id === CHAT_SESSION)?.taskAsks,
+      chat.sessions.find(({ id }) => id === CHAT_SESSION)?.deviceAsks,
     ).toEqual([{ ...ask, withdrawn: true }]);
   });
 });

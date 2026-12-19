@@ -153,8 +153,8 @@ function handedJobs(args: string[], sessionId: StoreId.Session): string[] {
 
 /**
  * Asks another of the person's computers to run a task of the chat, named
- * by `on`: the `taskAsk` that computer starts it from once it has the
- * chat's records (`startAskedTask`). Refused where the flag is off, for
+ * by `on`: the `deviceAsk` that computer answers and starts it from once
+ * it has the chat's records (`startAskedTask`). Refused where the flag is off, for
  * this computer, and for one that does not take tasks.
  */
 async function askElsewhere({
@@ -189,7 +189,7 @@ async function askElsewhere({
   }
   if (!computer.takesTasks) {
     throw new Error(
-      `--on: ${computer.name} does not take tasks. Tasks on other computers are off there, or its Instrument is older than this one.`,
+      `--on: ${computer.name} does not take tasks. Its Instrument is older than this one.`,
     );
   }
   const ask = await askTask(chatId, {

@@ -181,7 +181,10 @@ function ChatScreenOfRecord({
   });
   const [defaultModelURI, , , defaultModelChoice] = useDefaultModelURI();
   const openFile = useContext(FileOpenContext);
-  const createMessage = useMutation(createMessageOptions());
+  // `mutate` alone: the mutation's result is a new object on every render,
+  // and the window context below, which every screen of the chat reads,
+  // would be new with it.
+  const { mutate: createMessage } = useMutation(createMessageOptions());
   // What was marked in files and moved into this chat's composer goes
   // with its next message, as pills there.
   const groupAsks = useComposerAsks({ chatId, kind: "chat" });
@@ -259,7 +262,7 @@ function ChatScreenOfRecord({
               if (!modelURI) {
                 return;
               }
-              createMessage.mutate({
+              createMessage({
                 id: chatId,
                 modelURI,
                 prompt,

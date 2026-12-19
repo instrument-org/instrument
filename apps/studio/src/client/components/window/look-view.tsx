@@ -66,6 +66,7 @@ export function LookedAtFile({
   onClose,
   onOpen,
   page,
+  playerTakesKeyboard = true,
 }: {
   /** Added to the viewer's card, for a surface that draws it differently. */
   className?: string;
@@ -76,6 +77,8 @@ export function LookedAtFile({
   /** Opens the file where its folder opens files. */
   onOpen?: (tab: FileTab) => void;
   page?: ReactNode;
+  /** Whether a video or a sound's player takes the keyboard (`FileViewer`'s). */
+  playerTakesKeyboard?: boolean;
 }) {
   const fileUrl = useWatchedFileUrl(file.hostPath);
   if (fileUrl === undefined) {
@@ -103,6 +106,7 @@ export function LookedAtFile({
       // A page's file is looked at as the page itself, live, the way the tab
       // opening it shows it.
       {...(page ? { page } : {})}
+      playerTakesKeyboard={playerTakesKeyboard}
     />
   );
 }

@@ -18,3 +18,26 @@ export function togglePlayerIn(root: Element) {
   }
   return false;
 }
+
+/**
+ * Skips the player inside `root` back or on, for ← or → pressed outside it:
+ * the press is handed to the player as its own arrow, so it skips as far and
+ * shows it as the player's own key does. Says whether there was one.
+ */
+export function skipPlayerIn(
+  root: Element | null,
+  direction: "left" | "right",
+) {
+  // The player's own element, which its keys are heard on.
+  const player = root?.querySelector("[data-preset]");
+  if (!player) {
+    return false;
+  }
+  player.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      cancelable: true,
+      key: direction === "left" ? "ArrowLeft" : "ArrowRight",
+    }),
+  );
+  return true;
+}

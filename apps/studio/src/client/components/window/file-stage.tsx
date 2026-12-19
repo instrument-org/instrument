@@ -233,6 +233,8 @@ function StageVideo({
               setBroken(true);
             }}
             src={src}
+            // The columns keep the keyboard, whose arrows walk the folder.
+            takesKeyboard={false}
           />
         </Suspense>
       </div>

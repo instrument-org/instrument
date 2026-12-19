@@ -55,6 +55,7 @@ import {
 import { createPortal } from "react-dom";
 import { toast } from "@/client/lib/toast";
 import { drivePage } from "@/client/lib/browser-pool";
+import { skipPlayerIn } from "@/client/lib/media-players";
 
 import { useWindow } from "./context";
 import { heldThroughSlides } from "@/client/lib/page-width-hold";
@@ -651,6 +652,7 @@ export function ComputerPage({
     folderWidth,
     hasPreviewSpace,
     preview,
+    previewBody,
     previewPage,
     setBrowserBox,
     setPreviewBody,
@@ -1138,7 +1140,15 @@ export function ComputerPage({
                       onSortChange={sortBy}
                       onLeaveRoot={isRecents ? undefined : leaveRoot}
                       {...(previewPage === undefined
-                        ? {}
+                        ? hasPreviewSpace
+                          ? {
+                              // ← and → on the file skip the video or sound
+                              // the preview plays, as the player's own do.
+                              onArrowBesideFile: (
+                                direction: "left" | "right",
+                              ) => skipPlayerIn(previewBody, direction),
+                            }
+                          : {}
                         : {
                             // ← and → on the file go to its page as its own
                             // keys: a wireframe walks its frames.

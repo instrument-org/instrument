@@ -392,6 +392,8 @@ interface ViewerContext {
   page?: ReactNode;
   /** Whether video and audio may start playing as they open. */
   autoPlay: boolean;
+  /** Whether the video or sound player takes the keyboard from the screen around it. */
+  playerTakesKeyboard: boolean;
   /** Whether video and audio stay quiet whatever else is true. */
   silent: boolean;
   wrapLines: boolean;
@@ -435,7 +437,15 @@ const AudioPlayer = lazy(() =>
  * decided once, as it opens. Keyed per file by the caller.
  */
 function MediaViewer({
-  context: { atTime, autoPlay, fallback, file, onMediaError, silent },
+  context: {
+    atTime,
+    autoPlay,
+    fallback,
+    file,
+    onMediaError,
+    playerTakesKeyboard,
+    silent,
+  },
   kind,
 }: {
   context: ViewerContext;
@@ -480,6 +490,7 @@ function MediaViewer({
             onMediaError(kind === "audio" ? "mp3" : "mp4");
           }}
           src={file.url}
+          takesKeyboard={playerTakesKeyboard}
         />
       ) : (
         <VideoPlayer
@@ -490,6 +501,7 @@ function MediaViewer({
             onMediaError("mp4");
           }}
           src={file.url}
+          takesKeyboard={playerTakesKeyboard}
         />
       )}
     </ViewerSurface>
@@ -918,6 +930,7 @@ export function FileViewer({
   onLeaveSource,
   page,
   pageMenu,
+  playerTakesKeyboard = true,
   silent = false,
 }: {
   /** The page a PDF opens at, as a link to a page in it names. */
@@ -982,6 +995,12 @@ export function FileViewer({
   page?: ReactNode;
   /** The page's own items for the menu, while `page` is drawn: its zoom, Print and the rest a browser offers. */
   pageMenu?: ReactNode;
+  /**
+   * Whether a video or a sound's player takes the keyboard from the screen
+   * around it, so its keys answer without a click. Off beside a folder's
+   * rows, whose keys walk the folder.
+   */
+  playerTakesKeyboard?: boolean;
   /** Set where video and audio must never play sound, such as a thumbnail. */
   silent?: boolean;
 }) {
@@ -1185,6 +1204,7 @@ export function FileViewer({
     },
     ...(page === undefined ? {} : { page }),
     autoPlay,
+    playerTakesKeyboard,
     silent,
     wrapLines,
   };

@@ -297,6 +297,7 @@ export function useFolderPreview({
     folderWidth,
     hasPreviewSpace,
     preview,
+    previewBody,
     previewPage,
     setBrowserBox,
     setPreviewBody,

@@ -183,6 +183,9 @@ export function FilesPreviewBody({
         nameInRow
         onOpen={onOpen}
         {...(page ? { page } : {})}
+        // The rows keep the keyboard: their ← and → skip a video or a sound
+        // shown here, and Space plays and pauses it.
+        playerTakesKeyboard={false}
       />
     );
   }

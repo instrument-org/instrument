@@ -1,9 +1,11 @@
 import { AudioSkin } from "@/client/components/videojs/audio/skin";
 import { VideoSkin } from "@/client/components/videojs/video/skin";
+import { focusQuietly } from "@/client/lib/keyboard-home";
 import { readUnknownDuration } from "@/client/lib/media-duration";
 import { players } from "@/client/lib/media-players";
 import { useSiblingCaptions } from "@/client/lib/use-sibling-captions";
 import { useStoryboardTrack } from "@/client/lib/use-storyboard-track";
+import { useContainer } from "@videojs/react";
 import { Audio, AudioPlayer as AudioPlayerRoot } from "@videojs/react/audio";
 import { Video, VideoPlayer as VideoPlayerRoot } from "@videojs/react/video";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -15,7 +17,8 @@ const WATCHED_SECONDS = 10;
  * The file viewer's video player: Video.js over the file's own `<video>`,
  * starting as it opens where the viewer says it may, with the captions
  * file beside the video when there is one. The player's keys answer only
- * while it has the keyboard, so the screen around it keeps its own.
+ * while it has the keyboard, so the screen around it keeps its own; where it
+ * `takesKeyboard`, it has it from the moment it opens (`PlayerKeyboard`).
  *
  * It starts at `startAt` where the surface names a moment, as a reply's
  * card pressed at one does, and goes there again when a later ask names
@@ -33,6 +36,7 @@ export function VideoPlayer({
   onError,
   src,
   startAt,
+  takesKeyboard = true,
 }: {
   autoPlay: boolean;
   hostPath: string;
@@ -40,6 +44,8 @@ export function VideoPlayer({
   src: string;
   /** The moment in seconds it starts at; the start where left out. */
   startAt?: number;
+  /** Whether the player takes the keyboard from the screen around it (`PlayerKeyboard`). */
+  takesKeyboard?: boolean;
 }) {
   const captions = useSiblingCaptions(hostPath);
   const [wantsPreviews, setWantsPreviews] = useState(false);
@@ -119,6 +125,7 @@ export function VideoPlayer({
             />
           ) : null}
         </Video>
+        <PlayerKeyboard takes={takesKeyboard} />
       </VideoSkin>
     </VideoPlayerRoot>
   );
@@ -136,12 +143,15 @@ export function AudioPlayer({
   name,
   onError,
   src,
+  takesKeyboard = true,
 }: {
   autoPlay: boolean;
   compact?: boolean;
   name: string;
   onError: () => void;
   src: string;
+  /** Whether the player takes the keyboard from the screen around it (`PlayerKeyboard`). */
+  takesKeyboard?: boolean;
 }) {
   const mediaRef = usePlayerSession<HTMLAudioElement>(autoPlay);
   return (
@@ -159,6 +169,7 @@ export function AudioPlayer({
           }}
           src={src}
         />
+        <PlayerKeyboard takes={takesKeyboard} />
       </AudioSkin>
     </AudioPlayerRoot>
   );
@@ -217,6 +228,107 @@ function usePlayerSession<T extends HTMLMediaElement>(autoPlay: boolean) {
   // Decided once, as the player opens.
   useEffect(() => startSession(), []);
   return mediaRef;
+}
+
+/**
+ * Where a player's keys come from. One that `takes` the keyboard has it
+ * whenever it lands on the screen around the player, so its keys answer
+ * without a click, as a video opened on its own does on YouTube: as the
+ * player opens with the keyboard on something around it (its file's place,
+ * a Quick Look panel), and each time the keyboard comes back to the
+ * viewer's home (`data-keyboard-home`, a tab come back to). One that does
+ * not, in a folder's preview beside the rows whose arrows walk the folder,
+ * gives the keyboard back to where it was when it is pressed, so a click on
+ * the player never turns the arrows into its own; Tab still reaches it.
+ */
+function PlayerKeyboard({ takes }: { takes: boolean }) {
+  const container = useContainer();
+  useEffect(() => {
+    if (!container) {
+      return;
+    }
+    return takes
+      ? takeKeyboardFromAround(container)
+      : giveKeyboardBackOnPress(container);
+  }, [container, takes]);
+  return null;
+}
+
+function takeKeyboardFromAround(player: HTMLElement) {
+  const held = document.activeElement;
+  if (held !== player && held !== document.body && held?.contains(player)) {
+    focusQuietly(player);
+  }
+  const home = player.parentElement?.closest<HTMLElement>(
+    "[data-keyboard-home]",
+  );
+  if (!home) {
+    return;
+  }
+  const onFocus = (event: FocusEvent) => {
+    if (event.target === home) {
+      focusQuietly(player);
+    }
+  };
+  home.addEventListener("focus", onFocus);
+  return () => {
+    home.removeEventListener("focus", onFocus);
+  };
+}
+
+function giveKeyboardBackOnPress(player: HTMLElement) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  // From the press until its click has landed: the player takes the
+  // keyboard as the press lets go.
+  let isPressed = false;
+  player.addEventListener(
+    "pointerdown",
+    () => {
+      isPressed = true;
+      const release = () => {
+        // oxlint-disable-next-line studio/no-loose-timers -- the player takes the keyboard in its own handler of the release, after this one
+        setTimeout(() => {
+          isPressed = false;
+        });
+      };
+      for (const type of ["pointerup", "pointercancel"]) {
+        window.addEventListener(type, release, {
+          capture: true,
+          once: true,
+          signal,
+        });
+      }
+    },
+    { capture: true, signal },
+  );
+  player.addEventListener(
+    "focusin",
+    (event) => {
+      const { relatedTarget, target } = event;
+      // A menu the press opened, such as the speeds, is worked from its keys.
+      if (
+        !isPressed ||
+        !(target instanceof HTMLElement) ||
+        target.closest('[role="menu"]')
+      ) {
+        return;
+      }
+      if (
+        relatedTarget instanceof HTMLElement &&
+        relatedTarget.isConnected &&
+        !player.contains(relatedTarget)
+      ) {
+        relatedTarget.focus({ preventScroll: true });
+      } else {
+        target.blur();
+      }
+    },
+    { signal },
+  );
+  return () => {
+    controller.abort();
+  };
 }
 
 /** One player sounds at a time: the one that starts pauses the rest. */

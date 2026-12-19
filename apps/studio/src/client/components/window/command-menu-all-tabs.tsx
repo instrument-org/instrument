@@ -1,10 +1,11 @@
 import { FuzzyHighlight } from "@/client/components/fuzzy-highlight";
+import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { noResultsFor } from "@/client/lib/no-results";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { foldWords, matchName } from "@/shared/name-match";
 import { sideShare } from "@/shared/window/side-widths";
-import { projectsGroupIn } from "@/shared/window/tab-model";
+import { groupLayoutOf, projectsGroupIn } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { useAtomValue } from "jotai";
 import {
@@ -20,7 +21,7 @@ import {
 import { useAppsBySlug } from "./apps-by-slug";
 import { type Project } from "./chats";
 import { GroupRowLines } from "./group-row-lines";
-import { useTabPictures } from "./hover-pictures";
+import { useTabPictureRatios, useTabPictures } from "./hover-pictures";
 import { type OpenGroupRow, useOpenGroupRows } from "./open-group-rows";
 import { windowTabGroupsAtom } from "./open-groups";
 import { ProjectMark } from "./project-mark";
@@ -34,12 +35,22 @@ import { TabMark } from "./row-half";
 import { useShell } from "./shell-context";
 import { type TabGroup, useOpenGroups } from "./tab-groups";
 import { useTabTitle } from "./tab-title";
-import { useWindowTabs } from "./window-tabs";
+import { useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 const NO_GROUPS: readonly string[] = [];
 
 /** The shape of a group on screen where none is drawn to measure. */
 const SHAPE_DEFAULT = { ratio: 4 / 3, width: 1000 };
+
+/** How tall a side's row of tab names is with the gap under it, in px (`h-7`, `gap-1.5`). */
+const TAB_NAMES_PX = 34;
+
+/** The keys the list answers, said under it. */
+const KEY_HINTS = [
+  { keys: ["Up", "Down"], label: "Tab groups" },
+  { keys: ["Left", "Right"], label: "Tabs" },
+  { keys: ["Enter"], label: "Switch to tab" },
+];
 
 /** A tab group in the list: its sidebar row, and what the words typed found in it. */
 interface ListedGroup {
@@ -162,14 +173,14 @@ function shapeOnScreen() {
 }
 
 /**
- * The command menu's list of every tab group in this window (All tabs): each
- * as its sidebar row, in the sidebar's order, and beside the list the group
- * picked as it would come up, each side's tabs over a picture of the one it
- * shows. Up and down move through the groups, right and left along the
- * picked group's tabs, and Return brings up the group with the tab picked
- * showing. Words typed keep the groups that have a tab they find, each
- * coming up with that tab picked. Backspace in the empty field goes back to
- * the menu's own rows.
+ * The command menu's list of every tab group in this window (All Tabs): each
+ * as its sidebar row, in the sidebar's order from the top, and beside the
+ * list the group picked as it would come up, each side's tabs over a picture
+ * of the one it shows. Up and down move through the groups, right and left
+ * along the picked group's tabs from the one that has the keyboard there,
+ * and Return brings up the group with the tab picked showing. Words typed
+ * keep the groups that have a tab they find, each coming up with that tab
+ * picked. Backspace in the empty field goes back to the menu's own rows.
  */
 export function AllTabsMenu({
   back,
@@ -198,29 +209,33 @@ export function AllTabsMenu({
   const sections = useSections(words, true);
   const listed = sections.flatMap((section) => section.groups);
   const here = useWindowTabs().active?.group;
+  const windowTabs = useAtomValue(windowTabsAtom);
 
-  // The group and the tab picked for these words: a tab picked by hand, none
-  // (`null`) once left steps back off the tabs, or the one the words found.
+  // The group and the tab picked for these words. With no tab picked by
+  // hand it is the one the words found, else the one that has the keyboard
+  // in its group. `isStepping` while the arrows are walking the tabs.
   const [picked, setPicked] = useState<{
     group: string;
     isKeyed: boolean;
-    tab?: null | string;
+    isStepping?: true;
+    tab?: string;
     words: string;
   }>();
   const kept =
     picked?.words === words
       ? listed.find((each) => each.group === picked.group)
       : undefined;
-  const current =
-    kept ??
-    (words === "" ? listed.find((each) => each.group === here) : undefined) ??
-    listed[0];
+  const current = kept ?? listed[0];
   const tabs = current?.row.sides.flatMap((side) => side.tabs) ?? [];
-  const tabId =
-    kept !== undefined && picked?.tab !== undefined
-      ? picked.tab
-      : current?.found;
-  const tab = tabs.find((each) => each.id === tabId);
+  const front =
+    current === undefined
+      ? undefined
+      : (current.row.sides[groupLayoutOf(windowTabs, current.group).focused]
+          ?.up ?? current.row.sides[0].up);
+  const tab =
+    tabs.find((each) => kept !== undefined && each.id === picked?.tab) ??
+    tabs.find((each) => each.id === current?.found) ??
+    front;
 
   // Where the pointer last moved to on the list: the rows changing under a
   // pointer at rest send a move to the place it already was, which picks
@@ -229,11 +244,25 @@ export function AllTabsMenu({
   const activeId =
     current === undefined ? undefined : `${listId}-${current.group}`;
   const isKeyed = picked?.isKeyed !== false;
+  const list = useRef<HTMLDivElement>(null);
+  const end =
+    current === listed[0]
+      ? "first"
+      : current === listed.at(-1)
+        ? "last"
+        : undefined;
   useEffect(() => {
-    if (isKeyed && activeId !== undefined) {
+    if (!isKeyed || activeId === undefined) {
+      return;
+    }
+    // The first row comes with the heading over it and the last with the
+    // room under it, so the list is at that end and nothing fades there.
+    if (end !== undefined && list.current) {
+      list.current.scrollTop = end === "first" ? 0 : list.current.scrollHeight;
+    } else {
       document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
     }
-  }, [activeId, isKeyed]);
+  }, [activeId, end, isKeyed]);
 
   const go = (
     group: ListedGroup,
@@ -295,33 +324,29 @@ export function AllTabsMenu({
       }
       return;
     }
-    // Right steps onto the tabs only from the end of the words, and left
-    // along them only while one is picked: any other is the caret's.
+    // With nothing typed, left and right are the tabs'. With words typed
+    // they are the caret's until right is pressed at the end of the words,
+    // and the tabs' from then until left runs out of tabs.
     const at = tab === undefined ? -1 : tabs.indexOf(tab);
     const isAtEnd =
       input.selectionStart === input.value.length &&
       input.selectionEnd === input.value.length;
-    if (event.key === "ArrowRight" && (at !== -1 || isAtEnd)) {
-      event.preventDefault();
-      const next = tabs[Math.min(tabs.length - 1, at + 1)];
-      if (next) {
-        setPicked({
-          group: current.group,
-          isKeyed: true,
-          tab: next.id,
-          words,
-        });
-      }
-      return;
-    }
-    if (event.key === "ArrowLeft" && at !== -1) {
+    const isStepping =
+      input.value === "" || (kept !== undefined && picked?.isStepping === true);
+    const step = (to: undefined | WindowTab, stays: boolean) => {
       event.preventDefault();
       setPicked({
         group: current.group,
         isKeyed: true,
-        tab: tabs[at - 1]?.id ?? null,
+        tab: (to ?? tab)?.id,
         words,
+        ...(stays ? { isStepping: true } : {}),
       });
+    };
+    if (event.key === "ArrowRight" && (isStepping || isAtEnd)) {
+      step(tabs[at + 1], true);
+    } else if (event.key === "ArrowLeft" && isStepping) {
+      step(tabs[at - 1], at > 0);
     }
   };
 
@@ -346,7 +371,7 @@ export function AllTabsMenu({
       ) : (
         // A press on a row or a tab must not take the caret from the field.
         <div
-          className="flex h-[min(33rem,calc(100vh/var(--content-zoom)-132px))] gap-2 px-2 pb-2"
+          className="flex h-[min(33rem,calc(100vh/var(--content-zoom)-168px))] gap-2 px-2 pb-2"
           onMouseDown={(event) => {
             event.preventDefault();
           }}
@@ -355,6 +380,7 @@ export function AllTabsMenu({
             aria-label="Tab groups"
             className="w-84 min-w-52 shrink overflow-y-auto scroll-fade-y"
             id={listId}
+            ref={list}
             role="listbox"
           >
             {sections.map((section, index) => (
@@ -417,6 +443,23 @@ export function AllTabsMenu({
           />
         </div>
       )}
+      {current !== undefined && (
+        <div
+          aria-hidden
+          className="flex h-9 shrink-0 items-center gap-4 border-t-[0.5px] px-4.5 text-xs text-muted-foreground"
+        >
+          {KEY_HINTS.map(({ keys, label }) => (
+            <span className="flex items-center gap-1.5" key={label}>
+              <span className="flex gap-0.5">
+                {keys.map((key) => (
+                  <ShortcutKeys accelerator={key} key={key} />
+                ))}
+              </span>
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
     </>
   );
 }
@@ -466,11 +509,14 @@ function GroupOption({
 }
 
 /**
- * The group picked, beside the list, in the shape the group on screen has:
- * each side as wide as its share of the split, its tabs in a row over the
- * picture of the tab it shows (`useTabPictures`), which is the one picked
- * when that is on the side, else the one up there. A tab with no picture,
- * which nobody has had up yet, is its mark and title on a blank card.
+ * The group picked, beside the list, from the top: each side as wide as its
+ * share of the split, its tabs in a row over the picture of the tab it shows
+ * (`useTabPictures`), which is the one picked when that is on the side, else
+ * the one up there. The sides are as tall for their width as those pictures
+ * were taken, so one taken of the side as it is now is shown whole; one
+ * taken of another shape shows its top left. A tab with no picture, which
+ * nobody has had up yet, is its mark and title on a blank card in the shape
+ * the group on screen has.
  */
 function GroupBeside({
   group,
@@ -486,7 +532,9 @@ function GroupBeside({
   const titleOfTab = useTabTitle(chatTitles);
   const own = useWindowTabs().groupOwn[group.group];
   const { sides } = group.row;
-  const pictures = useTabPictures(sides.flatMap((side) => side.tabs));
+  const every = sides.flatMap((side) => side.tabs);
+  const pictures = useTabPictures(every);
+  const ratios = useTabPictureRatios(every);
   const [shape] = useState(shapeOnScreen);
   const leftShare =
     sides.length < 2
@@ -497,24 +545,36 @@ function GroupBeside({
           share: own?.share,
           sideWidth: own?.sideWidth,
         });
+  const shown = sides.map(
+    (side) => side.tabs.find((tab) => tab.id === picked?.id) ?? side.up,
+  );
+  // How wide the row of sides is for the height of its pictures: what each
+  // side's picture says of the whole row, the tallest of them winning, so a
+  // picture is cut at its right before its bottom.
+  const ratio = Math.min(
+    ...shown.map((tab, at) => {
+      const share = sides.length < 2 ? 1 : at === 0 ? leftShare : 1 - leftShare;
+      const taken = ratios.get(tab.id);
+      return taken === undefined ? shape.ratio : taken / share;
+    }),
+  ).toString();
   // The tab picked is kept in sight in its side's row of tabs.
   const pickedRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     pickedRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [picked?.id]);
   return (
-    <div className="[container-type:size] flex min-w-96 flex-1 items-center justify-center rounded-xl bg-ground p-3">
+    <div className="[container-type:size] flex min-w-96 flex-1 items-start justify-center rounded-xl bg-ground p-3">
       <div
         className="flex gap-2"
         style={{
-          height: `min(100cqh, calc(100cqw / ${shape.ratio.toString()}))`,
-          width: `min(100cqw, calc(100cqh * ${shape.ratio.toString()}))`,
+          height: `min(100cqh, calc(100cqw / ${ratio} + ${TAB_NAMES_PX.toString()}px))`,
+          width: `min(100cqw, calc((100cqh - ${TAB_NAMES_PX.toString()}px) * ${ratio}))`,
         }}
       >
         {sides.map((side, at) => {
-          const shown =
-            side.tabs.find((tab) => tab.id === picked?.id) ?? side.up;
-          const picture = pictures.get(shown.id);
+          const up = shown[at] ?? side.up;
+          const picture = pictures.get(up.id);
           return (
             <div
               className="flex min-w-0 basis-0 flex-col gap-1.5"
@@ -532,7 +592,7 @@ function GroupBeside({
                         ? "max-w-56 shrink-0 bg-foreground/10 font-medium text-foreground"
                         : "max-w-44 min-w-20 shrink",
                       tab.id !== picked?.id &&
-                        (tab === shown
+                        (tab === up
                           ? "font-medium text-foreground/85"
                           : "text-muted-foreground"),
                     )}
@@ -559,7 +619,7 @@ function GroupBeside({
               <div
                 className="min-h-0 flex-1 overflow-hidden rounded-lg bg-background shadow-xs ring-1 ring-foreground/8"
                 onClick={() => {
-                  onPress(shown);
+                  onPress(up);
                 }}
               >
                 {picture === undefined ? (
@@ -568,11 +628,11 @@ function GroupBeside({
                       <TabMark
                         appsBySlug={appsBySlug}
                         chatTitles={chatTitles}
-                        tab={shown}
+                        tab={up}
                       />
                     </span>
                     <span className="max-w-full truncate">
-                      {titleOfTab(shown)}
+                      {titleOfTab(up)}
                     </span>
                   </div>
                 ) : (

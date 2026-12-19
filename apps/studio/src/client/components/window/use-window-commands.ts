@@ -781,7 +781,7 @@ function openOrCloseCommandMenu() {
 /** All tabs' chord: the command menu listing every tab group, opened for it where it is not up, and put away where it already lists them. */
 function openOrCloseAllTabs() {
   const store = getDefaultStore();
-  if (store.get(commandMenuAllTabsAtom)) {
+  if (store.get(commandMenuOpenAtom) && store.get(commandMenuAllTabsAtom)) {
     store.set(commandMenuOpenAtom, false);
   } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
     store.set(commandMenuOpenAtom, true);

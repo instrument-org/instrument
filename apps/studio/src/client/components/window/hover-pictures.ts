@@ -8,6 +8,8 @@ import { type GroupLayout } from "@/shared/window/tab-model";
 /** A picture on hand: when it was taken and what it is shown of. */
 export interface HoverPicture {
   at: number;
+  /** How wide it is for its height; none for one that would not load. */
+  ratio?: number;
   shows: string;
   url: string;
 }
@@ -97,4 +99,35 @@ export function useTabPictures(
     [wanted],
   );
   return useAtomValue(pictures);
+}
+
+/**
+ * How wide each of these tabs' pictures is for its height, by tab id, for
+ * the ones `useTabPictures` gives: the same map until one of theirs changes.
+ */
+export function useTabPictureRatios(
+  tabs: readonly WindowTab[],
+): ReadonlyMap<string, number> {
+  const wanted = tabs.map((tab) => `${tab.id}\t${tabShows(tab)}`).join("\n");
+  const ratios = useMemo(
+    () =>
+      selectAtom(
+        hoverPicturesAtom,
+        (held) =>
+          new Map(
+            wanted.split("\n").flatMap((line) => {
+              const [id = "", shows = ""] = line.split("\t");
+              const picture = held.get(tabPictureKey(id));
+              return picture?.shows === shows && picture.ratio !== undefined
+                ? [[id, picture.ratio] as const]
+                : [];
+            }),
+          ),
+        (a, b) =>
+          a.size === b.size &&
+          [...a].every(([id, ratio]) => b.get(id) === ratio),
+      ),
+    [wanted],
+  );
+  return useAtomValue(ratios);
 }

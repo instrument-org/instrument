@@ -92,19 +92,23 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
     if (taken.length === 0) {
       return;
     }
-    // Each loaded before a card can show it, so the card draws it with itself.
-    await Promise.all(
-      taken.map(({ url }) => {
+    // Each loaded before a card can show it, so the card draws it with
+    // itself, in the picture's own shape.
+    const loaded = await Promise.all(
+      taken.map(async (each) => {
         const image = new Image();
-        image.src = url;
-        return image.decode().catch(() => undefined);
+        image.src = each.url;
+        await image.decode().catch(() => undefined);
+        return image.naturalHeight > 0
+          ? { ...each, ratio: image.naturalWidth / image.naturalHeight }
+          : each;
       }),
     );
     store.set(hoverPicturesAtom, (held) => {
       const next = new Map(held);
-      for (const { at, key, shows, url } of taken) {
-        if ((next.get(key)?.at ?? 0) < at) {
-          next.set(key, { at, shows, url });
+      for (const { key, ...picture } of loaded) {
+        if ((next.get(key)?.at ?? 0) < picture.at) {
+          next.set(key, picture);
         }
       }
       return next;

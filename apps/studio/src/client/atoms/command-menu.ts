@@ -31,7 +31,10 @@ export const commandMenuOpenAtom = atom(
   (_get, set, open: boolean) => {
     set(pageAtom, null);
     set(movingTabAtom, undefined);
-    set(allTabsAtom, false);
+    // Left as it is on closing, so the menu goes away in the state it was in.
+    if (open) {
+      set(allTabsAtom, false);
+    }
     set(openAtom, open);
   },
 );
@@ -53,11 +56,12 @@ export const commandMenuMovingTabAtom = atom(
 );
 
 /**
- * Whether the open command menu lists every tab group, with the one picked
- * shown beside the list, in place of its own rows (All tabs).
+ * Whether the command menu lists every tab group, with the one picked shown
+ * beside the list, in place of its own rows (All Tabs): of the menu open, or
+ * of the one that last closed until the next opens.
  */
 export const commandMenuAllTabsAtom = atom(
-  (get) => get(openAtom) && get(allTabsAtom),
+  (get) => get(allTabsAtom),
   (_get, set, allTabs: boolean) => {
     set(allTabsAtom, allTabs);
   },

@@ -1,3 +1,4 @@
+import { mirrorUrl } from "../pinned-download";
 import { OFFICE_MANIFEST } from "./manifest.generated";
 
 /** Where TDF keeps every build at an address that never moves. */
@@ -52,9 +53,13 @@ export function officeArtifact(
   )?.[1];
 }
 
-export function officeDownloadUrl(
+/** Instrument's mirror of the artifact, then TDF's archive. */
+export function officeDownloadUrls(
   artifact: OfficeArtifact,
   version = OFFICE_VERSION,
-): string {
-  return `${OFFICE_ARCHIVE_URL}/${version}/${artifact.folder}/${artifact.file}`;
+): string[] {
+  return [
+    mirrorUrl("libreoffice", version, artifact.file),
+    `${OFFICE_ARCHIVE_URL}/${version}/${artifact.folder}/${artifact.file}`,
+  ];
 }

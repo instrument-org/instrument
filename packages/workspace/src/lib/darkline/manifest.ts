@@ -1,3 +1,5 @@
+import { mirrorUrl } from "../pinned-download";
+
 /**
  * The pinned Darkline command-line build, from the release's own
  * `manifest-cli.json`: https://github.com/anomalyco/darkline/releases/tag/v1.1.1
@@ -65,6 +67,10 @@ export function darklineArtifact(
   return ARTIFACTS[`${platform}-${arch}`];
 }
 
-export function darklineDownloadUrl(artifact: DarklineArtifact): string {
-  return `${RELEASE_URL}/${artifact.file}`;
+/** Instrument's mirror of the artifact, then the release it was published in. */
+export function darklineDownloadUrls(artifact: DarklineArtifact): string[] {
+  return [
+    mirrorUrl("darkline", DARKLINE_VERSION, artifact.file),
+    `${RELEASE_URL}/${artifact.file}`,
+  ];
 }

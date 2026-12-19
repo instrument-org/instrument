@@ -10,7 +10,6 @@ import {
   msiAdminInstallArgs,
   peMachine,
   settleMsiImage,
-  sha256Of,
   tdfSignatureRequirement,
   unpackDebTarball,
   unpackDmg,
@@ -290,15 +289,6 @@ describe("checks", () => {
   it("asks codesign for TDF's Developer ID", () => {
     expect(tdfSignatureRequirement()).toBe(
       '=anchor apple generic and certificate leaf[subject.OU] = "7P5S3ZLCN7"',
-    );
-  });
-
-  it("hashes a file as sha256sum does", async () => {
-    const dir = await tempDir();
-    const file = path.join(dir, "a");
-    await fs.writeFile(file, "abc");
-    expect(await sha256Of(file)).toBe(
-      "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     );
   });
 });

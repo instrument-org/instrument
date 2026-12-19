@@ -51,8 +51,13 @@ describe("installArtifact", () => {
 
   beforeAll(async () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), "darkline-install-"));
-    server = createServer((_request, response) => {
-      response.end(archive);
+    server = createServer((request, response) => {
+      if (request.url === "/a.tar.gz") {
+        response.end(archive);
+      } else {
+        response.statusCode = 404;
+        response.end();
+      }
     });
     await new Promise<void>((resolve) =>
       server.listen(0, "127.0.0.1", resolve),
@@ -80,20 +85,20 @@ describe("installArtifact", () => {
         artifact: artifact("0".repeat(64)),
         program,
         progress: () => undefined,
-        url,
+        urls: [`${url}-missing`, url],
       }),
     ).rejects.toThrow(/not the pinned/);
     expect(existsSync(path.dirname(program))).toBe(false);
   });
 
-  it("puts the archive's program in place, runnable, with nothing beside it", async () => {
+  it("puts the archive's program in place, runnable, with nothing beside it, from the publisher when the mirror lacks it", async () => {
     const program = path.join(dir, "1.0.0", "darkline");
     const lines: string[] = [];
     await installArtifact({
       artifact: artifact(createHash("sha256").update(archive).digest("hex")),
       program,
       progress: (line) => lines.push(line),
-      url,
+      urls: [`${url}-missing`, url],
     });
     expect(await fs.readFile(program, "utf8")).toBe("#!/bin/sh\n");
     expect(await fs.readdir(path.dirname(program))).toEqual(["darkline"]);

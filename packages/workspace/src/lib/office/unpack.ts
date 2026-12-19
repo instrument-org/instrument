@@ -1,10 +1,8 @@
 import { execa } from "execa";
-import { createHash } from "node:crypto";
-import { createReadStream, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { pipeline } from "node:stream/promises";
 
 import { windowsSystemProgram } from "../windows-system-program";
 import { TDF_TEAM_ID } from "./manifest";
@@ -335,11 +333,4 @@ export async function findSoffice(
     .map((entry) => entry.split(path.sep).join("/"))
     .filter((entry) => wanted.test(entry))
     .sort((a, b) => a.split("/").length - b.split("/").length)[0];
-}
-
-/** The file's SHA-256, read as a stream. */
-export async function sha256Of(file: string): Promise<string> {
-  const hash = createHash("sha256");
-  await pipeline(createReadStream(file), hash);
-  return hash.digest("hex");
 }

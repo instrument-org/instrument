@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   atLeastPinnedMajor,
   officeArtifact,
-  officeDownloadUrl,
+  officeDownloadUrls,
   officeMajor,
   OFFICE_VERSION,
 } from "./manifest";
@@ -30,11 +30,12 @@ describe("the pinned LibreOffice", () => {
     },
   );
 
-  it("downloads from TDF's archive, where a build's address never moves", () => {
+  it("downloads from Instrument's mirror, then TDF's archive, where a build's address never moves", () => {
     const artifact = officeArtifact("darwin", "arm64");
-    expect(artifact && officeDownloadUrl(artifact)).toBe(
+    expect(artifact && officeDownloadUrls(artifact)).toEqual([
+      `https://releases.instrument.work/mirror/libreoffice/${OFFICE_VERSION}/LibreOffice_${OFFICE_VERSION}_MacOS_aarch64.dmg`,
       `https://downloadarchive.documentfoundation.org/libreoffice/old/${OFFICE_VERSION}/mac/aarch64/LibreOffice_${OFFICE_VERSION}_MacOS_aarch64.dmg`,
-    );
+    ]);
   });
 
   it("has nothing for a platform TDF builds nothing for", () => {

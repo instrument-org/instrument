@@ -1,16 +1,18 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 
 import { writeRuntimeFile } from "../capabilities/runtime-file";
+import { downloadPinned } from "../pinned-download";
 import { runtimeLayout } from "../runtime-dir";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   type DarklineArtifact,
   darklineArtifact,
-  darklineDownloadUrl,
+  darklineDownloadUrls,
   DARKLINE_VERSION,
 } from "./manifest";
 
@@ -67,7 +69,7 @@ export async function ensureDarkline(
     artifact,
     program: programPath(),
     progress,
-    url: darklineDownloadUrl(artifact),
+    urls: darklineDownloadUrls(artifact),
   })
     .then(async (program) => {
       await removeOtherVersions(darklineRoot());
@@ -83,46 +85,48 @@ export async function ensureDarkline(
 }
 
 /**
- * Downloads `url`, checks it is the pinned artifact, and puts the program at
- * `program`. The program is written beside it and renamed into place, so a
- * file at `program` is always whole, and two processes installing at once
- * each put the same bytes there.
+ * Downloads the artifact from the first of `urls` that serves it, and puts
+ * the program at `program`. The program is written beside it and renamed
+ * into place, so a file at `program` is always whole, and two processes
+ * installing at once each put the same bytes there.
  */
 export async function installArtifact({
   artifact,
   program,
   progress,
-  url,
+  urls,
 }: {
   artifact: DarklineArtifact;
   program: string;
   progress: InstallProgress;
-  url: string;
+  urls: readonly string[];
 }): Promise<string> {
   const megabytes = Math.round(artifact.bytes / 1e6);
   progress(
     `Downloading Darkline ${DARKLINE_VERSION} (${megabytes} MB), once for this computer…`,
   );
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
-  }).catch((error: unknown) => {
-    throw new Error(
-      `could not reach github.com (${error instanceof Error ? (error.cause instanceof Error ? error.cause.message : error.message) : String(error)})`,
-    );
-  });
-  if (!response.ok) {
-    throw new Error(`the download failed with HTTP ${response.status}`);
+  // In the system's temporary folder, which clears what a process that
+  // ended leaves there; the version's folder is made only for a download
+  // that is the pinned artifact.
+  const download = path.join(
+    os.tmpdir(),
+    `instrument-darkline-${process.pid}-${randomUUID()}`,
+  );
+  let bytes: Buffer | undefined;
+  try {
+    await downloadPinned({
+      file: download,
+      sha256: artifact.sha256,
+      timeoutMs: DOWNLOAD_TIMEOUT_MS,
+      urls,
+    });
+    const downloaded = await fs.readFile(download);
+    bytes = artifact.packed
+      ? fileFromTarGz(downloaded, path.basename(program))
+      : downloaded;
+  } finally {
+    await fs.rm(download, { force: true });
   }
-  const download = Buffer.from(await response.arrayBuffer());
-  const sum = createHash("sha256").update(download).digest("hex");
-  if (sum !== artifact.sha256) {
-    throw new Error(
-      `the download's SHA-256 is ${sum}, not the pinned ${artifact.sha256}`,
-    );
-  }
-  const bytes = artifact.packed
-    ? fileFromTarGz(download, path.basename(program))
-    : download;
   if (!bytes) {
     throw new Error(`the archive has no ${path.basename(program)} in it`);
   }

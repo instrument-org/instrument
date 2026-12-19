@@ -88,6 +88,9 @@ import {
   SOFFICE_COMMAND,
 } from "../model-text/commands/office-command";
 import { downloadedOffice } from "./office/install";
+import { createDarklineCommand } from "./shell-commands/darkline";
+import { DARKLINE_COMMAND } from "../model-text/commands/darkline-command";
+import { downloadedDarkline } from "./darkline/install";
 import {
   createFfprobeCommand,
   FFPROBE_COMMAND,
@@ -560,6 +563,12 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
     scripting: NODE_COMMAND.scripting,
   },
   {
+    description: DARKLINE_COMMAND.description,
+    factory: ({ chatId }) => createDarklineCommand(chatId),
+    listInDescription: true,
+    name: DARKLINE_COMMAND.name,
+  },
+  {
     description: OFFICE_COMMAND.description,
     factory: ({ chatId }) => createOfficeCommand(chatId),
     listInDescription: true,
@@ -681,6 +690,7 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
 const COMMAND_PROGRAMS: Record<string, (chatId: ChatId) => string | undefined> =
   {
     [AGENT_BROWSER_COMMAND.name]: agentBrowserPath,
+    [DARKLINE_COMMAND.name]: () => downloadedDarkline()?.program,
     [FFMPEG_COMMAND.name]: () => FFMPEG_PATH,
     [FFPROBE_COMMAND.name]: () => FFPROBE_PATH,
     [GIT_COMMAND.name]: () => gitBinaryPath(),

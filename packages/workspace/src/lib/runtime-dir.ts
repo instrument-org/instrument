@@ -45,6 +45,12 @@ export function runtimeLayout(runtimeDir: string) {
      */
     config: path.join(runtimeDir, "config"),
     /**
+     * Darkline, the PDF command line, which the app downloads on the first
+     * `darkline` call and native commands only read: one folder per version
+     * (`darkline/install.ts`).
+     */
+    darkline: path.join(runtimeDir, "darkline"),
+    /**
      * One environment per skill dependency set, which the app builds and
      * native commands only read: a Python skill's per `uv.lock`, a Node
      * skill's per version of the skill, each named by a hash of what

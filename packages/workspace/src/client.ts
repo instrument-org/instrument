@@ -24,6 +24,13 @@ export {
 } from "./constants";
 export { adminOutcome, type AdminOutcome } from "./lib/admin-outcome";
 export { appEventModelNote } from "./model-text/notes/app-event-model-text";
+export { replyBlockExample } from "./model-text/reply-block-guides";
+export {
+  REPLY_BLOCK_NAMES,
+  REPLY_BLOCKS,
+  replyBlockSettingKeys,
+  type ReplyBlockName,
+} from "./lib/reply-blocks";
 export {
   askedOnCard,
   type CardRow,

@@ -142,6 +142,22 @@ describe("listWorkingFiles", () => {
       ["Small", 10],
     ]);
   });
+
+  it("counts a file with two names in the folder once", async () => {
+    const chatId = await chatWith("Build", { "deps/lib.o": "x".repeat(500) });
+    const dir = workDir(chatId);
+    fs.mkdirSync(path.join(dir, "incremental"));
+    fs.linkSync(
+      path.join(dir, "deps/lib.o"),
+      path.join(dir, "incremental/lib.o"),
+    );
+
+    const listed = (await listWorkingFiles()).find(
+      (each) => each.chatId === chatId,
+    );
+
+    expect(listed?.bytes).toBe(500);
+  });
 });
 
 describe("trashWorkingFiles", () => {

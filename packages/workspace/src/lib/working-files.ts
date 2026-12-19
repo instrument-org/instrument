@@ -289,17 +289,33 @@ async function folderBytes(dir: string): Promise<number> {
     .readdir(dir, { recursive: true, withFileTypes: true })
     .catch(() => []);
   const files = entries.filter((entry) => entry.isFile());
+  // A file with several names in the folder (Cargo links its builds) counts
+  // once, as `du` counts it.
+  const counted = new Set<string>();
   let total = 0;
   for (let at = 0; at < files.length; at += STAT_BATCH) {
-    const sizes = await Promise.all(
-      files.slice(at, at + STAT_BATCH).map((entry) =>
-        fs
-          .lstat(path.join(entry.parentPath, entry.name))
-          .then((stat) => stat.size)
-          .catch(() => 0),
-      ),
+    const stats = await Promise.all(
+      files
+        .slice(at, at + STAT_BATCH)
+        .map((entry) =>
+          fs
+            .lstat(path.join(entry.parentPath, entry.name), { bigint: true })
+            .catch(() => null),
+        ),
     );
-    total += sizes.reduce((sum, size) => sum + size, 0);
+    for (const stat of stats) {
+      if (stat === null) {
+        continue;
+      }
+      if (stat.nlink > 1n) {
+        const id = `${stat.dev}:${stat.ino}`;
+        if (counted.has(id)) {
+          continue;
+        }
+        counted.add(id);
+      }
+      total += Number(stat.size);
+    }
   }
   return total;
 }

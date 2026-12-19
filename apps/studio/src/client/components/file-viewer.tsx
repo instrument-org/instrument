@@ -788,10 +788,15 @@ const VIEWERS = {
   },
   xlsx: {
     hasToolbar: true,
-    render: ({ fallback, file }) => (
+    render: ({ editable, fallback, file }) => (
       <ViewerSurface fallback={fallback} resetKey={file.hostPath}>
         <AskSelection path={file.hostPath}>
-          <LazyXlsxViewer filename={file.filename} url={file.url} />
+          <LazyXlsxViewer
+            editable={editable}
+            filename={file.filename}
+            hostPath={file.hostPath}
+            url={file.url}
+          />
         </AskSelection>
       </ViewerSurface>
     ),
@@ -1050,6 +1055,7 @@ export function FileViewer({
       fileType === "excalidraw" ||
       fileType === "markdown" ||
       fileType === "text" ||
+      (fileType === "xlsx" && /\.xlsx$/i.test(filename)) ||
       (fileType === "html" && page === undefined));
   const updated = useUpdatedNote();
   const { mark: markUpdated } = updated;

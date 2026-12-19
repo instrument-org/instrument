@@ -934,7 +934,7 @@ function calculateOnLoad(source: string) {
       : `${attributes} fullCalcOnLoad="1"`;
     return new TextEncoder().encode(
       source.slice(0, settings.index) +
-        `<calcPr${set}${settings[2]}>` +
+        `<calcPr${set}${settings[2] ?? ""}>` +
         source.slice(settings.index + settings[0].length),
     );
   }

@@ -422,7 +422,7 @@ export async function saveNote(
  * one it has no closer kind for, so the transcript says why nothing answered
  * and offers Try again. Written by the workspace, since no model answered.
  */
-async function saveFailedTurn(
+export async function saveFailedTurn(
   chatId: ChatId,
   sessionId: StoreId.Session,
   error: unknown,

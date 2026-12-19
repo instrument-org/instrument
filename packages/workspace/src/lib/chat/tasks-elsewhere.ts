@@ -640,18 +640,29 @@ export interface AskActions {
   ) => Promise<unknown>;
   /**
    * The model a turn asks for, on this computer, as another computer listed
-   * it from this one's `models.json`; none where this computer cannot run it.
+   * it from this one's `models.json`, or this computer's default model where
+   * the ask names none; none where this computer cannot run it.
    */
   turnModel: (
     listed: ListedModelRef | undefined,
   ) => Promise<AIGatewayModel.Type | undefined>;
-  /** Runs the chat's turn for a message another computer wrote to its records. */
+  /**
+   * Runs the chat's turn for a message another computer wrote to its
+   * records, for the turn ask `ask`; with `notes`, the notes already written
+   * for it, which start the turn again.
+   */
   runTurn: (
     chatId: ChatId,
     message: SessionMessage.UserWithParts,
     model: AIGatewayModel.Type,
-    choice: ModelChoice | undefined,
+    run: {
+      ask: string;
+      choice?: ModelChoice | undefined;
+      notes?: SessionMessage.UserWithParts | undefined;
+    },
   ) => Promise<unknown>;
+  /** Ends a turn taken here that cannot run, with an error reply the asker reads. */
+  failTurn: (chatId: ChatId, sessionId: StoreId.Session) => Promise<unknown>;
 }
 
 /** A model as a computer lists it in its `models.json`. */
@@ -697,6 +708,9 @@ export async function answerAsksAgain(actions: AskActions): Promise<void> {
     await answerAsksHere(chatId, actions);
   }
 }
+
+/** The turn asks this process has run, each once. */
+const turnsRunHere = new Set<string>();
 
 /**
  * Answers each ask of a chat that names this computer and that it has not
@@ -746,20 +760,59 @@ export async function answerAsksHere(
       chatsToLookAgain.add(chatId);
     }
   };
-  // A turn taken here runs once: anything after its message in the chat's
-  // session is the turn begun, here or by Run here on the computer that asked.
-  const runTurn = async (turn: {
-    choice?: ModelChoice | undefined;
-    message: StoreId.Message;
-    model?: ListedModelRef | undefined;
-  }) => {
-    if (await hasAfter(chatId, chatSessionId, turn.message)) {
+  // A turn taken here runs once: its notes name its ask, and once the turn
+  // has answered after them it is begun. Notes with no answer after them
+  // are a run cut off before it started (the app quit between), which
+  // starts again from them.
+  const runTurn = async (
+    ask: string,
+    turn: {
+      choice?: ModelChoice | undefined;
+      message: StoreId.Message;
+      model?: ListedModelRef | undefined;
+    },
+  ) => {
+    if (turnsRunHere.has(ask)) {
+      return;
+    }
+    const history = await ChatReads.history({
+      chatId,
+      sessionId: chatSessionId,
+    });
+    if (history.isErr()) {
+      return;
+    }
+    const messages = history.value.messages;
+    const notes = messages.find(
+      (each): each is SessionMessage.UserWithParts =>
+        each.role === "user" && each.metadata.turnAsk === ask,
+    );
+    if (
+      notes &&
+      messages.some((each) => each.role === "assistant" && each.id > notes.id)
+    ) {
+      turnsRunHere.add(ask);
       return;
     }
     const message = await arrivedMessage(chatId, chatSessionId, turn.message);
-    const model = message && (await actions.turnModel(turn.model));
-    if (message && model) {
-      await actions.runTurn(chatId, message, model, turn.choice);
+    if (!message) {
+      return;
+    }
+    turnsRunHere.add(ask);
+    try {
+      const model = await actions.turnModel(turn.model);
+      if (model) {
+        await actions.runTurn(chatId, message, model, {
+          ask,
+          choice: turn.choice,
+          notes,
+        });
+      } else {
+        await actions.failTurn(chatId, chatSessionId);
+      }
+    } catch (error) {
+      turnsRunHere.delete(ask);
+      throw error;
     }
   };
   for (const state of states) {
@@ -773,7 +826,7 @@ export async function answerAsksHere(
         await start(task);
       }
       if (turn) {
-        await runTurn(turn.turn);
+        await runTurn(turn.id, turn.turn);
       }
       continue;
     }
@@ -815,7 +868,7 @@ export async function answerAsksHere(
       } else {
         if (await actions.turnModel(turn.turn.model)) {
           await answer({ result: "taken" });
-          await runTurn(turn.turn);
+          await runTurn(turn.id, turn.turn);
         } else {
           await refuse("no-model");
         }
@@ -928,16 +981,6 @@ export async function askStopElsewhere(
   }
   await askStop();
   return { device: task.device, kind: "asked", unstarted: !started };
-}
-
-/** Whether anything was written in a session after a message. */
-async function hasAfter(
-  chatId: ChatId,
-  sessionId: StoreId.Session,
-  messageId: StoreId.Message,
-): Promise<boolean> {
-  const ids = await ChatReads.messageIds({ chatId, sessionId });
-  return ids.isOk() && ids.value.some((id) => id > messageId);
 }
 
 /**

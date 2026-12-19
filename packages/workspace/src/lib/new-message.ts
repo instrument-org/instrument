@@ -380,18 +380,21 @@ export async function newMessage({
  * computer wrote (`newMessage` with `elsewhere`): a text-less user message
  * after it, with the workspace's instructions, the projects its words name
  * and what `computerNoteParts` says, worked out from what the session has
- * been told, that message included. Not written.
+ * been told, that message included, with the gap and the person's actions
+ * measured from the message before it, as its own send would. Not written.
  */
 export async function computerNotesMessage({
+  asked,
   chatId,
-  prompt,
-  sessionId,
+  turnAsk,
 }: {
+  /** The person's message the turn answers. */
+  asked: SessionMessage.UserWithParts;
   chatId: ChatId;
-  /** The words of the message the turn answers. */
-  prompt: string;
-  sessionId: StoreId.Session;
+  /** The turn ask the notes run the turn for, recorded on them. */
+  turnAsk?: string;
 }): Promise<SessionMessage.UserWithParts> {
+  const sessionId = asked.metadata.sessionId;
   const messageId = StoreId.newMessageId();
   const createdAt = new Date();
   const at = { createdAt, messageId, sessionId };
@@ -400,15 +403,18 @@ export async function computerNotesMessage({
     getWorkspaceConfig().captureException(stored.error);
   }
   const history = stored.unwrapOr(ownHistory([]));
+  const prompt = asked.parts
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join("\n");
   const mentions = await createProjectMentionsPart({ chatId, prompt, ...at });
   const parts = [
     ...(await instructionsParts(at)),
     ...(mentions ? [mentions] : []),
-    ...(await computerNoteParts({ chatId, history, ...at })),
+    ...(await computerNoteParts({ asked, chatId, history, ...at })),
   ];
   return {
     id: messageId,
-    metadata: { createdAt, sessionId },
+    metadata: { createdAt, sessionId, ...(turnAsk ? { turnAsk } : {}) },
     parts: stored.isOk()
       ? parts.filter((part) => !goesUnsaid(part, history.messages))
       : parts,
@@ -424,6 +430,7 @@ export async function computerNotesMessage({
  * skills and apps. Worked out from what the session has been told.
  */
 async function computerNoteParts({
+  asked,
   chatId,
   createdAt,
   fromChat,
@@ -431,6 +438,11 @@ async function computerNoteParts({
   messageId,
   sessionId,
 }: {
+  /**
+   * The person's message another computer wrote, when these notes follow
+   * it: the gap and their actions are measured to it from the one before.
+   */
+  asked?: SessionMessage.WithParts;
   chatId: ChatId;
   createdAt: Date;
   fromChat?: SessionMessageDataPart.FromChatDataPart;
@@ -507,10 +519,13 @@ async function computerNoteParts({
   // long the app took to say something back, which is neither the task's to
   // reason about nor what its instructions tell it to do with the answer.
   if (isChat) {
+    const before = asked
+      ? history.messages.filter(({ id }) => id < asked.id)
+      : history.messages;
     const messageGap = detectMessageGap({
-      history: history.messages,
+      history: before,
       messageId,
-      sentAt: createdAt,
+      sentAt: asked?.metadata.createdAt ?? createdAt,
       sessionId,
     });
     if (messageGap) {
@@ -535,7 +550,7 @@ async function computerNoteParts({
     const actionsPart = await createActionsPart({
       chatId,
       createdAt,
-      history: history.messages,
+      history: before,
       messageId,
       sessionId,
     });

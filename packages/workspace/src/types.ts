@@ -459,6 +459,12 @@ export interface WorkspaceConfig {
   macosPromptOnScreen?: () => Promise<boolean>;
   getAIProviderConfigs: GetProviderConfigs;
   /**
+   * The model a new chat starts on, as Settings › Default model has it: what
+   * a turn another computer asks of this one runs on when the ask names no
+   * model. Absent, such a turn has none.
+   */
+  defaultModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
+  /**
    * The image model every chat makes images with, as Settings › Image model
    * has it: a model on one connection. With none stored, the host stores the
    * one `firstImageModelURI` picks from the connections that make images,

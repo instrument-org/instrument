@@ -270,6 +270,11 @@ export namespace SessionMessage {
      * Absent on a message that went on its own.
      */
     sentWith: StoreId.MessageSchema.optional(),
+    /**
+     * On the notes a computer writes to run a turn another computer asked
+     * of it, that ask's id: the turn begun, so it runs once.
+     */
+    turnAsk: z.string().optional(),
   });
   const SystemMetadataSchema = BaseMetadataSchema;
   const AssistantMetadataSchema = BaseMetadataSchema.extend({

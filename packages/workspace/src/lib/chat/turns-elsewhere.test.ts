@@ -43,6 +43,7 @@ import {
   turnElsewhere,
   withdrawTurnAsk,
 } from "./turns-elsewhere";
+import { askActionsFor } from "./wake";
 
 const SONNET = {
   id: "claude-sonnet-5-5",
@@ -133,6 +134,37 @@ async function chatWithMessage(attachment?: string, fromDraft?: string) {
   return { chatId, messageId, sessionId };
 }
 
+/** Another message of the person's in the chat. */
+async function chatWithMessageIn(chat: {
+  chatId: ChatId;
+  sessionId: StoreId.Session;
+}) {
+  const createdAt = new Date();
+  const id = StoreId.newMessageId();
+  const written = await ChatWrites.saveMessageWithParts(
+    {
+      id,
+      metadata: { createdAt, sessionId: chat.sessionId },
+      parts: [
+        {
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId: id,
+            sessionId: chat.sessionId,
+          },
+          text: "And the receipts.",
+          type: "text",
+        },
+      ],
+      role: "user",
+    },
+    chat.chatId,
+  );
+  if (written.isErr()) throw written.error;
+  return id;
+}
+
 /**
  * A turn asked of the device this process's records are written as, from
  * another device; in a test the two are apart, so one process reads both
@@ -157,22 +189,21 @@ async function askedHere(
 
 function actionsFor({ runs = true } = {}) {
   const ran: string[] = [];
+  const failed: string[] = [];
+  const startedFrom: (string | undefined)[] = [];
   const stopped: string[] = [];
   const actions: AskActions = {
-    // As running one does first: the notes about this computer, after the message.
-    runTurn: async (chatId, message) => {
+    failTurn: (chatId) => {
+      failed.push(chatId);
+      return Promise.resolve();
+    },
+    // As running one does first: the notes about this computer, after the
+    // message, naming the ask.
+    runTurn: async (chatId, message, _model, { ask, notes }) => {
       ran.push(message.id);
-      const createdAt = new Date();
-      const saved = await ChatWrites.saveMessageWithParts(
-        {
-          id: StoreId.newMessageId(),
-          metadata: { createdAt, sessionId: message.metadata.sessionId },
-          parts: [],
-          role: "user",
-        },
-        chatId,
-      );
-      if (saved.isErr()) throw saved.error;
+      startedFrom.push(notes?.id);
+      if (notes) return;
+      await notesFor(chatId, message.metadata.sessionId, ask);
     },
     startTask: () => Promise.resolve(),
     stop: (_chatId, sessionId) => {
@@ -183,7 +214,60 @@ function actionsFor({ runs = true } = {}) {
     turnModel: (listed) =>
       Promise.resolve(runs && listed?.id === SONNET.id ? RUNNABLE : undefined),
   };
-  return { actions, ran, stopped };
+  return { actions, failed, ran, startedFrom, stopped };
+}
+
+/** The notes a computer writes to run the turn an ask names. */
+async function notesFor(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  turnAsk: string,
+) {
+  const id = StoreId.newMessageId();
+  const saved = await ChatWrites.saveMessageWithParts(
+    {
+      id,
+      metadata: { createdAt: new Date(), sessionId, turnAsk },
+      parts: [],
+      role: "user",
+    },
+    chatId,
+  );
+  if (saved.isErr()) throw saved.error;
+  return id;
+}
+
+/** A reply of the chat's turn, as the agent writes one. */
+async function replied(chat: { chatId: ChatId; sessionId: StoreId.Session }) {
+  const createdAt = new Date();
+  const saved = await ChatWrites.saveMessageWithParts(
+    {
+      id: StoreId.newMessageId(),
+      metadata: {
+        createdAt,
+        finishReason: "tool-calls",
+        modelId: SONNET.id,
+        providerId: "anthropic",
+        sessionId: chat.sessionId,
+      },
+      parts: [],
+      role: "assistant",
+    },
+    chat.chatId,
+  );
+  if (saved.isErr()) throw saved.error;
+}
+
+/** A taken answer to an ask, as this computer writes it. */
+async function taken(
+  chat: { chatId: ChatId; sessionId: StoreId.Session },
+  ask: string,
+) {
+  const answered = await ChatWrites.deviceAnswer(chat.chatId, chat.sessionId, {
+    ask,
+    result: "taken",
+  });
+  if (answered.isErr()) throw answered.error;
 }
 
 async function answers(chat: { chatId: ChatId; sessionId: StoreId.Session }) {
@@ -256,18 +340,84 @@ describe("a turn asked of this computer", () => {
   it("runs a turn taken and not run (the app quit between) on the next look", async () => {
     const chat = await chatWithMessage();
     const id = await askedHere(chat);
-    const answered = await ChatWrites.deviceAnswer(
-      chat.chatId,
-      chat.sessionId,
-      { ask: id, result: "taken" },
-    );
-    if (answered.isErr()) throw answered.error;
+    await taken(chat, id);
     const { actions, ran } = actionsFor();
 
     await answerAsksHere(chat.chatId, actions);
     await answerAsksHere(chat.chatId, actions);
 
     expect(ran).toEqual([chat.messageId]);
+  });
+
+  it("runs a second message asked while its first turn runs, after it", async () => {
+    const chat = await chatWithMessage();
+    await askedHere(chat);
+    const { actions, ran } = actionsFor();
+    await answerAsksHere(chat.chatId, actions);
+
+    // The person sends again; the turn writes on before the ask arrives.
+    const second = await chatWithMessageIn(chat);
+    await replied(chat);
+    await askedHere({ ...chat, messageId: second });
+    await answerAsksHere(chat.chatId, actions);
+
+    expect(ran).toEqual([chat.messageId, second]);
+  });
+
+  it("starts again from its notes when the app quit before the turn started", async () => {
+    const chat = await chatWithMessage();
+    const id = await askedHere(chat);
+    await taken(chat, id);
+    const notes = await notesFor(chat.chatId, chat.sessionId, id);
+    const { actions, ran, startedFrom } = actionsFor();
+
+    await answerAsksHere(chat.chatId, actions);
+
+    expect(ran).toEqual([chat.messageId]);
+    expect(startedFrom).toEqual([notes]);
+  });
+
+  it("is not run again once its turn answered after its notes", async () => {
+    const chat = await chatWithMessage();
+    const id = await askedHere(chat);
+    await taken(chat, id);
+    await notesFor(chat.chatId, chat.sessionId, id);
+    await replied(chat);
+    const { actions, ran } = actionsFor();
+
+    await answerAsksHere(chat.chatId, actions);
+
+    expect(ran).toEqual([]);
+  });
+
+  it("ends with an error reply when the model it took is gone at the next look", async () => {
+    const chat = await chatWithMessage();
+    const id = await askedHere(chat);
+    await taken(chat, id);
+    const { actions, failed, ran } = actionsFor({ runs: false });
+
+    await answerAsksHere(chat.chatId, actions);
+
+    expect(ran).toEqual([]);
+    expect(failed).toEqual([chat.chatId]);
+  });
+
+  it("runs on this computer's default model when the ask names none", async () => {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      defaultModelURI: () =>
+        Promise.resolve(
+          AIGatewayModelURI.Schema.parse(
+            "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here",
+          ),
+        ),
+    });
+    // The model is read without the actor.
+    const workspaceRef = {} as unknown as WorkspaceActorRef;
+
+    expect(await askActionsFor(workspaceRef).turnModel(undefined)).toBe(
+      RUNNABLE,
+    );
   });
 
   it("stops the chat's turn it took when asked", async () => {

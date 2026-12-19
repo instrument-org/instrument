@@ -1,5 +1,6 @@
 import {
   type AIGatewayModel,
+  type AIGatewayModelURI,
   fetchModel,
   type ModelChoice,
 } from "@instrument-org/ai-gateway";
@@ -329,13 +330,19 @@ export async function runTurnForMessage({
   choice,
   message,
   model,
+  notes: written,
+  turnAsk,
   workspaceRef,
 }: {
   chatId: ChatId;
   /** What was chosen for the model with it, when anything was. */
-  choice?: ModelChoice;
+  choice?: ModelChoice | undefined;
   message: SessionMessage.UserWithParts;
   model: AIGatewayModel.Type;
+  /** The notes a run cut off before its turn started wrote, which start it now. */
+  notes?: SessionMessage.UserWithParts | undefined;
+  /** The turn ask it runs for, which its notes name. */
+  turnAsk?: string;
   workspaceRef: WorkspaceActorRef;
 }): Promise<void> {
   const sessionId = message.metadata.sessionId;
@@ -350,13 +357,18 @@ export async function runTurnForMessage({
       throw chosen.error;
     }
   }
-  const prompt = message.parts
-    .flatMap((part) => (part.type === "text" ? [part.text] : []))
-    .join("\n");
-  const notes = await computerNotesMessage({ chatId, prompt, sessionId });
-  const saved = await ChatWrites.saveMessageWithParts(notes, chatId);
-  if (saved.isErr()) {
-    throw saved.error;
+  const notes =
+    written ??
+    (await computerNotesMessage({
+      asked: message,
+      chatId,
+      ...(turnAsk ? { turnAsk } : {}),
+    }));
+  if (!written) {
+    const saved = await ChatWrites.saveMessageWithParts(notes, chatId);
+    if (saved.isErr()) {
+      throw saved.error;
+    }
   }
   workspaceRef.send({
     type: "addMessage",
@@ -483,7 +495,19 @@ export async function runAskedTurnHere({
 async function chatModelHere(
   chatId: ChatId,
 ): Promise<AIGatewayModel.Type | undefined> {
-  const uri = await chatModelURI(chatId);
+  return await modelHere(await chatModelURI(chatId));
+}
+
+/** This computer's default model, which a turn asked with no model runs on. */
+export async function defaultModelHere(): Promise<
+  AIGatewayModel.Type | undefined
+> {
+  return await modelHere(await getWorkspaceConfig().defaultModelURI?.());
+}
+
+async function modelHere(
+  uri: AIGatewayModelURI.Type | undefined,
+): Promise<AIGatewayModel.Type | undefined> {
   if (uri === undefined) {
     return undefined;
   }

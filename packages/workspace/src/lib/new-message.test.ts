@@ -415,11 +415,43 @@ it("writes only what the person chose for another computer, which adds its own n
   expect(await chatGrants(chatId)).toEqual([]);
 
   await ChatWrites.saveMessageWithParts(message, chatId);
-  const after = await computerNotesMessage({
-    chatId,
-    prompt: "Summarize these",
-    sessionId,
-  });
+  const after = await computerNotesMessage({ asked: message, chatId });
   expect(after.parts.map(({ type }) => type)).toContain("data-memory");
   expect(after.parts.map(({ type }) => type)).not.toContain("text");
+});
+
+it("measures the gap on another computer's notes from the message before the person's", async () => {
+  createMockChatConfig(ChatIdSchema.parse("new-message-elsewhere-gap"));
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const said = (createdAt: Date, text: string) => {
+    const id = StoreId.newMessageId();
+    return {
+      id,
+      metadata: { createdAt, sessionId },
+      parts: [
+        {
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId: id,
+            sessionId,
+          },
+          text,
+          type: "text" as const,
+        },
+      ],
+      role: "user" as const,
+    };
+  };
+  const earlier = said(new Date(Date.now() - 2 * 60 * 60 * 1000), "Hi");
+  await ChatWrites.saveMessageWithParts(earlier, chatId);
+  const asked = said(new Date(), "Summarize the notes");
+  await ChatWrites.saveMessageWithParts(asked, chatId);
+
+  const notes = await computerNotesMessage({ asked, chatId });
+
+  expect(
+    notes.parts.find((part) => part.type === "data-messageGap")?.data,
+  ).toEqual({ minutes: 120 });
 });

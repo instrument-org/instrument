@@ -126,6 +126,7 @@ import { writeSessionCookiesNow } from "../browser-view/session-cookies";
 import { searchWeb } from "../platform-api/web-search";
 import { pagePictures, pdfOfPage } from "./print-preview";
 import { printSilently } from "./print-silently";
+import { effectiveDefaultModelURI } from "./set-default-model";
 import { recordInstalledUpdate } from "./actions";
 import { createAppsConfig, rememberAppsReady } from "./apps";
 import { timeBootStep } from "./boot-timing";
@@ -275,6 +276,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
         "runProgramsWithoutSandbox",
       ),
       getAIProviderConfigs,
+      defaultModelURI: effectiveDefaultModelURI,
       imageModelCache: diskImageModelCache,
       imageModelURI: imageModelURIForUse,
       getUser: getSignedInUser,

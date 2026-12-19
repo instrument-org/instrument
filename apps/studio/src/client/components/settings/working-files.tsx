@@ -357,7 +357,10 @@ async function putBack(
     }
   }
   if (failure !== undefined) {
-    toast.error("Couldn’t put the working files back", { cause: failure });
+    toast.error("Couldn’t put the working files back", {
+      cause: failure,
+      description: `They’re in the ${osConventions().trash}.`,
+    });
   }
   await queryClient.invalidateQueries({
     queryKey: rpcClient.workspace.storage.workingFiles.list.key(),

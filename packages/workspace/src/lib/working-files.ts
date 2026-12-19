@@ -177,20 +177,28 @@ export function trashWorkingFiles({
  * Puts back a work folder `trashWorkingFiles` moved, by the id it answered.
  * A folder the chat made again meanwhile is let go if it is empty; one with
  * files in it keeps its place, the one put back goes to the Trash again,
- * and this throws with why.
+ * and this throws with why. Refused while the chat is at work, whose shell
+ * may be in the folder it made again, and the files stay in the Trash.
  */
 export async function putBackWorkingFiles({
   chatId,
   putBack,
   workspaceConfig,
+  workspaceRef,
 }: {
   chatId: ChatId;
   putBack: string;
   workspaceConfig: WorkspaceConfig;
+  workspaceRef: WorkspaceActorRef;
 }): Promise<void> {
   const { putBackFromTrash } = workspaceConfig;
   if (!putBackFromTrash || resolveChat(chatId) === undefined) {
     throw new Error("Those files can’t be put back.");
+  }
+  if (chatAtWork(chatId, workspaceRef)) {
+    throw new Error(
+      "This chat started working, so its files are still in the Trash.",
+    );
   }
   // The Trash puts it back where it went from, which has to be there.
   const aside = asideOf(chatId);
@@ -291,7 +299,13 @@ function asideOf(chatId: ChatId): AbsolutePath {
  * and a folder it can't read leaves only that folder out.
  */
 async function folderBytes(dir: string): Promise<number> {
-  const files: string[] = [];
+  // A file with several names in the folder (Cargo links its builds) counts
+  // once, as `du` counts it.
+  const counted = new Set<string>();
+  let total = 0;
+  // Each folder's files are sized as it is listed, so what is held at once
+  // is one folder's names and the folders still to list, however many files
+  // the whole has.
   const folders = [dir];
   for (
     let folder = folders.pop();
@@ -301,6 +315,7 @@ async function folderBytes(dir: string): Promise<number> {
     const entries = await fs
       .readdir(folder, { withFileTypes: true })
       .catch(() => []);
+    const files: string[] = [];
     for (const entry of entries) {
       const entryPath = path.join(folder, entry.name);
       if (entry.isDirectory()) {
@@ -309,29 +324,25 @@ async function folderBytes(dir: string): Promise<number> {
         files.push(entryPath);
       }
     }
-  }
-  // A file with several names in the folder (Cargo links its builds) counts
-  // once, as `du` counts it.
-  const counted = new Set<string>();
-  let total = 0;
-  for (let at = 0; at < files.length; at += STAT_BATCH) {
-    const stats = await Promise.all(
-      files
-        .slice(at, at + STAT_BATCH)
-        .map((file) => fs.lstat(file, { bigint: true }).catch(() => null)),
-    );
-    for (const stat of stats) {
-      if (stat === null) {
-        continue;
-      }
-      if (stat.nlink > 1n) {
-        const id = `${stat.dev}:${stat.ino}`;
-        if (counted.has(id)) {
+    for (let at = 0; at < files.length; at += STAT_BATCH) {
+      const stats = await Promise.all(
+        files
+          .slice(at, at + STAT_BATCH)
+          .map((file) => fs.lstat(file, { bigint: true }).catch(() => null)),
+      );
+      for (const stat of stats) {
+        if (stat === null) {
           continue;
         }
-        counted.add(id);
+        if (stat.nlink > 1n) {
+          const id = `${stat.dev}:${stat.ino}`;
+          if (counted.has(id)) {
+            continue;
+          }
+          counted.add(id);
+        }
+        total += Number(stat.size);
       }
-      total += Number(stat.size);
     }
   }
   return total;

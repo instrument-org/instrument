@@ -113,10 +113,11 @@ export const rpcClient = createTanstackQueryUtils(baseClient, {
       // Skills in home folders no watch covers.
       skill: { list: ON_EACH_MOUNT },
       // An office download an agent made, a broken chat folder another window
-      // trashed or a sync brought in.
+      // trashed or a sync brought in; files chats made since.
       storage: {
         invalidFolders: { list: ON_EACH_MOUNT },
         office: { get: ON_EACH_MOUNT },
+        workingFiles: { list: ON_EACH_MOUNT },
       },
     },
     workspaces: {

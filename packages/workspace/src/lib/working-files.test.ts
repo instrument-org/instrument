@@ -197,6 +197,7 @@ describe("trashWorkingFiles", () => {
       chatId,
       putBack: putBack ?? "",
       workspaceConfig: config,
+      workspaceRef,
     });
 
     expect(
@@ -235,8 +236,30 @@ describe("trashWorkingFiles", () => {
         chatId,
         putBack: putBack ?? "",
         workspaceConfig: config,
+        workspaceRef,
       }),
     ).rejects.toThrow("This chat has made new files since.");
     expect(fs.readdirSync(workDir(chatId))).toEqual(["new.md"]);
+  });
+
+  it("leaves the files in the Trash when the chat started working since", async () => {
+    const config = withTrash();
+    const chatId = await chatWith("Started", { "old.md": "old" });
+    const putBack = (
+      await trashWorkingFiles({ chatId, workspaceConfig: config, workspaceRef })
+    )._unsafeUnwrap().putBack;
+    fs.mkdirSync(workDir(chatId), { recursive: true });
+    running.add(chatId);
+
+    await expect(
+      putBackWorkingFiles({
+        chatId,
+        putBack: putBack ?? "",
+        workspaceConfig: config,
+        workspaceRef,
+      }),
+    ).rejects.toThrow("This chat started working");
+    // The shell's folder is still the one it is in.
+    expect(fs.readdirSync(workDir(chatId))).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { type WindowTab } from "@/shared/window/window-tab";
 import { atom, type Atom, useAtomValue, useSetAtom } from "jotai";
 import { selectAtom } from "jotai/utils";
-import { isEqual, mapValues } from "radashi";
+import { isEqual } from "radashi";
 import { createContext, useCallback, useContext, useMemo } from "react";
 import { getGroupTabRouter } from "@/client/lib/group-tab-router-registry";
 import {
@@ -181,9 +181,8 @@ export const windowTabsAtom = atom(
 /**
  * The window's tabs as a group drawn out of sight reads them, where one is
  * (`useTabsAtom`): the same object until something of that group's own
- * changes, so a change anywhere else in the window draws nothing of it; the
- * group up's (`upGroupTabsAtom`) in it. The window's own tabs
- * (`windowTabsAtom`) elsewhere.
+ * changes, so a change anywhere else in the window draws nothing of it. The
+ * window's own tabs (`windowTabsAtom`) elsewhere.
  */
 export const HeldTabsContext = createContext<Atom<WindowTabs> | null>(null);
 
@@ -191,30 +190,6 @@ export const HeldTabsContext = createContext<Atom<WindowTabs> | null>(null);
 export function useTabsAtom(): Atom<WindowTabs> {
   return useContext(HeldTabsContext) ?? windowTabsAtom;
 }
-
-/** The window's tabs with when each group last came up (`GroupOwn.shownAt`) left out. */
-function withoutShownAt(state: WindowTabs) {
-  return {
-    ...state,
-    groups: mapValues(
-      state.groups ?? {},
-      ({ shownAt: _shownAt, ...own }) => own,
-    ),
-  };
-}
-
-/**
- * The window's tabs as the group up reads them: the same object until
- * something other than when a group last came up (`GroupOwn.shownAt`)
- * changes. Coming up writes that time just after the group is drawn, and
- * nothing a group draws shows it, so the screen up is not drawn again for
- * it; the sidebar and the agent's list read it from `windowTabsAtom`.
- */
-export const upGroupTabsAtom = selectAtom(
-  windowTabsAtom,
-  (state) => state,
-  (a, b) => a === b || isEqual(withoutShownAt(a), withoutShownAt(b)),
-);
 
 /** The window's tabs, changing only as something of `group`'s own does. */
 export function heldTabsAtomOf(group: string): Atom<WindowTabs> {

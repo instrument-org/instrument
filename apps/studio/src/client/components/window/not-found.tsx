@@ -69,8 +69,8 @@ export function ICloudFileWait({
 }: {
   hostPath: string;
   kind?: "file" | "folder";
-  /** Opens the nearest folder above it that is still there. */
-  onShowFolder: () => void;
+  /** Opens the nearest folder above it that is still there, where a surface has one to open. */
+  onShowFolder?: () => void;
   onTryAgain: () => void;
   stage: "downloading" | "not-synced" | "waiting";
 }) {
@@ -88,10 +88,16 @@ export function ICloudFileWait({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button onClick={onShowFolder} size="sm">
-              Show Folder
-            </Button>
-            <Button onClick={onTryAgain} size="sm" variant="outline">
+            {onShowFolder ? (
+              <Button onClick={onShowFolder} size="sm">
+                Show Folder
+              </Button>
+            ) : null}
+            <Button
+              onClick={onTryAgain}
+              size="sm"
+              variant={onShowFolder ? "outline" : "default"}
+            >
               Try Again
             </Button>
           </div>

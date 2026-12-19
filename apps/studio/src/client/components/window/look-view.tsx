@@ -4,7 +4,10 @@ import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-ic
 import { formatTimestamp } from "@/client/components/extend/file-system-format";
 import { FileViewer } from "@/client/components/file-viewer";
 import { Button } from "@/client/components/ui/button";
-import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
+import {
+  useWatchedFileGone,
+  useWatchedFileUrl,
+} from "@/client/hooks/use-watched-file-url";
 import { getFileType } from "@/shared/get-file-type";
 import { type DrawnIn } from "@/shared/kept-state";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
@@ -20,6 +23,8 @@ import { type ReactNode } from "react";
 
 import { type LookFolder } from "./look-at";
 import { useHostedPage } from "./hosted-page";
+import { ICloudFileWait } from "./not-found";
+import { useICloudFileWait } from "./use-icloud-file-wait";
 import { type PageHost } from "./page-hosts";
 
 /**
@@ -81,8 +86,24 @@ export function LookedAtFile({
   playerTakesKeyboard?: boolean;
 }) {
   const fileUrl = useWatchedFileUrl(file.hostPath);
+  // A file in iCloud Drive that isn't here yet says so in place of the
+  // viewer, and shows once it lands, as its tab does.
+  const iCloudWait = useICloudFileWait({
+    hostPath: file.hostPath,
+    isMissing: useWatchedFileGone(file.hostPath),
+  });
   if (fileUrl === undefined) {
     return null;
+  }
+  if (iCloudWait.stage) {
+    return (
+      <ICloudFileWait
+        hostPath={file.hostPath}
+        key={file.hostPath}
+        onTryAgain={iCloudWait.tryAgain}
+        stage={iCloudWait.stage}
+      />
+    );
   }
   return (
     <FileViewer

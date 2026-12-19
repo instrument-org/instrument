@@ -79,7 +79,7 @@ async function press(node: Element) {
   await settled();
 }
 
-it("downloads the files either side of the one in Quick Look", async () => {
+it("downloads the file in Quick Look and the files either side of it", async () => {
   await renderAppWindow();
   getDefaultStore().set(computerFolderViewsAtom, {
     [folderViewKey(ROOT, "", window.api.homeDir)]: {
@@ -109,6 +109,10 @@ it("downloads the files either side of the one in Quick Look", async () => {
   );
 
   await vi.waitFor(() => {
-    expect(downloadsAsked()).toEqual([`${ROOT}/a.pdf`, `${ROOT}/c.txt`]);
+    expect(downloadsAsked()).toEqual([
+      `${ROOT}/a.pdf`,
+      `${ROOT}/b.md`,
+      `${ROOT}/c.txt`,
+    ]);
   });
 });

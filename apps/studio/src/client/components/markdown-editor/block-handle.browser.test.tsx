@@ -174,7 +174,7 @@ test.each([
   ["gone from the text", true],
 ])(
   "a document that shrinks with the pointer %s leaves the view on its text, not past its end",
-  async (_, leaves) => {
+  async (_pointer, leaves) => {
     const long = Array.from(
       { length: 80 },
       (_, i) => `Paragraph ${i} of the old draft.`,

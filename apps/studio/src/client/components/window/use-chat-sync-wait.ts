@@ -9,7 +9,9 @@ import { useQuery } from "@tanstack/react-query";
  * way from iCloud Drive (`useSyncWait`): while the workspace's folder is in
  * iCloud Drive and the copier lists the chat as one whose records are still
  * coming (`arriving`). Undefined for any other chat with no record, which is
- * called gone as it is anywhere else (`useStaysMissing`).
+ * called gone as it is anywhere else (`useStaysMissing`), and `asking` while
+ * main hasn't answered either question yet, which is no reason to call it
+ * gone.
  */
 export function useChatSyncWait({
   chatId,
@@ -17,7 +19,7 @@ export function useChatSyncWait({
 }: {
   chatId: ChatId;
   hasNoRecord: boolean;
-}): "not-synced" | "waiting" | undefined {
+}): "asking" | "not-synced" | "waiting" | undefined {
   const { data: sync } = useQuery({
     ...rpcClient.workspace.storage.live.recordsSync.experimental_liveOptions(),
     enabled: hasNoRecord,
@@ -31,8 +33,15 @@ export function useChatSyncWait({
     hasNoRecord &&
     folder?.cloudService === "icloud-drive" &&
     sync?.arriving.includes(chatId) === true;
-  return useSyncWait({
+  const wait = useSyncWait({
     isOffline,
     waitingFor: isArriving ? chatId : undefined,
   });
+  // Until main has said where the workspace is, and for one in iCloud Drive
+  // what the copier is bringing, the chat is neither waited for nor gone.
+  const isAsking =
+    hasNoRecord &&
+    (folder === undefined ||
+      (folder.cloudService === "icloud-drive" && sync === undefined));
+  return isAsking ? "asking" : wait;
 }

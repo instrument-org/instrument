@@ -9,6 +9,7 @@ import {
 } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
+import { ChatAbsence } from "@/client/components/window/not-found";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { ChatSessionProvider } from "@/client/hooks/use-chat-session";
 import { createMessageOptions } from "@/client/lib/message-sends";
@@ -137,41 +138,12 @@ export function ChatScreen(props: ChatScreenProps) {
   useEffect(() => {
     goneElsewhere();
   }, [isGone]);
-  if (!sessionId && syncWait === "waiting") {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-        <Spinner className="size-5" />
-        <p className="select-text">Syncing this chat from iCloud Drive</p>
-      </div>
-    );
-  }
-  if (!sessionId && syncWait === "not-synced") {
-    return (
-      <div className="flex h-full items-center justify-center p-8">
-        <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-          <p className="text-sm font-medium select-text">
-            This chat hasn’t synced yet
-          </p>
-          <p className="text-xs leading-5 text-muted-foreground select-text">
-            {/* oxlint-disable-next-line studio/no-os-words -- shown only for a workspace in iCloud Drive, on a Mac */}
-            Check that this Mac is online and signed in to iCloud. The chat
-            opens here when it’s ready.
-          </p>
-          <Button onClick={props.onGone} size="sm" variant="outline">
-            Close
-          </Button>
-        </div>
-      </div>
-    );
+  if (!sessionId && (syncWait === "waiting" || syncWait === "not-synced")) {
+    return <ChatAbsence onClose={props.onGone} stage={syncWait} />;
   }
   if (!sessionId) {
     return isGone ? (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-        <p className="select-text">This chat no longer exists.</p>
-        <Button onClick={props.onGone} size="sm" variant="outline">
-          Close
-        </Button>
-      </div>
+      <ChatAbsence onClose={props.onGone} stage="gone" />
     ) : (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
         <Spinner className="size-5" />

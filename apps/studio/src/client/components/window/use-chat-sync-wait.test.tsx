@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** What main says of the workspace's folder and the copier. */
 const main = vi.hoisted(() => ({
+  answers: true,
   arriving: [] as string[],
   cloudService: "icloud-drive" as string | undefined,
   network: "online",
@@ -15,6 +16,9 @@ vi.mock("@/client/rpc/client", async () => ({
     {},
     {
       query: (route) => {
+        if (!main.answers && route !== "network.live.status") {
+          return new Promise(() => {});
+        }
         if (route === "workspace.storage.live.recordsSync") {
           return { arriving: main.arriving };
         }
@@ -63,6 +67,7 @@ async function renderWait(hasNoRecord = true) {
 }
 
 beforeEach(() => {
+  main.answers = true;
   main.arriving = [CHAT];
   main.cloudService = "icloud-drive";
   main.network = "online";
@@ -71,6 +76,11 @@ beforeEach(() => {
 describe("useChatSyncWait", () => {
   it("waits for a chat the copier lists as still coming from iCloud Drive", async () => {
     expect((await renderWait()).current).toBe("waiting");
+  });
+
+  it("never lets a chat be called gone before main has answered", async () => {
+    main.answers = false;
+    expect((await renderWait()).current).toBe("asking");
   });
 
   it("says it hasn't synced at once while offline", async () => {

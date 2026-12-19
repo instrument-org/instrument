@@ -2,6 +2,7 @@ import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import {
   FILE_MISSING_LABEL,
+  iCloudCardLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { useComputersHolding } from "@/client/hooks/use-computers-holding";
@@ -420,7 +421,11 @@ function FileLine({
           <VersionTag className="h-4 text-[10px]" number={number} />
         )}
         <span className="shrink-0 text-[10px] text-muted-foreground">
-          {isMissing ? missingLabel : getFileKindLabel({ filename })}
+          {presence.iCloud
+            ? iCloudCardLabel(presence.iCloud)
+            : isMissing
+              ? missingLabel
+              : getFileKindLabel({ filename })}
         </span>
         {!isMissing && (
           <ArrowUpRightIcon className="size-3 shrink-0 text-muted-foreground" />

@@ -1,16 +1,36 @@
 import {
+  ICLOUD_FILE_HEADER,
+  type ICloudFileState,
+  readICloudFileHeader,
+} from "@/shared/icloud-file";
+import {
   PICTURE_SIZE_HEADER,
   readPictureSizeHeader,
 } from "@/shared/picture-size-header";
 import { useEffect, useState } from "react";
 
 import { useNearViewport } from "./use-near-viewport";
+import { useSyncWait } from "./use-sync-wait";
 
 /**
  * What a card says of a file the origin no longer has. Moved or deleted, it
  * cannot tell which, and "missing" is the word file surfaces use for that.
  */
 export const FILE_MISSING_LABEL = "Missing";
+
+/** How often a card asks again after a file still on its way from iCloud Drive. */
+export const ICLOUD_RECHECK_MS = 3000;
+
+/** Where a card's file still on its way from iCloud Drive stands. */
+export type ICloudCardState = "downloading" | "not-synced" | "waiting";
+
+/** What a card says in place of a file's kind while it is on its way from iCloud Drive. */
+export function iCloudCardLabel(state: ICloudCardState): string {
+  if (state === "downloading") {
+    return "Downloading…";
+  }
+  return state === "waiting" ? "Waiting for iCloud Drive" : "Not synced yet";
+}
 
 /**
  * Whether the file a card stands for is still where the card says, and how
@@ -25,10 +45,18 @@ export const FILE_MISSING_LABEL = "Missing";
  * means gone: an origin that is down, or a request cut off, says nothing about
  * the file and leaves the card as it was. Asked again when the url changes,
  * which is how a file rewritten since is looked at afresh.
+ *
+ * A file in iCloud Drive that is not here yet, or is here by name only, is
+ * one the origin says is on its way (`ICLOUD_FILE_HEADER`): it is asked
+ * after every few seconds while the card is near the viewport, so the card
+ * fills in by itself once it lands, and said not to have synced once it has
+ * waited long enough (`useSyncWait`).
  */
 export function useFilePresence<T extends HTMLElement>(
   url: string | undefined,
 ): {
+  /** Where the file stands while it is on its way from iCloud Drive. */
+  iCloud?: ICloudCardState;
   isMissing: boolean;
   /** A picture's size in pixels, where the origin read it from the file's head. */
   pictureSize?: { height: number; width: number };
@@ -37,13 +65,15 @@ export function useFilePresence<T extends HTMLElement>(
 } {
   const { isNear, ref } = useNearViewport<T>();
   const [found, setFound] = useState<FoundFile & { url?: string }>({});
+  // How many times the file has been asked after again.
+  const [asked, setAsked] = useState(0);
 
   useEffect(() => {
     if (!isNear || url === undefined) {
       return;
     }
     const controller = new AbortController();
-    void findFile(url, controller.signal).then((answer) => {
+    void findFile(url, controller.signal, asked > 0).then((answer) => {
       if (!controller.signal.aborted) {
         setFound({ ...answer, url });
       }
@@ -51,10 +81,33 @@ export function useFilePresence<T extends HTMLElement>(
     return () => {
       controller.abort();
     };
-  }, [isNear, url]);
+  }, [isNear, url, asked]);
 
   const isAnswered = url !== undefined && found.url === url;
+  const onItsWay = isAnswered ? found.iCloud : undefined;
+  useEffect(() => {
+    if (!isNear || onItsWay === undefined) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setAsked((count) => count + 1);
+    }, ICLOUD_RECHECK_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [isNear, onItsWay]);
+  const wait = useSyncWait({
+    isOffline: onItsWay === "offline",
+    waitingFor: onItsWay === undefined ? undefined : url,
+  });
+  let iCloud: ICloudCardState | undefined;
+  if (wait === "not-synced") {
+    iCloud = "not-synced";
+  } else if (onItsWay !== undefined) {
+    iCloud = onItsWay === "downloading" ? "downloading" : "waiting";
+  }
   return {
+    ...(iCloud === undefined ? {} : { iCloud }),
     isMissing: isAnswered && found.isGone === true,
     pictureSize: isAnswered ? found.pictureSize : undefined,
     ref,
@@ -64,16 +117,31 @@ export function useFilePresence<T extends HTMLElement>(
 
 /** What the origin says of a file: nothing, when it could not be asked. */
 interface FoundFile {
+  iCloud?: ICloudFileState;
   isGone?: boolean;
   pictureSize?: { height: number; width: number };
   size?: number;
 }
 
-async function findFile(url: string, signal: AbortSignal): Promise<FoundFile> {
+async function findFile(
+  url: string,
+  signal: AbortSignal,
+  isAgain: boolean,
+): Promise<FoundFile> {
   try {
-    const response = await fetch(url, { method: "HEAD", signal });
+    const response = await fetch(url, {
+      method: "HEAD",
+      signal,
+      // Asked again only after a file on its way, which the last answer
+      // said was not here yet.
+      ...(isAgain ? { cache: "no-store" } : {}),
+    });
     const length = response.headers.get("content-length");
+    const iCloud = readICloudFileHeader(
+      response.headers.get(ICLOUD_FILE_HEADER),
+    );
     return {
+      ...(iCloud === undefined ? {} : { iCloud }),
       isGone: response.status === 404,
       pictureSize: readPictureSizeHeader(
         response.headers.get(PICTURE_SIZE_HEADER),

@@ -6,6 +6,8 @@ import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import {
   FILE_MISSING_LABEL,
+  type ICloudCardState,
+  iCloudCardLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { downloadFile } from "@/client/lib/file-actions";
@@ -60,7 +62,9 @@ export function FilePreviewCard({
 
   // The card stays whatever became of the file; it is drawn as gone once the
   // origin says so, which is asked only once the card is near the viewport.
-  const { isMissing, ref, size } = useFilePresence<HTMLDivElement>(file.url);
+  const { iCloud, isMissing, ref, size } = useFilePresence<HTMLDivElement>(
+    file.url,
+  );
 
   const card =
     fileType === "image" ? (
@@ -78,6 +82,7 @@ export function FilePreviewCard({
       <FileRowCard
         keepsActionsRoom={keepsActionsRoom}
         file={file}
+        iCloud={iCloud}
         isMissing={isMissing}
         onClick={onClick}
         size={size}
@@ -259,12 +264,15 @@ export function UnreachableFileRowCard({
 function FileRowCard({
   keepsActionsRoom,
   file,
+  iCloud,
   isMissing,
   onClick,
   size,
 }: {
   keepsActionsRoom?: boolean;
   file: ViewerFile;
+  /** Where the file stands while it is on its way from iCloud Drive, said in place of its kind. */
+  iCloud?: ICloudCardState | undefined;
   isMissing?: boolean;
   onClick: () => void;
   /** In bytes, once it is known. */
@@ -330,10 +338,14 @@ function FileRowCard({
               <VersionTag className="h-4 text-[11px]" number={version.number} />
             )}
             <span className="truncate">
-              {isMissing ? FILE_MISSING_LABEL : getFileKindLabel(file)}
+              {iCloud
+                ? iCloudCardLabel(iCloud)
+                : isMissing
+                  ? FILE_MISSING_LABEL
+                  : getFileKindLabel(file)}
             </span>
           </span>
-          {size !== undefined && !isMissing && (
+          {size !== undefined && !isMissing && !iCloud && (
             <span className="whitespace-pre" data-slot="file-size">
               {" · "}
               {formatByteSize(size)}

@@ -76,6 +76,7 @@ import {
 import { probeMedia } from "@/electron-main/lib/media-probe";
 import { pictureSize } from "@/electron-main/lib/picture-size";
 import { downloadFromCloud } from "@/electron-main/lib/cloud-download";
+import { iCloudFileState } from "@/electron-main/lib/icloud-file";
 import { findImage } from "@/electron-main/lib/vault-images";
 import { watchHostFile } from "@/electron-main/lib/watch-host-file";
 import { base } from "@/electron-main/rpc/base";
@@ -1358,6 +1359,21 @@ const downloadFromCloudRoute = base
   });
 
 /**
+ * Where a file in iCloud Drive that is not on this computer yet stands
+ * (`icloud-file.ts`), or null for one that is here or outside iCloud Drive.
+ */
+const iCloudFileStateRoute = base
+  .input(z.object({ path: HostPathSchema }))
+  .output(z.enum(["downloading", "offline", "waiting"]).nullable())
+  .handler(async ({ input }) => {
+    const filePath = await followAliases(input.path);
+    if (await isClosed(input.path, filePath)) {
+      return null;
+    }
+    return (await iCloudFileState(filePath)) ?? null;
+  });
+
+/**
  * A picture's size in pixels from the head of its file (`picture-size.ts`),
  * or null for a kind not read that way, which the window measures itself.
  */
@@ -1779,6 +1795,7 @@ export const files = {
   rename,
   showInTrash,
   downloadFromCloud: downloadFromCloudRoute,
+  iCloudFileState: iCloudFileStateRoute,
   findImage: findImageRoute,
   folderItemCount: folderItemCountRoute,
   folderListed: folderListedRoute,

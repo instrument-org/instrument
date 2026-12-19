@@ -36,7 +36,7 @@ import { toast } from "@/client/lib/toast";
 
 import { AskTray } from "./ask-tray";
 import { ComputerPage } from "./computer-page";
-import { nearestFolderThere, NotFound } from "./not-found";
+import { ICloudFileWait, nearestFolderThere, NotFound } from "./not-found";
 import { type FolderOnScreen } from "./use-tell-folder";
 import { NotPermitted } from "./not-permitted";
 import { useWindow } from "./context";
@@ -45,6 +45,7 @@ import { ShownVersion } from "./file-versions";
 import { useGroupTab } from "./group-tab";
 import { type SettledStep } from "./files-step";
 import { useFilesStep } from "./use-files-step";
+import { useICloudFileWait } from "./use-icloud-file-wait";
 import { useUnmarkedPage } from "./use-unmarked-page";
 import {
   folderOf,
@@ -547,6 +548,18 @@ export function FilesScreen({
     // Once per file the tab shows, once more if it goes, and again after a
     // pick that may have let the app in.
   }, [file, isFileGone, askedAgain]);
+  const isRefused = activeFile && refused?.file === activeFile.hostPath;
+  // A file in iCloud Drive that isn't here yet says so in place of the
+  // viewer, or of Can't find, and the tab goes on watching for it.
+  const iCloudWait = useICloudFileWait({
+    hostPath: isRefused ? undefined : activeFile?.hostPath,
+    isMissing,
+  });
+  const showFolderOfFile = (hostPath: string) => {
+    void nearestFolderThere(folderOf(hostPath)).then((there) => {
+      router.history.push(folderHref(there));
+    });
+  };
   const refusedView =
     activeFile && refused?.file === activeFile.hostPath ? (
       <NotPermitted
@@ -564,16 +577,24 @@ export function FilesScreen({
           reason: refused.reason,
         }}
       />
+    ) : activeFile && iCloudWait.stage ? (
+      <ICloudFileWait
+        hostPath={activeFile.hostPath}
+        onShowFolder={() => {
+          showFolderOfFile(activeFile.hostPath);
+        }}
+        onTryAgain={() => {
+          iCloudWait.tryAgain();
+          setAskedAgain((count) => count + 1);
+        }}
+        stage={iCloudWait.stage}
+      />
     ) : isMissing ? (
       <NotFound
         hostPath={activeFile.hostPath}
         kind="file"
         onShowFolder={() => {
-          void nearestFolderThere(folderOf(activeFile.hostPath)).then(
-            (there) => {
-              router.history.push(folderHref(there));
-            },
-          );
+          showFolderOfFile(activeFile.hostPath);
         }}
         onTryAgain={() => {
           setAskedAgain((count) => count + 1);

@@ -1,6 +1,9 @@
 import { Button } from "@/client/components/ui/button";
+import { Spinner } from "@/client/components/ui/spinner";
 import { rpcClient } from "@/client/rpc/client";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
+import { CloudArrowDownIcon } from "@phosphor-icons/react/CloudArrowDown";
+import { CloudSlashIcon } from "@phosphor-icons/react/CloudSlash";
 import { FileDashedIcon } from "@phosphor-icons/react/FileDashed";
 import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 
@@ -44,6 +47,74 @@ export function NotFound({
             Try Again
           </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A file a tab shows that is in iCloud Drive and not on this computer yet,
+ * drawn where it would be: `waiting` while nothing is at its path,
+ * `downloading` while it is there by name only, and `not-synced` once it has
+ * been waited for long enough (`useSyncWait`). The tab goes on watching
+ * under each, and draws the file the moment it is here.
+ */
+export function ICloudFileWait({
+  hostPath,
+  onShowFolder,
+  onTryAgain,
+  stage,
+}: {
+  hostPath: string;
+  /** Opens the nearest folder above it that is still there. */
+  onShowFolder: () => void;
+  onTryAgain: () => void;
+  stage: "downloading" | "not-synced" | "waiting";
+}) {
+  const name = segmentsOf(hostPath).at(-1) ?? hostPath;
+  if (stage === "not-synced") {
+    return (
+      <div className="flex size-full items-center justify-center p-8">
+        <div className="flex max-w-sm flex-col items-center gap-4 text-center">
+          <CloudSlashIcon className="size-10 text-muted-foreground" />
+          <div>
+            <p className="text-sm font-medium break-all">{`“${name}” hasn’t synced yet`}</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              {/* oxlint-disable-next-line studio/no-os-words -- shown only for a file in iCloud Drive, on a Mac */}
+              Check that this Mac is online and signed in to iCloud. The file
+              opens here when it’s ready.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button onClick={onShowFolder} size="sm">
+              Show Folder
+            </Button>
+            <Button onClick={onTryAgain} size="sm" variant="outline">
+              Try Again
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex size-full items-center justify-center p-8">
+      <div className="flex max-w-sm flex-col items-center gap-4 text-center">
+        <CloudArrowDownIcon className="size-10 text-muted-foreground" />
+        <div>
+          <p className="text-sm font-medium break-all">
+            {stage === "waiting"
+              ? `Waiting for “${name}”`
+              : `Downloading “${name}”`}
+          </p>
+          {stage === "waiting" && (
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              It’s still syncing from iCloud Drive and opens here when it’s
+              ready.
+            </p>
+          )}
+        </div>
+        <Spinner className="size-5" />
       </div>
     </div>
   );

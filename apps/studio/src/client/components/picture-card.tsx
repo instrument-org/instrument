@@ -4,6 +4,7 @@ import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { useFileOpenControl } from "@/client/hooks/use-file-open-control";
 import {
   FILE_MISSING_LABEL,
+  iCloudCardLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
@@ -11,6 +12,8 @@ import { copyFileToClipboard, downloadFile } from "@/client/lib/file-actions";
 import { cn } from "@/client/lib/utils";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
+import { CloudArrowDownIcon } from "@phosphor-icons/react/CloudArrowDown";
+import { CloudSlashIcon } from "@phosphor-icons/react/CloudSlash";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { ImageBrokenIcon } from "@phosphor-icons/react/ImageBroken";
 import {
@@ -283,8 +286,11 @@ export function PictureCard({
   onOpen: () => void;
 }) {
   const { filename, hostPath, url } = file;
-  const { isMissing, pictureSize, ref, size } =
+  const { iCloud, isMissing, pictureSize, ref, size } =
     useFilePresence<HTMLSpanElement>(url);
+  // A file still on its way from iCloud Drive takes the missing card's room
+  // and says where it stands, until it is here to draw.
+  const isAbsent = isMissing || iCloud !== undefined;
   const [failedSrc, setFailedSrc] = useState<string>();
   const isBroken = failedSrc === url;
   const picture = usePictureShape(url);
@@ -294,7 +300,7 @@ export function PictureCard({
   const key = layoutKey ?? hostPath;
   const { inRows, slot } = usePictureSlot(
     key,
-    isMissing ? MISSING_SHAPE : isBroken ? undefined : shape,
+    isAbsent ? MISSING_SHAPE : isBroken ? undefined : shape,
   );
   const version = useContext(CardVersionContext);
   const dragProps = useFileDrag(file);
@@ -307,18 +313,24 @@ export function PictureCard({
     : inRows
       ? { width: 0 }
       : {
-          maxWidth: isMissing ? MISSING_SHAPE.width : shape?.width,
+          maxWidth: isAbsent ? MISSING_SHAPE.width : shape?.width,
           width: "100%",
         };
   const box: React.CSSProperties = slot
     ? { height: slot.height }
-    : { aspectRatio: isMissing ? PLACEHOLDER_RATIO : ratio };
+    : { aspectRatio: isAbsent ? PLACEHOLDER_RATIO : ratio };
 
   if (isStreaming && (isMissing || isBroken)) {
     return <PicturePlaceholder layoutKey={key} />;
   }
 
-  if (isMissing) {
+  if (isAbsent) {
+    const Glyph =
+      iCloud === undefined
+        ? ImageBrokenIcon
+        : iCloud === "not-synced"
+          ? CloudSlashIcon
+          : CloudArrowDownIcon;
     return (
       <span
         className="not-prose flex min-w-0 shrink-0 flex-col select-none"
@@ -330,12 +342,12 @@ export function PictureCard({
           className="grid place-items-center rounded-xl border border-dashed border-border bg-muted/40"
           style={box}
         >
-          <ImageBrokenIcon className="size-5.5 text-muted-foreground/60" />
+          <Glyph className="size-5.5 text-muted-foreground/60" />
         </span>
         <span className="mt-1 flex h-6 min-w-0 items-center gap-1 text-xs text-muted-foreground">
           <span className="min-w-0 truncate">{filename}</span>
           <span className="shrink-0 whitespace-pre">
-            · {FILE_MISSING_LABEL}
+            · {iCloud ? iCloudCardLabel(iCloud) : FILE_MISSING_LABEL}
           </span>
         </span>
       </span>

@@ -39,6 +39,7 @@ import { askedFromChat, type OpenAsk } from "./open-ask";
 import { asksPart } from "@/shared/window/asks-part";
 import { useComposerAsks, useStagedAskActions } from "./staged-asks";
 import { useChatOnScreen } from "./use-chat-on-screen";
+import { useChatSyncWait } from "./use-chat-sync-wait";
 import { useReadOnView } from "./use-read-on-view";
 import { useStaysMissing } from "./use-stays-missing";
 
@@ -103,8 +104,11 @@ export function ChatScreen(props: ChatScreenProps) {
     }),
   );
   const sessionId = listedSessionId ?? chat.data?.sessionId;
+  const hasNoRecord = chat.data !== undefined && !sessionId;
+  // A chat still on its way from iCloud Drive is waited for, never gone.
+  const syncWait = useChatSyncWait({ chatId: props.chatId, hasNoRecord });
   const isGone = useStaysMissing({
-    isMissing: chat.data !== undefined && !sessionId,
+    isMissing: hasNoRecord && syncWait === undefined,
     isThere: Boolean(sessionId),
   });
   // The chat as it was while it was here, for the notice if it goes.
@@ -133,6 +137,33 @@ export function ChatScreen(props: ChatScreenProps) {
   useEffect(() => {
     goneElsewhere();
   }, [isGone]);
+  if (!sessionId && syncWait === "waiting") {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+        <Spinner className="size-5" />
+        <p className="select-text">Syncing this chat from iCloud Drive</p>
+      </div>
+    );
+  }
+  if (!sessionId && syncWait === "not-synced") {
+    return (
+      <div className="flex h-full items-center justify-center p-8">
+        <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+          <p className="text-sm font-medium select-text">
+            This chat hasn’t synced yet
+          </p>
+          <p className="text-xs leading-5 text-muted-foreground select-text">
+            {/* oxlint-disable-next-line studio/no-os-words -- shown only for a workspace in iCloud Drive, on a Mac */}
+            Check that this Mac is online and signed in to iCloud. The chat
+            opens here when it’s ready.
+          </p>
+          <Button onClick={props.onGone} size="sm" variant="outline">
+            Close
+          </Button>
+        </div>
+      </div>
+    );
+  }
   if (!sessionId) {
     return isGone ? (
       <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">

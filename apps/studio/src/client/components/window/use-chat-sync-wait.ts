@@ -1,0 +1,38 @@
+import { useNetworkStatus } from "@/client/hooks/use-network-status";
+import { useSyncWait } from "@/client/hooks/use-sync-wait";
+import { rpcClient } from "@/client/rpc/client";
+import { type ChatId } from "@instrument-org/workspace/client";
+import { useQuery } from "@tanstack/react-query";
+
+/**
+ * How long a chat with no record here has been waited for while it is on its
+ * way from iCloud Drive (`useSyncWait`): while the workspace's folder is in
+ * iCloud Drive and the copier lists the chat as one whose records are still
+ * coming (`arriving`). Undefined for any other chat with no record, which is
+ * called gone as it is anywhere else (`useStaysMissing`).
+ */
+export function useChatSyncWait({
+  chatId,
+  hasNoRecord,
+}: {
+  chatId: ChatId;
+  hasNoRecord: boolean;
+}): "not-synced" | "waiting" | undefined {
+  const { data: sync } = useQuery({
+    ...rpcClient.workspace.storage.live.recordsSync.experimental_liveOptions(),
+    enabled: hasNoRecord,
+  });
+  const { data: folder } = useQuery({
+    ...rpcClient.workspaces.folder.queryOptions(),
+    enabled: hasNoRecord,
+  });
+  const isOffline = useNetworkStatus()?.status === "offline";
+  const isArriving =
+    hasNoRecord &&
+    folder?.cloudService === "icloud-drive" &&
+    sync?.arriving.includes(chatId) === true;
+  return useSyncWait({
+    isOffline,
+    waitingFor: isArriving ? chatId : undefined,
+  });
+}

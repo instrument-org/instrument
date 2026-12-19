@@ -5,7 +5,7 @@ import { Spinner } from "./ui/spinner";
 // Long enough that switching between files already on disk never reaches it,
 // short enough that a wait which does reach it has not yet started to read as
 // nothing happening.
-const SPINNER_DELAY_MS = 500;
+export const SPINNER_DELAY_MS = 500;
 
 /**
  * The wait every file shows on its way into the artifact panel, whichever

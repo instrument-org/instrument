@@ -1,9 +1,6 @@
 import { APP_NAME } from "@instrument-org/shared";
 import { FOLDER_VARIABLES } from "../../constants";
-import {
-  type LocalNetworkAccess,
-  LOCAL_NETWORK_SETTINGS_URL,
-} from "../../lib/mac-local-network";
+import type { LocalNetworkAccess } from "../../lib/mac-local-network";
 import { MAC_APPS } from "../../lib/mac-apps/apps";
 import { APP_COMMAND } from "../commands/app-command";
 import {
@@ -66,6 +63,10 @@ export function unreachableImageModelText(why: string): string {
 
 /** The image options while nothing connected makes images. */
 export const NO_IMAGE_MODEL_TEXT = `Nothing connected makes images, so no image model is set. The user adds one at ${IMAGE_MODEL_SETTING_LINK}.`;
+
+/** The settings page where the person switches an app's Local Network access. */
+const LOCAL_NETWORK_SETTINGS_URL =
+  "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork";
 
 /**
  * What the model is told about macOS's Local Network setting: a line while

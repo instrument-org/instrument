@@ -24,10 +24,6 @@ export type LocalNetworkAccess =
   | "unknown"
   | "unsupported";
 
-/** The settings page where the person switches an app's Local Network access. */
-export const LOCAL_NETWORK_SETTINGS_URL =
-  "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork";
-
 /**
  * The answer stored for `bundleId` in the rules file's bytes. Only the app's
  * own rule counts: its helpers have rules of their own that are never asked

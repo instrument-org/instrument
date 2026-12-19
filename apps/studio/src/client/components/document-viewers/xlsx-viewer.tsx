@@ -1,4 +1,11 @@
+import { ReadOnlyNote } from "@/client/components/read-only-note";
+import { SaveFailedPill } from "@/client/components/save-failed-pill";
+import { useMarkUpdated } from "@/client/components/updated-note";
+import { displayLocale } from "@/client/lib/display-locale";
+import { registerFileFlush } from "@/client/lib/file-flush";
+import { usePullOnDiskChange } from "@/client/lib/live-file";
 import { logger } from "@/client/lib/logger";
+import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import {
   useXlsxViewerController,
@@ -6,9 +13,10 @@ import {
   XlsxViewerProvider,
   XlsxViewer as XlsxWorkbookViewer,
 } from "@extend-ai/react-xlsx";
+import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { useQuery } from "@tanstack/react-query";
 import { list } from "radashi";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { FileLoading } from "../file-loading";
 import { markdownCell, useAskSelection } from "./ask-selection-context";
@@ -21,40 +29,113 @@ import {
   ViewerToolbarSpacer,
   ViewerZoomControl,
 } from "./viewer-toolbar";
+import {
+  bytesVersion,
+  createXlsxEditSession,
+  type XlsxEditSession,
+  type XlsxSaveState,
+} from "./xlsx-edit-session";
 import { withRelativeTargets } from "./xlsx-package";
 
+/** Past this a workbook opens read only: each save compares every cell it uses twice over. */
+const MAX_EDITABLE_BYTES = 8 * 1024 * 1024;
+
+/**
+ * A workbook. Where the surface is the file's own place (its tab), it is
+ * edited in place and saved as it is edited; a glance at the file (Quick
+ * Look) only reads it.
+ */
 export function XlsxViewer({
+  editable = false,
   filename,
+  hostPath,
   url,
 }: {
+  editable?: boolean;
   filename: string;
+  hostPath?: string;
   url: string;
 }) {
+  const extension = filename.split(".").at(-1)?.toLowerCase();
+  const edits = editable && hostPath !== undefined && extension === "xlsx";
+  // An edited workbook is read again only when something else writes it,
+  // never on its own saves, which also move the URL's version.
+  const latestUrl = useRef(url);
+  latestUrl.current = url;
+  const [reads, setReads] = useState(0);
   // The engine is handed bytes rather than the URL so the package can be
   // read first: its relationship targets are made relative (`xlsx-package.ts`)
   // or the engine drops the charts, images, comments and tables they name.
-  const { data: file, error } = useQuery({
+  const { data, error } = useQuery({
     queryFn: async () => {
-      const response = await fetch(url);
+      const response = await fetch(latestUrl.current, { cache: "no-store" });
       if (!response.ok) {
         throw new Error(`Failed to load file: ${response.statusText}`);
       }
-      const bytes = await withRelativeTargets(
-        new Uint8Array(await response.arrayBuffer()),
-      );
-      return bytes.slice().buffer;
+      const original = new Uint8Array(await response.arrayBuffer());
+      const bytes = await withRelativeTargets(original);
+      return {
+        file: bytes.slice().buffer,
+        original,
+        version: edits ? await bytesVersion(original) : "",
+      };
     },
-    queryKey: ["xlsx-file", url],
+    queryKey: edits ? ["xlsx-file", hostPath, reads] : ["xlsx-file", url],
     retry: false,
   });
+  const saves =
+    edits &&
+    data !== undefined &&
+    data.original.byteLength <= MAX_EDITABLE_BYTES;
+  // With no saves of its own to tell apart, a workbook too large to edit is
+  // read again whenever the file's version moves, as a viewer is.
+  const followsUrl = useRef(!saves);
+  followsUrl.current = !saves;
+  const shownUrl = useRef(url);
+  useEffect(() => {
+    if (shownUrl.current !== url) {
+      shownUrl.current = url;
+      if (edits && followsUrl.current) {
+        setReads((count) => count + 1);
+      }
+    }
+  }, [edits, url]);
   // Thrown rather than rendered so it reaches the surface's `CatchBoundary`.
   if (error) {
     throw error;
   }
-  if (!file) {
+  if (!data) {
     return <FileLoading />;
   }
-  return <XlsxWorkbook file={file} filename={filename} />;
+  const readOnly = !editable
+    ? undefined
+    : extension === "xlsm"
+      ? "Workbooks with macros open read only."
+      : extension !== "xlsx"
+        ? "Workbooks in this format open read only."
+        : data.original.byteLength > MAX_EDITABLE_BYTES
+          ? "Workbooks this large open read only."
+          : undefined;
+  return (
+    <XlsxWorkbook
+      editing={
+        edits && readOnly === undefined
+          ? {
+              hostPath,
+              onChangedOnDisk: () => {
+                setReads((count) => count + 1);
+              },
+              original: data.original,
+              version: data.version,
+            }
+          : undefined
+      }
+      file={data.file}
+      filename={filename}
+      key={data.version || url}
+      readOnly={readOnly}
+    />
+  );
 }
 
 /**
@@ -73,11 +154,22 @@ export function XlsxViewer({
  * where a spreadsheet's tabs belong, rather than above the grid.
  */
 function XlsxWorkbook({
+  editing,
   file,
   filename,
+  readOnly,
 }: {
+  /** Where the workbook is edited in place: the file it saves to, as it was opened. */
+  editing?: {
+    hostPath: string;
+    onChangedOnDisk: () => void;
+    original: Uint8Array;
+    version: string;
+  };
   file: ArrayBuffer;
   filename: string;
+  /** Why a workbook in the file's own place opens read only. */
+  readOnly?: string;
 }) {
   // Both of these belong on the controller, not the viewer component: the
   // component reads its editing state from whichever controller it is handed,
@@ -90,8 +182,10 @@ function XlsxWorkbook({
     allowResizeInReadOnly: true,
     fileName: filename,
     file,
-    readOnly: true,
+    readOnly: editing === undefined,
   });
+
+  const saving = useXlsxSaves(controller, editing);
 
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
 
@@ -235,18 +329,32 @@ function XlsxWorkbook({
         />
       </ViewerToolbar>
 
+      {readOnly !== undefined && <ReadOnlyNote>{readOnly}</ReadOnlyNote>}
       <div className="relative min-h-0 flex-1" ref={setGrid}>
         {controller.isLoading && <FileLoading />}
         {!controller.isLoading && (
           <XlsxWorkbookViewer
-            // Row and column resizing stays available even though editing is
-            // off, since a truncated column is unreadable otherwise.
+            // Row and column resizing stays available where editing is off,
+            // since a truncated column is unreadable otherwise.
             allowResizeInReadOnly
             className="absolute inset-0"
             controller={controller}
             rounded={false}
             showDefaultToolbar={false}
           />
+        )}
+        {saving.state.status === "error" && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">
+            <SaveFailedPill onRetry={saving.retry} />
+          </div>
+        )}
+        {saving.state.status === "refused" && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center">
+            <ChangeNotSavedPill
+              loses={saving.state.loses}
+              onUndo={controller.undo}
+            />
+          </div>
         )}
       </div>
 
@@ -277,6 +385,111 @@ function XlsxWorkbook({
         </div>
       )}
     </XlsxViewerProvider>
+  );
+}
+
+/**
+ * Saves the workbook as it is edited, where it is edited in place: each new
+ * revision of the controller's workbook is an edit, saved once editing rests.
+ */
+function useXlsxSaves(
+  controller: XlsxViewerController,
+  editing:
+    | undefined
+    | {
+        hostPath: string;
+        onChangedOnDisk: () => void;
+        original: Uint8Array;
+        version: string;
+      },
+) {
+  const [state, setState] = useState<XlsxSaveState>({ status: "saved" });
+  const [session, setSession] = useState<null | XlsxEditSession>(null);
+  const markUpdated = useMarkUpdated();
+  const readEdited = useEffectEvent(() => controller.getXlsxBytes());
+  const start = useEffectEvent(() => {
+    if (!editing) {
+      return;
+    }
+    const next = createXlsxEditSession({
+      hostPath: editing.hostPath,
+      onChangedOnDisk: () => {
+        markUpdated();
+        editing.onChangedOnDisk();
+      },
+      onState: (saveState) => {
+        setState(saveState);
+        if (saveState.status === "error") {
+          toast.error("Couldn’t save your changes");
+        }
+      },
+      original: editing.original,
+      readEdited,
+      version: editing.version,
+    });
+    setSession(next);
+    const unregister = registerFileFlush(editing.hostPath, next.flush);
+    return () => {
+      unregister();
+      void next.destroy();
+    };
+  });
+  // The session is the file's for the component's life; the caller keys the
+  // component on the version it opened.
+  // oxlint-disable-next-line react/set-state-in-effect -- starts the file's save session, an object outside React that the effect's cleanup destroys
+  useEffect(() => start(), []);
+
+  usePullOnDiskChange(editing?.hostPath ?? "", session, {
+    enabled: session !== null,
+  });
+
+  const { revision } = controller;
+  const seen = useRef(revision);
+  useEffect(() => {
+    if (revision !== seen.current) {
+      seen.current = revision;
+      session?.edited();
+    }
+  }, [revision, session]);
+
+  return {
+    retry: () => {
+      session?.retrySave();
+    },
+    state,
+  };
+}
+
+/**
+ * The last edit needs the whole workbook written again, which would lose
+ * what the save leaves out: stays at the foot of the grid until the edit is
+ * undone, since every save after it would lose the same.
+ */
+function ChangeNotSavedPill({
+  loses,
+  onUndo,
+}: {
+  loses: string[];
+  onUndo: () => void;
+}) {
+  const what = new Intl.ListFormat(displayLocale, {
+    type: "conjunction",
+  }).format(loses);
+  return (
+    <div
+      className="pointer-events-auto flex items-center gap-2 rounded-full bg-popover py-1 pr-1 pl-3 text-xs font-medium text-foreground shadow-float-md"
+      role="alert"
+    >
+      <WarningCircleIcon className="size-3.5 shrink-0 text-destructive" />
+      Saving this change would remove {what} from the workbook.
+      <button
+        className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground hover:bg-muted dark:bg-gray-800 dark:hover:bg-gray-700"
+        onClick={onUndo}
+        type="button"
+      >
+        Undo
+      </button>
+    </div>
   );
 }
 

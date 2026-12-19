@@ -117,12 +117,45 @@ export function TurnElsewhereLine({
 }
 
 /**
+ * What came of a turn another computer refused, as the note over the box
+ * says it, by the reason that computer gave.
+ */
+function refusedTitle(name: string, turn: TurnElsewhere): string {
+  switch (turn.reason) {
+    case "expired": {
+      return `${name} got the message too late`;
+    }
+    case "future": {
+      return `${name}’s clock is off`;
+    }
+    case "missing-file": {
+      return `The attached files didn’t reach ${name}`;
+    }
+    case "no-model": {
+      return turn.model
+        ? `${name} doesn’t have ${turn.model.name}`
+        : `${name} has no default model`;
+    }
+    case "unknown-kind": {
+      return `${name} needs to update Instrument`;
+    }
+    default: {
+      return `${name} couldn’t run this message`;
+    }
+  }
+}
+
+/**
  * The note over the reply box about a turn asked of another computer that
- * needs the person: the computer asleep a while, the model not on it, or no
- * answer. Run here runs it on this computer; Try again asks once more.
+ * needs the person: the computer asleep a while, the turn refused there,
+ * or no answer. Run here runs it on this computer, gone once pressed;
+ * Choose model picks another of that computer's models where it lists any;
+ * Try again asks once more.
  */
 export function turnElsewhereNote({
   asleep,
+  canChooseModel,
+  isRunningHere,
   name,
   onChooseModel,
   onRunHere,
@@ -130,13 +163,17 @@ export function turnElsewhereNote({
   turn,
 }: {
   asleep: boolean;
+  /** The computer lists models this build reads, one of which can be chosen. */
+  canChooseModel: boolean;
+  /** Run here was pressed and its turn has not begun yet. */
+  isRunningHere: boolean;
   name: string;
   onChooseModel: () => void;
   onRunHere: () => void;
   onTryAgain: () => void;
   turn: TurnElsewhere;
 }): ChatNote | undefined {
-  const runHere = (
+  const runHere = isRunningHere ? undefined : (
     <ReplyNoteButton onClick={onRunHere}>Run here</ReplyNoteButton>
   );
   if (turn.status === "waiting" && asleep) {
@@ -163,17 +200,18 @@ export function turnElsewhereNote({
         <ReplyNote
           action={
             <>
-              <ReplyNoteButton onClick={onChooseModel}>
-                Choose model
-              </ReplyNoteButton>
+              {canChooseModel && (
+                <ReplyNoteButton onClick={onChooseModel}>
+                  Choose model
+                </ReplyNoteButton>
+              )}
               {runHere}
             </>
           }
           icon={WarningIcon}
-          line="Choose another model, or run it here."
           tone="warn"
         >
-          {name} doesn’t have {turn.model?.name ?? "this model"}
+          {refusedTitle(name, turn)}
         </ReplyNote>
       ),
     };
@@ -191,10 +229,11 @@ export function turnElsewhereNote({
             </>
           }
           icon={LaptopIcon}
-          line="The message won’t run there now."
           tone="neutral"
         >
-          {name} didn’t answer
+          {turn.status === "refused"
+            ? refusedTitle(name, turn)
+            : `${name} didn’t answer`}
         </ReplyNote>
       ),
     };

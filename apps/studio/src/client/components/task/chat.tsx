@@ -318,10 +318,10 @@ export function ChatConversation({
   );
   const workspaceFolder = useWorkspaceFolder();
   const [isComputerModelsOpen, setComputerModelsOpen] = useState(false);
-  const { mutate: runHere } = useMutation(
+  const { isPending: isRunningHere, mutate: runHere } = useMutation(
     rpcClient.workspace.chats.runHere.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn’t run it here", { cause: error });
+        toast.error("Couldn’t run this message here", { cause: error });
       },
     }),
   );
@@ -911,6 +911,11 @@ export function ChatConversation({
     (turnElsewhere &&
       turnElsewhereNote({
         asleep: isElsewhereAsleep,
+        // The picker over the box lists that computer's models.
+        canChooseModel:
+          computerChoice.sendsOn === turnElsewhere.device &&
+          (modelPickerThere.pickerProps.models?.length ?? 0) > 0,
+        isRunningHere,
         name: elsewhereName,
         onChooseModel: () => {
           setComputerModelsOpen(true);

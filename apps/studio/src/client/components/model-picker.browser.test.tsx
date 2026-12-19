@@ -28,13 +28,18 @@ vi.mock("@/client/hooks/use-billing-status", () => ({
 
 /** What a Claude account's usage read returns, for every account. */
 const claudeUsage = vi.hoisted(() => ({
+  /** Held open, the read stays out until it settles. */
+  read: undefined as Promise<void> | undefined,
   windows: [] as { label: string; resetsAt?: string; used: number }[],
 }));
 vi.mock("@/client/rpc/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/client/rpc/client")>();
   const usage = {
     queryOptions: ({ input }: { input: { accountId: string } }) => ({
-      queryFn: () => Promise.resolve({ windows: claudeUsage.windows }),
+      queryFn: async () => {
+        await claudeUsage.read;
+        return { windows: claudeUsage.windows };
+      },
       queryKey: ["claude-usage", input.accountId],
     }),
   };
@@ -313,6 +318,33 @@ describe("ModelPicker in a browser", () => {
     await expect
       .element(page.getByRole("button", { name: "Account: sam@example.com" }))
       .toBeVisible();
+  });
+
+  // An account whose plan has no session limit drew both meters empty while
+  // its read was out, then dropped to one.
+  it("draws no meters until a Claude account's usage is read", async () => {
+    let settle = () => {};
+    claudeUsage.read = new Promise((resolve) => {
+      settle = resolve;
+    });
+    claudeUsage.windows = [{ label: "Weekly", used: 40 }];
+    const haiku = connection(
+      "claude-pending",
+      "claude-account",
+      "sam@example.com",
+    )({ canonicalId: "claude-haiku-4.5", name: "Claude Haiku 4.5" });
+    await openPicker(haiku, { models: [autoModel, haiku] });
+    await expect
+      .element(page.getByRole("option", { name: /Claude Haiku 4\.5/ }))
+      .toBeVisible();
+    expect(page.getByRole("meter").elements()).toHaveLength(0);
+
+    settle();
+    claudeUsage.read = undefined;
+    await expect
+      .element(page.getByRole("meter", { name: "This week usage" }))
+      .toHaveAttribute("aria-valuenow", "40");
+    expect(page.getByRole("meter").elements()).toHaveLength(1);
   });
 
   it("opens on Instrument with Auto chosen, the rail naming where the rest are", async () => {

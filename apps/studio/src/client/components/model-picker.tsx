@@ -76,6 +76,7 @@ import {
   type PointerEvent,
   type RefObject,
   type SyntheticEvent,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -1008,12 +1009,15 @@ function stopEvent(event: SyntheticEvent) {
 
 /**
  * A Claude account's session and weekly limits under its models, side by
- * side, each with how much is used and when it resets. Holds its height
- * while the first read is out, and shows nothing when the read fails.
+ * side, each with how much is used and when it resets. An account reports
+ * only the limits its plan has, so the first read keeps the band's height
+ * with nothing drawn, and a later opening shows the last read while the next
+ * one is out. Shows nothing when the read fails.
  */
 function ClaudeUsage({ accountId }: { accountId: string }) {
   const usage = useQuery({
     ...rpcClient.claudeAccount.usage.queryOptions({ input: { accountId } }),
+    gcTime: Infinity,
     staleTime: CLAUDE_USAGE_STALE_MS,
   });
   if (usage.isError) {
@@ -1028,7 +1032,12 @@ function ClaudeUsage({ accountId }: { accountId: string }) {
     return null;
   }
   return (
-    <div className="mx-3 mb-2 flex shrink-0 gap-5 border-t px-1.5 pt-2.5 pb-1">
+    <div
+      className={cn(
+        "mx-3 mb-2 flex shrink-0 gap-5 border-t px-1.5 pt-2.5 pb-1",
+        usage.isPending && "invisible",
+      )}
+    >
       {limits.map(({ name, window }) => {
         const used = window && Math.min(100, Math.round(window.used));
         return (
@@ -1144,6 +1153,7 @@ function VirtualRows({
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
+  const detailsDelay = useDetailsDelay();
 
   // Where the rows start within the scroll, read after every render: what
   // moves them is the notice above them coming and going, and
@@ -1275,6 +1285,7 @@ function VirtualRows({
             ) : (
               <ModelRow
                 chosen={selectedModel?.uri === row.model.uri}
+                detailsDelay={detailsDelay}
                 offer={selectedModel?.uri === row.model.uri ? offer : undefined}
                 onAction={onAction}
                 onOpenLink={onOpenLink}
@@ -1423,8 +1434,52 @@ function AutoOnly({
   );
 }
 
+/** How long the pointer rests on a row before its details card opens. */
+const DETAILS_OPEN_DELAY_MS = 300;
+/** How long after a card closes the next row's opens at once. */
+const DETAILS_WARM_MS = 500;
+
+type DetailsDelay = ReturnType<typeof useDetailsDelay>;
+
+/**
+ * The details cards' delay, shared by the list's rows: the first card waits
+ * for the pointer to rest, and while one is open or just closed the next
+ * opens at once, as tooltips do, so moving down the list keeps a card up.
+ */
+function useDetailsDelay() {
+  const [warm, setWarm] = useState(false);
+  const openFor = useRef<string>(undefined);
+  const cooling = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(cooling.current);
+    },
+    [],
+  );
+  return {
+    onOpenChange: (uri: string, open: boolean) => {
+      if (open) {
+        clearTimeout(cooling.current);
+        openFor.current = uri;
+        setWarm(true);
+        return;
+      }
+      // The card left behind closes after the next one opened.
+      if (openFor.current !== uri) {
+        return;
+      }
+      openFor.current = undefined;
+      cooling.current = setTimeout(() => {
+        setWarm(false);
+      }, DETAILS_WARM_MS);
+    },
+    openDelay: warm ? 0 : DETAILS_OPEN_DELAY_MS,
+  };
+}
+
 function ModelRow({
   chosen,
+  detailsDelay,
   offer,
   onAction,
   onOpenLink,
@@ -1433,6 +1488,7 @@ function ModelRow({
   rowLevels,
 }: {
   chosen: boolean;
+  detailsDelay: DetailsDelay;
   /** On the chosen row, the newer release to switch to, beside what replaced it. */
   offer?: ModelAction;
   onAction: (action: ModelAction) => void;
@@ -1448,7 +1504,13 @@ function ModelRow({
   const recommended =
     isOurOwnModel(model) && model.tags.includes("recommended");
   return (
-    <HoverCard closeDelay={100} openDelay={500}>
+    <HoverCard
+      closeDelay={100}
+      onOpenChange={(open) => {
+        detailsDelay.onOpenChange(model.uri, open);
+      }}
+      openDelay={detailsDelay.openDelay}
+    >
       <HoverCardTrigger asChild>
         <CommandItem
           data-chosen={chosen || undefined}
@@ -1519,13 +1581,6 @@ function ModelRow({
           </span>
           {rowLevels && model.choices && (
             <>
-              <span
-                aria-hidden
-                className="hidden shrink-0 text-muted-foreground group-data-[selected=true]/row:flex"
-                data-levels
-              >
-                <ShortcutKeys accelerator="Right" />
-              </span>
               <ModelChoiceMenu
                 choice={chosen ? rowLevels.choice : undefined}
                 model={model}
@@ -1539,7 +1594,12 @@ function ModelRow({
                 }}
                 open={rowLevels.openFor === model.uri}
                 side="bottom"
-                tooltip="Change effort and speed"
+                tooltip={
+                  <span className="flex items-center gap-2">
+                    Change effort and speed
+                    <ShortcutKeys accelerator="Right" aria-hidden />
+                  </span>
+                }
               >
                 <button
                   aria-label={`Change effort and speed for ${model.name.trim()}`}

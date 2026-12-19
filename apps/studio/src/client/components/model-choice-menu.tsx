@@ -4,7 +4,12 @@ import {
   type AIGatewayModel,
   type ModelChoice,
 } from "@instrument-org/ai-gateway/client";
-import { type ReactElement, type SyntheticEvent, useState } from "react";
+import {
+  type ReactElement,
+  type ReactNode,
+  type SyntheticEvent,
+  useState,
+} from "react";
 
 import {
   DropdownMenu,
@@ -56,7 +61,7 @@ export function ModelChoiceMenu({
   /** Open from outside, for a list that opens it from the keyboard. */
   open?: boolean;
   side: "bottom" | "top";
-  tooltip: string;
+  tooltip: ReactNode;
 }) {
   const [openState, setOpenState] = useState(false);
   const open = openProp ?? openState;

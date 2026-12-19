@@ -127,15 +127,18 @@ export function VideoPlayer({
 /**
  * The file viewer's sound player: the file's name over a timeline, skip and
  * speed controls, starting as it opens where the viewer says it may play
- * sound and waiting for a press otherwise.
+ * sound and waiting for a press otherwise. `compact` drops the name, for a
+ * pane that shows it already.
  */
 export function AudioPlayer({
   autoPlay,
+  compact = false,
   name,
   onError,
   src,
 }: {
   autoPlay: boolean;
+  compact?: boolean;
   name: string;
   onError: () => void;
   src: string;
@@ -143,7 +146,7 @@ export function AudioPlayer({
   const mediaRef = usePlayerSession<HTMLAudioElement>(autoPlay);
   return (
     <AudioPlayerRoot>
-      <AudioSkin name={name}>
+      <AudioSkin compact={compact} name={name}>
         <Audio
           mediaRef={mediaRef}
           onError={onError}

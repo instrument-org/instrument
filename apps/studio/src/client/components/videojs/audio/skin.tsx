@@ -18,6 +18,8 @@ export interface AudioSkinProps extends Omit<
   children?: ReactNode;
   /** The file's name, shown over the timeline. */
   name: string;
+  /** No name over the timeline and no page around it, for a pane that shows the name already. */
+  compact?: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export interface AudioSkinProps extends Omit<
 export function AudioSkin({
   children,
   className,
+  compact = false,
   name,
   ...props
 }: AudioSkinProps) {
@@ -34,6 +37,7 @@ export function AudioSkin({
     <Container
       className={cn(
         "flex flex-col justify-center-safe overflow-y-auto! rounded-none! scroll-fade-none after:hidden",
+        compact && "overflow-visible! bg-transparent!",
         className,
       )}
       data-theme="default"
@@ -42,7 +46,7 @@ export function AudioSkin({
     >
       {children}
       <AudioErrorDialog />
-      <DefaultAudioControls name={name} />
+      <DefaultAudioControls compact={compact} name={name} />
       <PlaybackHotkeys />
       <StatusAnnouncer />
     </Container>

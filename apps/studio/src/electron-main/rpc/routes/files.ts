@@ -88,6 +88,7 @@ import { base } from "@/electron-main/rpc/base";
 import {
   allowThroughProtection as allowProgramsThroughProtection,
   confirmedBlock,
+  getMimeType,
   isOurProgram,
 } from "@instrument-org/workspace/electron";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
@@ -621,24 +622,34 @@ const copyToClipboard = base
  * The files on the clipboard, every one of them, for a paste. The Mac's are
  * read through the bridge, since the Finder's Copy puts each on an item of
  * its own and Electron reads only the first; elsewhere this has none to give,
- * and the page reads the paste's own files instead.
+ * and the page reads the paste's own files instead. A file's size and type
+ * go with it for the message box, which attaches it by its path.
  */
 const clipboardFiles = base
   .output(
     z.object({
-      files: z.array(z.object({ isFolder: z.boolean(), path: z.string() })),
+      files: z.array(
+        z.object({
+          isFolder: z.boolean(),
+          mimeType: z.string(),
+          path: z.string(),
+          size: z.number(),
+        }),
+      ),
     }),
   )
   .handler(async () => {
     const paths = (await pasteboardFiles()) ?? [];
     const files = await Promise.all(
-      paths.map(async (at) => ({
-        isFolder: await fs.stat(at).then(
-          (stats) => stats.isDirectory(),
-          () => false,
-        ),
-        path: at,
-      })),
+      paths.map(async (at) => {
+        const stats = await fs.stat(at).catch(() => undefined);
+        return {
+          isFolder: stats?.isDirectory() ?? false,
+          mimeType: getMimeType(at),
+          path: at,
+          size: stats?.size ?? 0,
+        };
+      }),
     );
     return { files };
   });

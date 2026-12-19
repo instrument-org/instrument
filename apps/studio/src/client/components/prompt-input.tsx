@@ -71,10 +71,14 @@ import {
   reachModel,
   readModelStatus,
 } from "@/client/lib/model-status";
-import { shouldAttachClipboardItem } from "@/client/lib/paste-clipboard";
+import {
+  clipboardFilesBeyondEvent,
+  shouldAttachClipboardItem,
+} from "@/client/lib/paste-clipboard";
 import {
   asFolderPath,
   displayPath,
+  filenameFromFilePath,
   folderLabel,
 } from "@/client/lib/path-utils";
 import { SKILL_LIST_STALE_TIME_MS } from "@/client/lib/skill-query";
@@ -1338,6 +1342,39 @@ export const PromptInput = ({
     },
   }));
 
+  const attachRestOfClipboard = (eventPaths: string[]) => {
+    void rpcClient.files.clipboardFiles
+      .call()
+      .catch(() => ({ files: [] }))
+      .then(({ files }) => {
+        const rest = clipboardFilesBeyondEvent(files, eventPaths);
+        const restFolders = rest.filter((file) => file.isFolder);
+        if (restFolders.length > 0) {
+          attachFolders(
+            restFolders.map(({ path }) => ({ path, type: "folder" })),
+          );
+        }
+        const restFiles = rest.filter((file) => !file.isFolder);
+        if (restFiles.length === 0) {
+          return;
+        }
+        setAttachedItems((prev) => [
+          ...prev,
+          ...restFiles.map(
+            ({ mimeType, path, size }) =>
+              ({
+                id: ulid(),
+                mimeType,
+                name: filenameFromFilePath(path),
+                path,
+                size,
+                type: "file",
+              }) satisfies AttachedItem,
+          ),
+        ]);
+      });
+  };
+
   const handlePaste = (e: ClipboardEvent) => {
     const clipboardData = e.clipboardData;
     if (!clipboardData) {
@@ -1351,7 +1388,14 @@ export const PromptInput = ({
     const { files, folders, unresolvedFolders } = splitTransferItems({
       getFilePath: window.api.getFilePath,
       items: clipboardData.items,
-      shouldAttachFile: (item) => shouldAttachClipboardItem({ hasText, item }),
+      shouldAttachFile: (item) => {
+        const file = item.getAsFile();
+        return shouldAttachClipboardItem({
+          hasText,
+          isOnDisk: file !== null && window.api.getFilePath(file).length > 0,
+          item,
+        });
+      },
     });
 
     if (unresolvedFolders > 0 && folders.length === 0) {
@@ -1366,6 +1410,15 @@ export const PromptInput = ({
         attachFolders(folders);
       }
       processFiles(files);
+      // Files with paths are a Finder-style copy, whose paste event carries
+      // only the first of them; the others are on the computer's own list.
+      const eventPaths = [
+        ...files.map((file) => window.api.getFilePath(file)),
+        ...folders.map((folder) => folder.path),
+      ].filter((path) => path.length > 0);
+      if (eventPaths.length > 0) {
+        attachRestOfClipboard(eventPaths);
+      }
       return true;
     }
 

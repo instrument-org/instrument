@@ -629,12 +629,15 @@ export function FeedbackDialogContent({
         }
         const text = event.clipboardData.getData("text/plain");
         const files = [...event.clipboardData.items]
-          .filter((item) =>
-            shouldAttachClipboardItem({
+          .filter((item) => {
+            const file = item.getAsFile();
+            return shouldAttachClipboardItem({
               hasText: text.trim().length > 0,
+              isOnDisk:
+                file !== null && window.api.getFilePath(file).length > 0,
               item,
-            }),
-          )
+            });
+          })
           .flatMap((item) => item.getAsFile() ?? []);
         if (files.length > 0) {
           event.preventDefault();

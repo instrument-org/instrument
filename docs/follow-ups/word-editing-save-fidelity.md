@@ -26,7 +26,7 @@ What to read from it:
 
 ## Where to look
 
-react-docx's releases and changelog, and the check above run against the newest version.
+extend-hq/react-docx#58, which reports these losses with the corpus results; react-docx's releases and changelog; and the check above run against the newest version.
 
 ## What each answer means
 

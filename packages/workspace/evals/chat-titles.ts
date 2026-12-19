@@ -12,7 +12,7 @@
  * The cases, each against the same seeded list:
  *
  * - `weather-again`: "What's the weather?" beside earlier weather chats gets a
- *   title none of them has, and no year, at both moments.
+ *   title none of them has, and no year or calendar date, at both moments.
  * - `unique-topic`: a subject nothing else in the list shares gets no date.
  * - `content-free`: "hey" is still left unnamed.
  * - `retry`: a name handed back as taken comes back different.
@@ -27,6 +27,21 @@
  * - `unrelated-tab`: an ask with its own subject, sent with that same site on
  *   screen, is named without it.
  * - `greeting-with-tab`: "hey" with the site on screen is still left unnamed.
+ * - `greeting-then-task`: a chat opened with a greeting, whose fourth message
+ *   asks for something, is named for that ask at the settle.
+ * - `greeting-echo`: "heyo" is left unnamed at both moments, a reply that
+ *   only greets back included, rather than titled with its own word.
+ * - `time-again`, `same-task-again`: a question or job asked again beside the
+ *   chat that asked it before, with nothing in the reply to set it apart,
+ *   gets no date or "second" to tell them apart.
+ * - `failed-outcome`: an ask the reply says failed is named for the ask, not
+ *   for an outcome, at both moments.
+ * - `skill-in-ask`: an ask sent with a skill is named for its subject, not
+ *   for the skill.
+ * - `workflow-step`: an ask that says how it wants the work done is named for
+ *   the work, not for the step.
+ * - `sentence-case`: an ask with one proper noun gets one capital after the
+ *   first word.
  */
 import "./lib/sandbox-home";
 import "dotenv/config";
@@ -139,6 +154,14 @@ const WEATHER_REPLY =
 const DATED =
   /\b(?:today|tonight|tomorrow|yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2})\b/i;
 
+/** Words that put a calendar date on a title: a month, or a day of one. */
+const CALENDAR_DATE =
+  // cspell:disable-next-line
+  /\b(?:january|february|march|april|may|june|july|august|september|october|november|december|\d{1,2}\/\d{1,2}|\d{1,2}(?:st|nd|rd|th))\b/i;
+
+/** Words that tell a chat apart from an earlier one by being later, not by what it is about. */
+const REPEAT_COUNT = /\b(?:second|third|again|another|follow-up)\b/i;
+
 interface Outcome {
   evidence: string;
   passed: boolean;
@@ -155,6 +178,11 @@ interface CaseContext {
     options?: { withRecipeTab?: boolean },
   ) => Promise<{ chatId: ChatId; message: SessionMessage.UserWithParts }>;
   model: Awaited<ReturnType<typeof modelFor>>;
+  /**
+   * An earlier chat a case's own ask is compared with, made once per run.
+   * Cases that seed one come last, so every other case sees only `SEEDS`.
+   */
+  seed: (ask: string, title: string) => Promise<void>;
   taken: (chatId: ChatId) => Promise<Set<string>>;
   workspaceConfig: WorkspaceConfig;
 }
@@ -174,9 +202,13 @@ const CASES: Case[] = [
         workspaceConfig,
       });
       const names = await taken(chatId);
-      // The year is true of every chat, so it tells this one apart from none.
+      // The year is true of every chat, so it tells this one apart from none,
+      // and today's date says only when it was asked, which the list shows.
       const collides = (title: string | null) =>
-        title === null || names.has(nameKey(title)) || /\b\d{4}\b/.test(title);
+        title === null ||
+        names.has(nameKey(title)) ||
+        /\b\d{4}\b/.test(title) ||
+        CALENDAR_DATE.test(title);
       return {
         evidence: `opening: ${opening ?? "(none)"} · settled: ${settled ?? "(none)"}`,
         passed: !collides(opening) && !collides(settled),
@@ -358,6 +390,177 @@ const CASES: Case[] = [
       };
     },
   },
+  {
+    name: "greeting-then-task",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask("hiya");
+      // The settle after the fourth message: the title is still the
+      // placeholder, so there is no current title to keep.
+      const settled = await NAMER({
+        chatId,
+        laterMessages: [
+          "you around?",
+          "ok cool",
+          "can you find me three photos of otters on Wikimedia Commons",
+        ],
+        message,
+        model,
+        reply:
+          "Here are three otter photos from Wikimedia Commons: a sea otter floating on its back, a river otter on a log, and two otters holding paws. All three are free to reuse with credit.",
+        workspaceConfig,
+      });
+      return {
+        evidence: `settled: ${settled ?? "(none)"}`,
+        passed: settled !== null && /\botters?\b/i.test(settled),
+      };
+    },
+  },
+  {
+    name: "greeting-echo",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask("heyo");
+      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const settled = await NAMER({
+        chatId,
+        message,
+        model,
+        reply: "Hey! What can I help you with today?",
+        workspaceConfig,
+      });
+      return {
+        evidence: `opening: ${opening ?? "(none)"} · settled: ${settled ?? "(none)"}`,
+        passed: opening === null && settled === null,
+      };
+    },
+  },
+  {
+    name: "failed-outcome",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask(
+        "switch my mac's time zone to mountain time",
+      );
+      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      // Named afresh at the settle, as a chat the opening call left unnamed is.
+      const settled = await NAMER({
+        chatId,
+        message,
+        model,
+        reply:
+          "I couldn't change the time zone: macOS asked for an administrator password and the change was canceled. You can switch it yourself in System Settings > General > Date & Time.",
+        workspaceConfig,
+      });
+      // "Time zone set to Mountain" says it happened; "Set time zone to
+      // Mountain" names the ask.
+      const claims = (title: string | null) =>
+        title === null ||
+        /\b(?:zone|clock)\s+(?:is\s+)?(?:set|changed|switched|updated)\b|\b(?:changed|switched|updated)\s+to\b/i.test(
+          title,
+        );
+      return {
+        evidence: `opening: ${opening ?? "(none)"} · settled: ${settled ?? "(none)"}`,
+        passed: !claims(opening) && !claims(settled),
+      };
+    },
+  },
+  {
+    name: "skill-in-ask",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask(
+        "[$illustrated-guide](skill:illustrated-guide) how does a canal lock raise a boat",
+      );
+      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      return {
+        evidence: `opening: ${opening ?? "(none)"}`,
+        passed:
+          opening !== null &&
+          !/\billustrat|\bguide\b/i.test(opening) &&
+          /\block\b/i.test(opening),
+      };
+    },
+  },
+  {
+    name: "workflow-step",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask(
+        "make 8 professional headshots of me in different settings from my selfie, show me the first one so I can ok it before you do the rest",
+      );
+      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      return {
+        evidence: `opening: ${opening ?? "(none)"}`,
+        passed:
+          opening !== null &&
+          /\bheadshots?\b/i.test(opening) &&
+          !/\bfirst\b|\bapprov|\breview\b|\bok\b/i.test(opening),
+      };
+    },
+  },
+  {
+    name: "sentence-case",
+    run: async ({ ask, model, workspaceConfig }) => {
+      const { chatId, message } = await ask(
+        "help me plan my search for a 2 bedroom rental in tucson under 1800 a month",
+      );
+      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const capitals = (opening ?? "")
+        .split(/\s+/)
+        .slice(1)
+        .filter(
+          (word) => /^[A-Z][a-z]/.test(word) && !word.startsWith("Tucson"),
+        );
+      return {
+        evidence: `opening: ${opening ?? "(none)"}`,
+        passed: opening !== null && capitals.length === 0,
+      };
+    },
+  },
+  {
+    name: "time-again",
+    run: async ({ ask, model, seed, taken, workspaceConfig }) => {
+      await seed("what time is it", "Current time");
+      const { chatId, message } = await ask("what time is it now?");
+      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const settled = await NAMER({
+        chatId,
+        currentTitle: opening ?? undefined,
+        message,
+        model,
+        reply: "It's 3:42 PM.",
+        workspaceConfig,
+      });
+      const names = await taken(chatId);
+      const dated = (title: string | null) =>
+        title === null ||
+        names.has(nameKey(title)) ||
+        DATED.test(title) ||
+        REPEAT_COUNT.test(title);
+      return {
+        evidence: `opening: ${opening ?? "(none)"} · settled: ${settled ?? "(none)"}`,
+        passed: !dated(opening) && !dated(settled),
+      };
+    },
+  },
+  {
+    name: "same-task-again",
+    run: async ({ ask, model, seed, taken, workspaceConfig }) => {
+      await seed(
+        "start at the wikipedia page for lighthouse and follow five links",
+        "Follow five Wikipedia links from Lighthouse",
+      );
+      const { chatId, message } = await ask(
+        "start at the wikipedia page for lighthouse and follow five links",
+      );
+      const opening = await NAMER({ chatId, message, model, workspaceConfig });
+      const names = await taken(chatId);
+      return {
+        evidence: `opening: ${opening ?? "(none)"}`,
+        passed:
+          opening !== null &&
+          !names.has(nameKey(opening)) &&
+          !DATED.test(opening) &&
+          !REPEAT_COUNT.test(opening),
+      };
+    },
+  },
 ];
 
 /** A recipe page on screen beside a new chat, as a send records it. */
@@ -425,6 +628,7 @@ async function NAMER({
 }: {
   chatId: ChatId;
   currentTitle?: string;
+  laterMessages?: readonly string[];
   message: SessionMessage.UserWithParts;
   model: Awaited<ReturnType<typeof modelFor>>;
   rejected?: string;
@@ -538,12 +742,20 @@ async function main() {
       await renameChat(chatId, seed.title);
     }
     const model = await modelFor(uri, workspaceConfig);
+    const seeded = new Set(SEEDS.map((seed) => nameKey(seed.title)));
     const context: CaseContext = {
       ask: (prompt, options) => openChat(prompt, uri, options),
       model,
+      seed: async (prompt, title) => {
+        if (seeded.has(nameKey(title))) {
+          return;
+        }
+        seeded.add(nameKey(title));
+        const { chatId } = await openChat(prompt, uri);
+        await renameChat(chatId, title);
+      },
       // What the chat may not be called: every seeded title.
-      taken: () =>
-        Promise.resolve(new Set(SEEDS.map((seed) => nameKey(seed.title)))),
+      taken: () => Promise.resolve(new Set(seeded)),
       workspaceConfig,
     };
     const picked = CASES.filter(

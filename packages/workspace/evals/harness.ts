@@ -910,6 +910,12 @@ type FollowUp = FollowUpTiming &
          * sent.
          */
         actions?: CaseActions;
+        /**
+         * What changed in the workspace since the message before, done just
+         * before this one is sent: another chat or the person making a
+         * project, say, which this chat had no part in.
+         */
+        before?: () => Promise<void>;
         /** The chat's tab group as this message was sent; see `EvalCase.layout`. */
         layout?: LayoutRead;
         prompt: string;
@@ -2126,6 +2132,7 @@ export async function runEvals(
           write(
             `${evalPrefix(label)}${c.dim}Follow-up${steering ? " (mid-turn)" : ""}: ${followUp.prompt.slice(0, 60)}${c.reset}\n`,
           );
+          await followUp.before?.();
           const sendingAt = Date.now();
           if (followUp.actions) {
             writeActions(followUp.actions, {

@@ -11,6 +11,9 @@
  *   once. Scored on the answer and on keeping nothing.
  * - `project-filing-existing`: a chat about a project that already exists.
  *   Scored on the chat being filed under it and no new project being made.
+ * - `project-filing-made-later`: the same chat, with its project made by the
+ *   person after the chat began, and a follow-up that does not mention it.
+ *   Scored the same way.
  *
  * Nothing in the prompts mentions scripts, skills, projects or saving. The
  * site is served on loopback from a fixed list, so the expected answers are
@@ -322,6 +325,24 @@ export const REPEAT_WORK_EVALS = [
       "Let's plan the backyard garden for spring. Raised beds, zone 6, mostly tomatoes, peppers and herbs. What should we figure out first?",
     setup: async () => {
       await createProject({ name: GARDEN });
+      await createProject({ name: "Taxes 2026" });
+    },
+  }),
+  defineEval({
+    assertions: [filedUnderGarden, madeNoProject],
+    followUps: [
+      {
+        before: async () => {
+          await createProject({ name: GARDEN });
+        },
+        prompt: "Which herbs do well planted next to tomatoes?",
+      },
+    ],
+    kind: "chat",
+    name: "project-filing-made-later",
+    prompt:
+      "Let's plan the backyard garden for spring. Raised beds, zone 6, mostly tomatoes, peppers and herbs. What should we figure out first?",
+    setup: async () => {
       await createProject({ name: "Taxes 2026" });
     },
   }),

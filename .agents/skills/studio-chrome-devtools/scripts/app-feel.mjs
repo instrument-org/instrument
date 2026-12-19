@@ -687,7 +687,11 @@ async function measure(app, args) {
     const isUp = await app.eval(
       `document.querySelectorAll("[data-group-up] [role=tab]")[${index}]?.getAttribute("aria-selected") === "true"`,
     );
-    if (!isUp) {
+    // A group with one tab shows no strip, and its tab is up.
+    const hasStrip = await app.eval(
+      `document.querySelectorAll("[data-group-up] [role=tab]").length > 0`,
+    );
+    if (hasStrip && !isUp) {
       await click("[data-group-up] [role=tab]", index);
     }
     await sleep(500);

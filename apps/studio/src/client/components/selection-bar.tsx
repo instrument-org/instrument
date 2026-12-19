@@ -48,8 +48,9 @@ export function SelectionBar({
         </Button>
         <Button
           // Dark mode sets the default button's words and their hover color of
-          // its own, so the red is set for both.
-          className="text-destructive dark:text-destructive dark:not-disabled:hover:text-destructive"
+          // its own, so the red is set for both, a step lighter than the
+          // destructive red, which reads below AA on this button's fill.
+          className="text-destructive dark:text-[color-mix(in_oklab,var(--destructive)_75%,white)] dark:not-disabled:hover:text-[color-mix(in_oklab,var(--destructive)_75%,white)]"
           disabled={isActing}
           onClick={onAct}
           size="sm"

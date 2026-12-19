@@ -572,7 +572,7 @@ body {
   --secondary: var(--gray-100);
   --secondary-foreground: var(--gray-800);
   --muted: var(--gray-100);
-  --muted-foreground: var(--gray-500);
+  --muted-foreground: color-mix(in oklab, var(--gray-500) 85%, var(--gray-600));
   --accent: var(--gray-200);
   --accent-foreground: var(--gray-800);
   --destructive: var(--error-500);
@@ -2901,7 +2901,7 @@ code[data-stream-frame=""] {
 .toast-hud {
   --toast-bg: rgb(28 28 32 / 0.76);
   --toast-fg: rgb(255 255 255 / 0.94);
-  --toast-muted: rgb(255 255 255 / 0.6);
+  --toast-muted: rgb(255 255 255 / 0.7);
   --toast-fill: rgb(255 255 255 / 0.12);
   --toast-fill-hover: rgb(255 255 255 / 0.2);
   --toast-edge: rgb(255 255 255 / 0.1);
@@ -2913,7 +2913,7 @@ code[data-stream-frame=""] {
   --toast-warning: var(--warning-300);
   /* Developer mode's blue, which a page of the other shade draws: light mode
      reaches for 700, so on this dark glass 700 is the light blue. */
-  --dev-700: #84caff;
+  --dev-700: var(--dev-200);
 
   /* The app's own tokens, set to the toast's palette, so a component inside
      a toast (a button, keys, a link) reads as it would on a page of the
@@ -2941,7 +2941,7 @@ code[data-stream-frame=""] {
 .dark .toast-hud {
   --toast-bg: rgb(250 249 247 / 0.84);
   --toast-fg: #1c1a19;
-  --toast-muted: rgb(28 26 25 / 0.6);
+  --toast-muted: rgb(28 26 25 / 0.7);
   --toast-fill: rgb(0 0 0 / 0.07);
   --toast-fill-hover: rgb(0 0 0 / 0.12);
   --toast-edge: rgb(0 0 0 / 0.08);
@@ -2953,7 +2953,7 @@ code[data-stream-frame=""] {
   --toast-warning: #d19a00;
   /* Dark mode reaches for developer 300, so on this light glass 300 is the
      dark blue. */
-  --dev-300: #175cd3;
+  --dev-300: var(--dev-800);
 }
 
 /* Where a toast stands and how it moves (`components/ui/toaster.tsx`). The

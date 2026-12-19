@@ -91,14 +91,7 @@ describe("text on colored fills", () => {
       .poll(() => screen.container.querySelectorAll(".code-highlight").length)
       .toBe(3);
 
-    expectReadable(
-      screen.container,
-      theme === "light"
-        ? // A code block's language on its muted fill, 4.39:1, and GitHub's
-          // comment gray on that fill, 4.17:1.
-          ["Python", "JSON", "TypeScript", "# doubled", "// morning"]
-        : [],
-    );
+    expectReadable(screen.container);
   });
 
   // The kinds the debug page's toast gallery shows, one at a time, as only the
@@ -122,8 +115,7 @@ describe("text on colored fills", () => {
           toast.success("Connected your Claude account", {
             description: "Its models are in the model picker.",
           }),
-        // The glass's muted words, 4.05:1 in light and 3.95:1 in dark.
-        ["Its models are in the model picker."],
+        [],
       ],
       [
         () =>
@@ -131,8 +123,7 @@ describe("text on colored fills", () => {
             action: { label: "Open Settings", onClick: () => {} },
             cause: new Error("Code signature did not match"),
           }),
-        // Developer mode's blue, 4.47:1 in light and 4.08:1 in dark.
-        ["Code signature did not match"],
+        [],
       ],
       [() => toast.dev("Developer mode is off"), []],
       [
@@ -140,7 +131,7 @@ describe("text on colored fills", () => {
           toast.message("Merged the agent’s edit with yours", {
             description: "You and the agent changed the same lines.",
           }),
-        ["You and the agent changed the same lines."],
+        [],
       ],
     ];
     for (const [show, known] of toasts) {
@@ -157,11 +148,7 @@ describe("text on colored fills", () => {
   itInEachTheme("reads on the form controls", async (theme) => {
     const screen = await renderInBrowser(<FormElementsTab />);
 
-    expectReadable(
-      screen.container,
-      // A tab not chosen, muted words on the muted strip, 4.39:1.
-      theme === "light" ? ["Password", "Team"] : [],
-    );
+    expectReadable(screen.container);
   });
 
   itInEachTheme("reads on a sent message's bubble", async () => {
@@ -201,10 +188,6 @@ describe("text on colored fills", () => {
       </div>,
     );
 
-    expectReadable(
-      screen.container,
-      // The destructive red on the default button's dark fill, 3.67:1.
-      theme === "dark" ? ["Delete"] : [],
-    );
+    expectReadable(screen.container);
   });
 });

@@ -191,8 +191,9 @@ export function FilesScreen({
   };
   const [layout, setLayout] = useState<HTMLDivElement | null>(null);
   // Space plays and pauses the video or sound on screen wherever the keyboard
-  // is. Inside the player the key is the player's own, and it goes no further
-  // than this screen, so a dialog over it keeps its own.
+  // is, but for the columns' preview, where it is Quick Look's
+  // (`togglePlayerIn`). Inside the player the key is the player's own, and it
+  // goes no further than this screen, so a dialog over it keeps its own.
   useEffect(() => {
     if (!layout || !isActiveTab) {
       return;

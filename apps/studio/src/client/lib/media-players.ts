@@ -4,10 +4,12 @@ export const players = new Set<HTMLMediaElement>();
 /**
  * Plays or pauses the player inside `root`, for a key pressed outside it.
  * Says whether there was one, so a screen with none leaves the key alone.
+ * The columns' preview's players (`data-stage-player`) play from their own
+ * buttons alone: Space beside them opens Quick Look.
  */
 export function togglePlayerIn(root: Element) {
   for (const media of players) {
-    if (root.contains(media)) {
+    if (root.contains(media) && !media.closest("[data-stage-player]")) {
       if (media.paused) {
         media.play().catch(() => undefined);
       } else {

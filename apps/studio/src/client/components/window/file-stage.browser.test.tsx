@@ -1,3 +1,4 @@
+import { togglePlayerIn } from "@/client/lib/media-players";
 import { renderInBrowser } from "@/tests/render-browser";
 import { expect, it } from "vitest";
 
@@ -71,4 +72,28 @@ it("draws a video the system has no picture of as its own first frame, with a pl
     .element(screen.getByRole("button", { name: "Play" }))
     .toBeVisible();
   expect(screen.container.querySelector("video")?.muted).toBe(true);
+});
+
+it("leaves a sound in the columns preview to its own button when Space is pressed beside it", async () => {
+  await import("../media-player");
+  const screen = await renderInBrowser(
+    <div className="w-96">
+      {renderFileStage(
+        {
+          ...video,
+          contentType: "audio/webm",
+          metadata: { hostPath: "/Users/sam/Music/memo.webm" },
+          path: "/Users/sam/Music/memo.webm",
+          previewImageUrl: null,
+        },
+        { playable: true },
+      )}
+    </div>,
+  );
+  await expect
+    .poll(() => screen.container.querySelector("audio"))
+    .not.toBeNull();
+  // The Files screen's Space, which Quick Look has here.
+  expect(togglePlayerIn(screen.container)).toBe(false);
+  expect(screen.container.querySelector("audio")?.paused).toBe(true);
 });

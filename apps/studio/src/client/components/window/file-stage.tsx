@@ -150,6 +150,11 @@ function mediaKindOf(file: FileSystemFileItem, name: string) {
 }
 
 /**
+ * The columns' players are marked `data-stage-player`: each plays from its
+ * own button, and Space beside them is Quick Look's alone (`togglePlayerIn`).
+ */
+
+/**
  * A sound in the columns' preview: its picture (cover art, where the system
  * has one, else the sound mark the player draws) over the List view's sound player, which waits for a press. Keyed
  * per file by the caller.
@@ -174,6 +179,7 @@ function StageSound({
       {broken ? null : (
         <div
           className="w-full"
+          data-stage-player
           onDoubleClick={(event) => {
             event.stopPropagation();
           }}
@@ -222,6 +228,7 @@ function StageVideo({
       <div
         className="w-full overflow-hidden rounded-xl bg-black shadow-sm ring-1 ring-border"
         data-stage-playing
+        data-stage-player
         onDoubleClick={(event) => {
           event.stopPropagation();
         }}

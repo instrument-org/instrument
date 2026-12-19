@@ -19,7 +19,7 @@ import { askWindow, giveTablessPageItsTab, tablessPagesOf } from "./window-tab";
  * pages. Pictures, video and audio draw whole in the reply; text, Markdown,
  * code and folders are a card the person opens if they want. iWork files are
  * left out, since the viewer shows only the preview picture inside one,
- * which the card already shows; `.doc` has no viewer.
+ * which the card already shows.
  */
 const OPENS_BESIDE_CHAT: ReadonlySet<string> = new Set([
   "htm",

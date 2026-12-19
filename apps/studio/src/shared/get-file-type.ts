@@ -114,6 +114,9 @@ const EXTENSION_KIND_LABELS: Record<string, string> = {
   eml: "Email message",
   excalidraw: "Excalidraw drawing",
   epub: "E-book",
+  fodg: "OpenDocument drawing",
+  fodp: "OpenDocument presentation",
+  fodt: "OpenDocument text",
   geojson: "GeoJSON data",
   gml: "XML data",
   gz: "Gzip archive",
@@ -132,10 +135,14 @@ const EXTENSION_KIND_LABELS: Record<string, string> = {
   ndjson: "JSON data",
   numbers: "Numbers spreadsheet",
   odf: "OpenDocument formula",
+  odg: "OpenDocument drawing",
   odp: "OpenDocument presentation",
   ods: "OpenDocument spreadsheet",
   odt: "OpenDocument text",
   odw: "OpenDocument text",
+  otg: "OpenDocument drawing",
+  otp: "OpenDocument presentation",
+  ott: "OpenDocument text",
   pages: "Pages document",
   parquet: "Parquet data",
   pot: "PowerPoint template",
@@ -310,11 +317,13 @@ const NAMED_FILE_TYPES: Record<string, FileType> = {
 // text/code fallbacks so `.csv` does not land in the syntax highlighter.
 //
 // The legacy binary formats are deliberate: `@extend-ai/react-pptx` decodes
-// `.ppt` compound documents, and `@extend-ai/react-xlsx` falls back to a
-// reduced path for `.xls` when it detects OLE magic bytes. Both render less
-// than their OOXML equivalents but more than the "preview unavailable" card,
-// and a hard parse failure still degrades to it. `.doc` is absent because
-// `@extend-ai/react-docx` reads OOXML only.
+// `.ppt` compound documents, `@extend-ai/react-docx` reads `.doc`, and
+// `@extend-ai/react-xlsx` falls back to a reduced path for `.xls` when it
+// detects OLE magic bytes. They render less than their OOXML equivalents but
+// more than the "preview unavailable" card, and a hard parse failure still
+// degrades to it. So do the templates and slideshows, which are the same
+// containers under another extension, and OpenDocument text, presentations
+// and drawings, which the Word and PowerPoint engines read view-only.
 export const DOCUMENT_EXTENSIONS: Record<string, FileType> = {
   // Illustrator's PDF-compatible saves contain artwork the PDF engine can
   // render directly. Older PostScript files still reach the fallback card
@@ -326,10 +335,17 @@ export const DOCUMENT_EXTENSIONS: Record<string, FileType> = {
   // get used for unrelated formats; those still reach the fallback card,
   // because opening one fails on the header rather than rendering nonsense.
   db: "sqlite",
+  doc: "docx",
   docm: "docx",
   docx: "docx",
+  dot: "docx",
+  dotm: "docx",
+  dotx: "docx",
   // JSON underneath, drawn on a live canvas rather than shown as its text.
   excalidraw: "excalidraw",
+  fodg: "pptx",
+  fodp: "pptx",
+  fodt: "docx",
   ipynb: "notebook",
   jsonl: "jsonl",
   // The iWork formats are zip containers around Apple's own IWA payload, which
@@ -339,11 +355,23 @@ export const DOCUMENT_EXTENSIONS: Record<string, FileType> = {
   key: "iwork",
   ndjson: "jsonl",
   numbers: "iwork",
+  odg: "pptx",
+  odp: "pptx",
+  odt: "docx",
+  otg: "pptx",
+  otp: "pptx",
+  ott: "docx",
   pages: "iwork",
   parquet: "parquet",
   // PDF was detected by mime type alone, which left a `.pdf` arriving without
   // one falling through to the fallback card.
   pdf: "pdf",
+  pot: "pptx",
+  potm: "pptx",
+  potx: "pptx",
+  pps: "pptx",
+  ppsm: "pptx",
+  ppsx: "pptx",
   ppt: "pptx",
   pptm: "pptx",
   pptx: "pptx",
@@ -354,8 +382,12 @@ export const DOCUMENT_EXTENSIONS: Record<string, FileType> = {
   sqlite3: "sqlite",
   tsv: "csv",
   xls: "xlsx",
+  xlsb: "xlsx",
   xlsm: "xlsx",
   xlsx: "xlsx",
+  xlt: "xlsx",
+  xltm: "xlsx",
+  xltx: "xlsx",
   // Only zip. The other archive formats in the kind-label table (7z, rar, tar
   // and the compressed tarballs) are different containers that this reader
   // cannot open, and they keep their labeled download card.

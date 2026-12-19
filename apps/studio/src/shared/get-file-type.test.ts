@@ -17,12 +17,10 @@ describe("getFileType", () => {
     ["deck.pptm", "pptx"],
     ["model.xlsx", "xlsx"],
     ["model.xlsm", "xlsx"],
-    // Legacy binary formats the pptx/xlsx engines decode on a reduced path.
+    // Legacy binary formats the engines decode on a reduced path.
     ["deck.ppt", "pptx"],
     ["model.xls", "xlsx"],
-    // react-docx reads OOXML only, so legacy Word stays unpreviewable rather
-    // than routing to a viewer that would fail on it.
-    ["report.doc", "unknown"],
+    ["report.doc", "docx"],
     ["data.csv", "csv"],
     ["data.tsv", "csv"],
     ["scan.pdf", "pdf"],
@@ -227,7 +225,7 @@ describe("opensInSystemApp", () => {
     ["Installer.dmg", true],
     ["setup.pkg", true],
     ["backup.7z", true],
-    ["report.doc", true],
+    ["notes.rtf", true],
     // Shown here.
     ["photo.png", false],
     ["notes.md", false],

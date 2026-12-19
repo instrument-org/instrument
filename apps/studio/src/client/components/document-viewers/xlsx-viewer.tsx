@@ -118,7 +118,7 @@ export function XlsxViewer({
   }
   const readOnly = !editable
     ? undefined
-    : extension === "xlsm"
+    : extension === "xlsm" || extension === "xltm"
       ? "Workbooks with macros open read only."
       : extension !== "xlsx"
         ? "Workbooks in this format open read only."

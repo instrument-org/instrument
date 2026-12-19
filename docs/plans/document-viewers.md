@@ -367,7 +367,7 @@ Members are listed flat, by full path, rather than browsed as a tree. A zip is a
 - **HEIC**, and with it the whole macOS ImageIO route. `sips` decodes HEIC, PSD, TIFF and about twenty camera RAW formats, and would have covered all of them through one main-process path. HEIC is what justified that path, and HEIC is a format Chromium itself declines to ship because the licensing is expensive; PSD and RAW alone do not carry a decode path, a JPEG cache and a macOS-only asymmetry.
 - **Jupyter notebooks.** Cheap to build on the markdown and syntax-highlighting already here, but a notebook is a programmer's artifact and this is not a programmer's product.
 - **Email** (`postal-mime`). Real and contained, but with no demonstrated demand yet. It would drop into the registry the same way these did.
-- **ODF, legacy `.doc`, `.rtf`, and full iWork rendering.** No JavaScript or wasm renderer reaches acceptable fidelity, and the honest alternative is a headless office converter measured in hundreds of megabytes. They keep their labeled download card.
+- **`.rtf`, OpenDocument spreadsheets, and full iWork rendering.** No JavaScript or wasm renderer reaches acceptable fidelity, and the honest alternative is a headless office converter measured in hundreds of megabytes. They keep their labeled download card. Legacy `.doc` and OpenDocument text, presentations and drawings, first surveyed here as out of reach too, open in the Word and PowerPoint viewers once those engines learned to read them, view-only.
 - **The other archive containers** — 7z, rar, tar and the compressed tarballs — which are different formats this reader cannot open.
 
 ## Validation

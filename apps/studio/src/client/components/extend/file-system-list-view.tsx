@@ -278,7 +278,7 @@ export function FileSystemListView({
                 <MiddleTruncate text={shownName(entry)} />
                 {isNotDownloaded(entry) && (
                   <NotDownloadedMark
-                    className="ml-1 size-3.5 self-center"
+                    className="ml-1.5 size-3.5 self-center"
                     {...(download === undefined
                       ? {}
                       : { download: () => download(entry) })}
@@ -308,7 +308,7 @@ export function FileSystemListView({
                 />
                 {isNotDownloaded(entry) && (
                   <NotDownloadedMark
-                    className="ml-1 size-3.5 self-center"
+                    className="ml-1.5 size-3.5 self-center"
                     {...(download === undefined
                       ? {}
                       : { download: () => download(entry) })}

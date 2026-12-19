@@ -224,6 +224,9 @@ export function MiddleTruncate({
 /** How wide a mark before a two-line name is, in CSS px: its slot's `w-3.5`, and the box's `before:pl-3.5`. */
 const LEAD_WIDTH = 14;
 
+/** How wide a mark after a two-line name is, in CSS px: its slot's `w-4.5`, and the box's `before:pr-4.5`, which leaves a gap a pointer can find. */
+const TRAIL_WIDTH = 18;
+
 /**
  * A name on at most two lines, the way the Finder labels an icon: the first
  * line as full as it gets, and the rest cut in its middle on the second.
@@ -245,7 +248,7 @@ export function TwoLineTruncate({
   text: string;
   trail?: ReactNode;
 }) {
-  const trailWidth = trail === undefined ? 0 : LEAD_WIDTH;
+  const trailWidth = trail === undefined ? 0 : TRAIL_WIDTH;
   const { box, lines } = useFit(
     text,
     (width, font, indent) =>
@@ -259,7 +262,7 @@ export function TwoLineTruncate({
     </span>
   );
   const trailSlot = trail !== undefined && (
-    <span className="inline-flex w-3.5 justify-end align-[-0.1em]">
+    <span className="inline-flex w-4.5 justify-end align-[-0.1em]">
       {trail}
     </span>
   );
@@ -268,7 +271,7 @@ export function TwoLineTruncate({
       className={cn(
         SIZED_BY_WHOLE_TEXT,
         lead !== undefined && "before:pl-3.5",
-        trail !== undefined && "before:pr-3.5",
+        trail !== undefined && "before:pr-4.5",
         className,
       )}
       data-text={text}

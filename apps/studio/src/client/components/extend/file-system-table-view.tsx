@@ -617,7 +617,7 @@ export function FileSystemTableView({
                             </span>
                             {isNotDownloaded(entry) && (
                               <NotDownloadedMark
-                                className="ml-1 size-3.5 self-center"
+                                className="ml-1.5 size-3.5 self-center"
                                 {...(download === undefined
                                   ? {}
                                   : { download: () => download(entry) })}

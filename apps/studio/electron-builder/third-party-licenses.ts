@@ -281,7 +281,12 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: packageVersion,
   },
   {
-    files: ["LICENSE"],
+    // The wasm shipped is the package's own build of Duke sheets, whose
+    // license it carries beside its bundle.
+    files: [
+      "LICENSE",
+      { from: "dist/duke-sheets-LICENSE.txt", to: "duke-sheets-LICENSE.txt" },
+    ],
     id: "react-xlsx",
     license: () => "MIT",
     name: "@extend-ai/react-xlsx",

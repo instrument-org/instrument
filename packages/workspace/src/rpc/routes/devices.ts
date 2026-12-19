@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { runningDevicesFolder } from "../../lib/local-records/held-copies";
 import { DEVICE_FILE_NAME } from "../../lib/records/device-file";
+import { DEVICE_MODELS_FILE_NAME } from "../../lib/records/device-models-file";
 import { DEVICE_STATUS_FILE_NAME } from "../../lib/records/device-status-file";
 import { listWorkspaceDevices } from "../../lib/records/workspace-devices";
 import { watchDevices } from "../../lib/synced-store/watch-devices";
@@ -12,6 +13,17 @@ import { distinct, liveRead } from "../live-read";
 const WorkspaceDeviceSchema = z.object({
   device: z.string(),
   form: z.enum(["desktop", "laptop"]).optional(),
+  /** The models it lists; absent where it lists none this build can read. */
+  models: z
+    .array(
+      z.object({
+        default: z.boolean().optional(),
+        id: z.string(),
+        name: z.string(),
+        provider: z.string(),
+      }),
+    )
+    .optional(),
   name: z.string(),
   platform: z.string(),
   /** Epoch milliseconds. */
@@ -33,7 +45,7 @@ const WorkspaceDeviceSchema = z.object({
  */
 const REREAD_EVERY_MS = 60_000;
 
-/** Fires whenever a device's `device.json` or `status.json` changes, and once a minute, until `signal`. */
+/** Fires whenever a device's `device.json`, `status.json` or `models.json` changes, and once a minute, until `signal`. */
 async function* deviceChanges(
   devicesDir: string,
   signal: AbortSignal | undefined,
@@ -48,7 +60,9 @@ async function* deviceChanges(
   const stopWatch = watchDevices({
     devicesDir,
     isOurs: (name) =>
-      name === DEVICE_FILE_NAME || name === DEVICE_STATUS_FILE_NAME,
+      name === DEVICE_FILE_NAME ||
+      name === DEVICE_STATUS_FILE_NAME ||
+      name === DEVICE_MODELS_FILE_NAME,
     onChange: fire,
     // A watch that fails leaves the timer to catch up.
     onError: () => undefined,
@@ -80,7 +94,8 @@ async function* deviceChanges(
 
 /**
  * Every device using the workspace, this one first, with whether each
- * computer is awake, asleep or closed, for Settings › Computers.
+ * computer is awake, asleep or closed and the models it lists, for Settings
+ * › Computers.
  */
 const live = base
   .output(eventIterator(WorkspaceDeviceSchema.array()))
@@ -94,6 +109,7 @@ const live = base
           (await listWorkspaceDevices({ device, devicesDir })).map((each) => ({
             device: each.device,
             ...(each.form === undefined ? {} : { form: each.form }),
+            ...(each.models === undefined ? {} : { models: each.models }),
             name: each.name,
             platform: each.platform,
             ...(each.seenAt === undefined

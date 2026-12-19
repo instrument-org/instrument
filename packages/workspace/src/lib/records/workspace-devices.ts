@@ -1,5 +1,6 @@
 import { type ComputerForm, devicesInUse, PHONE_PLATFORM } from "./device-file";
 import { type DeviceId } from "./device-id";
+import { type ListedModel, readDeviceModels } from "./device-models-file";
 import { type DeviceState, readDeviceState } from "./device-status-file";
 
 /** A computer using the workspace, as Settings › Computers lists it. */
@@ -7,6 +8,8 @@ export type WorkspaceDevice = {
   device: DeviceId;
   /** What it is, for its icon; none where its file does not say. */
   form?: ComputerForm;
+  /** The models its file lists (`readDeviceModels`); none where it lists none this build can read. */
+  models?: ListedModel[];
   name: string;
   platform: string;
   /** When its app last ran there, to within a week. */
@@ -48,15 +51,15 @@ export async function listWorkspaceDevices({
             ? file.form
             : undefined;
         const seenAt = Date.parse(file.seenAt ?? "");
-        const state = await readDeviceState({
-          device: each,
-          devicesDir,
-          now,
-        });
+        const [state, models] = await Promise.all([
+          readDeviceState({ device: each, devicesDir, now }),
+          readDeviceModels({ device: each, devicesDir }),
+        ]);
         return {
           device: each,
           ...(form === undefined ? {} : { form }),
           ...(file.home === undefined ? {} : { home: file.home }),
+          ...(models === undefined ? {} : { models }),
           name: file.name,
           platform: file.platform,
           ...(Number.isNaN(seenAt) ? {} : { seenAt: new Date(seenAt) }),

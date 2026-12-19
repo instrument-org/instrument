@@ -316,6 +316,12 @@ export {
   writeDeviceStatusFile,
   writeDeviceStatusFileSync,
 } from "./lib/records/device-status-file";
+export {
+  isSameModelList,
+  type ListedModel,
+  readDeviceModels,
+  writeDeviceModelsFile,
+} from "./lib/records/device-models-file";
 export { readMachineId } from "./lib/records/machine-id";
 export { setWorkspaceInFront } from "./lib/in-front";
 export {

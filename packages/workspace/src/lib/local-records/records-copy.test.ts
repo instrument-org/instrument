@@ -421,19 +421,27 @@ describe("sending", () => {
 });
 
 describe("taking in", () => {
-  it("takes in another device's files that name its computer and its state, and never one only a phone reads", async () => {
+  it("takes in another device's files that name its computer, its state and its models, and never one only a phone reads", async () => {
     write(folder(`${DEVICE_B}/device.json`), '{"name":"B"}');
     write(folder(`${DEVICE_B}/status.json`), '{"state":"asleep"}');
+    write(folder(`${DEVICE_B}/models.json`), '{"format":1,"models":[]}');
     write(folder(`${DEVICE_B}/chat-list.json`), '{"chats":[]}');
     write(local(`${DEVICE_A}/status.json`), '{"state":"awake"}');
+    write(local(`${DEVICE_A}/models.json`), '{"format":1,"models":[]}');
     const { copy } = computer({ kinds: DEVICES_KINDS });
 
     await copy.start();
 
     expect(read(local(`${DEVICE_B}/device.json`))).toBe('{"name":"B"}');
     expect(read(local(`${DEVICE_B}/status.json`))).toBe('{"state":"asleep"}');
+    expect(read(local(`${DEVICE_B}/models.json`))).toBe(
+      '{"format":1,"models":[]}',
+    );
     expect(fs.existsSync(local(`${DEVICE_B}/chat-list.json`))).toBe(false);
     expect(read(folder(`${DEVICE_A}/status.json`))).toBe('{"state":"awake"}');
+    expect(read(folder(`${DEVICE_A}/models.json`))).toBe(
+      '{"format":1,"models":[]}',
+    );
   });
 
   it("sends what was written here with no word of it, at a look or a pass over the local copy", async () => {

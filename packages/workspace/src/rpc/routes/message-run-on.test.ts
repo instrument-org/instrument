@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ChatReads } from "../../lib/chat-reads";
 import { chatDir, forgetChatFolders } from "../../lib/record-folders";
-import { DEVICE_B } from "../../lib/records/test-records";
+import { DEVICE_B, DEVICE_C } from "../../lib/records/test-records";
 import {
   getWorkspaceConfig,
   setWorkspaceConfig,
@@ -165,4 +165,30 @@ it("refuses a file outside the Instrument folder, writing nothing", async () => 
   const ids = await ChatReads.messageIds({ chatId, sessionId });
   expect(ids.isOk() ? ids.value : []).toEqual([]);
   await fs.rm(outside, { force: true, recursive: true });
+});
+
+it("refuses a turn here, or on a third computer, while the chat's turn is on another; sends to that one go", async () => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  const send = (prompt: string, runOn?: { device: typeof DEVICE_B }) =>
+    call(
+      message.create,
+      { id: chatId, modelURI, prompt, ...(runOn ? { runOn } : {}) },
+      { context: context() },
+    );
+  await send("Sort the receipts.", { device: DEVICE_B });
+
+  await expect(send("And the photos.")).rejects.toThrow(
+    "The chat’s turn runs on another computer",
+  );
+  await expect(send("And the photos.", { device: DEVICE_C })).rejects.toThrow(
+    "The chat’s turn runs on another computer",
+  );
+  await send("And the photos.", { device: DEVICE_B });
+
+  expect(reached.models).toBe(0);
+  const asks = (
+    await ChatReads.deviceAsks({ chatId, sessionId })
+  )._unsafeUnwrap();
+  expect(asks.map(({ ask }) => ask.device)).toEqual([DEVICE_B, DEVICE_B]);
 });

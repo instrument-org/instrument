@@ -305,8 +305,17 @@ export function ChatConversation({
   const turnElsewhere = useTurnElsewhere(
     draftKey.scope === "chat" ? draftKey.chatId : undefined,
   );
-  // The picker stays on the computer the chat's turn was asked of.
-  const computerChoice = useComputerChoice(draftKey, turnElsewhere?.device);
+  // The picker stays on the computer the chat's turn was asked of, and on
+  // nothing else while that turn waits or runs there.
+  const computerChoice = useComputerChoice(
+    draftKey,
+    turnElsewhere?.device,
+    turnElsewhere?.status === "waiting" ||
+      turnElsewhere?.status === "running" ||
+      turnElsewhere?.status === "stopping"
+      ? turnElsewhere.device
+      : undefined,
+  );
   const workspaceFolder = useWorkspaceFolder();
   const [isComputerModelsOpen, setComputerModelsOpen] = useState(false);
   const { mutate: runHere } = useMutation(

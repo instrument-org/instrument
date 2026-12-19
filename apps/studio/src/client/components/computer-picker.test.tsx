@@ -4,6 +4,7 @@ import {
   type ListedModel,
   modelOnComputer,
   offeredComputers,
+  pickedComputer,
   pickerModelsOf,
 } from "./computer-picker";
 import { type WorkspaceDevice } from "./settings/computers-section";
@@ -128,5 +129,31 @@ describe("another computer's models as the model picker takes them", () => {
         uri: "openai/gpt-6.3?provider=openai&providerConfigId=dev_ST0D10XX%3Aopenai",
       },
     ]);
+  });
+});
+
+describe("the computer a message runs on", () => {
+  const there = other("dev_ST0D10XX", true);
+
+  it("stays on the computer the chat's turn runs on, whatever was picked", () => {
+    expect(
+      pickedComputer({
+        computers: [HERE, there],
+        picked: HERE.device,
+        preferred: undefined,
+        runsOn: there.device,
+      }),
+    ).toBe(there);
+  });
+
+  it("is the one picked once the chat's turn is over", () => {
+    expect(
+      pickedComputer({
+        computers: [HERE, there],
+        picked: HERE.device,
+        preferred: there.device,
+        runsOn: undefined,
+      }),
+    ).toBe(HERE);
   });
 });

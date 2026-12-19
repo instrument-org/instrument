@@ -80,6 +80,8 @@ export interface ComputerChoice {
   pickModelChoice: (choice: ModelChoice | undefined) => void;
   /** The computer the next message runs on, while there is a choice. */
   picked: WorkspaceDevice | undefined;
+  /** The computer the chat's turn waits for or runs on, which every other one gives way to meanwhile. */
+  runsOn: string | undefined;
   /** The other computer the next message is left for, or nothing where it runs here. */
   sendsOn: string | undefined;
 }
@@ -94,6 +96,8 @@ export function useComputerChoice(
   key: PromptDraftKey,
   /** The computer picked until the person picks one: where the chat's turn was last asked to run. */
   preferred?: string,
+  /** The computer the chat's turn waits for or runs on, the only one a message goes to meanwhile. */
+  runsOn?: string,
 ): ComputerChoice {
   const isOn = useAtomValue(featuresAtom).other_computers === true;
   const { data: devices } = useQuery(
@@ -106,10 +110,12 @@ export function useComputerChoice(
   const shown = isOn ? (devices ?? []) : [];
   const computers = offeredComputers(shown);
   const keyString = draftKeyString(key);
-  const picked =
-    computers.find(
-      (device) => device.device === (picks[keyString] ?? preferred),
-    ) ?? computers[0];
+  const picked = pickedComputer({
+    computers,
+    picked: picks[keyString],
+    preferred,
+    runsOn,
+  });
   const models = picked && !picked.thisDevice ? picked.models : undefined;
   const modelPick = modelPicks[keyString];
   return {
@@ -155,8 +161,34 @@ export function useComputerChoice(
       });
     },
     picked,
+    runsOn: computers.some((device) => device.device === runsOn)
+      ? runsOn
+      : undefined,
     sendsOn: picked && !picked.thisDevice ? picked.device : undefined,
   };
+}
+
+/**
+ * The computer a composer's next message runs on: the one the chat's turn
+ * waits for or runs on, while it does; else the one the person picked, else
+ * `preferred`, else this one.
+ */
+export function pickedComputer({
+  computers,
+  picked,
+  preferred,
+  runsOn,
+}: {
+  computers: WorkspaceDevice[];
+  picked: string | undefined;
+  preferred: string | undefined;
+  runsOn: string | undefined;
+}): WorkspaceDevice | undefined {
+  return (
+    computers.find((device) => device.device === runsOn) ??
+    computers.find((device) => device.device === (picked ?? preferred)) ??
+    computers[0]
+  );
 }
 
 /**
@@ -385,6 +417,9 @@ export function ComputerPicker({
         {choice.computers.map((device) => (
           <DropdownMenuCheckboxItem
             checked={device.device === shown.device}
+            disabled={
+              choice.runsOn !== undefined && device.device !== choice.runsOn
+            }
             key={device.device}
             onSelect={() => {
               choice.pick(device.device);

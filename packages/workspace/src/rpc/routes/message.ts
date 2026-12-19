@@ -11,7 +11,7 @@ import { z } from "zod";
 import { changedMessageBatches } from "../../lib/changed-message-batches";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
-import { resolveChat } from "../../lib/record-folders";
+import { resolveChat, sessionOfChat } from "../../lib/record-folders";
 import { withCopiesHere } from "../../lib/chat/turn-file-versions";
 import { withVersionNumbers } from "../../lib/chat/version-records";
 import { asNewVersion, beginEdit } from "../../lib/chat/edit-message";
@@ -42,7 +42,10 @@ import {
 } from "../../lib/transcript/feed";
 import { withDraftFolder } from "../../lib/drafts/send-from-folder";
 import { newMessage } from "../../lib/new-message";
-import { askTurnElsewhere } from "../../lib/chat/turns-elsewhere";
+import {
+  askTurnElsewhere,
+  turnElsewhere,
+} from "../../lib/chat/turns-elsewhere";
 import { type ListedModelRef } from "../../lib/chat/tasks-elsewhere";
 import { pathIsWithin } from "../../lib/path-is-within";
 import { attendChatArrivals } from "../../lib/records/take-arrivals";
@@ -197,6 +200,24 @@ const create = base
     }) =>
       sendsInOrder(id, async () => {
         const chatId = id;
+
+        // One turn at a time: while the chat's own turn waits for or runs
+        // on another computer, a message goes only to that computer, which
+        // takes it after the turn it runs.
+        if (sessionId === undefined || sessionId === sessionOfChat(chatId)) {
+          const open = await turnElsewhere(chatId);
+          if (
+            open &&
+            (open.status === "waiting" ||
+              open.status === "running" ||
+              open.status === "stopping") &&
+            open.device !== runOn?.device
+          ) {
+            throw errors.INVALID_INPUT({
+              message: "The chat’s turn runs on another computer",
+            });
+          }
+        }
 
         /**
          * The send for another computer: the chat and the message written

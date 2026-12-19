@@ -65,6 +65,12 @@ import {
   watchAsksLeftOpen,
   watchedAsks,
 } from "./tasks-elsewhere";
+import {
+  giveUpTurnAsks,
+  modelForListed,
+  runTurnForMessage,
+  watchedTurnAsks,
+} from "./turns-elsewhere";
 
 type TaskEvent = SessionMessageDataPart.TaskEventDataPart["events"][number];
 
@@ -140,6 +146,14 @@ export function startChatWake(
   // made of it, once it has answered it taken.
   const actions: AskActions = {
     startTask: startAskedTask,
+    runTurn: (chatId, message, model, choice) =>
+      runTurnForMessage({
+        chatId,
+        ...(choice ? { choice } : {}),
+        message,
+        model,
+        workspaceRef,
+      }),
     stop: async (chatId, sessionId, by) => {
       // The computer that asked tells the chat of the stop, from the log.
       if (isWorking(chatId, sessionId)) {
@@ -154,8 +168,11 @@ export function startChatWake(
         });
         return;
       }
-      // A turn that ended on a card: off its cards, and marked stopped.
+      // A turn that ended on a card: off its cards, and a task marked stopped.
       await closeAsksOf(chatId, sessionId);
+      if (sessionRole(chatId, sessionId) !== "task") {
+        return;
+      }
       await noteTaskStoppedOnCard(
         chatId,
         sessionId,
@@ -166,6 +183,8 @@ export function startChatWake(
     stoppable: async (chatId, sessionId) =>
       isWorking(chatId, sessionId) ||
       (await openAsksOf(chatId, sessionId)).length > 0,
+    turnModel: async (listed) =>
+      listed ? await modelForListed(listed) : undefined,
   };
   // Another computer's files bring news of the tasks this one asked it to
   // run, and the asks other devices made of this one. Every computer
@@ -211,6 +230,15 @@ export function startChatWake(
     for (const chatId of watchedAsks()) {
       previous = previous
         .then(() => tellOfAsks(chatId, workspaceRef))
+        .catch((error: unknown) => {
+          getWorkspaceConfig().captureException(error);
+        });
+    }
+    // A turn asked of another computer and not answered by the give-up
+    // time is taken back.
+    for (const chatId of watchedTurnAsks()) {
+      previous = previous
+        .then(() => giveUpTurnAsks(chatId))
         .catch((error: unknown) => {
           getWorkspaceConfig().captureException(error);
         });

@@ -35,8 +35,16 @@ const DeviceAskTaskSchema = z.object({
 const DeviceAskTurnSchema = z.object({
   /** The person's message the turn answers, already in the asking device's log. */
   message: StoreId.MessageSchema,
-  /** The model the turn runs on, as the send wrote it to the chat's settings. */
-  model: z.string().optional(),
+  /**
+   * The model the turn runs on, as the named computer lists it in its
+   * `models.json`: by its kind of provider and canonical id, which that
+   * computer matches to a connection of its own, since connection ids are
+   * made per computer. Unknown fields are kept.
+   */
+  model: z
+    .looseObject({ id: z.string(), name: z.string(), provider: z.string() })
+    .optional()
+    .catch(undefined),
   /** Read as none when it is not one this build knows, so the ask still reads and is refused. */
   choice: ModelChoiceSchema.optional().catch(undefined),
 });
@@ -107,7 +115,9 @@ export type DeviceRefusal =
   /** A stop for a turn or task that is not running there. */
   | "ended"
   /** Something the ask names never arrived within the time it takes asks. */
-  | "missing-file";
+  | "missing-file"
+  /** The model a turn asks for is not one the device can run. */
+  | "no-model";
 
 export const DeviceAnswerSchema = z.object({
   /** The ask it answers, by id; the log's device is the one that answered. */

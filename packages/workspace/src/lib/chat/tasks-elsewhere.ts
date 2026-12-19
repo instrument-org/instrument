@@ -1,4 +1,9 @@
+import {
+  type AIGatewayModel,
+  type ModelChoice,
+} from "@instrument-org/ai-gateway";
 import ms from "ms";
+import path from "node:path";
 import { ulid } from "ulid";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -21,6 +26,7 @@ import { ChatWrites } from "../chat-writes";
 import { listComputers } from "../computers";
 import { getCurrentDate } from "../get-current-date";
 import {
+  chatDir,
   chatIds,
   chatLoggedSince,
   resolveChat,
@@ -29,6 +35,7 @@ import {
 import { chatRecords } from "../records/chat-records";
 import { getWorkspaceConfig } from "../workspace-config";
 import { ownMessages } from "./activity";
+import { openOwnFileToRead } from "../own-file";
 import { openAsksOf } from "./open-asks";
 
 /**
@@ -59,7 +66,7 @@ export const TAKE_MS = ms("8 minutes");
 export const GIVE_UP_MS = ms("10 minutes");
 
 /** What the chat's devices asked one another, each with where it stands. */
-async function deviceAskStates(
+export async function deviceAskStates(
   chatId: ChatId,
   chatSessionId: StoreId.Session,
 ): Promise<DeviceAskState[]> {
@@ -494,6 +501,7 @@ const REFUSED_BECAUSE: Record<DeviceRefusal, string> = {
   expired: "the ask reached it too late",
   future: "the clocks of the two computers disagree",
   "missing-file": "what the task carries on from never reached it",
+  "no-model": "it cannot run the model asked for",
   "unknown-kind": "its Instrument is older than this one",
 };
 
@@ -615,7 +623,24 @@ export interface AskActions {
     sessionId: StoreId.Session,
     by: Stopper,
   ) => Promise<unknown>;
+  /**
+   * The model a turn asks for, on this computer, as another computer listed
+   * it from this one's `models.json`; none where this computer cannot run it.
+   */
+  turnModel: (
+    listed: ListedModelRef | undefined,
+  ) => Promise<AIGatewayModel.Type | undefined>;
+  /** Runs the chat's turn for a message another computer wrote to its records. */
+  runTurn: (
+    chatId: ChatId,
+    message: SessionMessage.UserWithParts,
+    model: AIGatewayModel.Type,
+    choice: ModelChoice | undefined,
+  ) => Promise<unknown>;
 }
+
+/** A model as a computer lists it in its `models.json`. */
+export type ListedModelRef = { id: string; name: string; provider: string };
 
 /**
  * Answers the asks of this computer in the chats any computer wrote to
@@ -700,14 +725,34 @@ export async function answerAsksHere(
       startsToRetry.add(chatId);
     }
   };
+  // A turn taken here runs once: anything after its message in the chat's
+  // session is the turn begun, here or by Run here on the computer that asked.
+  const runTurn = async (turn: {
+    choice?: ModelChoice | undefined;
+    message: StoreId.Message;
+    model?: ListedModelRef | undefined;
+  }) => {
+    if (await hasAfter(chatId, chatSessionId, turn.message)) {
+      return;
+    }
+    const message = await arrivedMessage(chatId, chatSessionId, turn.message);
+    const model = message && (await actions.turnModel(turn.model));
+    if (message && model) {
+      await actions.runTurn(chatId, message, model, turn.choice);
+    }
+  };
   for (const state of states) {
     if (state.ask.device !== here || state.status === "refused") {
       continue;
     }
     const task = taskAskOf(state);
+    const turn = askOfKind(state.ask, "turn");
     if (state.status === "taken") {
       if (task) {
         await start(task);
+      }
+      if (turn) {
+        await runTurn(turn.turn);
       }
       continue;
     }
@@ -731,10 +776,26 @@ export async function answerAsksHere(
     const refuse = (reason: DeviceRefusal) =>
       answer({ reason, result: "refused" });
     const stop = askOfKind(state.ask, "stop");
-    if (!task && !stop) {
+    if (!task && !stop && !turn) {
       await refuse("unknown-kind");
     } else if (-age > TAKE_MS) {
       await refuse("future");
+    } else if (turn) {
+      const message = await arrivedMessage(
+        chatId,
+        chatSessionId,
+        turn.turn.message,
+      );
+      if (age >= TAKE_MS) {
+        await refuse(message ? "expired" : "missing-file");
+      } else if (message) {
+        if (await actions.turnModel(turn.turn.model)) {
+          await answer({ result: "taken" });
+          await runTurn(turn.turn);
+        } else {
+          await refuse("no-model");
+        }
+      }
     } else if (task) {
       const ready = await holdsMessage(chatId, chatSessionId, task.forkedAt);
       if (age >= TAKE_MS) {
@@ -748,16 +809,28 @@ export async function answerAsksHere(
         await refuse("expired");
         continue;
       }
-      // The run it stops: the task ask it names, taken here, of its session.
+      // The run it stops: the task or turn ask it names, taken here, of its session.
       const target = states.find((each) =>
         stop.stop.ask === undefined
           ? taskAskOf(each)?.id === stop.stop.session
           : each.ask.id === stop.stop.ask,
       );
-      const run =
-        target?.ask.device === here && target.status === "taken"
-          ? taskAskOf(target)
-          : undefined;
+      const takenHere =
+        target?.ask.device === here && target.status === "taken";
+      if (
+        takenHere &&
+        askOfKind(target.ask, "turn") &&
+        stop.stop.session === chatSessionId
+      ) {
+        if (await actions.stoppable(chatId, chatSessionId)) {
+          await answer({ result: "taken" });
+          await actions.stop(chatId, chatSessionId, stop.stop.by);
+        } else {
+          await refuse("ended");
+        }
+        continue;
+      }
+      const run = takenHere ? taskAskOf(target) : undefined;
       if (run?.id !== stop.stop.session) {
         await refuse("ended");
       } else if (!(await hasStarted(chatId, run.id))) {
@@ -831,6 +904,60 @@ export async function askStopElsewhere(
   }
   await askStop();
   return { device: task.device, kind: "asked", unstarted: !started };
+}
+
+/** Whether anything was written in a session after a message. */
+async function hasAfter(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  messageId: StoreId.Message,
+): Promise<boolean> {
+  const ids = await ChatReads.messageIds({ chatId, sessionId });
+  return ids.isOk() && ids.value.some((id) => id > messageId);
+}
+
+/**
+ * The person's message a turn ask names, once it and every file it took
+ * along have arrived here: the copies are in the chat's own folder, which
+ * the copier brings apart from the log.
+ */
+async function arrivedMessage(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  messageId: StoreId.Message,
+): Promise<SessionMessage.UserWithParts | undefined> {
+  const history = await ChatReads.history({ chatId, sessionId });
+  const message = history.isOk()
+    ? history.value.messages.find(({ id }) => id === messageId)
+    : undefined;
+  if (message?.role !== "user") {
+    return undefined;
+  }
+  for (const part of message.parts) {
+    if (part.type !== "data-attachments") {
+      continue;
+    }
+    for (const file of part.data.files) {
+      // A copy in the chat's `attachments/`; a place in the workspace or an
+      // absolute path is not the chat's to bring.
+      if (!file.filePath.startsWith("attachments/")) {
+        continue;
+      }
+      // Opened refusing a link, since the agent's programs can put one in
+      // the chat's folders.
+      try {
+        const folder = chatDir(chatId);
+        const handle = await openOwnFileToRead({
+          file: path.join(folder, file.filePath),
+          folder,
+        });
+        await handle.close();
+      } catch {
+        return undefined;
+      }
+    }
+  }
+  return message;
 }
 
 async function holdsMessage(

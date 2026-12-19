@@ -257,6 +257,8 @@ describe("asks this computer made", () => {
         stopped.push({ by, sessionId });
         return Promise.resolve();
       },
+      runTurn: () => Promise.resolve(),
+      turnModel: () => Promise.resolve(undefined),
     };
     return { actions, started, stopped };
   }

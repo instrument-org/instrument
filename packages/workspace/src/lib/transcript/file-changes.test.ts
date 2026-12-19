@@ -226,6 +226,43 @@ describe("fileTouches", () => {
   });
 
   it.each([
+    [
+      "a cache directory tag",
+      "CACHEDIR.TAG",
+      "Signature: 8a477f597d28d172789f06886806bc55",
+      [],
+    ],
+    [
+      "a .gitignore of a comment and *",
+      ".gitignore",
+      "# Created by pytest automatically.\r\n*\r\n",
+      [],
+    ],
+    [
+      "a tag with another signature",
+      "CACHEDIR.TAG",
+      "Signature: 0000",
+      ["created work/target/app.bin"],
+    ],
+    [
+      "a .gitignore with other rules",
+      ".gitignore",
+      "*\n!report.md\n",
+      ["created work/target/app.bin"],
+    ],
+  ])(
+    "passes over what a folder marked by %s makes",
+    async (_, marker, words, expected) => {
+      await fs.mkdir(path.join(work, "target"));
+      await write(path.join(work, "target", marker), words);
+      const { files } = await touchedBy("cargo build", () =>
+        write(path.join(work, "target", "app.bin")),
+      );
+      expect(brief(files)).toEqual(expected);
+    },
+  );
+
+  it.each([
     ["a program that names no shared folder", "python build.py"],
     [
       "a command that names another folder",

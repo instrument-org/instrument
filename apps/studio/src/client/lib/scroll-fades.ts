@@ -59,7 +59,9 @@ export function watchScrollFades(root: Element = document.documentElement) {
     for (const child of scroller.children) {
       sizes.observe(child);
     }
-    measure(scroller);
+    // Measured first by the size watch, which reports a scroller with a size
+    // once it is laid out: measured here, as a menu mounts, it would lay the
+    // page out mid-render.
   };
 
   function unwatch(scroller: Element) {

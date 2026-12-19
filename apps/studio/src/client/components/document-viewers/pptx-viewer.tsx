@@ -26,6 +26,9 @@ import "./pptx-viewer.css";
 // OOXML measures slide geometry in English Metric Units.
 const EMU_PER_PIXEL = 9525;
 
+// The width of a thumbnail in the slide rail, in CSS pixels.
+const THUMBNAIL_WIDTH = 88;
+
 // The library insets its slide surface by 34px (18px once the *window* is under
 // 760px wide, which has nothing to do with how wide this panel is). That inset
 // is width the fit has already handed to the slide, so the slide overhangs the
@@ -52,6 +55,7 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
   // deck in place, and the count and zoom of the deck on screen are still the
   // truest thing available while its next version parses.
   const [deck, setDeck] = useState<null | {
+    slideAspectRatio: number;
     slideCount: number;
     slideWidth: number;
   }>(null);
@@ -215,6 +219,7 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
             activeIndex={slideIndex}
             controller={controller}
             onSelect={goToSlide}
+            slideAspectRatio={deck?.slideAspectRatio ?? 16 / 9}
             slideCount={deck?.slideCount ?? 0}
           />
         }
@@ -245,6 +250,9 @@ export function PptxViewer({ url }: { filename: string; url: string }) {
             height="100%"
             onLoad={(presentation) => {
               setDeck({
+                slideAspectRatio:
+                  presentation.document.size.widthEmu /
+                  presentation.document.size.heightEmu,
                 slideCount: Math.max(presentation.document.slides.length, 1),
                 // The deck carries its slide size in EMUs, the OOXML unit.
                 slideWidth: presentation.document.size.widthEmu / EMU_PER_PIXEL,
@@ -301,11 +309,13 @@ function PptxSlideRail({
   activeIndex,
   controller,
   onSelect,
+  slideAspectRatio,
   slideCount,
 }: {
   activeIndex: number;
   controller: null | PptxViewerController;
   onSelect: (index: number) => void;
+  slideAspectRatio: number;
   slideCount: number;
 }) {
   return (
@@ -322,7 +332,11 @@ function PptxSlideRail({
           }}
           type="button"
         >
-          <PptxSlideThumbnail controller={controller} index={index} />
+          <PptxSlideThumbnail
+            aspectRatio={slideAspectRatio}
+            controller={controller}
+            index={index}
+          />
           <span className="text-[10px] text-muted-foreground tabular-nums">
             {index + 1}
           </span>
@@ -333,9 +347,11 @@ function PptxSlideRail({
 }
 
 function PptxSlideThumbnail({
+  aspectRatio,
   controller,
   index,
 }: {
+  aspectRatio: number;
   controller: null | PptxViewerController;
   index: number;
 }) {
@@ -348,19 +364,23 @@ function PptxSlideThumbnail({
     let disposed = false;
     let cleanup: (() => void) | undefined;
 
-    void controller.renderThumbnail(index, host).then(
-      (dispose) => {
-        if (disposed) {
-          dispose();
-        } else {
-          cleanup = dispose;
-        }
-      },
-      () => {
-        // A slide that fails to render leaves an empty placeholder rather than
-        // taking down the rail.
-      },
-    );
+    // Drawn at the host's width. The library's default is 144px, wider than
+    // the host, which clips it to a cropped middle of the slide.
+    void controller
+      .renderThumbnail(index, host, { width: THUMBNAIL_WIDTH })
+      .then(
+        (dispose) => {
+          if (disposed) {
+            dispose();
+          } else {
+            cleanup = dispose;
+          }
+        },
+        () => {
+          // A slide that fails to render leaves an empty placeholder rather than
+          // taking down the rail.
+        },
+      );
 
     return () => {
       disposed = true;
@@ -370,8 +390,9 @@ function PptxSlideThumbnail({
 
   return (
     <div
-      className="aspect-video w-[88px] overflow-hidden rounded-xs bg-white shadow-sm"
+      className="overflow-hidden rounded-xs bg-white shadow-sm"
       ref={setHost}
+      style={{ aspectRatio, width: THUMBNAIL_WIDTH }}
     />
   );
 }

@@ -237,3 +237,34 @@ it("moves the tab whose address field a link was dragged from, rather than openi
 
   expect(onLand).toHaveBeenCalledWith("tab:tab-2", side);
 });
+
+it("ends the drag at once when a drag this window started is canceled, and the next one starts fresh", async () => {
+  const screen = await renderInBrowser(
+    <Window answer="native" onLand={vi.fn()} />,
+  );
+  const source = screen.getByText("Example").element();
+  const link = new DataTransfer();
+  source.dispatchEvent(
+    new DragEvent("dragstart", { bubbles: true, dataTransfer: link }),
+  );
+  document.body.dispatchEvent(
+    new DragEvent("dragenter", { bubbles: true, dataTransfer: link }),
+  );
+  document.body.dispatchEvent(
+    new DragEvent("dragover", { bubbles: true, dataTransfer: link }),
+  );
+  expect(currentDrag()?.held.kind).toBe("link");
+
+  // Escape: the system ends the drag and the source hears only this.
+  source.dispatchEvent(
+    new DragEvent("dragend", { bubbles: true, dataTransfer: link }),
+  );
+  expect(currentDrag()).toBeUndefined();
+
+  const files = new DataTransfer();
+  files.items.add(new File(["a"], "a.txt"));
+  document.body.dispatchEvent(
+    new DragEvent("dragenter", { bubbles: true, dataTransfer: files }),
+  );
+  expect(currentDrag()?.held.kind).toBe("files");
+});

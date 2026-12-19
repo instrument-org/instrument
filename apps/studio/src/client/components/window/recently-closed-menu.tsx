@@ -23,7 +23,7 @@ import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClo
 import { useAtomValue } from "jotai";
 import { type ReactNode, useRef, useState } from "react";
 
-import { appTabsAtom } from "./app-tabs";
+import { recentlyClosedAtom } from "./app-tabs";
 import { useAppsBySlug } from "./apps-by-slug";
 import { closedGroupsOf } from "./closed-groups";
 import { GroupRowLines } from "./group-row-lines";
@@ -189,7 +189,7 @@ export function HistoryPopover({
 }) {
   const shell = useShell();
   const hasPicked = useRef(false);
-  const closed = closedGroupsOf(useAtomValue(appTabsAtom).recentlyClosed).slice(
+  const closed = closedGroupsOf(useAtomValue(recentlyClosedAtom)).slice(
     0,
     MOST_LISTED,
   );

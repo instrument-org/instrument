@@ -126,6 +126,7 @@ import {
   groupOnScreenAtom,
   HeldTabsContext,
   heldTabsAtomOf,
+  upGroupTabsAtom,
   newScreenId,
   useGroupLayout,
   useWindowTabs,
@@ -262,7 +263,8 @@ export function GroupView({ group }: { group: string | undefined }) {
 }
 
 /**
- * A group as it is drawn: the one up reads the window as it is, and one kept
+ * A group as it is drawn: the one up reads the window as it is, but for when
+ * a group last came up (`upGroupTabsAtom`), and one kept
  * drawn behind it reads the window as it stood for that group, its tabs
  * changing only as its own do (`heldTabsAtomOf`) and the window's shell as it
  * was when the group was last up. Nothing done in another group draws a
@@ -289,7 +291,7 @@ const DrawnGroup = memo(function DrawnGroup({
     setShellWhenUp(shell);
   }
   return (
-    <HeldTabsContext value={isUp ? null : held}>
+    <HeldTabsContext value={isUp ? upGroupTabsAtom : held}>
       <ShellContext value={isUp ? shell : shellWhenUp}>
         <ActiveTabProvider isActive={isActive && isUp}>
           <GroupSides group={group} isUp={isUp} />

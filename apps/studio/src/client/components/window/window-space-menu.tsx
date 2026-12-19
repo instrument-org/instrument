@@ -19,7 +19,7 @@ import { XIcon } from "@phosphor-icons/react/X";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
-import { appTabsAtom } from "./app-tabs";
+import { recentlyClosedAtom } from "./app-tabs";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 
 /** One thing on the window's closed list: a tab, or a whole tab group by its first tab. */
@@ -37,8 +37,7 @@ interface ClosedEntry {
  * never on the list (`requestClose`).
  */
 export function useRecentlyClosed(): ClosedEntry[] {
-  const { recentlyClosed } = useAtomValue(appTabsAtom);
-  return recentlyClosed.flatMap((entry) => {
+  return useAtomValue(recentlyClosedAtom).flatMap((entry) => {
     const tabs = closedTabsOf(entry);
     const [first] = tabs;
     return first ? [{ id: entry.id, tab: first, tabCount: tabs.length }] : [];

@@ -11,6 +11,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { folderHref, walkedToPlace } from "@/shared/computer-href";
 import { type TabId } from "@/shared/tabs";
 import { getDefaultStore, useAtom, useStore } from "jotai";
+import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
 
 import {
@@ -68,6 +69,15 @@ const appTabs = mainKeptAtom<TabsModel, AppTabCommand>(
  * window opens on one tab at the inbox, as main seeds a window with none.
  */
 export const appTabsAtom = appTabs.atom;
+
+/**
+ * The window's closed list alone, the same array until something closes or
+ * comes back, so what lists it leaves a tab's walk to another address be.
+ */
+export const recentlyClosedAtom = selectAtom(
+  appTabsAtom,
+  (model) => model.recentlyClosed,
+);
 
 /** The window's tabs set whole, as a test starts from them: nothing a window does, which asks main one named change at a time. */
 export const seedAppTabsAtom = appTabs.seed;

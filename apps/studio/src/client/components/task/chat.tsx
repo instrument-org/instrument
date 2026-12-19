@@ -278,7 +278,12 @@ export function ChatConversation({
   const promptInputRef = useRef<PromptInputRef>(null);
   // Hooks the handlers below read go above them: the compiler memoizes no
   // function that reads a value a later hook call gives.
-  const promptEditor = useAtomValue(promptDraftRefAtom(draftKey));
+  const store = useStore();
+  const promptEditorAtom = promptDraftRefAtom(draftKey);
+  // Read here only for the caret's effect below: a handler reads the editor
+  // from the store as it runs, so the handlers, and every part of the chat
+  // they are handed to, stay the same as the editor comes and goes.
+  const promptEditor = useAtomValue(promptEditorAtom);
   const messageKeysRef = useRef<MessageKeysHandle>(null);
   const quoteSelectionRef = useRef<QuoteSelectionRef>(null);
   // As text, so typing that leaves the quotes as they are draws nothing new.
@@ -292,6 +297,15 @@ export function ChatConversation({
   const [foldsOpenedByFind, setFoldsOpenedByFind] = useState<
     ReadonlySet<string>
   >(() => new Set());
+  // The set as it was while the find holds the same turns open, as it holds
+  // none when it opens with the chat, so every turn reading it stays drawn.
+  const openFoldsForFind = (turns: ReadonlySet<string>) => {
+    setFoldsOpenedByFind((was) =>
+      was.size === turns.size && [...turns].every((turn) => was.has(turn))
+        ? was
+        : turns,
+    );
+  };
   // The find card's room above the transcript moves the rows only for a
   // reader at the very top, who is the one it is there for: anywhere else
   // the scroll takes up the room's change, so what is in view stays put.
@@ -619,7 +633,7 @@ export function ChatConversation({
           modelURI: selectedModelURI,
           onCancel: () => {
             setEditingMessage(undefined);
-            promptEditor?.focus();
+            store.get(promptEditorAtom)?.focus();
           },
           onEdit: setEditingMessage,
           onModelChange: pickModel,
@@ -646,7 +660,7 @@ export function ChatConversation({
                   setEditingMessage(undefined);
                   setIsFollowingSubmit(true);
                   slideToSentRef.current();
-                  promptEditor?.focus();
+                  store.get(promptEditorAtom)?.focus();
                 },
               },
             );
@@ -762,7 +776,6 @@ export function ChatConversation({
   // The reply the box is writing into, where it is writing into a chat's:
   // the message says which draft it came from, and the draft goes once that
   // message is written.
-  const store = useStore();
   const cardEdits = useMessageCardEdits(id);
   const drafts = useAtomValue(draftsAtom);
   const boxes = useAtomValue(chatBoxesAtom);
@@ -837,8 +850,9 @@ export function ChatConversation({
       items: itemsOf(picked),
       prompt: picked.words,
     });
-    promptEditor?.focus();
-    promptEditor?.moveCaretToEnd();
+    const editor = store.get(promptEditorAtom);
+    editor?.focus();
+    editor?.moveCaretToEnd();
   };
   /**
    * Messages the Stop or Undo send took back: the drafts they were sent from
@@ -918,8 +932,9 @@ export function ChatConversation({
         items: itemsOf(taken.draft),
         prompt: [taken.draft, ...joined].map(({ words }) => words).join("\n"),
       });
-      promptEditor?.focus();
-      promptEditor?.moveCaretToEnd();
+      const editor = store.get(promptEditorAtom);
+      editor?.focus();
+      editor?.moveCaretToEnd();
     }
   };
   // A reply started for this chat elsewhere (another window, another device)
@@ -1863,7 +1878,7 @@ export function ChatConversation({
                 onClose={() => {
                   promptInputRef.current?.focus();
                 }}
-                onFoldsToOpen={setFoldsOpenedByFind}
+                onFoldsToOpen={openFoldsForFind}
                 onOpenChange={setFindOpen}
                 open={isFindOpen}
                 sessionId={selectedSessionId}

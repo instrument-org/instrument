@@ -30,7 +30,10 @@ export function ThemeProvider({
     rpcClient.preferences.live.get.experimental_liveOptions(),
   );
 
-  const setThemeMutation = useMutation(
+  // `mutate` alone: the mutation's result is a new object on every render,
+  // and the context value below, which the command menu and every theme
+  // control read, would be new with it.
+  const { mutate: setThemeMutate } = useMutation(
     rpcClient.preferences.setTheme.mutationOptions(),
   );
 
@@ -73,7 +76,7 @@ export function ThemeProvider({
   const value = {
     resolvedTheme,
     setTheme: (t: Theme) => {
-      setThemeMutation.mutate({ theme: t });
+      setThemeMutate({ theme: t });
     },
     theme,
   };

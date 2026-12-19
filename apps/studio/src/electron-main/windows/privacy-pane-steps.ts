@@ -6,6 +6,7 @@ import {
   type DataKind,
   notificationStatus,
 } from "../lib/mac-native";
+import { localNetworkAccess } from "../lib/local-network";
 import { focusAppWindow } from "./foreground";
 import { openStepsWindow } from "./steps-window";
 
@@ -73,7 +74,14 @@ const PANES: Record<
     line: `Find ${APP_NAME} in this list and turn on the folder under it.`,
     title: "Folder access",
   },
-  LocalNetwork: { line: SWITCH_LINE, title: "Local network access" },
+  LocalNetwork: {
+    allowed: {
+      done: "Local network access is on.",
+      read: async () => (await localNetworkAccess()) === "allowed",
+    },
+    line: SWITCH_LINE,
+    title: "Local network access",
+  },
   Media: {
     allowed: { done: "Music access is on.", read: dataAllowed("music") },
     line: SWITCH_LINE,

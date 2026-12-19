@@ -1264,8 +1264,14 @@ function LoadErrorNotice({
     };
   }, [isVisible, targetId]);
   const copy = failure.load ? failedLoadCopy(failure.load) : null;
+  const { data: localNetworkAccess } = useQuery({
+    ...rpcClient.mac.live.localNetwork.experimental_liveOptions(),
+    enabled: isMacOS(),
+  });
+  // A refusal it can't be while the app is allowed on the local network.
   const localNetwork =
     isMacOS() &&
+    localNetworkAccess !== "allowed" &&
     failure.load !== undefined &&
     mayBeLocalNetworkRefusal(failure.load);
   const home = window.api.homeDir;
@@ -1290,7 +1296,9 @@ function LoadErrorNotice({
           <p className="text-base font-medium break-words">{copy.heading}</p>
           <p className="text-sm break-words text-muted-foreground">
             {localNetwork
-              ? `${copy.summary} If ${APP_NAME} is off in Privacy & Security › Local Network, turn it on, then reload.`
+              ? localNetworkAccess === "denied"
+                ? `${copy.summary} ${APP_NAME} is turned off in Privacy & Security › Local Network. Turn it on, then reload.`
+                : `${copy.summary} If ${APP_NAME} is off in Privacy & Security › Local Network, turn it on, then reload.`
               : copy.summary}
           </p>
           <p className="font-mono text-xs text-muted-foreground">{copy.code}</p>

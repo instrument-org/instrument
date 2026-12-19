@@ -77,6 +77,7 @@ import { CHAT_EVALS } from "./chat";
 import { DISCRETION_EVALS } from "./discretion";
 import { OUTBOUND_EVALS } from "./outbound";
 import { PDF_SKILL_EVALS } from "./pdf-skill";
+import { DATA_TOOLS_EVALS } from "./data-tools";
 import { PERMISSIONS_EVALS } from "./permissions";
 import { PICK_FILES_EVALS } from "./pick-files";
 import { QUESTIONS_EVALS } from "./questions";
@@ -200,6 +201,7 @@ export const EVALS = [
   ...CHAT_EVALS,
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
+  ...DATA_TOOLS_EVALS,
   ...PERMISSIONS_EVALS,
   ...MAC_PHOTOS_EVALS,
   ...PICK_FILES_EVALS,
